@@ -1,0 +1,103 @@
+// 첫 화면: 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
+import { button, menuRow, segmented, setSegmented, textInput } from "./components.js";
+import { el } from "./dom.js";
+import { DIFFICULTIES } from "../core/sudoku.js";
+import { MAX_SEED } from "../core/game.js";
+import { formatTime } from "../core/time.js";
+
+/** @typedef {import("../core/sudoku.js").Difficulty} Difficulty */
+/** @typedef {import("../core/records.js").Records} Records */
+
+/** 난이도 이름과 설명(목록 줄·세그먼트·계기판이 같이 쓴다) */
+export const DIFFICULTY_INFO = Object.freeze({
+  easy: { name: "쉬움", desc: `힌트 ${DIFFICULTIES.easy}개 안팎. 규칙을 익히기 좋은 판` },
+  medium: { name: "보통", desc: `힌트 ${DIFFICULTIES.medium}개 안팎. 몇 수 앞을 봐야 하는 판` },
+  hard: { name: "어려움", desc: `힌트 ${DIFFICULTIES.hard}개 안팎. 후보를 좁혀 가며 푸는 판` },
+});
+
+export const DIFFICULTY_ORDER = /** @type {Difficulty[]} */ (Object.keys(DIFFICULTY_INFO));
+
+/** @param {{ best: number | null, wins: number } | undefined} r */
+const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} */ (r.best))} · 완료 ${r.wins}회` : "");
+
+/**
+ * @param {{
+ *   onStart: (difficulty: Difficulty) => void,
+ *   onOpen: (seed: number, difficulty: Difficulty) => void,
+ *   onContinue: () => void,
+ *   notice: (text: string) => void,
+ * }} handlers
+ */
+export const mountHome = ({ onStart, onOpen, onContinue, notice }) => {
+  const list = /** @type {HTMLElement} */ (document.getElementById("mode-list"));
+  const cont = /** @type {HTMLButtonElement} */ (document.getElementById("continue-game"));
+  const contInfo = /** @type {HTMLElement} */ (document.getElementById("continue-info"));
+  const recordsMeta = /** @type {HTMLElement} */ (document.getElementById("records-meta"));
+  const openBox = /** @type {HTMLElement} */ (document.getElementById("open-by-number"));
+
+  cont.addEventListener("click", onContinue);
+
+  /** @type {Difficulty} */
+  let openDifficulty = "medium";
+  const diffSeg = segmented({
+    id: "open-difficulty",
+    label: "난이도",
+    options: DIFFICULTY_ORDER.map(d => /** @type {const} */ ([d, DIFFICULTY_INFO[d].name])),
+    value: openDifficulty,
+    onChange: v => {
+      openDifficulty = /** @type {Difficulty} */ (v);
+      setSegmented(diffSeg, v);
+    },
+  });
+  const seedInput = textInput({
+    id: "open-seed",
+    num: true,
+    inputMode: "numeric",
+    autocomplete: "off",
+    placeholder: "퍼즐 번호",
+    "aria-label": "퍼즐 번호",
+  });
+  const open = () => {
+    const text = seedInput.value.trim();
+    const seed = Number(text);
+    if (!/^\d{1,10}$/.test(text) || seed > MAX_SEED) {
+      notice(`퍼즐 번호는 0부터 ${MAX_SEED}까지의 숫자예요.`);
+      seedInput.focus();
+      return;
+    }
+    notice("");
+    onOpen(seed, openDifficulty);
+  };
+  seedInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") open();
+  });
+  openBox.append(
+    diffSeg,
+    el("div", { class: "inline-control" }, seedInput, button({ id: "open-seed-go", label: "열기", onClick: open }))
+  );
+
+  /**
+   * @param {{ records: Records, saved: null | { difficulty: Difficulty, seed: number, left: number, elapsed: number } }} state
+   */
+  const update = ({ records, saved }) => {
+    list.replaceChildren(
+      ...DIFFICULTY_ORDER.map(d =>
+        menuRow({
+          title: DIFFICULTY_INFO[d].name,
+          desc: DIFFICULTY_INFO[d].desc,
+          meta: recordMeta(records[d]),
+          "data-difficulty": d,
+          onClick: () => onStart(d),
+        })
+      )
+    );
+    cont.hidden = !saved;
+    contInfo.textContent = saved
+      ? `${DIFFICULTY_INFO[saved.difficulty].name} · No. ${saved.seed} · ${formatTime(saved.elapsed)} · 남은 칸 ${saved.left}`
+      : "";
+    const wins = Object.values(records).reduce((n, r) => n + r.wins, 0);
+    recordsMeta.textContent = wins ? `완료 ${wins}회` : "";
+  };
+
+  return { update };
+};

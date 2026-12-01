@@ -1,34 +1,101 @@
 <!doctype html>
 <html lang="ko">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="description" content="브라우저에서 바로 하는 스도쿠">
-    <meta name="theme-color" content="#16181d">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#eceee6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141614" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Sudoku — 브라우저에서 바로 하는 스도쿠." />
     <title>Sudoku</title>
-    <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./css/style.css">
+    <link rel="icon" href="./assets/brand/mark.svg" type="image/svg+xml">
+    <!-- 스타일시트: 위에서 아래 순서가 곧 우선순위. 빌드는 이 순서대로 이어 붙인다(tools/build.mjs). docs/DESIGN_SYSTEM.md -->
+    <link rel="stylesheet" href="./css/tokens.css">
+    <link rel="stylesheet" href="./css/base.css">
+    <link rel="stylesheet" href="./css/controls.css">
+    <link rel="stylesheet" href="./css/components.css">
+    <link rel="stylesheet" href="./css/game.css">
   </head>
-  <body>
-    <main class="app">
-      <header class="top">
-        <h1 class="title">Sudoku</h1>
-        <div class="controls">
-          <label class="field">
-            <span class="sr-only">난이도</span>
-            <select id="difficulty" data-testid="difficulty">
-              <option value="easy">쉬움</option>
-              <option value="medium" selected>보통</option>
-              <option value="hard">어려움</option>
-            </select>
-          </label>
-          <button type="button" id="new-game" class="btn" data-testid="new-game">새 게임</button>
+  <body data-screen="menu">
+    <main id="app" class="app">
+      <header class="app-header">
+        <h1 class="logo">
+          <button id="go-home" class="logo-btn" type="button" title="첫 화면으로" aria-label="Sudoku 첫 화면으로"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><rect x="4" y="4" width="7" height="7"/><rect x="12.5" y="4" width="7" height="7" opacity=".35"/><rect x="21" y="4" width="7" height="7"/><rect x="4" y="12.5" width="7" height="7" opacity=".35"/><rect x="12.5" y="12.5" width="7" height="7"/><rect x="21" y="12.5" width="7" height="7" opacity=".35"/><rect x="4" y="21" width="7" height="7"/><rect x="12.5" y="21" width="7" height="7" opacity=".35"/><rect x="21" y="21" width="7" height="7"/></g></svg><span class="logo-text">Sudoku</span></button>
+        </h1>
+        <p id="session-title" class="session-title"></p>
+        <div class="header-actions">
+          <button id="open-help" class="btn btn-ghost" type="button" aria-label="도움말"><span data-icon="help"></span><span class="btn-label header-label">도움말</span></button>
+          <button id="open-settings" class="btn btn-ghost" type="button" aria-label="설정"><span data-icon="sliders"></span><span class="btn-label header-label">설정</span></button>
         </div>
       </header>
-      <div id="board" class="board" role="grid" aria-label="스도쿠 판" data-testid="board"></div>
-      <div id="pad" class="pad" aria-label="숫자 입력"></div>
-      <p id="status" class="status" role="status" aria-live="polite" data-testid="status"></p>
+
+      <!-- 첫 화면: 게임 메뉴. 넓으면 [새 게임·번호로 열기 | 기록과 도구] 두 칸, 좁으면 한 칸 -->
+      <section id="menu" class="home" aria-label="첫 화면">
+        <div class="home-main">
+          <section class="home-block" aria-labelledby="new-game-title">
+            <div class="block-head">
+              <h2 id="new-game-title" class="section-title">새 게임</h2>
+            </div>
+            <button id="continue-game" class="btn btn-primary btn-split" type="button" hidden><span class="btn-label">이어서 하기</span><small id="continue-info" class="btn-meta"></small></button>
+            <div id="mode-list" class="menu-list"></div>
+          </section>
+
+          <section class="home-block" aria-labelledby="open-number-title">
+            <div class="block-head">
+              <h2 id="open-number-title" class="section-title">번호로 열기</h2>
+            </div>
+            <div id="open-by-number" class="open-by-number"></div>
+            <p class="home-hint">같은 번호와 난이도면 누구나 같은 퍼즐을 받습니다. 게임 중 머리글에 번호가 보입니다.</p>
+          </section>
+        </div>
+
+        <aside class="home-side" aria-label="기록과 도구">
+          <section class="home-block" aria-labelledby="tools-title">
+            <div class="block-head">
+              <h2 id="tools-title" class="section-title">기록과 도구</h2>
+            </div>
+            <div class="tool-list">
+              <button id="open-records" class="tool-row" type="button"><span class="tool-label">기록</span><small id="records-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
+              <button id="open-settings-row" class="tool-row" type="button"><span class="tool-label">설정</span><span data-icon="chevron-right"></span></button>
+              <button id="open-help-row" class="tool-row" type="button"><span class="tool-label">조작법</span><span data-icon="chevron-right"></span></button>
+            </div>
+          </section>
+          <p id="menu-notice" class="notice-slot" role="status"></p>
+        </aside>
+      </section>
+
+      <!-- 게임 화면: [판 | 계기판], 판 아래 숫자 패드 -->
+      <section id="stage" class="stage" aria-label="게임 화면">
+        <dl class="hud">
+          <div><dt>난이도</dt><dd id="hud-difficulty"></dd></div>
+          <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd></div>
+          <div><dt>남은 칸</dt><dd id="hud-left" class="num"></dd></div>
+        </dl>
+        <div class="board-wrap">
+          <div id="board" class="board" role="grid" aria-label="스도쿠 판"></div>
+          <div id="pause-card" class="pause-card" hidden>
+            <p>일시정지</p>
+            <button id="resume" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">계속하기</span></button>
+          </div>
+          <div id="result-card" class="result-card" role="dialog" aria-labelledby="result-title" hidden>
+            <h2 id="result-title" class="result-title">완성</h2>
+            <p id="result-summary" class="result-summary num"></p>
+            <p id="result-note" class="result-note"></p>
+            <div class="actions-row">
+              <button id="result-home" class="btn" type="button"><span class="btn-label">목록으로</span></button>
+              <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
+            </div>
+          </div>
+        </div>
+        <div id="pad" class="pad" aria-label="숫자 입력"></div>
+      </section>
+      <p id="sr-status" class="sr-only" role="status" aria-live="polite"></p>
     </main>
+
+    <dialog id="settings" class="dialog"></dialog>
+    <dialog id="records" class="dialog"></dialog>
+    <dialog id="help" class="dialog"></dialog>
+
     <script type="module" src="./js/main.js"></script>
   </body>
 </html>

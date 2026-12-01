@@ -1,0 +1,17 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_SETTINGS, normalizeSettings } from "../../js/app/settings.js";
+
+test("설정: 모르는 값은 기본값으로", () => {
+  assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
+  assert.deepEqual(normalizeSettings({ scheme: "neon", mistakes: 3, highlightSame: "yes", showTimer: false }), {
+    ...DEFAULT_SETTINGS,
+    showTimer: false,
+  });
+  assert.deepEqual(normalizeSettings({ scheme: "dark", mistakes: "wrong", highlightSame: false, showTimer: true }), {
+    scheme: "dark",
+    mistakes: "wrong",
+    highlightSame: false,
+    showTimer: true,
+  });
+});
