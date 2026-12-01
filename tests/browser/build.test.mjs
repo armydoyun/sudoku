@@ -37,90 +37,231 @@ after(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** 페이지를 열고, 오류와 바깥 요청을 모은다 */
-const openPage = async (query = `?seed=${SEED}`) => {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+/** 새 브라우저 프로필(저장소가 빈 상태)로 첫 화면을 연다. 오류와 바깥 요청을 모은다 */
+const openApp = async ({ viewport = { width: 1280, height: 800 }, context = null } = {}) => {
+  const ctx = context ?? (await browser.newContext({ viewport, locale: "ko-KR" }));
+  const page = await ctx.newPage();
   const errors = [];
   const requests = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => m.type() === "error" && errors.push(m.text()));
   page.on("request", r => requests.push(r.url()));
-  await page.goto(`${origin}/index.html${query}`);
-  await page.locator(".cell").first().waitFor();
-  return { page, errors, requests };
+  await page.goto(`${origin}/index.html`);
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  return { ctx, page, errors, requests };
 };
 
-test("배포본은 오류 없이 열리고 바깥 파일을 요청하지 않는다", async () => {
-  const { page, errors, requests } = await openPage();
+/** 번호로 열기: 난이도 세그먼트 → 번호 입력 → 열기 */
+const openPuzzle = async (page, seed = SEED, difficulty = "medium") => {
+  await page.locator(`#open-difficulty button[data-value="${difficulty}"]`).click();
+  await page.locator("#open-seed").fill(String(seed));
+  await page.locator("#open-seed-go").click();
+  await page.locator('body[data-screen="play"]').waitFor();
+  return generate(seed, difficulty);
+};
+
+const boardDigits = page => page.locator(".cell").evaluateAll(cells => cells.map(c => Number(c.textContent || 0)));
+const cell = (page, i) => page.locator(`.cell[data-index="${i}"]`);
+
+test("첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다", async () => {
+  const { ctx, page, errors, requests } = await openApp();
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
+  assert.ok(await page.locator("#menu").isVisible());
+  assert.equal(await page.locator("#stage").isVisible(), false);
+  assert.deepEqual(await page.locator("#mode-list .menu-row strong").allTextContents(), ["쉬움", "보통", "어려움"]);
+  assert.equal(await page.locator("#continue-game").isVisible(), false, "저장된 판이 없으면 이어서 하기가 없다");
   assert.deepEqual(errors, []);
   assert.deepEqual(
     requests.filter(u => !u.startsWith(`${origin}/index.html`) && !u.startsWith("data:")),
     []
   );
-  assert.equal(await page.locator(".cell").count(), 81);
-  await page.close();
+  await ctx.close();
 });
 
-test("시드로 연 판은 코어가 만든 퍼즐과 같다", async () => {
-  const { page } = await openPage();
-  const { puzzle } = generate(SEED, "medium");
-  const shown = await page.locator(".cell").evaluateAll(cells => cells.map(c => Number(c.textContent || 0)));
-  assert.deepEqual(shown, puzzle);
-  const givens = await page.locator(".cell.given").count();
-  assert.equal(givens, puzzle.filter(d => d).length);
-  await page.close();
+test("목록에서 난이도를 고르면 그 난이도의 새 판이 시작된다", async () => {
+  const { ctx, page } = await openApp();
+  await page.locator('#mode-list .menu-row[data-difficulty="easy"]').click();
+  await page.locator('body[data-screen="play"]').waitFor();
+  assert.equal(await page.locator("#hud-difficulty").textContent(), "쉬움");
+  const title = (await page.locator("#session-title").textContent()) ?? "";
+  const seed = Number(/No\. (\d+)/.exec(title)?.[1]);
+  assert.deepEqual(await boardDigits(page), generate(seed, "easy").puzzle);
+  await ctx.close();
 });
 
-test("빈칸에 숫자를 넣고 지울 수 있고, 주어진 칸은 바뀌지 않는다", async () => {
-  const { page } = await openPage();
-  const { puzzle, solution } = generate(SEED, "medium");
+test("번호로 열기는 코어가 만든 퍼즐과 같은 판을 연다. 잘못된 번호는 알린다", async () => {
+  const { ctx, page } = await openApp();
+  await page.locator("#open-seed").fill("abc");
+  await page.locator("#open-seed").press("Enter");
+  assert.match((await page.locator("#menu-notice").textContent()) ?? "", /퍼즐 번호는/);
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
+
+  const { puzzle } = await openPuzzle(page, SEED, "hard");
+  assert.deepEqual(await boardDigits(page), puzzle);
+  assert.equal(await page.locator(".cell.is-given").count(), puzzle.filter(d => d).length);
+  assert.equal(await page.locator("#session-title").textContent(), `어려움 · No. ${SEED}`);
+  await ctx.close();
+});
+
+test("빈칸에 넣고 지우고 되돌린다. 주어진 칸은 바뀌지 않는다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle, solution } = await openPuzzle(page);
   const empty = puzzle.indexOf(0);
   const given = puzzle.findIndex(d => d);
-  const cell = page.locator(`.cell[data-index="${empty}"]`);
 
-  await cell.click();
+  assert.ok(await page.locator("#undo").isDisabled());
+  await cell(page, empty).click();
   await page.keyboard.press(String(solution[empty]));
-  assert.equal(await cell.textContent(), String(solution[empty]));
-  await page.keyboard.press("Backspace");
-  assert.equal(await cell.textContent(), "");
+  assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
+  await page.locator('.pad .pad-key[data-value="0"]').click();
+  assert.equal(await cell(page, empty).textContent(), "");
+  await page.locator("#undo").click();
+  assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
+  await page.keyboard.press("z");
+  assert.equal(await cell(page, empty).textContent(), "");
 
-  await page.locator(`.cell[data-index="${given}"]`).click();
-  await page.locator('.pad .btn[data-value="0"]').click();
-  assert.equal(await page.locator(`.cell[data-index="${given}"]`).textContent(), String(puzzle[given]));
-  await page.close();
+  await cell(page, given).click();
+  await page.locator('.pad .pad-key[data-value="1"]').click();
+  assert.equal(await cell(page, given).textContent(), String(puzzle[given]));
+  await ctx.close();
 });
 
-test("겹치는 숫자는 충돌로 표시된다", async () => {
-  const { page } = await openPage();
-  const { puzzle } = generate(SEED, "medium");
-  // 같은 행에 이미 있는 숫자를 빈칸에 넣는다
+test("겹치는 숫자는 실수로 표시되고, 설정에서 표시 기준을 바꿀 수 있다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle } = await openPuzzle(page);
   const empty = puzzle.indexOf(0);
   const row = Math.floor(empty / 9);
   const dup = puzzle.slice(row * 9, row * 9 + 9).find(d => d);
-  await page.locator(`.cell[data-index="${empty}"]`).click();
-  await page.locator(`.pad .btn[data-value="${dup}"]`).click();
-  assert.ok((await page.locator(".cell.conflict").count()) >= 2);
-  await page.close();
+  await cell(page, empty).click();
+  await page.locator(`.pad .pad-key[data-value="${dup}"]`).click();
+  assert.deepEqual(await page.locator(".cell.is-error").evaluateAll(c => c.map(x => x.dataset.index)), [String(empty)]);
+
+  // 드롭다운: "표시 안 함"
+  await page.locator("#open-settings").click();
+  await page.locator("#set-mistakes").click();
+  await page.locator('#set-mistakes-list [data-value="off"]').click();
+  assert.equal(await page.locator("#set-mistakes").getAttribute("data-value"), "off");
+  await page.locator("#settings-close").click();
+  assert.equal(await page.locator(".cell.is-error").count(), 0);
+  await ctx.close();
 });
 
-test("정답을 모두 채우면 완성 메시지가 뜬다", async () => {
-  const { page } = await openPage();
-  const { puzzle, solution } = generate(SEED, "medium");
+test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle, solution } = await openPuzzle(page, SEED, "easy");
   for (let i = 0; i < 81; i++) {
     if (puzzle[i]) continue;
-    await page.locator(`.cell[data-index="${i}"]`).click();
+    await cell(page, i).click();
     await page.keyboard.press(String(solution[i]));
   }
-  await page.locator(".status.won").waitFor();
-  assert.match((await page.getByTestId("status").textContent()) ?? "", /완성/);
-  await page.close();
+  await page.locator("#result-card").waitFor();
+  assert.equal(await page.locator("#result-title").textContent(), "완성");
+  assert.match((await page.locator("#result-summary").textContent()) ?? "", /^\d\d:\d\d · 실수 0$/);
+  assert.equal(await page.locator("#result-note").textContent(), "첫 기록");
+
+  await page.locator("#result-home").click();
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
+  assert.match(
+    (await page.locator('#mode-list .menu-row[data-difficulty="easy"] .mode-best').textContent()) ?? "",
+    /^최고 \d\d:\d\d · 완료 1회$/
+  );
+  assert.equal(await page.locator("#continue-game").isVisible(), false, "끝낸 판은 이어서 하지 않는다");
+
+  // 기록 대화상자: 두 번 눌러 지운다
+  await page.locator("#open-records").click();
+  assert.equal(await page.locator('#records tr[data-difficulty="easy"] td').nth(2).textContent(), "1회");
+  await page.locator("#records-reset").click();
+  assert.equal(await page.locator("#records-reset").getAttribute("data-armed"), "1");
+  await page.locator("#records-reset").click();
+  assert.equal(await page.locator('#records tr[data-difficulty="easy"] td').nth(2).textContent(), "0회");
+  await page.locator("#records-close").click();
+  assert.equal(await page.locator('#mode-list .menu-row[data-difficulty="easy"] .mode-best').textContent(), "");
+  await ctx.close();
 });
 
-test("새 게임은 난이도에 맞는 새 판을 만든다", async () => {
-  const { page } = await openPage();
-  await page.getByTestId("difficulty").selectOption("easy");
-  await page.getByTestId("new-game").click();
-  const givens = await page.locator(".cell.given").count();
-  assert.ok(givens >= 40, `힌트 ${givens}개`);
-  await page.close();
+test("메뉴로 나가면 이어서 하기로 같은 판에 돌아오고, 새로 열어도 남아 있다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle, solution } = await openPuzzle(page);
+  const empty = puzzle.indexOf(0);
+  await cell(page, empty).click();
+  await page.keyboard.press(String(solution[empty]));
+  await page.locator("#go-home").click();
+
+  assert.ok(await page.locator("#continue-game").isVisible());
+  assert.match((await page.locator("#continue-info").textContent()) ?? "", new RegExp(`보통 · No\\. ${SEED} · `));
+
+  await page.reload();
+  await page.locator("#continue-game").click();
+  assert.equal(await page.locator("#session-title").textContent(), `보통 · No. ${SEED}`);
+  assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
+  await ctx.close();
 });
+
+test("설정: 화면 색(세그먼트)과 시간 표시(스위치)가 바로 반영되고 저장된다", async () => {
+  const { ctx, page } = await openApp();
+  await page.locator("#open-settings-row").click();
+  await page.locator('#set-scheme button[data-value="light"]').click();
+  assert.equal(await page.locator("html").getAttribute("data-scheme"), "light");
+  assert.equal(await page.locator('#set-scheme button[data-value="light"]').getAttribute("aria-pressed"), "true");
+  await page.locator("#set-timer").click();
+  await page.keyboard.press("Escape");
+
+  await page.reload();
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  assert.equal(await page.locator("html").getAttribute("data-scheme"), "light");
+  await openPuzzle(page);
+  assert.ok(await page.locator(".hud-time").evaluate(e => e.classList.contains("is-invisible")));
+  await ctx.close();
+});
+
+test("일시정지는 판을 가리고 입력을 막는다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle } = await openPuzzle(page);
+  const empty = puzzle.indexOf(0);
+  await cell(page, empty).click();
+  await page.locator("#pause").click();
+  assert.ok(await page.locator("#pause-card").isVisible());
+  assert.ok(await page.locator('.pad .pad-key[data-value="1"]').isDisabled());
+  await page.keyboard.press("1");
+  await page.locator("#resume").click();
+  assert.equal(await cell(page, empty).textContent(), "");
+  assert.equal(await page.locator("#pause-card").isVisible(), false);
+  await ctx.close();
+});
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+  { width: 320, height: 640 },
+]) {
+  test(`${viewport.width}px: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다`, async () => {
+    const { ctx, page } = await openApp({ viewport });
+    const audit = () =>
+      page.evaluate(() => {
+        const problems = [];
+        if (document.documentElement.scrollWidth > window.innerWidth)
+          problems.push(`가로 넘침 ${document.documentElement.scrollWidth} > ${window.innerWidth}`);
+        for (const b of document.querySelectorAll(".btn")) {
+          const box = b.getBoundingClientRect();
+          if (!box.width || getComputedStyle(b).visibility === "hidden") continue;
+          if (box.right > window.innerWidth + 0.5 || box.left < -0.5)
+            problems.push(`화면 밖 버튼 ${b.id || b.textContent}`);
+          const kids = [...b.children].filter(k => getComputedStyle(k).display !== "none");
+          if (!kids.length) continue;
+          const top = Math.min(...kids.map(k => k.getBoundingClientRect().top));
+          const bottom = Math.max(...kids.map(k => k.getBoundingClientRect().bottom));
+          const ledge = b.classList.contains("btn-ghost") ? 0 : 3;
+          const face = (box.top + box.bottom - ledge) / 2;
+          if (Math.abs((top + bottom) / 2 - face) > 1)
+            problems.push(`가운데 어긋남 ${b.id || b.textContent}: ${((top + bottom) / 2 - face).toFixed(2)}px`);
+        }
+        return problems;
+      });
+    assert.deepEqual(await audit(), []);
+    await openPuzzle(page);
+    assert.deepEqual(await audit(), []);
+    const board = await page.locator("#board").boundingBox();
+    assert.ok(board && board.x >= 0 && board.x + board.width <= viewport.width, "판이 화면 안에 있다");
+    await ctx.close();
+  });
+}

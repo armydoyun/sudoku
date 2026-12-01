@@ -7,9 +7,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ICON = "assets/icon.svg";
+const ICON = "assets/brand/mark.svg";
 const ENTRY_TAG = '<script type="module" src="./js/main.js"></script>';
-const STYLE_TAG = '<link rel="stylesheet" href="./css/style.css">';
+/** index.html의 스타일시트 링크(순서가 곧 우선순위) */
+const STYLE_LINK = /[ \t]*<link rel="stylesheet" href="\.\/(css\/[\w-]+\.css)">\n?/g;
 const ICON_ATTR = `href="./${ICON}"`;
 
 /**
@@ -26,7 +27,13 @@ export const replaceOnce = (html, needle, replacement, what) => {
 /** </script>·</style>가 인라인 코드 안에서 태그를 닫지 않게 */
 const escapeClosing = (code, tag) => code.replace(new RegExp(`</${tag}`, "gi"), `<\\/${tag}`);
 
+/** index.html이 링크한 스타일시트 경로들(나온 순서대로) */
+export const cssHrefs = html => [...html.matchAll(STYLE_LINK)].map(m => m[1]);
+
 export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") } = {}) => {
+  let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const sheets = cssHrefs(html);
+  if (sheets.length === 0) throw new Error("index.html에 스타일시트 링크가 없습니다");
   const [bundle, styles] = await Promise.all([
     esbuild({
       entryPoints: [path.join(ROOT, "js", "main.js")],
@@ -39,7 +46,7 @@ export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") 
       write: false,
       logLevel: "silent",
     }),
-    transform(fs.readFileSync(path.join(ROOT, "css", "style.css"), "utf8"), {
+    transform(sheets.map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n"), {
       loader: "css",
       minify: true,
       charset: "utf8",
@@ -49,9 +56,14 @@ export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") 
   const css = styles.code;
   const icon = `data:image/svg+xml;base64,${fs.readFileSync(path.join(ROOT, ICON)).toString("base64")}`;
 
-  let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   html = replaceOnce(html, ICON_ATTR, `href="${icon}"`, "탭 아이콘");
-  html = replaceOnce(html, STYLE_TAG, `<style>${escapeClosing(css, "style")}</style>`, "스타일시트 링크");
+  // 첫 링크 자리에 합친 <style> 하나, 나머지 링크는 지운다
+  let first = true;
+  html = html.replace(STYLE_LINK, line => {
+    if (!first) return "";
+    first = false;
+    return `${/^[ \t]*/.exec(line)?.[0] ?? ""}<style>${escapeClosing(css, "style")}</style>\n`;
+  });
   // 본문 뒤에 두므로 DOM이 다 만들어진 다음에 실행된다(모듈 스크립트의 defer와 같은 순서)
   html = replaceOnce(html, ENTRY_TAG, `<script>${escapeClosing(js, "script")}</script>`, "진입 스크립트");
 
@@ -68,10 +80,23 @@ export const MANIFEST = Object.freeze({
   start_url: "./",
   scope: "./",
   display: "standalone",
-  background_color: "#16181d",
-  theme_color: "#16181d",
-  icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+  background_color: "#141614",
+  theme_color: "#141614",
+  icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
 });
+
+/** 설치 아이콘: 탭 표식을 어두운 바탕과 안전 영역(가운데 75%)에 놓는다 */
+const buildAppIcon = () => {
+  const mark = fs
+    .readFileSync(path.join(ROOT, ICON), "utf8")
+    .replace(/<style>[\s\S]*?<\/style>/, "")
+    .replace("<svg ", '<svg x="64" y="64" width="384" height="384" color="#d6ed84" ')
+    .trim();
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="${MANIFEST.background_color}"/>
+  ${mark}
+</svg>\n`;
+};
 
 /** GitHub Pages용: 한 파일 배포본 + manifest.webmanifest + icon.svg + .nojekyll */
 export const buildPages = async ({ outDir = path.join(ROOT, "deploy-pages") } = {}) => {
@@ -85,7 +110,7 @@ export const buildPages = async ({ outDir = path.join(ROOT, "deploy-pages") } = 
   );
   fs.writeFileSync(result.outFile, html, "utf8");
   fs.writeFileSync(path.join(outDir, "manifest.webmanifest"), JSON.stringify(MANIFEST, null, 2) + "\n", "utf8");
-  fs.copyFileSync(path.join(ROOT, ICON), path.join(outDir, "icon.svg"));
+  fs.writeFileSync(path.join(outDir, "icon.svg"), buildAppIcon(), "utf8");
   // Pages가 _로 시작하는 파일을 숨기지 않게(Jekyll 처리 끔)
   fs.writeFileSync(path.join(outDir, ".nojekyll"), "", "utf8");
   return { ...result, outDir, files: fs.readdirSync(outDir).sort() };

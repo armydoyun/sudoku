@@ -1,0 +1,158 @@
+/* 디자인 토큰. 사용 기준은 docs/DESIGN_SYSTEM.md에 기록한다.
+   시각 언어는 "블록": 각진 모서리, 누를 수 있는 것은 아래쪽 턱(ledge)이 있어 눌리면 내려앉는다. */
+
+:root {
+  /* ---- 글꼴 ---- */
+  --font-ui: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-num: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Consolas, "Roboto Mono", monospace;
+
+  /* 글자 크기 단계 */
+  --text-xs: 11px;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-l: 14px;
+  --text-xl: 16px;
+  --text-2xl: 20px;
+  --text-3xl: 24px;
+  --text-5xl: 40px;
+
+  /* ---- 간격 (4px 단위) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* ---- 모양: 블록처럼 각지게 ---- */
+  --radius-s: 2px; /* 키캡·작은 칸 */
+  --radius-m: 3px; /* 버튼·입력·목록 줄 */
+  --radius-l: 4px; /* 대화상자·큰 표면 */
+  --border-w: 1px;
+  --ledge: 3px; /* 누를 수 있는 것의 아래 턱 */
+  --face-pad: var(--ledge); /* 턱이 있는 것은 내용을 턱만큼 위로 → 턱을 뺀 면의 한가운데(controls.css .btn) */
+  --icon-stroke: 2;
+
+  /* ---- 움직임: 색·투명도와 눌림 1px만 ---- */
+  --dur: 110ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---- 고정 크기(내용이 바뀌어도 밀리지 않게) ---- */
+  --hud-width: 156px;
+  --control-h: 38px;
+  --control-h-s: 32px;
+}
+
+/* ---- 색: 다크(기본). 첫 화면과 게임 화면 모두 설정 "화면 색"을 따른다 ---- */
+:root {
+  color-scheme: dark;
+  --bg: #141614;
+  --surface: #1d201d;
+  --surface-2: #262a25;
+  --surface-3: #0f110f; /* 움푹 들어간 칸(입력·트랙) */
+  --border: #2f342e;
+  --border-strong: #4a5348;
+  --text: #f1f2e9;
+  --text-dim: #aab3a6;
+  --text-faint: #7f8a7c;
+  --accent: #d6ed84;
+  --accent-hover: #e4f5ac;
+  --accent-ledge: #9fb553;
+  --on-accent: #1b2411;
+  --accent-soft: rgb(214 237 132 / 0.12);
+  --ledge-color: rgb(0 0 0 / 0.45);
+  --scrim: rgb(14 16 14 / 0.86);
+  --scrim-soft: rgb(14 16 14 / 0.55);
+  --backdrop: rgb(0 0 0 / 0.6);
+  /* 막을 바탕 위에 겹친 불투명 색을 color-mix로 만들 때 쓴다(--backdrop과 같은 색·비율) */
+  --backdrop-mix: rgb(0 0 0) 60%;
+  --shadow: 0 16px 40px rgb(0 0 0 / 0.4);
+}
+
+/* ---- 색: 라이트.
+   설정 "화면 색": 시스템(기본) · 라이트 · 다크 → html[data-scheme]으로 시스템 설정을 덮는다. ---- */
+@media (prefers-color-scheme: light) {
+  :root:not([data-scheme="dark"]) {
+    color-scheme: light;
+    --bg: #eceee6;
+    --surface: #f9faf4;
+    --surface-2: #e2e6da;
+    --surface-3: #dde1d4;
+    --border: #cdd3c4;
+    --border-strong: #9aa592;
+    --text: #1d221b;
+    --text-dim: #4d584a;
+    --text-faint: #646f60;
+    --accent: #3f5b29;
+    --accent-hover: #34501f;
+    --accent-ledge: #253a16;
+    --on-accent: #f9faf4;
+    --accent-soft: rgb(63 91 41 / 0.1);
+    --ledge-color: rgb(29 34 27 / 0.16);
+    --scrim: rgb(236 238 230 / 0.9);
+    --scrim-soft: rgb(236 238 230 / 0.6);
+    --backdrop: rgb(20 22 18 / 0.4);
+    --backdrop-mix: rgb(20 22 18) 40%;
+    --shadow: 0 16px 40px rgb(20 30 18 / 0.16);
+  }
+}
+
+:root[data-scheme="light"] {
+  color-scheme: light;
+  --bg: #eceee6;
+  --surface: #f9faf4;
+  --surface-2: #e2e6da;
+  --surface-3: #dde1d4;
+  --border: #cdd3c4;
+  --border-strong: #9aa592;
+  --text: #1d221b;
+  --text-dim: #4d584a;
+  --text-faint: #646f60;
+  --accent: #3f5b29;
+  --accent-hover: #34501f;
+  --accent-ledge: #253a16;
+  --on-accent: #f9faf4;
+  --accent-soft: rgb(63 91 41 / 0.1);
+  --ledge-color: rgb(29 34 27 / 0.16);
+  --scrim: rgb(236 238 230 / 0.9);
+  --scrim-soft: rgb(236 238 230 / 0.6);
+  --backdrop: rgb(20 22 18 / 0.4);
+  --backdrop-mix: rgb(20 22 18) 40%;
+  --shadow: 0 16px 40px rgb(20 30 18 / 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+}
+
+/* ---- 스도쿠 판: 위 역할 색에서 만든다(새 색을 직접 쓰지 않는다. 틀린 숫자 색만 판 전용) ---- */
+:root {
+  --cell-size: min(calc((100vw - 2 * var(--space-4) - 4px) / 9), 52px);
+  --grid-line: var(--border);
+  --grid-box: var(--border-strong);
+  --cell-given: var(--text);
+  --cell-entry: var(--accent);
+  --cell-peer: var(--surface-2);
+  --cell-same: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --cell-selected: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  --cell-error: #ff8f7a;
+  --cell-error-bg: rgb(255 143 122 / 0.14);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-scheme="dark"]) {
+    --cell-error: #a8321f;
+    --cell-error-bg: rgb(168 50 31 / 0.1);
+  }
+}
+
+:root[data-scheme="light"] {
+  --cell-error: #a8321f;
+  --cell-error-bg: rgb(168 50 31 / 0.1);
+}

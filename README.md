@@ -6,10 +6,12 @@
 
 ## 들어 있는 것
 
-- 시드로 만드는 퍼즐(해가 하나뿐인 것만): 쉬움 · 보통 · 어려움. `?seed=123`으로 같은 판을 다시 열 수 있습니다
-- 칸 선택(클릭·방향키), 숫자 입력(숫자 패드·키보드 1~9), 지우기(⌫ · Backspace · Delete · 0)
-- 같은 행·열·상자 강조, 같은 숫자 강조, 겹치는 숫자 표시, 완성 알림
-- 시스템 라이트/다크, 휴대폰 화면 대응
+- **첫 화면(메뉴):** 열면 먼저 메뉴가 보입니다. 이어서 하기 · 난이도 목록(쉬움 · 보통 · 어려움, 줄마다 최고 기록) · 번호로 열기 · 기록 · 설정 · 조작법
+- **퍼즐:** 해가 하나뿐인 퍼즐을 번호(시드)로 만듭니다. 같은 번호·난이도면 누구나 같은 판이고, 게임 중 머리글에 번호가 보입니다
+- **플레이:** 칸 선택(클릭·방향키), 숫자 패드·키보드 입력, 지우기, 되돌리기(Z), 일시정지(P, 다른 탭으로 가면 자동), 같은 줄·상자·숫자 강조, 실수 표시, 완성 카드
+- **저장:** 진행 중인 판(흐른 시간 포함)과 난이도별 최고 기록·완료 횟수를 이 브라우저에 저장합니다. 기록은 두 번 눌러 지웁니다
+- **설정:** 화면 색(시스템 · 라이트 · 다크), 실수 표시(겹치는 숫자 · 정답과 다른 숫자 · 표시 안 함), 같은 숫자 강조, 시간 표시
+- **디자인:** [tetri-sharp](https://github.com/armydoyun/tetri-sharp)와 같은 디자인 시스템 — [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)
 
 ## 개발
 
@@ -25,15 +27,18 @@ npx serve .        # 또는 아무 정적 서버. ES 모듈이라 file://로는 
 | `npm test` | 단위 테스트(`tests/unit`) + 실제 Chromium 테스트(`tests/browser`) |
 | `npm run lint` · `npm run typecheck` · `npm run format:check` | ESLint · JSDoc 타입 검사 · Prettier |
 
+UI를 고칠 때는 [AGENTS.md](AGENTS.md)와 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)의 컴포넌트 약속을 따릅니다.
+
 ### 폴더
 
 ```
 index.html        개발용 진입점(ES 모듈). 빌드가 CSS·JS·아이콘을 인라인한다
-css/style.css
-js/core/          순수 JS: 시드 난수, 퍼즐 생성·풀이·판정 (DOM 없음, Node 테스트에서 그대로 돈다)
-js/ui/            화면
+css/              tokens(색·간격) → base → controls(버튼·세그먼트·드롭다운·입력…) → components(대화상자·설정 줄) → game(화면 배치)
+js/core/          순수 JS: 시드 난수, 퍼즐 생성·풀이·판정, 한 판의 상태·되돌리기, 기록 (DOM 없음)
+js/app/           저장(localStorage), 설정
+js/ui/            컴포넌트(components·select·dom·icons)와 화면(home·game·dialogs)
 tools/build.mjs   esbuild로 한 파일 배포본·Pages 폴더 생성
-tests/            node:test 단위 테스트, Playwright 브라우저 테스트
+tests/            node:test 단위 테스트(디자인 규칙 포함), Playwright 브라우저 테스트
 ```
 
 ## CI/CD (GitHub Actions)

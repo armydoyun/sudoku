@@ -1,0 +1,122 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-l);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  /* 한국어는 어절 단위로만 줄을 바꾼다("홀드 제한 / 적 사용"처럼 낱말 중간에서 꺾이지 않게).
+     칸보다 긴 낱말만 예외로 끊는다(넘치지 않게). 영어에는 영향이 없다. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* 스크롤바 자리를 늘 비워 둔다: 조작법을 펼치는 등 페이지 길이가 바뀌어 스크롤바가 생기거나 없어져도
+   화면 폭이 그대로라 가운데 정렬된 내용이 좌우로 움직이지 않는다. */
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  overscroll-behavior: none;
+  transition: background-color 180ms var(--ease);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* 숫자는 항상 같은 폭(값이 바뀌어도 글자가 흔들리지 않게) */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 아이콘: 글자 크기를 따라가고 색은 글자색 */
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+/* [hidden]은 자리까지 없앤다 — 겹쳐 뜨는 패널(position: absolute)에만 쓴다.
+   흐름 안에 있는 요소를 잠깐 감출 때는 자리를 남기는 .is-invisible을 쓴다(원칙 2). */
+[hidden] {
+  display: none !important;
+}
+
+.is-invisible {
+  visibility: hidden;
+}
+
+/* 스크롤바도 각지게 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* 펼치기(<details>): 브라우저 기본 삼각형(▶) 대신 js/ui/icons.js의 chevron-right와 같은 선을 쓴다(디자인 원칙 1).
+   열리면 아래로 돌린다. . */
+summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::before {
+  content: "";
+  flex: none;
+  width: 1em;
+  height: 1em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='square'%3E%3Cpath d='M9.5 6.5 15 12l-5.5 5.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='square'%3E%3Cpath d='M9.5 6.5 15 12l-5.5 5.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform var(--dur) var(--ease);
+}
+
+details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+/* 화면 읽기 프로그램에만 보이는 글자 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
