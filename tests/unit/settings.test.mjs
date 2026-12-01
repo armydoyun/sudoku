@@ -8,10 +8,16 @@ test("설정: 모르는 값은 기본값으로", () => {
     ...DEFAULT_SETTINGS,
     showTimer: false,
   });
-  assert.deepEqual(normalizeSettings({ scheme: "dark", mistakes: "wrong", highlightSame: false, showTimer: true }), {
-    scheme: "dark",
-    mistakes: "wrong",
-    highlightSame: false,
-    showTimer: true,
-  });
+  assert.deepEqual(
+    normalizeSettings({
+      scheme: "dark",
+      mistakes: "wrong",
+      highlightSame: false,
+      showTimer: true,
+      pad: "hide",
+      autoClearNotes: false,
+    }),
+    { scheme: "dark", mistakes: "wrong", highlightSame: false, showTimer: true, pad: "hide", autoClearNotes: false }
+  );
+  assert.equal(normalizeSettings({ pad: "sometimes" }).pad, "auto");
 });

@@ -198,7 +198,9 @@ body[data-screen="play"] .home {
 }
 
 /* ================= 게임 화면 =================
-   넓은 화면: [판 | 정보 칸], 판 아래 숫자 패드. 좁으면 정보 칸이 판 위 한 줄. */
+   넓은 화면: [판 | 정보 칸], 판 아래 숫자 패드. 좁으면 정보 칸이 판 위 한 줄.
+   숫자 패드는 설정 "숫자 패드"(body[data-pad])를 따른다. 자동이면 마우스·키보드 기기(hover + 가는 포인터)에서 숨기고
+   그 자리에 키보드 조작 안내(.key-guide)를 보인다 → 키보드만으로 플레이. */
 
 .stage {
   display: grid;
@@ -310,8 +312,15 @@ body[data-screen="play"] .home {
 }
 
 /* 계기판: 카드 없이 이름(작게) 위 · 값(크게, 고정폭) 아래, 칸 사이 가는 선. 시간은 강조색 */
-.hud {
+.stage-side {
   grid-area: hud;
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.hud {
   display: grid;
   align-content: start;
   gap: 0;
@@ -347,6 +356,10 @@ body[data-screen="play"] .home {
 }
 
 @media (max-width: 680px) {
+  .stage-side {
+    gap: var(--space-2);
+  }
+
   .hud {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: calc(var(--cell-size) * 9 + 4px);
@@ -391,7 +404,7 @@ body[data-screen="play"] .home {
 .pad-tools {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
@@ -464,4 +477,74 @@ body[data-screen="play"] .home {
   margin: 0;
   font-size: var(--text-2xl);
   font-weight: 800;
+}
+
+/* 숫자 패드와 키보드 안내: 둘 중 하나만 */
+.key-guide {
+  display: none;
+}
+
+body[data-pad="hide"] .pad {
+  display: none;
+}
+
+body[data-pad="hide"] .key-guide {
+  display: grid;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body[data-pad="auto"] .pad {
+    display: none;
+  }
+
+  body[data-pad="auto"] .key-guide {
+    display: grid;
+  }
+}
+
+.key-guide > div {
+  min-height: 30px;
+}
+
+.key-guide-mode {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+/* 터치 화면의 패드에서는 키보드 단축키 표시를 뺀다(세 버튼이 좁은 폭에 들어가게) */
+@media (pointer: coarse) {
+  .pad .btn kbd {
+    display: none;
+  }
+}
+
+/* 후보 메모: 칸 안 3×3, 숫자 자리는 늘 같다(1은 왼쪽 위) */
+.cell-notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  font-size: calc(var(--cell-size) * 0.24);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.note.is-same {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+/* 메모 모드: 고른 칸 테두리가 점선 */
+.board.is-note-mode .cell.is-selected {
+  outline: 2px dashed var(--accent);
+  outline-offset: -3px;
 }

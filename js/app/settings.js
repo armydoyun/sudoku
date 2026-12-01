@@ -1,8 +1,18 @@
-// 설정: 화면 색, 실수 표시, 같은 숫자 강조, 시간 표시
+// 설정: 화면 색, 실수 표시, 같은 숫자 강조, 시간 표시, 숫자 패드, 메모 자동 정리
 
 /** @typedef {"system" | "light" | "dark"} Scheme */
 /** @typedef {import("../core/game.js").MistakeMode} MistakeMode */
-/** @typedef {{ scheme: Scheme, mistakes: MistakeMode, highlightSame: boolean, showTimer: boolean }} Settings */
+/** @typedef {"auto" | "show" | "hide"} PadMode 숫자 패드: 자동(마우스·키보드 기기에서 숨김) · 보이기 · 숨기기 */
+/**
+ * @typedef {{
+ *   scheme: Scheme,
+ *   mistakes: MistakeMode,
+ *   highlightSame: boolean,
+ *   showTimer: boolean,
+ *   pad: PadMode,
+ *   autoClearNotes: boolean,
+ * }} Settings
+ */
 
 /** @type {Readonly<Settings>} */
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -10,10 +20,13 @@ export const DEFAULT_SETTINGS = Object.freeze({
   mistakes: "conflicts",
   highlightSame: true,
   showTimer: true,
+  pad: "auto",
+  autoClearNotes: true,
 });
 
 export const SCHEMES = /** @type {const} */ (["system", "light", "dark"]);
 export const MISTAKE_MODES = /** @type {const} */ (["conflicts", "wrong", "off"]);
+export const PAD_MODES = /** @type {const} */ (["auto", "show", "hide"]);
 
 /**
  * @param {unknown} raw
@@ -26,7 +39,17 @@ export const normalizeSettings = raw => {
     mistakes: MISTAKE_MODES.includes(r.mistakes) ? r.mistakes : DEFAULT_SETTINGS.mistakes,
     highlightSame: typeof r.highlightSame === "boolean" ? r.highlightSame : DEFAULT_SETTINGS.highlightSame,
     showTimer: typeof r.showTimer === "boolean" ? r.showTimer : DEFAULT_SETTINGS.showTimer,
+    pad: PAD_MODES.includes(r.pad) ? r.pad : DEFAULT_SETTINGS.pad,
+    autoClearNotes: typeof r.autoClearNotes === "boolean" ? r.autoClearNotes : DEFAULT_SETTINGS.autoClearNotes,
   };
+};
+
+/**
+ * 숫자 패드 표시를 body[data-pad]로 건다(css/game.css가 "auto"일 때 기기 종류를 본다)
+ * @param {PadMode} pad
+ */
+export const applyPad = pad => {
+  document.body.dataset.pad = pad;
 };
 
 /**
