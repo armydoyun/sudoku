@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="브라우저에서 바로 하는 스도쿠">
+    <meta name="theme-color" content="#16181d">
+    <title>Sudoku</title>
+    <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./css/style.css">
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <h1 class="title">Sudoku</h1>
+        <div class="controls">
+          <label class="field">
+            <span class="sr-only">난이도</span>
+            <select id="difficulty" data-testid="difficulty">
+              <option value="easy">쉬움</option>
+              <option value="medium" selected>보통</option>
+              <option value="hard">어려움</option>
+            </select>
+          </label>
+          <button type="button" id="new-game" class="btn" data-testid="new-game">새 게임</button>
+        </div>
+      </header>
+      <div id="board" class="board" role="grid" aria-label="스도쿠 판" data-testid="board"></div>
+      <div id="pad" class="pad" aria-label="숫자 입력"></div>
+      <p id="status" class="status" role="status" aria-live="polite" data-testid="status"></p>
+    </main>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

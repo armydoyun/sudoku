@@ -1,0 +1,105 @@
+// npm run build       → deploy/index.html : HTML · CSS · JS를 모두 담은 한 파일짜리 배포본.
+//                        file://로 더블클릭해 열어도 동작한다(인라인 classic script라 ES Module의 CORS 제한이 없다).
+// npm run build:pages → deploy-pages/ : 위 파일 + 설치형 앱(PWA) 매니페스트·아이콘. GitHub Pages가 이 폴더를 올린다.
+import { build as esbuild, transform } from "esbuild";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ICON = "assets/icon.svg";
+const ENTRY_TAG = '<script type="module" src="./js/main.js"></script>';
+const STYLE_TAG = '<link rel="stylesheet" href="./css/style.css">';
+const ICON_ATTR = `href="./${ICON}"`;
+
+/**
+ * html 안의 needle을 정확히 한 번 바꾼다(없거나 여러 번이면 빌드를 멈춘다).
+ * replacement는 함수로 넘겨 `$&` 같은 특수 패턴이 해석되지 않게 한다.
+ */
+export const replaceOnce = (html, needle, replacement, what) => {
+  const at = html.indexOf(needle);
+  if (at < 0 || html.indexOf(needle, at + 1) >= 0)
+    throw new Error(`index.html에서 ${what}을(를) 한 번만 찾아야 합니다`);
+  return html.slice(0, at) + replacement + html.slice(at + needle.length);
+};
+
+/** </script>·</style>가 인라인 코드 안에서 태그를 닫지 않게 */
+const escapeClosing = (code, tag) => code.replace(new RegExp(`</${tag}`, "gi"), `<\\/${tag}`);
+
+export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") } = {}) => {
+  const [bundle, styles] = await Promise.all([
+    esbuild({
+      entryPoints: [path.join(ROOT, "js", "main.js")],
+      bundle: true,
+      format: "iife",
+      minify: true,
+      charset: "utf8",
+      legalComments: "none",
+      target: "es2020",
+      write: false,
+      logLevel: "silent",
+    }),
+    transform(fs.readFileSync(path.join(ROOT, "css", "style.css"), "utf8"), {
+      loader: "css",
+      minify: true,
+      charset: "utf8",
+    }),
+  ]);
+  const js = bundle.outputFiles[0].text;
+  const css = styles.code;
+  const icon = `data:image/svg+xml;base64,${fs.readFileSync(path.join(ROOT, ICON)).toString("base64")}`;
+
+  let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  html = replaceOnce(html, ICON_ATTR, `href="${icon}"`, "탭 아이콘");
+  html = replaceOnce(html, STYLE_TAG, `<style>${escapeClosing(css, "style")}</style>`, "스타일시트 링크");
+  // 본문 뒤에 두므로 DOM이 다 만들어진 다음에 실행된다(모듈 스크립트의 defer와 같은 순서)
+  html = replaceOnce(html, ENTRY_TAG, `<script>${escapeClosing(js, "script")}</script>`, "진입 스크립트");
+
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  fs.writeFileSync(outFile, html, "utf8");
+  return { outFile, bytes: Buffer.byteLength(html), jsBytes: Buffer.byteLength(js), cssBytes: Buffer.byteLength(css) };
+};
+
+export const MANIFEST = Object.freeze({
+  name: "Sudoku",
+  short_name: "Sudoku",
+  description: "브라우저에서 바로 하는 스도쿠",
+  lang: "ko",
+  start_url: "./",
+  scope: "./",
+  display: "standalone",
+  background_color: "#16181d",
+  theme_color: "#16181d",
+  icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+});
+
+/** GitHub Pages용: 한 파일 배포본 + manifest.webmanifest + icon.svg + .nojekyll */
+export const buildPages = async ({ outDir = path.join(ROOT, "deploy-pages") } = {}) => {
+  fs.rmSync(outDir, { recursive: true, force: true });
+  const result = await build({ outFile: path.join(outDir, "index.html") });
+  const html = replaceOnce(
+    fs.readFileSync(result.outFile, "utf8"),
+    "</head>",
+    '  <link rel="manifest" href="./manifest.webmanifest">\n  </head>',
+    "</head>"
+  );
+  fs.writeFileSync(result.outFile, html, "utf8");
+  fs.writeFileSync(path.join(outDir, "manifest.webmanifest"), JSON.stringify(MANIFEST, null, 2) + "\n", "utf8");
+  fs.copyFileSync(path.join(ROOT, ICON), path.join(outDir, "icon.svg"));
+  // Pages가 _로 시작하는 파일을 숨기지 않게(Jekyll 처리 끔)
+  fs.writeFileSync(path.join(outDir, ".nojekyll"), "", "utf8");
+  return { ...result, outDir, files: fs.readdirSync(outDir).sort() };
+};
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const pages = process.argv.includes("--pages");
+  const outArg = process.argv.find(a => a.startsWith("--out="));
+  const result = pages
+    ? await buildPages(outArg ? { outDir: path.resolve(outArg.slice(6)) } : undefined)
+    : await build(outArg ? { outFile: path.resolve(outArg.slice(6)) } : undefined);
+  const kb = n => `${(n / 1024).toFixed(1)} KB`;
+  console.log(
+    `${path.relative(ROOT, result.outFile)}  ${kb(result.bytes)} (js ${kb(result.jsBytes)}, css ${kb(result.cssBytes)})`
+  );
+  if ("files" in result) console.log(`${path.relative(ROOT, result.outDir)}/  ${result.files.join(", ")}`);
+}
