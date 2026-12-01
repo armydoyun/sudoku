@@ -1,0 +1,30 @@
+{
+  "name": "sudoku",
+  "private": true,
+  "description": "웹에서 바로 하는 스도쿠. 빌드·테스트 도구 정의(앱 자체는 런타임 의존성 없음)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "build:pages": "node tools/build.mjs --pages",
+    "test": "npm run test:unit && npm run test:browser",
+    "test:unit": "node --test \"tests/unit/*.test.mjs\"",
+    "test:browser": "node --test \"tests/browser/*.test.mjs\"",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc -p tsconfig.json",
+    "format": "prettier --write js tools tests css",
+    "format:check": "prettier --check js tools tests css"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.17.0",
+    "esbuild": "0.24.2",
+    "eslint": "9.17.0",
+    "globals": "15.14.0",
+    "playwright": "1.63.0",
+    "prettier": "3.3.3",
+    "typescript": "5.6.3"
+  }
+}
