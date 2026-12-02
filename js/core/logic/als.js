@@ -10,7 +10,7 @@ import { makeStep, onCands } from "./step.js";
 const MAX_ALS = 4; // ALS 크기 상한(칸 수)
 
 /** @param {Grid} g */
-const findAls = g => {
+export const findAls = g => {
   /** @type {Map<string, { cells: number[], mask: number }>} */
   const out = new Map();
   for (const unit of UNITS) {

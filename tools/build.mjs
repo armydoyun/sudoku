@@ -3,6 +3,7 @@
 // npm run build:pages → deploy-pages/ : 위 파일 + 설치형 앱(PWA) 매니페스트·아이콘. GitHub Pages가 이 폴더를 올린다.
 import { build as esbuild, transform } from "esbuild";
 import crypto from "node:crypto";
+import { gzipSync } from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,7 +60,9 @@ export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") 
   const worker = await buildWorker();
   const [bundle, styles] = await Promise.all([
     esbuild({
-      banner: { js: `var ${WORKER_SOURCE_GLOBAL} = ${JSON.stringify(worker)};` },
+      banner: {
+        js: `var ${WORKER_SOURCE_GLOBAL} = ${JSON.stringify(gzipSync(worker, { level: 9 }).toString("base64"))};`,
+      },
       define: { "globalThis.__SUDOKU_BUNDLED__": "true" },
       entryPoints: [path.join(ROOT, "js", "main.js")],
       bundle: true,

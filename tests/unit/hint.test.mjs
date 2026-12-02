@@ -14,7 +14,7 @@ import {
 } from "../../js/core/game.js";
 import { findHint, findNextStep, hintGrid } from "../../js/core/hint.js";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
-import { TECHNIQUE_BY_ID, applyStep } from "../../js/core/logic/index.js";
+import { TECHNIQUE_BY_ID, applyStep, solveLogically } from "../../js/core/logic/index.js";
 import {
   UNITS,
   bit,
@@ -159,6 +159,20 @@ test("논리로 막히는 판이면 후보가 가장 적은 칸의 답을 알려
     assert.equal(g.board[h.cell], 0);
     assert.equal(h.digit, solution[h.cell]);
   }
+});
+
+test("기존 해법이 막힌 직접 입력 판에서 추가 해법을 논리 힌트로 보여 준다", () => {
+  const puzzle = parseBoard("400700009000604750000090160709000540010000000048000000050380002000907000000020031");
+  const { solution } = solve(puzzle);
+  const original = solveLogically(puzzle);
+  assert.equal(original.solved, false);
+  const game = createGame(1, "expert", { puzzle, solution, custom: true });
+  game.board = original.grid.values;
+  game.notes = original.grid.cands;
+  const hint = findNextStep(game);
+  assert.equal(hint.kind, "next");
+  assert.equal(hint.scene.step.technique, "hidden-rectangle");
+  assert.ok(hint.scene.step.eliminations.every(([cell, digit]) => solution[cell] !== digit));
 });
 
 test("힌트 키: 기본 H·G·F, 예전에 저장한 키 배치에 없으면 기본값으로 채운다", () => {

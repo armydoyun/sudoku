@@ -97,10 +97,10 @@ export const nextStep = (g, { maxTier = 4, rng } = {}) => {
  * 논리 해법만으로 끝까지 풀어 본다.
  * rng: 같은 등급 안에서 해법을 고르는 순서를 섞는다(풀이 순서와 상관없이 등급이 같은지 검증할 때만 — tests/unit/logic.test.mjs)
  * @param {number[]} board
- * @param {{ maxTier?: Tier, maxSteps?: number, rng?: () => number }} [options]
+ * @param {{ maxTier?: Tier, maxSteps?: number, rng?: () => number, find?: typeof nextStep }} [options]
  * @returns {LogicResult}
  */
-export const solveLogically = (board, { maxTier = 4, maxSteps = 2000, rng } = {}) => {
+export const solveLogically = (board, { maxTier = 4, maxSteps = 2000, rng, find = nextStep } = {}) => {
   const g = createGrid(board);
   /** @type {Step[]} */
   const steps = [];
@@ -114,7 +114,7 @@ export const solveLogically = (board, { maxTier = 4, maxSteps = 2000, rng } = {}
   /** 등급별 쓴 횟수 */
   const perTier = [0, 0, 0, 0, 0];
   while (!isFilled(g) && !isBroken(g) && steps.length < maxSteps) {
-    const found = nextStep(g, { maxTier, rng });
+    const found = find(g, { maxTier, rng });
     if (!found) break;
     applyStep(g, found.step);
     steps.push(found.step);

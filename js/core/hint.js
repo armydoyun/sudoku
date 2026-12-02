@@ -7,7 +7,8 @@
 //   3) 후보는 "판에서 계산한 후보 ∩ 내 메모"(메모가 없는 칸은 계산한 후보) → 내가 이미 지운 후보는 다시 알려 주지 않는다
 //   4) 논리로 막히면(이 게임의 퍼즐에서는 생기지 않아야 한다) 후보가 가장 적은 칸의 답을 알려 준다
 import { CELL_UNITS, UNITS, bit, cloneGrid, createGrid, popcount } from "./logic/grid.js";
-import { TECHNIQUE_BY_ID, applyStep, nextStep } from "./logic/index.js";
+import { applyStep } from "./logic/index.js";
+import { ALL_TECHNIQUE_BY_ID, nextHintStep } from "./logic/extended.js";
 
 /** @typedef {import("./game.js").Game} Game */
 /** @typedef {import("./logic/step.js").Step} Step */
@@ -96,7 +97,7 @@ export const findHint = game => {
   /** @type {Step[]} */
   const steps = [];
   for (let n = 0; n < MAX_STEPS; n++) {
-    const found = nextStep(g);
+    const found = nextHintStep(g);
     if (!found) break;
     steps.push(found.step);
     const placed = found.step.placements[0];
@@ -126,7 +127,7 @@ export const findNextStep = game => {
   if (problem) return problem;
   if (!game.board.includes(0)) return null;
   const g = hintGrid(game);
-  const found = nextStep(g);
+  const found = nextHintStep(g);
   if (!found) return reveal(game, g);
   return { kind: "next", scene: { step: found.step, cands: g.cands.slice() } };
 };
@@ -167,5 +168,5 @@ export const relevantSteps = steps => {
  * 해법 이름(사람이 읽는)과 등급
  * @param {string} id
  */
-export const techniqueName = id => TECHNIQUE_BY_ID[id]?.name ?? id;
-export const techniqueTier = (/** @type {string} */ id) => TECHNIQUE_BY_ID[id]?.tier ?? 1;
+export const techniqueName = id => ALL_TECHNIQUE_BY_ID[id]?.name ?? id;
+export const techniqueTier = (/** @type {string} */ id) => ALL_TECHNIQUE_BY_ID[id]?.tier ?? 1;

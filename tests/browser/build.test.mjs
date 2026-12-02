@@ -154,14 +154,14 @@ test("네이키드 싱글의 두 번째 정답을 넣거나 저장된 판에서 
 test("해법 목록은 모든 등급을 제공하고 마지막 전문가 해법도 기존 힌트로 볼 수 있다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
   await page.locator("#practice-technique").click();
-  assert.equal(await page.getByRole("option").count(), 27);
+  assert.equal(await page.getByRole("option").count(), 44);
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await page.locator("#practice-start").click();
   await waitBoard(page);
-  assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · ALS-XZ");
+  assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · ALS 체인");
   await page.locator("#hint-step").click();
-  assert.match((await page.locator("#hint-chip").textContent()) ?? "", /ALS-XZ/);
+  assert.match((await page.locator("#hint-chip").textContent()) ?? "", /ALS 체인/);
   await ctx.close();
 });
 
@@ -173,7 +173,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.locator(`#pad button[data-value="${solution[target]}"]`).click();
   await page.locator("#go-home").click();
   await page.locator("#practice-technique").click();
-  await page.getByRole("option", { name: "X-Wing" }).click();
+  await page.getByRole("option", { name: /^X-Wing\b/ }).click();
   await page.locator("#practice-start").click();
   await waitBoard(page);
   const original = await page.locator(".cell").evaluateAll(cells => cells.map(cell => cell.getAttribute("aria-label")));
@@ -187,7 +187,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await page.locator("#practice-technique").click();
-  await page.getByRole("option", { name: "X-Wing" }).click();
+  await page.getByRole("option", { name: /^X-Wing\b/ }).click();
   await page.locator("#practice-start").click();
   assert.doesNotMatch((await cell(page, 32).getAttribute("aria-label")) ?? "", /메모[^,]*\b7\b/);
   await page.locator("#hint-step").click();
@@ -202,7 +202,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await page.locator("#practice-technique").click();
-  await page.getByRole("option", { name: "X-Wing" }).click();
+  await page.getByRole("option", { name: /^X-Wing\b/ }).click();
   await page.locator("#practice-start").click();
   assert.notDeepEqual(
     await page.locator(".cell").evaluateAll(cells => cells.map(cell => cell.getAttribute("aria-label"))),

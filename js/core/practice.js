@@ -1,7 +1,8 @@
+import { ALL_TECHNIQUE_BY_ID } from "./logic/extended.js";
 import { createGame } from "./game.js";
 import { samplePuzzle } from "./generator.js";
 import { ALL, bit, createGrid, popcount } from "./logic/grid.js";
-import { TECHNIQUE_BY_ID, applyStep, nextStep } from "./logic/index.js";
+import { applyStep, nextStep } from "./logic/index.js";
 import { PRACTICE_BOARDS } from "./practice-boards.js";
 import { solve } from "./sudoku.js";
 
@@ -13,21 +14,21 @@ const TIER_DIFFICULTY = /** @type {const} */ (["easy", "medium", "hard", "expert
 
 /** 연습 시작 시점에 보이는 후보에서 목표 해법을 찾는다. @param {Game} game */
 export const practiceScene = game => {
-  if (!game.practice || !Object.hasOwn(TECHNIQUE_BY_ID, game.practice)) return null;
+  if (!game.practice || !Object.hasOwn(ALL_TECHNIQUE_BY_ID, game.practice)) return null;
   const grid = createGrid(game.puzzle);
   if (game.practiceCandidates) grid.cands = game.practiceCandidates;
-  const step = TECHNIQUE_BY_ID[game.practice].find(grid);
+  const step = ALL_TECHNIQUE_BY_ID[game.practice].find(grid);
   return step ? { step, cands: grid.cands } : null;
 };
 
 /** 주어진 숫자와 이전 수를 재현해 해법 직전의 판을 얻는다. */
-const checkpoint = (/** @type {string | [number, number, number?]} */ source) => {
+const checkpoint = (/** @type {import("./practice-boards.js").PracticeSource} */ source) => {
   if (typeof source === "string") {
     const puzzle = [...source].map(Number);
     const { solution, count } = solve(puzzle, { limit: 2 });
     return count === 1 && solution ? { puzzle, solution, candidates: null } : null;
   }
-  const [index, moves, clues = 26] = source;
+  const [index, moves, clues = 26, notes = []] = source;
   const { puzzle, solution } = samplePuzzle(index * 104729 + 13, clues);
   const grid = createGrid(puzzle);
   for (let i = 0; i < moves; i++) {
@@ -35,6 +36,7 @@ const checkpoint = (/** @type {string | [number, number, number?]} */ source) =>
     if (!found) return null;
     applyStep(grid, found.step);
   }
+  for (const [cell, mask] of notes) grid.cands[cell] = mask;
   return { puzzle: grid.values, solution, candidates: grid.cands };
 };
 
@@ -51,7 +53,7 @@ export const createPractice = (id, sequence = 0) => {
   const offset = Math.floor(sequence / examples.length) % 9;
   const rotate = (/** @type {number} */ digit) => (digit ? ((digit - 1 + offset) % 9) + 1 : 0);
   const candidates = start.candidates?.map(mask => ((mask << offset) | (mask >>> (9 - offset))) & ALL) ?? null;
-  const game = createGame(sequence, TIER_DIFFICULTY[TECHNIQUE_BY_ID[id].tier - 1], {
+  const game = createGame(sequence, TIER_DIFFICULTY[ALL_TECHNIQUE_BY_ID[id].tier - 1], {
     puzzle: start.puzzle.map(rotate),
     solution: start.solution.map(rotate),
     practice: id,
@@ -71,7 +73,7 @@ export const createPractice = (id, sequence = 0) => {
  * @returns {{ complete: boolean, correction: Hint | null, alternative?: Scene }}
  */
 export const practiceProgress = (game, { step, cands }) => {
-  const technique = TECHNIQUE_BY_ID[step.technique];
+  const technique = ALL_TECHNIQUE_BY_ID[step.technique];
   const grid = { values: game.puzzle, cands };
   /** @param {import("./logic/step.js").StepFilter} accept */
   const find = accept => (accept(step) ? step : technique.find(grid, accept));

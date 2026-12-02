@@ -33,7 +33,8 @@ import { formatTime } from "../core/time.js";
 import { DIFFICULTY_INFO } from "./home.js";
 import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap } from "./keycap.js";
-import { TECHNIQUE_BY_ID, TIER_NAMES } from "../core/logic/index.js";
+import { TIER_NAMES } from "../core/logic/index.js";
+import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 import { cellName, createGrid } from "../core/logic/grid.js";
 import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
@@ -827,7 +828,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     resultShare.disabled = Boolean(exercise);
     $("result-summary").textContent =
       `${formatTime(game.elapsed)} · 실수 ${game.mistakes}` + (game.hints ? ` · 힌트 ${game.hints}` : "");
-    const hardest = game.rating?.hardest ? TECHNIQUE_BY_ID[game.rating.hardest] : null;
+    const hardest = game.rating?.hardest ? ALL_TECHNIQUE_BY_ID[game.rating.hardest] : null;
     $("result-rating").textContent =
       hardest && game.rating
         ? [

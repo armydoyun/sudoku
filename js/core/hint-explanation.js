@@ -570,7 +570,17 @@ export const explainStep = (scene, board) => {
       lesson = explainAls(scene);
       break;
     default:
-      lesson = [frame(step.detail, step.visual)];
+      lesson = [
+        frame("강조된 단위와 후보를 살펴봐요.", {
+          units: step.visual.units,
+          cells: step.visual.cells,
+          cands: step.visual.cands.filter(mark => ["on", "a", "b"].includes(mark.role)),
+        }),
+        frame(step.detail, {
+          ...step.visual,
+          cands: step.visual.cands.filter(mark => ["on", "a", "b"].includes(mark.role)),
+        }),
+      ];
   }
   const evidence = lesson.at(-1).visual;
   return [

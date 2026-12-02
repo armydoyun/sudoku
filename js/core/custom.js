@@ -1,7 +1,7 @@
 // 직접 입력한 퍼즐: 붙여 넣은 글이나 판에 넣은 숫자를 읽고, 풀 수 있는 퍼즐인지 검사하고, 난이도를 잰다. 순수 JS.
 // 해가 하나여야 받는다(겹침·해 없음·여러 해는 이유를 알려 고치게 한다). 논리 해법만으로 안 풀리는 퍼즐도 받되 "전문가"로 둔다.
 import { CELLS, conflicts, solve } from "./sudoku.js";
-import { solveLogically } from "./logic/index.js";
+import { solveWithHints } from "./logic/extended.js";
 import { MAX_SEED } from "./game.js";
 
 /** @typedef {import("./generator.js").Level} Level */
@@ -73,7 +73,7 @@ export const checkCustom = board => {
   const found = solve(puzzle, { limit: 2 });
   if (found.count === 0 || !found.solution) return { ok: false, reason: "none" };
   if (found.count > 1) return { ok: false, reason: "many" };
-  const r = solveLogically(puzzle);
+  const r = solveWithHints(puzzle);
   const tier = r.solved ? r.tier : 4;
   return {
     ok: true,
