@@ -7,7 +7,7 @@ import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
 import { KEYS, load, save } from "./app/storage.js";
 import { requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
-import { normalizeRecords, recordWin } from "./core/records.js";
+import { breakStreak, normalizeRecords, recordWin } from "./core/records.js";
 import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
@@ -48,7 +48,7 @@ const game = mountGame({
     save(KEYS.current, serializeGame(g));
   },
   onWin: g => {
-    const result = recordWin(records, g.difficulty, g.elapsed);
+    const result = recordWin(records, g.difficulty, g.elapsed, g.hints);
     records = result.records;
     save(KEYS.records, records);
     saved = null;
@@ -88,6 +88,15 @@ let generation = 0;
  */
 const startNew = async (seed, difficulty) => {
   const token = ++generation;
+  // 손댄 판을 끝내지 않고 다른 판을 시작하면 그 판은 사라진다 → 연속 완료가 끊긴다(같은 판을 다시 여는 것은 아니다)
+  if (
+    saved &&
+    saved.history.length + saved.future.length > 0 &&
+    !(saved.seed === seed && saved.difficulty === difficulty)
+  ) {
+    records = breakStreak(records);
+    save(KEYS.records, records);
+  }
   notice("");
   if (document.body.dataset.screen === "play") game.leave();
   document.body.dataset.screen = "play";
@@ -153,6 +162,7 @@ const showRecords = () =>
     records = normalizeRecords(null, DIFFICULTY_ORDER);
     save(KEYS.records, records);
     refreshHome();
+    return records;
   });
 
 $("go-home").addEventListener("click", showMenu);

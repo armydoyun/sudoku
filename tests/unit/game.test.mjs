@@ -17,7 +17,7 @@ import {
   undo,
 } from "../../js/core/game.js";
 import { PEERS, canPlace } from "../../js/core/sudoku.js";
-import { normalizeRecords, recordWin } from "../../js/core/records.js";
+import { averageTime, breakStreak, normalizeRecords, recordWin, totalWins } from "../../js/core/records.js";
 import { formatTime } from "../../js/core/time.js";
 
 const DIFFS = ["easy", "medium", "hard", "expert"];
@@ -170,13 +170,7 @@ test("저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린�
 });
 
 test("기록: 첫 완료와 더 빠른 완료만 최고 기록이 된다", () => {
-  let records = normalizeRecords({ easy: { best: -1, wins: "x" }, junk: {} }, DIFFS);
-  assert.deepEqual(records, {
-    easy: { best: null, wins: 0 },
-    medium: { best: null, wins: 0 },
-    hard: { best: null, wins: 0 },
-    expert: { best: null, wins: 0 },
-  });
+  const records = normalizeRecords(null, DIFFS);
   let r = recordWin(records, "easy", 90_000);
   assert.equal(r.isBest, true);
   assert.equal(r.previous, null);
@@ -185,8 +179,63 @@ test("기록: 첫 완료와 더 빠른 완료만 최고 기록이 된다", () =>
   r = recordWin(r.records, "easy", 80_000);
   assert.equal(r.isBest, true);
   assert.equal(r.previous, 90_000);
-  assert.deepEqual(r.records.easy, { best: 80_000, wins: 3 });
-  assert.deepEqual(records.easy, { best: null, wins: 0 }, "원본은 그대로");
+  assert.equal(r.records.levels.easy.best, 80_000);
+  assert.equal(r.records.levels.easy.wins, 3);
+  assert.equal(averageTime(r.records.levels.easy), (90_000 + 95_000 + 80_000) / 3);
+  assert.deepEqual(records.levels.easy, normalizeRecords(null, DIFFS).levels.easy, "원본은 그대로");
+});
+
+test("기록: 힌트 없이 끝낸 판은 따로 최고 기록과 횟수를 남긴다", () => {
+  let r = recordWin(normalizeRecords(null, DIFFS), "hard", 60_000, 2);
+  assert.equal(r.clean, false);
+  assert.equal(r.isCleanBest, false);
+  assert.equal(r.records.levels.hard.cleanBest, null);
+  r = recordWin(r.records, "hard", 70_000, 0);
+  assert.equal(r.isBest, false, "전체 최고는 힌트 본 판이 그대로");
+  assert.equal(r.isCleanBest, true);
+  assert.equal(r.cleanPrevious, null);
+  r = recordWin(r.records, "hard", 65_000, 0);
+  assert.equal(r.isCleanBest, true);
+  assert.equal(r.cleanPrevious, 70_000);
+  assert.deepEqual(
+    { ...r.records.levels.hard },
+    { best: 60_000, cleanBest: 65_000, wins: 3, cleanWins: 2, totalMs: 195_000, timed: 3 }
+  );
+});
+
+test("기록: 연속 완료는 끝낼 때마다 늘고, 손댄 판을 버리면 끊긴다(최고 연속은 남는다)", () => {
+  let records = normalizeRecords(null, DIFFS);
+  for (const d of ["easy", "hard", "easy"]) records = recordWin(records, d, 1000).records;
+  assert.deepEqual(records.streak, { current: 3, best: 3 });
+  records = breakStreak(records);
+  assert.deepEqual(records.streak, { current: 0, best: 3 });
+  assert.equal(breakStreak(records), records, "이미 0이면 그대로");
+  const r = recordWin(records, "medium", 1000);
+  assert.equal(r.streak, 1);
+  assert.equal(totalWins(r.records), 4);
+});
+
+test("기록: 예전 저장본({ 난이도: { best, wins } })과 잘못된 값도 읽는다", () => {
+  const old = normalizeRecords({ easy: { best: 90_000, wins: 3 }, hard: { best: -1, wins: "x" }, junk: {} }, DIFFS);
+  assert.deepEqual(old.levels.easy, { best: 90_000, cleanBest: null, wins: 3, cleanWins: 0, totalMs: 0, timed: 0 });
+  assert.equal(averageTime(old.levels.easy), null, "시간을 모르는 예전 완료는 평균에 넣지 않는다");
+  assert.deepEqual(old.levels.hard, { best: null, cleanBest: null, wins: 0, cleanWins: 0, totalMs: 0, timed: 0 });
+  assert.ok(!("junk" in old.levels));
+  assert.deepEqual(old.streak, { current: 0, best: 0 });
+  // 예전 완료 3회 위에 새 완료: 평균은 새 완료만으로
+  const next = recordWin(old, "easy", 60_000, 0).records;
+  assert.equal(averageTime(next.levels.easy), 60_000);
+  assert.equal(next.levels.easy.wins, 4);
+  // 저장·복원(JSON)해도 같다
+  assert.deepEqual(normalizeRecords(JSON.parse(JSON.stringify(next)), DIFFS), next);
+  assert.deepEqual(
+    normalizeRecords(
+      { levels: { easy: { wins: 1, cleanWins: 5, timed: 9, totalMs: 5 } }, streak: { current: 4, best: 2 } },
+      DIFFS
+    ).levels.easy,
+    { best: null, cleanBest: null, wins: 1, cleanWins: 1, totalMs: 5, timed: 1 },
+    "횟수는 완료 수를 넘지 않는다"
+  );
 });
 
 test("시간 표시", () => {

@@ -50,7 +50,7 @@ const sameSet = (/** @type {Set<number>} */ set, /** @type {number[]} */ list) =
  * @param {{
  *   getSettings: () => Settings,
  *   onChange: (game: Game) => void,
- *   onWin: (game: Game) => { isBest: boolean, previous: number | null },
+ *   onWin: (game: Game) => Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records">,
  *   onHome: () => void,
  *   onNext: (game: Game) => void,
  *   announce: (text: string) => void,
@@ -691,7 +691,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     multiSelectMode = false;
     drag = null;
     setSingleSelection(-1);
-    const { isBest, previous } = onWin(game);
+    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak } = onWin(game);
     $("result-summary").textContent =
       `${formatTime(game.elapsed)} · 실수 ${game.mistakes}` + (game.hints ? ` · 힌트 ${game.hints}` : "");
     const hardest = game.rating?.hardest ? TECHNIQUE_BY_ID[game.rating.hardest] : null;
@@ -699,11 +699,17 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       hardest && game.rating
         ? `가장 어려운 해법: ${hardest.name}(${TIER_NAMES[hardest.tier]}) · 난이도 점수 ${game.rating.score}`
         : "";
-    $("result-note").textContent = isBest
-      ? previous === null
-        ? "첫 기록"
-        : `최고 기록 · ${formatTime(previous - game.elapsed)} 단축`
-      : "";
+    const note = [];
+    if (isBest) note.push(previous === null ? "첫 기록" : `최고 기록 · ${formatTime(previous - game.elapsed)} 단축`);
+    else if (isCleanBest)
+      note.push(
+        cleanPrevious === null
+          ? "힌트 없이 첫 완성"
+          : `힌트 없이 최고 기록 · ${formatTime(cleanPrevious - game.elapsed)} 단축`
+      );
+    if (isBest && clean) note.push("힌트 없이");
+    if (streak > 1) note.push(`연속 ${streak}판`);
+    $("result-note").textContent = note.join(" · ");
     resultCard.hidden = false;
     render();
     announce(`완성. ${formatTime(game.elapsed)}`);

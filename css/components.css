@@ -321,36 +321,75 @@
 }
 
 /* ---- 기록 표: 칸 사이 가는 선, 숫자는 고정폭 ---- */
-.record-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-m);
+/* ---- 기록: 요약 세 칸 + 난이도마다 카드(세 칸 격자). 좁은 화면에서도 넘치지 않는다 ---- */
+.record-summary,
+.record-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
 }
 
-.record-table :is(th, td) {
-  padding: var(--space-2) var(--space-2);
-  border-bottom: var(--border-w) solid var(--border);
-  text-align: right;
+.record-summary {
+  margin-bottom: var(--space-3);
 }
 
-.record-table :is(th, td):first-child {
-  text-align: left;
+:is(.record-summary, .record-stats) > div {
+  min-width: 0;
 }
 
-.record-table thead th {
+.record-summary > div {
+  padding: var(--space-2);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+}
+
+:is(.record-summary, .record-stats) dt {
   color: var(--text-dim);
-  font-size: var(--text-s);
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.record-table td {
+:is(.record-summary, .record-stats) dd {
+  margin: 0;
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.record-table td:first-child {
-  font-family: var(--font-ui);
+.record-summary dd {
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+
+.record-stats dd {
+  font-size: var(--text-l);
+  font-weight: 700;
+}
+
+.record-levels {
+  display: grid;
+}
+
+.record-level {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-w) solid var(--border);
+}
+
+.record-level-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.record-level-head > span {
+  color: var(--text-dim);
+  font-size: var(--text-s);
   font-weight: 700;
 }
 
