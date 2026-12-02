@@ -539,19 +539,22 @@ test("전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만
 
 const chip = page => page.locator("#hint-chip").textContent();
 const hintText = async page => (await page.locator("#hint-text").textContent()) ?? "";
+const hintFeedback = async page => (await page.locator("#hint-feedback").textContent()) ?? "";
 /** 힌트 그림 요소 수 */
 const overlayCount = (page, selector) => page.locator(`.hint-overlay ${selector}`).count();
 
 test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하나씩 → 넣기, Shift+H는 이전 장면", async () => {
   const { ctx, page } = await openApp();
   const { solution } = await openPuzzle(page, SEED, "medium");
-  assert.match(await hintText(page), /다음 숫자: /);
+  assert.equal(await page.locator("#hint-card").isVisible(), false);
   assert.equal(await page.locator("#hint-apply").isDisabled(), true);
 
   // 1단계: 칸을 골라 주고 필요한 해법을 알린다(칸 테두리 그림)
   await page.keyboard.press("h");
   assert.equal(await chip(page), "다음 숫자");
-  assert.match(await hintText(page), /필요한 해법: /);
+  assert.match(await hintText(page), /근거를 차례로 살펴볼게요/);
+  assert.equal(await page.locator(".board-wrap > #hint-card.is-floating").isVisible(), true);
+  assert.equal(await page.locator("#hint-apply").isDisabled(), true);
   const target = Number(await page.locator(".cell.is-selected").getAttribute("data-index"));
   assert.ok(await page.locator(`.cell[data-index="${target}"]`).evaluate(c => c.classList.contains("is-hint")));
   assert.equal(await overlayCount(page, ".frame"), 1);
@@ -562,23 +565,25 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
   const dots = (await page.locator("#hint-dots").textContent()) ?? "";
   const total = Number(/\/(\d+)/.exec(dots)?.[1]);
   assert.ok(total >= 1);
-  for (let k = 1; k < total; k++) await page.keyboard.press("h");
+  for (let k = 2; k < total; k++) await page.keyboard.press("h");
   assert.equal(await overlayCount(page, "text.place"), 1, "마지막 장면은 확정할 숫자");
   assert.equal(await page.locator(".hint-overlay text.place").textContent(), String(solution[target]));
   assert.equal(await cell(page, target).textContent(), "", "아직 넣지 않았다");
 
   // Shift+H로 처음(1단계)까지 돌아간다
-  for (let k = 0; k < total; k++) await page.keyboard.press("Shift+KeyH");
+  for (let k = 1; k < total; k++) await page.keyboard.press("Shift+KeyH");
   assert.equal(await chip(page), "다음 숫자");
 
-  // 넣기 버튼은 어느 단계에서든 넣는다(되돌릴 수 있다)
+  assert.equal(await page.locator("#hint-apply").isDisabled(), true);
+  for (let k = 1; k < total; k++) await page.keyboard.press("h");
+  // 마지막 장면에서만 적용할 수 있고, 한 번에 되돌릴 수 있다.
   await page.locator("#hint-apply").click();
   assert.equal(await cell(page, target).textContent(), String(solution[target]));
-  assert.match(await hintText(page), /넣었어요/);
+  assert.match(await hintFeedback(page), /넣었어요/);
   assert.equal(await overlayCount(page, "*"), 0, "그림을 지운다");
   await page.keyboard.press("z");
   assert.equal(await cell(page, target).textContent(), "");
-  assert.match(await hintText(page), /다음 숫자: /, "판이 바뀌면 힌트를 지운다");
+  assert.equal(await page.locator("#hint-card").isVisible(), false, "판이 바뀌면 힌트를 지운다");
   await ctx.close();
 });
 
@@ -608,9 +613,9 @@ test("다음 한 수: G로 해법과 살펴볼 곳 → 근거 그림 → 적용(
   assert.equal(await overlayCount(page, "circle"), 0, "1단계는 어디를 볼지만");
   await page.keyboard.press("g");
   assert.ok((await overlayCount(page, "line.strike")) >= 1, "2단계는 지울 후보에 줄");
-  assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "적용");
+  assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "후보 지우기");
   await page.keyboard.press("g");
-  assert.match(await hintText(page), /후보 \d+개를 지웠어요/);
+  assert.match(await hintFeedback(page), /후보 \d+개를 지웠어요/);
   for (const [c, d] of expected.scene.step.eliminations) {
     const notes = await cell(page, c).locator(".note").allTextContents();
     assert.ok(notes.filter(Boolean).length > 0, "메모가 생겼다");
@@ -629,7 +634,7 @@ test("후보 채우기(F)와 메모 확인: 정답이 빠진 메모를 먼저 �
   await page.keyboard.press("f");
   const empties = puzzle.flatMap((d, i) => (d ? [] : [i]));
   for (const i of empties.slice(0, 5)) assert.ok((await cell(page, i).locator(".note").count()) > 0);
-  assert.match(await hintText(page), /후보를 채웠어요/);
+  assert.match(await hintFeedback(page), /후보를 채웠어요/);
 
   // 한 칸의 메모에서 정답을 지운다
   const c = empties[0];
@@ -654,7 +659,7 @@ test("틀린 숫자: 힌트가 먼저 알리고 지운다. 결과 카드에 힌�
   assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "지우기");
   await page.keyboard.press("h");
   assert.equal(await cell(page, empty).textContent(), "");
-  assert.match(await hintText(page), /틀린 숫자를 지웠어요/);
+  assert.match(await hintFeedback(page), /틀린 숫자를 지웠어요/);
   for (let i = 0; i < 81; i++) {
     if (puzzle[i]) continue;
     await cell(page, i).click();
@@ -678,5 +683,88 @@ test("힌트 키도 설정에서 바꿀 수 있다", async () => {
   await page.keyboard.press("j");
   assert.equal(await chip(page), "다음 숫자");
   assert.equal(await page.locator("#hint kbd").textContent(), "J");
+  await ctx.close();
+});
+
+/** 기존 저장 형식으로 지정한 해법이 바로 나오는 판을 연다. */
+const openHintFixture = async (page, seed, technique) => {
+  const { randomPuzzle } = await import("../helpers/puzzles.mjs");
+  const { createGame, serializeGame } = await import("../../js/core/game.js");
+  const { createGrid, bit } = await import("../../js/core/logic/grid.js");
+  const { applyStep, nextStep } = await import("../../js/core/logic/index.js");
+  const fixture = randomPuzzle(seed, 26);
+  const grid = createGrid(fixture.puzzle);
+  let step;
+  while ((step = nextStep(grid)?.step) && step.technique !== technique) applyStep(grid, step);
+  assert.equal(step?.technique, technique);
+  const game = createGame(seed, "expert", fixture);
+  game.board = grid.values;
+  game.notes = grid.cands;
+  assert.ok(game.notes.every((notes, c) => game.board[c] || notes & bit(game.solution[c])));
+  await page.evaluate(raw => localStorage.setItem("sudoku.current", JSON.stringify(raw)), serializeGame(game));
+  await page.reload();
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  return step;
+};
+
+test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거를 보고 마지막에만 숫자를 넣는다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 320, height: 740 }, mobile: true });
+  const step = await openHintFixture(page, 104742, "hidden-single");
+  const [[target, digit]] = step.placements;
+  await page.locator("#hint-step").click();
+  const card = page.locator("#hint-card");
+  const board = await page.locator("#board").boundingBox();
+  const bounds = await card.boundingBox();
+  assert.ok(bounds.y >= board.y + board.height);
+  assert.ok(bounds.x + bounds.width <= 320);
+  const next = card.getByRole("button", { name: "다음 장면" });
+  await next.click();
+  assert.match(await hintText(page), /빈칸을 살펴보면서/);
+  let sawExclusion = false;
+  while (!(await next.isDisabled())) {
+    await next.click();
+    sawExclusion ||= /넣을 수 없어요|이미 지운 후보예요/.test(await hintText(page));
+  }
+  assert.ok(sawExclusion);
+  assert.match(await hintText(page), /자리는 .*뿐이에요/);
+  assert.equal(await page.locator(".hint-overlay text.place").textContent(), String(digit));
+  assert.ok(await cell(page, target).locator(".note").count());
+  await card.getByRole("button", { name: `${digit} 넣기` }).click();
+  assert.equal(await cell(page, target).textContent(), String(digit));
+  await ctx.close();
+});
+
+test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지막에 제거 대상을 확인한다", async () => {
+  const { ctx, page } = await openApp();
+  const step = await openHintFixture(page, 523658, "aic");
+  assert.ok(step.visual.links.length >= 7);
+  await page.keyboard.press("g");
+  const card = page.locator("#hint-card");
+  const next = card.getByRole("button", { name: "다음 장면" });
+  const prev = card.getByRole("button", { name: "이전 장면" });
+  await next.click();
+  assert.match(await hintText(page), /가정할게요/);
+  assert.equal(await overlayCount(page, "line.link-strong"), 1);
+  await next.click();
+  assert.equal(await overlayCount(page, "line.link-weak"), 1);
+  await prev.click();
+  assert.equal(await overlayCount(page, "line.link-strong"), 1);
+  for (const link of step.visual.links.slice(1)) {
+    assert.equal(await page.locator("#hint-apply").isDisabled(), true);
+    await next.click();
+    assert.equal(await overlayCount(page, "line.link"), 1);
+    assert.equal(await overlayCount(page, link.strong ? "line.link-strong" : "line.link-weak"), 1);
+  }
+  await next.click();
+  assert.equal(await overlayCount(page, "line.link"), 0);
+  assert.equal(await overlayCount(page, "line.strike"), step.eliminations.length);
+  assert.match(await hintText(page), /양 끝 중 하나는 꼭 들어가요/);
+  await card.getByRole("button", { name: "후보 지우기" }).click();
+  for (const [c, d] of step.eliminations)
+    assert.ok(!(await cell(page, c).locator(".note").allTextContents()).includes(String(d)));
+  await page.keyboard.press("z");
+  for (const [c, d] of step.eliminations)
+    assert.ok((await cell(page, c).locator(".note").allTextContents()).includes(String(d)));
   await ctx.close();
 });

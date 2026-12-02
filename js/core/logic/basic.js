@@ -33,7 +33,7 @@ export const fullHouse = (/** @type {Grid} */ g) => {
       placements: [[c, d]],
       cells: [c],
       digits: [d],
-      detail: `${unitName(u)}에 남은 빈칸은 하나, 남은 숫자는 ${d}`,
+      detail: `${unitName(u)}에 남은 빈칸은 하나예요. 거기에 남은 숫자 ${josa(d, "을")} 넣어요.`,
       visual: { units: [{ unit: u, role: "focus" }], cells: [{ cell: c, role: "pattern" }] },
     });
   }
@@ -49,7 +49,7 @@ export const nakedSingle = (/** @type {Grid} */ g) => {
       placements: [[c, d]],
       cells: [c],
       digits: [d],
-      detail: `${cellName(c)}의 행·열·상자에 ${d} 말고는 모두 있다`,
+      detail: `${cellName(c)}에는 ${d}만 후보로 남아 있어요. 남은 숫자를 이 칸에 넣어야 해요.`,
       visual: {
         units: CELL_UNITS[c].map(unit => ({ unit, role: /** @type {const} */ ("focus") })),
         cells: [{ cell: c, role: "pattern" }],
@@ -72,7 +72,7 @@ export const hiddenSingle = (/** @type {Grid} */ g) => {
         placements: [[c, d]],
         cells: [c],
         digits: [d],
-        detail: `${unitName(u)}에서 ${josa(d, "이")} 들어갈 수 있는 칸은 하나`,
+        detail: `${unitName(u)}에서 ${josa(d, "이")} 들어갈 수 있는 칸은 하나예요.`,
         visual: { units: [{ unit: u, role: "focus" }], cells: [{ cell: c, role: "pattern" }] },
       });
     }
@@ -99,7 +99,7 @@ export const pointing = (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, d]),
             cells: where,
             digits: [d],
-            detail: `${unitName(18 + b)}의 ${josa(d, "은")} ${unitName(key + l)} 위에만 있다. ${unitName(key + l)}의 나머지 칸은 ${josa(d, "이")} 아니다`,
+            detail: `${unitName(18 + b)}의 ${josa(d, "은")} ${unitName(key + l)} 위에만 있어요. ${unitName(key + l)}의 나머지 칸은 ${josa(d, "이")} 아니에요.`,
             visual: {
               units: [
                 { unit: 18 + b, role: "base" },
@@ -128,7 +128,7 @@ export const claiming = (/** @type {Grid} */ g) => {
           eliminations: elim.map(c => [c, d]),
           cells: where,
           digits: [d],
-          detail: `${unitName(u)}의 ${josa(d, "은")} ${unitName(18 + b)} 안에만 있다. 상자의 나머지 칸은 ${josa(d, "이")} 아니다`,
+          detail: `${unitName(u)}의 ${josa(d, "은")} ${unitName(18 + b)} 안에만 있어요. 상자의 나머지 칸은 ${josa(d, "이")} 아니에요.`,
           visual: {
             units: [
               { unit: u, role: "base" },
@@ -164,7 +164,7 @@ export const nakedSubset = n => {
             eliminations: elim,
             cells: set,
             digits: digitsOf(mask),
-            detail: `${unitName(u)}의 ${n}칸에 ${digitsOf(mask).join("·")}만 들어간다. 나머지 칸에서 이 숫자들을 지운다`,
+            detail: `${unitName(u)}의 ${n}칸에 ${digitsOf(mask).join("·")}만 들어가요. 나머지 칸에서 이 숫자들을 지워요.`,
             visual: {
               units: [{ unit: u, role: "focus" }],
               cells: set.map(cell => ({ cell, role: /** @type {const} */ ("pattern") })),
@@ -205,7 +205,7 @@ export const hiddenSubset = n => {
             eliminations: elim,
             cells,
             digits,
-            detail: `${unitName(u)}에서 ${josa(digits.join("·"), "이")} 들어갈 수 있는 칸은 이 ${n}칸뿐이다. 이 칸들의 다른 후보를 지운다`,
+            detail: `${unitName(u)}에서 ${josa(digits.join("·"), "이")} 들어갈 수 있는 칸은 이 ${n}칸뿐이에요. 이 칸들의 다른 후보를 지워요.`,
             visual: {
               units: [{ unit: u, role: "focus" }],
               cells: cells.map(cell => ({ cell, role: /** @type {const} */ ("pattern") })),

@@ -3,6 +3,8 @@
 import { randomPuzzle } from "../../tests/helpers/puzzles.mjs";
 import { createGrid, isFilled } from "../core/logic/grid.js";
 import { TECHNIQUES, TIER_NAMES, applyStep, nextStep } from "../core/logic/index.js";
+import { explainStep } from "../core/hint-explanation.js";
+import { iconButton } from "../ui/components.js";
 import { el } from "../ui/dom.js";
 import { createOverlay } from "../ui/hint-overlay.js";
 
@@ -34,14 +36,33 @@ for (const t of TECHNIQUES) {
     ...hit.values.map(v => el("div", { class: `cell${v ? " is-given" : ""}`, text: v ? String(v) : "" }))
   );
   const wrap = el("div", { class: "board-wrap" }, board);
-  root.append(
-    el(
-      "section",
-      { class: "preview-card" },
-      el("h2", { class: "section-title", text: `${t.name} · ${TIER_NAMES[t.tier]}` }),
-      wrap,
-      el("p", { text: hit.scene.step.detail })
-    )
+  const frames = explainStep(hit.scene, hit.values);
+  const text = el("p", { class: "hint-text", "aria-live": "polite" });
+  const progress = el("span", { class: "num" });
+  const overlay = createOverlay(wrap);
+  let index = 0;
+  const prev = iconButton({ icon: "arrow-left", label: "이전 장면", onClick: () => render(index - 1) });
+  const next = iconButton({ icon: "arrow-right", label: "다음 장면", onClick: () => render(index + 1) });
+
+  /** @param {number} frameIndex */
+  const render = frameIndex => {
+    index = frameIndex;
+    const { visual, text: explanation } = frames[index];
+    overlay.draw({ visual, cands: hit.scene.cands, level: "full" });
+    text.textContent = explanation;
+    progress.textContent = frames.length > 1 ? `${index + 1}/${frames.length}` : "";
+    prev.disabled = index === 0;
+    next.disabled = index === frames.length - 1;
+  };
+  const head = el(
+    "div",
+    { class: "hint-head" },
+    el("h2", { class: "hint-chip", text: `${t.name} · ${TIER_NAMES[t.tier]}` }),
+    progress
   );
-  createOverlay(wrap).draw({ visual: hit.scene.step.visual, cands: hit.scene.cands, level: "full" });
+  const card = el("section", { class: "hint-card" }, head, text);
+  if (frames.length > 1) card.append(el("div", { class: "hint-nav" }, prev, next));
+  wrap.append(card);
+  root.append(el("section", { class: "preview-card" }, wrap));
+  render(0);
 }

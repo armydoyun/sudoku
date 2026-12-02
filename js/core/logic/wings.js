@@ -38,7 +38,7 @@ export const xyWing = (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, z]),
             cells: [pivot, a, b],
             digits: [x, y, z],
-            detail: `중심 ${josa(cellName(pivot), "이")} ${josa(x, "이든")} ${josa(y, "이든")} 두 날개 중 하나는 ${josa(z, "이다")}. 두 날개를 모두 보는 칸은 ${josa(z, "이")} 아니다`,
+            detail: `중심 ${josa(cellName(pivot), "이")} ${josa(x, "이든")} ${josa(y, "이든")} 두 날개 중 하나는 ${josa(z, "이에요")}. 두 날개를 모두 보는 칸은 ${josa(z, "이")} 아니에요.`,
             visual: {
               cells: [
                 { cell: pivot, role: "pivot" },
@@ -83,7 +83,7 @@ export const xyzWing = (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, z]),
             cells: [pivot, a, b],
             digits: digitsOf(g.cands[pivot]),
-            detail: `중심 ${josa(cellName(pivot), "과")} 두 날개 중 하나는 반드시 ${josa(z, "이다")}. 세 칸을 모두 보는 칸은 ${josa(z, "이")} 아니다`,
+            detail: `중심 ${josa(cellName(pivot), "과")} 두 날개 중 하나는 반드시 ${josa(z, "이에요")}. 세 칸을 모두 보는 칸은 ${josa(z, "이")} 아니에요.`,
             visual: {
               cells: [
                 { cell: pivot, role: "pivot" },
@@ -126,7 +126,7 @@ export const wWing = (/** @type {Grid} */ g) => {
                 eliminations: elim.map(c => [c, y]),
                 cells: [a, b, e1, e2],
                 digits: [x, y],
-                detail: `두 칸이 모두 ${josa(x, "이면")} ${x}의 강한 링크 양 끝이 모두 거짓이 된다. 그래서 둘 중 하나는 ${josa(y, "이다")}`,
+                detail: `두 칸이 모두 ${josa(x, "이면")} ${x}의 강한 링크 양 끝이 모두 빠져요. 그래서 둘 중 하나는 ${josa(y, "이에요")}.`,
                 visual: {
                   cells: [
                     { cell: a, role: "pattern" },

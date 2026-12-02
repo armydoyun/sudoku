@@ -49,7 +49,7 @@ export const simpleColors = (/** @type {Grid} */ g) => {
             eliminations: s.map(c => [c, d]),
             cells: cluster,
             digits: [d],
-            detail: `${d}의 강한 링크를 두 색으로 칠하면 같은 색 두 칸이 서로 본다. 그 색은 모두 ${josa(d, "이")} 아니다`,
+            detail: `${d}의 강한 링크를 두 색으로 칠하면 같은 색 두 칸이 서로 같은 행·열·상자를 공유해요. 그 색은 모두 ${josa(d, "이")} 아니에요.`,
             visual,
           });
       }
@@ -64,7 +64,7 @@ export const simpleColors = (/** @type {Grid} */ g) => {
           eliminations: elim.map(c => [c, d]),
           cells: cluster,
           digits: [d],
-          detail: `${d}의 강한 링크를 두 색으로 칠하면 한 색은 반드시 ${josa(d, "이다")}. 두 색을 모두 보는 칸은 ${josa(d, "이")} 아니다`,
+          detail: `${d}의 강한 링크를 두 색으로 칠하면 한 색은 반드시 ${josa(d, "이에요")}. 두 색을 모두 보는 칸은 ${josa(d, "이")} 아니에요.`,
           visual,
         });
     }

@@ -115,7 +115,7 @@ export const chain = kind => {
       eliminations: elim.map(n => [cellOf(n), digitOf(n)]),
       cells: path.map(cellOf),
       digits: path.map(digitOf),
-      detail: `${label} ${end(path[0])}부터 ${end(path[path.length - 1])}까지 링크 ${path.length - 1}개. 양 끝 중 하나는 참이라 둘을 모두 보는 후보는 거짓이다`,
+      detail: `${label} ${end(path[0])}부터 ${end(path[path.length - 1])}까지 링크 ${path.length - 1}개를 이어요. 양 끝 중 하나는 참이라 둘을 모두 보는 후보는 들어갈 수 없어요.`,
       visual: {
         cands: path.map(n => ({ cell: cellOf(n), digit: digitOf(n), role: /** @type {const} */ ("on") })),
         links: path.slice(1).map((n, i) => ({
