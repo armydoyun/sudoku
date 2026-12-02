@@ -205,18 +205,22 @@ test("겹치는 숫자는 실수로 표시되고, 설정에서 표시 기준을 
   await ctx.close();
 });
 
-test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", async () => {
-  const { ctx, page } = await openApp();
-  const { puzzle, solution } = await openPuzzle(page, SEED, "easy");
+/** 정답을 모두 넣어 판을 끝낸다 */
+const solveAll = async (page, { puzzle, solution }) => {
   for (let i = 0; i < 81; i++) {
     if (puzzle[i]) continue;
     await cell(page, i).click();
     await page.keyboard.press(String(solution[i]));
   }
   await page.locator("#result-card").waitFor();
+};
+
+test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", async () => {
+  const { ctx, page } = await openApp();
+  await solveAll(page, await openPuzzle(page, SEED, "easy"));
   assert.equal(await page.locator("#result-title").textContent(), "완성");
   assert.match((await page.locator("#result-summary").textContent()) ?? "", /^\d\d:\d\d · 실수 0$/);
-  assert.equal(await page.locator("#result-note").textContent(), "첫 기록");
+  assert.equal(await page.locator("#result-note").textContent(), "첫 기록 · 힌트 없이");
   assert.match(
     (await page.locator("#result-rating").textContent()) ?? "",
     /^가장 어려운 해법: (풀 하우스|네이키드 싱글|히든 싱글)\(기초\) · 난이도 점수 \d+$/,
@@ -231,15 +235,65 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   );
   assert.equal(await page.locator("#continue-game").isVisible(), false, "끝낸 판은 이어서 하지 않는다");
 
-  // 기록 대화상자: 두 번 눌러 지운다
+  // 둘째 판: 연속 완료
+  await solveAll(page, await openPuzzle(page, SEED + 1, "easy"));
+  assert.match((await page.locator("#result-note").textContent()) ?? "", /연속 2판$/);
+  await page.locator("#result-home").click();
+  assert.match((await page.locator("#records-meta").textContent()) ?? "", /^완료 2회 · 연속 2판$/);
+
+  // 손댄 판을 끝내지 않고 다른 판을 열면 연속이 끊긴다(최고 연속은 남는다)
+  const third = await openPuzzle(page, SEED + 2, "easy");
+  await cell(page, third.puzzle.indexOf(0)).click();
+  await page.keyboard.press("1");
+  await page.keyboard.press("Escape");
+  await openPuzzle(page, SEED + 3, "easy");
+  await page.keyboard.press("Escape");
+
+  // 기록 대화상자: 요약과 난이도별 [최고 | 힌트 없이 | 평균 | 완료]
   await page.locator("#open-records").click();
-  assert.equal(await page.locator('#records tr[data-difficulty="easy"] td').nth(2).textContent(), "1회");
+  const level = (d, key) => page.locator(`#records [data-difficulty="${d}"] [data-stat="${key}"]`);
+  const stat = key => page.locator(`#records .record-summary [data-stat="${key}"] dd`).textContent();
+  assert.equal(await stat("streak"), "0판");
+  assert.equal(await stat("streak-best"), "2판");
+  assert.equal(await stat("clean"), "2회");
+  for (const k of ["best", "clean-best", "average"])
+    assert.match((await level("easy", k).locator("dd").textContent()) ?? "", /^\d\d:\d\d$/);
+  assert.equal(await level("easy", "wins").textContent(), "완료 2회");
+  assert.equal(await level("hard", "average").locator("dd").textContent(), "-");
+  // 두 번 눌러 지운다
   await page.locator("#records-reset").click();
   assert.equal(await page.locator("#records-reset").getAttribute("data-armed"), "1");
   await page.locator("#records-reset").click();
-  assert.equal(await page.locator('#records tr[data-difficulty="easy"] td').nth(2).textContent(), "0회");
+  assert.equal(await level("easy", "wins").textContent(), "완료 0회");
+  assert.equal(await stat("streak-best"), "0판");
   await page.locator("#records-close").click();
   assert.equal(await page.locator('#mode-list .menu-row[data-difficulty="easy"] .mode-best').textContent(), "");
+  await ctx.close();
+});
+
+test("320px: 긴 기록(1시간 넘는 시간)도 기록 대화상자 안에 들어간다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 320, height: 640 }, mobile: true });
+  const level = { best: 3_725_000, cleanBest: 3_725_000, wins: 99, cleanWins: 99, totalMs: 99 * 3_725_000, timed: 99 };
+  await page.evaluate(
+    l =>
+      localStorage.setItem(
+        "sudoku.records",
+        JSON.stringify({ levels: { easy: l, medium: l, hard: l, expert: l }, streak: { current: 120, best: 999 } })
+      ),
+    level
+  );
+  await page.reload();
+  await page.locator("#open-records").click();
+  await page.locator("#records").waitFor();
+  const overflow = await page.evaluate(() => {
+    const dialog = document.getElementById("records");
+    const edge = dialog.getBoundingClientRect().right;
+    return [...dialog.querySelectorAll(".record-level dd, .record-summary dd, .record-level-head > *")]
+      .filter(n => n.getBoundingClientRect().right > edge - 1 || n.scrollWidth > n.clientWidth + 1)
+      .map(n => n.textContent);
+  });
+  assert.deepEqual(overflow, []);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await ctx.close();
 });
 

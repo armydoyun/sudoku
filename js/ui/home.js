@@ -1,4 +1,5 @@
 // 첫 화면: 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
+import { totalWins } from "../core/records.js";
 import { button, menuRow, segmented, setSegmented, textInput } from "./components.js";
 import { el } from "./dom.js";
 import { MAX_SEED } from "../core/game.js";
@@ -17,7 +18,7 @@ export const DIFFICULTY_INFO = Object.freeze({
 
 export const DIFFICULTY_ORDER = /** @type {Difficulty[]} */ (Object.keys(DIFFICULTY_INFO));
 
-/** @param {{ best: number | null, wins: number } | undefined} r */
+/** @param {import("../core/records.js").RecordEntry | undefined} r */
 const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} */ (r.best))} · 완료 ${r.wins}회` : "");
 
 /**
@@ -85,7 +86,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, notice }) => {
         menuRow({
           title: DIFFICULTY_INFO[d].name,
           desc: DIFFICULTY_INFO[d].desc,
-          meta: recordMeta(records[d]),
+          meta: recordMeta(records.levels[d]),
           "data-difficulty": d,
           onClick: () => onStart(d),
         })
@@ -103,8 +104,9 @@ export const mountHome = ({ onStart, onOpen, onContinue, notice }) => {
           .map(part => part.replace(/ /g, "\u00a0"))
           .join(" · ")
       : "";
-    const wins = Object.values(records).reduce((n, r) => n + r.wins, 0);
-    recordsMeta.textContent = wins ? `완료 ${wins}회` : "";
+    const wins = totalWins(records);
+    const streak = records.streak.current;
+    recordsMeta.textContent = wins ? `완료 ${wins}회` + (streak > 1 ? ` · 연속 ${streak}판` : "") : "";
   };
 
   return { update };

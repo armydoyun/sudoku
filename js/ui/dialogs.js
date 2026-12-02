@@ -4,6 +4,7 @@ import { el, fieldRow, fillDialog, focusKey, restoreFocus } from "./dom.js";
 import { ACTIONS, DEFAULT_KEYMAP, SLOTS, assignKey, clearKey, keyLabel } from "../input/keymap.js";
 import { keycap, keyGuideRows } from "./keycap.js";
 import { formatTime } from "../core/time.js";
+import { averageTime } from "../core/records.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER } from "./home.js";
 
 /** @typedef {import("../app/settings.js").Settings} Settings */
@@ -276,50 +277,68 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
 };
 
 /**
+ * 기록: 연속 완료 요약 + 난이도마다 카드 [이름 · 완료 n회 / 최고 | 힌트 없이 | 평균]. 없는 값은 "-".
+ * 좁은 화면에서도 넘치지 않게 표 대신 카드(세 칸 격자)로 쌓는다.
+ * @param {Records} records
+ */
+const recordsBody = records => {
+  const time = (/** @type {number | null} */ ms) => (ms ? formatTime(ms) : "-");
+  /** @param {Array<[string, string, string]>} stats [이름, 값, data-stat] */
+  const statGrid = (cls, stats) =>
+    el(
+      "dl",
+      { class: cls },
+      ...stats.map(([label, value, key]) =>
+        el("div", { "data-stat": key }, el("dt", { text: label }), el("dd", { class: "num", text: value }))
+      )
+    );
+  const clean = Object.values(records.levels).reduce((n, r) => n + r.cleanWins, 0);
+  const summary = statGrid("record-summary", [
+    ["연속 완료", `${records.streak.current}판`, "streak"],
+    ["최고 연속", `${records.streak.best}판`, "streak-best"],
+    ["힌트 없이", `${clean}회`, "clean"],
+  ]);
+  const levels = DIFFICULTY_ORDER.map(d => {
+    const r = records.levels[d];
+    return el(
+      "section",
+      { class: "record-level", "data-difficulty": d, "aria-label": DIFFICULTY_INFO[d].name },
+      el(
+        "div",
+        { class: "record-level-head" },
+        el("strong", { text: DIFFICULTY_INFO[d].name }),
+        el("span", { "data-stat": "wins", text: `완료 ${r?.wins ?? 0}회` })
+      ),
+      statGrid("record-stats", [
+        ["최고", time(r?.best ?? null), "best"],
+        ["힌트 없이", time(r?.cleanBest ?? null), "clean-best"],
+        ["평균", time(averageTime(r)), "average"],
+      ])
+    );
+  });
+  return el("section", { class: "field-section records" }, summary, el("div", { class: "record-levels" }, ...levels));
+};
+
+/**
  * @param {HTMLDialogElement} dialog
  * @param {Records} records
- * @param {() => void} onReset
+ * @param {() => Records} onReset 지운 뒤의 기록을 돌려준다
  */
 export const openRecords = (dialog, records, onReset) => {
-  const table = el(
-    "table",
-    { class: "record-table" },
-    el(
-      "thead",
-      {},
-      el("tr", {}, el("th", { text: "난이도" }), el("th", { text: "최고 기록" }), el("th", { text: "완료" }))
-    ),
-    el(
-      "tbody",
-      {},
-      ...DIFFICULTY_ORDER.map(d =>
-        el(
-          "tr",
-          { "data-difficulty": d },
-          el("td", { text: DIFFICULTY_INFO[d].name }),
-          el("td", { text: records[d]?.best ? formatTime(records[d].best) : "-" }),
-          el("td", { text: `${records[d]?.wins ?? 0}회` })
-        )
-      )
-    )
-  );
+  const body = el("div", {}, recordsBody(records));
   const status = notice();
   const reset = confirmButton({
     id: "records-reset",
     label: "기록 지우기",
     confirmLabel: "정말 지우기",
     onConfirm: () => {
-      onReset();
-      for (const row of table.querySelectorAll("tbody tr")) {
-        row.children[1].textContent = "-";
-        row.children[2].textContent = "0회";
-      }
+      body.replaceChildren(recordsBody(onReset()));
       status.textContent = "기록을 지웠어요.";
     },
   });
   fillDialog(dialog, {
     title: "기록",
-    body: el("div", {}, el("section", { class: "field-section" }, table)),
+    body,
     notice: status,
     actions: [reset],
     closeId: "records-close",
