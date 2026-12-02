@@ -71,7 +71,10 @@ const assertLesson = (g, step) => {
     assert.ok(visual.units.length || visual.cells.length || visual.cands.length, text);
     assert.ok(!visual.cands.some(mark => mark.role === "off" || mark.role === "place"), text);
     for (const { cell, role } of visual.cells) if (role === "clue") assert.ok(g.values[cell], text);
-    for (const { cell, digit } of visual.cands) assert.ok(g.cands[cell] & bit(digit), text);
+    for (const { cell, digit, role } of visual.cands) {
+      const available = Boolean(g.cands[cell] & bit(digit));
+      assert.equal(available, role !== "blocked", text);
+    }
   }
   const { cands } = frames.at(-1).visual;
   assert.deepEqual(

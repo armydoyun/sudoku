@@ -35,8 +35,8 @@ export const createOverlay = board => {
     root.append(node);
   };
 
-  /** @param {{ visual: Visual, cands: number[], level: "region" | "full" }} scene */
-  const draw = ({ visual, cands, level }) => {
+  /** @param {{ visual: Visual, cands: number[], notes?: number[], level: "region" | "full" }} scene */
+  const draw = ({ visual, cands, notes: playerNotes, level }) => {
     clear();
     board.classList.add("has-hint");
     const primary = visual.units.find(unit => unit.role !== "cover");
@@ -78,10 +78,11 @@ export const createOverlay = board => {
         add(el("span", { class: "place", text: String(placement.digit) }), rowOf(cell), colOf(cell));
         continue;
       }
+      const mask = marks.some(mark => mark.role === "blocked") && playerNotes?.[cell] ? playerNotes[cell] : cands[cell];
       const notes = el("div", { class: "hint-candidates", "data-cell": String(cell) });
       for (let digit = 1; digit <= 9; digit++) {
         const mark = marks.find(mark => mark.digit === digit);
-        const visible = mark || cands[cell] & (1 << (digit - 1));
+        const visible = mark || mask & (1 << (digit - 1));
         notes.append(
           el("span", {
             class: mark ? `hint-candidate mark mark-${mark.role}` : "hint-candidate ghost",

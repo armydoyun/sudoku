@@ -4,7 +4,7 @@ import { onCands } from "./logic/step.js";
 
 /** @typedef {import("./hint.js").Scene} Scene */
 /** @typedef {import("./logic/step.js").Visual} Visual */
-/** @typedef {{ text: string, visual: Visual }} Explanation */
+/** @typedef {{ text: string, visual: Visual, examples?: number[][] }} Explanation */
 
 /** @param {string} text @param {Partial<Visual>} [marks] @returns {Explanation} */
 const frame = (text, marks = {}) => ({ text, visual: { units: [], cells: [], cands: [], links: [], ...marks } });
@@ -51,14 +51,25 @@ const explainHiddenSingle = ({ step }, board) => {
       visual: {
         units: [],
         cells,
-        cands: [],
+        cands: onCands(
+          blocked.map(cell => [cell, digit]),
+          "blocked"
+        ),
         links: [],
       },
     });
   }
+  const clues = frames.flatMap(frame => frame.visual.cells.filter(mark => mark.role === "clue"));
   frames.push({
     text: `${area}에서 ${josa(digit, "을")} 넣을 수 있는 자리는 ${cellName(target)}뿐이에요. 그 칸에 다른 후보가 있어도 ${area}의 ${josa(digit, "은")} 여기에 넣어야 해요.`,
-    visual: { ...step.visual, units: [], cells: [focus(target)] },
+    visual: {
+      ...step.visual,
+      units: [],
+      cells: [
+        focus(target),
+        ...clues.filter((mark, i) => clues.findIndex(clue => clue.cell === mark.cell) === i).slice(0, 2),
+      ],
+    },
   });
   return frames;
 };
@@ -87,37 +98,52 @@ const explainChain = ({ step, cands }) => {
     const destination = strong ? "들어가야 해요" : "빠져요";
     return frame(
       `출발 · ${name(from)}가 ${source}.${index === 0 ? " 이렇게 가정해 볼게요." : ""}\n근거 · ${rule}\n도착 · ${name(to)}는 ${destination}.`,
-      { cands: [...onCands([from], "on"), ...onCands([to], "b")] }
+      {
+        cands: [
+          ...onCands([from], strong ? "assumed-out" : "assumed-in"),
+          ...onCands([to], strong ? "assumed-in" : "assumed-out"),
+        ],
+      }
     );
   });
   for (const [endpoint, condition] of /** @type {const} */ ([
     [first, `처음 후보인 ${name(first)}가 들어가는 경우예요.`],
     [last, `처음 후보가 빠지는 경우예요. 앞에서 따라간 연결에 의해 ${name(last)}가 들어가요.`],
   ])) {
-    const [target] = step.eliminations;
-    const conflict =
-      endpoint[0] === target[0]
-        ? "같은 칸에는 두 숫자가 함께 들어갈 수 없어요."
-        : `${unitName(/** @type {number} */ (commonHouse(endpoint[0], target[0])))}에는 같은 숫자가 두 번 들어갈 수 없어요.`;
+    /** @type {Map<string, Array<[number, number]>>} */
+    const conflicts = new Map();
+    for (const target of step.eliminations) {
+      const reason =
+        endpoint[0] === target[0] ? "같은 칸" : unitName(/** @type {number} */ (commonHouse(endpoint[0], target[0])));
+      conflicts.set(reason, [...(conflicts.get(reason) ?? []), target]);
+    }
+    const deductions = [...conflicts]
+      .map(([reason, targets]) => `${reason}에 있으므로 ${targets.map(name).join(", ")}는 빠져요.`)
+      .join(" ");
     frames.push(
-      frame(`${condition} ${conflict} 그래서 ${name(target)}는 빠져요.`, {
-        cands: [...onCands([endpoint]), ...onCands([target], "b")],
+      frame(`${condition} ${deductions}`, {
+        cands: [...onCands([endpoint], "assumed-in"), ...onCands(step.eliminations, "assumed-out")],
       })
     );
   }
-  frames.push(resultFrame(step));
+  frames.push(resultFrame(step, { cands: onCands([first, last]) }));
   return frames;
 };
 
 /** @typedef {Scene["step"]} Step */
 
-/** @param {Step} step */
-const resultFrame = step => {
+/** @param {Step} step @param {Partial<Visual>} [evidence] */
+const resultFrame = (step, evidence = {}) => {
+  const results = step.visual.cands.filter(mark => mark.role === "place" || mark.role === "off");
+  const support = (evidence.cands ?? [])
+    .filter(mark => !results.some(result => result.cell === mark.cell && result.digit === mark.digit))
+    .slice(0, 2);
+  const cands = [...support, ...results];
   if (step.placements.length) {
     const [[cell, digit]] = step.placements;
     return frame(`${cellName(cell)}에 숫자 ${josa(digit, "을")} 넣을 수 있어요.`, {
-      cells: [focus(cell)],
-      cands: step.visual.cands.filter(mark => mark.role === "place"),
+      cells: [focus(cell), ...(evidence.cells ?? []).filter(mark => mark.role === "clue").slice(0, 2)],
+      cands,
     });
   }
   const [[cell, digit]] = step.eliminations;
@@ -126,7 +152,7 @@ const resultFrame = step => {
     count === 1
       ? `${cellName(cell)}에서 후보 ${josa(digit, "을")} 지울 수 있어요.`
       : `앞에서 확인한 조건에 따라 줄이 그어진 후보 ${count}개를 지울 수 있어요. 적용하면 메모에 반영해요.`,
-    { cands: step.visual.cands.filter(mark => mark.role === "off") }
+    { cands }
   );
 };
 
@@ -141,9 +167,16 @@ const explainSingles = ({ step, cands }, board) => {
         units: [house(unit)],
         cells: [focus(cell)],
       }),
-      frame(`이 영역에는 1부터 9까지 한 번씩 들어가요. 이미 놓인 숫자를 빼면 ${digit}만 남아요.`, {
-        cells: [...placed.map(cell => ({ cell, role: /** @type {const} */ ("clue") })), focus(cell)],
-      }),
+      frame(
+        `이미 놓인 숫자는 ${placed
+          .map(index => board[index])
+          .sort((a, b) => a - b)
+          .join("·")}예요. 1부터 9까지 한 번씩 써야 하므로 ${digit}만 남아요.`,
+        {
+          units: [house(unit)],
+          cells: [focus(cell)],
+        }
+      ),
     ];
   }
   const frames = [
@@ -163,6 +196,10 @@ const explainSingles = ({ step, cands }, board) => {
         `${unitName(unit)}에 이미 ${clues.map(index => board[index]).join("·")} 숫자가 있어요. 이 숫자들은 강조한 빈칸에 들어갈 수 없어요.`,
         {
           cells: [focus(cell), ...clues.map(cell => ({ cell, role: /** @type {const} */ ("clue") }))],
+          cands: onCands(
+            clues.map(index => [cell, board[index]]),
+            "blocked"
+          ),
         }
       )
     );
@@ -170,7 +207,13 @@ const explainSingles = ({ step, cands }, board) => {
   if (remaining.size)
     frames.push(
       frame(`숫자 ${[...remaining].join("·")}도 현재 메모나 앞 장면에서 이미 제외됐어요. 남은 후보를 확인해 보세요.`, {
-        cands: onCands(digitsOf(cands[cell]).map(d => [cell, d])),
+        cands: [
+          ...onCands(digitsOf(cands[cell]).map(d => [cell, d])),
+          ...onCands(
+            [...remaining].map(d => [cell, d]),
+            "blocked"
+          ),
+        ],
       })
     );
   return frames;
@@ -267,14 +310,21 @@ const explainEmptyRectangle = step => {
     frame(
       `${unitName(line.unit)}에서는 ${name(from)} 또는 ${name(to)} 중 하나가 들어가야 해요. ${name(to)}가 들어가면 같은 줄의 ${name([target, digit])}는 빠져요.`,
       {
-        cands: [...onCands([from, to]), ...onCands([[target, digit]], "b")],
+        cands: [...onCands([to], "assumed-in"), ...onCands([[target, digit]], "assumed-out")],
       }
     ),
     frame(
       `반대로 ${name(from)}가 들어가면 상자에서 같은 줄의 자리가 모두 막혀요. 상자 안의 ${digit}은 ${unitName(remainingHouse)}에 들어가므로 ${name([target, digit])}는 이번에도 빠져요.`,
       {
         units: [house(remainingHouse)],
-        cands: [...surviving, ...onCands([[target, digit]], "b")],
+        cands: [
+          ...onCands([from], "assumed-in"),
+          ...step.visual.cands
+            .filter(mark => mark.role === "on" && UNITS[box.unit].includes(mark.cell) && !surviving.includes(mark))
+            .map(mark => ({ ...mark, role: /** @type {const} */ ("assumed-out") })),
+          ...surviving,
+          ...onCands([[target, digit]], "assumed-out"),
+        ],
       }
     ),
   ];
@@ -297,7 +347,7 @@ const explainWing = ({ step, cands }) => {
       frame(
         `${name(middle.from)}와 ${name(middle.to)} 중 하나는 들어가야 해요. 양쪽 빈칸이 모두 ${x}라면 이 두 자리의 ${x}가 모두 막혀요.`,
         {
-          cands: [...onCands([first.from, last.to], "b"), ...onCands([middle.from, middle.to])],
+          cands: [...onCands([first.from, last.to], "assumed-in"), ...onCands([middle.from, middle.to], "assumed-out")],
         }
       ),
       frame(
@@ -324,20 +374,32 @@ const explainWing = ({ step, cands }) => {
         `중심 A에 ${josa(/** @type {number} */ (digit), "이")} 들어가면 ${cellName(wing)}에서 같은 후보가 빠져요. 그 날개에는 ${z}만 남아요.`,
         {
           cells: marks.filter(mark => mark.cell === a || mark.cell === wing),
-          cands: onCands([
-            [a, /** @type {number} */ (digit)],
-            [wing, z],
-          ]),
+          cands: [
+            ...onCands(
+              [
+                [a, /** @type {number} */ (digit)],
+                [wing, z],
+              ],
+              "assumed-in"
+            ),
+            ...onCands([[wing, /** @type {number} */ (digit)]], "assumed-out"),
+          ],
         }
       );
     }),
+    ...(step.technique === "xyz-wing"
+      ? [
+          frame(`중심 A에 ${josa(z, "이")} 들어가는 경우예요. 중심과 같은 영역의 후보 ${z}도 빠져요.`, {
+            cells: marks.filter(mark => mark.cell === a),
+            cands: onCands([[a, z]], "assumed-in"),
+          }),
+        ]
+      : []),
     frame(
       step.technique === "xyz-wing"
-        ? `중심 A가 ${z}인 경우도 있어요. 어느 경우든 중심이나 두 날개 중 한 칸이 ${z}이므로, 세 칸 모두의 영향을 받는 자리는 ${z}가 될 수 없어요.`
-        : `중심 A의 어느 후보가 맞아도 날개 중 하나는 ${josa(z, "이에요")}. 두 날개 모두의 영향을 받는 자리는 ${z}가 될 수 없어요.`,
-      {
-        cells: marks,
-      }
+        ? `어느 경우든 중심이나 두 날개 중 한 칸이 ${z}예요. 세 칸 모두의 영향을 받는 자리에는 들어갈 수 없어요.`
+        : `중심 A의 어느 후보가 맞아도 날개 B와 C 중 하나는 ${josa(z, "이에요")}. 두 날개의 영향을 모두 받는 자리에서는 지울 수 있어요.`,
+      { cells: marks, cands: onCands((step.technique === "xyz-wing" ? [a, b, c] : [b, c]).map(cell => [cell, z])) }
     ),
   ];
 };
@@ -356,18 +418,28 @@ const explainRectangle = ({ step, cands }) => {
       cells: corners,
       cands: pairMarks,
     }),
-    frame(
-      `네 칸을 이 두 숫자로만 채우면 서로 바꿔도 같은 행·열·상자의 규칙을 만족해요. 해가 하나인 퍼즐에서는 이 두 가지 배치가 모두 가능할 수 없어요.`,
-      {
-        cells: corners,
-        cands: pairMarks,
-      }
-    ),
+    {
+      ...frame(
+        `네 칸을 이 두 숫자로만 채우면 서로 바꿔도 같은 행·열·상자의 규칙을 만족해요. 해가 하나인 퍼즐에서는 두 배치가 모두 가능할 수 없어요.`,
+        { cells: corners, cands: pairMarks }
+      ),
+      examples: [
+        [pair[0], pair[1], pair[1], pair[0]],
+        [pair[1], pair[0], pair[0], pair[1]],
+      ],
+    },
     frame(
       roof.length === 1
         ? `나머지 세 칸에는 ${pair.join("·")}만 있어요. 다른 숫자가 들어갈 수 있는 곳은 ${cellName(roof[0])}뿐이에요.`
         : `다른 숫자가 들어갈 수 있는 곳은 표시한 두 칸뿐이에요. 그중 한 곳에는 ${step.eliminations[0][1]}이 들어가므로 두 칸 모두의 영향을 받는 자리에서 지울 수 있어요.`,
-      { cells: roof.map(focus) }
+      {
+        cells: roof.map(focus),
+        cands: onCands(
+          roof.flatMap(cell =>
+            digitsOf(cands[cell] & ~mask).map(digit => /** @type {[number, number]} */ ([cell, digit]))
+          )
+        ),
+      }
     ),
   ];
 };
@@ -413,19 +485,27 @@ const explainColors = step => {
 
 /** @param {Scene} scene */
 const explainAls = ({ step, cands }) => {
-  const groups = step.visual.cells;
+  const groups = step.visual.cells.map(mark => ({
+    ...mark,
+    group: mark.role === "a" ? /** @type {const} */ ("A") : /** @type {const} */ ("B"),
+  }));
   const z = step.eliminations[0][1];
   const x = step.digits.find(digit => digit !== z);
   const marks = step.visual.cands.filter(mark => mark.role === "on");
   return [
     ...[/** @type {const} */ ("a"), /** @type {const} */ ("b")].map(role => {
-      const cells = groups
-        .filter(mark => mark.role === role)
-        .map(mark => ({ ...mark, group: role === "a" ? /** @type {const} */ ("A") : /** @type {const} */ ("B") }));
+      const cells = groups.filter(mark => mark.role === role);
       const digits = digitsOf(cells.reduce((mask, mark) => mask | cands[mark.cell], 0));
       return frame(
         `묶음 ${role.toUpperCase()}는 같은 영역의 ${cells.length}칸에 후보가 ${digits.join("·")}예요. 후보 하나가 빠지면 남은 숫자를 모두 써야 해요.`,
-        { cells }
+        {
+          cells,
+          cands: onCands(
+            cells.flatMap(mark =>
+              digitsOf(cands[mark.cell]).map(digit => /** @type {[number, number]} */ ([mark.cell, digit]))
+            )
+          ),
+        }
       );
     }),
     frame(`두 묶음에서 ${x}를 넣을 수 있는 자리들이 서로 충돌해요. 그래서 적어도 한 묶음에는 ${x}가 들어가지 않아요.`, {
@@ -492,5 +572,17 @@ export const explainStep = (scene, board) => {
     default:
       lesson = [frame(step.detail, step.visual)];
   }
-  return [...lesson, resultFrame(step)];
+  const evidence = lesson.at(-1).visual;
+  return [
+    ...lesson,
+    resultFrame(step, {
+      cells: evidence.cells,
+      cands: evidence.cands
+        .filter(mark => ["on", "a", "b"].includes(mark.role))
+        .map(mark => ({
+          ...mark,
+          group: mark.group ?? evidence.cells.find(cell => cell.cell === mark.cell)?.group,
+        })),
+    }),
+  ];
 };
