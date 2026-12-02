@@ -1,26 +1,11 @@
 import { createGame } from "./game.js";
-import { bit, createGrid } from "./logic/grid.js";
-import { TECHNIQUE_BY_ID } from "./logic/index.js";
+import { samplePuzzle } from "./generator.js";
+import { ALL, bit, createGrid } from "./logic/grid.js";
+import { TECHNIQUE_BY_ID, applyStep, nextStep } from "./logic/index.js";
+import { PRACTICE_BOARDS } from "./practice-boards.js";
 import { solve } from "./sudoku.js";
 
-/** @type {ReadonlyArray<{ id: string, difficulty: import("./generator.js").Level, board: string }>} */
-export const EXERCISES = Object.freeze([
-  {
-    id: "hidden-single",
-    difficulty: "easy",
-    board: "096000000700000908801097460650000249472900000910020076360159020009040001100030690",
-  },
-  {
-    id: "pointing",
-    difficulty: "medium",
-    board: "265700080897006000143080607026400003000020006004600270601005002000091560050060000",
-  },
-  {
-    id: "x-wing",
-    difficulty: "hard",
-    board: "248006139579413862163928700986300500415890306327600980754239618892160403631084290",
-  },
-]);
+const TIER_DIFFICULTY = /** @type {const} */ (["easy", "medium", "hard", "expert"]);
 
 /** @typedef {import("./game.js").Game} Game */
 /** @typedef {import("./hint.js").Scene} Scene */
@@ -28,23 +13,53 @@ export const EXERCISES = Object.freeze([
 
 /** 연습 시작 시점에 보이는 후보에서 목표 해법을 찾는다. @param {Game} game */
 export const practiceScene = game => {
-  if (!game.practice) return null;
+  if (!game.practice || !Object.hasOwn(TECHNIQUE_BY_ID, game.practice)) return null;
   const grid = createGrid(game.puzzle);
-  const step = TECHNIQUE_BY_ID[game.practice]?.find(grid);
+  if (game.practiceCandidates) grid.cands = game.practiceCandidates;
+  const step = TECHNIQUE_BY_ID[game.practice].find(grid);
   return step ? { step, cands: grid.cands } : null;
 };
 
-/** @param {string} id */
-export const createPractice = id => {
-  const exercise = EXERCISES.find(item => item.id === id);
-  if (!exercise) return null;
-  const puzzle = [...exercise.board].map(Number);
-  const { solution, count } = solve(puzzle, { limit: 2 });
-  if (count !== 1 || !solution) return null;
-  const game = createGame(0, exercise.difficulty, { puzzle, solution, practice: id });
+/** 주어진 숫자와 이전 수를 재현해 해법 직전의 판을 얻는다. */
+const checkpoint = (/** @type {string | [number, number, number?]} */ source) => {
+  if (typeof source === "string") {
+    const puzzle = [...source].map(Number);
+    const { solution, count } = solve(puzzle, { limit: 2 });
+    return count === 1 && solution ? { puzzle, solution, candidates: null } : null;
+  }
+  const [index, moves, clues = 26] = source;
+  const { puzzle, solution } = samplePuzzle(index * 104729 + 13, clues);
+  const grid = createGrid(puzzle);
+  for (let i = 0; i < moves; i++) {
+    const found = nextStep(grid);
+    if (!found) return null;
+    applyStep(grid, found.step);
+  }
+  return { puzzle: grid.values, solution, candidates: grid.cands };
+};
+
+/**
+ * 원본 예제를 순서대로 쓰고, 한 바퀴마다 숫자를 바꾼다. 번호는 이어하기 및 다음 예제 선택에 쓴다.
+ * @param {string} id
+ * @param {number} [sequence]
+ */
+export const createPractice = (id, sequence = 0) => {
+  if (!Object.hasOwn(PRACTICE_BOARDS, id)) return null;
+  const examples = PRACTICE_BOARDS[id];
+  const start = checkpoint(examples[sequence % examples.length]);
+  if (!start) return null;
+  const offset = Math.floor(sequence / examples.length) % 9;
+  const rotate = (/** @type {number} */ digit) => (digit ? ((digit - 1 + offset) % 9) + 1 : 0);
+  const candidates = start.candidates?.map(mask => ((mask << offset) | (mask >>> (9 - offset))) & ALL) ?? null;
+  const game = createGame(sequence, TIER_DIFFICULTY[TECHNIQUE_BY_ID[id].tier - 1], {
+    puzzle: start.puzzle.map(rotate),
+    solution: start.solution.map(rotate),
+    practice: id,
+    practiceCandidates: candidates,
+  });
   const scene = practiceScene(game);
   if (!scene) return null;
-  if (scene.step.eliminations.length) game.notes = scene.cands;
+  if (scene.step.eliminations.length || candidates) game.notes = scene.cands.slice();
   return game;
 };
 

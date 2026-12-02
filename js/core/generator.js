@@ -23,6 +23,29 @@ const mix = (/** @type {number} */ seed, /** @type {number} */ attempt) =>
 /** @param {number[]} puzzle */
 const rate = puzzle => solveLogically(puzzle);
 
+/** 해가 하나인 한 후보 숫자를 빼서 시드로 재현할 수 있는 원본 판을 만든다. */
+const removeClues = (/** @type {() => number} */ rng, minClues = 0) => {
+  const solution = /** @type {number[]} */ (solve(Array(CELLS).fill(0), { rng }).solution);
+  const puzzle = solution.slice();
+  const order = shuffle(
+    Array.from({ length: CELLS }, (_, k) => k),
+    rng
+  );
+  let clues = CELLS;
+  for (const cell of order) {
+    if (clues <= minClues) break;
+    const keep = puzzle[cell];
+    puzzle[cell] = 0;
+    if (solve(puzzle, { limit: 2 }).count === 1) clues--;
+    else puzzle[cell] = keep;
+  }
+  return { puzzle, solution, order };
+};
+
+/** 난이도를 재기 전 원본 판을 연습과 풀이기 테스트에서 재현한다. */
+export const samplePuzzle = (/** @type {number} */ seed, /** @type {number} */ clues) =>
+  removeClues(createRng(seed), clues);
+
 /**
  * @param {number} seed
  * @param {Level} level
@@ -31,19 +54,8 @@ const rate = puzzle => solveLogically(puzzle);
 export const generatePuzzle = (seed, level) => {
   const target = LEVEL_TIER[level] ?? 2;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const rng = createRng(mix(seed >>> 0, attempt));
-    const solution = /** @type {number[]} */ (solve(Array(CELLS).fill(0), { rng }).solution);
-    const puzzle = solution.slice();
-    const order = shuffle(
-      Array.from({ length: CELLS }, (_, k) => k),
-      rng
-    );
     // 1) 해가 하나뿐인 한 힌트를 끝까지 뺀다(최소 퍼즐)
-    for (const i of order) {
-      const keep = puzzle[i];
-      puzzle[i] = 0;
-      if (solve(puzzle, { limit: 2 }).count !== 1) puzzle[i] = keep;
-    }
+    const { puzzle, solution, order } = removeClues(createRng(mix(seed >>> 0, attempt)));
     let r = rate(puzzle);
     if (r.solved && r.tier < target) continue; // 너무 쉽다 → 다음 시도
     // 2) 너무 어렵거나 논리로 안 풀리면, 뺀 힌트를 하나씩 되돌린다(뺀 순서의 역순)

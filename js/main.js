@@ -14,7 +14,7 @@ import { linkHash, linkUrl, shareLink, takeLink } from "./app/links.js";
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
 import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
-import { createPractice } from "./core/practice.js";
+import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName } from "./core/hint.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
@@ -78,7 +78,7 @@ const game = mountGame({
     lastWin = g;
     // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
     if (g.custom || g.practice) {
-      if (g.practice) save(practiceKey(g.practice), null);
+      if (g.practice) save(practiceKey(g.practice), { next: (g.seed + 1) >>> 0 });
       else {
         saved = null;
         save(KEYS.current, null);
@@ -108,7 +108,7 @@ const game = mountGame({
     return { ...result, daily };
   },
   onHome: () => showMenu(),
-  onNext: g => (g.practice ? startPractice(g.practice) : startNew(randomSeed(), g.difficulty)),
+  onNext: g => (g.practice ? startPractice(g.practice, (g.seed + 1) >>> 0) : startNew(randomSeed(), g.difficulty)),
   onCustom: check => startCustom(check),
   announce,
 });
@@ -221,13 +221,23 @@ const play = g => {
   );
 };
 
-/** @param {string} id */
-const startPractice = id => {
-  const exercise = createPractice(id);
+/** @param {string} id @param {number} [sequence] 결과 카드에서 새 예제를 열 때 지정 */
+const startPractice = (id, sequence) => {
+  const raw = load(practiceKey(id));
+  if (sequence === undefined) {
+    const previous = restoreGame(raw, DIFFICULTY_ORDER);
+    if (previous?.practice === id && practiceScene(previous)) {
+      generation++;
+      play(previous);
+      return;
+    }
+    const next = raw && typeof raw === "object" && "next" in raw ? raw.next : 0;
+    sequence = typeof next === "number" && Number.isInteger(next) && next >= 0 && next <= MAX_SEED ? next : 0;
+  }
+  const exercise = createPractice(id, sequence);
   if (!exercise) return;
-  const previous = restoreGame(load(practiceKey(id)), DIFFICULTY_ORDER);
   generation++;
-  play(previous?.practice === id && previous.puzzle.join("") === exercise.puzzle.join("") ? previous : exercise);
+  play(exercise);
 };
 
 /**
