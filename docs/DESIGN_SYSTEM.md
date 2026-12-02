@@ -105,6 +105,8 @@ button({ id: "open-seed-go", label: "열기", onClick: open });
 iconButton({ icon: "erase", label: "지우기", variant: "default", size: "m", onClick: () => input(0) });
 ```
 
+버튼 안 단축키(`kbd`)는 글자가 아니라 **키캡**(`.keycap`, `js/ui/keycap.js`)으로 보인다 — 지금 키 배치의 첫 키를 채우고(화살표 키는 아이콘), 키를 바꾸면 따라 바뀐다. tetri-sharp의 버튼과 같은 모양이다. 터치 화면에서는 숨긴다.
+
 정적 HTML(`index.html`)도 같은 구조를 그대로 적는다. 아이콘은 `<span data-icon="이름">`(시작할 때 SVG로 바뀐다),
 JS가 나중에 아이콘·글자를 바꾸는 자리는 `.btn-icon`·`.btn-label`에 훅 class를 덧붙인다.
 

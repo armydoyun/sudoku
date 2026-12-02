@@ -677,6 +677,6 @@ test("힌트 키도 설정에서 바꿀 수 있다", async () => {
   assert.equal(await chip(page), "");
   await page.keyboard.press("j");
   assert.equal(await chip(page), "다음 숫자");
-  assert.equal(await page.locator("#hint kbd").textContent(), "J");
+  assert.equal(await page.locator("#hint kbd > .keycap").textContent(), "J", "버튼 안 단축키는 키캡");
   await ctx.close();
 });
