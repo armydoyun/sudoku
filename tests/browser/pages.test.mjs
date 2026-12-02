@@ -59,7 +59,8 @@ const boardReady = async page => {
 };
 /** 번호로 열기 */
 const openPuzzle = async (page, seed, difficulty = "easy") => {
-  await page.locator(`#open-difficulty button[data-value="${difficulty}"]`).click();
+  await page.locator("#open-difficulty").click();
+  await page.locator(`#open-difficulty-list [data-value="${difficulty}"]`).click();
   await page.locator("#open-seed").fill(String(seed));
   await page.locator("#open-seed-go").click();
   await boardReady(page);

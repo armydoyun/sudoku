@@ -2,15 +2,13 @@
 // 해가 하나여야 받는다(겹침·해 없음·여러 해는 이유를 알려 고치게 한다). 논리 해법만으로 안 풀리는 퍼즐도 받되 "전문가"로 둔다.
 import { CELLS, conflicts, solve } from "./sudoku.js";
 import { solveWithHints } from "./logic/extended.js";
+import { difficultyFor } from "./difficulty.js";
 import { MAX_SEED } from "./game.js";
 
 /** @typedef {import("./generator.js").Level} Level */
 
 /** 해가 하나인 스도쿠의 힌트는 17개 이상이다(McGuire 외 2012) — 그보다 적으면 검사하지 않고 알린다 */
 export const MIN_CLUES = 17;
-
-/** @type {ReadonlyArray<Level>} 등급(1~4) → 난이도 */
-const LEVEL_OF_TIER = ["easy", "easy", "medium", "hard", "expert"];
 
 /**
  * 붙여 넣은 글 → 81칸. 숫자 1–9는 힌트, 0 · . · _ 는 빈칸. 띄어쓰기·줄바꿈·테두리 글자(| - + 등)는 무시한다.
@@ -80,7 +78,7 @@ export const checkCustom = board => {
     puzzle,
     solution: found.solution,
     seed: customSeed(puzzle),
-    difficulty: LEVEL_OF_TIER[tier] ?? "expert",
+    difficulty: r.solved ? difficultyFor(tier, r.hardCount, clues) : "expert-plus",
     logical: r.solved,
     rating: {
       tier,

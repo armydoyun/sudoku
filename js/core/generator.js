@@ -1,18 +1,13 @@
 // 난이도를 재서 만드는 퍼즐 생성기. 같은 번호·난이도면 늘 같은 퍼즐이다.
-// 난이도 = 논리 풀이기(js/core/logic)로 풀 때 꼭 필요한 가장 어려운 해법의 등급:
-//   쉬움 = 기초(싱글)만 · 보통 = 중급(교차·페어·트리플)이 필요 · 어려움 = 고급(피시·날개·유니크 렉탱글…)이 필요
-//   전문가 = 전문가(체인·ALS)가 필요. 논리로 풀 수 없는 퍼즐은 내지 않는다.
+// 최고 해법 등급과 해당 등급의 사용 횟수로 분류한다. 입문과 쉬움은 주어진 숫자 수로 나눈다.
 import { createRng, shuffle } from "./rng.js";
 import { CELLS, solve } from "./sudoku.js";
 import { solveLogically } from "./logic/index.js";
 
-/** @typedef {"easy" | "medium" | "hard" | "expert"} Level */
+import { INTRO_CLUES, LEVEL_TIER, difficultyFor, stepLimit } from "./difficulty.js";
 
-/** @type {Readonly<Record<Level, 1 | 2 | 3 | 4>>} */
-export const LEVEL_TIER = Object.freeze({ easy: 1, medium: 2, hard: 3, expert: 4 });
-
-/** 쉬운 판은 힌트를 넉넉히(등급은 그대로 두고) */
-const MIN_CLUES = Object.freeze({ easy: 34, medium: 28, hard: 0, expert: 0 });
+/** @typedef {import("./difficulty.js").Level} Level */
+export { LEVEL_TIER } from "./difficulty.js";
 
 const MAX_ATTEMPTS = 400;
 
@@ -52,34 +47,44 @@ export const samplePuzzle = (/** @type {number} */ seed, /** @type {number} */ c
  * @returns {{ puzzle: number[], solution: number[], rating: { tier: number, score: number, hardest: string | null, hardCount: number, counts: Record<string, number> }, attempts: number }}
  */
 export const generatePuzzle = (seed, level) => {
-  const target = LEVEL_TIER[level] ?? 2;
+  if (!Object.hasOwn(LEVEL_TIER, level)) throw new RangeError(level);
+  const target = LEVEL_TIER[level];
+  const limit = stepLimit(level);
+  const minClues = level === "intro" ? INTRO_CLUES : level === "easy" ? 34 : target === 2 ? 28 : 0;
+  /** @param {ReturnType<typeof rate>} rating */
+  const tooHard = rating =>
+    !rating.solved || rating.tier > target || (rating.tier === target && rating.hardCount > limit);
+  /** @param {ReturnType<typeof rate>} rating */
+  const fitsTier = rating =>
+    rating.solved && rating.tier === target && (target === 1 || difficultyFor(target, rating.hardCount, 0) === level);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     // 1) 해가 하나뿐인 한 힌트를 끝까지 뺀다(최소 퍼즐)
     const { puzzle, solution, order } = removeClues(createRng(mix(seed >>> 0, attempt)));
     let r = rate(puzzle);
     if (r.solved && r.tier < target) continue; // 너무 쉽다 → 다음 시도
     // 2) 너무 어렵거나 논리로 안 풀리면, 뺀 힌트를 하나씩 되돌린다(뺀 순서의 역순)
-    if (!r.solved || r.tier > target) {
+    if (tooHard(r)) {
       for (const i of [...order].reverse()) {
         if (puzzle[i]) continue;
         puzzle[i] = solution[i];
         r = rate(puzzle);
-        if (r.solved && r.tier <= target) break;
+        if (!tooHard(r)) break;
       }
-      if (!r.solved || r.tier !== target) continue;
     }
-    // 3) 쉬운 판은 등급이 바뀌지 않는 선에서 힌트를 더 준다
+    if (!fitsTier(r)) continue;
+    // 3) 목표 등급과 횟수를 유지하며 필요한 만큼 주어진 숫자를 더한다
     let clues = puzzle.filter(d => d).length;
     for (const i of order) {
-      if (clues >= MIN_CLUES[level]) break;
+      if (clues >= minClues) break;
       if (puzzle[i]) continue;
       puzzle[i] = solution[i];
       const next = rate(puzzle);
-      if (next.solved && next.tier === target) {
+      if (fitsTier(next)) {
         r = next;
         clues++;
       } else puzzle[i] = 0;
     }
+    if (clues < minClues || (level === "easy" && clues >= INTRO_CLUES)) continue;
     return {
       puzzle,
       solution,

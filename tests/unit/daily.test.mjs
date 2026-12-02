@@ -34,10 +34,11 @@ test("같은 날짜면 같은 판, 날짜가 다르면 다른 번호. 난이도�
   }
   assert.equal(seeds.size, 400, "날짜마다 다른 번호");
   // 2026-12-06은 일요일, 12-12는 토요일
-  assert.equal(dailyLevel("2026-12-06"), "easy");
-  assert.equal(dailyLevel("2026-12-12"), "expert");
+  assert.equal(dailyLevel("2026-12-06"), "intro");
+
   const week = Array.from({ length: 7 }, (_, i) => dailyLevel(shiftDay("2026-12-06", i)));
-  assert.deepEqual(week, [...DAILY_LEVELS]);
+  assert.deepEqual(week.slice(0, 6), DAILY_LEVELS.slice(0, 6));
+  assert.deepEqual([week[6], dailyLevel("2026-12-19")].sort(), ["expert", "expert-plus"]);
 });
 
 test("오늘의 퍼즐 판은 저장·복원해도 날짜를 지닌다", () => {
@@ -90,6 +91,7 @@ test("공유 링크: 판 ↔ 해시, 모양이 틀리면 버린다", async () =>
   assert.equal(linkHash({ seed: 12345, difficulty: "medium" }), "#puzzle=medium-12345");
   assert.equal(linkHash({ seed: 1, difficulty: "easy", daily: "2026-12-03" }), "#daily=2026-12-03");
   assert.deepEqual(parseLink("#puzzle=medium-12345"), { kind: "puzzle", seed: 12345, difficulty: "medium" });
+  assert.deepEqual(parseLink("#puzzle=expert-plus-7"), { kind: "puzzle", seed: 7, difficulty: "expert-plus" });
   assert.deepEqual(parseLink("#daily=2026-12-03"), { kind: "daily", key: "2026-12-03" });
   assert.deepEqual(parseLink("#x=1&puzzle=expert-7"), { kind: "puzzle", seed: 7, difficulty: "expert" });
   for (const bad of [

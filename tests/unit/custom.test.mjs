@@ -7,7 +7,9 @@ import { solveLogically } from "../../js/core/logic/index.js";
 import { createGame, restoreGame, serializeGame } from "../../js/core/game.js";
 import { canPlace } from "../../js/core/sudoku.js";
 
-const DIFFS = ["easy", "medium", "hard", "expert"];
+import { LEVELS } from "../../js/core/difficulty.js";
+
+const DIFFS = LEVELS;
 // 논리 해법만으로는 안 풀리는 유명한 퍼즐(해는 하나)
 const EASTER_MONSTER = "1.......2.9.4...5...6...7...5.9.3.......7.......85..4.7.....6...3...9.8...2.....1";
 
@@ -91,7 +93,7 @@ test("논리 해법만으로 안 풀리는 퍼즐도 받는다(전문가, 힌트
   const c = checkCustom(board);
   assert.equal(c.ok, true);
   if (!c.ok) return;
-  assert.equal(c.difficulty, "expert");
+  assert.equal(c.difficulty, "expert-plus");
   assert.equal(c.logical, false);
   assert.equal(c.rating.hardest, null);
 });

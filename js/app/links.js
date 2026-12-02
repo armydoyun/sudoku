@@ -5,11 +5,10 @@
 // 받은 쪽은 해시를 한 번만 꺼내 쓰고 주소에서 지운다(새로 고침해도 다시 들이지 않게).
 import { MAX_SEED } from "../core/game.js";
 import { isDailyKey } from "../core/daily.js";
+import { LEVELS } from "../core/difficulty.js";
 
 /** @typedef {import("../core/generator.js").Level} Level */
 /** @typedef {{ kind: "puzzle", seed: number, difficulty: Level } | { kind: "daily", key: string } | { kind: "grid", board: number[] }} SharedPuzzle */
-
-const LEVELS = /** @type {ReadonlyArray<Level>} */ (["easy", "medium", "hard", "expert"]);
 
 /**
  * 판 → 해시
@@ -28,7 +27,7 @@ export const parseLink = hash => {
   if (daily !== undefined) return isDailyKey(daily) ? { kind: "daily", key: daily } : null;
   const grid = /(?:^#|&)grid=([^&]*)/.exec(hash)?.[1];
   if (grid !== undefined) return /^[0-9]{81}$/.test(grid) ? { kind: "grid", board: [...grid].map(Number) } : null;
-  const m = /(?:^#|&)puzzle=([a-z]+)-(\d{1,10})(?:&|$)/.exec(hash);
+  const m = /(?:^#|&)puzzle=([a-z]+(?:-[a-z]+)?)-(\d{1,10})(?:&|$)/.exec(hash);
   if (!m) return null;
   const difficulty = /** @type {Level} */ (m[1]);
   const seed = Number(m[2]);

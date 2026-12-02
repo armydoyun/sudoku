@@ -1,25 +1,30 @@
 // 첫 화면: 오늘의 퍼즐, 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
 import { totalWins } from "../core/records.js";
 import { dailyLabel } from "../core/daily.js";
-import { button, dropdown, menuRow, segmented, setSegmented, textInput } from "./components.js";
+import { button, dropdown, menuRow, textInput } from "./components.js";
 import { el } from "./dom.js";
 import { MAX_SEED } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUES } from "../core/logic/extended.js";
+import { LEVELS } from "../core/difficulty.js";
 
 /** @typedef {import("../core/generator.js").Level} Difficulty */
 /** @typedef {import("../core/records.js").Records} Records */
 
 /** 난이도 이름과 설명(목록 줄·세그먼트·계기판이 같이 쓴다). 난이도는 꼭 필요한 해법으로 정한다 — docs/SOLVING_TECHNIQUES.md */
 export const DIFFICULTY_INFO = Object.freeze({
-  easy: { name: "쉬움", desc: "싱글만으로 풀리는 판. 규칙을 익히기 좋다" },
-  medium: { name: "보통", desc: "포인팅·페어 같은 중급 해법이 필요한 판" },
-  hard: { name: "어려움", desc: "X-Wing·XY-Wing 같은 고급 해법이 필요한 판" },
-  expert: { name: "전문가", desc: "체인·ALS 같은 전문가 해법이 필요한 판" },
+  intro: { name: "입문", desc: "싱글 · 숫자 42개 이상 제공" },
+  easy: { name: "쉬움", desc: "싱글 · 숫자 34~41개 제공" },
+  medium: { name: "보통", desc: "중급 해법 1~2번" },
+  "medium-plus": { name: "보통+", desc: "중급 해법 3번 이상" },
+  hard: { name: "어려움", desc: "고급 해법 1번" },
+  "hard-plus": { name: "어려움+", desc: "고급 해법 2번 이상" },
+  expert: { name: "전문가", desc: "전문가 해법 1~2번" },
+  "expert-plus": { name: "전문가+", desc: "전문가 해법 3번 이상" },
 });
 
-export const DIFFICULTY_ORDER = /** @type {Difficulty[]} */ (Object.keys(DIFFICULTY_INFO));
+export const DIFFICULTY_ORDER = LEVELS;
 
 /** @param {import("../core/records.js").RecordEntry | undefined} r */
 const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} */ (r.best))} · 완료 ${r.wins}회` : "");
@@ -82,17 +87,16 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
     button({ id: "practice-start", label: "연습하기", onClick: () => onPractice(practiceSelect.dataset.value ?? "") })
   );
 
-  /** @type {Difficulty} */
-  let openDifficulty = "medium";
-  const diffSeg = segmented({
+  const difficultySelect = dropdown({
     id: "open-difficulty",
     label: "난이도",
-    options: DIFFICULTY_ORDER.map(d => /** @type {const} */ ([d, DIFFICULTY_INFO[d].name])),
-    value: openDifficulty,
-    onChange: v => {
-      openDifficulty = /** @type {Difficulty} */ (v);
-      setSegmented(diffSeg, v);
-    },
+    options: DIFFICULTY_ORDER.map(value => ({
+      value,
+      label: DIFFICULTY_INFO[value].name,
+      hint: DIFFICULTY_INFO[value].desc,
+    })),
+    value: "medium",
+    onChange: () => {},
   });
   const seedInput = textInput({
     id: "open-seed",
@@ -105,19 +109,19 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
   const open = () => {
     const text = seedInput.value.trim();
     const seed = Number(text);
-    if (!/^\d{1,10}$/.test(text) || seed > MAX_SEED) {
-      notice(`퍼즐 번호는 0부터 ${MAX_SEED}까지의 숫자예요.`);
+    if (!/^\d{1,10}$/.test(text) || seed < 1 || seed > MAX_SEED) {
+      notice(`퍼즐 번호는 1부터 ${MAX_SEED}까지의 숫자예요.`);
       seedInput.focus();
       return;
     }
     notice("");
-    onOpen(seed, openDifficulty);
+    onOpen(seed, /** @type {Difficulty} */ (difficultySelect.dataset.value));
   };
   seedInput.addEventListener("keydown", e => {
     if (e.key === "Enter") open();
   });
   openBox.append(
-    diffSeg,
+    difficultySelect,
     el("div", { class: "inline-control" }, seedInput, button({ id: "open-seed-go", label: "열기", onClick: open }))
   );
 
