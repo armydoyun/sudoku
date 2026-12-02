@@ -300,6 +300,17 @@ test("320px: 긴 기록(1시간 넘는 시간)도 기록 대화상자 안에 들
   await ctx.close();
 });
 
+test("결과 카드: 중급 이상이면 가장 어려운 등급의 해법이 몇 번 필요했는지 보인다", async () => {
+  const { ctx, page } = await openApp();
+  const made = await openPuzzle(page, SEED, "medium");
+  await solveAll(page, made);
+  assert.match(
+    (await page.locator("#result-rating").textContent()) ?? "",
+    /^가장 어려운 해법: .+\(중급\) · 중급 해법 \d+번 필요 · 난이도 점수 \d+$/
+  );
+  await ctx.close();
+});
+
 test("메뉴로 나가면 이어서 하기로 같은 판에 돌아오고, 새로 열어도 남아 있다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle, solution } = await openPuzzle(page);

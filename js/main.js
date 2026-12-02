@@ -142,7 +142,12 @@ const startNew = async (seed, difficulty, daily = null) => {
       createGame(seed, difficulty, {
         puzzle: made.puzzle,
         solution: made.solution,
-        rating: { tier: made.rating.tier, score: made.rating.score, hardest: made.rating.hardest },
+        rating: {
+          tier: made.rating.tier,
+          score: made.rating.score,
+          hardest: made.rating.hardest,
+          hardCount: made.rating.hardCount,
+        },
         daily,
       })
     );
