@@ -708,7 +708,7 @@ const openHintFixture = async (page, seed, technique) => {
 
 test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거를 보고 마지막에만 숫자를 넣는다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 320, height: 740 }, mobile: true });
-  const step = await openHintFixture(page, 104742, "hidden-single");
+  const step = await openHintFixture(page, 523658, "hidden-single");
   const [[target, digit]] = step.placements;
   await page.locator("#hint-step").click();
   const card = page.locator("#hint-card");
@@ -720,7 +720,25 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.match(await hintText(page), /빈칸을 살펴보면서/);
   const house = page.locator(".hint-overlay div.house-focus");
   assert.equal(await house.count(), 1);
-  assert.notEqual(await house.evaluate(element => getComputedStyle(element).boxShadow), "none");
+  const area = await house.boundingBox();
+  assert.ok(
+    Math.abs(board.x + board.width - area.x - area.width - 2) < 0.15,
+    "오른쪽 상자의 강조는 보드 테두리 안에서 끝난다"
+  );
+  const outline = await house.evaluate(element => {
+    const style = getComputedStyle(element, "::after");
+    return {
+      inset: [style.top, style.right, style.bottom, style.left],
+      border: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+    };
+  });
+  assert.deepEqual(outline.inset, Array(4).fill("2px"), "하우스 선은 네 변에서 같은 간격을 둔다");
+  assert.deepEqual(outline.border, Array(4).fill("2px"));
+  assert.equal(
+    await house.evaluate(element => getComputedStyle(element).boxShadow),
+    "none",
+    "격자 경계 위에는 테두리를 그리지 않는다"
+  );
   let sawExclusion = false;
   while (!(await next.isDisabled())) {
     await next.click();
