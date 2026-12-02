@@ -104,6 +104,7 @@ export const inferencePattern =
               eliminations,
               cells: member.flatMap(i => nodes[i].cells),
               digits: member.map(i => nodes[i].digit),
+              nodes: member.map(i => nodes[i]),
               detail: grouped
                 ? `상자와 줄이 겹치는 후보 묶음을 한 노드로 봐요. 체인의 순서는 ${member
                     .map(i => `[${nodes[i].cells.map(cellName).join("·")}의 ${nodes[i].digit}]`)

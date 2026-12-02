@@ -120,3 +120,66 @@ test("전문가 연습에서는 처음 찾은 체인과 다른 AIC의 제거도 
   toggleNote(game, 38, 2);
   assert.deepEqual(practiceProgress(game, scene), { complete: true, correction: null });
 });
+
+test("모든 해법의 힌트 설명: 전용 장면을 쓰고, 마지막 장면은 앞에서 보인 근거를 모두 모은다", () => {
+  for (const { id } of ALL_TECHNIQUES) {
+    for (let sequence = 0; sequence < PRACTICE_BOARDS[id].length; sequence++) {
+      const game = createPractice(id, sequence);
+      const scene = practiceScene(game);
+      const frames = explainStep(scene, game.board);
+      const label = `${id} #${sequence}`;
+      assert.ok(frames.length >= 3, label);
+      for (const { text, visual } of frames) {
+        assert.ok(!/강조된 단위와 후보를 살펴봐요|undefined|NaN/.test(text), `${label}: ${text}`);
+        for (const { cell, digit, role } of visual.cands) {
+          if (role === "place" || role === "off") continue;
+          assert.equal(Boolean(scene.cands[cell] & bit(digit)), role !== "blocked", `${label}: ${text}`);
+        }
+      }
+      const lesson = frames.slice(0, -1);
+      const result = frames.at(-1).visual;
+      for (const { visual } of lesson) {
+        assert.ok(!visual.cands.some(mark => mark.role === "off" || mark.role === "place"), label);
+        for (const { cell, role } of visual.cells)
+          if (role === "clue")
+            assert.ok(
+              result.cells.some(mark => mark.cell === cell && mark.role === "clue"),
+              label
+            );
+        for (const { cell, digit, role } of visual.cands)
+          if (role === "blocked")
+            assert.ok(
+              result.cands.some(mark => mark.cell === cell && mark.digit === digit && mark.role === "blocked"),
+              label
+            );
+      }
+      const on = scene.step.visual.cands.filter(mark => ["on", "a", "b"].includes(mark.role));
+      for (const { cell, digit } of on)
+        assert.ok(
+          result.cands.some(mark => mark.cell === cell && mark.digit === digit),
+          `${label}: 근거 후보`
+        );
+    }
+  }
+});
+
+test("네이키드 싱글: 마지막 장면에 행·열·상자에서 본 단서 칸이 모두 남는다", () => {
+  const game = createPractice("naked-single");
+  const scene = practiceScene(game);
+  const frames = explainStep(scene, game.board);
+  const clues = frames
+    .at(-1)
+    .visual.cells.filter(mark => mark.role === "clue")
+    .map(mark => game.board[mark.cell]);
+  const [[, digit]] = scene.step.placements;
+  // 1~9 중 답을 뺀 여덟 숫자가 행·열·상자의 단서이거나 메모에서 이미 지운 후보다
+  const blocked = frames
+    .at(-1)
+    .visual.cands.filter(mark => mark.role === "blocked")
+    .map(mark => mark.digit);
+  assert.deepEqual(
+    [...new Set([...clues, ...blocked])].sort(),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => d !== digit)
+  );
+  assert.ok(new Set(clues).size > frames[1].visual.cells.filter(mark => mark.role === "clue").length);
+});

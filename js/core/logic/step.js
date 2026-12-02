@@ -30,11 +30,13 @@
  *   detail: string,
  *   visual: Visual,
  *   chain?: Array<[number, number]>,
+ *   nodes?: Array<{ cells: number[], digit: number }>,
  * }} Step
  *   placements: [칸, 숫자] 확정
  *   eliminations: [칸, 숫자] 후보 제거
  *   cells: 근거가 된 칸 · digits: 근거 숫자 · detail: 한 줄 설명(그림과 함께 보인다)
  *   chain: 체인 해법의 노드 순서 [칸, 숫자]
+ *   nodes: 묶음 노드가 섞인 체인·고리의 노드 순서(묶음은 그중 한 칸에 숫자가 들어간다) — 링크는 강한 것부터 번갈아
  */
 
 /** @typedef {(effect: Pick<Step, "placements" | "eliminations">) => boolean} StepFilter */
@@ -78,6 +80,7 @@ export const makeStep = (technique, parts) => {
       links: v.links ?? [],
     },
     ...(parts.chain ? { chain: parts.chain } : {}),
+    ...(parts.nodes ? { nodes: parts.nodes } : {}),
   };
 };
 

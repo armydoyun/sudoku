@@ -9,7 +9,7 @@ export const resultOnly = visual => {
   const cands = visual.cands.filter(mark => mark.role === "off" || mark.role === "place");
   if (!cands.length || (cands.length === visual.cands.length && !visual.cells.some(mark => mark.role === "clue")))
     return null;
-  return { ...visual, cands, units: [], cells: visual.cells.filter(mark => mark.role === "pivot") };
+  return { ...visual, cands, units: [], links: [], cells: visual.cells.filter(mark => mark.role === "pivot") };
 };
 
 /**
