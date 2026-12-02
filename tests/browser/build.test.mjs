@@ -1834,7 +1834,8 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
   }
   await page.keyboard.press("g");
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.waitForFunction(() => !document.querySelector("#hint-card").classList.contains("is-floating"));
+  // 좁아지면 카드는 숫자 패드 자리로 옮겨진다(화면 크기 변경 이벤트 뒤) — 옮겨진 다음에 잰다
+  await page.waitForFunction(() => document.querySelector("#hint-dock-pad > #hint-card") !== null);
   const rotated = await geometry([...board, ...controls]);
   await page.keyboard.press("g");
   assert.deepEqual(await geometry([...board, ...controls]), rotated);
