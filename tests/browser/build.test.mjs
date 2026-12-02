@@ -537,29 +537,82 @@ test("전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만
   await ctx.close();
 });
 
-test("예전 저장본(v2, 생성기 1판)은 예전 퍼즐 그대로 이어서 한다", async () => {
+test("힌트: H를 누를 때마다 어디 · 근거 · 넣기, 버튼으로도 되고, 판이 바뀌면 처음부터", async () => {
   const { ctx, page } = await openApp();
-  const { generate: legacy } = await import("../../js/core/sudoku.js");
-  const old = legacy(SEED, "medium");
-  await page.evaluate(
-    ([board]) =>
-      localStorage.setItem(
-        "sudoku.current",
-        JSON.stringify({
-          v: 2,
-          seed: 4242,
-          difficulty: "medium",
-          board,
-          notes: Array(81).fill(0),
-          history: [],
-          elapsed: 5000,
-          mistakes: 0,
-        })
-      ),
-    [old.puzzle.join("")]
-  );
-  await page.reload();
-  await page.locator("#continue-game").click();
-  assert.deepEqual(await boardDigits(page), old.puzzle);
+  const { solution } = await openPuzzle(page, SEED, "medium");
+  assert.match((await page.locator("#hint-text").textContent()) ?? "", /막히면 힌트/);
+
+  // 1단계: 칸을 골라 주고 필요한 해법을 알린다
+  await page.keyboard.press("h");
+  assert.equal(await page.locator("#hint-stage").textContent(), "1/3");
+  assert.match((await page.locator("#hint-text").textContent()) ?? "", /필요한 해법: /);
+  const target = Number(await page.locator(".cell.is-selected").getAttribute("data-index"));
+  assert.ok(await page.locator(`.cell[data-index="${target}"]`).evaluate(c => c.classList.contains("is-hint")));
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-index")), String(target));
+
+  // 2단계: 답과 근거 목록
+  await page.locator("#hint").click();
+  assert.equal(await page.locator("#hint-stage").textContent(), "2/3");
+  assert.match((await page.locator("#hint-text strong").textContent()) ?? "", new RegExp(`= ${solution[target]}$`));
+  assert.ok((await page.locator("#hint-text li").count()) >= 1);
+  assert.equal(await cell(page, target).textContent(), "", "아직 넣지 않았다");
+
+  // 3단계: 넣는다(되돌릴 수 있다)
+  await page.keyboard.press("h");
+  assert.equal(await cell(page, target).textContent(), String(solution[target]));
+  assert.equal(await page.locator("#hint-stage").textContent(), "");
+  assert.match((await page.locator("#hint-text").textContent()) ?? "", /넣었어요/);
+  await page.keyboard.press("z");
+  assert.equal(await cell(page, target).textContent(), "");
+  assert.match((await page.locator("#hint-text").textContent()) ?? "", /막히면 힌트/, "판이 바뀌면 힌트를 지운다");
+
+  // 새 힌트를 보다가 다른 숫자를 넣으면 처음부터
+  await page.keyboard.press("h");
+  assert.equal(await page.locator("#hint-stage").textContent(), "1/3");
+  const other = (await boardDigits(page)).findIndex((d, i) => d === 0 && i !== target);
+  await cell(page, other).click();
+  await page.keyboard.press(String(solution[other]));
+  assert.equal(await page.locator("#hint-stage").textContent(), "");
+  await ctx.close();
+});
+
+test("힌트: 틀린 숫자가 있으면 먼저 알리고, 한 번 더 누르면 지운다. 결과에 힌트 수", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle, solution } = await openPuzzle(page, SEED, "easy");
+  const empty = puzzle.indexOf(0);
+  const wrong = (solution[empty] % 9) + 1;
+  await cell(page, empty).click();
+  await page.keyboard.press(String(wrong));
+  await page.keyboard.press("h");
+  assert.match((await page.locator("#hint-text").textContent()) ?? "", /틀린 숫자가 있어요/);
+  assert.equal(await page.locator("#hint-stage").textContent(), "1/2");
+  await page.keyboard.press("h");
+  assert.equal(await cell(page, empty).textContent(), "");
+  assert.match((await page.locator("#hint-text").textContent()) ?? "", /틀린 숫자를 지웠어요/);
+
+  // 나머지를 채우면 결과에 힌트 수(1번 본 힌트)
+  for (let i = 0; i < 81; i++) {
+    if (puzzle[i]) continue;
+    await cell(page, i).click();
+    await page.keyboard.press(String(solution[i]));
+  }
+  await page.locator("#result-card").waitFor();
+  assert.match((await page.locator("#result-summary").textContent()) ?? "", / · 힌트 1$/);
+  await ctx.close();
+});
+
+test("힌트 키도 설정에서 바꿀 수 있다", async () => {
+  const { ctx, page } = await openApp();
+  await page.locator("#open-settings").click();
+  await page.locator('#dialog-tab button[data-value="keys"]').click();
+  await page.locator('.key-slot[data-action="HINT"][data-slot="0"]').click();
+  await page.keyboard.press("j");
+  await page.locator("#settings-close").click();
+  await openPuzzle(page);
+  await page.keyboard.press("h");
+  assert.equal(await page.locator("#hint-stage").textContent(), "");
+  await page.keyboard.press("j");
+  assert.equal(await page.locator("#hint-stage").textContent(), "1/3");
+  assert.equal(await page.locator("#hint kbd").textContent(), "J");
   await ctx.close();
 });

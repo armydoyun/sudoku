@@ -46,6 +46,7 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
           ),
     ],
     ["되돌리기", all ? [...caps("UNDO"), textcap("Ctrl"), plus(), textcap("Z")] : caps("UNDO")],
+    ["힌트", caps("HINT")],
     ["일시정지", caps("PAUSE")],
     ["메뉴로", [textcap("Esc")]],
   ];

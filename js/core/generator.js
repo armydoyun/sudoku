@@ -1,15 +1,12 @@
-// 난이도를 재서 만드는 퍼즐 생성기(생성기 2판). 같은 번호·난이도면 늘 같은 퍼즐이다.
+// 난이도를 재서 만드는 퍼즐 생성기. 같은 번호·난이도면 늘 같은 퍼즐이다.
 // 난이도 = 논리 풀이기(js/core/logic)로 풀 때 꼭 필요한 가장 어려운 해법의 등급:
 //   쉬움 = 기초(싱글)만 · 보통 = 중급(교차·페어·트리플)이 필요 · 어려움 = 고급(피시·날개·유니크 렉탱글…)이 필요
 //   전문가 = 전문가(체인·ALS)가 필요. 논리로 풀 수 없는 퍼즐은 내지 않는다.
-// 예전 퍼즐(생성기 1판, 힌트 수로만 난이도를 정함)은 js/core/sudoku.js generate()가 그대로 만든다 — 저장된 판 복원용.
 import { createRng, shuffle } from "./rng.js";
 import { CELLS, solve } from "./sudoku.js";
 import { solveLogically } from "./logic/index.js";
 
 /** @typedef {"easy" | "medium" | "hard" | "expert"} Level */
-
-export const GENERATOR_VERSION = 2;
 
 /** @type {Readonly<Record<Level, 1 | 2 | 3 | 4>>} */
 export const LEVEL_TIER = Object.freeze({ easy: 1, medium: 2, hard: 3, expert: 4 });

@@ -1,17 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  CELLS,
-  DIFFICULTIES,
-  PEERS,
-  canPlace,
-  conflicts,
-  formatBoard,
-  generate,
-  isSolved,
-  parseBoard,
-  solve,
-} from "../../js/core/sudoku.js";
+import { CELLS, PEERS, canPlace, conflicts, formatBoard, isSolved, parseBoard, solve } from "../../js/core/sudoku.js";
 
 // 잘 알려진 예제 퍼즐과 해
 const PUZZLE = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
@@ -52,22 +41,4 @@ test("모순된 판은 해가 없다", () => {
   const board = parseBoard(PUZZLE);
   board[2] = 5;
   assert.equal(solve(board).count, 0);
-});
-
-for (const difficulty of /** @type {(keyof typeof DIFFICULTIES)[]} */ (Object.keys(DIFFICULTIES))) {
-  test(`generate(${difficulty})는 해가 하나뿐인 퍼즐을 만든다`, () => {
-    const { puzzle, solution } = generate(2026, difficulty);
-    assert.ok(isSolved(solution));
-    const clues = puzzle.filter(d => d).length;
-    assert.ok(clues >= DIFFICULTIES[difficulty] && clues <= DIFFICULTIES[difficulty] + 8, `힌트 ${clues}개`);
-    puzzle.forEach((d, i) => d && assert.equal(d, solution[i]));
-    const result = solve(puzzle, { limit: 2 });
-    assert.equal(result.count, 1);
-    assert.deepEqual(result.solution, solution);
-  });
-}
-
-test("같은 시드·난이도면 같은 퍼즐, 다른 시드면 다른 퍼즐", () => {
-  assert.deepEqual(generate(123, "easy"), generate(123, "easy"));
-  assert.notDeepEqual(generate(123, "easy").puzzle, generate(124, "easy").puzzle);
 });

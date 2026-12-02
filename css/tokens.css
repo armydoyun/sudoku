@@ -39,6 +39,7 @@
 
   /* ---- 고정 크기(내용이 바뀌어도 밀리지 않게) ---- */
   --hud-width: 156px;
+  --side-width: 240px; /* 게임 화면 오른쪽 칸(계기판·힌트·키 안내) */
   --control-h: 38px;
   --control-h-s: 32px;
 }
@@ -141,6 +142,7 @@
   --cell-peer: var(--surface-2);
   --cell-same: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --cell-selected: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  --cell-hint: color-mix(in srgb, var(--accent) 20%, var(--surface));
   --cell-error: #ff8f7a;
   --cell-error-bg: rgb(255 143 122 / 0.14);
 }
