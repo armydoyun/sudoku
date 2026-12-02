@@ -213,12 +213,12 @@ const play = g => {
   document.body.dataset.screen = "play";
   if (g.practice) $("session-title").textContent = `해법 연습 · ${techniqueName(g.practice)}`;
   else setTitle(g.difficulty, g.seed, g.daily, g.custom);
-  game.start(g);
   announce(
     g.practice
       ? `${techniqueName(g.practice)} 연습을 시작합니다`
       : `${DIFFICULTY_INFO[g.difficulty].name} 퍼즐 ${g.seed}번을 시작합니다`
   );
+  game.start(g);
 };
 
 /** @param {string} id @param {number} [sequence] 결과 카드에서 새 예제를 열 때 지정 */

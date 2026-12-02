@@ -4,6 +4,7 @@ import { conjugatePairs } from "./fish.js";
 import { makeStep, onCands } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
+/** @typedef {import("./step.js").StepFilter} StepFilter */
 
 /** 주어진 칸들을 모두 보는 칸 중 d 후보가 있는 칸 */
 export const seenByAll = (/** @type {Grid} */ g, /** @type {number[]} */ cells, /** @type {number} */ d) => {
@@ -22,7 +23,7 @@ const bivalues = (/** @type {Grid} */ g) => {
 };
 
 /** XY-Wing: 중심 {x,y}가 날개 {x,z}·{y,z}를 보면 → 두 날개를 모두 보는 칸에서 z 제거 */
-export const xyWing = (/** @type {Grid} */ g) => {
+export const xyWing = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   const bv = bivalues(g);
   for (const pivot of bv) {
     const [x, y] = digitsOf(g.cands[pivot]);
@@ -33,8 +34,8 @@ export const xyWing = (/** @type {Grid} */ g) => {
       for (const b of wings) {
         if (b === a || g.cands[b] !== (bit(y) | bit(z))) continue;
         const elim = seenByAll(g, [a, b], z).filter(c => c !== pivot);
-        if (elim.length)
-          return makeStep("xy-wing", {
+        if (elim.length) {
+          const step = makeStep("xy-wing", {
             eliminations: elim.map(c => [c, z]),
             cells: [pivot, a, b],
             digits: [x, y, z],
@@ -59,6 +60,8 @@ export const xyWing = (/** @type {Grid} */ g) => {
               ],
             },
           });
+          if (!accept || accept(step)) return step;
+        }
       }
     }
   }
@@ -66,7 +69,7 @@ export const xyWing = (/** @type {Grid} */ g) => {
 };
 
 /** XYZ-Wing: 중심 {x,y,z}가 날개 {x,z}·{y,z}를 보면 → 세 칸을 모두 보는 칸에서 z 제거 */
-export const xyzWing = (/** @type {Grid} */ g) => {
+export const xyzWing = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   const bv = bivalues(g);
   for (let pivot = 0; pivot < 81; pivot++) {
     if (g.values[pivot] || popcount(g.cands[pivot]) !== 3) continue;
@@ -78,8 +81,8 @@ export const xyzWing = (/** @type {Grid} */ g) => {
         if ((g.cands[a] | g.cands[b]) !== g.cands[pivot] || g.cands[a] === g.cands[b]) continue;
         const z = digitsOf(g.cands[a] & g.cands[b])[0];
         const elim = seenByAll(g, [pivot, a, b], z);
-        if (elim.length)
-          return makeStep("xyz-wing", {
+        if (elim.length) {
+          const step = makeStep("xyz-wing", {
             eliminations: elim.map(c => [c, z]),
             cells: [pivot, a, b],
             digits: digitsOf(g.cands[pivot]),
@@ -95,6 +98,8 @@ export const xyzWing = (/** @type {Grid} */ g) => {
               ),
             },
           });
+          if (!accept || accept(step)) return step;
+        }
       }
     }
   }
@@ -105,7 +110,7 @@ export const xyzWing = (/** @type {Grid} */ g) => {
  * W-Wing: 서로 보지 않는 두 칸이 같은 후보 {x,y}이고, x의 강한 링크 한쪽 끝이 한 칸을, 다른 끝이 다른 칸을 보면
  * → 두 칸 중 하나는 y → 두 칸을 모두 보는 칸에서 y 제거
  */
-export const wWing = (/** @type {Grid} */ g) => {
+export const wWing = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   const bv = bivalues(g);
   for (let i = 0; i < bv.length; i++) {
     for (let j = i + 1; j < bv.length; j++) {
@@ -121,8 +126,8 @@ export const wWing = (/** @type {Grid} */ g) => {
             if ([a, b].includes(e1) || [a, b].includes(e2)) continue;
             if (!sees(e1, a) || !sees(e2, b)) continue;
             const elim = seenByAll(g, [a, b], y);
-            if (elim.length)
-              return makeStep("w-wing", {
+            if (elim.length) {
+              const step = makeStep("w-wing", {
                 eliminations: elim.map(c => [c, y]),
                 cells: [a, b, e1, e2],
                 digits: [x, y],
@@ -147,6 +152,8 @@ export const wWing = (/** @type {Grid} */ g) => {
                   ],
                 },
               });
+              if (!accept || accept(step)) return step;
+            }
           }
         }
       }

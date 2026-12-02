@@ -1097,9 +1097,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     if (!game || paused || finished || editing) return;
     if (type === "digit" && eliminates()) return;
     if (type && (!hs || hs.type !== type)) {
+      const progress = exercise && practiceProgress(game, exercise);
       /** @type {import("../core/hint.js").Hint | null} */
-      const hint = exercise
-        ? (practiceProgress(game, exercise).correction ?? { kind: "next", scene: exercise })
+      const hint = progress
+        ? (progress.correction ?? { kind: "next", scene: progress.alternative ?? exercise })
         : type === "digit"
           ? findHint(game)
           : findNextStep(game);
@@ -1535,6 +1536,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       pauseCard.hidden = true;
       resultCard.hidden = true;
       clearHint();
+      if (exercise && goalReached(game)) return finish();
       startClock();
       // 첫 빈칸을 골라 둔다 → 키보드로 바로 숫자를 넣을 수 있다
       const first = game.board.indexOf(0);

@@ -1,5 +1,5 @@
 // 기초·중급 해법: 싱글, 교차(포인팅·클레이밍), 네이키드·히든 부분집합.
-// 각 해법은 (grid) => Step | null. 가장 먼저 찾은 한 수만 돌려준다(풀이기가 적용하고 처음부터 다시 찾는다).
+// 각 해법은 조건에 맞는 첫 한 수를 돌려준다. 조건을 주면 연습에서 다른 한 수를 찾을 수 있다.
 import {
   CELL_UNITS,
   UNITS,
@@ -19,33 +19,35 @@ import {
 import { makeStep, onCands } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
+/** @typedef {import("./step.js").StepFilter} StepFilter */
 /** @typedef {import("./step.js").Step} Step */
 
 /** 풀 하우스: 단위에 빈칸이 하나만 남으면 남은 숫자 */
-export const fullHouse = (/** @type {Grid} */ g) => {
+export const fullHouse = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   for (let u = 0; u < 27; u++) {
     const empty = UNITS[u].filter(c => g.values[c] === 0);
     if (empty.length !== 1) continue;
     const c = empty[0];
     if (popcount(g.cands[c]) !== 1) continue;
     const d = onlyDigit(g.cands[c]);
-    return makeStep("full-house", {
+    const step = makeStep("full-house", {
       placements: [[c, d]],
       cells: [c],
       digits: [d],
       detail: `${unitName(u)}에 남은 빈칸은 하나예요. 거기에 남은 숫자 ${josa(d, "을")} 넣어요.`,
       visual: { units: [{ unit: u, role: "focus" }], cells: [{ cell: c, role: "pattern" }] },
     });
+    if (!accept || accept(step)) return step;
   }
   return null;
 };
 
 /** 네이키드 싱글: 후보가 하나뿐인 칸 */
-export const nakedSingle = (/** @type {Grid} */ g) => {
+export const nakedSingle = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   for (let c = 0; c < 81; c++) {
     if (g.values[c] || popcount(g.cands[c]) !== 1) continue;
     const d = onlyDigit(g.cands[c]);
-    return makeStep("naked-single", {
+    const step = makeStep("naked-single", {
       placements: [[c, d]],
       cells: [c],
       digits: [d],
@@ -55,12 +57,13 @@ export const nakedSingle = (/** @type {Grid} */ g) => {
         cells: [{ cell: c, role: "pattern" }],
       },
     });
+    if (!accept || accept(step)) return step;
   }
   return null;
 };
 
 /** 히든 싱글: 단위 안에서 숫자가 들어갈 자리가 한 칸뿐 */
-export const hiddenSingle = (/** @type {Grid} */ g) => {
+export const hiddenSingle = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   // 사람이 찾는 순서처럼 상자 → 행 → 열
   for (const u of [...Array(9).keys()].map(k => 18 + k).concat([...Array(18).keys()])) {
     for (let d = 1; d <= 9; d++) {
@@ -68,20 +71,21 @@ export const hiddenSingle = (/** @type {Grid} */ g) => {
       const where = cellsWith(g, UNITS[u], d);
       if (where.length !== 1) continue;
       const c = where[0];
-      return makeStep("hidden-single", {
+      const step = makeStep("hidden-single", {
         placements: [[c, d]],
         cells: [c],
         digits: [d],
         detail: `${unitName(u)}에서 ${josa(d, "이")} 들어갈 수 있는 칸은 하나예요.`,
         visual: { units: [{ unit: u, role: "focus" }], cells: [{ cell: c, role: "pattern" }] },
       });
+      if (!accept || accept(step)) return step;
     }
   }
   return null;
 };
 
 /** 포인팅(교차 1형): 상자 안의 숫자 d 후보가 한 줄에만 있으면 그 줄의 상자 밖에서 d를 지운다 */
-export const pointing = (/** @type {Grid} */ g) => {
+export const pointing = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   for (let b = 0; b < 9; b++) {
     const box = UNITS[18 + b];
     for (let d = 1; d <= 9; d++) {
@@ -94,8 +98,8 @@ export const pointing = (/** @type {Grid} */ g) => {
         const l = line(where[0]);
         if (!where.every(c => line(c) === l)) continue;
         const elim = UNITS[key + l].filter(c => boxOf(c) !== b && g.cands[c] & bit(d));
-        if (elim.length)
-          return makeStep("pointing", {
+        if (elim.length) {
+          const step = makeStep("pointing", {
             eliminations: elim.map(c => [c, d]),
             cells: where,
             digits: [d],
@@ -108,6 +112,8 @@ export const pointing = (/** @type {Grid} */ g) => {
               cands: onCands(where.map(c => [c, d])),
             },
           });
+          if (!accept || accept(step)) return step;
+        }
       }
     }
   }
@@ -115,7 +121,7 @@ export const pointing = (/** @type {Grid} */ g) => {
 };
 
 /** 클레이밍(교차 2형): 줄 안의 숫자 d 후보가 한 상자에만 있으면 그 상자의 나머지에서 d를 지운다 */
-export const claiming = (/** @type {Grid} */ g) => {
+export const claiming = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   for (let u = 0; u < 18; u++) {
     for (let d = 1; d <= 9; d++) {
       const where = cellsWith(g, UNITS[u], d);
@@ -123,8 +129,8 @@ export const claiming = (/** @type {Grid} */ g) => {
       const b = boxOf(where[0]);
       if (!where.every(c => boxOf(c) === b)) continue;
       const elim = UNITS[18 + b].filter(c => !UNITS[u].includes(c) && g.cands[c] & bit(d));
-      if (elim.length)
-        return makeStep("claiming", {
+      if (elim.length) {
+        const step = makeStep("claiming", {
           eliminations: elim.map(c => [c, d]),
           cells: where,
           digits: [d],
@@ -137,6 +143,8 @@ export const claiming = (/** @type {Grid} */ g) => {
             cands: onCands(where.map(c => [c, d])),
           },
         });
+        if (!accept || accept(step)) return step;
+      }
     }
   }
   return null;
@@ -148,7 +156,7 @@ export const claiming = (/** @type {Grid} */ g) => {
  */
 export const nakedSubset = n => {
   const id = /** @type {const} */ ({ 2: "naked-pair", 3: "naked-triple", 4: "naked-quad" })[n];
-  return (/** @type {Grid} */ g) => {
+  return (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
     for (let u = 0; u < 27; u++) {
       const empty = UNITS[u].filter(c => g.values[c] === 0);
       if (empty.length <= n) continue;
@@ -159,8 +167,8 @@ export const nakedSubset = n => {
         const elim = empty
           .filter(c => !set.includes(c))
           .flatMap(c => digitsOf(g.cands[c] & mask).map(d => /** @type {[number, number]} */ ([c, d])));
-        if (elim.length)
-          return makeStep(id, {
+        if (elim.length) {
+          const step = makeStep(id, {
             eliminations: elim,
             cells: set,
             digits: digitsOf(mask),
@@ -171,6 +179,8 @@ export const nakedSubset = n => {
               cands: onCands(set.flatMap(c => digitsOf(g.cands[c]).map(d => /** @type {[number, number]} */ ([c, d])))),
             },
           });
+          if (!accept || accept(step)) return step;
+        }
       }
     }
     return null;
@@ -183,7 +193,7 @@ export const nakedSubset = n => {
  */
 export const hiddenSubset = n => {
   const id = /** @type {const} */ ({ 2: "hidden-pair", 3: "hidden-triple", 4: "hidden-quad" })[n];
-  return (/** @type {Grid} */ g) => {
+  return (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
     for (let u = 0; u < 27; u++) {
       const empty = UNITS[u].filter(c => g.values[c] === 0);
       if (empty.length <= n) continue;
@@ -200,8 +210,8 @@ export const hiddenSubset = n => {
         const elim = cells.flatMap(c =>
           digitsOf(g.cands[c] & ~mask).map(d => /** @type {[number, number]} */ ([c, d]))
         );
-        if (elim.length)
-          return makeStep(id, {
+        if (elim.length) {
+          const step = makeStep(id, {
             eliminations: elim,
             cells,
             digits,
@@ -214,6 +224,8 @@ export const hiddenSubset = n => {
               ),
             },
           });
+          if (!accept || accept(step)) return step;
+        }
       }
     }
     return null;

@@ -1,6 +1,6 @@
 import { createGame } from "./game.js";
 import { samplePuzzle } from "./generator.js";
-import { ALL, bit, createGrid } from "./logic/grid.js";
+import { ALL, bit, createGrid, popcount } from "./logic/grid.js";
 import { TECHNIQUE_BY_ID, applyStep, nextStep } from "./logic/index.js";
 import { PRACTICE_BOARDS } from "./practice-boards.js";
 import { solve } from "./sudoku.js";
@@ -64,22 +64,44 @@ export const createPractice = (id, sequence = 0) => {
 };
 
 /**
- * 선택한 해법 한 수의 결과만 비교한다. 후보 제거는 다른 메모를 그대로 남겨야 한다.
+ * 시작 판에서 선택한 해법으로 가능한 한 수와 비교한다.
+ * 일부 후보만 지웠으면 그 제거를 포함하는 한 수로 힌트를 이어 간다.
  * @param {Game} game
  * @param {Scene} scene
- * @returns {{ complete: boolean, correction: Hint | null }}
+ * @returns {{ complete: boolean, correction: Hint | null, alternative?: Scene }}
  */
 export const practiceProgress = (game, { step, cands }) => {
-  const board = game.puzzle.slice();
-  for (const [cell, digit] of step.placements) board[cell] = digit;
-  const extraValues = game.board.flatMap((value, cell) => (value && value !== board[cell] ? [cell] : []));
-  if (extraValues.length) return { complete: false, correction: { kind: "mistake", cells: extraValues } };
-  if (step.placements.length)
-    return { complete: step.placements.every(([cell, digit]) => game.board[cell] === digit), correction: null };
+  const technique = TECHNIQUE_BY_ID[step.technique];
+  const grid = { values: game.puzzle, cands };
+  /** @param {import("./logic/step.js").StepFilter} accept */
+  const find = accept => (accept(step) ? step : technique.find(grid, accept));
+  const entries = game.board.flatMap((value, cell) => (value && !game.puzzle[cell] ? [cell] : []));
+  if (entries.length) {
+    if (
+      entries.length === 1 &&
+      step.placements.length &&
+      find(({ placements }) => placements.some(([cell, digit]) => cell === entries[0] && game.board[cell] === digit))
+    )
+      return { complete: true, correction: null };
+    return { complete: false, correction: { kind: "mistake", cells: entries } };
+  }
+  if (step.placements.length) return { complete: false, correction: null };
+
+  const removed = cands.map((mask, cell) => mask & ~game.notes[cell]);
+  const count = removed.reduce((total, mask) => total + popcount(mask), 0);
+  const added = game.notes.some((mask, cell) => mask & ~cands[cell]);
+  if (!added && count) {
+    /** @type {import("./logic/step.js").StepFilter} */
+    const includesRemoved = ({ eliminations }) =>
+      eliminations.filter(([cell, digit]) => removed[cell] & bit(digit)).length === count;
+    if (find(effect => effect.eliminations.length === count && includesRemoved(effect)))
+      return { complete: true, correction: null };
+    const partial = find(includesRemoved);
+    if (partial) return { complete: false, correction: null, alternative: { step: partial, cands } };
+  }
 
   const expected = cands.slice();
   for (const [cell, digit] of step.eliminations) expected[cell] &= ~bit(digit);
   const changed = game.notes.flatMap((mask, cell) => (mask & ~cands[cell] || expected[cell] & ~mask ? [cell] : []));
-  if (changed.length) return { complete: false, correction: { kind: "notes", cells: changed } };
-  return { complete: game.notes.every((mask, cell) => mask === expected[cell]), correction: null };
+  return { complete: false, correction: changed.length ? { kind: "notes", cells: changed } : null };
 };

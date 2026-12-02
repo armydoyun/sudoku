@@ -5,6 +5,7 @@ import { UNITS, bit, combinations, digitsOf, popcount, sees, josa } from "./grid
 import { makeStep, onCands } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
+/** @typedef {import("./step.js").StepFilter} StepFilter */
 
 const MAX_ALS = 4; // ALS 크기 상한(칸 수)
 
@@ -26,7 +27,7 @@ const findAls = g => {
   return [...out.values()];
 };
 
-export const alsXz = (/** @type {Grid} */ g) => {
+export const alsXz = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   const list = findAls(g);
   /** @param {number[]} cells @param {number} d */
   const holders = (cells, d) => cells.filter(c => g.cands[c] & bit(d));
@@ -48,8 +49,8 @@ export const alsXz = (/** @type {Grid} */ g) => {
             if (!(g.cands[c] & bit(z)) || A.cells.includes(c) || B.cells.includes(c)) continue;
             if (zs.every(h => sees(c, h))) elim.push(c);
           }
-          if (elim.length)
-            return makeStep("als-xz", {
+          if (elim.length) {
+            const step = makeStep("als-xz", {
               eliminations: elim.map(c => [c, z]),
               cells: [...A.cells, ...B.cells],
               digits: [x, z],
@@ -62,6 +63,8 @@ export const alsXz = (/** @type {Grid} */ g) => {
                 cands: [...onCands([...ax, ...bx].map(c => [c, x])), ...onCands(zs.map(c => [c, z]))],
               },
             });
+            if (!accept || accept(step)) return step;
+          }
         }
       }
     }

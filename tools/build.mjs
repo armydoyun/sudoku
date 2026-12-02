@@ -49,7 +49,11 @@ export const buildWorker = async () => {
 };
 
 export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") } = {}) => {
-  let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  // 소스의 주석 줄과 태그 앞 들여쓰기만 줄인다. 인라인 스타일·스크립트는 나중에 붙인다.
+  let html = fs
+    .readFileSync(path.join(ROOT, "index.html"), "utf8")
+    .replace(/^[ \t]*<!--[^\n]*-->[ \t]*\n/gm, "")
+    .replace(/^[ \t]+(?=<)/gm, "");
   const sheets = cssHrefs(html);
   if (sheets.length === 0) throw new Error("index.html에 스타일시트 링크가 없습니다");
   const worker = await buildWorker();

@@ -10,6 +10,7 @@ import { PEERS } from "../sudoku.js";
 import { makeStep } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
+/** @typedef {import("./step.js").StepFilter} StepFilter */
 /** @typedef {"x" | "xy" | "aic"} ChainKind */
 
 const MAX_LINKS = 13; // 체인 길이 상한(링크 수). 더 긴 체인은 사람이 따라가기 어렵다
@@ -71,7 +72,7 @@ const buildLinks = (g, kind) => {
 export const chain = kind => {
   const id = { x: "x-chain", xy: "xy-chain", aic: "aic" }[kind];
   const label = { x: "X-Chain", xy: "XY-Chain", aic: "AIC" }[kind];
-  return (/** @type {Grid} */ g) => {
+  return (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
     const { strong, weakAdj } = buildLinks(g, kind);
     const all = [];
     for (let c = 0; c < 81; c++) for (const d of digitsOf(g.cands[c])) all.push(node(c, d));
@@ -100,7 +101,9 @@ export const chain = kind => {
             if (needStrong && links + 1 >= 3) {
               if (kind === "xy" && digitOf(m) !== digitOf(start)) continue;
               const elim = eliminations(g, start, m, [...path, m]);
-              if (elim.length && (!best || path.length + 1 < best.path.length)) best = { path: [...path, m], elim };
+              if (!elim.length || (best && path.length + 1 >= best.path.length)) continue;
+              if (!accept || accept({ placements: [], eliminations: elim.map(n => [cellOf(n), digitOf(n)]) }))
+                best = { path: [...path, m], elim };
             }
           }
         }

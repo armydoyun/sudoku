@@ -9,7 +9,7 @@ import { shuffle } from "../rng.js";
 /** @typedef {import("./grid.js").Grid} Grid */
 /** @typedef {import("./step.js").Step} Step */
 /** @typedef {1 | 2 | 3 | 4} Tier */
-/** @typedef {{ id: string, name: string, en: string, tier: Tier, score: number, find: (g: Grid) => Step | null }} Technique */
+/** @typedef {{ id: string, name: string, en: string, tier: Tier, score: number, find: (g: Grid, accept?: import("./step.js").StepFilter) => Step | null }} Technique */
 
 export const TIER_NAMES = Object.freeze({ 1: "기초", 2: "중급", 3: "고급", 4: "전문가" });
 

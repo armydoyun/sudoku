@@ -12,6 +12,7 @@ import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { findHint } from "../../js/core/hint.js";
 import { dailySeed } from "../../js/core/daily.js";
+import { createPractice } from "../../js/core/practice.js";
 import { launchOptions } from "../helpers/browser.mjs";
 
 const SEED = 4242;
@@ -123,6 +124,30 @@ test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아
   await page.locator("#result-next").click();
   assert.equal(await page.locator("#result-card").isVisible(), false);
   assert.notDeepEqual(await boardDigits(page), original);
+  await ctx.close();
+});
+
+test("네이키드 싱글의 두 번째 정답을 넣거나 저장된 판에서 이어서 열면 완료된다", async () => {
+  const { ctx, page } = await openApp();
+  await page.locator("#practice-technique").click();
+  await page.getByRole("option", { name: "네이키드 싱글" }).click();
+  await page.locator("#practice-start").click();
+  await waitBoard(page);
+  await cell(page, 67).click();
+  await page.keyboard.press("8");
+  await page.locator("#result-card").waitFor();
+  assert.equal(await page.locator("#result-title").textContent(), "해법 적용 완료");
+
+  await page.locator("#result-home").click();
+  const previouslySaved = createPractice("naked-single");
+  place(previouslySaved, 67, 8);
+  await page.evaluate(
+    raw => localStorage.setItem("sudoku.practice.naked-single", raw),
+    JSON.stringify(serializeGame(previouslySaved))
+  );
+  await page.locator("#practice-start").click();
+  await page.locator("#result-card").waitFor();
+  assert.equal(await page.locator("#result-title").textContent(), "해법 적용 완료");
   await ctx.close();
 });
 
