@@ -540,11 +540,18 @@ body[data-screen="play"] .home {
   font-weight: 800;
 }
 
+/* 결과 카드 버튼 줄: 칸을 똑같이 나누지 않고 버튼마다 제 이름 폭을 보장한 뒤 남는 폭을 나눠 갖는다.
+   한 줄에 다 들어가지 않으면(좁은 화면) 뒤 버튼("다음 퍼즐")이 다음 줄로 내려가 줄 전체를 쓴다 → 이름이 넘치지 않는다 */
 .actions-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-2);
-  width: min(320px, 100%);
+  width: min(360px, 100%);
+}
+
+.actions-row > .btn {
+  flex: 1 0 auto;
 }
 
 /* 일시정지: 판을 가린다(숫자를 보고 시간을 멈추지 못하게) */
