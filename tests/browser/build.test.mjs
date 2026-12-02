@@ -553,10 +553,9 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
   await page.keyboard.press("h");
   assert.equal(await chip(page), "다음 숫자");
   assert.match(await hintText(page), /근거를 차례로 살펴볼게요/);
-  assert.equal(await page.locator(".board-wrap > #hint-card.is-floating").isVisible(), true);
   assert.equal(await page.locator("#hint-apply").isDisabled(), true);
   const target = Number(await page.locator(".cell.is-selected").getAttribute("data-index"));
-  assert.equal(await overlayCount(page, ".frame-corners.frame-pivot"), 1);
+  assert.equal(await overlayCount(page, ".frame-pivot"), 1);
   assert.equal(await overlayCount(page, ".frame"), 1);
 
   // 2단계: 장면 — 해법 칩·장면 점·한 줄 설명, 판 위에 확정할 숫자까지 그린다
@@ -566,8 +565,8 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
   const total = Number(/\/(\d+)/.exec(dots)?.[1]);
   assert.ok(total >= 1);
   for (let k = 2; k < total; k++) await page.keyboard.press("h");
-  assert.equal(await overlayCount(page, "text.place"), 1, "마지막 장면은 확정할 숫자");
-  assert.equal(await page.locator(".hint-overlay text.place").textContent(), String(solution[target]));
+  assert.equal(await overlayCount(page, ".place"), 1, "마지막 장면은 확정할 숫자");
+  assert.equal(await page.locator(".hint-overlay .place").textContent(), String(solution[target]));
   assert.equal(await cell(page, target).textContent(), "", "아직 넣지 않았다");
 
   // Shift+H로 처음(1단계)까지 돌아간다
@@ -609,10 +608,9 @@ test("다음 한 수: G로 해법과 살펴볼 곳 → 근거 그림 → 적용(
 
   await page.keyboard.press("g");
   assert.match((await chip(page)) ?? "", / · (중급|고급)$/);
-  assert.match(await hintText(page), /해법을 쓸 수 있어요/);
-  assert.equal(await overlayCount(page, "circle"), 0, "1단계는 어디를 볼지만");
-  await page.keyboard.press("g");
-  assert.ok((await overlayCount(page, "line.strike")) >= 1, "2단계는 지울 후보에 줄");
+  assert.ok(await overlayCount(page, ".mark"));
+  while (await page.locator("#hint-apply").isDisabled()) await page.keyboard.press("g");
+  assert.equal(await overlayCount(page, ".mark-off"), expected.scene.step.eliminations.length);
   assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "후보 지우기");
   await page.keyboard.press("g");
   assert.match(await hintFeedback(page), /후보 \d+개를 지웠어요/);
@@ -719,12 +717,10 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.ok(bounds.y >= board.y + board.height);
   assert.ok(bounds.x + bounds.width <= 320);
   const next = card.getByRole("button", { name: "다음 장면" });
-  await next.click();
   assert.match(await hintText(page), /빈칸을 살펴보면서/);
-  const house = page.locator(".hint-overlay .house-focus");
+  const house = page.locator(".hint-overlay div.house-focus");
   assert.equal(await house.count(), 1);
-  assert.equal(await house.evaluate(element => getComputedStyle(element).strokeWidth), "3px");
-  assert.equal(await house.evaluate(element => getComputedStyle(element).vectorEffect), "non-scaling-stroke");
+  assert.notEqual(await house.evaluate(element => getComputedStyle(element).boxShadow), "none");
   let sawExclusion = false;
   while (!(await next.isDisabled())) {
     await next.click();
@@ -732,7 +728,7 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   }
   assert.ok(sawExclusion);
   assert.match(await hintText(page), /자리는 .*뿐이에요/);
-  assert.equal(await page.locator(".hint-overlay text.place").textContent(), String(digit));
+  assert.equal(await page.locator(".hint-overlay .place").textContent(), String(digit));
   assert.ok(await cell(page, target).locator(".note").count());
   await card.getByRole("button", { name: `${digit} 넣기` }).click();
   assert.equal(await cell(page, target).textContent(), String(digit));
@@ -747,23 +743,33 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   const card = page.locator("#hint-card");
   const next = card.getByRole("button", { name: "다음 장면" });
   const prev = card.getByRole("button", { name: "이전 장면" });
+  assert.match(await hintText(page), /가정해 볼게요/);
+  assert.equal(await overlayCount(page, ".mark"), 2);
+  const destination = await page
+    .locator(".hint-overlay .mark-b")
+    .evaluate(node => [node.parentElement.dataset.cell, node.dataset.digit]);
   await next.click();
-  assert.match(await hintText(page), /가정할게요/);
-  assert.equal(await overlayCount(page, "line.link-strong"), 1);
-  await next.click();
-  assert.equal(await overlayCount(page, "line.link-weak"), 1);
+  assert.deepEqual(
+    await page
+      .locator(".hint-overlay .mark-on")
+      .evaluate(node => [node.parentElement.dataset.cell, node.dataset.digit]),
+    destination
+  );
   await prev.click();
-  assert.equal(await overlayCount(page, "line.link-strong"), 1);
+  assert.match(await hintText(page), /가정해 볼게요/);
   for (const link of step.visual.links.slice(1)) {
     assert.equal(await page.locator("#hint-apply").isDisabled(), true);
     await next.click();
-    assert.equal(await overlayCount(page, "line.link"), 1);
-    assert.equal(await overlayCount(page, link.strong ? "line.link-strong" : "line.link-weak"), 1);
+    assert.equal(await overlayCount(page, ".mark"), 2);
+    assert.match(await hintText(page), link.strong ? /들어가야 해요/ : /빠져요/);
   }
   await next.click();
-  assert.equal(await overlayCount(page, "line.link"), 0);
-  assert.equal(await overlayCount(page, "line.strike"), step.eliminations.length);
-  assert.match(await hintText(page), /양 끝 중 하나는 꼭 들어가요/);
+  assert.match(await hintText(page), /처음 후보인 .* 들어가는 경우/);
+  await next.click();
+  assert.match(await hintText(page), /처음 후보가 빠지는 경우/);
+  await next.click();
+  assert.equal(await overlayCount(page, "svg"), 0);
+  assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
   await card.getByRole("button", { name: "후보 지우기" }).click();
   for (const [c, d] of step.eliminations)
     assert.ok(!(await cell(page, c).locator(".note").allTextContents()).includes(String(d)));
@@ -777,18 +783,63 @@ test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽�
   const { ctx, page } = await openApp();
   await openHintFixture(page, 733116, "xy-wing");
   await page.keyboard.press("g");
-  await page.keyboard.press("g");
-  assert.match(await hintText(page), /중심 A.*날개 B.*날개 C/);
+  assert.match(await hintText(page), /중심 A.*날개 B와 C/);
   let previous;
   for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme });
-    assert.deepEqual(await page.locator(".hint-overlay .group-badge text").allTextContents(), ["A", "B", "C"]);
+    assert.deepEqual(await page.locator(".hint-overlay .group-badge").allTextContents(), ["A", "B", "C"]);
     const colors = await page
       .locator(".hint-overlay .frame")
-      .evaluateAll(frames => frames.map(frame => getComputedStyle(frame).stroke));
+      .evaluateAll(frames => frames.map(frame => getComputedStyle(frame).backgroundColor));
     assert.equal(new Set(colors).size, 3);
     assert.notDeepEqual(colors, previous);
     previous = colors;
   }
+  await ctx.close();
+});
+
+test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드·패드·버튼 위치를 유지한다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 320, height: 600 }, mobile: true });
+  await openHintFixture(page, 523658, "aic");
+  const geometry = selectors =>
+    page.evaluate(
+      selectors =>
+        selectors.map(selector => {
+          const rect = document.querySelector(selector).getBoundingClientRect();
+          return [rect.left + scrollX, rect.top + scrollY, rect.width, rect.height];
+        }),
+      selectors
+    );
+  const board = ["#board", "#pad", "#hint-step"];
+  const controls = ["#hint-card", "#hint-nav", "#hint-apply"];
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 600 });
+    await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light" });
+    const before = await geometry(board);
+    await page.keyboard.press("g");
+    await page.setViewportSize({ width, height: 601 });
+    const scrollBefore = await page.evaluate(() => scrollY);
+    const start = await geometry(controls);
+    const stages = Number((await page.locator("#hint-dots").textContent()).split("/")[1]);
+    assert.ok(stages >= 10);
+    for (let i = 1; i < stages; i++) {
+      await page.keyboard.press("g");
+      assert.deepEqual(await geometry(board), before);
+      assert.deepEqual(await geometry(controls), start);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    }
+    await page.keyboard.press("Shift+KeyG");
+    assert.deepEqual(await geometry(controls), start);
+    assert.equal(await page.evaluate(() => scrollY), scrollBefore);
+    await page.getByRole("button", { name: "힌트 닫기" }).evaluate(button => button.click());
+    assert.equal(await page.locator("#hint-card").isVisible(), false);
+    assert.deepEqual(await geometry(board), before);
+  }
+  await page.keyboard.press("g");
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.waitForFunction(() => !document.querySelector("#hint-card").classList.contains("is-floating"));
+  const rotated = await geometry([...board, ...controls]);
+  await page.keyboard.press("g");
+  assert.deepEqual(await geometry([...board, ...controls]), rotated);
   await ctx.close();
 });

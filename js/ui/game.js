@@ -94,9 +94,29 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     onClick: () => hintApply(),
   });
   $("hint-nav").append(prevBtn, nextBtn, applyBtn);
-  new ResizeObserver(() => {
-    if (hs) positionHintCard(boardEl, hintCard, hs.frames[hs.scene].visual);
-  }).observe(boardEl);
+  $("hint-head").append(
+    iconButton({
+      icon: "close",
+      label: "힌트 닫기",
+      onClick: () => {
+        const trigger = hs?.type === "digit" ? hintBtn : stepBtn;
+        clearHint();
+        render();
+        trigger.focus({ preventScroll: true });
+      },
+    })
+  );
+  const layoutHint = () => {
+    if (hs)
+      positionHintCard(
+        boardEl,
+        hintCard,
+        hs.frames.map(frame => frame.visual)
+      );
+  };
+  new ResizeObserver(layoutHint).observe(boardEl);
+  new ResizeObserver(layoutHint).observe(hintCard);
+  matchMedia("(max-width: 680px)").addEventListener("change", layoutHint);
 
   // 판 칸: 특수 버튼(.cell) — docs/DESIGN_SYSTEM.md "특수 버튼"
   const cells = Array.from({ length: CELLS }, (_, i) => {
@@ -303,7 +323,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     ghosted = new Set();
     overlay.clear();
     hintCard.setAttribute("hidden", "");
-    delete hintCard.dataset.corner;
     hintFeedback.textContent = text ?? "";
   };
 
@@ -362,21 +381,16 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
     const intro =
       hint.kind === "step"
-        ? {
-            title: "다음 숫자",
-            text: `${cellName(hint.cell)}의 숫자를 찾을 수 있어요. ${hint.techniques.map(techniqueName).join(", ")}의 근거를 차례로 살펴볼게요.`,
-            visual: focusCells([hint.cell]),
-          }
-        : {
-            title: chipOf(hint.scene.step.technique),
-            text: `${techniqueName(hint.scene.step.technique)} 해법을 쓸 수 있어요. 강조한 곳을 살펴보세요.`,
-            visual:
-              hint.scene.step.chain && !hint.scene.step.visual.cells.length
-                ? focusCells(hint.scene.step.chain.slice(0, 2).map(([cell]) => cell))
-                : { ...hint.scene.step.visual, cands: [], links: [] },
-          };
+        ? [
+            {
+              title: "다음 숫자",
+              text: `${cellName(hint.cell)}의 숫자를 찾을 수 있어요. ${hint.techniques.map(techniqueName).join(", ")}의 근거를 차례로 살펴볼게요.`,
+              visual: focusCells([hint.cell]),
+            },
+          ]
+        : [];
     return [
-      intro,
+      ...intro,
       ...scenes.flatMap(scene =>
         explainStep(scene, board).map(frame => ({
           ...frame,
@@ -397,7 +411,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     ghosted = overlay.draw({ visual, cands: cands ?? [], level: cands ? "full" : "region" });
     const focused = document.activeElement;
     render();
-    positionHintCard(boardEl, hintCard, visual);
+    hintText.scrollTop = 0;
     if (focused === nextBtn && nextBtn.disabled) applyBtn.focus({ preventScroll: true });
     if (focused === prevBtn && prevBtn.disabled) nextBtn.focus({ preventScroll: true });
     if (!hintCard.contains(focused) && selected >= 0) cells[selected].focus({ preventScroll: true });
@@ -413,13 +427,13 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     if (type && (!hs || hs.type !== type)) {
       const hint = type === "digit" ? findHint(game) : findNextStep(game);
       if (!hint) return;
-      delete hintCard.dataset.corner;
       hs = { type, hint, frames: hintFrames(hint, game.board), scene: 0 };
       if (hint.kind === "step" || hint.kind === "reveal") selected = hint.cell;
       if (hint.kind === "mistake" || hint.kind === "notes") selected = hint.cells[0];
       game.hints += 1;
       onChange(game);
       showHint();
+      layoutHint();
       return;
     }
     if (!hs) return;
@@ -560,6 +574,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   // 키는 e.code(물리 위치)로 본다: 한글 입력 상태에서도 같은 자리에서 동작하도록
   /** @param {KeyboardEvent} e */
   const onKey = e => {
+    if (e.target === hintText && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) return;
     if (document.body.dataset.screen !== "play" || document.querySelector("dialog[open]")) return;
     if (e.altKey || e.metaKey) return;
     if (e.ctrlKey) {
