@@ -581,7 +581,10 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
   assert.equal(await chip(page), "다음 숫자");
   assert.match(await hintText(page), /근거를 차례로 살펴볼게요/);
   assert.equal(await page.locator("#hint-apply").isDisabled(), true);
-  const target = Number(await page.locator(".cell.is-selected").getAttribute("data-index"));
+  const target = await page.locator(".hint-overlay .frame-pivot").evaluate(mark => {
+    const [row, col] = mark.style.gridArea.split("/").map(Number);
+    return (row - 1) * 9 + col - 1;
+  });
   assert.equal(await overlayCount(page, ".frame-pivot"), 1);
   assert.equal(await overlayCount(page, ".frame"), 1);
 
@@ -737,7 +740,13 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   const { ctx, page } = await openApp({ viewport: { width: 320, height: 740 }, mobile: true });
   const step = await openHintFixture(page, 523658, "hidden-single");
   const [[target, digit]] = step.placements;
+  const selectedBefore = await page.locator(".cell.is-selected").getAttribute("data-index");
+  const notesBefore = await page.locator(".cell .note").allTextContents();
   await page.locator("#hint-step").click();
+  assert.equal(await page.locator(".cell:is(.is-selected,.is-peer,.is-same)").count(), 0);
+  await page.keyboard.press("ArrowRight");
+  await cell(page, target).evaluate(node => node.click());
+  assert.equal(await page.locator(".cell:is(.is-selected,.is-peer,.is-same)").count(), 0);
   const card = page.locator("#hint-card");
   const board = await page.locator("#board").boundingBox();
   const bounds = await card.boundingBox();
@@ -765,8 +774,13 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
     const text = await hintText(page);
     sawExclusion ||= /넣을 수 없어요|이미 지운 후보예요/.test(text);
     assert.deepEqual(await hintGridErrors(page), []);
-    if (await page.locator(".cell.is-hint-clue").count()) {
+    if ((await page.locator(".cell.is-hint-clue").count()) && (await overlayCount(page, ".mark-blocked"))) {
       assert.match(text, /^\d행 \d열에 이미 \d[이가] 있어요\. 같은 (행|열|상자)에/);
+      const blocked = page.locator(".hint-overlay .mark-blocked");
+      assert.ok(await blocked.count());
+      assert.ok((await blocked.allTextContents()).every(value => value === String(digit)));
+      assert.equal(await overlayCount(page, ".mark-off"), 0);
+      assert.deepEqual(await page.locator(".cell .note").allTextContents(), notesBefore);
       sawPlacedClue = true;
     }
   }
@@ -775,8 +789,15 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.match(await hintText(page), /자리는 .*뿐이에요/);
   assert.equal(await page.locator(".hint-overlay .place").textContent(), String(digit));
   assert.ok(await cell(page, target).locator(".note").count());
+  await card.getByRole("button", { name: "결과만", exact: true }).click();
+  assert.equal(await page.locator(".cell.is-hint-clue").count(), 0);
+  assert.equal(await overlayCount(page, ".place"), 1);
+  await card.getByRole("button", { name: "근거와 결과", exact: true }).click();
+  assert.ok(await page.locator(".cell.is-hint-clue").count());
   await card.getByRole("button", { name: `${digit} 넣기` }).click();
   assert.equal(await cell(page, target).textContent(), String(digit));
+  assert.equal(await page.locator(".cell.is-selected").getAttribute("data-index"), selectedBefore);
+  assert.ok(await page.locator(".cell.is-peer").count());
   await page.keyboard.press("Escape");
   await openHintFixture(page, 104742, "hidden-single");
   await page.locator("#hint-step").click();
@@ -789,6 +810,14 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
     ["2px", "2px"],
     "보드 안쪽 상자는 오른쪽과 아래의 구분선 두께를 실제 셀과 공유한다"
   );
+  const beforeClose = await page.locator(".cell[tabindex='0']").count();
+  assert.equal(beforeClose, 0);
+  await page.keyboard.press("h");
+  assert.equal(await page.locator(".cell.is-selected").count(), 0, "힌트 종류를 바꿔도 선택을 복구하지 않는다");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#hint-card").isVisible(), false);
+  assert.equal(await page.locator(".cell.is-selected").count(), 1);
+  assert.ok(await page.locator(".cell.is-peer").count());
   await ctx.close();
 });
 
@@ -803,12 +832,12 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   assert.match(await hintText(page), /가정해 볼게요/);
   assert.equal(await overlayCount(page, ".mark"), 2);
   const destination = await page
-    .locator(".hint-overlay .mark-b")
+    .locator(".hint-overlay .mark-assumed-in")
     .evaluate(node => [node.parentElement.dataset.cell, node.dataset.digit]);
   await next.click();
   assert.deepEqual(
     await page
-      .locator(".hint-overlay .mark-on")
+      .locator(".hint-overlay .mark-assumed-in")
       .evaluate(node => [node.parentElement.dataset.cell, node.dataset.digit]),
     destination
   );
@@ -827,6 +856,12 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   await next.click();
   assert.equal(await overlayCount(page, "svg"), 0);
   assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
+  assert.equal(await overlayCount(page, ".mark-on"), 2);
+  await card.getByRole("button", { name: "결과만", exact: true }).click();
+  assert.equal(await overlayCount(page, ".mark-on"), 0);
+  assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
+  await card.getByRole("button", { name: "근거와 결과", exact: true }).click();
+  assert.equal(await overlayCount(page, ".mark-on"), 2);
   await card.getByRole("button", { name: "후보 지우기" }).click();
   for (const [c, d] of step.eliminations)
     assert.ok(!(await cell(page, c).locator(".note").allTextContents()).includes(String(d)));
@@ -853,6 +888,24 @@ test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽�
     assert.notDeepEqual(colors, previous);
     previous = colors;
   }
+  await ctx.close();
+});
+
+test("유니크 렉탱글: 두 가상 배치는 설명 카드에서만 보여 준다", async () => {
+  const { ctx, page } = await openApp();
+  await openHintFixture(page, 3246612, "unique-rectangle-1");
+  const before = await boardDigits(page);
+  await page.keyboard.press("g");
+  await page.keyboard.press("g");
+  const examples = await page
+    .locator(".hint-example")
+    .evaluateAll(nodes => nodes.map(node => Array.from(node.children, cell => cell.textContent)));
+  const [[a, b, c, d]] = examples;
+  assert.equal(examples.length, 2);
+  assert.notEqual(a, b);
+  assert.deepEqual([a, b, c, d], [a, b, b, a]);
+  assert.deepEqual(examples[1], [b, a, a, b]);
+  assert.deepEqual(await boardDigits(page), before);
   await ctx.close();
 });
 

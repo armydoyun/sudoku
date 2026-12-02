@@ -7,6 +7,7 @@ import { explainStep } from "../core/hint-explanation.js";
 import { iconButton } from "../ui/components.js";
 import { el } from "../ui/dom.js";
 import { createOverlay } from "../ui/hint-overlay.js";
+import { createResultSwitch, renderExplanation, resultOnly } from "../ui/hint-scene.js";
 
 const SEEDS = [
   104742, 209471, 523658, 628387, 733116, 1780406, 3246612, 3560799, 4189173, 8064146, 11729661, 27020095, 182752118,
@@ -46,19 +47,27 @@ for (const t of TECHNIQUES) {
   );
   const wrap = el("div", { class: "board-wrap" }, board);
   const frames = explainStep(hit.scene, hit.values);
-  const text = el("p", { class: "hint-text", "aria-live": "polite" });
+  const text = el("div", { class: "hint-text", "aria-live": "polite" });
   const progress = el("span", { class: "num" });
   const overlay = createOverlay(board);
   let index = 0;
+  let showEvidence = true;
+  const comparison = createResultSwitch(show => {
+    showEvidence = show;
+    render(index);
+  });
   const prev = iconButton({ icon: "arrow-left", label: "이전 장면", onClick: () => render(index - 1) });
   const next = iconButton({ icon: "arrow-right", label: "다음 장면", onClick: () => render(index + 1) });
 
   /** @param {number} frameIndex */
   const render = frameIndex => {
     index = frameIndex;
-    const { visual, text: explanation } = frames[index];
-    overlay.draw({ visual, cands: hit.scene.cands, level: "full" });
-    text.textContent = explanation;
+    const { visual, text: explanation, examples } = frames[index];
+    const plain = resultOnly(visual);
+    const shown = !showEvidence && plain ? plain : visual;
+    overlay.draw({ visual: shown, cands: hit.scene.cands, level: "full" });
+    renderExplanation(text, explanation, shown, examples);
+    comparison.render(Boolean(plain), showEvidence);
     progress.textContent = frames.length > 1 ? `${index + 1}/${frames.length}` : "";
     prev.disabled = index === 0;
     next.disabled = index === frames.length - 1;
@@ -69,7 +78,7 @@ for (const t of TECHNIQUES) {
     el("h2", { class: "hint-chip", text: `${t.name} · ${TIER_NAMES[t.tier]}` }),
     progress
   );
-  const card = el("section", { class: "hint-card" }, head, text);
+  const card = el("section", { class: "hint-card" }, head, text, comparison.element);
   if (frames.length > 1) card.append(el("div", { class: "hint-nav" }, prev, next));
   wrap.append(card);
   root.append(el("section", { class: "preview-card" }, wrap));

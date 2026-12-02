@@ -29,6 +29,7 @@ import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hi
 import { explainStep } from "../core/hint-explanation.js";
 import { positionHintCard } from "./hint-card.js";
 import { createOverlay } from "./hint-overlay.js";
+import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../app/settings.js").Settings} Settings */
@@ -64,8 +65,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let ticker;
   /** @typedef {import("../core/logic/step.js").Visual} Visual */
-  /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[] }} HintFrame */
-  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], scene: number }} */
+  /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][] }} HintFrame */
+  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], scene: number, selection: number, showEvidence: boolean }} */
   let hs = null;
   /** 흐린 후보를 그린 칸(내 메모를 잠시 가린다) */
   let ghosted = new Set();
@@ -93,18 +94,13 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     onClick: () => hintApply(),
   });
   $("hint-nav").append(prevBtn, nextBtn, applyBtn);
-  $("hint-head").append(
-    iconButton({
-      icon: "close",
-      label: "힌트 닫기",
-      onClick: () => {
-        const trigger = hs?.type === "digit" ? hintBtn : stepBtn;
-        clearHint();
-        render();
-        trigger.focus({ preventScroll: true });
-      },
-    })
-  );
+  const comparison = createResultSwitch(show => {
+    if (!hs) return;
+    hs.showEvidence = show;
+    showHint();
+  });
+  $("hint-nav").before(comparison.element);
+  $("hint-head").append(iconButton({ icon: "close", label: "힌트 닫기", onClick: () => closeHint() }));
   const layoutHint = () => {
     if (hs)
       positionHintCard(
@@ -206,7 +202,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
           `${notes.length ? `, 메모 ${notes.join(" ")}` : ""}${errors.has(i) ? ", 실수" : ""}`
       );
-      cell.tabIndex = i === (selected < 0 ? 0 : selected) ? 0 : -1;
+      cell.tabIndex = !hs && i === (selected < 0 ? 0 : selected) ? 0 : -1;
       cell.classList.toggle("is-given", given);
       cell.classList.toggle("has-notes", notes.length > 0);
       cell.classList.toggle("is-selected", i === selected);
@@ -226,7 +222,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     for (const b of padKeys) b.setAttribute("aria-label", `${b.dataset.value} ${noteMode ? "메모" : "넣기"}`);
     undoBtn.disabled = finished || g.history.length === 0;
     const locked = finished || paused;
-    for (const b of [...padKeys, eraseKey, noteBtn, pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked;
+    for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked;
+    for (const b of [...padKeys, eraseKey, noteBtn]) b.disabled = locked || Boolean(hs);
     renderHintNav(locked);
   };
 
@@ -259,14 +256,14 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   /** @param {number} i */
   const select = i => {
-    if (!game || paused || finished) return;
+    if (!game || paused || finished || hs) return;
     selected = i;
     render();
   };
 
   /** @param {boolean} on */
   const setNoteMode = on => {
-    if (!game || paused || finished) return;
+    if (!game || paused || finished || hs) return;
     noteMode = on;
     render();
     announce(on ? "메모 모드" : "숫자 모드");
@@ -319,11 +316,20 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   /** @param {string} [text] 힌트 칸에 남길 글(없으면 안내 문구) */
   const clearHint = text => {
+    if (hs) selected = hs.selection;
     hs = null;
     ghosted = new Set();
     overlay.clear();
     hintCard.setAttribute("hidden", "");
     hintFeedback.textContent = text ?? "";
+  };
+
+  const closeHint = () => {
+    if (!hs) return;
+    const trigger = hs.type === "digit" ? hintBtn : stepBtn;
+    clearHint();
+    render();
+    (cells[selected] ?? trigger).focus({ preventScroll: true });
   };
 
   const atLastHintFrame = () => hs !== null && hs.scene === hs.frames.length - 1;
@@ -403,18 +409,22 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   const showHint = () => {
     if (!hs) return;
-    const { title, text, visual, cands } = hs.frames[hs.scene];
+    const { title, text, visual, cands, examples } = hs.frames[hs.scene];
+    const plain = resultOnly(visual);
+    const shown = !hs.showEvidence && plain ? plain : visual;
     hintChip.textContent = title;
-    hintText.textContent = text;
+    renderExplanation(hintText, text, shown, examples);
+    comparison.render(Boolean(plain), hs.showEvidence);
     hintFeedback.textContent = "";
     hintDots.textContent = hs.frames.length > 1 ? `${hs.scene + 1}/${hs.frames.length}` : "";
-    ghosted = overlay.draw({ visual, cands: cands ?? [], level: cands ? "full" : "region" });
+    ghosted = overlay.draw({ visual: shown, cands: cands ?? [], notes: game?.notes, level: cands ? "full" : "region" });
     const focused = document.activeElement;
     render();
     hintText.scrollTop = 0;
     if (focused === nextBtn && nextBtn.disabled) applyBtn.focus({ preventScroll: true });
     if (focused === prevBtn && prevBtn.disabled) nextBtn.focus({ preventScroll: true });
-    if (!hintCard.contains(focused) && selected >= 0) cells[selected].focus({ preventScroll: true });
+    if (boardEl.contains(focused) || focused === $("resume"))
+      (nextBtn.disabled ? applyBtn : nextBtn).focus({ preventScroll: true });
     announce(`${title}. ${text}`);
   };
 
@@ -427,9 +437,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     if (type && (!hs || hs.type !== type)) {
       const hint = type === "digit" ? findHint(game) : findNextStep(game);
       if (!hint) return;
-      hs = { type, hint, frames: hintFrames(hint, game.board), scene: 0 };
-      if (hint.kind === "step" || hint.kind === "reveal") selected = hint.cell;
-      if (hint.kind === "mistake" || hint.kind === "notes") selected = hint.cells[0];
+      hs = {
+        type,
+        hint,
+        frames: hintFrames(hint, game.board),
+        scene: 0,
+        selection: hs?.selection ?? selected,
+        showEvidence: true,
+      };
+      selected = -1;
       game.hints += 1;
       onChange(game);
       showHint();
@@ -473,7 +489,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         ? `넣었어요: ${step.placements.map(([c, d]) => `${cellName(c)} = ${d}`).join(", ")}`
         : `후보 ${step.eliminations.length}개를 지웠어요${filled ? "(메모가 없던 칸은 후보를 채운 뒤 지웠어요)" : ""}.`;
     }
-    selected = h.kind === "mistake" || h.kind === "notes" ? h.cells[0] : h.kind === "next" ? selected : h.cell;
     const focusWasInCard = hintCard.contains(document.activeElement);
     clearHint(done);
     if (focusWasInCard) cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
@@ -505,13 +520,14 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   const doUndo = () => {
     if (!game || paused || finished) return;
+    const wasHint = Boolean(hs);
     const at = undo(game);
     if (at < 0) return;
     clearHint();
-    selected = at;
+    if (!wasHint) selected = at;
     onChange(game);
     render();
-    cells[at].focus({ preventScroll: true });
+    cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
   };
 
   const pause = () => {
@@ -530,12 +546,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     pauseCard.hidden = true;
     startClock();
     if (hs) showHint();
-    else render();
-    cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
+    else {
+      render();
+      cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
+    }
   };
 
   /** @param {number} i */
   const moveTo = i => {
+    if (hs) return;
     select(i);
     cells[i].focus({ preventScroll: true });
   };
@@ -595,7 +614,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     }
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
     if (digit) input(Number(digit[1]), e.shiftKey);
-    else if (e.key === "Escape") onHome();
+    else if (e.key === "Escape") hs ? closeHint() : onHome();
     else if (action === "ERASE") input(0);
     else if (action === "NOTE") setNoteMode(!noteMode);
     else if (action === "UNDO") doUndo();
@@ -618,6 +637,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
      */
     prepare(difficulty) {
       stopClock();
+      clearHint();
       game = null;
       selected = -1;
       paused = false;
@@ -636,7 +656,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
       renderKeys(getSettings().keymap);
-      clearHint();
       for (const b of [...padKeys, eraseKey, noteBtn, undoBtn, pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = true;
       renderHintNav(true);
     },

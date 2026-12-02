@@ -2,19 +2,21 @@
 // 힌트(그림 설명)·난이도 측정이 같이 쓴다.
 
 /** @typedef {"A" | "B" | "C" | "D"} VisualGroup */
+/** @typedef {"on" | "off" | "place" | "a" | "b" | "blocked" | "assumed-in" | "assumed-out"} CandidateRole */
 
 /**
  * 판 위 그림(js/ui/hint-overlay.js가 그린다)
  * @typedef {{
  *   units: Array<{ unit: number, role: "focus" | "base" | "cover"; group?: VisualGroup }>,
  *   cells: Array<{ cell: number, role: "pattern" | "pivot" | "a" | "b" | "clue"; group?: VisualGroup }>,
- *   cands: Array<{ cell: number, digit: number, role: "on" | "off" | "place" | "a" | "b"; group?: VisualGroup }>,
+ *   cands: Array<{ cell: number, digit: number, role: CandidateRole; group?: VisualGroup }>,
  *   links: Array<{ from: [number, number], to: [number, number], strong: boolean }>,
  * }} Visual
  *   group: 같은 근거 묶음에 색과 글자를 지정한다.
  *   units: 단위 외곽선 — focus: 살펴볼 단위 · base: 기준(근거가 있는 곳) · cover: 덮개(지우는 곳)
  *   cells: 칸 테두리 — pattern: 근거 칸 · pivot: 날개의 중심 · a/b: 두 묶음(ALS)
  *   cands: 칸 안 후보 — on: 근거 후보 · off: 지울 후보 · place: 확정할 숫자 · a/b: 두 색(색칠)
+ *   blocked: 규칙·이전 후보 기록으로 이미 제외 · assumed-in/out: 현재 경우에만 들어가거나 빠짐
  *   links: 후보 사이 링크 — strong: 둘 중 하나는 참 · 아니면 함께 참일 수 없다
  */
 
@@ -78,7 +80,7 @@ export const makeStep = (technique, parts) => {
 };
 
 /** 후보 목록 → 근거 후보(on) 그림 조각 */
-export const onCands = (/** @type {Array<[number, number]>} */ list, role = /** @type {"on" | "a" | "b"} */ ("on")) =>
+export const onCands = (/** @type {Array<[number, number]>} */ list, role = /** @type {CandidateRole} */ ("on")) =>
   list.map(([cell, digit]) => ({ cell, digit, role }));
 
 /**
