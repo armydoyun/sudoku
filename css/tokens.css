@@ -63,6 +63,8 @@
   --accent-soft: rgb(214 237 132 / 0.12);
   /* 보조색: 강조색과 짝을 이루는 채도를 낮춘 파랑. 힌트 그림의 둘째 역할(덮개 줄·링크·둘째 색)에만 쓴다 */
   --accent-2: #8fb6d8;
+  --hint-three: #e9bd7f;
+  --hint-four: #c9a7df;
   --ledge-color: rgb(0 0 0 / 0.45);
   --scrim: rgb(14 16 14 / 0.86);
   --scrim-soft: rgb(14 16 14 / 0.55);
@@ -92,6 +94,8 @@
     --on-accent: #f9faf4;
     --accent-soft: rgb(63 91 41 / 0.1);
     --accent-2: #2f5f86;
+    --hint-three: #83551f;
+    --hint-four: #6e4d89;
     --ledge-color: rgb(29 34 27 / 0.16);
     --scrim: rgb(236 238 230 / 0.9);
     --scrim-soft: rgb(236 238 230 / 0.6);
@@ -118,6 +122,8 @@
   --on-accent: #f9faf4;
   --accent-soft: rgb(63 91 41 / 0.1);
   --accent-2: #2f5f86;
+  --hint-three: #83551f;
+  --hint-four: #6e4d89;
   --ledge-color: rgb(29 34 27 / 0.16);
   --scrim: rgb(236 238 230 / 0.9);
   --scrim-soft: rgb(236 238 230 / 0.6);
@@ -146,10 +152,9 @@
   --cell-peer: var(--surface-2);
   --cell-same: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --cell-selected: color-mix(in srgb, var(--accent) 30%, var(--surface));
-  --cell-hint: color-mix(in srgb, var(--accent) 20%, var(--surface));
-  /* 힌트 그림(js/ui/hint-overlay.js) */
-  --hint-band: color-mix(in srgb, var(--accent) 18%, transparent);
-  --hint-band-cover: color-mix(in srgb, var(--accent-2) 20%, transparent);
+  /* 힌트 외곽선: 픽셀 폭을 유지해 좁은 화면에서도 읽히게 한다. */
+  --hint-outline: 2px;
+  --hint-outline-focus: 3px;
   --hint-on: var(--accent);
   --hint-two: var(--accent-2);
   --hint-off: var(--cell-error);

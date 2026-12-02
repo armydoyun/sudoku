@@ -298,11 +298,6 @@ body[data-screen="play"] .home {
   background: var(--cell-same);
 }
 
-/* 힌트 근거 칸(고른 칸·실수 표시보다 약하게) */
-.cell.is-hint {
-  background: var(--cell-hint);
-}
-
 .cell.is-selected {
   background: var(--cell-selected);
 }
@@ -698,28 +693,57 @@ body[data-pad="hide"] .key-guide {
   overflow: visible;
 }
 
-.hint-overlay .band-focus,
-.hint-overlay .band-base {
-  fill: var(--hint-band);
+.hint-overlay {
+  --hint-ink: var(--hint-on);
 }
 
-.hint-overlay .band-cover {
-  fill: var(--hint-band-cover);
+.hint-overlay :is(.house-cover, .frame-b, .mark-b, [data-group="B"]) {
+  --hint-ink: var(--hint-two);
 }
 
-.hint-overlay .frame {
+.hint-overlay [data-group="A"] {
+  --hint-ink: var(--hint-on);
+}
+
+.hint-overlay [data-group="C"] {
+  --hint-ink: var(--hint-three);
+}
+
+.hint-overlay [data-group="D"] {
+  --hint-ink: var(--hint-four);
+}
+
+.hint-overlay :is(.house, .frame, .frame-corners) {
   fill: none;
-  stroke: var(--hint-on);
-  stroke-width: 2px;
+  stroke: var(--hint-ink);
+  stroke-width: var(--hint-outline);
   vector-effect: non-scaling-stroke;
 }
 
-.hint-overlay .frame-pivot {
-  stroke-width: 3px;
+.hint-overlay .house {
+  fill: color-mix(in srgb, var(--hint-ink) 8%, transparent);
 }
 
-.hint-overlay .frame-b {
-  stroke: var(--hint-two);
+.hint-overlay :is(.house-focus, .house-base, .frame-corners) {
+  stroke-width: var(--hint-outline-focus);
+}
+
+.hint-overlay .frame-corners {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hint-overlay .group-badge rect {
+  fill: var(--surface);
+  stroke: var(--hint-ink);
+  stroke-width: var(--border-w);
+  vector-effect: non-scaling-stroke;
+}
+
+.hint-overlay .group-badge text {
+  fill: var(--hint-ink);
+  font-size: 0.25px;
+  font-weight: 800;
 }
 
 .hint-overlay text {
@@ -736,19 +760,10 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-overlay .mark {
+  fill: color-mix(in srgb, var(--hint-ink) 22%, transparent);
+  stroke: var(--hint-ink);
   stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
-}
-
-.hint-overlay .mark-on,
-.hint-overlay .mark-a {
-  fill: color-mix(in srgb, var(--hint-on) 22%, transparent);
-  stroke: var(--hint-on);
-}
-
-.hint-overlay .mark-b {
-  fill: color-mix(in srgb, var(--hint-two) 22%, transparent);
-  stroke: var(--hint-two);
 }
 
 .hint-overlay .mark-digit {
