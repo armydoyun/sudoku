@@ -36,6 +36,7 @@ import { keyGuideRows, keycap } from "./keycap.js";
 import { TECHNIQUE_BY_ID, TIER_NAMES } from "../core/logic/index.js";
 import { cellName, createGrid } from "../core/logic/grid.js";
 import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
+import { practiceProgress, practiceScene } from "../core/practice.js";
 import { explainStep } from "../core/hint-explanation.js";
 import { positionHintCard } from "./hint-card.js";
 import { createOverlay, createPeek } from "./hint-overlay.js";
@@ -88,6 +89,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
    * 편집 중인 판은 저장하지 않는다(진행 중인 판을 덮어쓰지 않게) — "검사하고 시작"으로 통과해야 새 판이 된다
    */
   let editing = false;
+  /** @type {ReturnType<typeof practiceScene>} */
+  let exercise = null;
+  const eliminates = () => Boolean(exercise?.step.eliminations.length);
   /** 바뀐 판을 저장한다(편집 중에는 하지 않는다) @param {Game} g */
   const saveGame = g => {
     if (!editing) onChange(g);
@@ -114,6 +118,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   const hintFeedback = $("hint-feedback");
   const hintChip = $("hint-chip");
   const hintDots = $("hint-dots");
+  const headerShare = /** @type {HTMLButtonElement} */ ($("share-game"));
+  const resultShare = /** @type {HTMLButtonElement} */ ($("result-share"));
+  const resultNext = $("result-next");
 
   const prevBtn = iconButton({ icon: "arrow-left", label: "이전 장면", variant: "default", onClick: () => hintBack() });
   const nextBtn = iconButton({
@@ -606,7 +613,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       cell.classList.toggle("is-ghosted", ghosted.has(i));
     });
     $("hud-difficulty").textContent = DIFFICULTY_INFO[g.difficulty].name;
-    $("hud-left").textContent = String(emptyCount(g));
+    $("hud-left-label").textContent = exercise ? "목표" : "남은 칸";
+    $("hud-left").textContent = exercise ? "한 수" : String(emptyCount(g));
     $("hud-time").closest("div")?.classList.toggle("is-invisible", !settings.showTimer);
     renderTime();
     noteBtn.setAttribute("aria-pressed", String(noteMode));
@@ -634,9 +642,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       b.disabled = locked || Boolean(hs) || (colorMode ? n > COLORS : multi && !noteMode);
     }
     for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked || editing;
+    hintBtn.disabled ||= eliminates();
+    fillBtn.disabled ||= eliminates();
     for (const b of [colorBtn, ...colorChips, colorErase]) b.disabled = locked || Boolean(hs) || editing;
     for (const b of [eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn, allBtn]) b.disabled = locked || Boolean(hs);
-    noteBtn.disabled ||= editing;
+    noteBtn.disabled ||= editing || eliminates();
     renderHintNav(locked);
   };
 
@@ -706,7 +716,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
 
   /** @param {boolean} on */
   const setNoteMode = on => {
-    if (!game || paused || finished || hs || editing) return;
+    if (!game || paused || finished || hs || editing || eliminates()) return;
     noteMode = on;
     render();
     announce(on ? "메모 모드" : "숫자 모드");
@@ -812,6 +822,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     drag = null;
     setSingleSelection(-1);
     const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily } = onWin(game);
+    $("result-title").textContent = exercise ? "해법 적용 완료" : "완성";
+    $("result-next").querySelector(".btn-label").textContent = exercise ? "다시 연습" : "다음 퍼즐";
+    resultShare.disabled = Boolean(exercise);
     $("result-summary").textContent =
       `${formatTime(game.elapsed)} · 실수 ${game.mistakes}` + (game.hints ? ` · 힌트 ${game.hints}` : "");
     const hardest = game.rating?.hardest ? TECHNIQUE_BY_ID[game.rating.hardest] : null;
@@ -850,9 +863,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     $("result-note").textContent = note.join(" · ");
     resultCard.hidden = false;
     render();
-    announce(`완성. ${formatTime(game.elapsed)}`);
-    $("result-next").focus();
+    announce(`${$("result-title").textContent}. ${formatTime(game.elapsed)}`);
+    resultNext.focus();
   };
+
+  /** @param {Game} g */
+  const goalReached = g => (exercise ? practiceProgress(g, exercise).complete : isComplete(g));
 
   /**
    * 숫자 하나를 넣거나(숫자 모드) 메모를 켜고 끈다(메모 모드). 0은 지우기.
@@ -868,7 +884,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       return;
     }
     const multi = selection.size > 1;
-    const asNote = !editing && value !== 0 && noteMode !== invert;
+    const asNote = !editing && value !== 0 && (eliminates() || noteMode !== invert);
     let changed = false;
     if (multi) {
       if (value === 0) changed = clearCells(game, selection, selected);
@@ -883,8 +899,13 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
         : place(game, selected, value, { autoClear: getSettings().autoClearNotes });
     }
     if (!changed) return;
-    clearHint();
-    if (!editing && isComplete(game)) {
+    const progress = exercise && practiceProgress(game, exercise);
+    const feedback = progress?.correction
+      ? "이 해법으로 바꿀 칸과 후보를 다시 살펴봐요. 되돌리거나 ‘다음 한 수’로 확인할 수 있어요."
+      : "";
+    clearHint(feedback);
+    if (feedback) announce(feedback);
+    if (!editing && (progress?.complete ?? isComplete(game))) {
       finish();
       return;
     }
@@ -903,7 +924,13 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     ghosted = new Set();
     overlay.clear();
     hintCard.setAttribute("hidden", "");
-    hintFeedback.textContent = text ?? "";
+    hintFeedback.textContent =
+      text ||
+      (exercise
+        ? eliminates()
+          ? "지울 후보를 모두 찾아요. 칸을 고르고 후보 숫자를 눌러 지워요."
+          : "숫자를 확정할 칸을 찾아 그 숫자를 넣어요."
+        : "");
   };
 
   const closeHint = () => {
@@ -978,8 +1005,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     if (hint.kind === "mistake")
       return [
         {
-          title: "틀린 숫자",
-          text: `${names(hint.cells)}의 숫자가 정답과 달라요. 지우기를 누르면 지워요.`,
+          title: exercise ? "입력 확인" : "틀린 숫자",
+          text: exercise
+            ? `${names(hint.cells)}의 입력은 이번 연습에서 찾는 한 수와 달라요. 지우기를 누르면 지워요.`
+            : `${names(hint.cells)}의 숫자가 정답과 달라요. 지우기를 누르면 지워요.`,
           visual: focusCells(hint.cells),
         },
       ];
@@ -987,7 +1016,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       return [
         {
           title: "메모 확인",
-          text: `${names(hint.cells)}의 메모에 정답이 빠져 있어요. 고치기를 누르면 후보를 다시 채워요.`,
+          text: exercise
+            ? `${names(hint.cells)}에서 이번 해법으로 바꿀 수 있는 후보 이외의 메모가 바뀌었어요. 고치기를 누르면 원래 후보를 채워요.`
+            : `${names(hint.cells)}의 메모에 정답이 빠져 있어요. 고치기를 누르면 후보를 다시 채워요.`,
           visual: focusCells(hint.cells),
         },
       ];
@@ -1064,8 +1095,14 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
    */
   const hintForward = type => {
     if (!game || paused || finished || editing) return;
+    if (type === "digit" && eliminates()) return;
     if (type && (!hs || hs.type !== type)) {
-      const hint = type === "digit" ? findHint(game) : findNextStep(game);
+      /** @type {import("../core/hint.js").Hint | null} */
+      const hint = exercise
+        ? (practiceProgress(game, exercise).correction ?? { kind: "next", scene: exercise })
+        : type === "digit"
+          ? findHint(game)
+          : findNextStep(game);
       if (!hint) return;
       const frames = hintFrames(hint, game.board);
       hs = {
@@ -1140,7 +1177,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     let done = "";
     if (h.kind === "mistake") {
       for (const c of h.cells) place(g, c, 0);
-      done = `틀린 숫자를 지웠어요: ${h.cells.map(cellName).join(", ")}`;
+      done = `${exercise ? "입력한" : "틀린"} 숫자를 지웠어요: ${h.cells.map(cellName).join(", ")}`;
     } else if (h.kind === "notes") {
       resetNotes(g, h.cells, createGrid(g.board).cands);
       done = `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
@@ -1167,7 +1204,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     clearHint(done);
     if (focusWasInCard) cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
     announce(done);
-    if (isComplete(g)) {
+    if (goalReached(g)) {
       finish();
       return;
     }
@@ -1178,7 +1215,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
 
   /** 후보 채우기(F): 빈칸마다 가능한 후보를 메모로 */
   const doFill = () => {
-    if (!game || paused || finished || editing) return;
+    if (!game || paused || finished || editing || eliminates()) return;
     if (!fillNotes(game, createGrid(game.board).cands)) {
       clearHint("채울 후보가 없어요.");
       return;
@@ -1203,6 +1240,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     if (!wasHint) {
       if (selection.size > 1 && selection.has(at)) selected = at;
       else setSingleSelection(at);
+    }
+    if (exercise && goalReached(game)) {
+      finish();
+      return;
     }
     saveGame(game);
     render();
@@ -1385,8 +1426,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
      */
     prepare(difficulty) {
       stopClock();
+      exercise = null;
       clearHint();
       game = null;
+      headerShare.disabled = false;
       setSingleSelection(-1);
       paused = false;
       finished = false;
@@ -1403,6 +1446,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
         cell.removeAttribute("aria-label");
       }
       $("hud-difficulty").textContent = DIFFICULTY_INFO[difficulty].name;
+      $("hud-left-label").textContent = "남은 칸";
       $("hud-left").textContent = "–";
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
@@ -1443,10 +1487,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
      */
     edit(board = Array(CELLS).fill(0), message = "") {
       stopClock();
+      exercise = null;
       clearHint();
       boardWrap.classList.remove("is-loading");
       const blank = Array(CELLS).fill(0);
       game = createGame(0, "easy", { puzzle: blank, solution: blank.slice(), custom: true });
+      headerShare.disabled = false;
       game.board = board.map(d => (Number.isInteger(d) && d >= 1 && d <= 9 ? d : 0));
       editing = true;
       stageEl.classList.add("is-editing");
@@ -1476,9 +1522,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       boardWrap.classList.remove("is-loading");
       stopClock();
       game = next;
+      exercise = practiceScene(next);
+      headerShare.disabled = Boolean(exercise);
       paused = false;
       finished = false;
-      noteMode = false;
+      noteMode = eliminates();
       colorMode = false;
       multiSelectMode = false;
       drag = null;

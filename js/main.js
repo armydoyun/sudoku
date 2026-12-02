@@ -14,6 +14,8 @@ import { linkHash, linkUrl, shareLink, takeLink } from "./app/links.js";
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
 import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
+import { createPractice } from "./core/practice.js";
+import { techniqueName } from "./core/hint.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
 /** @typedef {import("./core/game.js").Game} Game */
@@ -38,12 +40,24 @@ const notice = (/** @type {string} */ text) => {
 
 /** 새 판 번호: 화면 쪽에서만 난수를 쓴다(코어는 시드만 받는다) */
 const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
+const practiceKey = (/** @type {string} */ id) => `${KEYS.practice}.${id}`;
+
+/** @param {Game} g */
+const persistGame = g => {
+  if (g.practice) {
+    save(practiceKey(g.practice), serializeGame(g));
+  } else {
+    saved = g;
+    save(KEYS.current, serializeGame(g));
+  }
+};
 
 const home = mountHome({
   onStart: difficulty => startNew(randomSeed(), difficulty),
   onOpen: (seed, difficulty) => startNew(seed, difficulty),
   onContinue: () => saved && play(saved),
   onDaily: () => startDaily(),
+  onPractice: id => startPractice(id),
   onPaste: text => {
     const read = parsePuzzleText(text);
     if (!("board" in read)) {
@@ -59,16 +73,16 @@ const home = mountHome({
 
 const game = mountGame({
   getSettings: () => settings,
-  onChange: g => {
-    saved = g;
-    save(KEYS.current, serializeGame(g));
-  },
+  onChange: persistGame,
   onWin: g => {
     lastWin = g;
-    // 직접 입력한 퍼즐은 번호로 만든 판이 아니라 난이도별 기록·연속 완료에 넣지 않는다
-    if (g.custom) {
-      saved = null;
-      save(KEYS.current, null);
+    // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
+    if (g.custom || g.practice) {
+      if (g.practice) save(practiceKey(g.practice), null);
+      else {
+        saved = null;
+        save(KEYS.current, null);
+      }
       return {
         isBest: false,
         previous: null,
@@ -94,7 +108,7 @@ const game = mountGame({
     return { ...result, daily };
   },
   onHome: () => showMenu(),
-  onNext: g => startNew(randomSeed(), g.difficulty),
+  onNext: g => (g.practice ? startPractice(g.practice) : startNew(randomSeed(), g.difficulty)),
   onCustom: check => startCustom(check),
   announce,
 });
@@ -194,12 +208,26 @@ const startNew = async (seed, difficulty, daily = null) => {
 /** @param {Game} g */
 const play = g => {
   notice("");
-  saved = g;
-  save(KEYS.current, serializeGame(g));
+  if (document.body.dataset.screen === "play" && game.current?.practice && game.current !== g) game.leave();
+  persistGame(g);
   document.body.dataset.screen = "play";
-  setTitle(g.difficulty, g.seed, g.daily, g.custom);
+  if (g.practice) $("session-title").textContent = `해법 연습 · ${techniqueName(g.practice)}`;
+  else setTitle(g.difficulty, g.seed, g.daily, g.custom);
   game.start(g);
-  announce(`${DIFFICULTY_INFO[g.difficulty].name} 퍼즐 ${g.seed}번을 시작합니다`);
+  announce(
+    g.practice
+      ? `${techniqueName(g.practice)} 연습을 시작합니다`
+      : `${DIFFICULTY_INFO[g.difficulty].name} 퍼즐 ${g.seed}번을 시작합니다`
+  );
+};
+
+/** @param {string} id */
+const startPractice = id => {
+  const exercise = createPractice(id);
+  if (!exercise) return;
+  const previous = restoreGame(load(practiceKey(id)), DIFFICULTY_ORDER);
+  generation++;
+  play(previous?.practice === id && previous.puzzle.join("") === exercise.puzzle.join("") ? previous : exercise);
 };
 
 /**

@@ -4,6 +4,7 @@ export const KEYS = Object.freeze({
   settings: "sudoku.settings",
   records: "sudoku.records",
   current: "sudoku.current",
+  practice: "sudoku.practice",
 });
 
 /**
