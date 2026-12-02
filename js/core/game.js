@@ -24,6 +24,7 @@ import { isDailyKey } from "./daily.js";
  *   hints: number,
  *   daily: string | null,
  *   colors: number[],
+ *   custom: boolean,
  * }} Game
  *   rating: 생성기가 잰 난이도(가장 어려운 해법의 등급·점수)
  *   notes: 칸마다 후보 메모(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
@@ -32,6 +33,7 @@ import { isDailyKey } from "./daily.js";
  *   elapsed: 흐른 시간(ms). 화면이 멈춘 동안은 늘지 않는다
  *   mistakes: 정답과 다른 숫자를 넣은 횟수 · hints: 힌트를 본 횟수
  *   daily: 오늘의 퍼즐이면 그 날짜("YYYY-MM-DD"), 아니면 null
+ *   custom: 직접 입력한 퍼즐인가(번호로 만든 판이 아니다 — 기록에 넣지 않는다)
  *   colors: 칸마다 색칠(0 없음, 1~COLORS). 풀이 도구라 되돌리기 기록에는 넣지 않는다
  */
 
@@ -56,11 +58,11 @@ export const noteDigits = mask => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => mask &
  * 새 판. puzzle을 주면(Worker가 미리 만든 퍼즐) 그대로 쓰고, 없으면 여기서 만든다.
  * @param {number} seed
  * @param {Difficulty} difficulty
- * @param {{ puzzle?: number[], solution?: number[], rating?: Rating | null, daily?: string | null }} [made]
+ * @param {{ puzzle?: number[], solution?: number[], rating?: Rating | null, daily?: string | null, custom?: boolean }} [made]
  * @returns {Game}
  */
 export const createGame = (seed, difficulty, made = {}) => {
-  let { puzzle, solution, rating = null, daily = null } = made;
+  let { puzzle, solution, rating = null, daily = null, custom = false } = made;
   if (!puzzle || !solution) {
     const r = generatePuzzle(seed >>> 0, difficulty);
     ({ puzzle, solution } = r);
@@ -81,6 +83,7 @@ export const createGame = (seed, difficulty, made = {}) => {
     hints: 0,
     daily: isDailyKey(daily) ? daily : null,
     colors: Array(CELLS).fill(0),
+    custom: Boolean(custom) && !isDailyKey(daily),
   };
 };
 
@@ -434,6 +437,7 @@ export const serializeGame = game => ({
   hints: game.hints,
   daily: game.daily,
   colors: game.colors.join(""),
+  custom: game.custom,
 });
 
 /** @param {unknown} n */
@@ -466,7 +470,13 @@ export const restoreGame = (raw, difficulties) => {
           hardCount: Number.isInteger(r.rating.hardCount) && r.rating.hardCount > 0 ? r.rating.hardCount : null,
         }
       : null;
-  const game = createGame(r.seed, r.difficulty, { puzzle, solution: solved.solution, rating, daily: r.daily });
+  const game = createGame(r.seed, r.difficulty, {
+    puzzle,
+    solution: solved.solution,
+    rating,
+    daily: r.daily,
+    custom: r.custom === true,
+  });
   const board = [...r.board].map(Number);
   // 주어진 칸은 그대로여야 한다
   if (game.puzzle.some((d, i) => d !== 0 && board[i] !== d)) return null;

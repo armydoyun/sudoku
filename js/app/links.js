@@ -1,20 +1,22 @@
 // 공유 링크: 같은 판을 주소 하나로 주고받는다. 서버 없이 주소의 해시만 쓴다(tetri-sharp와 같은 방식).
 //   #puzzle=<난이도>-<번호>   예: #puzzle=medium-12345
 //   #daily=<날짜>              예: #daily=2026-12-03 (그날의 오늘의 퍼즐)
+//   #grid=<81칸>               직접 입력한 퍼즐(0은 빈칸)
 // 받은 쪽은 해시를 한 번만 꺼내 쓰고 주소에서 지운다(새로 고침해도 다시 들이지 않게).
 import { MAX_SEED } from "../core/game.js";
 import { isDailyKey } from "../core/daily.js";
 
 /** @typedef {import("../core/generator.js").Level} Level */
-/** @typedef {{ kind: "puzzle", seed: number, difficulty: Level } | { kind: "daily", key: string }} SharedPuzzle */
+/** @typedef {{ kind: "puzzle", seed: number, difficulty: Level } | { kind: "daily", key: string } | { kind: "grid", board: number[] }} SharedPuzzle */
 
 const LEVELS = /** @type {ReadonlyArray<Level>} */ (["easy", "medium", "hard", "expert"]);
 
 /**
  * 판 → 해시
- * @param {{ seed: number, difficulty: Level, daily?: string | null }} game
+ * @param {{ seed: number, difficulty: Level, daily?: string | null, custom?: boolean, puzzle?: number[] }} game
  */
-export const linkHash = ({ seed, difficulty, daily }) => (daily ? `#daily=${daily}` : `#puzzle=${difficulty}-${seed}`);
+export const linkHash = ({ seed, difficulty, daily, custom, puzzle }) =>
+  daily ? `#daily=${daily}` : custom && puzzle ? `#grid=${puzzle.join("")}` : `#puzzle=${difficulty}-${seed}`;
 
 /**
  * 해시 → 판(모양이 틀리면 null)
@@ -24,6 +26,8 @@ export const linkHash = ({ seed, difficulty, daily }) => (daily ? `#daily=${dail
 export const parseLink = hash => {
   const daily = /(?:^#|&)daily=([^&]*)/.exec(hash)?.[1];
   if (daily !== undefined) return isDailyKey(daily) ? { kind: "daily", key: daily } : null;
+  const grid = /(?:^#|&)grid=([^&]*)/.exec(hash)?.[1];
+  if (grid !== undefined) return /^[0-9]{81}$/.test(grid) ? { kind: "grid", board: [...grid].map(Number) } : null;
   const m = /(?:^#|&)puzzle=([a-z]+)-(\d{1,10})(?:&|$)/.exec(hash);
   if (!m) return null;
   const difficulty = /** @type {Level} */ (m[1]);
@@ -40,7 +44,7 @@ export const linkUrl = (/** @type {string} */ hash) => `${location.href.split("#
  * @returns {SharedPuzzle | null}
  */
 export const takeLink = () => {
-  if (!/[#&](puzzle|daily)=/.test(location.hash)) return null;
+  if (!/[#&](puzzle|daily|grid)=/.test(location.hash)) return null;
   const link = parseLink(location.hash);
   try {
     history.replaceState(history.state, "", location.pathname + location.search);
