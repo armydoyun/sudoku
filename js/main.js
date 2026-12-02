@@ -167,4 +167,57 @@ window.addEventListener("pagehide", () => {
   if (document.body.dataset.screen === "play") game.persist();
 });
 
+// ---- 브라우저·휴대폰 뒤로가기(tetri-sharp와 같은 방식) ----
+// 게임 화면이거나 대화상자가 열려 있으면 기록에 칸 하나(BACK_KEY)를 넣어 둔다. 뒤로가기는 그 칸을 빼면서
+// 페이지를 떠나는 대신 앱 안에서 한 단계 물러난다: 대화상자 닫기 → 힌트 닫기 → 다중 선택 해제 → 일시정지 → 메뉴.
+// 첫 화면에 대화상자 없이 있을 때만 원래대로 페이지를 떠난다. 진행 중인 판은 늘 저장돼 있어 메뉴로 가도 잃지 않는다.
+const BACK_KEY = "sudokuBack";
+/** 앱이 칸을 치우려고 부른 history.back()의 popstate 수(사용자의 뒤로가기와 구분) */
+let ignoredPops = 0;
+const backGuarded = () => history.state?.[BACK_KEY] === true;
+const needsBackGuard = () => document.body.dataset.screen !== "menu" || document.querySelector("dialog[open]") !== null;
+const syncBackGuard = () => {
+  if (ignoredPops) return;
+  try {
+    if (needsBackGuard() && !backGuarded()) history.pushState({ ...(history.state ?? {}), [BACK_KEY]: true }, "");
+    else if (!needsBackGuard() && backGuarded()) {
+      ignoredPops++;
+      history.back();
+    }
+  } catch {
+    /* 기록을 바꿀 수 없는 환경이면 뒤로가기는 원래대로 페이지를 떠난다 */
+  }
+};
+
+/** 뒤로가기 한 번: 맨 위 대화상자부터 닫고, 게임 화면이면 한 단계씩, 더 없으면 메뉴로 */
+const goBackInApp = () => {
+  const top = /** @type {HTMLDialogElement[]} */ ([...document.querySelectorAll("dialog[open]")]).at(-1);
+  if (top) {
+    // requestClose는 Esc처럼 cancel을 거쳐 닫는다(키 입력을 기다리는 중이면 대화상자가 닫기를 막는다)
+    const dialog = /** @type {any} */ (top);
+    if (typeof dialog.requestClose === "function") dialog.requestClose();
+    else top.close();
+    return;
+  }
+  if (document.body.dataset.screen === "play" && !game.back()) showMenu();
+};
+
+// 화면(body[data-screen])이 바뀌거나 대화상자가 열리고 닫힐 때마다 칸을 맞춘다
+new MutationObserver(syncBackGuard).observe(document.body, {
+  subtree: true,
+  attributes: true,
+  attributeFilter: ["open", "data-screen"],
+});
+
+window.addEventListener("popstate", () => {
+  if (ignoredPops) {
+    ignoredPops--;
+    syncBackGuard();
+    return;
+  }
+  goBackInApp();
+  syncBackGuard();
+});
+
 refreshHome();
+syncBackGuard();

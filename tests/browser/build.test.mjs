@@ -278,6 +278,55 @@ test("설정: 화면 색(세그먼트)과 시간 표시(스위치)가 바로 반
   await ctx.close();
 });
 
+test("뒤로가기: 게임·대화상자에서는 페이지를 떠나지 않고 앱 안에서 한 단계씩 물러난다", async () => {
+  for (const mobile of [false, true]) {
+    const { ctx, page, errors } = await openApp(mobile ? { viewport: { width: 390, height: 844 }, mobile } : {});
+    const url = page.url();
+    const back = () => page.evaluate(() => history.back());
+    const screen = value =>
+      page.waitForFunction(v => document.body.dataset.screen === v, value, { polling: 25, timeout: 3000 });
+    const guard = value =>
+      page.waitForFunction(v => (history.state?.sudokuBack === true) === v, value, { polling: 25, timeout: 3000 });
+    await guard(false);
+
+    // 플레이: 힌트 닫기 → 다중 선택 해제 → 일시정지 → 메뉴(판은 이어서 하기로 남는다)
+    const { puzzle } = await openPuzzle(page);
+    await guard(true);
+    await cell(page, puzzle.indexOf(0)).click();
+    await page.keyboard.press("h");
+    await page.locator("#hint-card").waitFor({ state: "visible" });
+    await back();
+    await page.locator("#hint-card").waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => document.body.dataset.screen), "play");
+    await page.locator('#digit-strip .digit-chip:not(.is-done)[data-digit="1"]').click();
+    assert.ok((await page.locator(".cell.is-selected").count()) > 1);
+    await back();
+    await page.waitForFunction(() => document.querySelectorAll(".cell.is-selected").length === 1, null, {
+      polling: 25,
+    });
+    assert.equal(await page.locator("#pause-card").isVisible(), false);
+    await back();
+    await page.locator("#pause-card").waitFor({ state: "visible" });
+    await back();
+    await screen("menu");
+    assert.ok(await page.locator("#continue-game").isVisible(), "뒤로가기로 나가도 판은 이어서 할 수 있다");
+    // 첫 화면으로 돌아오면 칸을 치워, 다음 뒤로가기는 원래대로 페이지를 떠난다
+    await guard(false);
+
+    // 대화상자: 뒤로가기는 대화상자만 닫는다
+    await page.locator("#open-settings").click();
+    await page.locator("#settings").waitFor({ state: "visible" });
+    await guard(true);
+    await back();
+    await page.locator("#settings").waitFor({ state: "hidden" });
+    await guard(false);
+    assert.equal(page.url(), url);
+    assert.equal(await page.evaluate(() => document.body.dataset.screen), "menu");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
 test("일시정지는 판을 가리고 입력을 막는다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle } = await openPuzzle(page);

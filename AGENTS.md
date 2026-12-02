@@ -34,3 +34,8 @@ npm run test:browser   # 실패는 "^not ok" 줄로 확인한다
 PR을 올리면 CI(`.github/workflows/ci.yml`)가 위 다섯 가지를 모두 돌리고, 마지막 **all checks pass**가 초록이어야 머지할 수 있다.
 `tests/unit/design-rules.test.mjs`가 위 UI 약속을, 브라우저 테스트가 세 화면 크기에서 가로 넘침과 버튼 가운데 맞춤(1px 안)을 검사한다.
 검사를 끄거나 허용 목록을 늘려서 통과시키지 않는다.
+
+## 작업을 마치면 — PR까지 올린다
+
+위 확인을 모두 통과하면 묻지 않고 커밋·푸시한 뒤 `main`으로 PR을 올린다. 본문은 `.github/pull_request_template.md`의 제목을 따라 채운다.
+앞 PR이 이미 머지됐으면 같은 브랜치를 최신 `main`에서 다시 시작해 새 PR로 올린다.

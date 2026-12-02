@@ -1087,6 +1087,18 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       onChange(game);
       if (running) startClock();
     },
+    /**
+     * 브라우저·휴대폰 뒤로가기 한 번: Esc처럼 한 단계 물러난다. 힌트 닫기 → 다중 선택 해제 → 일시정지.
+     * 더 물러날 것이 없으면(일시정지 중·완성·만드는 중) false → 메뉴로 간다(진행 중인 판은 저장돼 있다)
+     * @returns {boolean} 게임 화면 안에서 처리했는가
+     */
+    back() {
+      if (!game || finished || paused) return false;
+      if (hs) closeHint();
+      else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
+      else pause();
+      return true;
+    },
     refresh: render,
     get current() {
       return finished ? null : game;
