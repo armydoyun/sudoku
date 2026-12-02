@@ -167,15 +167,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       })
     );
 
-  /** 힌트가 옅게 칠할 칸(틀린 숫자·메모·답 보기·다음 숫자 1단계의 칸) */
-  const hintCells = () => {
-    if (!hs) return new Set();
-    const h = hs.hint;
-    if (h.kind === "mistake" || h.kind === "notes") return new Set(h.cells);
-    if (h.kind === "reveal" || (h.kind === "step" && hs.scene === 0)) return new Set([h.cell]);
-    return new Set();
-  };
-
   const render = () => {
     if (!game) return;
     const g = game;
@@ -183,7 +174,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     const errors = errorCells(g, settings.mistakes);
     const selValue = selected >= 0 ? g.board[selected] : 0;
     const peers = new Set(selected >= 0 ? PEERS[selected] : []);
-    const marked = hintCells();
     cells.forEach((cell, i) => {
       const d = g.board[i];
       const given = g.puzzle[i] !== 0;
@@ -203,7 +193,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       cell.classList.toggle("is-peer", peers.has(i));
       cell.classList.toggle("is-same", settings.highlightSame && selValue !== 0 && d === selValue && i !== selected);
       cell.classList.toggle("is-error", errors.has(i));
-      cell.classList.toggle("is-hint", marked.has(i));
       cell.classList.toggle("is-ghosted", ghosted.has(i));
     });
     $("hud-difficulty").textContent = DIFFICULTY_INFO[g.difficulty].name;

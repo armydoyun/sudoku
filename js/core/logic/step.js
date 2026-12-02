@@ -1,15 +1,18 @@
 // 한 단계(풀이 한 수): 어떤 해법으로, 어디에 숫자를 확정하고 어떤 후보를 지웠는지, 판 위에 어떻게 그려 보일지.
 // 힌트(그림 설명)·난이도 측정이 같이 쓴다.
 
+/** @typedef {"A" | "B" | "C" | "D"} VisualGroup */
+
 /**
  * 판 위 그림(js/ui/hint-overlay.js가 그린다)
  * @typedef {{
- *   units: Array<{ unit: number, role: "focus" | "base" | "cover" }>,
- *   cells: Array<{ cell: number, role: "pattern" | "pivot" | "a" | "b" }>,
- *   cands: Array<{ cell: number, digit: number, role: "on" | "off" | "place" | "a" | "b" }>,
+ *   units: Array<{ unit: number, role: "focus" | "base" | "cover"; group?: VisualGroup }>,
+ *   cells: Array<{ cell: number, role: "pattern" | "pivot" | "a" | "b"; group?: VisualGroup }>,
+ *   cands: Array<{ cell: number, digit: number, role: "on" | "off" | "place" | "a" | "b"; group?: VisualGroup }>,
  *   links: Array<{ from: [number, number], to: [number, number], strong: boolean }>,
  * }} Visual
- *   units: 단위 띠 — focus: 살펴볼 단위 · base: 기준(근거가 있는 곳) · cover: 덮개(지우는 곳)
+ *   group: 같은 근거 묶음에 색과 글자를 지정한다.
+ *   units: 단위 외곽선 — focus: 살펴볼 단위 · base: 기준(근거가 있는 곳) · cover: 덮개(지우는 곳)
  *   cells: 칸 테두리 — pattern: 근거 칸 · pivot: 날개의 중심 · a/b: 두 묶음(ALS)
  *   cands: 칸 안 후보 — on: 근거 후보 · off: 지울 후보 · place: 확정할 숫자 · a/b: 두 색(색칠)
  *   links: 후보 사이 링크 — strong: 실선(둘 중 하나는 참) · 아니면 점선(함께 참일 수 없다)

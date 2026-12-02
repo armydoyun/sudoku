@@ -556,7 +556,7 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
   assert.equal(await page.locator(".board-wrap > #hint-card.is-floating").isVisible(), true);
   assert.equal(await page.locator("#hint-apply").isDisabled(), true);
   const target = Number(await page.locator(".cell.is-selected").getAttribute("data-index"));
-  assert.ok(await page.locator(`.cell[data-index="${target}"]`).evaluate(c => c.classList.contains("is-hint")));
+  assert.equal(await overlayCount(page, ".frame-corners.frame-pivot"), 1);
   assert.equal(await overlayCount(page, ".frame"), 1);
 
   // 2단계: 장면 — 해법 칩·장면 점·한 줄 설명, 판 위에 확정할 숫자까지 그린다
@@ -721,6 +721,10 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   const next = card.getByRole("button", { name: "다음 장면" });
   await next.click();
   assert.match(await hintText(page), /빈칸을 살펴보면서/);
+  const house = page.locator(".hint-overlay .house-focus");
+  assert.equal(await house.count(), 1);
+  assert.equal(await house.evaluate(element => getComputedStyle(element).strokeWidth), "3px");
+  assert.equal(await house.evaluate(element => getComputedStyle(element).vectorEffect), "non-scaling-stroke");
   let sawExclusion = false;
   while (!(await next.isDisabled())) {
     await next.click();
@@ -766,5 +770,25 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   await page.keyboard.press("z");
   for (const [c, d] of step.eliminations)
     assert.ok((await cell(page, c).locator(".note").allTextContents()).includes(String(d)));
+  await ctx.close();
+});
+
+test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽선 색이 구분된다", async () => {
+  const { ctx, page } = await openApp();
+  await openHintFixture(page, 733116, "xy-wing");
+  await page.keyboard.press("g");
+  await page.keyboard.press("g");
+  assert.match(await hintText(page), /중심 A.*날개 B.*날개 C/);
+  let previous;
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    assert.deepEqual(await page.locator(".hint-overlay .group-badge text").allTextContents(), ["A", "B", "C"]);
+    const colors = await page
+      .locator(".hint-overlay .frame")
+      .evaluateAll(frames => frames.map(frame => getComputedStyle(frame).stroke));
+    assert.equal(new Set(colors).size, 3);
+    assert.notDeepEqual(colors, previous);
+    previous = colors;
+  }
   await ctx.close();
 });

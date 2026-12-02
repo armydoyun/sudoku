@@ -1,5 +1,5 @@
 // 날개(wing) 해법: XY-Wing, XYZ-Wing, W-Wing.
-import { bit, cellName, digitsOf, popcount, sees, josa } from "./grid.js";
+import { bit, digitsOf, popcount, sees, josa } from "./grid.js";
 import { conjugatePairs } from "./fish.js";
 import { makeStep, onCands } from "./step.js";
 
@@ -38,12 +38,12 @@ export const xyWing = (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, z]),
             cells: [pivot, a, b],
             digits: [x, y, z],
-            detail: `중심 ${josa(cellName(pivot), "이")} ${josa(x, "이든")} ${josa(y, "이든")} 두 날개 중 하나는 ${josa(z, "이에요")}. 두 날개를 모두 보는 칸은 ${josa(z, "이")} 아니에요.`,
+            detail: `중심 A에 ${josa(x, "이")} 들어가면 날개 B에, ${josa(y, "이")} 들어가면 날개 C에 ${josa(z, "이")} 들어가요. 두 날개를 모두 보는 칸에서는 ${josa(z, "을")} 지울 수 있어요.`,
             visual: {
               cells: [
-                { cell: pivot, role: "pivot" },
-                { cell: a, role: "pattern" },
-                { cell: b, role: "pattern" },
+                { cell: pivot, role: "pivot", group: "A" },
+                { cell: a, role: "pattern", group: "B" },
+                { cell: b, role: "pattern", group: "C" },
               ],
               cands: onCands([
                 [pivot, x],
@@ -83,12 +83,12 @@ export const xyzWing = (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, z]),
             cells: [pivot, a, b],
             digits: digitsOf(g.cands[pivot]),
-            detail: `중심 ${josa(cellName(pivot), "과")} 두 날개 중 하나는 반드시 ${josa(z, "이에요")}. 세 칸을 모두 보는 칸은 ${josa(z, "이")} 아니에요.`,
+            detail: `중심 A와 날개 B·C 중 하나는 반드시 ${josa(z, "이에요")}. 세 칸을 모두 보는 칸은 ${josa(z, "이")} 아니에요.`,
             visual: {
               cells: [
-                { cell: pivot, role: "pivot" },
-                { cell: a, role: "pattern" },
-                { cell: b, role: "pattern" },
+                { cell: pivot, role: "pivot", group: "A" },
+                { cell: a, role: "pattern", group: "B" },
+                { cell: b, role: "pattern", group: "C" },
               ],
               cands: onCands(
                 [pivot, a, b].flatMap(c => digitsOf(g.cands[c]).map(d => /** @type {[number, number]} */ ([c, d])))
