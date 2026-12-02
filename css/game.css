@@ -744,7 +744,14 @@ body[data-pad="hide"] .key-guide {
   background: color-mix(in srgb, var(--hint-ink) 10%, transparent);
 }
 
-.hint-overlay .house.is-primary,
+/* 하우스 선은 네 변에서 같은 여백을 두어 원래 격자와 판 테두리를 드러낸다. */
+.hint-overlay .house.is-primary::after {
+  content: "";
+  position: absolute;
+  inset: var(--board-border);
+  border: var(--board-border) solid var(--hint-ink);
+}
+
 .hint-overlay .frame-pivot {
   box-shadow: inset 0 0 0 var(--board-border) var(--hint-ink);
 }

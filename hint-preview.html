@@ -16,7 +16,8 @@
       .preview h1 { margin: 0 0 var(--space-4); font-size: var(--text-2xl); }
       .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-5); }
       .preview-card { --cell-size: min(30px, calc((100vw - 2 * var(--space-4) - 4px) / 9)); display: grid; gap: var(--space-2); align-content: start; }
-      .preview-card .board-wrap { grid-area: auto; position: relative; justify-self: start; }
+      .preview-card .board-wrap { width: calc(var(--cell-size) * 9 + var(--board-border) * 2); }
+      .preview-card .hint-card { margin-block-start: var(--space-2); }
 
     </style>
   </head>
