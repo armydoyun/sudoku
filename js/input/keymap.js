@@ -3,11 +3,11 @@
 // 저장 형식: { 동작 id: [키 코드, 키 코드] } — 동작마다 최대 SLOTS개, 한 키는 한 동작에만.
 //
 // 고정 키(바꿀 수 없다): 숫자 1–9 넣기(숫자 줄·숫자 키패드), 0 지우기, Shift+숫자(이번만 반대 모드), Shift+힌트 키(이전 장면),
-// Esc 메뉴로, Ctrl+Z 되돌리기. Tab·Enter(포커스 이동·누르기)와 Shift·Ctrl·Alt·Meta도 배정하지 않는다.
+// Esc 메뉴로, Ctrl+Z 되돌리기, Ctrl+Y·Ctrl+Shift+Z 다시 하기. Tab·Enter(포커스 이동·누르기)와 Shift·Ctrl·Alt·Meta도 배정하지 않는다.
 
 export const SLOTS = 2;
 
-/** @typedef {"UP" | "DOWN" | "LEFT" | "RIGHT" | "NOTE" | "ERASE" | "SELECT_ROW" | "SELECT_COL" | "SELECT_BOX" | "UNDO" | "HINT" | "NEXT_STEP" | "FILL" | "PAUSE"} ActionId */
+/** @typedef {"UP" | "DOWN" | "LEFT" | "RIGHT" | "NOTE" | "ERASE" | "SELECT_ROW" | "SELECT_COL" | "SELECT_BOX" | "UNDO" | "REDO" | "HINT" | "NEXT_STEP" | "FILL" | "PAUSE"} ActionId */
 /** @typedef {Record<ActionId, string[]>} Keymap */
 
 /** @type {ReadonlyArray<{ id: ActionId, label: string }>} */
@@ -22,6 +22,7 @@ export const ACTIONS = Object.freeze([
   { id: "SELECT_COL", label: "열 선택" },
   { id: "SELECT_BOX", label: "상자 선택" },
   { id: "UNDO", label: "되돌리기" },
+  { id: "REDO", label: "다시 하기" },
   { id: "HINT", label: "힌트: 다음 숫자" },
   { id: "NEXT_STEP", label: "힌트: 다음 한 수" },
   { id: "FILL", label: "후보 채우기" },
@@ -40,6 +41,7 @@ export const DEFAULT_KEYMAP = Object.freeze({
   SELECT_COL: ["KeyC"],
   SELECT_BOX: ["KeyB"],
   UNDO: ["KeyZ"],
+  REDO: ["KeyY"],
   HINT: ["KeyH"],
   NEXT_STEP: ["KeyG"],
   FILL: ["KeyF"],

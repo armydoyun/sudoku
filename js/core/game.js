@@ -17,6 +17,7 @@ import { generatePuzzle } from "./generator.js";
  *   board: number[],
  *   notes: number[],
  *   history: Change[][],
+ *   future: Change[][],
  *   elapsed: number,
  *   mistakes: number,
  *   hints: number,
@@ -24,6 +25,7 @@ import { generatePuzzle } from "./generator.js";
  *   rating: 생성기가 잰 난이도(가장 어려운 해법의 등급·점수)
  *   notes: 칸마다 후보 메모(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
  *   history: 한 번의 조작이 바꾼 칸들 — 되돌리기는 한 조작을 통째로 되돌린다
+ *   future: 되돌린 조작들(다시 하기용, 마지막에 되돌린 것이 끝). 새 조작을 하면 비운다
  *   elapsed: 흐른 시간(ms). 화면이 멈춘 동안은 늘지 않는다
  *   mistakes: 정답과 다른 숫자를 넣은 횟수 · hints: 힌트를 본 횟수
  */
@@ -65,6 +67,7 @@ export const createGame = (seed, difficulty, made = {}) => {
     board: puzzle.slice(),
     notes: Array(CELLS).fill(0),
     history: [],
+    future: [],
     elapsed: 0,
     mistakes: 0,
     hints: 0,
@@ -82,6 +85,16 @@ const recorder = (/** @type {Game} */ game) => {
     if (!changes.some(c => c[0] === i)) changes.push([i, game.board[i], game.notes[i]]);
   };
   return { changes, touch };
+};
+
+/**
+ * 한 조작을 기록한다. 새 조작이 생기면 되돌린 조작들은 다시 할 수 없다
+ * @param {Game} game
+ * @param {Change[]} changes
+ */
+const commit = (game, changes) => {
+  game.history.push(changes);
+  game.future.length = 0;
 };
 
 /**
@@ -118,7 +131,7 @@ export const place = (game, index, value, { autoClear = true } = {}) => {
       }
   }
   if (!changes.length) return false;
-  game.history.push(changes);
+  commit(game, changes);
   return true;
 };
 
@@ -132,7 +145,7 @@ export const place = (game, index, value, { autoClear = true } = {}) => {
 export const toggleNote = (game, index, digit) => {
   if (!editable(game, index) || game.board[index] !== 0 || !Number.isInteger(digit) || digit < 1 || digit > 9)
     return false;
-  game.history.push([[index, game.board[index], game.notes[index]]]);
+  commit(game, [[index, game.board[index], game.notes[index]]]);
   game.notes[index] ^= bit(digit);
   return true;
 };
@@ -174,7 +187,7 @@ export const toggleNotes = (game, cells, digit, head = -1) => {
     game.notes[c] = next;
   }
   if (!changes.length) return false;
-  game.history.push(changes);
+  commit(game, changes);
   return true;
 };
 
@@ -199,7 +212,7 @@ export const clearCells = (game, cells, head = -1) => {
     }
   }
   if (!changes.length) return false;
-  game.history.push(changes);
+  commit(game, changes);
   return true;
 };
 
@@ -233,7 +246,7 @@ export const applyHintStep = (game, step, cands) => {
       }
   }
   if (!changes.length) return false;
-  game.history.push(changes);
+  commit(game, changes);
   return true;
 };
 
@@ -254,7 +267,7 @@ export const fillNotes = (game, cands) => {
     game.notes[c] = next;
   }
   if (!changes.length) return false;
-  game.history.push(changes);
+  commit(game, changes);
   return true;
 };
 
@@ -272,7 +285,7 @@ export const resetNotes = (game, cells, cands) => {
     game.notes[c] = cands[c];
   }
   if (!changes.length) return false;
-  game.history.push(changes);
+  commit(game, changes);
   return true;
 };
 
@@ -281,10 +294,27 @@ export const resetNotes = (game, cells, cands) => {
  * @param {Game} game
  * @returns {number} 되돌린 조작의 중심 칸(없으면 -1)
  */
-export const undo = game => {
-  const last = game.history.pop();
+export const undo = game => swap(game, game.history, game.future);
+
+/**
+ * 바로 앞에 되돌린 조작을 다시 한다
+ * @param {Game} game
+ * @returns {number} 다시 한 조작의 중심 칸(없으면 -1)
+ */
+export const redo = game => swap(game, game.future, game.history);
+
+/**
+ * from의 마지막 조작을 판에 적용하고, 적용하기 전 상태를 to에 쌓는다(되돌리기·다시 하기가 같은 모양).
+ * 한 조작 안의 칸은 겹치지 않으므로 칸마다 바꾸기 전 값만 맞바꾸면 된다.
+ * @param {Game} game
+ * @param {Change[][]} from
+ * @param {Change[][]} to
+ */
+const swap = (game, from, to) => {
+  const last = from.pop();
   if (!last) return -1;
-  for (const [i, value, notes] of [...last].reverse()) {
+  to.push(last.map(([i]) => [i, game.board[i], game.notes[i]]));
+  for (const [i, value, notes] of last) {
     game.board[i] = value;
     game.notes[i] = notes;
   }
@@ -329,6 +359,7 @@ export const serializeGame = game => ({
   board: game.board.join(""),
   notes: game.notes.slice(),
   history: game.history,
+  future: game.future,
   elapsed: Math.round(game.elapsed),
   mistakes: game.mistakes,
   hints: game.hints,
@@ -372,11 +403,12 @@ export const restoreGame = (raw, difficulties) => {
     game.notes = r.notes.map((n, i) => (game.puzzle[i] === 0 ? n : 0));
   const editableChange = (/** @type {unknown} */ c) =>
     Array.isArray(c) && editable(game, c[0]) && isDigit(c[1]) && isMask(c[2]);
-  /** @type {any[]} */
-  const history = Array.isArray(r.history) ? r.history : [];
-  game.history = history
-    .filter(h => Array.isArray(h) && h.length > 0 && h.every(editableChange))
-    .map(h => h.map((/** @type {number[]} */ c) => [c[0], c[1], c[2]]));
+  const steps = (/** @type {unknown} */ list) =>
+    (Array.isArray(list) ? list : [])
+      .filter(h => Array.isArray(h) && h.length > 0 && h.every(editableChange))
+      .map(h => h.map((/** @type {number[]} */ c) => /** @type {Change} */ ([c[0], c[1], c[2]])));
+  game.history = steps(r.history);
+  game.future = steps(r.future);
   game.elapsed = Number.isFinite(r.elapsed) && r.elapsed > 0 ? r.elapsed : 0;
   game.mistakes = Number.isInteger(r.mistakes) && r.mistakes > 0 ? r.mistakes : 0;
   game.hints = Number.isInteger(r.hints) && r.hints > 0 ? r.hints : 0;
