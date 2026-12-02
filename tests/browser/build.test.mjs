@@ -107,6 +107,61 @@ test("목록에서 난이도를 고르면 그 난이도의 새 판이 시작된�
   await ctx.close();
 });
 
+test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아도 끝난다", async () => {
+  const { ctx, page } = await openApp();
+  await page.locator("#practice-start").click();
+  await waitBoard(page);
+  assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
+  await cell(page, 31).click();
+  await page.keyboard.press("1");
+  assert.equal(await page.locator("#result-card").isVisible(), false);
+  await page.keyboard.press("7");
+  await page.locator("#result-card").waitFor();
+  assert.equal(await page.locator("#result-title").textContent(), "해법 적용 완료");
+  assert.ok((await boardDigits(page)).includes(0));
+  await page.locator("#result-next").click();
+  assert.equal(await page.locator("#result-card").isVisible(), false);
+  assert.equal(await cell(page, 31).textContent(), "");
+  await ctx.close();
+});
+
+test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저장을 지킨다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  const { puzzle, solution } = await openPuzzle(page);
+  const target = puzzle.indexOf(0);
+  await cell(page, target).click();
+  await page.locator(`#pad button[data-value="${solution[target]}"]`).click();
+  await page.locator("#go-home").click();
+  await page.locator("#practice-technique").click();
+  await page.getByRole("option", { name: "X-Wing" }).click();
+  await page.locator("#practice-start").click();
+  await waitBoard(page);
+  const remove = async index => {
+    await cell(page, index).click();
+    await page.locator('#pad button[data-value="7"]').click();
+  };
+  await remove(32);
+  assert.equal(await page.locator("#result-card").isVisible(), false);
+  await page.locator("#go-home").click();
+  await page.reload();
+  await page.locator("#practice-technique").click();
+  await page.getByRole("option", { name: "X-Wing" }).click();
+  await page.locator("#practice-start").click();
+  assert.doesNotMatch((await cell(page, 32).getAttribute("aria-label")) ?? "", /메모[^,]*\b7\b/);
+  await page.locator("#hint-step").click();
+  assert.match((await page.locator("#hint-chip").textContent()) ?? "", /X-Wing/);
+  const next = page.locator('#hint-nav [aria-label="다음 장면"]');
+  for (let scene = 0; scene < 10 && (await next.isEnabled()); scene++) await next.click();
+  await page.locator("#hint-apply").click();
+  await page.locator("#result-card").waitFor();
+  assert.equal(await page.locator("#result-title").textContent(), "해법 적용 완료");
+  assert.equal(await page.evaluate(() => localStorage.getItem("sudoku.records")), null);
+  await page.locator("#result-home").click();
+  await page.locator("#continue-game").click();
+  assert.equal(await cell(page, target).textContent(), String(solution[target]));
+  await ctx.close();
+});
+
 test("번호로 열기는 코어가 만든 퍼즐과 같은 판을 연다. 잘못된 번호는 알린다", async () => {
   const { ctx, page } = await openApp();
   await page.locator("#open-seed").fill("abc");

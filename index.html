@@ -65,6 +65,12 @@
         </div>
 
         <aside class="home-side" aria-label="기록과 도구">
+          <section class="home-block" aria-labelledby="practice-title">
+            <div class="block-head">
+              <h2 id="practice-title" class="section-title">해법 연습</h2>
+            </div>
+            <div id="practice-controls" class="inline-control"></div>
+          </section>
           <section class="home-block" aria-labelledby="tools-title">
             <div class="block-head">
               <h2 id="tools-title" class="section-title">기록과 도구</h2>
@@ -86,7 +92,7 @@
             <dl class="hud">
               <div><dt>난이도</dt><dd id="hud-difficulty"></dd></div>
               <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd></div>
-              <div><dt>남은 칸</dt><dd id="hud-left" class="num"></dd></div>
+              <div><dt id="hud-left-label">남은 칸</dt><dd id="hud-left" class="num"></dd></div>
             </dl>
             <!-- 힌트: 다음 숫자(확정까지의 근거를 장면으로) · 다음 한 수(지금 쓸 수 있는 해법 하나). 설명은 판 위 그림 -->
             <section id="hint-panel" class="hint-panel" aria-label="힌트">

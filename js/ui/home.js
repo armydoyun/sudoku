@@ -1,10 +1,12 @@
 // 첫 화면: 오늘의 퍼즐, 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
 import { totalWins } from "../core/records.js";
 import { dailyLabel } from "../core/daily.js";
-import { button, menuRow, segmented, setSegmented, textInput } from "./components.js";
+import { button, dropdown, menuRow, segmented, setSegmented, textInput } from "./components.js";
 import { el } from "./dom.js";
 import { MAX_SEED } from "../core/game.js";
 import { formatTime } from "../core/time.js";
+import { techniqueName } from "../core/hint.js";
+import { EXERCISES } from "../core/practice.js";
 
 /** @typedef {import("../core/generator.js").Level} Difficulty */
 /** @typedef {import("../core/records.js").Records} Records */
@@ -28,12 +30,13 @@ const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} *
  *   onOpen: (seed: number, difficulty: Difficulty) => void,
  *   onContinue: () => void,
  *   onDaily: () => void,
+ *   onPractice: (id: string) => void,
  *   onPaste: (text: string) => boolean,
  *   onEditor: () => void,
  *   notice: (text: string) => void,
  * }} handlers
  */
-export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEditor, notice }) => {
+export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, onPaste, onEditor, notice }) => {
   const dailyRow = /** @type {HTMLElement} */ (document.getElementById("daily-row"));
   const linkRow = /** @type {HTMLElement} */ (document.getElementById("link-row"));
 
@@ -66,6 +69,18 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
   const openBox = /** @type {HTMLElement} */ (document.getElementById("open-by-number"));
 
   cont.addEventListener("click", onContinue);
+
+  const practiceSelect = dropdown({
+    id: "practice-technique",
+    label: "연습할 해법",
+    options: EXERCISES.map(({ id }) => ({ value: id, label: techniqueName(id) })),
+    value: EXERCISES[0].id,
+    onChange: () => {},
+  });
+  /** @type {HTMLElement} */ (document.getElementById("practice-controls")).append(
+    practiceSelect,
+    button({ id: "practice-start", label: "연습하기", onClick: () => onPractice(practiceSelect.dataset.value ?? "") })
+  );
 
   /** @type {Difficulty} */
   let openDifficulty = "medium";
