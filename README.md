@@ -15,6 +15,7 @@
 - **후보 메모:** N(또는 패드의 메모 버튼)으로 메모 모드, Shift+숫자로 이번만 반대 모드. 숫자를 넣으면 같은 줄·칸·상자 메모에서 그 숫자를 자동으로 지웁니다
 - **저장:** 진행 중인 판(흐른 시간 포함)과 난이도별 최고 기록·완료 횟수를 이 브라우저에 저장합니다. 기록은 두 번 눌러 지웁니다
 - **설정:** 화면 색(시스템 · 라이트 · 다크), 실수 표시(겹치는 숫자 · 정답과 다른 숫자 · 표시 안 함), 같은 숫자 강조, 시간 표시, 숫자 패드(자동 · 보이기 · 숨기기), 메모 자동 정리
+- **오프라인 · 설치형 앱:** 배포 주소를 한 번 열면 서비스 워커가 게임을 저장해 두어, 인터넷이 없어도 열리고 새 퍼즐도 만들 수 있습니다. 홈 화면에 추가하면 앱처럼 쓸 수 있습니다. 새 버전이 나오면 연결돼 있을 때 바로 받습니다
 - **디자인:** [tetri-sharp](https://github.com/armydoyun/tetri-sharp)와 같은 디자인 시스템 — [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)
 
 ## 개발
@@ -27,7 +28,7 @@ npx serve .        # 또는 아무 정적 서버. ES 모듈이라 file://로는 
 | 명령 | 하는 일 |
 |---|---|
 | `npm run build` | `deploy/index.html` 한 파일 생성 (file://로 더블클릭해도 동작) |
-| `npm run build:pages` | `deploy-pages/` — 위 파일 + 매니페스트·아이콘. GitHub Pages용 |
+| `npm run build:pages` | `deploy-pages/` — 위 파일 + 매니페스트·아이콘·서비스 워커(`tools/sw-template.js`). GitHub Pages용 |
 | `npm test` | 단위 테스트(`tests/unit`) + 실제 Chromium 테스트(`tests/browser`) |
 | `npx serve .` → `/hint-preview.html` | 해법 26가지의 힌트 그림 견본(개발용, 배포하지 않음) |
 | `npm run lint` · `npm run typecheck` · `npm run format:check` | ESLint · JSDoc 타입 검사 · Prettier |

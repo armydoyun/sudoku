@@ -2,6 +2,7 @@
 //                        file://로 더블클릭해 열어도 동작한다(인라인 classic script라 ES Module의 CORS 제한이 없다).
 // npm run build:pages → deploy-pages/ : 위 파일 + 설치형 앱(PWA) 매니페스트·아이콘. GitHub Pages가 이 폴더를 올린다.
 import { build as esbuild, transform } from "esbuild";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -118,7 +119,15 @@ const buildAppIcon = () => {
 </svg>\n`;
 };
 
-/** GitHub Pages용: 한 파일 배포본 + manifest.webmanifest + icon.svg + .nojekyll */
+/** 내용이 바뀌면 바뀌는 짧은 표식(캐시 이름·아이콘 주소) */
+const shortHash = (/** @type {string} */ content) =>
+  crypto.createHash("sha256").update(content).digest("hex").slice(0, 12);
+
+/**
+ * GitHub Pages용: 한 파일 배포본 + manifest.webmanifest + icon.svg + sw.js + .nojekyll
+ * 서비스 워커가 이 파일들을 저장해 두어 한 번 연 뒤에는 인터넷 없이도 열린다(설치형 앱).
+ * 페이지·아이콘·매니페스트가 바뀌면 VERSION이 바뀌어 새 저장본을 받는다.
+ */
 export const buildPages = async ({ outDir = path.join(ROOT, "deploy-pages") } = {}) => {
   fs.rmSync(outDir, { recursive: true, force: true });
   const result = await build({ outFile: path.join(outDir, "index.html") });
@@ -129,11 +138,23 @@ export const buildPages = async ({ outDir = path.join(ROOT, "deploy-pages") } = 
     "</head>"
   );
   fs.writeFileSync(result.outFile, html, "utf8");
-  fs.writeFileSync(path.join(outDir, "manifest.webmanifest"), JSON.stringify(MANIFEST, null, 2) + "\n", "utf8");
-  fs.writeFileSync(path.join(outDir, "icon.svg"), buildAppIcon(), "utf8");
+  // 아이콘이 바뀌면 설치된 앱도 새로 받게 주소에 내용 표식을 붙인다
+  const icon = buildAppIcon();
+  const iconUrl = `icon.svg?v=${shortHash(icon)}`;
+  const manifest =
+    JSON.stringify({ ...MANIFEST, icons: MANIFEST.icons.map(i => ({ ...i, src: iconUrl })) }, null, 2) + "\n";
+  const version = shortHash(html + manifest + icon);
+  fs.writeFileSync(path.join(outDir, "manifest.webmanifest"), manifest, "utf8");
+  fs.writeFileSync(path.join(outDir, "icon.svg"), icon, "utf8");
+  const sw = fs
+    .readFileSync(path.join(ROOT, "tools", "sw-template.js"), "utf8")
+    .replace("__VERSION__", version)
+    .replace("__APP_ICON__", iconUrl);
+  if (sw.includes("__")) throw new Error("sw-template.js의 자리 표시가 남았습니다");
+  fs.writeFileSync(path.join(outDir, "sw.js"), sw, "utf8");
   // Pages가 _로 시작하는 파일을 숨기지 않게(Jekyll 처리 끔)
   fs.writeFileSync(path.join(outDir, ".nojekyll"), "", "utf8");
-  return { ...result, outDir, files: fs.readdirSync(outDir).sort() };
+  return { ...result, outDir, version, files: fs.readdirSync(outDir).sort() };
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -146,5 +167,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(
     `${path.relative(ROOT, result.outFile)}  ${kb(result.bytes)} (js ${kb(result.jsBytes)}, css ${kb(result.cssBytes)})`
   );
-  if ("files" in result) console.log(`${path.relative(ROOT, result.outDir)}/  ${result.files.join(", ")}`);
+  if ("files" in result)
+    console.log(`${path.relative(ROOT, result.outDir)}/  ${result.files.join(", ")} (sw ${result.version})`);
 }

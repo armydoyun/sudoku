@@ -34,6 +34,12 @@ export default [
       ],
     },
   },
+  // 서비스 워커 원본: 빌드가 자리 표시를 채워 deploy-pages/sw.js로 낸다
+  {
+    files: ["tools/sw-template.js"],
+    languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: { ...globals.serviceworker } },
+    rules,
+  },
   // 빌드 도구·테스트: Node ES 모듈
   {
     files: ["tools/**/*.mjs", "tests/**/*.mjs", "*.mjs"],

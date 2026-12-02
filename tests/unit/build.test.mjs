@@ -17,10 +17,22 @@ before(async () => {
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 test("Pages 폴더에 필요한 파일이 모두 있다", () => {
-  assert.deepEqual(result.files, [".nojekyll", "icon.svg", "index.html", "manifest.webmanifest"]);
+  assert.deepEqual(result.files, [".nojekyll", "icon.svg", "index.html", "manifest.webmanifest", "sw.js"]);
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.webmanifest"), "utf8"));
   assert.equal(manifest.start_url, "./");
-  for (const icon of manifest.icons) assert.ok(fs.existsSync(path.join(dir, icon.src)), icon.src);
+  for (const icon of manifest.icons) {
+    assert.match(icon.src, /^icon\.svg\?v=[0-9a-f]{12}$/);
+    assert.ok(fs.existsSync(path.join(dir, icon.src.split("?")[0])), icon.src);
+  }
+});
+
+test("서비스 워커: 버전과 저장할 파일이 채워진다", () => {
+  const sw = fs.readFileSync(path.join(dir, "sw.js"), "utf8");
+  assert.match(sw, /const VERSION = "[0-9a-f]{12}"/);
+  assert.equal(result.version, /const VERSION = "([0-9a-f]{12})"/.exec(sw)?.[1]);
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.webmanifest"), "utf8"));
+  assert.ok(sw.includes(`"./${manifest.icons[0].src}"`), "설치 아이콘도 저장한다");
+  assert.ok(!sw.includes("__"), "자리 표시가 남지 않는다");
 });
 
 test("index.html은 CSS·JS·아이콘을 모두 품는다", () => {
