@@ -92,8 +92,16 @@ export const mountHome = ({ onStart, onOpen, onContinue, notice }) => {
       )
     );
     cont.hidden = !saved;
+    // 좁은 화면에서 줄이 바뀌어도 항목 하나("No. 123", "남은 칸 43")는 끊기지 않게: 항목 안은 줄바꿈 없는 공백
     contInfo.textContent = saved
-      ? `${DIFFICULTY_INFO[saved.difficulty].name} · No. ${saved.seed} · ${formatTime(saved.elapsed)} · 남은 칸 ${saved.left}`
+      ? [
+          DIFFICULTY_INFO[saved.difficulty].name,
+          `No. ${saved.seed}`,
+          formatTime(saved.elapsed),
+          `남은 칸 ${saved.left}`,
+        ]
+          .map(part => part.replace(/ /g, "\u00a0"))
+          .join(" · ")
       : "";
     const wins = Object.values(records).reduce((n, r) => n + r.wins, 0);
     recordsMeta.textContent = wins ? `완료 ${wins}회` : "";

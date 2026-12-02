@@ -1,6 +1,6 @@
-// 게임 화면: 판 그리기, 칸 고르기, 숫자·후보 메모 넣기(키보드·숫자 패드), 되돌리기, 시간, 일시정지, 결과 카드.
-// 키보드만으로 끝까지 할 수 있다. 고정 키: 1–9 넣기 · 0 지우기 · Shift+숫자(이번만 반대 모드) · Esc 메뉴 · Ctrl+Z 되돌리기.
-// 칸 옮기기·메모 모드·지우기·되돌리기·힌트·일시정지는 설정의 키 배치(js/input/keymap.js)를 따른다.
+// 게임 화면: 판 그리기, 칸 고르기, 숫자·후보 메모 넣기(키보드·숫자 패드), 되돌리기·다시 하기, 시간, 일시정지, 결과 카드.
+// 키보드만으로 끝까지 할 수 있다. 고정 키: 1–9 넣기 · 0 지우기 · Shift+숫자(이번만 반대 모드) · Esc 메뉴 · Ctrl+Z 되돌리기 · Ctrl+Y(Ctrl+Shift+Z) 다시 하기.
+// 칸 옮기기·메모 모드·지우기·되돌리기·다시 하기·힌트·일시정지는 설정의 키 배치(js/input/keymap.js)를 따른다.
 // 힌트 두 가지(설명은 판 위 그림 — js/ui/hint-overlay.js):
 //   다음 숫자(H): 1) 확정할 수 있는 칸과 필요한 해법 2) 근거를 장면으로 하나씩(H 다음, Shift+H 이전) 3) 넣기
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
@@ -18,6 +18,7 @@ import {
   place,
   resetNotes,
   toggleNote,
+  redo,
   toggleNotes,
   undo,
 } from "../core/game.js";
@@ -288,12 +289,30 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     onClick: () => selectAll(),
   });
   // 단축키 자리(kbd)는 키 배치가 키캡으로 채운다(renderKeys)
-  const undoBtn = button({ id: "undo", label: "되돌리기", icon: "undo", kbd: " ", onClick: () => doUndo() });
+  // 되돌리기·다시 하기는 나란히 아이콘 버튼(좁은 화면에서도 일시정지와 한 줄). 이름은 툴팁·화면 읽기로
+  const undoBtn = iconButton({
+    id: "undo",
+    icon: "undo",
+    label: "되돌리기",
+    variant: "default",
+    size: "m",
+    class: "pad-history",
+    onClick: () => doUndo(),
+  });
+  const redoBtn = iconButton({
+    id: "redo",
+    icon: "redo",
+    label: "다시 하기",
+    variant: "default",
+    size: "m",
+    class: "pad-history",
+    onClick: () => doRedo(),
+  });
   const pauseBtn = button({ id: "pause", label: "일시정지", icon: "pause", kbd: " ", onClick: () => pause() });
   padEl.append(
     ...padKeys,
     eraseKey,
-    el("div", { class: "pad-tools" }, noteBtn, multiBtn, undoBtn, pauseBtn),
+    el("div", { class: "pad-tools" }, noteBtn, multiBtn, undoBtn, redoBtn, pauseBtn),
     el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn, allBtn)
   );
 
@@ -375,9 +394,14 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     boardEl.classList.toggle("is-note-mode", noteMode);
     boardEl.classList.toggle("is-multi-selected", multi);
     boardEl.classList.toggle("is-multi-mode", multiSelectMode);
-    $("key-guide-mode").textContent = multi ? `${noteMode ? "메모" : "숫자"} · ${selection.size}칸` : noteMode ? "메모" : "숫자";
+    $("key-guide-mode").textContent = multi
+      ? `${noteMode ? "메모" : "숫자"} · ${selection.size}칸`
+      : noteMode
+        ? "메모"
+        : "숫자";
     renderKeys(settings.keymap);
     undoBtn.disabled = finished || g.history.length === 0;
+    redoBtn.disabled = finished || g.future.length === 0;
     const locked = finished || paused;
     for (const b of padKeys) {
       b.setAttribute("aria-label", `${b.dataset.value} ${noteMode ? "메모" : "넣기"}`);
@@ -405,7 +429,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       [rowBtn, "SELECT_ROW"],
       [colBtn, "SELECT_COL"],
       [boxBtn, "SELECT_BOX"],
-      [undoBtn, "UNDO"],
       [pauseBtn, "PAUSE"],
       [hintBtn, "HINT"],
       [stepBtn, "NEXT_STEP"],
@@ -768,10 +791,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   stepBtn.addEventListener("click", () => hintForward("step"));
   fillBtn.addEventListener("click", doFill);
 
-  const doUndo = () => {
+  /** 되돌리기·다시 하기: 바뀐 조작의 중심 칸으로 옮겨 간다(힌트를 보던 중이면 선택은 그대로)
+   * @param {(game: Game) => number} step */
+  const travel = step => {
     if (!game || paused || finished) return;
     const wasHint = Boolean(hs);
-    const at = undo(game);
+    const at = step(game);
     if (at < 0) return;
     clearHint();
     if (!wasHint) {
@@ -782,6 +807,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     render();
     cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
   };
+  const doUndo = () => travel(undo);
+  const doRedo = () => travel(redo);
 
   const pause = () => {
     if (!game || paused || finished) return;
@@ -857,9 +884,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     if (document.body.dataset.screen !== "play" || document.querySelector("dialog[open]")) return;
     if (e.altKey || e.metaKey) return;
     if (e.ctrlKey) {
-      if (e.code === "KeyZ") {
+      if (e.code === "KeyZ" || e.code === "KeyY") {
         e.preventDefault();
-        doUndo();
+        if (e.code === "KeyY" || e.shiftKey) doRedo();
+        else doUndo();
       } else if (e.code === "KeyA" && !paused && !finished) {
         e.preventDefault();
         selectAll();
@@ -881,13 +909,13 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       if (hs) closeHint();
       else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
       else onHome();
-    }
-    else if (action === "ERASE") input(0);
+    } else if (action === "ERASE") input(0);
     else if (action === "SELECT_ROW") selectUnit("row", e.shiftKey);
     else if (action === "SELECT_COL") selectUnit("col", e.shiftKey);
     else if (action === "SELECT_BOX") selectUnit("box", e.shiftKey);
     else if (action === "NOTE") setNoteMode(!noteMode);
     else if (action === "UNDO") doUndo();
+    else if (action === "REDO") doRedo();
     else if (action === "PAUSE") pause();
     else if (action === "HINT") e.shiftKey ? hintBack() : hintForward("digit");
     else if (action === "NEXT_STEP") e.shiftKey ? hintBack() : hintForward("step");
@@ -938,6 +966,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         boxBtn,
         allBtn,
         undoBtn,
+        redoBtn,
         pauseBtn,
         hintBtn,
         stepBtn,

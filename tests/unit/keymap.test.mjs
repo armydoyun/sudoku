@@ -70,6 +70,12 @@ test("저장된 키 배치는 믿지 않고 정리한다", () => {
   assert.ok(!("JUNK" in km));
 });
 
+test("다시 하기가 없던 저장본: 기본 키(Y)를 받되, 다른 동작이 이미 쓰면 비워 둔다", () => {
+  const old = Object.fromEntries(Object.entries(DEFAULT_KEYMAP).filter(([id]) => id !== "REDO"));
+  assert.deepEqual(sanitizeKeymap(old).REDO, ["KeyY"]);
+  assert.deepEqual(sanitizeKeymap({ ...old, PAUSE: ["KeyY"] }).REDO, []);
+});
+
 test("키 코드 → 동작, 표시 이름", () => {
   const map = compileKeymap(DEFAULT_KEYMAP);
   assert.equal(map.get("KeyW"), "UP");

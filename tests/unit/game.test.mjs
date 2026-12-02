@@ -10,6 +10,7 @@ import {
   errorCells,
   isComplete,
   place,
+  redo,
   restoreGame,
   serializeGame,
   undo,
@@ -47,6 +48,50 @@ test("되돌리기는 넣은 순서의 반대로 돌아간다", () => {
   assert.equal(undo(g), -1);
 });
 
+test("다시 하기: 되돌린 조작을 순서대로 다시 하고, 새 조작을 하면 비운다", () => {
+  const g = createGame(7, "easy");
+  const [a, b] = g.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 2);
+  assert.equal(redo(g), -1, "되돌린 것이 없으면 아무것도 하지 않는다");
+  place(g, a, 1);
+  toggleNote(g, b, 5);
+  place(g, a, 3);
+  const after = { board: g.board.slice(), notes: g.notes.slice() };
+  undo(g);
+  undo(g);
+  undo(g);
+  assert.equal(g.board[a], 0);
+  assert.equal(g.future.length, 3);
+  assert.equal(redo(g), a);
+  assert.equal(g.board[a], 1);
+  assert.equal(redo(g), b);
+  assert.equal(noteDigits(g.notes[b]).join(), "5");
+  assert.equal(redo(g), a);
+  assert.deepEqual({ board: g.board, notes: g.notes }, after, "다시 하면 되돌리기 전과 같다");
+  assert.equal(redo(g), -1);
+  assert.equal(g.history.length, 3);
+  undo(g);
+  place(g, b, 4);
+  assert.equal(g.future.length, 0, "새 조작을 하면 다시 할 수 없다");
+  assert.equal(redo(g), -1);
+});
+
+test("다시 하기: 자동 정리로 지운 메모까지 한 번에 되살리고, 실수 횟수는 늘지 않는다", () => {
+  const g = createGame(7, "easy");
+  const a = g.puzzle.indexOf(0);
+  const peer = PEERS[a].find(p => g.puzzle[p] === 0);
+  const wrong = g.solution[a] === 9 ? 8 : 9;
+  toggleNote(g, peer, wrong);
+  place(g, a, wrong);
+  assert.equal(g.notes[peer], 0);
+  assert.equal(g.mistakes, 1);
+  undo(g);
+  assert.equal(noteDigits(g.notes[peer]).join(), String(wrong));
+  redo(g);
+  assert.equal(g.board[a], wrong);
+  assert.equal(g.notes[peer], 0);
+  assert.equal(g.mistakes, 1);
+});
+
 test("실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 끔", () => {
   const g = createGame(11, "medium");
   const empty = g.puzzle.indexOf(0);
@@ -81,12 +126,17 @@ test("저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린�
   const g = createGame(99, "medium");
   const empty = g.puzzle.indexOf(0);
   place(g, empty, 4);
+  place(g, empty, 5);
+  undo(g);
   g.elapsed = 12345;
   const raw = JSON.parse(JSON.stringify(serializeGame(g)));
   const back = restoreGame(raw, DIFFS);
   assert.ok(back);
   assert.deepEqual(back.board, g.board);
   assert.deepEqual(back.history, g.history);
+  assert.deepEqual(back.future, g.future);
+  assert.equal(redo(back), empty, "복원한 판에서도 다시 하기가 된다");
+  assert.equal(back.board[empty], 5);
   assert.equal(back.elapsed, 12345);
   assert.equal(back.mistakes, g.mistakes);
 
@@ -96,6 +146,8 @@ test("저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린�
   assert.equal(restoreGame({ ...raw, board: "1".repeat(81) }, DIFFS), null, "주어진 칸이 다르면 버린다");
   assert.equal(restoreGame({ ...raw, seed: -1 }, DIFFS), null);
   assert.deepEqual(restoreGame({ ...raw, history: [[0, 99], "x"] }, DIFFS)?.history, []);
+  assert.deepEqual(restoreGame({ ...raw, future: [[0, 99], "x"] }, DIFFS)?.future, []);
+  assert.deepEqual(restoreGame({ ...raw, future: undefined }, DIFFS)?.future, [], "다시 하기가 없던 저장본도 열린다");
 });
 
 test("기록: 첫 완료와 더 빠른 완료만 최고 기록이 된다", () => {

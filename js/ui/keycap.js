@@ -53,7 +53,7 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
       ["다중 선택", [textcap("Shift"), plus(), iconcap("mouse-left", "마우스 왼쪽 클릭")]],
       ["범위 선택", [...unitCaps(), textcap("Ctrl+A")]],
       ["이동", moveCaps()],
-      ["되돌리기", caps("UNDO")],
+      ["되돌리기 · 다시", [...caps("UNDO"), ...caps("REDO")]],
       ["일시정지", caps("PAUSE")],
     ];
   }
@@ -70,6 +70,7 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
     ["전체 선택", [textcap("Ctrl"), plus(), textcap("A")]],
     ["칸 옮기기", moveCaps()],
     ["되돌리기", [...caps("UNDO"), textcap("Ctrl"), plus(), textcap("Z")]],
+    ["다시 하기", [...caps("REDO"), textcap("Ctrl"), plus(), textcap("Y")]],
     ["다음 숫자", caps("HINT")],
     ["다음 한 수", caps("NEXT_STEP")],
     ["후보 채우기", caps("FILL")],
