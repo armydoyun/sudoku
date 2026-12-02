@@ -48,7 +48,7 @@ for (const t of TECHNIQUES) {
   const frames = explainStep(hit.scene, hit.values);
   const text = el("p", { class: "hint-text", "aria-live": "polite" });
   const progress = el("span", { class: "num" });
-  const overlay = createOverlay(wrap);
+  const overlay = createOverlay(board);
   let index = 0;
   const prev = iconButton({ icon: "arrow-left", label: "이전 장면", onClick: () => render(index - 1) });
   const next = iconButton({ icon: "arrow-right", label: "다음 장면", onClick: () => render(index + 1) });

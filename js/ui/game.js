@@ -78,7 +78,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   const hintChip = $("hint-chip");
   const hintDots = $("hint-dots");
 
-  const overlay = createOverlay(/** @type {HTMLElement} */ (boardEl.parentElement));
   const prevBtn = iconButton({ icon: "arrow-left", label: "이전 장면", variant: "default", onClick: () => hintBack() });
   const nextBtn = iconButton({
     icon: "arrow-right",
@@ -125,6 +124,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     boardEl.append(cell);
     return cell;
   });
+  const overlay = createOverlay(boardEl);
 
   const padKeys = DIGITS.map(n =>
     button({ label: String(n), class: "pad-key", "data-value": String(n), onClick: () => input(n) })

@@ -237,6 +237,8 @@ body[data-screen="play"] .home {
 
 /* 판: 9×9 칸. 3×3 상자 경계는 굵은 선 */
 .board {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(9, var(--cell-size));
   grid-template-rows: repeat(9, var(--cell-size));
@@ -254,12 +256,12 @@ body[data-screen="play"] .home {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--cell-size);
-  height: var(--cell-size);
+  min-width: 0;
+  min-height: 0;
   padding: 0;
   border: 0;
-  border-right: var(--border-w) solid var(--grid-line);
-  border-bottom: var(--border-w) solid var(--grid-line);
+  border-right: var(--grid-right-width) solid var(--grid-right-color, var(--grid-line));
+  border-bottom: var(--grid-bottom-width) solid var(--grid-bottom-color, var(--grid-line));
   background: transparent;
   color: var(--cell-entry);
   font-family: var(--font-num);
@@ -272,22 +274,28 @@ body[data-screen="play"] .home {
     color var(--dur) var(--ease);
 }
 
-.cell:nth-child(9n) {
-  border-right: 0;
+/* 실제 셀과 강조 항목이 같은 종류의 오른쪽·아래쪽 경계를 사용한다. */
+:is(.cell, .hint-overlay > *) {
+  --grid-right-width: var(--border-w);
+  --grid-bottom-width: var(--border-w);
 }
 
-.cell:nth-child(9n + 3),
-.cell:nth-child(9n + 6) {
-  border-right: var(--board-border) solid var(--grid-box);
+.board [data-grid-right="outer"] {
+  --grid-right-width: 0px;
 }
 
-.cell:nth-child(n + 19):nth-child(-n + 27),
-.cell:nth-child(n + 46):nth-child(-n + 54) {
-  border-bottom: var(--board-border) solid var(--grid-box);
+.board [data-grid-right="box"] {
+  --grid-right-width: var(--board-border);
+  --grid-right-color: var(--grid-box);
 }
 
-.cell:nth-child(n + 73) {
-  border-bottom: 0;
+.board [data-grid-bottom="box"] {
+  --grid-bottom-width: var(--board-border);
+  --grid-bottom-color: var(--grid-box);
+}
+
+.board [data-grid-bottom="outer"] {
+  --grid-bottom-width: 0px;
 }
 
 .cell.is-given {
@@ -712,15 +720,29 @@ body[data-pad="hide"] .key-guide {
   }
 }
 
-/* 같은 트랙을 쓰는 HTML 레이어. 클릭과 터치는 보드에 전달한다. */
+/* 래퍼는 박스가 없으므로 항목은 실제 보드의 그리드 선에 맞춰진다. */
 .hint-overlay {
-  position: absolute;
-  top: var(--board-border);
-  left: var(--board-border);
-  display: grid;
-  grid-template: repeat(9, var(--cell-size)) / repeat(9, var(--cell-size));
+  display: contents;
   pointer-events: none;
   --hint-ink: var(--hint-on);
+}
+
+.hint-overlay > * {
+  position: absolute;
+  inset: 0;
+  border: 0 solid transparent;
+  border-right-width: var(--grid-right-width);
+  border-bottom-width: var(--grid-bottom-width);
+  background-clip: padding-box;
+}
+
+/* 하우스 바탕은 기존 격자선 뒤에 두고, 바깥 강조선과 후보는 셀 위에 그린다. */
+.board.has-hint .cell {
+  z-index: 1;
+}
+
+.hint-overlay :is(.frame, .hint-candidates, .place) {
+  z-index: 2;
 }
 
 .hint-overlay :is(.house-cover, .frame-b, .mark-b, [data-group="B"]) {
@@ -740,15 +762,15 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-overlay :is(.house, .frame) {
-  position: relative;
-  background: color-mix(in srgb, var(--hint-ink) 10%, transparent);
+  background-color: color-mix(in srgb, var(--hint-ink) 10%, transparent);
 }
 
 /* 강조선은 셀 안쪽 면에 붙이고 셀 오른쪽·아래쪽의 기존 격자선을 비운다. */
 .hint-overlay .house.is-primary::after {
   content: "";
   position: absolute;
-  inset: 0 var(--hint-right-grid) var(--hint-bottom-grid) 0;
+  inset: 0;
+  z-index: 2;
   border: var(--board-border) solid var(--hint-ink);
 }
 
@@ -757,7 +779,7 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-overlay :is(.frame-a, .frame-b, .frame[data-group]) {
-  background: color-mix(in srgb, var(--hint-ink) 18%, transparent);
+  background-color: color-mix(in srgb, var(--hint-ink) 18%, transparent);
 }
 
 .hint-overlay .group-badge {

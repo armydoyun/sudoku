@@ -543,6 +543,33 @@ const hintFeedback = async page => (await page.locator("#hint-feedback").textCon
 /** 힌트 그림 요소 수 */
 const overlayCount = (page, selector) => page.locator(`.hint-overlay ${selector}`).count();
 
+/** 화면 픽셀이 아니라 실제 그리드 항목의 좌표와 셀 구분선을 직접 비교한다. */
+const hintGridErrors = page =>
+  page.locator("#board").evaluate(board => {
+    const layer = board.querySelector(":scope > .hint-overlay");
+    if (!layer || getComputedStyle(layer).display !== "contents") return ["별도의 격자"];
+    const cells = [...board.querySelectorAll(":scope > .cell")];
+    return [...layer.children].flatMap(mark => {
+      const [row, col, rows, cols] = mark.style.gridArea.split("/").map(part => Number(part.trim().split(" ").at(-1)));
+      const first = cells[(row - 1) * 9 + col - 1];
+      const last = cells[(row + rows - 2) * 9 + col + cols - 2];
+      const from = first.getBoundingClientRect();
+      const to = last.getBoundingClientRect();
+      const bounds = mark.getBoundingClientRect();
+      const expected = getComputedStyle(last);
+      const actual = getComputedStyle(mark);
+      return from.x === bounds.x &&
+        from.y === bounds.y &&
+        to.right === bounds.right &&
+        to.bottom === bounds.bottom &&
+        expected.borderRightWidth === actual.borderRightWidth &&
+        expected.borderBottomWidth === actual.borderBottomWidth &&
+        actual.backgroundClip === "padding-box"
+        ? []
+        : [mark.className + " " + mark.style.gridArea];
+    });
+  });
+
 test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하나씩 → 넣기, Shift+H는 이전 장면", async () => {
   const { ctx, page } = await openApp();
   const { solution } = await openPuzzle(page, SEED, "medium");
@@ -725,30 +752,19 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
     Math.abs(board.x + board.width - area.x - area.width - 2) < 0.15,
     "오른쪽 상자의 강조는 보드 테두리 안에서 끝난다"
   );
+  assert.deepEqual(await hintGridErrors(page), []);
   const outline = await house.evaluate(element => {
     const style = getComputedStyle(element, "::after");
-    return {
-      inset: [style.top, style.right, style.bottom, style.left],
-      border: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
-    };
+    return [style.top, style.right, style.bottom, style.left, style.borderTopWidth];
   });
-  assert.deepEqual(
-    outline.inset,
-    ["0px", "0px", "2px", "0px"],
-    "셀 안쪽에 붙이고 이 상자의 아래쪽에 있는 상자 구분선만 비운다"
-  );
-  assert.deepEqual(outline.border, Array(4).fill("2px"));
-  assert.equal(
-    await house.evaluate(element => getComputedStyle(element).boxShadow),
-    "none",
-    "격자 경계 위에는 테두리를 그리지 않는다"
-  );
+  assert.deepEqual(outline, ["0px", "0px", "0px", "0px", "2px"], "테두리는 강조 항목의 안쪽 면에 붙는다");
   let sawExclusion = false;
   let sawPlacedClue = false;
   while (!(await next.isDisabled())) {
     await next.click();
     const text = await hintText(page);
     sawExclusion ||= /넣을 수 없어요|이미 지운 후보예요/.test(text);
+    assert.deepEqual(await hintGridErrors(page), []);
     if (await page.locator(".cell.is-hint-clue").count()) {
       assert.match(text, /^\d행 \d열에 이미 \d[이가] 있어요\. 같은 (행|열|상자)에/);
       sawPlacedClue = true;
@@ -764,13 +780,14 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   await page.keyboard.press("Escape");
   await openHintFixture(page, 104742, "hidden-single");
   await page.locator("#hint-step").click();
+  assert.deepEqual(await hintGridErrors(page), []);
   assert.deepEqual(
     await house.evaluate(element => {
-      const style = getComputedStyle(element, "::after");
-      return [style.top, style.right, style.bottom, style.left];
+      const style = getComputedStyle(element);
+      return [style.borderRightWidth, style.borderBottomWidth];
     }),
-    ["0px", "2px", "2px", "0px"],
-    "보드 안쪽 상자는 오른쪽과 아래의 구분선을 모두 비운다"
+    ["2px", "2px"],
+    "보드 안쪽 상자는 오른쪽과 아래의 구분선 두께를 실제 셀과 공유한다"
   );
   await ctx.close();
 });
@@ -832,6 +849,7 @@ test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽�
       .locator(".hint-overlay .frame")
       .evaluateAll(frames => frames.map(frame => getComputedStyle(frame).backgroundColor));
     assert.equal(new Set(colors).size, 3);
+    assert.deepEqual(await hintGridErrors(page), []);
     assert.notDeepEqual(colors, previous);
     previous = colors;
   }
@@ -866,6 +884,7 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
       await page.keyboard.press("g");
       assert.deepEqual(await geometry(board), before);
       assert.deepEqual(await geometry(controls), start);
+      assert.deepEqual(await hintGridErrors(page), []);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
     await page.keyboard.press("Shift+KeyG");
@@ -881,5 +900,14 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
   const rotated = await geometry([...board, ...controls]);
   await page.keyboard.press("g");
   assert.deepEqual(await geometry([...board, ...controls]), rotated);
+  // 보드만 이동하거나 선 폭·배율을 바꿔도 별도 좌표 계산 없이 따라간다.
+  await page.locator(".board-wrap").evaluate(wrap => {
+    wrap.style.paddingInlineStart = "3.5px";
+  });
+  await page.locator("#board").evaluate(board => {
+    board.style.setProperty("--board-border", "3px");
+    board.style.zoom = "1.25";
+  });
+  assert.deepEqual(await hintGridErrors(page), []);
   await ctx.close();
 });
