@@ -1,18 +1,23 @@
-// 보드와 같은 CSS 격자 위에 하우스, 셀, 후보를 표시한다.
+// 실제 보드 그리드에 하우스, 셀, 후보를 절대 위치 그리드 항목으로 올린다.
 import { UNITS, colOf, rowOf } from "../core/logic/grid.js";
 import { el } from "./dom.js";
 
 /** @typedef {import("../core/logic/step.js").Visual} Visual */
 
-// 셀의 실제 선은 오른쪽과 아래에 있다. 보드 끝에는 바깥 테두리가 따로 있다.
-const trailingGridWidth = (/** @type {number} */ index) =>
-  index === 8 ? "0px" : index % 3 === 2 ? "var(--board-border)" : "var(--border-w)";
+const edgeType = (/** @type {number} */ index) => (index === 8 ? "outer" : index % 3 === 2 ? "box" : "cell");
 
-/** @param {HTMLElement} host */
-export const createOverlay = host => {
+/** @param {Element} node @param {number} row @param {number} col */
+const setGridEdges = (node, row, col) => {
+  node.setAttribute("data-grid-right", edgeType(col));
+  node.setAttribute("data-grid-bottom", edgeType(row));
+};
+
+/** @param {HTMLElement} board 셀을 모두 만든 뒤 호출한다. */
+export const createOverlay = board => {
+  const cells = [...board.querySelectorAll(":scope > .cell")];
+  cells.forEach((cell, index) => setGridEdges(cell, rowOf(index), colOf(index)));
   const root = el("div", { class: "hint-overlay", "aria-hidden": "true" });
-  const board = /** @type {HTMLElement} */ (host.querySelector(".board"));
-  board.after(root);
+  board.append(root);
 
   /** @type {Element[]} */
   let clues = [];
@@ -26,6 +31,7 @@ export const createOverlay = host => {
   /** @param {HTMLElement} node @param {number} row @param {number} col @param {number} [rows] @param {number} [cols] */
   const add = (node, row, col, rows = 1, cols = 1) => {
     node.style.gridArea = `${row + 1} / ${col + 1} / span ${rows} / span ${cols}`;
+    setGridEdges(node, row + rows - 1, col + cols - 1);
     root.append(node);
   };
 
@@ -39,20 +45,18 @@ export const createOverlay = host => {
         class: `house house-${role}${unit === primary?.unit ? " is-primary" : ""}`,
         "data-group": group,
       });
-      const cells = UNITS[unit];
-      const first = cells[0];
-      const last = cells[cells.length - 1];
+      const unitCells = UNITS[unit];
+      const first = unitCells[0];
+      const last = unitCells[unitCells.length - 1];
       const row = rowOf(first);
       const col = colOf(first);
-      node.style.setProperty("--hint-right-grid", trailingGridWidth(colOf(last)));
-      node.style.setProperty("--hint-bottom-grid", trailingGridWidth(rowOf(last)));
       add(node, row, col, rowOf(last) - row + 1, colOf(last) - col + 1);
       if (group) node.append(el("span", { class: "group-badge", text: group }));
     }
 
     for (const { cell, role, group } of visual.cells) {
       if (role === "clue") {
-        const clue = board.children[cell];
+        const clue = cells[cell];
         if (clue) {
           clue.classList.add("is-hint-clue");
           clues.push(clue);
@@ -75,8 +79,6 @@ export const createOverlay = host => {
         continue;
       }
       const notes = el("div", { class: "hint-candidates", "data-cell": String(cell) });
-      notes.style.paddingInlineEnd = `calc(var(--hint-note-inset) + ${trailingGridWidth(colOf(cell))})`;
-      notes.style.paddingBlockEnd = `calc(var(--hint-note-inset) + ${trailingGridWidth(rowOf(cell))})`;
       for (let digit = 1; digit <= 9; digit++) {
         const mark = marks.find(mark => mark.digit === digit);
         const visible = mark || cands[cell] & (1 << (digit - 1));
