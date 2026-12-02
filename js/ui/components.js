@@ -141,7 +141,8 @@ export const iconButton = ({ icon, label, variant = "ghost", size = "s", onClick
 /**
  * 세그먼트(짧은 선택지 2~5개). 칸 폭이 같고 고른 칸은 색만 바뀐다(크기·글자 위치 그대로).
  * wrap: 이름이 길면 두 줄로 꺾는 설정 선택지(.choice). 아니면 한 줄 고정(.segmented).
- * 고른 값은 aria-pressed로 표시한다. 값을 밖에서 바꿀 때는 setSegmented()를 쓴다.
+ * 일반 선택은 aria-pressed, radio 옵션은 aria-checked와 한 개의 Tab 정지점을 쓴다.
+ * 값을 밖에서 바꿀 때는 setSegmented()를 쓴다.
  * @param {{
  *   id?: string,
  *   label: string,
@@ -151,19 +152,37 @@ export const iconButton = ({ icon, label, variant = "ghost", size = "s", onClick
  *   wrap?: boolean,
  *   class?: string,
  *   arrows?: boolean,
+ *   radio?: boolean,
  * }} o
  * @returns {HTMLDivElement}
  */
-export const segmented = ({ id, label, options, value, onChange, wrap = false, class: extra, arrows = false }) => {
+export const segmented = ({
+  id,
+  label,
+  options,
+  value,
+  onChange,
+  wrap = false,
+  class: extra,
+  arrows = false,
+  radio = false,
+}) => {
   const group = el("div", {
     class: [wrap ? "choice" : "segmented", extra].filter(Boolean).join(" "),
-    role: "group",
+    role: radio ? "radiogroup" : "group",
     id,
     "aria-label": label,
   });
   group.append(...segmentButtons(options, value, onChange));
+  if (radio) {
+    for (const choice of group.children) {
+      choice.setAttribute("role", "radio");
+      choice.removeAttribute("aria-pressed");
+    }
+    setSegmented(group, value);
+  }
   // 탭처럼 쓰는 세그먼트는 좌우 화살표·Home·End로 옮겨 간다
-  if (arrows)
+  if (arrows || radio)
     group.addEventListener("keydown", e => {
       const buttons = [...group.querySelectorAll("button")];
       const current = buttons.findIndex(b => b === e.target);
@@ -182,6 +201,7 @@ export const segmented = ({ id, label, options, value, onChange, wrap = false, c
       if (next < 0) return;
       e.preventDefault();
       buttons[next].click();
+      if (radio) buttons[next].focus({ preventScroll: true });
     });
   return /** @type {HTMLDivElement} */ (group);
 };
@@ -224,8 +244,12 @@ export const menuRow = ({ index, title, desc, meta, onClick, ...attrs }) => {
  * @param {string} value
  */
 export const setSegmented = (group, value) => {
-  for (const b of group.querySelectorAll(":scope > button"))
-    b.setAttribute("aria-pressed", String(/** @type {HTMLElement} */ (b).dataset.value === value));
+  const radio = group.getAttribute("role") === "radiogroup";
+  for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (group.querySelectorAll(":scope > button"))) {
+    const selected = b.dataset.value === value;
+    b.setAttribute(radio ? "aria-checked" : "aria-pressed", String(selected));
+    if (radio) b.tabIndex = selected ? 0 : -1;
+  }
 };
 
 /**
