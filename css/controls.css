@@ -131,6 +131,31 @@
   overflow-wrap: anywhere;
 }
 
+/* 좁은 칸 버튼: 이름 아래에 부가 정보(.btn-meta)를 작게 쌓는다(숫자 현황 1~9).
+   정보 줄은 글자든 아이콘이든 높이가 같아 상태가 바뀌어도 버튼 크기가 그대로다 */
+.btn-stack {
+  --btn-size: auto;
+  --btn-min: var(--btn-base);
+  --btn-py: var(--space-1);
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.1;
+}
+
+.btn-stack > .btn-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.3em;
+  font-size: var(--text-s);
+  line-height: 1;
+}
+
+.btn-stack > .btn-meta > .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+
 /* 줄 전체 폭 버튼: 이름은 왼쪽, 부가 정보(.btn-meta)는 오른쪽. 좁으면 정보가 다음 줄로 */
 .btn-split {
   flex-wrap: wrap;

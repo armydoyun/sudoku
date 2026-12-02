@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   clearCells,
   createGame,
+  digitCells,
   noteDigits,
   toggleNote,
   toggleNotes,
@@ -90,6 +91,24 @@ test("다시 하기: 자동 정리로 지운 메모까지 한 번에 되살리�
   assert.equal(g.board[a], wrong);
   assert.equal(g.notes[peer], 0);
   assert.equal(g.mistakes, 1);
+});
+
+test("숫자 현황: 숫자마다 놓인 칸(주어진 칸 포함), 넣고 지우면 따라 바뀐다", () => {
+  const g = createGame(7, "easy");
+  const before = digitCells(g);
+  assert.deepEqual(before[0], []);
+  for (let d = 1; d <= 9; d++)
+    assert.deepEqual(
+      before[d],
+      g.puzzle.flatMap((v, i) => (v === d ? [i] : []))
+    );
+  const empty = g.puzzle.indexOf(0);
+  const d = g.solution[empty];
+  place(g, empty, d);
+  assert.ok(digitCells(g)[d].includes(empty));
+  // 정답을 다 넣으면 숫자마다 9칸
+  g.solution.forEach((v, i) => place(g, i, v));
+  for (let k = 1; k <= 9; k++) assert.equal(digitCells(g)[k].length, 9);
 });
 
 test("실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 끔", () => {

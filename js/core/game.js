@@ -328,6 +328,20 @@ export const isComplete = game => isSolved(game.board);
 export const emptyCount = game => game.board.filter(d => d === 0).length;
 
 /**
+ * 숫자마다 판에 놓인 칸(주어진 칸 포함, 맞고 틀림은 따지지 않는다). 숫자 현황 줄이 쓴다.
+ * @param {Game} game
+ * @returns {number[][]} [d] = 숫자 d가 놓인 칸 번호들(0번은 비어 있다)
+ */
+export const digitCells = game => {
+  /** @type {number[][]} */
+  const out = Array.from({ length: 10 }, () => []);
+  game.board.forEach((d, i) => {
+    if (d) out[d].push(i);
+  });
+  return out;
+};
+
+/**
  * 실수로 표시할 칸
  * @param {Game} game
  * @param {MistakeMode} mode

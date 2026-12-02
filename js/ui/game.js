@@ -6,10 +6,12 @@
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
 import { button, iconButton } from "./components.js";
 import { el } from "./dom.js";
+import { icon } from "./icons.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import {
   applyHintStep,
   clearCells,
+  digitCells,
   emptyCount,
   errorCells,
   fillNotes,
@@ -39,6 +41,10 @@ import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+/** 선택(Set)이 칸 목록과 같은가(빈 목록은 늘 아니다) */
+const sameSet = (/** @type {Set<number>} */ set, /** @type {number[]} */ list) =>
+  list.length > 0 && set.size === list.length && list.every(i => set.has(i));
 
 /**
  * @param {{
@@ -232,6 +238,21 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   });
   const overlay = createOverlay(boardEl);
 
+  // 숫자 현황: 누르면 그 숫자가 놓인 칸을 모두 선택(다시 누르면 해제). 남은 개수는 이름 아래 작게, 다 채우면 체크
+  const digitChips = DIGITS.map(n =>
+    button({
+      label: String(n),
+      meta: "",
+      stack: true,
+      size: "s",
+      class: "digit-chip btn-toggle",
+      "data-digit": String(n),
+      "aria-pressed": "false",
+      onClick: () => selectDigit(n),
+    })
+  );
+  $("digit-strip").append(...digitChips);
+
   const padKeys = DIGITS.map(n =>
     button({ label: String(n), class: "pad-key", "data-value": String(n), onClick: () => input(n) })
   );
@@ -400,9 +421,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         ? "메모"
         : "숫자";
     renderKeys(settings.keymap);
+    const locked = finished || paused;
+    renderDigits(g, locked);
     undoBtn.disabled = finished || g.history.length === 0;
     redoBtn.disabled = finished || g.future.length === 0;
-    const locked = finished || paused;
     for (const b of padKeys) {
       b.setAttribute("aria-label", `${b.dataset.value} ${noteMode ? "메모" : "넣기"}`);
       b.disabled = locked || Boolean(hs) || (multi && !noteMode);
@@ -410,6 +432,32 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked;
     for (const b of [eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn, allBtn]) b.disabled = locked || Boolean(hs);
     renderHintNav(locked);
+  };
+
+  /**
+   * 숫자 현황: 남은 개수(9 − 놓인 수), 9개를 다 채우면 체크와 흐린 색. 선택이 그 숫자의 칸들과 같으면 눌린 모양
+   * @param {Game} g
+   * @param {boolean} locked
+   */
+  const renderDigits = (g, locked) => {
+    const placed = digitCells(g);
+    digitChips.forEach((chip, k) => {
+      const d = k + 1;
+      const count = placed[d].length;
+      const done = count === 9;
+      const meta = /** @type {HTMLElement} */ (chip.querySelector(".btn-meta"));
+      const text = done ? "" : String(Math.max(0, 9 - count));
+      if (done ? !meta.firstElementChild : meta.textContent !== text) {
+        if (done) meta.replaceChildren(icon("check"));
+        else meta.textContent = text;
+      }
+      chip.classList.toggle("is-done", done);
+      const label = `${d}: ${done ? "9개 모두 놓음" : `${Math.max(0, 9 - count)}개 남음`}${count ? ", 눌러서 위치 보기" : ""}`;
+      chip.setAttribute("aria-label", label);
+      chip.title = label;
+      chip.setAttribute("aria-pressed", String(sameSet(selection, placed[d])));
+      chip.disabled = locked || Boolean(hs);
+    });
   };
 
   /** 키 배치가 바뀌었을 때만: 게임 화면 키보드 안내와 패드 버튼의 단축키 표시 */
@@ -507,6 +555,31 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     render();
     cells[head].focus({ preventScroll: true });
     announce(kind === "row" ? `${r + 1}행 선택` : kind === "col" ? `${c + 1}열 선택` : "상자 선택");
+  };
+
+  /**
+   * 숫자 d가 놓인 칸을 모두 선택한다. 이미 그 칸들만 선택돼 있으면 해제한다.
+   * 기준 셀은 지금 기준 셀이 그 안에 있으면 그대로, 아니면 첫 칸.
+   * @param {number} d
+   */
+  const selectDigit = d => {
+    if (!game || paused || finished || hs) return;
+    const where = digitCells(game)[d];
+    if (!where.length) {
+      announce(`숫자 ${d}: 아직 판에 없어요`);
+      return;
+    }
+    if (sameSet(selection, where)) {
+      clearMultiSelect();
+      return;
+    }
+    const head = where.includes(selected) ? selected : where[0];
+    selection = new Set(where.filter(i => i !== head));
+    selection.add(head);
+    selected = head;
+    render();
+    cells[head].focus({ preventScroll: true });
+    announce(`${d} ${where.length}칸 선택`);
   };
 
   /** 판의 81칸 전체를 선택한다(현재 기준 셀 유지) */
@@ -956,6 +1029,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
       renderKeys(getSettings().keymap);
+      for (const chip of digitChips) {
+        chip.disabled = true;
+        chip.setAttribute("aria-pressed", "false");
+        chip.classList.remove("is-done");
+        /** @type {HTMLElement} */ (chip.querySelector(".btn-meta")).textContent = "";
+      }
       for (const b of [
         ...padKeys,
         eraseKey,
