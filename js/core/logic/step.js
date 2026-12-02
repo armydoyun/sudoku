@@ -37,6 +37,8 @@
  *   chain: 체인 해법의 노드 순서 [칸, 숫자]
  */
 
+/** @typedef {(effect: Pick<Step, "placements" | "eliminations">) => boolean} StepFilter */
+
 /**
  * @typedef {{
  *   units?: Visual["units"],

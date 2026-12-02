@@ -8,8 +8,9 @@ import { makeStep } from "./step.js";
 /** @typedef {import("./step.js").VisualParts} VisualParts */
 
 /** @typedef {import("./grid.js").Grid} Grid */
+/** @typedef {import("./step.js").StepFilter} StepFilter */
 
-export const simpleColors = (/** @type {Grid} */ g) => {
+export const simpleColors = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   for (let d = 1; d <= 9; d++) {
     /** @type {Map<number, number[]>} */
     const adj = new Map();
@@ -44,14 +45,16 @@ export const simpleColors = (/** @type {Grid} */ g) => {
       // 색 겹침
       for (const k of [0, 1]) {
         const s = side[k];
-        if (s.some((a, i) => s.some((b, j) => j > i && sees(a, b))))
-          return makeStep("simple-colors", {
+        if (s.some((a, i) => s.some((b, j) => j > i && sees(a, b)))) {
+          const step = makeStep("simple-colors", {
             eliminations: s.map(c => [c, d]),
             cells: cluster,
             digits: [d],
             detail: `${d}의 강한 링크를 두 색으로 칠하면 같은 색 두 칸이 서로 같은 행·열·상자를 공유해요. 그 색은 모두 ${josa(d, "이")} 아니에요.`,
             visual,
           });
+          if (!accept || accept(step)) return step;
+        }
       }
       // 색 가둠
       const elim = [];
@@ -59,14 +62,16 @@ export const simpleColors = (/** @type {Grid} */ g) => {
         if (!(g.cands[c] & bit(d)) || color.has(c)) continue;
         if (side[0].some(a => sees(c, a)) && side[1].some(b => sees(c, b))) elim.push(c);
       }
-      if (elim.length)
-        return makeStep("simple-colors", {
+      if (elim.length) {
+        const step = makeStep("simple-colors", {
           eliminations: elim.map(c => [c, d]),
           cells: cluster,
           digits: [d],
           detail: `${d}의 강한 링크를 두 색으로 칠하면 한 색은 반드시 ${josa(d, "이에요")}. 두 색을 모두 보는 칸은 ${josa(d, "이")} 아니에요.`,
           visual,
         });
+        if (!accept || accept(step)) return step;
+      }
     }
   }
   return null;

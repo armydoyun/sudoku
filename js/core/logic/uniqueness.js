@@ -5,6 +5,7 @@ import { seenByAll } from "./wings.js";
 import { makeStep, onCands } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
+/** @typedef {import("./step.js").StepFilter} StepFilter */
 
 /** 두 상자에 걸친 직사각형 네 칸 [r1c1, r1c2, r2c1, r2c2] (모두 빈칸) */
 function* rectangles(/** @type {Grid} */ g) {
@@ -20,7 +21,7 @@ function* rectangles(/** @type {Grid} */ g) {
 }
 
 /** 1형: 세 칸이 정확히 {a,b} → 넷째 칸에서 a·b 제거 */
-export const uniqueRectangle1 = (/** @type {Grid} */ g) => {
+export const uniqueRectangle1 = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   for (const cells of rectangles(g)) {
     const common = cells.reduce((m, c) => m & g.cands[c], 0b111111111);
     if (popcount(common) < 2) continue;
@@ -29,7 +30,7 @@ export const uniqueRectangle1 = (/** @type {Grid} */ g) => {
       if (exact.length !== 3) continue;
       const extra = cells.find(c => g.cands[c] !== pair);
       if (extra === undefined) continue;
-      return makeStep("unique-rectangle-1", {
+      const step = makeStep("unique-rectangle-1", {
         eliminations: digitsOf(pair).map(d => [extra, d]),
         cells,
         digits: digitsOf(pair),
@@ -39,13 +40,14 @@ export const uniqueRectangle1 = (/** @type {Grid} */ g) => {
           cands: onCands(cells.flatMap(c => digitsOf(pair).map(d => /** @type {[number, number]} */ ([c, d])))),
         },
       });
+      if (!accept || accept(step)) return step;
     }
   }
   return null;
 };
 
 /** 2형: 같은 줄의 두 칸이 정확히 {a,b}, 나머지 두 칸이 정확히 {a,b,c} → 그 두 칸 중 하나는 c → 둘을 보는 칸에서 c 제거 */
-export const uniqueRectangle2 = (/** @type {Grid} */ g) => {
+export const uniqueRectangle2 = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
   for (const cells of rectangles(g)) {
     const common = cells.reduce((m, c) => m & g.cands[c], 0b111111111);
     if (popcount(common) < 2) continue;
@@ -57,8 +59,8 @@ export const uniqueRectangle2 = (/** @type {Grid} */ g) => {
       if (g.cands[roof[0]] !== g.cands[roof[1]] || popcount(g.cands[roof[0]]) !== 3) continue;
       const extra = digitsOf(g.cands[roof[0]] & ~pair)[0];
       const elim = seenByAll(g, roof, extra).filter(c => !cells.includes(c));
-      if (elim.length)
-        return makeStep("unique-rectangle-2", {
+      if (elim.length) {
+        const step = makeStep("unique-rectangle-2", {
           eliminations: elim.map(c => [c, extra]),
           cells,
           digits: [...digitsOf(pair), extra],
@@ -72,6 +74,8 @@ export const uniqueRectangle2 = (/** @type {Grid} */ g) => {
             ]),
           },
         });
+        if (!accept || accept(step)) return step;
+      }
     }
   }
   return null;

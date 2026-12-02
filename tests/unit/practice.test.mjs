@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyHintStep, serializeGame, restoreGame, toggleNote } from "../../js/core/game.js";
+import { applyHintStep, place, serializeGame, restoreGame, toggleNote } from "../../js/core/game.js";
 import { createPractice, practiceProgress, practiceScene } from "../../js/core/practice.js";
 import { PRACTICE_BOARDS } from "../../js/core/practice-boards.js";
 import { bit, createGrid, digitsOf } from "../../js/core/logic/grid.js";
 import { TECHNIQUES } from "../../js/core/logic/index.js";
 import { explainStep } from "../../js/core/hint-explanation.js";
 
-for (const { id } of TECHNIQUES) {
+for (const { id, find } of TECHNIQUES) {
   test(`해법 연습 ${id}: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다`, () => {
     const originals = PRACTICE_BOARDS[id];
     assert.equal(originals.length, 4);
@@ -27,7 +27,15 @@ for (const { id } of TECHNIQUES) {
       assert.deepEqual(practiceProgress(game, scene), { complete: false, correction: null });
       for (const [cell, digit] of scene.step.placements) assert.equal(game.solution[cell], digit);
       for (const [cell, digit] of scene.step.eliminations) assert.notEqual(game.solution[cell], digit);
-      if (sequence < originals.length) assert.ok(explainStep(scene, game.board).length >= 3);
+      if (sequence < originals.length) {
+        assert.ok(explainStep(scene, game.board).length >= 3);
+        // 첫 결과 이후에도 찾는 확정·제거가 모두 정답과 일치하는지 확인한다.
+        find({ values: game.puzzle, cands: scene.cands }, ({ placements, eliminations }) => {
+          for (const [cell, digit] of placements) assert.equal(game.solution[cell], digit);
+          for (const [cell, digit] of eliminations) assert.notEqual(game.solution[cell], digit);
+          return false;
+        });
+      }
       applyHintStep(game, scene.step, scene.cands);
       assert.deepEqual(practiceProgress(game, scene), { complete: true, correction: null });
       assert.ok(game.board.includes(0));
@@ -65,4 +73,49 @@ test("후보 제거 연습은 목표 후보와 함께 다른 후보를 지우면
   });
   toggleNote(restored, cell, other);
   assert.deepEqual(practiceProgress(restored, scene), { complete: true, correction: null });
+});
+
+test("네이키드 싱글이 두 칸에 있으면 풀이기가 처음 찾은 칸과 나중에 찾은 칸을 모두 인정한다", () => {
+  for (const [cell, digit] of [
+    [19, 9],
+    [67, 8],
+  ]) {
+    const game = createPractice("naked-single");
+    const scene = practiceScene(game);
+    assert.deepEqual(scene.step.placements, [[19, 9]]);
+    place(game, cell, digit);
+    assert.deepEqual(practiceProgress(game, scene), { complete: true, correction: null });
+  }
+  const game = createPractice("naked-single");
+  const scene = practiceScene(game);
+  place(game, 67, 9);
+  assert.deepEqual(practiceProgress(game, scene), { complete: false, correction: { kind: "mistake", cells: [67] } });
+});
+
+test("다른 포인팅의 후보를 일부 지우면 그 패턴을 힌트로 보여 주고 마저 지우면 완료한다", () => {
+  const game = createPractice("pointing", 1);
+  const scene = practiceScene(game);
+  assert.deepEqual(scene.step.eliminations, [
+    [12, 4],
+    [14, 4],
+  ]);
+  toggleNote(game, 56, 8);
+  const progress = practiceProgress(game, scene);
+  assert.equal(progress.complete, false);
+  assert.equal(progress.correction, null);
+  assert.deepEqual(progress.alternative.step.eliminations, [
+    [56, 8],
+    [74, 8],
+  ]);
+  toggleNote(game, 74, 8);
+  assert.deepEqual(practiceProgress(game, scene), { complete: true, correction: null });
+});
+
+test("전문가 연습에서는 처음 찾은 체인과 다른 AIC의 제거도 인정한다", () => {
+  const game = createPractice("aic");
+  const scene = practiceScene(game);
+  assert.deepEqual(scene.step.eliminations, [[28, 6]]);
+  toggleNote(game, 10, 2);
+  toggleNote(game, 38, 2);
+  assert.deepEqual(practiceProgress(game, scene), { complete: true, correction: null });
 });
