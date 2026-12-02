@@ -4,7 +4,8 @@
 // 힌트 두 가지(설명은 판 위 그림 — js/ui/hint-overlay.js):
 //   다음 숫자(H): 1) 확정할 수 있는 칸과 필요한 해법 2) 근거를 장면으로 하나씩(H 다음, Shift+H 이전) 3) 넣기
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
-import { button, iconButton } from "./components.js";
+import { button, confirmButton, iconButton } from "./components.js";
+import { checkCustom, customProblem } from "../core/custom.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
@@ -17,6 +18,7 @@ import {
   emptyCount,
   errorCells,
   fillNotes,
+  createGame,
   isComplete,
   noteDigits,
   paintCells,
@@ -59,10 +61,11 @@ const sameSet = (/** @type {Set<number>} */ set, /** @type {number[]} */ list) =
  *   },
  *   onHome: () => void,
  *   onNext: (game: Game) => void,
+ *   onCustom: (check: Extract<import("../core/custom.js").CustomCheck, { ok: true }>) => void,
  *   announce: (text: string) => void,
  * }} o
  */
-export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announce }) => {
+export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCustom, announce }) => {
   const boardEl = $("board");
   const padEl = $("pad");
   const pauseCard = $("pause-card");
@@ -80,6 +83,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   let noteMode = false;
   /** 터치 다중 선택 모드: 켜면 칸을 탭하거나 끌어 여러 칸을 고른다 */
   let multiSelectMode = false;
+  /**
+   * 직접 입력(편집): 빈 판에 힌트를 넣는다. 판·패드·되돌리기·겹침 표시는 그대로 쓰고, 힌트·메모·색칠·일시정지는 쓰지 않는다.
+   * 편집 중인 판은 저장하지 않는다(진행 중인 판을 덮어쓰지 않게) — "검사하고 시작"으로 통과해야 새 판이 된다
+   */
+  let editing = false;
+  /** 바뀐 판을 저장한다(편집 중에는 하지 않는다) @param {Game} g */
+  const saveGame = g => {
+    if (!editing) onChange(g);
+  };
   /** @type {null | { pointerId: number, start: number, moved: boolean, toggleOff: boolean }} */
   let drag = null;
   let suppressClick = false;
@@ -393,7 +405,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   /** @param {number} color 0은 지우기 */
   const paint = color => {
     if (!game || paused || finished || hs || selected < 0) return;
-    if (paintCells(game, selection, color)) onChange(game);
+    if (paintCells(game, selection, color)) saveGame(game);
     render();
     const n = selection.size;
     announce(color ? `${n}칸에 색 ${color}` : `${n}칸의 색을 지웠어요`);
@@ -401,7 +413,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   /** @param {boolean} on */
   const setColorMode = on => {
-    if (!game || paused || finished || hs) return;
+    if (!game || paused || finished || hs || editing) return;
     colorMode = on;
     render();
     announce(on ? "색칠 모드: 숫자 1–6으로 칠하고 0으로 지워요" : "색칠 모드를 껐어요");
@@ -553,7 +565,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     if (!game) return;
     const g = game;
     const settings = getSettings();
-    const errors = errorCells(g, settings.mistakes);
+    // 편집 중에는 늘 겹치는 숫자를 보인다(정답을 모르므로 "정답과 다른 숫자"는 없다)
+    const errors = errorCells(g, editing ? "conflicts" : settings.mistakes);
     const multi = selection.size > 1;
     const selValue = !multi && selected >= 0 ? g.board[selected] : 0;
     const peers = new Set(!multi && selected >= 0 ? PEERS[selected] : []);
@@ -582,7 +595,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       );
       cell.setAttribute("aria-selected", String(isSelected));
       cell.tabIndex = !hs && i === (selected < 0 ? 0 : selected) ? 0 : -1;
-      cell.classList.toggle("is-given", given);
+      // 편집 중 넣은 숫자는 힌트(주어진 숫자) 모양으로
+      cell.classList.toggle("is-given", given || (editing && d > 0));
       cell.classList.toggle("has-notes", notes.length > 0);
       cell.classList.toggle("is-selected", isSelected);
       cell.classList.toggle("is-head", isHead);
@@ -619,9 +633,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       b.setAttribute("aria-label", colorMode ? `색 ${n} 칠하기` : `${n} ${noteMode ? "메모" : "넣기"}`);
       b.disabled = locked || Boolean(hs) || (colorMode ? n > COLORS : multi && !noteMode);
     }
-    for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked;
-    for (const b of [colorBtn, ...colorChips, colorErase]) b.disabled = locked || Boolean(hs);
+    for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked || editing;
+    for (const b of [colorBtn, ...colorChips, colorErase]) b.disabled = locked || Boolean(hs) || editing;
     for (const b of [eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn, allBtn]) b.disabled = locked || Boolean(hs);
+    noteBtn.disabled ||= editing;
     renderHintNav(locked);
   };
 
@@ -691,7 +706,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   /** @param {boolean} on */
   const setNoteMode = on => {
-    if (!game || paused || finished || hs) return;
+    if (!game || paused || finished || hs || editing) return;
     noteMode = on;
     render();
     announce(on ? "메모 모드" : "숫자 모드");
@@ -812,6 +827,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
           ].join(" · ")
         : "";
     const note = [];
+    // 직접 입력한 퍼즐: 기록에는 넣지 않는다
+    if (game.custom) note.push("직접 입력한 퍼즐 · 기록에는 넣지 않아요");
     // 오늘의 퍼즐: 그날 처음이면 완료와 연속 일수, 다시 풀어 빨라졌으면 줄인 시간
     if (daily)
       note.push(
@@ -851,7 +868,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       return;
     }
     const multi = selection.size > 1;
-    const asNote = value !== 0 && noteMode !== invert;
+    const asNote = !editing && value !== 0 && noteMode !== invert;
     let changed = false;
     if (multi) {
       if (value === 0) changed = clearCells(game, selection, selected);
@@ -867,11 +884,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     }
     if (!changed) return;
     clearHint();
-    if (isComplete(game)) {
+    if (!editing && isComplete(game)) {
       finish();
       return;
     }
-    onChange(game);
+    saveGame(game);
     render();
   };
 
@@ -1046,7 +1063,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
    * @param {"digit" | "step"} [type] 없으면 지금 힌트를 앞으로(다음 장면 버튼)
    */
   const hintForward = type => {
-    if (!game || paused || finished) return;
+    if (!game || paused || finished || editing) return;
     if (type && (!hs || hs.type !== type)) {
       const hint = type === "digit" ? findHint(game) : findNextStep(game);
       if (!hint) return;
@@ -1068,7 +1085,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       colorMode = false;
       setSingleSelection(-1);
       game.hints += 1;
-      onChange(game);
+      saveGame(game);
       showHint();
       layoutHint();
       return;
@@ -1097,7 +1114,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     });
     const erased = list.length ? eraseNotes(game, list) : [];
     for (const [c, d] of erased) hs.erased.set(c, (hs.erased.get(c) ?? 0) | (1 << (d - 1)));
-    if (erased.length) onChange(game);
+    if (erased.length) saveGame(game);
     showHint();
     if (erased.length) {
       const done = `앞 단계에서 지운 후보 ${erased.length}개를 메모에서도 지웠어요.`;
@@ -1154,20 +1171,20 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       finish();
       return;
     }
-    onChange(g);
+    saveGame(g);
     render();
     if (selected >= 0) cells[selected].focus({ preventScroll: true });
   };
 
   /** 후보 채우기(F): 빈칸마다 가능한 후보를 메모로 */
   const doFill = () => {
-    if (!game || paused || finished) return;
+    if (!game || paused || finished || editing) return;
     if (!fillNotes(game, createGrid(game.board).cands)) {
       clearHint("채울 후보가 없어요.");
       return;
     }
     clearHint("빈칸마다 후보를 채웠어요. 되돌리기로 되돌릴 수 있어요.");
-    onChange(game);
+    saveGame(game);
     render();
   };
 
@@ -1187,7 +1204,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       if (selection.size > 1 && selection.has(at)) selected = at;
       else setSingleSelection(at);
     }
-    onChange(game);
+    saveGame(game);
     render();
     cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
   };
@@ -1195,11 +1212,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   const doRedo = () => travel(redo);
 
   const pause = () => {
-    if (!game || paused || finished) return;
+    if (!game || paused || finished || editing) return;
     stopClock();
     paused = true;
     pauseCard.hidden = false;
-    onChange(game);
+    saveGame(game);
     render();
     $("resume").focus();
   };
@@ -1313,6 +1330,53 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   document.addEventListener("keydown", onKey);
 
   const boardWrap = /** @type {HTMLElement} */ (boardEl.parentElement);
+  const stageEl = $("stage");
+
+  // ---- 직접 입력(편집) ----
+  const editClear = confirmButton({
+    id: "edit-clear",
+    label: "비우기",
+    confirmLabel: "정말 비우기",
+    onConfirm: () => {
+      if (!game || !editing) return;
+      clearCells(
+        game,
+        game.board.map((_, i) => i).filter(i => game?.board[i])
+      );
+      hintFeedback.textContent = "";
+      render();
+      announce("판을 비웠어요");
+    },
+  });
+  const editCheck = button({
+    id: "edit-check",
+    label: "검사하고 시작",
+    icon: "check",
+    variant: "primary",
+    onClick: () => checkEdit(),
+  });
+  $("edit-bar").append(editClear, editCheck);
+
+  /** 넣은 판을 검사한다: 통과하면 새 판으로 시작(onCustom), 아니면 이유를 알리고 고치게 한다 */
+  const checkEdit = () => {
+    if (!game || !editing) return;
+    const check = checkCustom(game.board);
+    if (!check.ok) {
+      const text = customProblem(check);
+      hintFeedback.textContent = text;
+      announce(text);
+      if ("cells" in check) {
+        setSingleSelection(check.cells[0]);
+        render();
+        cells[selected].focus({ preventScroll: true });
+      }
+      return;
+    }
+    editing = false;
+    stageEl.classList.remove("is-editing");
+    document.body.classList.remove("is-editing");
+    onCustom(/** @type {Extract<typeof check, { ok: true }>} */ (check));
+  };
 
   return {
     /**
@@ -1372,7 +1436,43 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       renderHintNav(true);
     },
     /** @param {Game} next */
+    /**
+     * 직접 입력(편집)을 연다: 빈 판(또는 board)에 힌트를 넣고 "검사하고 시작"으로 새 판을 만든다
+     * @param {number[]} [board] 처음 넣어 둘 판(붙여넣기·링크에서 고칠 것이 있을 때)
+     * @param {string} [message] 판 아래 알림(무엇을 고칠지)
+     */
+    edit(board = Array(CELLS).fill(0), message = "") {
+      stopClock();
+      clearHint();
+      boardWrap.classList.remove("is-loading");
+      const blank = Array(CELLS).fill(0);
+      game = createGame(0, "easy", { puzzle: blank, solution: blank.slice(), custom: true });
+      game.board = board.map(d => (Number.isInteger(d) && d >= 1 && d <= 9 ? d : 0));
+      editing = true;
+      stageEl.classList.add("is-editing");
+      document.body.classList.add("is-editing");
+      paused = false;
+      finished = false;
+      noteMode = false;
+      colorMode = false;
+      multiSelectMode = false;
+      drag = null;
+      pauseCard.hidden = true;
+      resultCard.hidden = true;
+      const first = game.board.indexOf(0);
+      setSingleSelection(first < 0 ? 0 : first);
+      render();
+      hintFeedback.textContent = message;
+      cells[selected].focus({ preventScroll: true });
+    },
+    /** 편집 중인가 */
+    get editing() {
+      return editing;
+    },
     start(next) {
+      editing = false;
+      stageEl.classList.remove("is-editing");
+      document.body.classList.remove("is-editing");
       boardWrap.classList.remove("is-loading");
       stopClock();
       game = next;
@@ -1394,15 +1494,22 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     },
     /** 화면을 떠날 때: 시간을 모으고 멈춘다 */
     leave() {
+      if (editing) {
+        editing = false;
+        stageEl.classList.remove("is-editing");
+        document.body.classList.remove("is-editing");
+        game = null;
+        return;
+      }
       stopClock();
-      if (game && !finished) onChange(game);
+      if (game && !finished) saveGame(game);
     },
     /** 지금까지 흐른 시간을 모아 저장하고, 흐르던 중이면 계속 흐르게 한다(창을 닫을 때) */
     persist() {
-      if (!game || finished) return;
+      if (!game || finished || editing) return;
       const running = runningSince !== null;
       stopClock();
-      onChange(game);
+      saveGame(game);
       if (running) startClock();
     },
     /**
@@ -1411,7 +1518,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
      * @returns {boolean} 게임 화면 안에서 처리했는가
      */
     back() {
-      if (!game || finished || paused) return false;
+      if (!game || finished || paused || editing) return false;
       if (hs) closeHint();
       else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
       else pause();

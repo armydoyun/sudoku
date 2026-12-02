@@ -775,6 +775,117 @@ test("칸 색칠: 색칠 모드에서 1–6은 고른 칸에 색, 0은 지우기
   await ctx.close();
 });
 
+test("직접 입력: 붙여넣기로 열고, 기록에는 넣지 않으며, #grid= 링크로 공유한다", async () => {
+  const { ctx, page, errors } = await openOn("2026-12-06T12:00:00", {
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  const made = generate(31, "hard");
+  // 81칸이 아니면 알린다
+  await page.locator("#paste-puzzle").fill("123");
+  await page.locator("#paste-puzzle-go").click();
+  assert.match((await page.locator("#menu-notice").textContent()) ?? "", /81칸을 읽지 못했어요\(3칸\)/);
+  // 빈칸은 . 으로, 9칸마다 띄어 붙여 넣는다
+  const text = made.puzzle
+    .map(d => (d ? String(d) : "."))
+    .join("")
+    .replace(/(.{9})/g, "$1 ");
+  await page.locator("#paste-puzzle").fill(text);
+  await page.keyboard.press("Enter");
+  await waitBoard(page);
+  assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 어려움", "난이도를 잰다");
+  assert.deepEqual(await boardDigits(page), made.puzzle);
+
+  // 공유: #grid=81칸
+  await page.locator("#share-game").click();
+  await page.locator("#hint-feedback").filter({ hasText: "링크를 복사했어요" }).waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(`#grid=${made.puzzle.join("")}$`));
+
+  // 풀면 결과 카드에 알리고 기록에는 넣지 않는다
+  await solveAll(page, made);
+  assert.match((await page.locator("#result-note").textContent()) ?? "", /직접 입력한 퍼즐/);
+  assert.match((await page.locator("#result-rating").textContent()) ?? "", /\(고급\)/);
+  const records = await page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.records") ?? "null"));
+  assert.equal(records?.levels?.hard?.wins ?? 0, 0, "난이도별 기록에 넣지 않는다");
+
+  // 링크로 열기
+  await page.locator("#result-home").click();
+  await page.evaluate(h => (location.hash = h), `#grid=${made.puzzle.join("")}`);
+  await waitBoard(page);
+  assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 어려움");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 알리고, 고치면 시작한다. 진행 중인 판은 그대로", async () => {
+  const { ctx, page, errors } = await openApp();
+  // 진행 중인 판을 하나 만들어 둔다
+  const keep = await openPuzzle(page, SEED, "easy");
+  await cell(page, keep.puzzle.indexOf(0)).click();
+  await page.keyboard.press(String(keep.solution[keep.puzzle.indexOf(0)]));
+  await page.keyboard.press("Escape");
+
+  await page.locator("#open-editor").click();
+  await page.locator("#edit-check").waitFor();
+  assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 판에 힌트 넣기");
+  assert.equal(await page.locator("#hint").isVisible(), false, "편집 중에는 힌트가 없다");
+  assert.equal(await page.locator("#share-game").isVisible(), false);
+  const made = generate(52, "medium");
+  const clues = made.puzzle.flatMap((d, i) => (d ? [i] : []));
+  // 겹침: 같은 줄에 같은 숫자 둘
+  await cell(page, 0).click();
+  await page.keyboard.press("5");
+  await cell(page, 1).click();
+  await page.keyboard.press("5");
+  await page.locator("#edit-check").click();
+  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /같은 숫자가 있어요/);
+  assert.ok((await page.locator(".cell.is-error").count()) >= 2);
+  // 비우기(두 번 눌러 확정)
+  await page.locator("#edit-clear").click();
+  await page.locator("#edit-clear").click();
+  assert.equal((await boardDigits(page)).filter(Boolean).length, 0);
+
+  // 힌트 하나를 빼고 넣으면 여러 해
+  for (const i of clues.slice(1)) {
+    await cell(page, i).click();
+    await page.keyboard.press(String(made.puzzle[i]));
+  }
+  await page.locator("#edit-check").click();
+  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /해가 여러 개예요/);
+  // 마지막 힌트까지 넣으면 시작
+  await cell(page, clues[0]).click();
+  await page.keyboard.press(String(made.puzzle[clues[0]]));
+  await page.locator("#edit-check").click();
+  await waitBoard(page);
+  assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 보통");
+  assert.deepEqual(await boardDigits(page), made.puzzle);
+  assert.equal(await page.locator("#hint").isVisible(), true, "힌트를 쓸 수 있다");
+  assert.equal(await page.locator(".cell.is-given").count(), clues.length);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("직접 입력: 편집을 그만두면 진행 중인 판은 그대로 남는다", async () => {
+  const { ctx, page } = await openApp();
+  const keep = await openPuzzle(page, SEED, "easy");
+  const at = keep.puzzle.indexOf(0);
+  await cell(page, at).click();
+  await page.keyboard.press(String(keep.solution[at]));
+  await page.keyboard.press("Escape");
+  await page.locator("#open-editor").click();
+  await cell(page, 0).click();
+  await page.keyboard.press("7");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => document.body.dataset.screen), "menu");
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  assert.deepEqual(
+    await boardDigits(page),
+    keep.puzzle.map((d, i) => (i === at ? keep.solution[at] : d))
+  );
+  await ctx.close();
+});
+
 test("일시정지는 판을 가리고 입력을 막는다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle } = await openPuzzle(page);

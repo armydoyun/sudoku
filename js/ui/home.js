@@ -28,10 +28,12 @@ const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} *
  *   onOpen: (seed: number, difficulty: Difficulty) => void,
  *   onContinue: () => void,
  *   onDaily: () => void,
+ *   onPaste: (text: string) => boolean,
+ *   onEditor: () => void,
  *   notice: (text: string) => void,
  * }} handlers
  */
-export const mountHome = ({ onStart, onOpen, onContinue, onDaily, notice }) => {
+export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEditor, notice }) => {
   const dailyRow = /** @type {HTMLElement} */ (document.getElementById("daily-row"));
   const linkRow = /** @type {HTMLElement} */ (document.getElementById("link-row"));
 
@@ -104,10 +106,35 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, notice }) => {
     el("div", { class: "inline-control" }, seedInput, button({ id: "open-seed-go", label: "열기", onClick: open }))
   );
 
+  // 직접 입력: [81칸 붙여넣기 | 열기] + [판에 입력하기]
+  const pasteInput = textInput({
+    id: "paste-puzzle",
+    num: true,
+    autocomplete: "off",
+    spellcheck: false,
+    placeholder: "81칸 붙여넣기",
+    "aria-label": "퍼즐 81칸(빈칸은 0이나 .)",
+  });
+  const openPaste = () => {
+    if (onPaste(pasteInput.value)) pasteInput.value = "";
+  };
+  pasteInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") openPaste();
+  });
+  /** @type {HTMLElement} */ (document.getElementById("custom-input")).append(
+    el(
+      "div",
+      { class: "inline-control" },
+      pasteInput,
+      button({ id: "paste-puzzle-go", label: "열기", onClick: openPaste })
+    ),
+    button({ id: "open-editor", label: "판에 입력하기", icon: "edit", onClick: onEditor })
+  );
+
   /**
    * @param {{
    *   records: Records,
-   *   saved: null | { difficulty: Difficulty, seed: number, left: number, elapsed: number, daily: string | null },
+   *   saved: null | { difficulty: Difficulty, seed: number, left: number, elapsed: number, daily: string | null, custom: boolean },
    *   daily: { key: string, difficulty: Difficulty, done: number | null, streak: number },
    * }} state
    */
@@ -145,8 +172,9 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, notice }) => {
     contInfo.textContent = saved
       ? [
           ...(saved.daily ? [`오늘의 퍼즐 ${dailyLabel(saved.daily)}`] : []),
+          ...(saved.custom ? ["직접 입력"] : []),
           DIFFICULTY_INFO[saved.difficulty].name,
-          `No. ${saved.seed}`,
+          ...(saved.custom ? [] : [`No. ${saved.seed}`]),
           formatTime(saved.elapsed),
           `남은 칸 ${saved.left}`,
         ]

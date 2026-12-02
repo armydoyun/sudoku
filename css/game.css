@@ -1333,3 +1333,34 @@ body[data-pad="hide"] .key-guide {
 .board.has-hint .cell.has-mark {
   background-image: none;
 }
+
+/* ---- 직접 입력(편집): 판·숫자 현황·패드만 쓰고, 힌트·계기판·키 안내 대신 [비우기 | 검사하고 시작] ---- */
+.edit-bar {
+  display: none;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  width: calc(var(--cell-size) * 9 + 4px);
+}
+
+.stage.is-editing .edit-bar {
+  display: grid;
+}
+
+.stage.is-editing :is(.stage-side, .hud, .hint-panel, .key-guide) {
+  display: none;
+}
+
+/* 넓은 화면: 오른쪽 칸이 없으니 판을 가운데로 */
+.stage.is-editing {
+  grid-template-columns: var(--board-size);
+  grid-template-areas: "board";
+}
+
+/* 편집 중에는 공유할 판이 아직 없다 */
+body.is-editing .share-game {
+  visibility: hidden;
+}
+
+.stage.is-editing .hint-feedback {
+  color: var(--text);
+}

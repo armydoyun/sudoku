@@ -53,6 +53,15 @@
             <div id="open-by-number" class="open-by-number"></div>
             <p class="home-hint">같은 번호와 난이도면 누구나 같은 퍼즐을 받습니다. 게임 중 머리글에 번호가 보입니다.</p>
           </section>
+
+          <!-- 직접 입력: 신문·책·다른 앱의 퍼즐을 81칸 붙여넣기로, 또는 판에 직접. 검사(해가 하나)하고 난이도를 잰 뒤 힌트와 함께 푼다 -->
+          <section class="home-block" aria-labelledby="custom-title">
+            <div class="block-head">
+              <h2 id="custom-title" class="section-title">직접 입력</h2>
+            </div>
+            <div id="custom-input" class="open-by-number"></div>
+            <p class="home-hint">81칸을 줄 순서로 붙여 넣으세요(빈칸은 0이나 .). 해가 하나인지 검사하고 난이도를 재서 힌트와 함께 풀 수 있어요.</p>
+          </section>
         </div>
 
         <aside class="home-side" aria-label="기록과 도구">
@@ -125,6 +134,8 @@
             <div id="digit-strip" class="digit-strip" role="group" aria-label="숫자 현황"></div>
             <div id="color-strip" class="color-strip is-invisible" role="group" aria-label="색 견본"></div>
           </div>
+          <!-- 직접 입력(편집) 중에만: [비우기 | 검사하고 시작] -->
+          <div id="edit-bar" class="edit-bar" role="group" aria-label="직접 입력"></div>
           <div id="pad" class="pad" aria-label="숫자 입력"></div>
           <section id="hint-card" class="hint-card" aria-labelledby="hint-chip" hidden>
             <div id="hint-head" class="hint-head"><h2 id="hint-chip" class="hint-chip"></h2><span id="hint-dots" class="num"></span></div>
