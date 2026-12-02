@@ -1,20 +1,11 @@
-// 스도쿠 코어: 보드는 길이 81의 숫자 배열(0 = 빈칸, 1~9 = 숫자), 칸 번호는 row * 9 + col.
-import { createRng, shuffle } from "./rng.js";
+// 스도쿠 코어(백트래킹 풀이·판정). 퍼즐 생성은 js/core/generator.js. 보드는 길이 81의 숫자 배열(0 = 빈칸, 1~9 = 숫자), 칸 번호는 row * 9 + col.
+import { shuffle } from "./rng.js";
 
 export const SIZE = 9;
 export const CELLS = SIZE * SIZE;
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /** @typedef {number[]} Board */
-
-/** 난이도별 남겨 둘 힌트 수(대략) */
-export const DIFFICULTIES = Object.freeze({
-  easy: 40,
-  medium: 32,
-  hard: 26,
-});
-
-/** @typedef {keyof typeof DIFFICULTIES} Difficulty */
 
 /** 칸마다 같은 행·열·3×3 상자에 있는 다른 칸 20개 */
 export const PEERS = Array.from({ length: CELLS }, (_, i) => {
@@ -102,31 +93,6 @@ export const solve = (board, { limit = 1, rng } = {}) => {
 
   if (conflicts(work).size === 0) step();
   return { count, solution };
-};
-
-/**
- * 해가 하나뿐인 퍼즐을 만든다. 같은 시드·난이도면 항상 같은 퍼즐이다.
- * @param {number} seed
- * @param {Difficulty} [difficulty]
- * @returns {{ puzzle: Board, solution: Board }}
- */
-export const generate = (seed, difficulty = "medium") => {
-  const rng = createRng(seed);
-  const solution = /** @type {Board} */ (solve(Array(CELLS).fill(0), { rng }).solution);
-  const puzzle = solution.slice();
-  const target = DIFFICULTIES[difficulty] ?? DIFFICULTIES.medium;
-  let clues = CELLS;
-  for (const i of shuffle(
-    Array.from({ length: CELLS }, (_, k) => k),
-    rng
-  )) {
-    if (clues <= target) break;
-    const keep = puzzle[i];
-    puzzle[i] = 0;
-    if (solve(puzzle, { limit: 2 }).count !== 1) puzzle[i] = keep;
-    else clues--;
-  }
-  return { puzzle, solution };
 };
 
 /**

@@ -168,8 +168,8 @@ test("메모 자동 정리: 숫자를 넣으면 같은 줄·칸·상자 메모�
   for (const p of peers) assert.ok(noteDigits(g.notes[p]).includes(v), "끄면 지우지 않는다");
 });
 
-test("메모는 저장·복원되고, 예전 저장본(v1)도 예전 생성기로 읽는다", () => {
-  const g = createGame(8, "easy", { gen: 1 });
+test("메모는 저장·복원된다", () => {
+  const g = createGame(8, "easy");
   const empty = g.puzzle.indexOf(0);
   toggleNote(g, empty, 2);
   toggleNote(g, empty, 9);
@@ -178,25 +178,10 @@ test("메모는 저장·복원되고, 예전 저장본(v1)도 예전 생성기�
   assert.deepEqual(back?.history, g.history);
   undo(/** @type {any} */ (back));
   assert.deepEqual(noteDigits(back?.notes[empty] ?? 0), [2]);
-
-  const v1 = {
-    v: 1,
-    seed: 8,
-    difficulty: "easy",
-    board: g.puzzle.map((d, i) => (i === empty ? 4 : d)).join(""),
-    history: [[empty, 0]],
-    elapsed: 10,
-    mistakes: 0,
-  };
-  const old = restoreGame(v1, DIFFS);
-  assert.equal(old?.board[empty], 4);
-  assert.deepEqual(old?.notes, Array(81).fill(0));
-  assert.deepEqual(old?.history, [[[empty, 0, 0]]]);
 });
 
-test("저장본 v3: 퍼즐·생성기 판·난이도를 담고, 퍼즐이 망가졌으면 버린다", () => {
+test("저장본: 퍼즐·난이도를 담고, 퍼즐이 망가졌으면 버린다", () => {
   const g = createGame(21, "hard");
-  assert.equal(g.gen, 2);
   assert.ok(g.rating && g.rating.tier === 3);
   const raw = JSON.parse(JSON.stringify(serializeGame(g)));
   assert.equal(raw.v, 3);
@@ -207,6 +192,6 @@ test("저장본 v3: 퍼즐·생성기 판·난이도를 담고, 퍼즐이 망가
   assert.deepEqual(back?.rating, g.rating);
   // 해가 여럿인 퍼즐(힌트를 다 지움)은 버린다
   assert.equal(restoreGame({ ...raw, puzzle: "0".repeat(81), board: "0".repeat(81) }, DIFFS), null);
-  // 예전 판(v2)에 전문가 난이도는 없다
-  assert.equal(restoreGame({ ...raw, v: 2, difficulty: "expert" }, DIFFS), null);
+  // 예전 형식(v1·v2)은 더 읽지 않는다
+  assert.equal(restoreGame({ ...raw, v: 2 }, DIFFS), null);
 });

@@ -1,7 +1,8 @@
 // 논리 풀이기: 매 단계가 정답(백트래킹 해)과 어긋나지 않는지, 모든 해법이 실제로 쓰이는지, 등급·점수 계산
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generate, parseBoard, solve } from "../../js/core/sudoku.js";
+import { parseBoard, solve } from "../../js/core/sudoku.js";
+import { randomPuzzle } from "../helpers/puzzles.mjs";
 import { createGrid, isBroken, isFilled, bit } from "../../js/core/logic/grid.js";
 import { hiddenSubset } from "../../js/core/logic/basic.js";
 import { TECHNIQUES, TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
@@ -27,7 +28,7 @@ const checkSound = (puzzle, solution) => {
   return { g, used };
 };
 
-// 이 시드들(legacy generate(seed, "hard"))을 풀면 히든 쿼드를 뺀 모든 해법이 한 번 이상 쓰인다
+// 이 시드들(randomPuzzle(seed, 26))을 풀면 히든 쿼드를 뺀 모든 해법이 한 번 이상 쓰인다
 const COVERAGE_SEEDS = [
   104742, 209471, 523658, 628387, 733116, 1780406, 3246612, 3560799, 4189173, 8064146, 11729661, 27020095, 182752118,
 ];
@@ -46,7 +47,7 @@ test("해법 목록: id가 겹치지 않고, 등급은 1~4, 쉬운 등급이 먼
 test("모든 해법이 실제로 쓰이고, 쓰일 때마다 정답과 어긋나지 않는다", () => {
   const used = new Set();
   for (const seed of COVERAGE_SEEDS) {
-    const { puzzle, solution } = generate(seed, "hard");
+    const { puzzle, solution } = randomPuzzle(seed, 26);
     for (const id of checkSound(puzzle, solution).used) used.add(id);
   }
   const missing = TECHNIQUES.map(t => t.id).filter(id => id !== "hidden-quad" && !used.has(id));
@@ -55,7 +56,7 @@ test("모든 해법이 실제로 쓰이고, 쓰일 때마다 정답과 어긋나
 
 test("무작위 퍼즐 150개: 논리로 끝까지 풀면 답이 정답과 같다", () => {
   for (let s = 1; s <= 150; s++) {
-    const { puzzle, solution } = generate(s * 7919, s % 2 ? "hard" : "medium");
+    const { puzzle, solution } = randomPuzzle(s * 7919, s % 2 ? 26 : 32);
     const { g } = checkSound(puzzle, solution);
     if (isFilled(g)) assert.deepEqual(g.values, solution, `seed ${s}`);
   }
@@ -74,7 +75,7 @@ test("히든 쿼드: 한 줄에서 네 숫자가 네 칸에만 있으면 그 칸
 });
 
 test("등급·점수: 가장 어려운 해법의 등급, 단계 점수의 합", () => {
-  const { puzzle } = generate(COVERAGE_SEEDS[0], "hard");
+  const { puzzle } = randomPuzzle(COVERAGE_SEEDS[0], 26);
   const r = solveLogically(puzzle);
   assert.equal(r.solved, true);
   const expectScore = Object.entries(r.counts).reduce((s, [id, n]) => s + TECHNIQUE_BY_ID[id].score * n, 0);

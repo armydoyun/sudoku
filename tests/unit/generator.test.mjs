@@ -1,4 +1,4 @@
-// 생성기 2판: 같은 번호·난이도면 같은 퍼즐, 해는 하나, 난이도는 꼭 필요한 해법의 등급과 같다
+// 생성기: 같은 번호·난이도면 같은 퍼즐, 해는 하나, 난이도는 꼭 필요한 해법의 등급과 같다
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LEVEL_TIER, generatePuzzle } from "../../js/core/generator.js";

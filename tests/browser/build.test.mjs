@@ -536,30 +536,3 @@ test("전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만
   assert.deepEqual(errors, []);
   await ctx.close();
 });
-
-test("예전 저장본(v2, 생성기 1판)은 예전 퍼즐 그대로 이어서 한다", async () => {
-  const { ctx, page } = await openApp();
-  const { generate: legacy } = await import("../../js/core/sudoku.js");
-  const old = legacy(SEED, "medium");
-  await page.evaluate(
-    ([board]) =>
-      localStorage.setItem(
-        "sudoku.current",
-        JSON.stringify({
-          v: 2,
-          seed: 4242,
-          difficulty: "medium",
-          board,
-          notes: Array(81).fill(0),
-          history: [],
-          elapsed: 5000,
-          mistakes: 0,
-        })
-      ),
-    [old.puzzle.join("")]
-  );
-  await page.reload();
-  await page.locator("#continue-game").click();
-  assert.deepEqual(await boardDigits(page), old.puzzle);
-  await ctx.close();
-});
