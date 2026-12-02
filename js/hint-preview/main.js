@@ -3,6 +3,8 @@
 import { randomPuzzle } from "../../tests/helpers/puzzles.mjs";
 import { createGrid, isFilled } from "../core/logic/grid.js";
 import { TECHNIQUES, TIER_NAMES, applyStep, nextStep } from "../core/logic/index.js";
+import { ALL_TECHNIQUES } from "../core/logic/extended.js";
+import { createPractice, practiceScene } from "../core/practice.js";
 import { explainStep } from "../core/hint-explanation.js";
 import { iconButton } from "../ui/components.js";
 import { el } from "../ui/dom.js";
@@ -36,8 +38,10 @@ if (!found.has("hidden-quad")) {
 }
 
 const root = /** @type {HTMLElement} */ (document.getElementById("preview"));
-for (const t of TECHNIQUES) {
-  const hit = found.get(t.id);
+for (const t of ALL_TECHNIQUES) {
+  const game = found.has(t.id) ? null : createPractice(t.id);
+  const scene = game && practiceScene(game);
+  const hit = found.get(t.id) ?? (scene && { values: game.board, scene });
   if (!hit) continue;
   // 판은 그림 바탕일 뿐이라 누를 수 없는 칸(div)으로 그린다
   const board = el(

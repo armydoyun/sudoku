@@ -8,7 +8,7 @@ import { makeStep, onCands } from "./step.js";
 /** @typedef {import("./step.js").StepFilter} StepFilter */
 
 /** 두 상자에 걸친 직사각형 네 칸 [r1c1, r1c2, r2c1, r2c2] (모두 빈칸) */
-function* rectangles(/** @type {Grid} */ g) {
+export function* rectangles(/** @type {Grid} */ g) {
   for (let r1 = 0; r1 < 9; r1++)
     for (let r2 = r1 + 1; r2 < 9; r2++)
       for (let c1 = 0; c1 < 9; c1++)
@@ -82,7 +82,7 @@ export const uniqueRectangle2 = (/** @type {Grid} */ g, /** @type {StepFilter} *
 };
 
 /** 마스크에서 두 숫자씩 */
-const pairs = (/** @type {number} */ mask) => {
+export const pairs = (/** @type {number} */ mask) => {
   const ds = digitsOf(mask);
   const out = [];
   for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) out.push(bit(ds[i]) | bit(ds[j]));

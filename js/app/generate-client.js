@@ -1,5 +1,5 @@
 // 퍼즐 생성 요청: Worker에서 만들고(화면이 멈추지 않게), Worker를 쓸 수 없으면 이 자리에서 만든다.
-// 한 파일 배포본은 Worker 소스를 전역 문자열 __SUDOKU_GENERATOR__로 담고 있다(tools/build.mjs) → Blob Worker.
+// 한 파일 배포본은 압축된 Worker 소스를 포함한다(tools/build.mjs).
 // 개발용(ES 모듈)은 js/workers/generate.js를 모듈 Worker로 띄운다.
 import { generatePuzzle } from "../core/generator.js";
 
@@ -8,8 +8,10 @@ import { generatePuzzle } from "../core/generator.js";
 
 export const WORKER_SOURCE_GLOBAL = "__SUDOKU_GENERATOR__";
 
-/** @type {Worker | null | undefined} undefined: 아직 안 띄움 · null: 못 띄움 */
-let worker;
+/** @type {Worker | null} */
+let worker = null;
+/** @type {Promise<void> | undefined} */
+let workerStartup;
 let nextId = 1;
 /** @type {Map<number, { resolve: (r: Generated) => void, reject: (e: Error) => void, seed: number, level: Level }>} */
 const pending = new Map();
@@ -36,13 +38,15 @@ const failAll = () => {
   }
 };
 
-const startWorker = () => {
-  if (worker !== undefined) return worker;
+const startWorker = async () => {
   try {
     // 빌드가 globalThis.__SUDOKU_BUNDLED__를 true로 바꿔 넣는다 → 아래 개발용 분기는 배포본에서 빠진다
     if (/** @type {any} */ (globalThis).__SUDOKU_BUNDLED__ === true) {
       const source = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (globalThis))[WORKER_SOURCE_GLOBAL];
-      worker = new Worker(URL.createObjectURL(new Blob([String(source)], { type: "text/javascript" })));
+      const compressed = Uint8Array.from(atob(String(source)), c => c.charCodeAt(0));
+      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const script = await new Response(stream).blob();
+      worker = new Worker(URL.createObjectURL(new Blob([script], { type: "text/javascript" })));
     } else worker = new Worker(new URL("./js/workers/generate.js", document.baseURI), { type: "module" });
     worker.onmessage = (/** @type {MessageEvent} */ e) => {
       const p = pending.get(e.data?.id);
@@ -58,7 +62,6 @@ const startWorker = () => {
   } catch {
     worker = null;
   }
-  return worker;
 };
 
 /**
@@ -66,8 +69,9 @@ const startWorker = () => {
  * @param {Level} level
  * @returns {Promise<Generated>}
  */
-export const requestPuzzle = (seed, level) => {
-  const w = startWorker();
+export const requestPuzzle = async (seed, level) => {
+  await (workerStartup ??= startWorker());
+  const w = worker;
   if (!w) return generateHere(seed, level);
   const id = nextId++;
   return new Promise((resolve, reject) => {

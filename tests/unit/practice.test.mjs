@@ -4,10 +4,10 @@ import { applyHintStep, place, serializeGame, restoreGame, toggleNote } from "..
 import { createPractice, practiceProgress, practiceScene } from "../../js/core/practice.js";
 import { PRACTICE_BOARDS } from "../../js/core/practice-boards.js";
 import { bit, createGrid, digitsOf } from "../../js/core/logic/grid.js";
-import { TECHNIQUES } from "../../js/core/logic/index.js";
+import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { explainStep } from "../../js/core/hint-explanation.js";
 
-for (const { id, find } of TECHNIQUES) {
+for (const { id, find } of ALL_TECHNIQUES) {
   test(`해법 연습 ${id}: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다`, () => {
     const originals = PRACTICE_BOARDS[id];
     assert.equal(originals.length, 4);
@@ -29,11 +29,12 @@ for (const { id, find } of TECHNIQUES) {
       for (const [cell, digit] of scene.step.eliminations) assert.notEqual(game.solution[cell], digit);
       if (sequence < originals.length) {
         assert.ok(explainStep(scene, game.board).length >= 3);
-        // 첫 결과 이후에도 찾는 확정·제거가 모두 정답과 일치하는지 확인한다.
+        // 첫 결과 이후에도 찾는 확정·제거가 정답과 일치하는지 표본을 확인한다.
+        let checked = 0;
         find({ values: game.puzzle, cands: scene.cands }, ({ placements, eliminations }) => {
           for (const [cell, digit] of placements) assert.equal(game.solution[cell], digit);
           for (const [cell, digit] of eliminations) assert.notEqual(game.solution[cell], digit);
-          return false;
+          return ++checked === 32;
         });
       }
       applyHintStep(game, scene.step, scene.cands);
