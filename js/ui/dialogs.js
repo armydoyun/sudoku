@@ -1,11 +1,14 @@
-// 대화상자: 설정 · 기록 · 조작법. 모양은 fillDialog(머리·몸통·발) 하나로 같다.
-import { confirmButton, dropdown, segmented, setSegmented, toggle } from "./components.js";
-import { el, fieldRow, fillDialog } from "./dom.js";
+// 대화상자: 설정(일반 · 키 설정) · 기록 · 조작법. 모양은 fillDialog(머리·몸통·발) 하나로 같다.
+import { button, confirmButton, dropdown, segmented, setSegmented, tabBar, toggle } from "./components.js";
+import { el, fieldRow, fillDialog, focusKey, restoreFocus } from "./dom.js";
+import { ACTIONS, DEFAULT_KEYMAP, SLOTS, assignKey, clearKey, keyLabel } from "../input/keymap.js";
+import { keycap, keyGuideRows } from "./keycap.js";
 import { formatTime } from "../core/time.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER } from "./home.js";
 
 /** @typedef {import("../app/settings.js").Settings} Settings */
 /** @typedef {import("../core/records.js").Records} Records */
+/** @typedef {import("../input/keymap.js").ActionId} ActionId */
 
 /**
  * 연 버튼으로 포커스를 돌려주는 모달 열기
@@ -19,78 +22,87 @@ const openModal = dialog => {
 
 const notice = () => el("p", { class: "notice-slot", role: "status" });
 
+/** 설정 대화상자 탭 */
+const SETTINGS_TABS = /** @type {const} */ ([
+  ["general", "일반"],
+  ["keys", "키 설정"],
+]);
+
 /**
+ * 설정 대화상자: [일반 | 키 설정] 탭. 키 설정은 tetri-sharp처럼 칸을 누르고 원하는 키를 누른다.
+ * 키를 기다리는 동안의 입력은 캡처 단계에서 먼저 받아 게임 키 처리로 넘어가지 않게 한다 → 한 번만 붙인다(mount).
  * @param {HTMLDialogElement} dialog
- * @param {Settings} settings
- * @param {(next: Settings) => void} onChange
+ * @param {{ getSettings: () => Settings, onChange: (next: Settings) => void }} o
  */
-export const openSettings = (dialog, settings, onChange) => {
-  let current = { ...settings };
+export const mountSettings = (dialog, { getSettings, onChange }) => {
+  /** @type {"general" | "keys"} */
+  let tab = "general";
+  /** 키를 기다리는 칸 */
+  let capture = /** @type {null | { action: ActionId, slot: number }} */ (null);
+  const status = notice();
+
   /** @param {Partial<Settings>} patch */
-  const set = patch => {
-    current = { ...current, ...patch };
-    onChange(current);
-  };
-  const scheme = segmented({
-    id: "set-scheme",
-    label: "화면 색",
-    wrap: true,
-    options: [
-      ["system", "시스템"],
-      ["light", "라이트"],
-      ["dark", "다크"],
-    ],
-    value: current.scheme,
-    onChange: v => {
-      setSegmented(scheme, v);
-      set({ scheme: /** @type {Settings["scheme"]} */ (v) });
-    },
-  });
-  const mistakes = dropdown({
-    id: "set-mistakes",
-    label: "실수 표시",
-    options: [
-      { value: "conflicts", label: "겹치는 숫자", hint: "같은 줄·칸·상자에 같은 숫자가 있으면" },
-      { value: "wrong", label: "정답과 다른 숫자", hint: "정답과 다르면 바로" },
-      { value: "off", label: "표시 안 함", hint: "다 채울 때까지 알려 주지 않는다" },
-    ],
-    value: current.mistakes,
-    onChange: v => set({ mistakes: v }),
-  });
-  const same = toggle({
-    id: "set-same",
-    checked: current.highlightSame,
-    onChange: on => set({ highlightSame: on }),
-  });
-  const pad = segmented({
-    id: "set-pad",
-    label: "숫자 패드",
-    wrap: true,
-    options: [
-      ["auto", "자동"],
-      ["show", "보이기"],
-      ["hide", "숨기기"],
-    ],
-    value: current.pad,
-    onChange: v => {
-      setSegmented(pad, v);
-      set({ pad: /** @type {Settings["pad"]} */ (v) });
-    },
-  });
-  const autoClear = toggle({
-    id: "set-autoclear",
-    checked: current.autoClearNotes,
-    onChange: on => set({ autoClearNotes: on }),
-  });
-  const timer = toggle({
-    id: "set-timer",
-    checked: current.showTimer,
-    onChange: on => set({ showTimer: on }),
-  });
-  const body = el(
-    "div",
-    {},
-    el(
+  const set = patch => onChange({ ...getSettings(), ...patch });
+
+  const generalSection = () => {
+    const current = getSettings();
+    const scheme = segmented({
+      id: "set-scheme",
+      label: "화면 색",
+      wrap: true,
+      options: [
+        ["system", "시스템"],
+        ["light", "라이트"],
+        ["dark", "다크"],
+      ],
+      value: current.scheme,
+      onChange: v => {
+        setSegmented(scheme, v);
+        set({ scheme: /** @type {Settings["scheme"]} */ (v) });
+      },
+    });
+    const mistakes = dropdown({
+      id: "set-mistakes",
+      label: "실수 표시",
+      options: [
+        { value: "conflicts", label: "겹치는 숫자", hint: "같은 줄·칸·상자에 같은 숫자가 있으면" },
+        { value: "wrong", label: "정답과 다른 숫자", hint: "정답과 다르면 바로" },
+        { value: "off", label: "표시 안 함", hint: "다 채울 때까지 알려 주지 않는다" },
+      ],
+      value: current.mistakes,
+      onChange: v => set({ mistakes: v }),
+    });
+    const same = toggle({
+      id: "set-same",
+      checked: current.highlightSame,
+      onChange: on => set({ highlightSame: on }),
+    });
+    const pad = segmented({
+      id: "set-pad",
+      label: "숫자 패드",
+      wrap: true,
+      options: [
+        ["auto", "자동"],
+        ["show", "보이기"],
+        ["hide", "숨기기"],
+      ],
+      value: current.pad,
+      onChange: v => {
+        setSegmented(pad, v);
+        set({ pad: /** @type {Settings["pad"]} */ (v) });
+      },
+    });
+    const autoClear = toggle({
+      id: "set-autoclear",
+      checked: current.autoClearNotes,
+      onChange: on => set({ autoClearNotes: on }),
+    });
+    const timer = toggle({
+      id: "set-timer",
+      checked: current.showTimer,
+      onChange: on => set({ showTimer: on }),
+    });
+    return el(
       "section",
       { class: "field-section" },
       fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설정을 따른다", control: scheme }),
@@ -109,10 +121,158 @@ export const openSettings = (dialog, settings, onChange) => {
         hint: "숫자를 넣으면 같은 줄·칸·상자 메모에서 그 숫자를 지운다",
         control: autoClear,
       })
-    )
+    );
+  };
+
+  /** 키 배치 표: [동작 | 기본 키 | 보조 키]. 칸(.key-slot, 특수 버튼)을 누르면 키를 기다린다 */
+  const keysSection = () => {
+    const { keymap } = getSettings();
+    return el(
+      "section",
+      { class: "field-section" },
+      el("p", {
+        class: "field-help",
+        text: "칸을 누르고 원하는 키를 누르세요. Backspace는 칸 비우기, Esc는 취소. 숫자 1–9 넣기, 0 지우기, Shift+숫자, Esc 메뉴로, Ctrl+Z 되돌리기는 바꿀 수 없어요.",
+      }),
+      el(
+        "div",
+        { class: "field-row key-row key-head", "aria-hidden": "true" },
+        el("span", { text: "동작" }),
+        el("span", { text: "기본 키" }),
+        el("span", { text: "보조 키" })
+      ),
+      ...ACTIONS.map(action =>
+        el(
+          "div",
+          { class: "field-row key-row" },
+          el("span", { class: "field-label", text: action.label }),
+          ...Array.from({ length: SLOTS }, (_, slot) => {
+            const code = keymap[action.id][slot];
+            const waiting = capture?.action === action.id && capture.slot === slot;
+            const name = code === undefined ? "없음" : keyLabel(code);
+            const btn = el("button", {
+              type: "button",
+              class: `key-slot${waiting ? " is-waiting" : ""}${code === undefined ? " is-empty" : ""}`,
+              "data-action": action.id,
+              "data-slot": String(slot),
+              "aria-label": `${action.label} ${slot + 1}번 키: ${waiting ? "키를 누르세요" : name}`,
+            });
+            // 좁은 칸에도 들어가게 짧게. 무엇을 기다리는지는 aria-label과 위 안내에 있다.
+            if (waiting) btn.textContent = "누르세요";
+            else if (code !== undefined) btn.append(keycap(code));
+            else btn.textContent = "없음";
+            btn.addEventListener("click", () => startCapture(action.id, slot));
+            return btn;
+          })
+        )
+      )
+    );
+  };
+
+  const slotSelector = (/** @type {{ action: string, slot: number }} */ c) =>
+    `.key-slot[data-action="${c.action}"][data-slot="${c.slot}"]`;
+
+  const render = () => {
+    const scroll = dialog.querySelector(".dialog-body")?.scrollTop ?? 0;
+    const focused = dialog.contains(document.activeElement) ? focusKey(document.activeElement) : null;
+    const tabs = tabBar({
+      tabs: SETTINGS_TABS,
+      active: tab,
+      onSelect: next => {
+        tab = /** @type {"general" | "keys"} */ (next);
+        capture = null;
+        status.textContent = "";
+        render();
+        /** @type {HTMLElement | null} */ (dialog.querySelector(`.dialog-tabs [data-value="${next}"]`))?.focus();
+      },
+    });
+    const actions =
+      tab === "keys"
+        ? [
+            confirmButton({
+              id: "keys-reset",
+              label: "키 초기화",
+              confirmLabel: "정말 초기화",
+              icon: "restart",
+              onConfirm: () => {
+                capture = null;
+                set({ keymap: { ...DEFAULT_KEYMAP } });
+                status.textContent = "키 배치를 기본값으로 되돌렸어요.";
+                render();
+                /** @type {HTMLElement | null} */ (dialog.querySelector("#keys-reset"))?.focus();
+              },
+            }),
+          ]
+        : [];
+    const body = el("div", {}, tab === "keys" ? keysSection() : generalSection());
+    fillDialog(dialog, { title: "설정", body, notice: status, actions, closeId: "settings-close", tabs });
+    body.scrollTop = scroll;
+    if (dialog.open && !dialog.contains(document.activeElement)) restoreFocus(dialog, focused);
+  };
+
+  /** @param {ActionId} action @param {number} slot */
+  const startCapture = (action, slot) => {
+    capture = { action, slot };
+    status.textContent = "";
+    render();
+    /** @type {HTMLElement | null} */ (dialog.querySelector(slotSelector(capture)))?.focus();
+  };
+
+  const endCapture = () => {
+    const last = capture;
+    capture = null;
+    render();
+    if (last) /** @type {HTMLElement | null} */ (dialog.querySelector(slotSelector(last)))?.focus();
+  };
+
+  // 캡처 단계에서 먼저 받아 게임 키 처리(js/ui/game.js)로 넘어가지 않게 한다.
+  window.addEventListener(
+    "keydown",
+    e => {
+      if (!dialog.open || !capture) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      const { action, slot } = capture;
+      const { keymap } = getSettings();
+      if (e.code === "Escape") return endCapture();
+      if (e.code === "Backspace" && keymap[action][slot] !== undefined) {
+        set({ keymap: clearKey(keymap, action, slot) });
+        status.textContent = "";
+        return endCapture();
+      }
+      const result = assignKey(keymap, action, slot, e.code);
+      if (result.rejected) {
+        status.textContent = `‘${keyLabel(e.code)}’ 키는 고정 키라 쓸 수 없어요. 다른 키를 눌러 주세요.`;
+        return;
+      }
+      set({ keymap: result.keymap });
+      const moved = result.movedFrom && ACTIONS.find(a => a.id === result.movedFrom);
+      status.textContent = moved ? `‘${keyLabel(e.code)}’ 키를 ‘${moved.label}’에서 옮겼어요.` : "";
+      endCapture();
+    },
+    { capture: true }
   );
-  fillDialog(dialog, { title: "설정", body, notice: notice(), actions: [], closeId: "settings-close" });
-  openModal(dialog);
+
+  // 키를 기다리는 중의 Esc는 대화상자를 닫지 않고 입력만 취소한다.
+  dialog.addEventListener("cancel", e => {
+    if (capture) e.preventDefault();
+  });
+  dialog.addEventListener("close", () => {
+    capture = null;
+    status.textContent = "";
+  });
+
+  return {
+    /** @param {"general" | "keys"} [startTab] */
+    open(startTab) {
+      capture = null;
+      status.textContent = "";
+      if (startTab) tab = startTab;
+      render();
+      openModal(dialog);
+    },
+  };
 };
 
 /**
@@ -167,22 +327,13 @@ export const openRecords = (dialog, records, onReset) => {
   openModal(dialog);
 };
 
-/** @param {string} label */
-const keycap = label => el("span", { class: "keycap", text: label });
-
-/** @param {HTMLDialogElement} dialog */
-export const openHelp = dialog => {
-  /** @type {Array<[string, string[]]>} */
-  const rows = [
-    ["칸 옮기기", ["방향키"]],
-    ["숫자 넣기(메모 모드에서는 메모)", ["1", "–", "9"]],
-    ["메모 모드 켜기 · 끄기", ["N"]],
-    ["이번만 반대 모드로", ["Shift", "+", "1–9"]],
-    ["지우기(숫자가 없으면 메모)", ["Backspace", "Delete", "0"]],
-    ["되돌리기", ["Z", "Ctrl+Z"]],
-    ["일시정지 · 계속", ["P"]],
-    ["메뉴로", ["Esc"]],
-  ];
+/**
+ * 조작법: 지금 키 배치를 그대로 보인다. "키 바꾸기"는 설정의 키 설정 탭으로.
+ * @param {HTMLDialogElement} dialog
+ * @param {import("../input/keymap.js").Keymap} keymap
+ * @param {() => void} onEditKeys
+ */
+export const openHelp = (dialog, keymap, onEditKeys) => {
   const body = el(
     "div",
     {},
@@ -191,22 +342,26 @@ export const openHelp = dialog => {
       { class: "field-section" },
       el("p", {
         class: "field-help",
-        text: "가로줄·세로줄·굵은 선으로 나뉜 상자마다 1부터 9까지 한 번씩 들어가도록 빈칸을 채웁니다. 칸을 고르고 키보드나 숫자 패드로 넣으세요. 후보는 메모 모드로 칸 안에 작게 적어 둘 수 있습니다.",
+        text: "가로줄·세로줄·굵은 선으로 나뉜 상자마다 1부터 9까지 한 번씩 들어가도록 빈칸을 채웁니다. 칸을 고르고 키보드나 숫자 패드로 넣으세요. 후보는 메모 모드로 칸 안에 작게 적어 둘 수 있습니다. 메모 모드에서는 숫자 키가 메모를 켜고 끄고, Shift+숫자는 이번 한 번만 반대 모드로 넣습니다.",
       }),
       el(
         "div",
         { class: "keys", "aria-label": "키보드 조작" },
-        ...rows.map(([label, keys]) =>
-          el(
-            "div",
-            {},
-            el("span", { class: "keys-label", text: label }),
-            ...keys.map(k => (k === "–" || k === "+" ? el("span", { text: k }) : keycap(k)))
-          )
+        ...keyGuideRows(keymap, { all: true }).map(([label, caps]) =>
+          el("div", {}, el("span", { class: "keys-label", text: label }), ...caps)
         )
       )
     )
   );
-  fillDialog(dialog, { title: "조작법", body, notice: notice(), actions: [], closeId: "help-close" });
+  const edit = button({
+    id: "help-edit-keys",
+    label: "키 바꾸기",
+    icon: "keyboard",
+    onClick: () => {
+      dialog.close();
+      onEditKeys();
+    },
+  });
+  fillDialog(dialog, { title: "조작법", body, notice: notice(), actions: [edit], closeId: "help-close" });
   openModal(dialog);
 };

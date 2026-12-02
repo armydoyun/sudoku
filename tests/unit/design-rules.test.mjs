@@ -164,7 +164,7 @@ const LAYOUT_PROPS = new Set([
 ]);
 
 // 컨트롤(누르고 고르고 적는 것). 크기·여백·정렬은 css/controls.css에서만 정한다
-const CONTROL = /\.(btn|select|select-option|text-input|switch|range|menu-row|tool-row)(?![\w-])/;
+const CONTROL = /\.(btn|select|select-option|text-input|switch|range|menu-row|tool-row|key-slot)(?![\w-])/;
 const isSegmentItem = sel => /(segmented|choice)\b[^,]*>\s*button/.test(sel) && subject(sel) === "button";
 // 컨트롤 자체에서 막는 것: 가운데 맞춤·크기·안쪽 배치
 const CONTROL_PROPS = new Set([
@@ -232,8 +232,8 @@ test("컴포넌트: index.html의 버튼은 [아이콘][.btn-label][.btn-meta][k
 });
 
 test("컴포넌트: 화면 코드는 버튼·입력을 직접 만들지 않는다 — js/ui/components.js를 쓴다", () => {
-  // 모양이 따로 정해진 특수 버튼만 예외(스도쿠 판 칸) — docs/DESIGN_SYSTEM.md "특수 버튼"
-  const ALLOWED = new Set(["js/ui/game.js:cell"]);
+  // 모양이 따로 정해진 특수 버튼만 예외(스도쿠 판 칸, 키 설정 칸 — tetri-sharp와 같은 키 칸) — docs/DESIGN_SYSTEM.md "특수 버튼"
+  const ALLOWED = new Set(["js/ui/game.js:cell", "js/ui/dialogs.js:key-slot"]);
   const bad = [];
   // 컴포넌트를 만드는 파일: components.js와 드롭다운(select.js)
   const SOURCES_OF_CONTROLS = new Set(["js/ui/components.js", "js/ui/select.js"]);

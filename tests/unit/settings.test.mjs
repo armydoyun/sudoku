@@ -17,7 +17,15 @@ test("설정: 모르는 값은 기본값으로", () => {
       pad: "hide",
       autoClearNotes: false,
     }),
-    { scheme: "dark", mistakes: "wrong", highlightSame: false, showTimer: true, pad: "hide", autoClearNotes: false }
+    {
+      scheme: "dark",
+      mistakes: "wrong",
+      highlightSame: false,
+      showTimer: true,
+      pad: "hide",
+      autoClearNotes: false,
+      keymap: DEFAULT_SETTINGS.keymap,
+    }
   );
   assert.equal(normalizeSettings({ pad: "sometimes" }).pad, "auto");
 });

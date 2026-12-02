@@ -6,7 +6,7 @@
 ## UI를 만들거나 고칠 때 — 먼저 `docs/DESIGN_SYSTEM.md` "컴포넌트"를 읽는다
 
 - 버튼·세그먼트·스위치·슬라이더·글자 입력·드롭다운·목록 줄은 **`js/ui/components.js`로만 만든다.** 크기·여백·정렬은 **`css/controls.css`에서만** 정한다.
-  `document.createElement("button")`, `el("button", …)`, `el("input", …)`을 화면 코드에 쓰지 않는다(판 칸 `.cell`만 예외).
+  `document.createElement("button")`, `el("button", …)`, `el("input", …)`을 화면 코드에 쓰지 않는다(판 칸 `.cell`과 키 설정 칸 `.key-slot`만 예외).
   ```js
   import { button, iconButton, confirmButton, segmented, toggle, textInput, dropdown, menuRow } from "./components.js";
   button({ label: "되돌리기", icon: "undo", kbd: "Z", onClick: doUndo });
