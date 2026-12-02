@@ -267,17 +267,20 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       hintCard.classList.remove("is-see-through");
       return;
     }
-    const node = peek.show(
-      ref.dataset.cell !== undefined ? { cell: Number(ref.dataset.cell) } : { unit: Number(ref.dataset.unit) }
-    );
-    const a = node.getBoundingClientRect();
+    // 위치 이름은 data-cell·data-unit 하나, 범례 꼬리표는 data-cells·data-units 여럿
+    const list = (/** @type {string | undefined} */ v) => (v ? v.split(",").map(Number) : []);
+    const { cell, unit, cells: many, units: manyUnits } = ref.dataset;
+    const nodes = peek.show({
+      cells: cell !== undefined ? [Number(cell)] : list(many),
+      units: unit !== undefined ? [Number(unit)] : list(manyUnits),
+    });
     const b = hintCard.getBoundingClientRect();
     const covered =
       hintCard.classList.contains("is-floating") &&
-      a.left < b.right &&
-      b.left < a.right &&
-      a.top < b.bottom &&
-      b.top < a.bottom;
+      nodes.some(n => {
+        const a = n.getBoundingClientRect();
+        return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      });
     hintCard.classList.toggle("is-see-through", covered);
   };
   /** 장면이 바뀌거나 힌트를 닫을 때 */
@@ -923,7 +926,14 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     hintChip.textContent = title;
     resetPeek();
     const carried = carriedEliminations();
-    renderExplanation(hintText, text, shown, examples, carried.size > 0);
+    // 꼬리표는 판에 실제로 보이는 칸만 짚는다: 메모에 있거나 힌트가 메모에서 지운 칸, 또는 힌트 그림 칸
+    const visibleCarried = new Map(
+      [...carried].filter(
+        ([c, mask]) =>
+          (((game?.notes[c] ?? 0) | (hs?.erased.get(c) ?? 0)) & mask) !== 0 || visual.cands.some(m => m.cell === c)
+      )
+    );
+    renderExplanation(hintText, text, shown, examples, visibleCarried);
     comparison.render(Boolean(plain), hs.showEvidence);
     hintFeedback.textContent = "";
     hintDots.textContent = hs.frames.length > 1 ? `${hs.scene + 1}/${hs.frames.length}` : "";

@@ -18,27 +18,36 @@ const setGridEdges = (node, row, col) => {
  * @param {HTMLElement} board
  */
 export const createPeek = board => {
-  const node = el("div", { class: "loc-peek", "aria-hidden": "true" });
+  /** @type {HTMLElement[]} */
+  let nodes = [];
+  const hide = () => {
+    for (const n of nodes) n.remove();
+    nodes = [];
+  };
   return {
-    /** @param {{ cell?: number, unit?: number }} target */
-    show(target) {
-      const cells = target.cell !== undefined ? [target.cell] : UNITS[/** @type {number} */ (target.unit)];
-      const first = cells[0];
-      const last = cells[cells.length - 1];
-      const row = rowOf(first);
-      const col = colOf(first);
-      const rows = rowOf(last) - row + 1;
-      const cols = colOf(last) - col + 1;
-      node.style.gridArea = `${row + 1} / ${col + 1} / span ${rows} / span ${cols}`;
-      setGridEdges(node, row + rows - 1, col + cols - 1);
-      // 다시 붙여 깜박임을 처음부터
-      node.remove();
-      board.append(node);
-      return node;
+    /**
+     * 칸·단위를 짚는다(범례 꼬리표는 여러 칸·단위). 다시 붙여 깜박임을 처음부터
+     * @param {{ cells?: number[], units?: number[] }} target
+     * @returns {HTMLElement[]}
+     */
+    show({ cells = [], units = [] }) {
+      hide();
+      for (const area of [...units.map(u => UNITS[u]), ...cells.map(c => [c])]) {
+        const first = area[0];
+        const last = area[area.length - 1];
+        const row = rowOf(first);
+        const col = colOf(first);
+        const rows = rowOf(last) - row + 1;
+        const cols = colOf(last) - col + 1;
+        const node = el("div", { class: "loc-peek", "aria-hidden": "true" });
+        node.style.gridArea = `${row + 1} / ${col + 1} / span ${rows} / span ${cols}`;
+        setGridEdges(node, row + rows - 1, col + cols - 1);
+        board.append(node);
+        nodes.push(node);
+      }
+      return nodes;
     },
-    hide() {
-      node.remove();
-    },
+    hide,
   };
 };
 
@@ -98,7 +107,13 @@ export const createOverlay = board => {
       }
       const node = el("div", { class: `frame frame-${role}`, "data-group": group });
       add(node, rowOf(cell), colOf(cell));
-      if (group) node.append(el("span", { class: "group-badge", text: group }));
+      if (group) {
+        // 판 가장자리 칸은 판 밖이 잘리므로 모서리에 걸치지 않고 칸 안쪽에 붙인다
+        const badge = el("span", { class: "group-badge", text: group });
+        if (rowOf(cell) === 0) badge.style.setProperty("--badge-y", "0%");
+        if (colOf(cell) === 0) badge.style.setProperty("--badge-x", "0%");
+        node.append(badge);
+      }
     }
     if (level === "region") return new Set();
 

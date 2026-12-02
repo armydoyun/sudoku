@@ -388,7 +388,7 @@ test("힌트 글의 위치 이름: 올리면 판에서 그 자리를 보이고, 
   await openPuzzle(page, SEED, "hard");
   await page.locator("#hint").click();
   await page.locator("#hint-card").waitFor();
-  const refs = page.locator("#hint-text .loc-ref");
+  const refs = page.locator("#hint-text p .loc-ref");
   const next = page.locator('#hint-nav [aria-label="다음 장면"]');
   for (let k = 0; k < 12 && (await refs.count()) < 2; k++) await next.click();
   assert.ok((await refs.count()) >= 2, "위치가 둘 이상 나오는 장면");
@@ -552,6 +552,55 @@ test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보�
   await apply.click();
   for (const at of left) assert.equal(await savedNote(at), false);
   assert.equal(await gone.count(), 0, "힌트를 닫으면 취소선도 없다");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸들을 판에서 짚는다", async () => {
+  const { saved } = multiStepGame();
+  const { ctx, page, errors } = await openApp();
+  await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
+  await page.reload();
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  await page.locator("#hint").click();
+  const next = page.locator('#hint-nav [aria-label="다음 장면"]');
+  const groupTags = page.locator("#hint-text .hint-tag[data-group]");
+  for (let k = 0; k < 20 && (await groupTags.count()) < 2; k++) await next.click();
+  assert.ok((await groupTags.count()) >= 2, "그룹이 둘 이상인 장면");
+  // 그룹 꼬리표는 [글자 견본 | 이름], 판의 그룹 칸에도 같은 글자 꼬리표
+  const tag = groupTags.nth(1);
+  const group = await tag.getAttribute("data-group");
+  assert.equal(await tag.locator(".tag-key").textContent(), group);
+  assert.ok((await page.locator(`#board .group-badge`).filter({ hasText: group }).count()) > 0);
+
+  const peeks = page.locator("#board .loc-peek");
+  const areas = () => peeks.evaluateAll(ns => ns.map(n => n.style.gridArea).sort());
+  const expected = async t =>
+    (await t.getAttribute("data-cells"))
+      .split(",")
+      .filter(Boolean)
+      .map(Number)
+      .map(c => `${Math.floor(c / 9) + 1} / ${(c % 9) + 1} / span 1 / span 1`)
+      .sort();
+  await tag.hover();
+  assert.deepEqual(await areas(), await expected(tag), "그룹의 칸을 모두 짚는다");
+  await page.mouse.move(1, 1);
+  assert.equal(await peeks.count(), 0);
+  // 누르면 남는다(다시 누르면 사라진다)
+  await tag.click();
+  await page.mouse.move(1, 1);
+  assert.equal(await tag.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await areas(), await expected(tag));
+  await tag.click();
+  await page.mouse.move(1, 1);
+  assert.equal(await peeks.count(), 0);
+  // 역할 꼬리표(지울 후보 등)도 짚는다
+  const role = page.locator("#hint-text .hint-tag:not([data-group])").first();
+  if (await role.count()) {
+    await role.hover();
+    assert.deepEqual(await areas(), await expected(role));
+  }
   assert.deepEqual(errors, []);
   await ctx.close();
 });
