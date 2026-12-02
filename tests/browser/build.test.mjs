@@ -1571,12 +1571,22 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.deepEqual(outline, ["0px", "0px", "0px", "0px", "2px"], "테두리는 강조 항목의 안쪽 면에 붙는다");
   let sawExclusion = false;
   let sawPlacedClue = false;
+  const blockedSeen = new Set();
+  const cluesSeen = new Set();
+  const blockedCells = () =>
+    page
+      .locator(".hint-overlay .mark-blocked")
+      .evaluateAll(marks => marks.map(mark => mark.parentElement.dataset.cell));
+  const clueCells = () =>
+    page.locator(".cell.is-hint-clue").evaluateAll(cells => cells.map(node => node.dataset.index));
   while (!(await next.isDisabled())) {
     await next.click();
     const text = await hintText(page);
+    // 마지막 장면(근거와 결과)은 앞에서 본 단서·막힌 자리를 모두 모아 보이므로 제외 장면 검사에서 뺀다
+    const last = await next.isDisabled();
     sawExclusion ||= /넣을 수 없어요|이미 지운 후보예요/.test(text);
     assert.deepEqual(await hintGridErrors(page), []);
-    if ((await page.locator(".cell.is-hint-clue").count()) && (await overlayCount(page, ".mark-blocked"))) {
+    if (!last && (await page.locator(".cell.is-hint-clue").count()) && (await overlayCount(page, ".mark-blocked"))) {
       assert.match(text, /^\d행 \d열에 이미 \d[이가] 있어요\. 같은 (행|열|상자)에/);
       const blocked = page.locator(".hint-overlay .mark-blocked");
       assert.ok(await blocked.count());
@@ -1585,11 +1595,18 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
       assert.deepEqual(await page.locator(".cell .note").allTextContents(), notesBefore);
       sawPlacedClue = true;
     }
+    if (!last) {
+      for (const c of await blockedCells()) blockedSeen.add(c);
+      for (const c of await clueCells()) cluesSeen.add(c);
+    }
   }
   assert.ok(sawExclusion);
   assert.ok(sawPlacedClue);
   assert.match(await hintText(page), /자리는 .*뿐이에요/);
   assert.equal(await page.locator(".hint-overlay .place").textContent(), String(digit));
+  // 근거와 결과: 앞 장면들에서 제외한 모든 빈칸(막힌 후보)과 그 단서 칸을 마지막에 함께 보인다
+  assert.deepEqual(new Set(await blockedCells()), blockedSeen);
+  assert.deepEqual(new Set(await clueCells()), cluesSeen);
   assert.ok(await cell(page, target).locator(".note").count());
   await card.getByRole("radio", { name: "결과만", exact: true }).click();
   assert.equal(await page.locator(".cell.is-hint-clue").count(), 0);
@@ -1656,9 +1673,12 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   await next.click();
   assert.match(await hintText(page), /처음 후보가 빠지는 경우/);
   await next.click();
+  // 근거와 결과: 양 끝만이 아니라 체인의 모든 후보를 근거로 보인다
+  const chainMarks = step.visual.cands.filter(mark => mark.role === "on").length;
+  assert.ok(chainMarks > 2);
   assert.equal(await overlayCount(page, "svg"), 0);
   assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
-  assert.equal(await overlayCount(page, ".mark-on"), 2);
+  assert.equal(await overlayCount(page, ".mark-on"), chainMarks);
   const result = card.getByRole("radio", { name: "결과만", exact: true });
   const evidence = card.getByRole("radio", { name: "근거와 결과", exact: true });
   assert.equal(await evidence.getAttribute("aria-checked"), "true");
@@ -1671,7 +1691,7 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
   await result.press("ArrowRight");
   assert.equal(await evidence.getAttribute("aria-checked"), "true");
-  assert.equal(await overlayCount(page, ".mark-on"), 2);
+  assert.equal(await overlayCount(page, ".mark-on"), chainMarks);
   await card.getByRole("button", { name: "후보 지우기" }).click();
   for (const [c, d] of step.eliminations)
     assert.ok(!(await cell(page, c).locator(".note").allTextContents()).includes(String(d)));
