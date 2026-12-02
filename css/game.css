@@ -278,12 +278,12 @@ body[data-screen="play"] .home {
 
 .cell:nth-child(9n + 3),
 .cell:nth-child(9n + 6) {
-  border-right: 2px solid var(--grid-box);
+  border-right: var(--board-border) solid var(--grid-box);
 }
 
 .cell:nth-child(n + 19):nth-child(-n + 27),
 .cell:nth-child(n + 46):nth-child(-n + 54) {
-  border-bottom: 2px solid var(--grid-box);
+  border-bottom: var(--board-border) solid var(--grid-box);
 }
 
 .cell:nth-child(n + 73) {
@@ -744,11 +744,11 @@ body[data-pad="hide"] .key-guide {
   background: color-mix(in srgb, var(--hint-ink) 10%, transparent);
 }
 
-/* 하우스 선은 네 변에서 같은 여백을 두어 원래 격자와 판 테두리를 드러낸다. */
+/* 강조선은 셀 안쪽 면에 붙이고 셀 오른쪽·아래쪽의 기존 격자선을 비운다. */
 .hint-overlay .house.is-primary::after {
   content: "";
   position: absolute;
-  inset: var(--board-border);
+  inset: 0 var(--hint-right-grid) var(--hint-bottom-grid) 0;
   border: var(--board-border) solid var(--hint-ink);
 }
 

@@ -732,7 +732,11 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
       border: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
     };
   });
-  assert.deepEqual(outline.inset, Array(4).fill("2px"), "하우스 선은 네 변에서 같은 간격을 둔다");
+  assert.deepEqual(
+    outline.inset,
+    ["0px", "0px", "2px", "0px"],
+    "셀 안쪽에 붙이고 이 상자의 아래쪽에 있는 상자 구분선만 비운다"
+  );
   assert.deepEqual(outline.border, Array(4).fill("2px"));
   assert.equal(
     await house.evaluate(element => getComputedStyle(element).boxShadow),
@@ -740,16 +744,34 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
     "격자 경계 위에는 테두리를 그리지 않는다"
   );
   let sawExclusion = false;
+  let sawPlacedClue = false;
   while (!(await next.isDisabled())) {
     await next.click();
-    sawExclusion ||= /넣을 수 없어요|이미 지운 후보예요/.test(await hintText(page));
+    const text = await hintText(page);
+    sawExclusion ||= /넣을 수 없어요|이미 지운 후보예요/.test(text);
+    if (await page.locator(".cell.is-hint-clue").count()) {
+      assert.match(text, /^\d행 \d열에 이미 \d[이가] 있어요\. 같은 (행|열|상자)에/);
+      sawPlacedClue = true;
+    }
   }
   assert.ok(sawExclusion);
+  assert.ok(sawPlacedClue);
   assert.match(await hintText(page), /자리는 .*뿐이에요/);
   assert.equal(await page.locator(".hint-overlay .place").textContent(), String(digit));
   assert.ok(await cell(page, target).locator(".note").count());
   await card.getByRole("button", { name: `${digit} 넣기` }).click();
   assert.equal(await cell(page, target).textContent(), String(digit));
+  await page.keyboard.press("Escape");
+  await openHintFixture(page, 104742, "hidden-single");
+  await page.locator("#hint-step").click();
+  assert.deepEqual(
+    await house.evaluate(element => {
+      const style = getComputedStyle(element, "::after");
+      return [style.top, style.right, style.bottom, style.left];
+    }),
+    ["0px", "2px", "2px", "0px"],
+    "보드 안쪽 상자는 오른쪽과 아래의 구분선을 모두 비운다"
+  );
   await ctx.close();
 });
 

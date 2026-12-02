@@ -39,6 +39,7 @@ const explainHiddenSingle = ({ step }, board) => {
   }
   for (const { blocker, group, cells: blocked } of exclusions.values()) {
     const excluded = blocked.map(cellName).join(", ");
+    const relation = group === undefined ? "" : group < 9 ? "행" : group < 18 ? "열" : "상자";
     /** @type {Visual["cells"]} */
     const cells = blocked.map(cell => ({ cell, role: "pattern" }));
     if (blocker !== undefined) cells.push({ cell: blocker, role: "clue" });
@@ -46,7 +47,7 @@ const explainHiddenSingle = ({ step }, board) => {
       text:
         blocker === undefined
           ? `${excluded}의 후보에는 ${josa(digit, "이")} 없어요. 현재 메모나 앞 장면에서 이미 지운 후보예요.`
-          : `${unitName(/** @type {number} */ (group))}의 ${cellName(blocker)}에 이미 ${josa(digit, "이")} 있어요. 같은 영역에 있는 ${excluded}에는 ${josa(digit, "을")} 넣을 수 없어요.`,
+          : `${cellName(blocker)}에 이미 ${josa(digit, "이")} 있어요. 같은 ${relation}에 있는 ${excluded}에는 ${josa(digit, "을")} 넣을 수 없어요.`,
       visual: {
         units: [],
         cells,
