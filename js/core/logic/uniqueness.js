@@ -1,8 +1,8 @@
 // 유일성 해법: 해가 하나뿐인 퍼즐에서만 쓸 수 있다(이 게임의 퍼즐은 늘 해가 하나).
-// 유니크 렉탱글: 두 행·두 열·두 상자에 걸친 네 빈칸이 모두 {a,b}만 가지면 a·b를 맞바꾼 두 번째 해가 생긴다 — 따라서 그 모양을 피한다.
-import { bit, boxOf, cellName, colOf, digitsOf, popcount, rowOf } from "./grid.js";
+// 유니크 렉탱글: 두 행·두 열·두 상자에 걸친 네 빈칸이 모두 {a,b}만 가지면 a·b를 맞바꾼 두 번째 해가 생긴다 → 그 모양을 피한다.
+import { bit, boxOf, cellName, colOf, digitsOf, popcount, rowOf, josa } from "./grid.js";
 import { seenByAll } from "./wings.js";
-import { makeStep } from "./step.js";
+import { makeStep, onCands } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
 
@@ -19,7 +19,7 @@ function* rectangles(/** @type {Grid} */ g) {
         }
 }
 
-/** 1형: 세 칸이 정확히 {a,b} — 따라서 넷째 칸에서 a·b 제거 */
+/** 1형: 세 칸이 정확히 {a,b} → 넷째 칸에서 a·b 제거 */
 export const uniqueRectangle1 = (/** @type {Grid} */ g) => {
   for (const cells of rectangles(g)) {
     const common = cells.reduce((m, c) => m & g.cands[c], 0b111111111);
@@ -33,14 +33,18 @@ export const uniqueRectangle1 = (/** @type {Grid} */ g) => {
         eliminations: digitsOf(pair).map(d => [extra, d]),
         cells,
         digits: digitsOf(pair),
-        detail: `${cells.map(cellName).join("·")}가 모두 ${digitsOf(pair).join("")}면 해가 둘 — 따라서 ${cellName(extra)}는 ${digitsOf(pair).join("")}가 아니다`,
+        detail: `네 칸이 모두 ${digitsOf(pair).join("·")}만 가지면 해가 둘이 된다. 그래서 ${josa(cellName(extra), "은")} ${josa(digitsOf(pair).join("·"), "이")} 아니다`,
+        visual: {
+          cells: cells.map(cell => ({ cell, role: /** @type {const} */ ("pattern") })),
+          cands: onCands(cells.flatMap(c => digitsOf(pair).map(d => /** @type {[number, number]} */ ([c, d])))),
+        },
       });
     }
   }
   return null;
 };
 
-/** 2형: 같은 줄의 두 칸이 정확히 {a,b}, 나머지 두 칸이 정확히 {a,b,c} — 따라서 그 두 칸 중 하나는 c — 따라서 둘을 보는 칸에서 c 제거 */
+/** 2형: 같은 줄의 두 칸이 정확히 {a,b}, 나머지 두 칸이 정확히 {a,b,c} → 그 두 칸 중 하나는 c → 둘을 보는 칸에서 c 제거 */
 export const uniqueRectangle2 = (/** @type {Grid} */ g) => {
   for (const cells of rectangles(g)) {
     const common = cells.reduce((m, c) => m & g.cands[c], 0b111111111);
@@ -58,7 +62,15 @@ export const uniqueRectangle2 = (/** @type {Grid} */ g) => {
           eliminations: elim.map(c => [c, extra]),
           cells,
           digits: [...digitsOf(pair), extra],
-          detail: `${cells.map(cellName).join("·")}에서 ${cellName(roof[0])}·${cellName(roof[1])} 중 하나는 ${extra}여야 해가 하나 — 따라서 둘을 보는 칸에서 ${extra} 제거`,
+          detail: `해가 하나이려면 지붕 두 칸 중 하나는 ${josa(extra, "이다")}. 두 칸을 모두 보는 칸은 ${josa(extra, "이")} 아니다`,
+          visual: {
+            cells: cells.map(cell => ({ cell, role: /** @type {const} */ ("pattern") })),
+            cands: onCands([
+              ...cells.flatMap(c => digitsOf(pair).map(d => /** @type {[number, number]} */ ([c, d]))),
+              [roof[0], extra],
+              [roof[1], extra],
+            ]),
+          },
         });
     }
   }

@@ -138,6 +138,79 @@ export const toggleNote = (game, index, digit) => {
 };
 
 /**
+ * 힌트의 한 단계를 판에 적용한다(되돌리기 한 번으로 통째로 되돌린다).
+ * 후보 제거는 메모에서 지운다 — 메모가 없던 칸은 힌트가 본 후보(cands)로 메모를 채운 뒤 지운다.
+ * 확정은 숫자를 넣고 이웃 메모에서 그 숫자를 지운다.
+ * @param {Game} game
+ * @param {{ placements: Array<[number, number]>, eliminations: Array<[number, number]> }} step
+ * @param {number[]} cands 힌트가 본 후보(칸마다 비트)
+ * @returns {boolean} 바뀌었는가
+ */
+export const applyHintStep = (game, step, cands) => {
+  const { changes, touch } = recorder(game);
+  for (const [c, d] of step.eliminations) {
+    if (!editable(game, c) || game.board[c]) continue;
+    const base = game.notes[c] || cands[c];
+    const next = base & ~bit(d);
+    if (next === game.notes[c]) continue;
+    touch(c);
+    game.notes[c] = next;
+  }
+  for (const [c, d] of step.placements) {
+    if (!editable(game, c) || game.board[c] === d) continue;
+    touch(c);
+    game.board[c] = d;
+    for (const p of PEERS[c])
+      if (game.board[p] === 0 && game.notes[p] & bit(d)) {
+        touch(p);
+        game.notes[p] &= ~bit(d);
+      }
+  }
+  if (!changes.length) return false;
+  game.history.push(changes);
+  return true;
+};
+
+/**
+ * 후보 채우기: 빈칸마다 지금 판에서 가능한 후보를 메모로 적는다(되돌리기 한 번으로 되돌린다).
+ * 메모가 있던 칸은 그 메모에서 이미 불가능해진 숫자만 지운다(내가 지운 후보는 되살리지 않는다).
+ * @param {Game} game
+ * @param {number[]} cands 판에서 계산한 후보(칸마다 비트)
+ * @returns {boolean} 바뀌었는가
+ */
+export const fillNotes = (game, cands) => {
+  const { changes, touch } = recorder(game);
+  for (let c = 0; c < CELLS; c++) {
+    if (!editable(game, c) || game.board[c]) continue;
+    const next = game.notes[c] ? game.notes[c] & cands[c] : cands[c];
+    if (next === game.notes[c]) continue;
+    touch(c);
+    game.notes[c] = next;
+  }
+  if (!changes.length) return false;
+  game.history.push(changes);
+  return true;
+};
+
+/**
+ * 몇 칸의 메모를 주어진 후보로 바꾼다(잘못된 메모 고치기, 되돌리기 한 번으로 되돌린다)
+ * @param {Game} game
+ * @param {number[]} cells
+ * @param {number[]} cands 판에서 계산한 후보(칸마다 비트)
+ */
+export const resetNotes = (game, cells, cands) => {
+  const { changes, touch } = recorder(game);
+  for (const c of cells) {
+    if (!editable(game, c) || game.board[c] || game.notes[c] === cands[c]) continue;
+    touch(c);
+    game.notes[c] = cands[c];
+  }
+  if (!changes.length) return false;
+  game.history.push(changes);
+  return true;
+};
+
+/**
  * 바로 앞 조작을 되돌린다
  * @param {Game} game
  * @returns {number} 되돌린 조작의 중심 칸(없으면 -1)

@@ -1,8 +1,8 @@
 // ALS-XZ: ALS(Almost Locked Set) = 한 단위 안 N칸에 후보가 N+1개인 묶음(하나만 빠지면 잠긴다).
 // 두 ALS A·B가 숫자 X를 "제한 공통 후보"로 가지면(A의 X 자리와 B의 X 자리가 모두 서로 봄) X는 둘 중 한쪽에만 들어간다.
-// 그러면 다른 공통 숫자 Z는 A나 B 어딘가에 반드시 있다 — 따라서 A·B의 Z 자리를 모두 보는 칸에서 Z 제거.
-import { UNITS, bit, cellName, combinations, digitsOf, popcount, sees } from "./grid.js";
-import { makeStep } from "./step.js";
+// 그러면 다른 공통 숫자 Z는 A나 B 어딘가에 반드시 있다 → A·B의 Z 자리를 모두 보는 칸에서 Z 제거.
+import { UNITS, bit, combinations, digitsOf, popcount, sees, josa } from "./grid.js";
+import { makeStep, onCands } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
 
@@ -53,7 +53,14 @@ export const alsXz = (/** @type {Grid} */ g) => {
               eliminations: elim.map(c => [c, z]),
               cells: [...A.cells, ...B.cells],
               digits: [x, z],
-              detail: `ALS A ${A.cells.map(cellName).join("·")}(${digitsOf(A.mask).join("")})와 B ${B.cells.map(cellName).join("·")}(${digitsOf(B.mask).join("")}), 제한 공통 ${x} — 따라서 ${z}는 A나 B에`,
+              detail: `두 묶음 A(${digitsOf(A.mask).join("")})·B(${digitsOf(B.mask).join("")})에서 ${josa(x, "은")} 한쪽에만 들어간다. 그래서 ${josa(z, "은")} A나 B에 반드시 있다`,
+              visual: {
+                cells: [
+                  ...A.cells.map(cell => ({ cell, role: /** @type {const} */ ("a") })),
+                  ...B.cells.map(cell => ({ cell, role: /** @type {const} */ ("b") })),
+                ],
+                cands: [...onCands([...ax, ...bx].map(c => [c, x])), ...onCands(zs.map(c => [c, z]))],
+              },
             });
         }
       }

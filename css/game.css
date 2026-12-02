@@ -603,11 +603,22 @@ body[data-pad="hide"] .key-guide {
   font-size: var(--text-s);
 }
 
-/* 힌트 칸: [힌트 버튼 | 단계] + 글. 글 칸은 비어 있어도 세 줄 자리를 차지한다(휴대폰은 두 줄) */
+/* 힌트 칸: [다음 숫자 | 다음 한 수] [후보 채우기] / 해법 칩 · 장면 점 / 한 줄 설명 / [이전 | 다음 | 넣기].
+   설명은 판 위 그림이 맡고 글은 한 줄 요약만. 글 칸은 비어 있어도 자리를 차지한다(바뀌어도 아래가 움직이지 않게) */
 .hint-panel {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.hint-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.hint-buttons > .hint-fill {
+  grid-column: 1 / -1;
 }
 
 .hint-head {
@@ -615,42 +626,52 @@ body[data-pad="hide"] .key-guide {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-height: 24px;
 }
 
-.hint-stage {
+.hint-chip {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: var(--text-m);
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hint-dots {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
   color: var(--text-faint);
   font-size: var(--text-s);
   font-weight: 700;
 }
 
-/* 글이 길면(근거가 여러 단계) 칸 안에서 스크롤한다 → 판과 키 안내가 밀려나지 않게 */
+.hint-dots > i {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--border-strong);
+}
+
+.hint-dots > i.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
 .hint-text {
+  margin: 0;
   min-height: calc(3 * 1.45em);
-  max-height: calc(14 * 1.45em);
-  overflow-y: auto;
-  overscroll-behavior: contain;
   color: var(--text-dim);
   font-size: var(--text-s);
   line-height: 1.45;
 }
 
-.hint-text strong {
-  color: var(--text);
-}
-
-.hint-text ol {
-  margin: var(--space-1) 0 0;
-  padding-left: 1.4em;
-}
-
-.hint-text li + li {
-  margin-top: 2px;
-}
-
-/* 힌트 2단계: 지워지는 후보(내 메모에 있을 때)에 줄 */
-.note.is-hint-elim {
-  color: var(--cell-error);
-  text-decoration: line-through;
+.hint-nav {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: var(--space-1);
 }
 
 @media (max-width: 680px) {
@@ -660,6 +681,115 @@ body[data-pad="hide"] .key-guide {
 
   .hint-text {
     min-height: calc(2 * 1.45em);
-    max-height: calc(5 * 1.45em);
+  }
+}
+
+/* 힌트 그림: 판 위에 겹친 SVG. 클릭은 아래 칸으로 통과한다 */
+.hint-overlay {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.hint-overlay .band-focus,
+.hint-overlay .band-base {
+  fill: var(--hint-band);
+}
+
+.hint-overlay .band-cover {
+  fill: var(--hint-band-cover);
+}
+
+.hint-overlay .frame {
+  fill: none;
+  stroke: var(--hint-on);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.hint-overlay .frame-pivot {
+  stroke-width: 3px;
+}
+
+.hint-overlay .frame-b {
+  stroke: var(--hint-two);
+}
+
+.hint-overlay text {
+  font-family: var(--font-num);
+  font-size: 0.22px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.hint-overlay .ghost {
+  fill: var(--text-faint);
+  font-weight: 500;
+}
+
+.hint-overlay .mark {
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.hint-overlay .mark-on,
+.hint-overlay .mark-a {
+  fill: color-mix(in srgb, var(--hint-on) 22%, transparent);
+  stroke: var(--hint-on);
+}
+
+.hint-overlay .mark-b {
+  fill: color-mix(in srgb, var(--hint-two) 22%, transparent);
+  stroke: var(--hint-two);
+}
+
+.hint-overlay .mark-digit {
+  fill: var(--text);
+}
+
+.hint-overlay .mark-digit-off {
+  fill: var(--hint-off);
+}
+
+.hint-overlay .strike {
+  stroke: var(--hint-off);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.hint-overlay .place {
+  fill: var(--hint-on);
+  font-size: 0.55px;
+  font-weight: 800;
+}
+
+.hint-overlay .link {
+  stroke: var(--hint-two);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.hint-overlay .link-weak {
+  stroke-dasharray: 4 3;
+}
+
+/* 흐린 후보를 그린 칸은 내 메모를 잠시 가린다(같은 자리에 두 번 그려지지 않게) */
+.cell.is-ghosted .cell-notes {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hint-overlay > g {
+    animation: hint-in 160ms var(--ease);
+  }
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
   }
 }

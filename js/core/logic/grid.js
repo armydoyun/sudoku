@@ -13,7 +13,7 @@ export const popcount = (/** @type {number} */ m) => {
   return n;
 };
 
-/** 비트 — 따라서 숫자 목록 */
+/** 비트 → 숫자 목록 */
 export const digitsOf = (/** @type {number} */ m) => {
   const out = [];
   for (let d = 1; d <= 9; d++) if (m & bit(d)) out.push(d);
@@ -111,3 +111,31 @@ export function* combinations(items, k, start = 0, acc = /** @type {T[]} */ ([])
     acc.pop();
   }
 }
+
+// ---- 설명 글의 조사: 앞말 끝에 받침이 있으면 "은·이·과·이다…", 없으면 "는·가·와·다…" ----
+/** 숫자를 한자어로 읽을 때 받침이 있는가(영·일·삼·육·칠·팔) */
+const DIGIT_BATCHIM = [true, true, false, true, false, false, true, true, true, false];
+
+/** @param {string | number} word */
+export const hasBatchim = word => {
+  const ch = String(word).slice(-1);
+  if (/\d/.test(ch)) return DIGIT_BATCHIM[Number(ch)];
+  const code = ch.charCodeAt(0) - 0xac00;
+  return code >= 0 && code < 11172 && code % 28 !== 0;
+};
+
+const PARTICLES = /** @type {const} */ ({
+  은: ["은", "는"],
+  이: ["이", "가"],
+  과: ["과", "와"],
+  이다: ["이다", "다"],
+  이면: ["이면", "면"],
+  이든: ["이든", "든"],
+});
+
+/**
+ * 말 + 알맞은 조사
+ * @param {string | number} word
+ * @param {keyof typeof PARTICLES} kind
+ */
+export const josa = (word, kind) => `${word}${PARTICLES[kind][hasBatchim(word) ? 0 : 1]}`;

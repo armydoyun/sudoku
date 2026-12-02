@@ -3,7 +3,7 @@
 //   강한 링크 A = B: 둘 중 적어도 하나는 참(칸에 후보가 둘뿐 / 단위에서 그 숫자 자리가 둘뿐)
 //   약한 링크 A - B: 둘이 함께 참일 수 없다(같은 칸의 다른 숫자 / 서로 보는 칸의 같은 숫자)
 // 강한 링크로 시작해 강한 링크로 끝나는 체인 A = … = B는 "A 또는 B가 참"을 뜻한다
-// — 따라서 A와 B 둘 다와 약한 링크로 이어진 후보는 거짓.
+// → A와 B 둘 다와 약한 링크로 이어진 후보는 거짓.
 //   X-Chain: 모두 같은 숫자 · XY-Chain: 강한 링크는 모두 두 후보 칸 안에서 · AIC: 제한 없음
 import { CELL_UNITS, UNITS, bit, cellName, cellsWith, digitsOf, popcount, sees } from "./grid.js";
 import { PEERS } from "../sudoku.js";
@@ -110,12 +110,20 @@ export const chain = kind => {
     }
     if (!best) return null;
     const { path, elim } = best;
-    const text = path.map((n, i) => `${i ? (i % 2 ? " = " : " - ") : ""}${digitOf(n)}${cellName(cellOf(n))}`).join("");
+    const end = (/** @type {number} */ n) => `${cellName(cellOf(n))}의 ${digitOf(n)}`;
     return makeStep(id, {
       eliminations: elim.map(n => [cellOf(n), digitOf(n)]),
       cells: path.map(cellOf),
       digits: path.map(digitOf),
-      detail: `${label}: ${text} — 따라서 양 끝 중 하나는 참`,
+      detail: `${label} ${end(path[0])}부터 ${end(path[path.length - 1])}까지 링크 ${path.length - 1}개. 양 끝 중 하나는 참이라 둘을 모두 보는 후보는 거짓이다`,
+      visual: {
+        cands: path.map(n => ({ cell: cellOf(n), digit: digitOf(n), role: /** @type {const} */ ("on") })),
+        links: path.slice(1).map((n, i) => ({
+          from: /** @type {[number, number]} */ ([cellOf(path[i]), digitOf(path[i])]),
+          to: /** @type {[number, number]} */ ([cellOf(n), digitOf(n)]),
+          strong: i % 2 === 0,
+        })),
+      },
       chain: path.map(n => [cellOf(n), digitOf(n)]),
     });
   };

@@ -537,60 +537,124 @@ test("전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만
   await ctx.close();
 });
 
-test("힌트: H를 누를 때마다 어디 · 근거 · 넣기, 버튼으로도 되고, 판이 바뀌면 처음부터", async () => {
+const chip = page => page.locator("#hint-chip").textContent();
+const hintText = async page => (await page.locator("#hint-text").textContent()) ?? "";
+/** 힌트 그림 요소 수 */
+const overlayCount = (page, selector) => page.locator(`.hint-overlay ${selector}`).count();
+
+test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하나씩 → 넣기, Shift+H는 이전 장면", async () => {
   const { ctx, page } = await openApp();
   const { solution } = await openPuzzle(page, SEED, "medium");
-  assert.match((await page.locator("#hint-text").textContent()) ?? "", /막히면 힌트/);
+  assert.match(await hintText(page), /다음 숫자: /);
+  assert.equal(await page.locator("#hint-apply").isDisabled(), true);
 
-  // 1단계: 칸을 골라 주고 필요한 해법을 알린다
+  // 1단계: 칸을 골라 주고 필요한 해법을 알린다(칸 테두리 그림)
   await page.keyboard.press("h");
-  assert.equal(await page.locator("#hint-stage").textContent(), "1/3");
-  assert.match((await page.locator("#hint-text").textContent()) ?? "", /필요한 해법: /);
+  assert.equal(await chip(page), "다음 숫자");
+  assert.match(await hintText(page), /필요한 해법: /);
   const target = Number(await page.locator(".cell.is-selected").getAttribute("data-index"));
   assert.ok(await page.locator(`.cell[data-index="${target}"]`).evaluate(c => c.classList.contains("is-hint")));
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-index")), String(target));
+  assert.equal(await overlayCount(page, ".frame"), 1);
 
-  // 2단계: 답과 근거 목록
-  await page.locator("#hint").click();
-  assert.equal(await page.locator("#hint-stage").textContent(), "2/3");
-  assert.match((await page.locator("#hint-text strong").textContent()) ?? "", new RegExp(`= ${solution[target]}$`));
-  assert.ok((await page.locator("#hint-text li").count()) >= 1);
+  // 2단계: 장면 — 해법 칩·장면 점·한 줄 설명, 판 위에 확정할 숫자까지 그린다
+  await page.keyboard.press("h");
+  assert.match((await chip(page)) ?? "", / · (기초|중급|고급|전문가)$/);
+  const dots = (await page.locator("#hint-dots").textContent()) ?? "";
+  const total = Number(/\/(\d+)/.exec(dots)?.[1]);
+  assert.ok(total >= 1);
+  for (let k = 1; k < total; k++) await page.keyboard.press("h");
+  assert.equal(await overlayCount(page, "text.place"), 1, "마지막 장면은 확정할 숫자");
+  assert.equal(await page.locator(".hint-overlay text.place").textContent(), String(solution[target]));
   assert.equal(await cell(page, target).textContent(), "", "아직 넣지 않았다");
 
-  // 3단계: 넣는다(되돌릴 수 있다)
-  await page.keyboard.press("h");
+  // Shift+H로 처음(1단계)까지 돌아간다
+  for (let k = 0; k < total; k++) await page.keyboard.press("Shift+KeyH");
+  assert.equal(await chip(page), "다음 숫자");
+
+  // 넣기 버튼은 어느 단계에서든 넣는다(되돌릴 수 있다)
+  await page.locator("#hint-apply").click();
   assert.equal(await cell(page, target).textContent(), String(solution[target]));
-  assert.equal(await page.locator("#hint-stage").textContent(), "");
-  assert.match((await page.locator("#hint-text").textContent()) ?? "", /넣었어요/);
+  assert.match(await hintText(page), /넣었어요/);
+  assert.equal(await overlayCount(page, "*"), 0, "그림을 지운다");
   await page.keyboard.press("z");
   assert.equal(await cell(page, target).textContent(), "");
-  assert.match((await page.locator("#hint-text").textContent()) ?? "", /막히면 힌트/, "판이 바뀌면 힌트를 지운다");
-
-  // 새 힌트를 보다가 다른 숫자를 넣으면 처음부터
-  await page.keyboard.press("h");
-  assert.equal(await page.locator("#hint-stage").textContent(), "1/3");
-  const other = (await boardDigits(page)).findIndex((d, i) => d === 0 && i !== target);
-  await cell(page, other).click();
-  await page.keyboard.press(String(solution[other]));
-  assert.equal(await page.locator("#hint-stage").textContent(), "");
+  assert.match(await hintText(page), /다음 숫자: /, "판이 바뀌면 힌트를 지운다");
   await ctx.close();
 });
 
-test("힌트: 틀린 숫자가 있으면 먼저 알리고, 한 번 더 누르면 지운다. 결과에 힌트 수", async () => {
+test("다음 한 수: G로 해법과 살펴볼 곳 → 근거 그림 → 적용(후보 제거는 메모에), 되돌리기 한 번", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle, solution } = await openPuzzle(page, SEED, "hard");
+  // 싱글로 풀리는 동안은 정답을 넣어 제거가 필요한 판까지 간다
+  const { createGame, place } = await import("../../js/core/game.js");
+  const { findNextStep } = await import("../../js/core/hint.js");
+  const g = createGame(SEED, "hard");
+  assert.deepEqual(g.puzzle, puzzle);
+  for (;;) {
+    const h = findNextStep(g);
+    if (h?.kind !== "next" || !h.scene.step.placements.length) break;
+    const [c, d] = h.scene.step.placements[0];
+    place(g, c, d);
+    await cell(page, c).click();
+    await page.keyboard.press(String(d));
+  }
+  const expected = findNextStep(g);
+  assert.ok(expected?.kind === "next");
+  if (expected?.kind !== "next") return;
+
+  await page.keyboard.press("g");
+  assert.match((await chip(page)) ?? "", / · (중급|고급)$/);
+  assert.match(await hintText(page), /해법을 쓸 수 있어요/);
+  assert.equal(await overlayCount(page, "circle"), 0, "1단계는 어디를 볼지만");
+  await page.keyboard.press("g");
+  assert.ok((await overlayCount(page, "line.strike")) >= 1, "2단계는 지울 후보에 줄");
+  assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "적용");
+  await page.keyboard.press("g");
+  assert.match(await hintText(page), /후보 \d+개를 지웠어요/);
+  for (const [c, d] of expected.scene.step.eliminations) {
+    const notes = await cell(page, c).locator(".note").allTextContents();
+    assert.ok(notes.filter(Boolean).length > 0, "메모가 생겼다");
+    assert.ok(!notes.includes(String(d)), `${c}에서 ${d}를 지웠다`);
+  }
+  assert.equal(solution.length, 81);
+  await page.keyboard.press("z");
+  for (const [c] of expected.scene.step.eliminations)
+    assert.equal(await cell(page, c).locator(".note").count(), 0, "되돌리면 메모도 없던 대로");
+  await ctx.close();
+});
+
+test("후보 채우기(F)와 메모 확인: 정답이 빠진 메모를 먼저 알리고 고친다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle, solution } = await openPuzzle(page, SEED, "medium");
+  await page.keyboard.press("f");
+  const empties = puzzle.flatMap((d, i) => (d ? [] : [i]));
+  for (const i of empties.slice(0, 5)) assert.ok((await cell(page, i).locator(".note").count()) > 0);
+  assert.match(await hintText(page), /후보를 채웠어요/);
+
+  // 한 칸의 메모에서 정답을 지운다
+  const c = empties[0];
+  await cell(page, c).click();
+  await page.keyboard.press(`Shift+Digit${solution[c]}`);
+  await page.keyboard.press("g");
+  assert.equal(await chip(page), "메모 확인");
+  assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "고치기");
+  await page.locator("#hint-apply").click();
+  assert.ok((await cell(page, c).locator(".note").allTextContents()).includes(String(solution[c])));
+  await ctx.close();
+});
+
+test("틀린 숫자: 힌트가 먼저 알리고 지운다. 결과 카드에 힌트 수", async () => {
   const { ctx, page } = await openApp();
   const { puzzle, solution } = await openPuzzle(page, SEED, "easy");
   const empty = puzzle.indexOf(0);
-  const wrong = (solution[empty] % 9) + 1;
   await cell(page, empty).click();
-  await page.keyboard.press(String(wrong));
+  await page.keyboard.press(String((solution[empty] % 9) + 1));
   await page.keyboard.press("h");
-  assert.match((await page.locator("#hint-text").textContent()) ?? "", /틀린 숫자가 있어요/);
-  assert.equal(await page.locator("#hint-stage").textContent(), "1/2");
+  assert.equal(await chip(page), "틀린 숫자");
+  assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "지우기");
   await page.keyboard.press("h");
   assert.equal(await cell(page, empty).textContent(), "");
-  assert.match((await page.locator("#hint-text").textContent()) ?? "", /틀린 숫자를 지웠어요/);
-
-  // 나머지를 채우면 결과에 힌트 수(1번 본 힌트)
+  assert.match(await hintText(page), /틀린 숫자를 지웠어요/);
   for (let i = 0; i < 81; i++) {
     if (puzzle[i]) continue;
     await cell(page, i).click();
@@ -610,9 +674,9 @@ test("힌트 키도 설정에서 바꿀 수 있다", async () => {
   await page.locator("#settings-close").click();
   await openPuzzle(page);
   await page.keyboard.press("h");
-  assert.equal(await page.locator("#hint-stage").textContent(), "");
+  assert.equal(await chip(page), "");
   await page.keyboard.press("j");
-  assert.equal(await page.locator("#hint-stage").textContent(), "1/3");
+  assert.equal(await chip(page), "다음 숫자");
   assert.equal(await page.locator("#hint kbd").textContent(), "J");
   await ctx.close();
 });
