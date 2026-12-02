@@ -46,6 +46,34 @@ export const unitName = (/** @type {number} */ u) =>
 /** 칸 이름(설명용) */
 export const cellName = (/** @type {number} */ c) => `${rowOf(c) + 1}행 ${colOf(c) + 1}열`;
 
+// cellName·unitName이 만든 위치 이름. 칸("5행 2열")을 행("5행")보다 먼저 본다. 앞에 숫자가 붙은 것("15행")은 아니다
+const LOCATION = /(?<![0-9])(?:([1-9])행 ([1-9])열|([1-9])행|([1-9])열|([1-9])번 상자)/g;
+
+/** @typedef {{ text: string, cell?: number, unit?: number }} TextPart */
+
+/**
+ * 설명 글을 위치 이름(칸·행·열·상자)과 나머지 글로 나눈다. 힌트 글에서 위치를 판 위에 짚어 보이는 데 쓴다.
+ * @param {string} text
+ * @returns {TextPart[]} 이어 붙이면 원래 글. 위치 조각에는 cell(0–80) 또는 unit(UNITS 번호)
+ */
+export const parseLocations = text => {
+  /** @type {TextPart[]} */
+  const parts = [];
+  let at = 0;
+  for (const m of text.matchAll(LOCATION)) {
+    const start = /** @type {number} */ (m.index);
+    if (start > at) parts.push({ text: text.slice(at, start) });
+    const [whole, r, c, row, col, box] = m;
+    if (r) parts.push({ text: whole, cell: (Number(r) - 1) * 9 + Number(c) - 1 });
+    else if (row) parts.push({ text: whole, unit: Number(row) - 1 });
+    else if (col) parts.push({ text: whole, unit: 9 + Number(col) - 1 });
+    else parts.push({ text: whole, unit: 18 + Number(box) - 1 });
+    at = start + whole.length;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) });
+  return parts;
+};
+
 const SEES = new Uint8Array(81 * 81);
 PEERS.forEach((peers, c) => peers.forEach(p => (SEES[c * 81 + p] = 1)));
 
