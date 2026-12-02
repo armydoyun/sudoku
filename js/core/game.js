@@ -19,12 +19,13 @@ import { generatePuzzle } from "./generator.js";
  *   history: Change[][],
  *   elapsed: number,
  *   mistakes: number,
+ *   hints: number,
  * }} Game
  *   rating: 생성기가 잰 난이도(가장 어려운 해법의 등급·점수)
  *   notes: 칸마다 후보 메모(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
  *   history: 한 번의 조작이 바꾼 칸들 — 되돌리기는 한 조작을 통째로 되돌린다
  *   elapsed: 흐른 시간(ms). 화면이 멈춘 동안은 늘지 않는다
- *   mistakes: 정답과 다른 숫자를 넣은 횟수
+ *   mistakes: 정답과 다른 숫자를 넣은 횟수 · hints: 힌트를 본 횟수
  */
 
 /** 판 번호의 범위(32비트 시드). 화면에서는 1~MAX_SEED로 보인다 */
@@ -66,6 +67,7 @@ export const createGame = (seed, difficulty, made = {}) => {
     history: [],
     elapsed: 0,
     mistakes: 0,
+    hints: 0,
   };
 };
 
@@ -190,6 +192,7 @@ export const serializeGame = game => ({
   history: game.history,
   elapsed: Math.round(game.elapsed),
   mistakes: game.mistakes,
+  hints: game.hints,
 });
 
 /** @param {unknown} n */
@@ -237,5 +240,6 @@ export const restoreGame = (raw, difficulties) => {
     .map(h => h.map((/** @type {number[]} */ c) => [c[0], c[1], c[2]]));
   game.elapsed = Number.isFinite(r.elapsed) && r.elapsed > 0 ? r.elapsed : 0;
   game.mistakes = Number.isInteger(r.mistakes) && r.mistakes > 0 ? r.mistakes : 0;
+  game.hints = Number.isInteger(r.hints) && r.hints > 0 ? r.hints : 0;
   return game;
 };

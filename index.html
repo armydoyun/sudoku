@@ -72,6 +72,14 @@
             <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd></div>
             <div><dt>남은 칸</dt><dd id="hud-left" class="num"></dd></div>
           </dl>
+          <!-- 힌트: 누를 때마다 더 자세히(어디 · 왜 · 넣기). 글 칸은 늘 자리를 차지한다 -->
+          <section id="hint-panel" class="hint-panel" aria-label="힌트">
+            <div class="hint-head">
+              <button id="hint" class="btn btn-small" type="button"><span data-icon="bulb"></span><span class="btn-label">힌트</span><kbd></kbd></button>
+              <small id="hint-stage" class="hint-stage num"></small>
+            </div>
+            <div id="hint-text" class="hint-text" role="status" aria-live="polite"></div>
+          </section>
           <!-- 키보드 조작: 숫자 패드가 숨겨질 때(마우스·키보드 기기) 대신 보인다 -->
           <section id="key-guide" class="keys key-guide" aria-label="키보드 조작">
             <div><span class="keys-label">입력</span><strong id="key-guide-mode" class="key-guide-mode">숫자</strong></div>

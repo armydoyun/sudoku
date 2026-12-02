@@ -29,6 +29,10 @@ export const ICONS = Object.freeze({
   "arrow-down": [["path", { d: "M12 5v14M6 13l6 6 6-6" }]],
   "chevron-down": [["path", { d: "M6.5 9.5 12 15l5.5-5.5" }]],
   "chevron-right": [["path", { d: "M9.5 6.5 15 12l-5.5 5.5" }]],
+  // 힌트: 전구
+  bulb: [
+    ["path", { d: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" }],
+  ],
   check: [["path", { d: "M5.5 12.5 10 17l8.5-9.5" }]],
   lock: [
     ["path", { d: "M5 11h14v9H5z" }],

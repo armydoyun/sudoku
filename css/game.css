@@ -204,7 +204,7 @@ body[data-screen="play"] .home {
 
 .stage {
   display: grid;
-  grid-template-columns: auto var(--hud-width);
+  grid-template-columns: auto var(--side-width);
   grid-template-areas:
     "board hud"
     "pad .";
@@ -296,6 +296,11 @@ body[data-screen="play"] .home {
 
 .cell.is-same {
   background: var(--cell-same);
+}
+
+/* 힌트 근거 칸(고른 칸·실수 표시보다 약하게) */
+.cell.is-hint {
+  background: var(--cell-hint);
 }
 
 .cell.is-selected {
@@ -541,7 +546,7 @@ body[data-pad="hide"] .key-guide {
 
 /* 터치 화면의 패드에서는 키보드 단축키 표시를 뺀다(세 버튼이 좁은 폭에 들어가게) */
 @media (pointer: coarse) {
-  .pad .btn kbd {
+  :is(.pad, .hint-panel) .btn kbd {
     display: none;
   }
 }
@@ -596,4 +601,65 @@ body[data-pad="hide"] .key-guide {
   min-height: 1.45em;
   color: var(--text-dim);
   font-size: var(--text-s);
+}
+
+/* 힌트 칸: [힌트 버튼 | 단계] + 글. 글 칸은 비어 있어도 세 줄 자리를 차지한다(휴대폰은 두 줄) */
+.hint-panel {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.hint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.hint-stage {
+  color: var(--text-faint);
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
+/* 글이 길면(근거가 여러 단계) 칸 안에서 스크롤한다 → 판과 키 안내가 밀려나지 않게 */
+.hint-text {
+  min-height: calc(3 * 1.45em);
+  max-height: calc(14 * 1.45em);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  line-height: 1.45;
+}
+
+.hint-text strong {
+  color: var(--text);
+}
+
+.hint-text ol {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.4em;
+}
+
+.hint-text li + li {
+  margin-top: 2px;
+}
+
+/* 힌트 2단계: 지워지는 후보(내 메모에 있을 때)에 줄 */
+.note.is-hint-elim {
+  color: var(--cell-error);
+  text-decoration: line-through;
+}
+
+@media (max-width: 680px) {
+  .hint-panel {
+    width: calc(var(--cell-size) * 9 + 4px);
+  }
+
+  .hint-text {
+    min-height: calc(2 * 1.45em);
+    max-height: calc(5 * 1.45em);
+  }
 }
