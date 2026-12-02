@@ -33,8 +33,11 @@ export const locationText = text =>
         })
   );
 
-/** @param {HTMLElement} container @param {string} text @param {Visual} visual @param {number[][]} [examples] */
-export const renderExplanation = (container, text, visual, examples) => {
+/**
+ * @param {HTMLElement} container @param {string} text @param {Visual} visual @param {number[][]} [examples]
+ * @param {boolean} [carried] 앞 단계에서 지운 후보를 판에 취소선으로 보이는 중
+ */
+export const renderExplanation = (container, text, visual, examples, carried = false) => {
   container.replaceChildren(el("p", {}, ...locationText(text)));
   const roles = new Set(visual.cands.map(mark => mark.role));
   const tags = el("div", { class: "hint-tags" });
@@ -44,6 +47,7 @@ export const renderExplanation = (container, text, visual, examples) => {
   if (roles.has("assumed-in")) label("가정에서 들어감", "hint-tag-in");
   if (roles.has("assumed-out")) label("가정에서 빠짐", "hint-tag-assumed-out");
   if (roles.has("off")) label("이번에 지울 후보", "hint-tag-remove");
+  if (carried) label("앞 단계에서 지운 후보", "hint-tag-carried");
   if (roles.has("place")) label("확정할 숫자", "hint-tag-in");
   const groups = new Map();
   for (const { group, role } of visual.cells)

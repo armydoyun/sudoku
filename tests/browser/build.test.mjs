@@ -500,6 +500,57 @@ test("힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장�
   await ctx.close();
 });
 
+test("다음 숫자의 중간 단계: 앞 단계가 지운 후보는 취소선으로 남기고, 지우고 넘어가기로 메모에서 지운다", async () => {
+  const { saved } = multiStepGame();
+  const { ctx, page, errors } = await openApp();
+  await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
+  await page.reload();
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  await page.keyboard.press("f"); // 후보 채우기: 지운 후보가 메모에 보이게
+  await page.locator("#hint").click();
+  const bar = page.locator(".hint-timeline");
+  const apply = page.locator("#hint-apply");
+  const dots = () => page.locator("#hint-dots").textContent();
+  // 첫 해법 단계의 마지막 장면: 시작 → (↓) 첫 단계 → (↓) 둘째 단계 → (←) 첫 단계 끝
+  await bar.focus();
+  for (const key of ["Home", "ArrowDown", "ArrowDown", "ArrowLeft"]) await page.keyboard.press(key);
+  const end = await dots();
+  assert.equal(await apply.innerText(), "지우고 넘어가기");
+  assert.equal(await apply.isDisabled(), false);
+
+  // 지우지 않고 넘어가면 앞 단계가 지운 후보는 판에서 취소선
+  await page.keyboard.press("ArrowRight");
+  const struck = page.locator(".cell .note.is-struck");
+  assert.ok((await struck.count()) > 0);
+  const [cellIndex, digit] = await struck
+    .first()
+    .evaluate(n => [Number(n.closest(".cell").dataset.index), [...n.parentElement.children].indexOf(n) + 1]);
+  assert.equal(await page.locator("#hint-text .hint-tag-carried").count(), 1);
+
+  // 돌아가 지우고 넘어가기: 메모에서 지우고 다음 장면, 취소선은 사라진다
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await dots(), end);
+  await apply.click();
+  assert.notEqual(await dots(), end, "다음 장면으로");
+  assert.equal(await struck.count(), 0);
+  const note = page.locator(`.cell[data-index="${cellIndex}"] .note`).nth(digit - 1);
+  assert.equal(await note.textContent(), "", "메모에서 지워졌다");
+  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /메모에서 지웠어요/);
+  // 다시 돌아가면 이미 지운 단계
+  await bar.focus();
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await apply.innerText(), "지웠어요");
+  assert.equal(await apply.isDisabled(), true);
+
+  // 되돌리기 한 번이면 메모가 돌아온다(힌트는 닫힌다)
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("z");
+  assert.equal(await note.textContent(), String(digit));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("일시정지는 판을 가리고 입력을 막는다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle } = await openPuzzle(page);

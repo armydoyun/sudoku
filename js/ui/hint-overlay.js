@@ -65,8 +65,11 @@ export const createOverlay = board => {
     root.append(node);
   };
 
-  /** @param {{ visual: Visual, cands: number[], notes?: number[], level: "region" | "full" }} scene */
-  const draw = ({ visual, cands, notes: playerNotes, level }) => {
+  /**
+   * @param {{ visual: Visual, cands: number[], notes?: number[], level: "region" | "full", removed?: Map<number, number> }} scene
+   *   removed: 앞 단계에서 지운 후보(칸 → 숫자 비트). 그림 칸에서 취소선으로 남긴다
+   */
+  const draw = ({ visual, cands, notes: playerNotes, level, removed }) => {
     clear();
     board.classList.add("has-hint");
     const primary = visual.units.find(unit => unit.role !== "cover");
@@ -112,10 +115,15 @@ export const createOverlay = board => {
       const notes = el("div", { class: "hint-candidates", "data-cell": String(cell) });
       for (let digit = 1; digit <= 9; digit++) {
         const mark = marks.find(mark => mark.digit === digit);
-        const visible = mark || mask & (1 << (digit - 1));
+        const gone = !mark && Boolean((removed?.get(cell) ?? 0) & (1 << (digit - 1)));
+        const visible = mark || gone || mask & (1 << (digit - 1));
         notes.append(
           el("span", {
-            class: mark ? `hint-candidate mark mark-${mark.role}` : "hint-candidate ghost",
+            class: mark
+              ? `hint-candidate mark mark-${mark.role}`
+              : gone
+                ? "hint-candidate carried"
+                : "hint-candidate ghost",
             "data-group": mark?.group ?? cellGroups.get(cell),
             "data-digit": String(digit),
             text: visible ? String(digit) : "",

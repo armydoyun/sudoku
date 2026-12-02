@@ -1160,3 +1160,17 @@ body[data-pad="hide"] .key-guide {
 .hint-card.is-see-through {
   opacity: 0.25;
 }
+
+/* 다음 숫자 힌트: 앞 단계에서 지운 후보(아직 메모에 남아 있음)는 내 메모와 힌트 그림 모두에서 흐린 취소선 */
+.note.is-struck,
+.hint-overlay .hint-candidate.carried {
+  color: var(--hint-off);
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.hint-tag-carried {
+  border-style: dashed;
+  color: var(--hint-off);
+  opacity: 0.8;
+}
