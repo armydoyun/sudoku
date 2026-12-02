@@ -26,7 +26,7 @@ const rate = puzzle => solveLogically(puzzle);
 /**
  * @param {number} seed
  * @param {Level} level
- * @returns {{ puzzle: number[], solution: number[], rating: { tier: number, score: number, hardest: string | null, counts: Record<string, number> }, attempts: number }}
+ * @returns {{ puzzle: number[], solution: number[], rating: { tier: number, score: number, hardest: string | null, hardCount: number, counts: Record<string, number> }, attempts: number }}
  */
 export const generatePuzzle = (seed, level) => {
   const target = LEVEL_TIER[level] ?? 2;
@@ -71,7 +71,7 @@ export const generatePuzzle = (seed, level) => {
     return {
       puzzle,
       solution,
-      rating: { tier: r.tier, score: r.score, hardest: r.hardest, counts: r.counts },
+      rating: { tier: r.tier, score: r.score, hardest: r.hardest, hardCount: r.hardCount, counts: r.counts },
       attempts: attempt + 1,
     };
   }

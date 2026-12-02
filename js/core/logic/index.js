@@ -4,6 +4,7 @@
 import { createGrid, isBroken, isFilled, placeDigit, bit } from "./grid.js";
 import { claiming, fullHouse, hiddenSingle, hiddenSubset, nakedSingle, nakedSubset, pointing } from "./basic.js";
 import { ADVANCED } from "./advanced.js";
+import { shuffle } from "../rng.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
 /** @typedef {import("./step.js").Step} Step */
@@ -44,13 +45,32 @@ export const applyStep = (g, step) => {
 };
 
 /**
+ * 해법을 시도할 순서: 등급이 낮은 것부터, 같은 등급 안에서는 rng가 있으면 섞는다(순서 검증용 — 없으면 늘 같은 순서)
+ * @param {(() => number) | undefined} rng
+ * @returns {ReadonlyArray<Technique>}
+ */
+const techniqueOrder = rng => {
+  if (!rng) return TECHNIQUES;
+  /** @type {Technique[]} */
+  const out = [];
+  for (const tier of [1, 2, 3, 4])
+    out.push(
+      ...shuffle(
+        TECHNIQUES.filter(t => t.tier === tier),
+        rng
+      )
+    );
+  return out;
+};
+
+/**
  * 지금 판에서 다음 한 수(가장 쉬운 해법부터)
  * @param {Grid} g
- * @param {{ maxTier?: Tier }} [options]
+ * @param {{ maxTier?: Tier, rng?: () => number }} [options]
  * @returns {{ step: Step, technique: Technique } | null}
  */
-export const nextStep = (g, { maxTier = 4 } = {}) => {
-  for (const technique of TECHNIQUES) {
+export const nextStep = (g, { maxTier = 4, rng } = {}) => {
+  for (const technique of techniqueOrder(rng)) {
     if (technique.tier > maxTier) continue;
     const step = technique.find(g);
     if (step) return { step, technique };
@@ -66,18 +86,21 @@ export const nextStep = (g, { maxTier = 4 } = {}) => {
  *   tier: Tier | 0,
  *   score: number,
  *   hardest: string | null,
+ *   hardCount: number,
  *   grid: Grid,
  * }} LogicResult
  *   tier: 쓴 해법 중 가장 높은 등급(못 풀었으면 그때까지) · score: 단계 점수 합(HoDoKu 방식) · hardest: 가장 높은 등급의 해법 id
+ *   hardCount: 가장 높은 등급의 해법을 쓴 횟수(같은 등급 안에서 체감 차이 — 고급 한 번 vs 열 번)
  */
 
 /**
  * 논리 해법만으로 끝까지 풀어 본다.
+ * rng: 같은 등급 안에서 해법을 고르는 순서를 섞는다(풀이 순서와 상관없이 등급이 같은지 검증할 때만 — tests/unit/logic.test.mjs)
  * @param {number[]} board
- * @param {{ maxTier?: Tier, maxSteps?: number }} [options]
+ * @param {{ maxTier?: Tier, maxSteps?: number, rng?: () => number }} [options]
  * @returns {LogicResult}
  */
-export const solveLogically = (board, { maxTier = 4, maxSteps = 2000 } = {}) => {
+export const solveLogically = (board, { maxTier = 4, maxSteps = 2000, rng } = {}) => {
   const g = createGrid(board);
   /** @type {Step[]} */
   const steps = [];
@@ -88,17 +111,29 @@ export const solveLogically = (board, { maxTier = 4, maxSteps = 2000 } = {}) => 
   let score = 0;
   /** @type {string | null} */
   let hardest = null;
+  /** 등급별 쓴 횟수 */
+  const perTier = [0, 0, 0, 0, 0];
   while (!isFilled(g) && !isBroken(g) && steps.length < maxSteps) {
-    const found = nextStep(g, { maxTier });
+    const found = nextStep(g, { maxTier, rng });
     if (!found) break;
     applyStep(g, found.step);
     steps.push(found.step);
     counts[found.technique.id] = (counts[found.technique.id] ?? 0) + 1;
     score += found.technique.score;
+    perTier[found.technique.tier] += 1;
     if (found.technique.tier > tier || (found.technique.tier === tier && hardest === null)) {
       tier = found.technique.tier;
       hardest = found.technique.id;
     }
   }
-  return { solved: isFilled(g) && !isBroken(g), steps, counts, tier, score, hardest, grid: g };
+  return {
+    solved: isFilled(g) && !isBroken(g),
+    steps,
+    counts,
+    tier,
+    score,
+    hardest,
+    hardCount: perTier[tier] ?? 0,
+    grid: g,
+  };
 };

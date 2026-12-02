@@ -217,6 +217,13 @@ test("저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린�
   assert.deepEqual(back.board, g.board);
   assert.deepEqual(back.history, g.history);
   assert.deepEqual(back.future, g.future);
+  assert.deepEqual(back.rating, g.rating, "난이도(가장 어려운 등급의 횟수 포함)도 남는다");
+  assert.ok(Number.isInteger(g.rating?.hardCount));
+  assert.equal(
+    restoreGame({ ...raw, rating: { tier: 2, score: 9, hardest: "pointing" } }, DIFFS)?.rating?.hardCount,
+    null,
+    "예전 저장본"
+  );
   assert.equal(redo(back), empty, "복원한 판에서도 다시 하기가 된다");
   assert.equal(back.board[empty], 5);
   assert.equal(back.elapsed, 12345);

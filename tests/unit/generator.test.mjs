@@ -18,6 +18,8 @@ for (const level of /** @type {const} */ (["easy", "medium", "hard", "expert"]))
       assert.equal(full.tier, LEVEL_TIER[level]);
       assert.equal(rating.tier, LEVEL_TIER[level]);
       assert.equal(rating.score, full.score);
+      assert.equal(rating.hardCount, full.hardCount, "가장 어려운 등급의 해법이 필요한 횟수");
+      assert.ok(rating.hardCount >= 1);
       if (LEVEL_TIER[level] > 1)
         assert.equal(
           solveLogically(puzzle, { maxTier: /** @type {1|2|3} */ (LEVEL_TIER[level] - 1) }).solved,

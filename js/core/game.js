@@ -4,7 +4,7 @@ import { generatePuzzle } from "./generator.js";
 import { isDailyKey } from "./daily.js";
 
 /** @typedef {import("./generator.js").Level} Difficulty */
-/** @typedef {{ tier: number, score: number, hardest: string | null }} Rating */
+/** @typedef {{ tier: number, score: number, hardest: string | null, hardCount?: number | null }} Rating hardCount: 가장 어려운 등급의 해법이 필요한 횟수(예전 저장본에는 없다) */
 /** @typedef {"conflicts" | "wrong" | "off"} MistakeMode 실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 표시 안 함 */
 /** @typedef {[number, number, number]} Change [칸, 바꾸기 전 값, 바꾸기 전 메모] */
 
@@ -64,7 +64,7 @@ export const createGame = (seed, difficulty, made = {}) => {
   if (!puzzle || !solution) {
     const r = generatePuzzle(seed >>> 0, difficulty);
     ({ puzzle, solution } = r);
-    rating = { tier: r.rating.tier, score: r.rating.score, hardest: r.rating.hardest };
+    rating = { tier: r.rating.tier, score: r.rating.score, hardest: r.rating.hardest, hardCount: r.rating.hardCount };
   }
   return {
     seed: seed >>> 0,
@@ -463,6 +463,7 @@ export const restoreGame = (raw, difficulties) => {
           tier: Number(r.rating.tier) || 0,
           score: r.rating.score,
           hardest: typeof r.rating.hardest === "string" ? r.rating.hardest : null,
+          hardCount: Number.isInteger(r.rating.hardCount) && r.rating.hardCount > 0 ? r.rating.hardCount : null,
         }
       : null;
   const game = createGame(r.seed, r.difficulty, { puzzle, solution: solved.solution, rating, daily: r.daily });

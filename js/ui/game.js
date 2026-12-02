@@ -802,7 +802,14 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     const hardest = game.rating?.hardest ? TECHNIQUE_BY_ID[game.rating.hardest] : null;
     $("result-rating").textContent =
       hardest && game.rating
-        ? `가장 어려운 해법: ${hardest.name}(${TIER_NAMES[hardest.tier]}) · 난이도 점수 ${game.rating.score}`
+        ? [
+            `가장 어려운 해법: ${hardest.name}(${TIER_NAMES[hardest.tier]})`,
+            // 같은 등급 안의 체감 차이: 그 등급의 해법이 몇 번 필요했나(기초 등급은 늘 많아서 뺀다)
+            ...(hardest.tier >= 2 && game.rating.hardCount
+              ? [`${TIER_NAMES[hardest.tier]} 해법 ${game.rating.hardCount}번 필요`]
+              : []),
+            `난이도 점수 ${game.rating.score}`,
+          ].join(" · ")
         : "";
     const note = [];
     // 오늘의 퍼즐: 그날 처음이면 완료와 연속 일수, 다시 풀어 빨라졌으면 줄인 시간

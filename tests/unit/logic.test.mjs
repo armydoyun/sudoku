@@ -7,6 +7,7 @@ import { UNITS, createGrid, isBroken, isFilled, bit, popcount } from "../../js/c
 import { explainStep } from "../../js/core/hint-explanation.js";
 import { hiddenSubset } from "../../js/core/logic/basic.js";
 import { TECHNIQUES, TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
+import { createRng } from "../../js/core/rng.js";
 
 /** 한 퍼즐을 한 수씩 풀며 모든 확정·제거를 정답과 대조한다 */
 const checkSound = (puzzle, solution) => {
@@ -130,6 +131,48 @@ test("등급·점수: 가장 어려운 해법의 등급, 단계 점수의 합", 
   assert.equal(TECHNIQUE_BY_ID[/** @type {string} */ (r.hardest)].tier, r.tier);
   // 등급을 낮춰 풀면 못 푼다(더 어려운 해법이 필요했으므로)
   if (r.tier > 1) assert.equal(solveLogically(puzzle, { maxTier: /** @type {1|2|3} */ (r.tier - 1) }).solved, false);
+});
+
+test("풀이 순서와 상관없이 등급이 같다: 같은 등급 안에서 해법 순서를 섞어도 최고 등급과, 등급 k까지만 써서 막히는 상태가 같다", () => {
+  // 쉬운 해법부터 두는 풀이(탐욕)가 고른 순서 때문에 더 어려운 해법이 필요해지는 일이 없는지 — 해법이 후보를 지우기만 하고
+  // 후보가 줄면 쓸 수 있는 해법이 늘기만 하면(단조성) 막히는 상태는 순서와 상관없이 하나다 → 최고 등급이 "꼭 필요한 최소 등급"
+  const key = (/** @type {import("../../js/core/logic/grid.js").Grid} */ g) =>
+    `${g.values.join("")}|${g.cands.join(",")}`;
+  const tiers = new Set();
+  for (let seed = 1; seed <= 30; seed++) {
+    const { puzzle } = randomPuzzle(500 + seed, 22 + (seed % 6));
+    const base = solveLogically(puzzle);
+    tiers.add(base.tier);
+    const stuck = [1, 2, 3, 4].map(k => key(solveLogically(puzzle, { maxTier: /** @type {any} */ (k) }).grid));
+    for (let r = 1; r <= 3; r++) {
+      const alt = solveLogically(puzzle, { rng: createRng(seed * 100 + r) });
+      assert.equal(alt.tier, base.tier, `${seed}번: 최고 등급`);
+      assert.equal(alt.solved, base.solved, `${seed}번: 풀림`);
+      for (const k of [1, 2, 3, 4]) {
+        const g = solveLogically(puzzle, {
+          maxTier: /** @type {any} */ (k),
+          rng: createRng(seed * 1000 + r * 10 + k),
+        }).grid;
+        assert.equal(key(g), stuck[k - 1], `${seed}번: 등급 ${k}까지만 쓰면 막히는 상태`);
+      }
+    }
+  }
+  assert.ok(tiers.size >= 3, "여러 등급의 퍼즐로 확인했다");
+});
+
+test("같은 등급 안의 세분화: hardCount는 가장 높은 등급의 해법을 쓴 횟수", () => {
+  let seen = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const { puzzle } = randomPuzzle(900 + seed, 22 + (seed % 6));
+    const r = solveLogically(puzzle);
+    const expected = r.steps.filter(step => TECHNIQUE_BY_ID[step.technique].tier === r.tier).length;
+    assert.equal(r.hardCount, expected, `${seed}번`);
+    if (r.tier >= 2) {
+      assert.ok(r.hardCount >= 1);
+      seen++;
+    }
+  }
+  assert.ok(seen > 5, "중급 이상 퍼즐로 확인했다");
 });
 
 test("논리로 풀 수 없는 퍼즐(Easter Monster)은 막혔다고 알리고 틀린 수를 두지 않는다", () => {
