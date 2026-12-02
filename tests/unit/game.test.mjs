@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   createGame,
+  noteDigits,
+  toggleNote,
   emptyCount,
   errorCells,
   isComplete,
@@ -10,7 +12,7 @@ import {
   serializeGame,
   undo,
 } from "../../js/core/game.js";
-import { canPlace } from "../../js/core/sudoku.js";
+import { PEERS, canPlace } from "../../js/core/sudoku.js";
 import { normalizeRecords, recordWin } from "../../js/core/records.js";
 import { formatTime } from "../../js/core/time.js";
 
@@ -87,7 +89,7 @@ test("저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린�
   assert.equal(back.mistakes, g.mistakes);
 
   assert.equal(restoreGame(null, DIFFS), null);
-  assert.equal(restoreGame({ ...raw, v: 2 }, DIFFS), null);
+  assert.equal(restoreGame({ ...raw, v: 3 }, DIFFS), null);
   assert.equal(restoreGame({ ...raw, difficulty: "nightmare" }, DIFFS), null);
   assert.equal(restoreGame({ ...raw, board: "1".repeat(81) }, DIFFS), null, "주어진 칸이 다르면 버린다");
   assert.equal(restoreGame({ ...raw, seed: -1 }, DIFFS), null);
@@ -118,4 +120,75 @@ test("시간 표시", () => {
   assert.equal(formatTime(61_999), "01:01");
   assert.equal(formatTime(3_600_000 + 5_000), "1:00:05");
   assert.equal(formatTime(-5), "00:00");
+});
+
+test("메모: 빈칸에서만 켜고 끄고, 되돌리기로 돌아온다", () => {
+  const g = createGame(5, "medium");
+  const empty = g.puzzle.indexOf(0);
+  const given = g.puzzle.findIndex(d => d);
+  assert.equal(toggleNote(g, given, 1), false, "주어진 칸에는 메모하지 않는다");
+  assert.equal(toggleNote(g, empty, 0), false);
+  assert.ok(toggleNote(g, empty, 3));
+  assert.ok(toggleNote(g, empty, 7));
+  assert.deepEqual(noteDigits(g.notes[empty]), [3, 7]);
+  assert.ok(toggleNote(g, empty, 3));
+  assert.deepEqual(noteDigits(g.notes[empty]), [7]);
+  undo(g);
+  assert.deepEqual(noteDigits(g.notes[empty]), [3, 7]);
+
+  place(g, empty, 5);
+  assert.equal(toggleNote(g, empty, 1), false, "숫자가 있는 칸에는 메모하지 않는다");
+  assert.deepEqual(noteDigits(g.notes[empty]), [3, 7], "숫자 밑 메모는 남는다");
+  place(g, empty, 0);
+  assert.deepEqual(noteDigits(g.notes[empty]), [3, 7], "숫자를 지우면 메모가 다시 보인다");
+  assert.ok(place(g, empty, 0), "숫자가 없으면 지우기는 메모를 지운다");
+  assert.equal(g.notes[empty], 0);
+  assert.equal(place(g, empty, 0), false);
+});
+
+test("메모 자동 정리: 숫자를 넣으면 같은 줄·칸·상자 메모에서 지우고, 한 번에 되돌린다", () => {
+  const g = createGame(5, "medium");
+  const empties = g.puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const target = empties[0];
+  const v = g.solution[target];
+  const peers = PEERS[target].filter(p => g.puzzle[p] === 0);
+  const far = empties.find(i => i !== target && !PEERS[target].includes(i));
+  for (const p of [...peers, far]) toggleNote(g, p, v);
+  const before = g.notes.slice();
+
+  place(g, target, v);
+  for (const p of peers) assert.equal(noteDigits(g.notes[p]).includes(v), false, `이웃 ${p}`);
+  assert.ok(noteDigits(g.notes[far]).includes(v), "이웃이 아닌 칸은 그대로");
+  undo(g);
+  assert.deepEqual(g.notes, before);
+  assert.equal(g.board[target], 0);
+
+  place(g, target, v, { autoClear: false });
+  for (const p of peers) assert.ok(noteDigits(g.notes[p]).includes(v), "끄면 지우지 않는다");
+});
+
+test("메모는 저장·복원되고, 예전 저장본(v1)도 읽는다", () => {
+  const g = createGame(8, "easy");
+  const empty = g.puzzle.indexOf(0);
+  toggleNote(g, empty, 2);
+  toggleNote(g, empty, 9);
+  const back = restoreGame(JSON.parse(JSON.stringify(serializeGame(g))), DIFFS);
+  assert.deepEqual(back?.notes, g.notes);
+  assert.deepEqual(back?.history, g.history);
+  undo(/** @type {any} */ (back));
+  assert.deepEqual(noteDigits(back?.notes[empty] ?? 0), [2]);
+
+  const v1 = {
+    v: 1,
+    seed: 8,
+    difficulty: "easy",
+    board: g.puzzle.map((d, i) => (i === empty ? 4 : d)).join(""),
+    history: [[empty, 0]],
+    elapsed: 10,
+    mistakes: 0,
+  };
+  const old = restoreGame(v1, DIFFS);
+  assert.equal(old?.board[empty], 4);
+  assert.deepEqual(old?.notes, Array(81).fill(0));
+  assert.deepEqual(old?.history, [[[empty, 0, 0]]]);
 });

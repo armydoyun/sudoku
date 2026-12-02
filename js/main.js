@@ -5,7 +5,7 @@ import { DIFFICULTY_INFO, DIFFICULTY_ORDER, mountHome } from "./ui/home.js";
 import { mountGame } from "./ui/game.js";
 import { openHelp, openRecords, openSettings } from "./ui/dialogs.js";
 import { KEYS, load, save } from "./app/storage.js";
-import { applyScheme, normalizeSettings } from "./app/settings.js";
+import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
 import { normalizeRecords, recordWin } from "./core/records.js";
 import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
 
@@ -20,6 +20,7 @@ let records = normalizeRecords(load(KEYS.records), DIFFICULTY_ORDER);
 let saved = restoreGame(load(KEYS.current), DIFFICULTY_ORDER);
 
 applyScheme(settings.scheme);
+applyPad(settings.pad);
 hydrateIcons();
 
 const announce = (/** @type {string} */ text) => {
@@ -100,6 +101,7 @@ const showSettings = () =>
     settings = next;
     save(KEYS.settings, settings);
     applyScheme(settings.scheme);
+    applyPad(settings.pad);
     game.refresh();
   });
 const showHelp = () => openHelp(/** @type {HTMLDialogElement} */ ($("help")));

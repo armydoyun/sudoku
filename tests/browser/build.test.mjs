@@ -38,8 +38,12 @@ after(async () => {
 });
 
 /** 새 브라우저 프로필(저장소가 빈 상태)로 첫 화면을 연다. 오류와 바깥 요청을 모은다 */
-const openApp = async ({ viewport = { width: 1280, height: 800 }, context = null } = {}) => {
-  const ctx = context ?? (await browser.newContext({ viewport, locale: "ko-KR" }));
+const openApp = async ({ viewport = { width: 1280, height: 800 }, mobile = false } = {}) => {
+  const ctx = await browser.newContext({
+    viewport,
+    locale: "ko-KR",
+    ...(mobile ? { hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : {}),
+  });
   const page = await ctx.newPage();
   const errors = [];
   const requests = [];
@@ -109,19 +113,18 @@ test("빈칸에 넣고 지우고 되돌린다. 주어진 칸은 바뀌지 않는
   const empty = puzzle.indexOf(0);
   const given = puzzle.findIndex(d => d);
 
-  assert.ok(await page.locator("#undo").isDisabled());
   await cell(page, empty).click();
   await page.keyboard.press(String(solution[empty]));
   assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
-  await page.locator('.pad .pad-key[data-value="0"]').click();
+  await page.keyboard.press("Delete");
   assert.equal(await cell(page, empty).textContent(), "");
-  await page.locator("#undo").click();
+  await page.keyboard.press("Control+z");
   assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
   await page.keyboard.press("z");
   assert.equal(await cell(page, empty).textContent(), "");
 
   await cell(page, given).click();
-  await page.locator('.pad .pad-key[data-value="1"]').click();
+  await page.keyboard.press("1");
   assert.equal(await cell(page, given).textContent(), String(puzzle[given]));
   await ctx.close();
 });
@@ -133,7 +136,7 @@ test("겹치는 숫자는 실수로 표시되고, 설정에서 표시 기준을 
   const row = Math.floor(empty / 9);
   const dup = puzzle.slice(row * 9, row * 9 + 9).find(d => d);
   await cell(page, empty).click();
-  await page.locator(`.pad .pad-key[data-value="${dup}"]`).click();
+  await page.keyboard.press(String(dup));
   assert.deepEqual(await page.locator(".cell.is-error").evaluateAll(c => c.map(x => x.dataset.index)), [String(empty)]);
 
   // 드롭다운: "표시 안 함"
@@ -219,9 +222,8 @@ test("일시정지는 판을 가리고 입력을 막는다", async () => {
   const { puzzle } = await openPuzzle(page);
   const empty = puzzle.indexOf(0);
   await cell(page, empty).click();
-  await page.locator("#pause").click();
+  await page.keyboard.press("p");
   assert.ok(await page.locator("#pause-card").isVisible());
-  assert.ok(await page.locator('.pad .pad-key[data-value="1"]').isDisabled());
   await page.keyboard.press("1");
   await page.locator("#resume").click();
   assert.equal(await cell(page, empty).textContent(), "");
@@ -229,13 +231,13 @@ test("일시정지는 판을 가리고 입력을 막는다", async () => {
   await ctx.close();
 });
 
-for (const viewport of [
-  { width: 1280, height: 800 },
-  { width: 390, height: 844 },
-  { width: 320, height: 640 },
+for (const [viewport, mobile] of [
+  [{ width: 1280, height: 800 }, false],
+  [{ width: 390, height: 844 }, true],
+  [{ width: 320, height: 640 }, true],
 ]) {
-  test(`${viewport.width}px: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다`, async () => {
-    const { ctx, page } = await openApp({ viewport });
+  test(`${viewport.width}px${mobile ? " 터치" : ""}: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다`, async () => {
+    const { ctx, page } = await openApp({ viewport, mobile });
     const audit = () =>
       page.evaluate(() => {
         const problems = [];
@@ -260,8 +262,125 @@ for (const viewport of [
     assert.deepEqual(await audit(), []);
     await openPuzzle(page);
     assert.deepEqual(await audit(), []);
+    assert.equal(await page.locator("#pad").isVisible(), mobile, "패드는 터치 기기에서만");
+    assert.equal(await page.locator("#key-guide").isVisible(), !mobile, "키보드 안내는 패드 대신");
     const board = await page.locator("#board").boundingBox();
     assert.ok(board && board.x >= 0 && board.x + board.width <= viewport.width, "판이 화면 안에 있다");
     await ctx.close();
   });
 }
+
+/** 방향키로 from → to 칸까지 옮긴다 */
+const arrowTo = async (page, from, to) => {
+  const dr = Math.floor(to / 9) - Math.floor(from / 9);
+  const dc = (to % 9) - (from % 9);
+  for (let k = 0; k < Math.abs(dr); k++) await page.keyboard.press(dr > 0 ? "ArrowDown" : "ArrowUp");
+  for (let k = 0; k < Math.abs(dc); k++) await page.keyboard.press(dc > 0 ? "ArrowRight" : "ArrowLeft");
+};
+
+test("데스크톱: 숫자 패드 없이 키보드만으로 메뉴에서 시작해 완성까지 간다", async () => {
+  const { ctx, page } = await openApp();
+  // 메뉴도 키보드로: 번호 입력 → Enter
+  await page.locator('#open-difficulty button[data-value="easy"]').focus();
+  await page.keyboard.press("Enter");
+  await page.locator("#open-seed").focus();
+  await page.keyboard.type(String(SEED));
+  await page.keyboard.press("Enter");
+  await page.locator('body[data-screen="play"]').waitFor();
+  assert.equal(await page.locator("#pad").isVisible(), false);
+  assert.ok(await page.locator("#key-guide").isVisible());
+
+  const { puzzle, solution } = generate(SEED, "easy");
+  // 시작하면 첫 빈칸이 골라져 있고 포커스도 거기 있다
+  let at = puzzle.indexOf(0);
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-index")), String(at));
+  for (let i = 0; i < 81; i++) {
+    if (puzzle[i]) continue;
+    await arrowTo(page, at, i);
+    at = i;
+    await page.keyboard.press(String(solution[i]));
+  }
+  await page.locator("#result-card").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "result-next", "결과 카드도 Enter로 넘어간다");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator("#result-card").isVisible(), false);
+  assert.equal(await page.locator("#hud-difficulty").textContent(), "쉬움");
+  await ctx.close();
+});
+
+test("메모: N으로 메모 모드, Shift+숫자는 이번만 반대 모드, 숫자를 넣으면 이웃 메모가 정리된다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle, solution } = await openPuzzle(page);
+  const empties = puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const a = empties[0];
+  const b = empties.find(i => i !== a && Math.floor(i / 9) === Math.floor(a / 9));
+  const v = solution[a];
+
+  await cell(page, a).click();
+  await page.keyboard.press("n");
+  assert.equal(await page.locator("#key-guide-mode").textContent(), "메모");
+  await page.keyboard.press("1");
+  await page.keyboard.press("5");
+  assert.deepEqual(await cell(page, a).locator(".note").allTextContents(), ["1", "", "", "", "5", "", "", "", ""]);
+  assert.match((await cell(page, a).getAttribute("aria-label")) ?? "", /메모 1 5/);
+  await page.keyboard.press("Shift+Digit5"); // 메모 모드에서 Shift → 숫자로
+  assert.equal(await cell(page, a).textContent(), "5");
+  await page.keyboard.press("Delete");
+  assert.deepEqual(await cell(page, a).locator(".note").allTextContents(), ["1", "", "", "", "5", "", "", "", ""]);
+  await page.keyboard.press("Delete");
+  assert.equal(await cell(page, a).locator(".note").count(), 0, "숫자가 없으면 지우기는 메모를 지운다");
+
+  // 숫자 모드에서 Shift+숫자는 메모 한 번
+  await page.keyboard.press("n");
+  assert.equal(await page.locator("#key-guide-mode").textContent(), "숫자");
+  await cell(page, b).click();
+  await page.keyboard.press(`Shift+Digit${v}`);
+  assert.ok((await cell(page, b).locator(".note").allTextContents()).includes(String(v)));
+  await cell(page, a).click();
+  await page.keyboard.press(String(v));
+  assert.equal(await cell(page, b).locator(".note").count(), 0, "같은 줄에 넣은 숫자는 메모에서 지운다");
+  await page.keyboard.press("z");
+  assert.ok((await cell(page, b).locator(".note").allTextContents()).includes(String(v)), "되돌리면 메모도 돌아온다");
+
+  // 메모는 메뉴로 나갔다 와도 남는다(Esc → 메뉴)
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
+  await page.reload();
+  await page.locator("#continue-game").click();
+  assert.ok((await cell(page, b).locator(".note").allTextContents()).includes(String(v)));
+  await ctx.close();
+});
+
+test("터치 휴대폰: 숫자 패드와 메모 버튼으로 플레이한다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  const { puzzle, solution } = await openPuzzle(page);
+  assert.ok(await page.locator("#pad").isVisible());
+  assert.equal(await page.locator("#key-guide").isVisible(), false);
+  const empty = puzzle.indexOf(0);
+  await cell(page, empty).tap();
+  await page.locator("#note-mode").tap();
+  assert.equal(await page.locator("#note-mode").getAttribute("aria-pressed"), "true");
+  await page.locator('.pad .pad-key[data-value="2"]').tap();
+  await page.locator('.pad .pad-key[data-value="8"]').tap();
+  assert.deepEqual(await cell(page, empty).locator(".note").allTextContents(), ["", "2", "", "", "", "", "", "8", ""]);
+  await page.locator("#note-mode").tap();
+  await page.locator(`.pad .pad-key[data-value="${solution[empty]}"]`).tap();
+  assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
+  await page.locator('.pad .pad-key[data-value="0"]').tap();
+  assert.deepEqual((await cell(page, empty).locator(".note").allTextContents()).filter(Boolean), ["2", "8"]);
+  await page.locator("#undo").tap();
+  assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
+  await ctx.close();
+});
+
+test("설정 '숫자 패드'로 데스크톱에서도 패드를 보이게 할 수 있다", async () => {
+  const { ctx, page } = await openApp();
+  await page.locator("#open-settings").click();
+  await page.locator('#set-pad button[data-value="show"]').click();
+  await page.keyboard.press("Escape");
+  await openPuzzle(page);
+  assert.ok(await page.locator("#pad").isVisible());
+  assert.equal(await page.locator("#key-guide").isVisible(), false);
+  await page.locator('.pad .pad-key[data-value="3"]').click();
+  await ctx.close();
+});

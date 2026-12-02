@@ -113,6 +113,14 @@
   --btn-font: var(--text-m);
 }
 
+/* 켜고 끄는 버튼(메모 모드, aria-pressed): 켜지면 강조색 테두리와 옅은 강조 면. 크기·글자 위치는 그대로 */
+.btn-toggle[aria-pressed="true"],
+.btn-toggle[aria-pressed="true"]:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 /* 이름이 길면 줄을 바꾸고 버튼이 그만큼 높아진다(높이는 크기의 기본값이 바닥) */
 .btn-wrap {
   --btn-size: auto;

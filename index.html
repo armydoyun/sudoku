@@ -66,11 +66,25 @@
 
       <!-- 게임 화면: [판 | 계기판], 판 아래 숫자 패드 -->
       <section id="stage" class="stage" aria-label="게임 화면">
-        <dl class="hud">
-          <div><dt>난이도</dt><dd id="hud-difficulty"></dd></div>
-          <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd></div>
-          <div><dt>남은 칸</dt><dd id="hud-left" class="num"></dd></div>
-        </dl>
+        <div class="stage-side">
+          <dl class="hud">
+            <div><dt>난이도</dt><dd id="hud-difficulty"></dd></div>
+            <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd></div>
+            <div><dt>남은 칸</dt><dd id="hud-left" class="num"></dd></div>
+          </dl>
+          <!-- 키보드 조작: 숫자 패드가 숨겨질 때(마우스·키보드 기기) 대신 보인다 -->
+          <section id="key-guide" class="keys key-guide" aria-label="키보드 조작">
+            <div><span class="keys-label">입력</span><strong id="key-guide-mode" class="key-guide-mode">숫자</strong></div>
+            <div><span class="keys-label">숫자 넣기</span><span class="keycap">1</span><span>–</span><span class="keycap">9</span></div>
+            <div><span class="keys-label">메모 모드</span><span class="keycap">N</span></div>
+            <div><span class="keys-label">반대 모드</span><span class="keycap">Shift</span><span>+</span><span class="keycap">1–9</span></div>
+            <div><span class="keys-label">지우기</span><span class="keycap">Del</span></div>
+            <div><span class="keys-label">칸 옮기기</span><span class="keycap">방향키</span></div>
+            <div><span class="keys-label">되돌리기</span><span class="keycap">Z</span></div>
+            <div><span class="keys-label">일시정지</span><span class="keycap">P</span></div>
+            <div><span class="keys-label">메뉴로</span><span class="keycap">Esc</span></div>
+          </section>
+        </div>
         <div class="board-wrap">
           <div id="board" class="board" role="grid" aria-label="스도쿠 판"></div>
           <div id="pause-card" class="pause-card" hidden>
