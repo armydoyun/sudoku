@@ -5,11 +5,12 @@ import { DIFFICULTY_INFO, DIFFICULTY_ORDER, mountHome } from "./ui/home.js";
 import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
 import { KEYS, load, save } from "./app/storage.js";
+import { requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
 import { normalizeRecords, recordWin } from "./core/records.js";
 import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
 
-/** @typedef {import("./core/sudoku.js").Difficulty} Difficulty */
+/** @typedef {import("./core/generator.js").Level} Difficulty */
 /** @typedef {import("./core/game.js").Game} Game */
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -34,8 +35,8 @@ const notice = (/** @type {string} */ text) => {
 const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
 
 const home = mountHome({
-  onStart: difficulty => play(createGame(randomSeed(), difficulty)),
-  onOpen: (seed, difficulty) => play(createGame(seed, difficulty)),
+  onStart: difficulty => startNew(randomSeed(), difficulty),
+  onOpen: (seed, difficulty) => startNew(seed, difficulty),
   onContinue: () => saved && play(saved),
   notice,
 });
@@ -55,7 +56,7 @@ const game = mountGame({
     return result;
   },
   onHome: () => showMenu(),
-  onNext: g => play(createGame(randomSeed(), g.difficulty)),
+  onNext: g => startNew(randomSeed(), g.difficulty),
   announce,
 });
 
@@ -70,21 +71,59 @@ const refreshHome = () =>
     },
   });
 
+/** 머리글 가운데: 난이도 · 번호 */
+const setTitle = (/** @type {Difficulty} */ difficulty, /** @type {number} */ seed) =>
+  $("session-title").replaceChildren(
+    el("span", { text: `${DIFFICULTY_INFO[difficulty].name} · ` }),
+    el("span", { class: "num", text: `No. ${seed}` })
+  );
+
+/** 만들고 있는 퍼즐 표시: 메뉴로 나가거나 다른 판을 고르면 늘어나 늦게 온 결과를 버린다 */
+let generation = 0;
+
+/**
+ * 새 판: 게임 화면으로 바꾸고 Worker에서 퍼즐을 만든 뒤 시작한다
+ * @param {number} seed
+ * @param {Difficulty} difficulty
+ */
+const startNew = async (seed, difficulty) => {
+  const token = ++generation;
+  notice("");
+  if (document.body.dataset.screen === "play") game.leave();
+  document.body.dataset.screen = "play";
+  setTitle(difficulty, seed);
+  game.prepare(difficulty);
+  announce(`${DIFFICULTY_INFO[difficulty].name} 퍼즐 ${seed}번을 만드는 중`);
+  try {
+    const made = await requestPuzzle(seed, difficulty);
+    if (token !== generation) return;
+    play(
+      createGame(seed, difficulty, {
+        puzzle: made.puzzle,
+        solution: made.solution,
+        rating: { tier: made.rating.tier, score: made.rating.score, hardest: made.rating.hardest },
+      })
+    );
+  } catch {
+    if (token !== generation) return;
+    showMenu();
+    notice("퍼즐을 만들지 못했어요. 다른 번호로 다시 시도해 주세요.");
+  }
+};
+
 /** @param {Game} g */
 const play = g => {
   notice("");
   saved = g;
   save(KEYS.current, serializeGame(g));
   document.body.dataset.screen = "play";
-  $("session-title").replaceChildren(
-    el("span", { text: `${DIFFICULTY_INFO[g.difficulty].name} · ` }),
-    el("span", { class: "num", text: `No. ${g.seed}` })
-  );
+  setTitle(g.difficulty, g.seed);
   game.start(g);
   announce(`${DIFFICULTY_INFO[g.difficulty].name} 퍼즐 ${g.seed}번을 시작합니다`);
 };
 
 const showMenu = () => {
+  generation++;
   if (document.body.dataset.screen === "play") game.leave();
   document.body.dataset.screen = "menu";
   $("session-title").textContent = "";

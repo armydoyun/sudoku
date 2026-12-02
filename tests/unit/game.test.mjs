@@ -16,7 +16,7 @@ import { PEERS, canPlace } from "../../js/core/sudoku.js";
 import { normalizeRecords, recordWin } from "../../js/core/records.js";
 import { formatTime } from "../../js/core/time.js";
 
-const DIFFS = ["easy", "medium", "hard"];
+const DIFFS = ["easy", "medium", "hard", "expert"];
 
 test("주어진 칸은 바꿀 수 없고, 빈칸은 넣고 지울 수 있다", () => {
   const g = createGame(7, "easy");
@@ -89,7 +89,7 @@ test("저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린�
   assert.equal(back.mistakes, g.mistakes);
 
   assert.equal(restoreGame(null, DIFFS), null);
-  assert.equal(restoreGame({ ...raw, v: 3 }, DIFFS), null);
+  assert.equal(restoreGame({ ...raw, v: 4 }, DIFFS), null);
   assert.equal(restoreGame({ ...raw, difficulty: "nightmare" }, DIFFS), null);
   assert.equal(restoreGame({ ...raw, board: "1".repeat(81) }, DIFFS), null, "주어진 칸이 다르면 버린다");
   assert.equal(restoreGame({ ...raw, seed: -1 }, DIFFS), null);
@@ -102,6 +102,7 @@ test("기록: 첫 완료와 더 빠른 완료만 최고 기록이 된다", () =>
     easy: { best: null, wins: 0 },
     medium: { best: null, wins: 0 },
     hard: { best: null, wins: 0 },
+    expert: { best: null, wins: 0 },
   });
   let r = recordWin(records, "easy", 90_000);
   assert.equal(r.isBest, true);
@@ -167,8 +168,8 @@ test("메모 자동 정리: 숫자를 넣으면 같은 줄·칸·상자 메모�
   for (const p of peers) assert.ok(noteDigits(g.notes[p]).includes(v), "끄면 지우지 않는다");
 });
 
-test("메모는 저장·복원되고, 예전 저장본(v1)도 읽는다", () => {
-  const g = createGame(8, "easy");
+test("메모는 저장·복원되고, 예전 저장본(v1)도 예전 생성기로 읽는다", () => {
+  const g = createGame(8, "easy", { gen: 1 });
   const empty = g.puzzle.indexOf(0);
   toggleNote(g, empty, 2);
   toggleNote(g, empty, 9);
@@ -191,4 +192,21 @@ test("메모는 저장·복원되고, 예전 저장본(v1)도 읽는다", () => 
   assert.equal(old?.board[empty], 4);
   assert.deepEqual(old?.notes, Array(81).fill(0));
   assert.deepEqual(old?.history, [[[empty, 0, 0]]]);
+});
+
+test("저장본 v3: 퍼즐·생성기 판·난이도를 담고, 퍼즐이 망가졌으면 버린다", () => {
+  const g = createGame(21, "hard");
+  assert.equal(g.gen, 2);
+  assert.ok(g.rating && g.rating.tier === 3);
+  const raw = JSON.parse(JSON.stringify(serializeGame(g)));
+  assert.equal(raw.v, 3);
+  assert.equal(raw.puzzle, g.puzzle.join(""));
+  const back = restoreGame(raw, DIFFS);
+  assert.deepEqual(back?.puzzle, g.puzzle);
+  assert.deepEqual(back?.solution, g.solution);
+  assert.deepEqual(back?.rating, g.rating);
+  // 해가 여럿인 퍼즐(힌트를 다 지움)은 버린다
+  assert.equal(restoreGame({ ...raw, puzzle: "0".repeat(81), board: "0".repeat(81) }, DIFFS), null);
+  // 예전 판(v2)에 전문가 난이도는 없다
+  assert.equal(restoreGame({ ...raw, v: 2, difficulty: "expert" }, DIFFS), null);
 });

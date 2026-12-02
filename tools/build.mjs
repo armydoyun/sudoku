@@ -5,6 +5,7 @@ import { build as esbuild, transform } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { WORKER_SOURCE_GLOBAL } from "../js/app/generate-client.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ICON = "assets/brand/mark.svg";
@@ -30,12 +31,31 @@ const escapeClosing = (code, tag) => code.replace(new RegExp(`</${tag}`, "gi"), 
 /** index.html이 링크한 스타일시트 경로들(나온 순서대로) */
 export const cssHrefs = html => [...html.matchAll(STYLE_LINK)].map(m => m[1]);
 
+/** 퍼즐 생성 Worker(js/workers/generate.js)를 따로 묶은 소스 — 본 스크립트 맨 앞 전역 문자열로 넣는다(Blob Worker) */
+export const buildWorker = async () => {
+  const bundle = await esbuild({
+    entryPoints: [path.join(ROOT, "js", "workers", "generate.js")],
+    bundle: true,
+    format: "iife",
+    minify: true,
+    charset: "utf8",
+    legalComments: "none",
+    target: "es2020",
+    write: false,
+    logLevel: "silent",
+  });
+  return bundle.outputFiles[0].text;
+};
+
 export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") } = {}) => {
   let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const sheets = cssHrefs(html);
   if (sheets.length === 0) throw new Error("index.html에 스타일시트 링크가 없습니다");
+  const worker = await buildWorker();
   const [bundle, styles] = await Promise.all([
     esbuild({
+      banner: { js: `var ${WORKER_SOURCE_GLOBAL} = ${JSON.stringify(worker)};` },
+      define: { "globalThis.__SUDOKU_BUNDLED__": "true" },
       entryPoints: [path.join(ROOT, "js", "main.js")],
       bundle: true,
       format: "iife",

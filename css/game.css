@@ -575,3 +575,25 @@ body[data-pad="hide"] .key-guide {
 .board.is-note-mode .cell.is-selected::after {
   border-style: dashed;
 }
+
+/* 만드는 중 카드: 판 위에 뜬다. .board-wrap.is-loading일 때만 보인다 */
+.loading-card {
+  display: none;
+}
+
+.board-wrap.is-loading .loading-card {
+  display: grid;
+}
+
+.loading-note {
+  color: var(--text-dim);
+  font-size: var(--text-s);
+}
+
+/* 결과 카드: 이 판에 꼭 필요했던 가장 어려운 해법과 난이도 점수 */
+.result-rating {
+  margin: 0;
+  min-height: 1.45em;
+  color: var(--text-dim);
+  font-size: var(--text-s);
+}
