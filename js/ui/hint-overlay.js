@@ -24,26 +24,44 @@ export const createPeek = board => {
     for (const n of nodes) n.remove();
     nodes = [];
   };
+  /** @param {string} cls @param {number[]} area @param {string} ink */
+  const place = (cls, area, ink) => {
+    const first = area[0];
+    const last = area[area.length - 1];
+    const row = rowOf(first);
+    const col = colOf(first);
+    const rows = rowOf(last) - row + 1;
+    const cols = colOf(last) - col + 1;
+    const node = el("div", { class: cls, "aria-hidden": "true" });
+    node.style.gridArea = `${row + 1} / ${col + 1} / span ${rows} / span ${cols}`;
+    if (ink) node.style.setProperty("--peek-ink", ink);
+    setGridEdges(node, row + rows - 1, col + cols - 1);
+    board.append(node);
+    nodes.push(node);
+    return node;
+  };
   return {
     /**
-     * 칸·단위를 짚는다(범례 꼬리표는 여러 칸·단위). 다시 붙여 깜박임을 처음부터
-     * @param {{ cells?: number[], units?: number[] }} target
+     * 칸·단위·후보를 짚는다(범례 꼬리표는 여러 개). 다시 붙여 깜박임을 처음부터.
+     * 후보는 칸 안 3×3 메모 자리(1은 왼쪽 위, 9는 오른쪽 아래)에 고리를 그린다.
+     * @param {{ cells?: number[], units?: number[], cands?: Array<[number, number]>, ink?: string }} target
+     *   ink: 짚는 색(그룹 색·지울 후보 색). 없으면 강조색
      * @returns {HTMLElement[]}
      */
-    show({ cells = [], units = [] }) {
+    show({ cells = [], units = [], cands = [], ink = "" }) {
       hide();
-      for (const area of [...units.map(u => UNITS[u]), ...cells.map(c => [c])]) {
-        const first = area[0];
-        const last = area[area.length - 1];
-        const row = rowOf(first);
-        const col = colOf(first);
-        const rows = rowOf(last) - row + 1;
-        const cols = colOf(last) - col + 1;
-        const node = el("div", { class: "loc-peek", "aria-hidden": "true" });
-        node.style.gridArea = `${row + 1} / ${col + 1} / span ${rows} / span ${cols}`;
-        setGridEdges(node, row + rows - 1, col + cols - 1);
-        board.append(node);
-        nodes.push(node);
+      for (const u of units) place("loc-peek", UNITS[u], ink);
+      for (const c of cells) place("loc-peek", [c], ink);
+      /** @type {Map<number, number[]>} */
+      const byCell = new Map();
+      for (const [c, d] of cands) byCell.set(c, [...(byCell.get(c) ?? []), d]);
+      for (const [c, digits] of byCell) {
+        const node = place("loc-peek loc-peek-cands", [c], ink);
+        for (const d of new Set(digits)) {
+          const ring = el("span", {});
+          ring.style.gridArea = `${Math.floor((d - 1) / 3) + 1} / ${((d - 1) % 3) + 1}`;
+          node.append(ring);
+        }
       }
       return nodes;
     },
@@ -107,13 +125,7 @@ export const createOverlay = board => {
       }
       const node = el("div", { class: `frame frame-${role}`, "data-group": group });
       add(node, rowOf(cell), colOf(cell));
-      if (group) {
-        // 판 가장자리 칸은 판 밖이 잘리므로 모서리에 걸치지 않고 칸 안쪽에 붙인다
-        const badge = el("span", { class: "group-badge", text: group });
-        if (rowOf(cell) === 0) badge.style.setProperty("--badge-y", "0%");
-        if (colOf(cell) === 0) badge.style.setProperty("--badge-x", "0%");
-        node.append(badge);
-      }
+      if (group) node.append(el("span", { class: "group-badge", text: group }));
     }
     if (level === "region") return new Set();
 

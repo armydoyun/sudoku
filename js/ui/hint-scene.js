@@ -36,9 +36,10 @@ export const locationText = text =>
 /**
  * 범례 꼬리표 하나: [색 견본(그룹이면 글자)] [이름]. 위치 이름처럼 짚을 수 있다(.loc-ref) —
  * 올리거나 누르면 그 꼬리표가 가리키는 칸(그룹 칸·지울 후보 칸…)을 판에서 짚는다.
- * @param {{ label: string, kind: string, cells: Iterable<number>, units?: number[], group?: string }} o
+ * 칸 테두리를 가리키면 칸을(cells·units), 칸 안 후보를 가리키면 그 후보 자리만(cands) 짚는다.
+ * @param {{ label: string, kind: string, cells?: Iterable<number>, units?: number[], cands?: Array<[number, number]>, group?: string }} o
  */
-const legendTag = ({ label, kind, cells, units = [], group }) =>
+const legendTag = ({ label, kind, cells = [], units = [], cands = [], group }) =>
   el(
     "span",
     {
@@ -50,6 +51,7 @@ const legendTag = ({ label, kind, cells, units = [], group }) =>
       "data-group": group,
       "data-cells": [...new Set(cells)].join(","),
       "data-units": units.join(","),
+      "data-cands": [...new Set(cands.map(([c, d]) => `${c}:${d}`))].join(","),
     },
     el("span", { class: "tag-key", "aria-hidden": "true", text: group ?? "" }),
     el("span", { class: "tag-label", text: label })
@@ -62,7 +64,7 @@ const legendTag = ({ label, kind, cells, units = [], group }) =>
 export const renderExplanation = (container, text, visual, examples, carried = new Map()) => {
   container.replaceChildren(el("p", {}, ...locationText(text)));
   const tags = el("div", { class: "hint-tags", role: "group", "aria-label": "표시 안내" });
-  const candCells = (/** @type {string} */ role) => visual.cands.filter(m => m.role === role).map(m => m.cell);
+  const marksOf = (/** @type {string} */ role) => visual.cands.filter(m => m.role === role);
   /** @type {Array<[string, string, string]>} [역할, 이름, 모양] */
   const ROLE_TAGS = [
     ["place", "확정할 숫자", "in"],
@@ -72,10 +74,10 @@ export const renderExplanation = (container, text, visual, examples, carried = n
     ["assumed-out", "가정에서 빠짐", "assumed-out"],
   ];
   // 그룹: 칸 테두리·후보·단위에 붙은 같은 글자(중심이 있으면 "중심")
-  /** @type {Map<string, { pivot: boolean, cells: number[], units: number[] }>} */
+  /** @type {Map<string, { pivot: boolean, cells: number[], units: number[], cands: Array<[number, number]> }>} */
   const groups = new Map();
   const groupOf = (/** @type {string} */ name) => {
-    const g = groups.get(name) ?? { pivot: false, cells: [], units: [] };
+    const g = groups.get(name) ?? { pivot: false, cells: [], units: [], cands: [] };
     groups.set(name, g);
     return g;
   };
@@ -85,22 +87,30 @@ export const renderExplanation = (container, text, visual, examples, carried = n
       g.cells.push(cell);
       if (role === "pivot") g.pivot = true;
     }
-  for (const { cell, group, role } of visual.cands) {
+  for (const { cell, digit, group, role } of visual.cands) {
     const name = group ?? (role === "a" || role === "b" ? role.toUpperCase() : undefined);
-    if (name) groupOf(name).cells.push(cell);
+    if (name) groupOf(name).cands.push([cell, digit]);
   }
   for (const { unit, group } of visual.units) if (group) groupOf(group).units.push(unit);
   for (const [name, g] of [...groups].sort(([a], [b]) => a.localeCompare(b)))
-    tags.append(
-      legendTag({ label: g.pivot ? "중심" : "그룹", kind: "group", cells: g.cells, units: g.units, group: name })
-    );
+    tags.append(legendTag({ label: g.pivot ? "중심" : "그룹", kind: "group", ...g, group: name }));
   // 그룹 다음에 역할(지울 후보·확정할 숫자…), 맨 끝에 앞 단계에서 지워진 후보
   for (const [role, label, kind] of ROLE_TAGS) {
-    const cells = candCells(role);
-    if (cells.length) tags.append(legendTag({ label, kind, cells }));
+    const marks = marksOf(role);
+    if (!marks.length) continue;
+    // 확정할 숫자는 칸 가운데 큰 숫자 → 칸을, 나머지는 칸 안 후보 → 그 후보 자리를
+    tags.append(
+      role === "place"
+        ? legendTag({ label, kind, cells: marks.map(m => m.cell) })
+        : legendTag({ label, kind, cands: marks.map(m => /** @type {[number, number]} */ ([m.cell, m.digit])) })
+    );
   }
-  if (carried.size)
-    tags.append(legendTag({ label: "앞 단계에서 지워진 후보", kind: "carried", cells: carried.keys() }));
+  if (carried.size) {
+    /** @type {Array<[number, number]>} */
+    const cands = [];
+    for (const [c, mask] of carried) for (let d = 1; d <= 9; d++) if (mask & (1 << (d - 1))) cands.push([c, d]);
+    tags.append(legendTag({ label: "앞 단계에서 지워진 후보", kind: "carried", cands }));
+  }
   if (tags.children.length) container.append(tags);
   if (examples) {
     container.append(

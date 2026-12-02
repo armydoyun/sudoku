@@ -576,12 +576,26 @@ test("힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸�
 
   const peeks = page.locator("#board .loc-peek");
   const areas = () => peeks.evaluateAll(ns => ns.map(n => n.style.gridArea).sort());
-  const expected = async t =>
-    (await t.getAttribute("data-cells"))
+  // 칸 테두리 → 칸 하나, 칸 안 후보 → 그 칸에 고리 묶음 하나(후보마다 고리)
+  const expected = async t => {
+    const cells = ((await t.getAttribute("data-cells")) ?? "").split(",").filter(Boolean).map(Number);
+    const cands = ((await t.getAttribute("data-cands")) ?? "").split(",").filter(Boolean);
+    const candCells = [...new Set(cands.map(p => Number(p.split(":")[0])))];
+    return [...cells, ...candCells].map(c => `${Math.floor(c / 9) + 1} / ${(c % 9) + 1} / span 1 / span 1`).sort();
+  };
+  const rings = () =>
+    page
+      .locator("#board .loc-peek-cands > span")
+      .evaluateAll(ns => ns.map(n => `${n.parentElement.style.gridArea}|${n.style.gridArea}`).sort());
+  const expectedRings = async t =>
+    ((await t.getAttribute("data-cands")) ?? "")
       .split(",")
       .filter(Boolean)
-      .map(Number)
-      .map(c => `${Math.floor(c / 9) + 1} / ${(c % 9) + 1} / span 1 / span 1`)
+      .map(p => p.split(":").map(Number))
+      .map(
+        ([c, d]) =>
+          `${Math.floor(c / 9) + 1} / ${(c % 9) + 1} / span 1 / span 1|${Math.floor((d - 1) / 3) + 1} / ${((d - 1) % 3) + 1}`
+      )
       .sort();
   await tag.hover();
   assert.deepEqual(await areas(), await expected(tag), "그룹의 칸을 모두 짚는다");
@@ -595,12 +609,20 @@ test("힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸�
   await tag.click();
   await page.mouse.move(1, 1);
   assert.equal(await peeks.count(), 0);
-  // 역할 꼬리표(지울 후보 등)도 짚는다
-  const role = page.locator("#hint-text .hint-tag:not([data-group])").first();
-  if (await role.count()) {
-    await role.hover();
-    assert.deepEqual(await areas(), await expected(role));
-  }
+  // 후보를 가리키는 꼬리표(지울 후보·후보 그룹)는 칸이 아니라 그 후보 자리에 고리
+  for (let k = 0; k < 20 && !(await page.locator("#hint-text .hint-tag-remove").count()); k++) await next.click();
+  const remove = page.locator("#hint-text .hint-tag-remove");
+  assert.ok(await remove.count(), "지울 후보가 있는 장면");
+  await remove.hover();
+  assert.deepEqual(await areas(), await expected(remove));
+  assert.deepEqual(await rings(), await expectedRings(remove));
+  assert.ok((await rings()).length > 0);
+  // 지울 후보는 그 꼬리표 색(빨강 계열)으로 짚는다
+  const ink = await page
+    .locator("#board .loc-peek")
+    .first()
+    .evaluate(n => n.style.getPropertyValue("--peek-ink"));
+  assert.notEqual(ink, "");
   assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -269,10 +269,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     }
     // 위치 이름은 data-cell·data-unit 하나, 범례 꼬리표는 data-cells·data-units 여럿
     const list = (/** @type {string | undefined} */ v) => (v ? v.split(",").map(Number) : []);
-    const { cell, unit, cells: many, units: manyUnits } = ref.dataset;
+    const { cell, unit, cells: many, units: manyUnits, cands } = ref.dataset;
     const nodes = peek.show({
       cells: cell !== undefined ? [Number(cell)] : list(many),
       units: unit !== undefined ? [Number(unit)] : list(manyUnits),
+      cands: (cands ? cands.split(",") : []).map(
+        p => /** @type {[number, number]} */ (/** @type {unknown} */ (p.split(":").map(Number)))
+      ),
+      // 꼬리표는 제 색(그룹 색·지울 후보 색)으로 짚는다. 위치 이름은 강조색
+      ink: ref.classList.contains("hint-tag") ? getComputedStyle(ref).getPropertyValue("--hint-ink").trim() : "",
     });
     const b = hintCard.getBoundingClientRect();
     const covered =
