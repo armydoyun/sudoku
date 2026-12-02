@@ -1106,6 +1106,10 @@ body[data-pad="hide"] .key-guide {
 }
 
 /* 링크 꼬리표: 견본은 판의 선 모양(강한 링크 실선, 약한 링크 점선) */
+.hint-tag-link-strong {
+  --hint-ink: var(--hint-on);
+}
+
 .hint-tag-link-weak {
   --hint-ink: var(--hint-two);
 }
