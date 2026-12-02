@@ -83,11 +83,14 @@ const candPoint = (/** @type {[number, number]} */ [cell, digit]) => [
  * @param {Visual["links"]} links
  */
 const linkLayer = links => {
+  // 격자 항목은 다른 그림처럼 div(SVG는 크기가 1/64px 단위로 반올림되어 칸 경계와 어긋난다), SVG는 그 안을 채운다
+  const layer = el("div", { class: "hint-links" });
+  layer.style.gridArea = "1 / 1 / span 9 / span 9";
+  setGridEdges(layer, 8, 8);
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("class", "hint-links");
   svg.setAttribute("viewBox", "0 0 9 9");
   svg.setAttribute("preserveAspectRatio", "none");
-  svg.style.gridArea = "1 / 1 / span 9 / span 9";
+  layer.append(svg);
   links.forEach(({ from, to, strong }, i) => {
     const [x1, y1] = candPoint(from);
     const [x2, y2] = candPoint(to);
@@ -113,7 +116,7 @@ const linkLayer = links => {
     path.setAttribute("class", strong ? "link link-strong" : "link link-weak");
     svg.append(path);
   });
-  return svg;
+  return layer;
 };
 
 /** @param {HTMLElement} board 셀을 모두 만든 뒤 호출한다. */

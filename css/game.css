@@ -1201,9 +1201,15 @@ body[data-pad="hide"] .key-guide {
 /* 링크 선: 강한 링크는 실선, 약한 링크는 점선(색은 근거 강조색). 칸 위·후보 숫자 밑, 판을 누르는 데 끼지 않는다 */
 .hint-overlay > .hint-links {
   z-index: 2;
-  border: 0;
-  overflow: visible;
   pointer-events: none;
+}
+
+.hint-links > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
 .hint-links .link {
