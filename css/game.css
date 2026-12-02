@@ -1161,16 +1161,17 @@ body[data-pad="hide"] .key-guide {
   opacity: 0.25;
 }
 
-/* 다음 숫자 힌트: 앞 단계에서 지운 후보(아직 메모에 남아 있음)는 내 메모와 힌트 그림 모두에서 흐린 취소선 */
-.note.is-struck,
+/* 다음 숫자 힌트: 앞 단계에서 지워진 후보는 자리에 옅은 취소선으로 남긴다(지금 단계의 근거보다 눈에 덜 띄게) */
+.note.is-gone,
 .hint-overlay .hint-candidate.carried {
-  color: var(--hint-off);
+  color: var(--text-faint);
   text-decoration: line-through;
-  opacity: 0.6;
+  text-decoration-thickness: 1px;
+  opacity: 0.45;
 }
 
 .hint-tag-carried {
   border-style: dashed;
-  color: var(--hint-off);
-  opacity: 0.8;
+  color: var(--text-faint);
+  font-weight: 600;
 }

@@ -257,6 +257,27 @@ export const applyHintStep = (game, step, cands) => {
 };
 
 /**
+ * 메모에서 후보를 지운다(메모에 있는 것만, 빈 메모는 채우지 않는다). 한 조작으로 기록한다(되돌리기 한 번).
+ * 다음 숫자 힌트가 중간 단계를 지나갈 때 그 단계가 지운 후보를 내 메모에도 반영하는 데 쓴다.
+ * @param {Game} game
+ * @param {Array<[number, number]>} list [칸, 숫자]
+ * @returns {Array<[number, number]>} 실제로 지운 것
+ */
+export const eraseNotes = (game, list) => {
+  const { changes, touch } = recorder(game);
+  /** @type {Array<[number, number]>} */
+  const erased = [];
+  for (const [c, d] of list) {
+    if (!editable(game, c) || game.board[c] !== 0 || !(game.notes[c] & bit(d))) continue;
+    touch(c);
+    game.notes[c] &= ~bit(d);
+    erased.push([c, d]);
+  }
+  if (changes.length) commit(game, changes);
+  return erased;
+};
+
+/**
  * 후보 채우기: 빈칸마다 지금 판에서 가능한 후보를 메모로 적는다(되돌리기 한 번으로 되돌린다).
  * 메모가 있던 칸은 그 메모에서 이미 불가능해진 숫자만 지운다(내가 지운 후보는 되살리지 않는다).
  * @param {Game} game

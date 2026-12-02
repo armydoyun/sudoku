@@ -47,7 +47,7 @@ export const renderExplanation = (container, text, visual, examples, carried = f
   if (roles.has("assumed-in")) label("가정에서 들어감", "hint-tag-in");
   if (roles.has("assumed-out")) label("가정에서 빠짐", "hint-tag-assumed-out");
   if (roles.has("off")) label("이번에 지울 후보", "hint-tag-remove");
-  if (carried) label("앞 단계에서 지운 후보", "hint-tag-carried");
+  if (carried) label("앞 단계에서 지워진 후보", "hint-tag-carried");
   if (roles.has("place")) label("확정할 숫자", "hint-tag-in");
   const groups = new Map();
   for (const { group, role } of visual.cells)

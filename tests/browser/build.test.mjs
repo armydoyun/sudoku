@@ -500,72 +500,58 @@ test("힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장�
   await ctx.close();
 });
 
-test("다음 숫자의 중간 단계: 앞 단계가 지운 후보는 취소선으로 남기고, 지우고 넘어가기로 메모에서 지운다", async () => {
+test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보를 메모에서 지우고, 판에는 옅은 취소선으로 남긴다", async () => {
   const { saved } = multiStepGame();
   const { ctx, page, errors } = await openApp();
   await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
   await page.reload();
   await page.locator("#continue-game").click();
   await waitBoard(page);
-  await page.keyboard.press("f"); // 후보 채우기: 지운 후보가 메모에 보이게
+  await page.keyboard.press("f"); // 후보 채우기: 지울 후보가 메모에 있게
   await page.locator("#hint").click();
   const bar = page.locator(".hint-timeline");
   const apply = page.locator("#hint-apply");
-  const dots = () => page.locator("#hint-dots").textContent();
-  // 첫 해법 단계의 마지막 장면: 시작 → (↓) 첫 단계 → (↓) 둘째 단계 → (←) 첫 단계 끝
-  await bar.focus();
-  for (const key of ["Home", "ArrowDown", "ArrowDown", "ArrowLeft"]) await page.keyboard.press(key);
-  const end = await dots();
-  assert.equal(await apply.innerText(), "지우고 넘어가기");
-  assert.equal(await apply.isDisabled(), false);
+  const gone = page.locator(".cell .note.is-gone");
+  const goneList = () =>
+    gone.evaluateAll(ns =>
+      ns.map(n => [Number(n.closest(".cell").dataset.index), [...n.parentElement.children].indexOf(n) + 1])
+    );
+  const savedNote = ([c, d]) =>
+    page.evaluate(
+      ([c, d]) => Boolean(JSON.parse(localStorage.getItem("sudoku.current")).notes[c] & (1 << (d - 1))),
+      [c, d]
+    );
 
-  // 지우지 않고 넘어가면 앞 단계가 지운 후보는 판에서 취소선
-  await page.keyboard.press("ArrowRight");
-  const struck = page.locator(".cell .note.is-struck");
-  assert.ok((await struck.count()) > 0);
-  const [cellIndex, digit] = await struck
-    .first()
-    .evaluate(n => [Number(n.closest(".cell").dataset.index), [...n.parentElement.children].indexOf(n) + 1]);
-  assert.equal(await page.locator("#hint-text .hint-tag-carried").count(), 1);
-
-  // 돌아가 지우고 넘어가기: 메모에서 지우고 다음 장면, 취소선은 사라진다
-  await page.keyboard.press("ArrowLeft");
-  assert.equal(await dots(), end);
-  await apply.click();
-  assert.notEqual(await dots(), end, "다음 장면으로");
-  assert.equal(await struck.count(), 0);
-  const note = page.locator(`.cell[data-index="${cellIndex}"] .note`).nth(digit - 1);
-  assert.equal(await note.textContent(), "", "메모에서 지워졌다");
-  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /메모에서 지웠어요/);
-  // 다시 돌아가면 이미 지운 단계
+  // 시작 → 첫 해법 단계: 아직 지운 것이 없다
   await bar.focus();
-  await page.keyboard.press("ArrowLeft");
-  assert.equal(await apply.innerText(), "지웠어요");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await gone.count(), 0);
+  const label = await apply.innerText();
+  assert.match(label, /^\d 넣기$/);
+
+  // 둘째 단계로 넘어가면 첫 단계가 지운 후보를 메모에서 지우고, 자리에는 옅은 취소선
+  await page.keyboard.press("ArrowDown");
+  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /메모에서도 지웠어요/);
+  const left = await goneList();
+  assert.ok(left.length > 0);
+  for (const at of left) assert.equal(await savedNote(at), false, `${at} 메모에서 지워짐`);
+  assert.equal(await page.locator("#hint-text .hint-tag-carried").textContent(), "앞 단계에서 지워진 후보");
+  assert.equal(await apply.innerText(), label, "따로 누를 버튼은 없다");
   assert.equal(await apply.isDisabled(), true);
 
   // 되돌리기 한 번이면 메모가 돌아온다(힌트는 닫힌다)
   await page.keyboard.press("Escape");
   await page.keyboard.press("z");
-  assert.equal(await note.textContent(), String(digit));
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 되돌림`);
 
-  // 지우지 않고 마지막 넣기까지 가면, 남은 앞 단계 후보도 함께 지운다(되돌리기 한 번에 함께 돌아온다)
+  // 다음 장면 버튼으로 끝까지 가도 같다. 마지막 넣기 뒤에는 지운 후보가 메모에 없다
   await page.locator("#hint").click();
-  await bar.focus();
-  await page.keyboard.press("End");
-  const left = await struck.evaluateAll(ns =>
-    ns.map(n => [Number(n.closest(".cell").dataset.index), [...n.parentElement.children].indexOf(n) + 1])
-  );
-  assert.ok(left.length > 0);
+  const next = page.locator('#hint-nav [aria-label="다음 장면"]');
+  while (!(await next.isDisabled())) await next.click();
   await apply.click();
-  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /앞 단계 후보 \d+개도 메모에서 지웠어요/);
-  const noteAt = ([c, d]) =>
-    page
-      .locator(`.cell[data-index="${c}"]`)
-      .evaluate((cell, d) => cell.querySelectorAll(".note")[d - 1]?.textContent ?? "-", d);
-  // 숫자를 넣은 칸은 메모가 없다("-"). 나머지 칸에서는 지워졌다("")
-  for (const at of left) assert.notEqual(await noteAt(at), String(at[1]), `${at} 지워짐`);
-  await page.keyboard.press("z");
-  for (const at of left) assert.equal(await noteAt(at), String(at[1]), `${at} 되돌림`);
+  for (const at of left) assert.equal(await savedNote(at), false);
+  assert.equal(await gone.count(), 0, "힌트를 닫으면 취소선도 없다");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
