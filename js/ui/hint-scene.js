@@ -70,7 +70,7 @@ export const renderExplanation = (container, text, visual, examples, carried = n
     ["place", "확정할 숫자", "in"],
     ["off", "이번에 지울 후보", "remove"],
     ["blocked", "이미 불가능", "out"],
-    ["assumed-in", "가정에서 들어감", "in"],
+    ["assumed-in", "가정에서 들어감", "assumed-in"],
     ["assumed-out", "가정에서 빠짐", "assumed-out"],
   ];
   // 그룹: 칸 테두리·후보·단위에 붙은 같은 글자(중심이 있으면 "중심")
@@ -92,8 +92,12 @@ export const renderExplanation = (container, text, visual, examples, carried = n
     if (name) groupOf(name).cands.push([cell, digit]);
   }
   for (const { unit, group } of visual.units) if (group) groupOf(group).units.push(unit);
+  // 이름: 중심이 있으면 나머지는 날개(XY-Wing류), 칸 묶음이면 묶음(ALS·체인), 후보만 칠한 색이면 그룹(색칠)
+  const hasPivot = [...groups.values()].some(g => g.pivot);
+  const labelOf = (/** @type {{ pivot: boolean, cells: number[] }} */ g) =>
+    g.pivot ? "중심" : hasPivot ? "날개" : g.cells.length ? "묶음" : "그룹";
   for (const [name, g] of [...groups].sort(([a], [b]) => a.localeCompare(b)))
-    tags.append(legendTag({ label: g.pivot ? "중심" : "그룹", kind: "group", ...g, group: name }));
+    tags.append(legendTag({ label: labelOf(g), kind: "group", ...g, group: name }));
   // 그룹 다음에 역할(지울 후보·확정할 숫자…), 맨 끝에 앞 단계에서 지워진 후보
   for (const [role, label, kind] of ROLE_TAGS) {
     const marks = marksOf(role);
@@ -104,6 +108,14 @@ export const renderExplanation = (container, text, visual, examples, carried = n
         ? legendTag({ label, kind, cells: marks.map(m => m.cell) })
         : legendTag({ label, kind, cands: marks.map(m => /** @type {[number, number]} */ ([m.cell, m.digit])) })
     );
+  }
+  // 링크 선: 강한(실선)·약한(점선). 짚으면 링크 양 끝 후보를
+  for (const [strong, label, kind] of /** @type {const} */ ([
+    [true, "강한 링크", "link-strong"],
+    [false, "약한 링크", "link-weak"],
+  ])) {
+    const links = visual.links.filter(link => link.strong === strong && !link.faint);
+    if (links.length) tags.append(legendTag({ label, kind, cands: links.flatMap(link => [link.from, link.to]) }));
   }
   if (carried.size) {
     /** @type {Array<[number, number]>} */
@@ -147,6 +159,7 @@ export const createResultSwitch = onChange => {
     radio: true,
     onChange: value => onChange(value === "evidence"),
   });
+  element.title = "판에 결과만 보일지, 결과를 이끈 근거도 함께 보일지 고른다";
   const render = (/** @type {boolean} */ visible, /** @type {boolean} */ show) => {
     element.classList.toggle("is-invisible", !visible);
     element.inert = !visible;

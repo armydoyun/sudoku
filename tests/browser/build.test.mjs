@@ -1667,6 +1667,11 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
     await next.click();
     assert.equal(await overlayCount(page, ".mark"), 2);
     assert.match(await hintText(page), link.strong ? /들어가야 해요/ : /빠져요/);
+    // 지금 따라가는 링크 하나를 선으로: 강한 링크는 실선, 약한 링크는 점선
+    // 체인의 나머지 링크는 옅게(맥락) 깔린다
+    assert.equal(await overlayCount(page, ".hint-links .link:not(.is-faint)"), 1);
+    assert.equal(await overlayCount(page, `${link.strong ? ".link-strong" : ".link-weak"}:not(.is-faint)`), 1);
+    assert.equal(await overlayCount(page, ".hint-links .link.is-faint"), step.visual.links.length - 1);
   }
   await next.click();
   assert.match(await hintText(page), /처음 후보인 .* 들어가는 경우/);
@@ -1676,9 +1681,11 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   // 근거와 결과: 양 끝만이 아니라 체인의 모든 후보를 근거로 보인다
   const chainMarks = step.visual.cands.filter(mark => mark.role === "on").length;
   assert.ok(chainMarks > 2);
-  assert.equal(await overlayCount(page, "svg"), 0);
+  assert.equal(await overlayCount(page, ".hint-links .link"), step.visual.links.length);
   assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
   assert.equal(await overlayCount(page, ".mark-on"), chainMarks);
+  assert.equal(await card.locator(".hint-tag-link-strong").count(), 1);
+  assert.equal(await card.locator(".hint-tag-link-weak").count(), 1);
   const result = card.getByRole("radio", { name: "결과만", exact: true });
   const evidence = card.getByRole("radio", { name: "근거와 결과", exact: true });
   assert.equal(await evidence.getAttribute("aria-checked"), "true");
@@ -1689,6 +1696,7 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   assert.equal(await evidence.getAttribute("aria-checked"), "false");
   assert.equal(await overlayCount(page, ".mark-on"), 0);
   assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
+  assert.equal(await overlayCount(page, "svg"), 0, "결과만: 링크 선도 뺀다");
   await result.press("ArrowRight");
   assert.equal(await evidence.getAttribute("aria-checked"), "true");
   assert.equal(await overlayCount(page, ".mark-on"), chainMarks);
@@ -1736,6 +1744,53 @@ test("유니크 렉탱글: 두 가상 배치는 설명 카드에서만 보여 �
   assert.deepEqual([a, b, c, d], [a, b, b, a]);
   assert.deepEqual(examples[1], [b, a, a, b]);
   assert.deepEqual(await boardDigits(page), before);
+  await ctx.close();
+});
+
+test("브라우저 배율이 바뀌어 판 테두리가 얇아져도 칸이 판 안쪽을 가득 채운다(오른쪽 빈틈 없음)", async () => {
+  const { ctx, page } = await openApp();
+  await openPuzzle(page);
+  for (const zoom of [1, 0.9, 0.8, 0.67, 1.25]) {
+    // 브라우저 배율처럼 레이아웃 전체에 배율을 건다(테두리는 기기 픽셀로 내림된다)
+    await page.evaluate(z => (document.documentElement.style.zoom = String(z)), zoom);
+    const gap = await page.locator("#board").evaluate(board => {
+      const inner = board.getBoundingClientRect().right - parseFloat(getComputedStyle(board).borderRightWidth);
+      return inner - board.querySelectorAll(".cell")[8].getBoundingClientRect().right;
+    });
+    assert.ok(Math.abs(gap) < 0.75, `배율 ${zoom}: 오른쪽 빈틈 ${gap}px`);
+  }
+  await ctx.close();
+});
+
+test("넓은 화면: 설명 카드는 오른쪽 칸에 머물러 판을 가리지 않고, 페이지에 세로 스크롤을 만들지 않는다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 1280, height: 800 } });
+  await openHintFixture(page, 523658, "aic");
+  const scrollable = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  const before = await scrollable();
+  await page.keyboard.press("g");
+  const card = page.locator("#hint-card");
+  assert.equal(await page.locator("#hint-dock > #hint-card").count(), 1);
+  assert.equal(await card.evaluate(node => node.classList.contains("is-floating")), false);
+  assert.equal(await page.locator("#key-guide").isVisible(), false, "키보드 안내 자리를 카드가 쓴다");
+  const next = card.getByRole("button", { name: "다음 장면" });
+  let first;
+  while (!(await next.isDisabled())) {
+    const board = await page.locator("#board").boundingBox();
+    const box = await card.boundingBox();
+    first ??= box;
+    assert.deepEqual(box, first, "장면을 넘겨도 카드 자리·크기가 그대로");
+    assert.ok(box.x >= board.x + board.width, "판을 가리지 않는다");
+    assert.ok(box.y + box.height <= 800, "화면 안에서 끝난다");
+    assert.equal(await scrollable(), before, "페이지가 길어지지 않는다");
+    await next.click();
+  }
+  await page.getByRole("button", { name: "힌트 닫기" }).evaluate(button => button.click());
+  assert.ok(await page.locator("#key-guide").isVisible());
+  await page.keyboard.press("g");
+  await page.setViewportSize({ width: 390, height: 800 });
+  // 좁아지면 숫자 패드 자리로 옮기고, 패드는 자리만 남긴다
+  await page.waitForFunction(() => document.querySelector("#hint-dock-pad > #hint-card") !== null);
+  assert.equal(await page.locator("#pad").evaluate(pad => getComputedStyle(pad).visibility), "hidden");
   await ctx.close();
 });
 

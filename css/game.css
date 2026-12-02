@@ -240,7 +240,9 @@ body[data-screen="play"] .home {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: repeat(9, var(--cell-size));
+  /* 열은 남은 폭을 9등분: 브라우저 배율에 따라 테두리가 기기 픽셀로 내림되어 얇아져도(예: 90%에서 2px → 1.11px)
+     칸이 그만큼 채워 오른쪽에 빈틈이 남지 않는다. 행은 내용 높이라 늘 맞는다 */
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   grid-template-rows: repeat(9, var(--cell-size));
   border: var(--board-border) solid var(--grid-box);
   border-radius: var(--radius-l);
@@ -721,11 +723,6 @@ body[data-pad="hide"] .key-guide {
   display: none;
 }
 
-.hint-card.is-floating {
-  position: absolute;
-  margin: 0;
-}
-
 .hint-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -754,6 +751,11 @@ body[data-pad="hide"] .key-guide {
   cursor: pointer;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* 단계가 하나뿐인 힌트는 막대 자리도 두지 않는다(한 힌트 안에서는 바뀌지 않으므로 장면을 넘겨도 배치가 그대로) */
+.hint-timeline.is-invisible {
+  display: none;
 }
 
 .hint-timeline:focus-visible {
@@ -836,7 +838,11 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-text {
+  /* 높이는 이 힌트의 가장 긴 설명에 맞춘다(js/ui/game.js layoutHint). 재기 전 기본값 */
   block-size: 7lh;
+  color: var(--text);
+  font-size: var(--text-l);
+  line-height: 1.55;
   overflow: auto;
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -849,43 +855,13 @@ body[data-pad="hide"] .key-guide {
 
 .hint-nav {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto auto auto minmax(0, 1fr);
   gap: var(--space-1);
 }
 
 @media (max-width: 680px) {
   .hint-panel {
     width: calc(var(--cell-size) * 9 + 4px);
-  }
-
-  .hint-card {
-    width: 100%;
-  }
-
-  .hint-card.is-floating {
-    width: min(calc(var(--cell-size) * 5.2), calc(100% - var(--space-2)));
-    gap: var(--space-1);
-    padding: var(--space-2);
-  }
-
-  .hint-card.is-floating .hint-chip {
-    font-size: var(--text-s);
-  }
-
-  .hint-card.is-floating .hint-text {
-    block-size: 3.5lh;
-    font-size: var(--text-xs);
-    line-height: 1.4;
-  }
-
-  .hint-card.is-floating .btn {
-    --btn-px: var(--space-2);
-    --btn-font: var(--text-xs);
-  }
-
-  .hint-card.is-floating .segmented {
-    --seg-px: var(--space-1);
-    --seg-font: var(--text-xs);
   }
 }
 
@@ -924,24 +900,29 @@ body[data-pad="hide"] .key-guide {
 }
 
 :is(.hint-overlay, .hint-tags) [data-group="C"] {
-  --hint-ink: var(--hint-three);
-}
-
-:is(.hint-overlay, .hint-tags) [data-group="D"] {
   --hint-ink: var(--hint-four);
 }
 
-.hint-overlay :is(.house, .frame) {
+:is(.hint-overlay, .hint-tags) [data-group="D"] {
+  --hint-ink: var(--hint-result);
+}
+
+/* 음영은 칸 테두리와 첫(주) 단위에만 — 여러 단위가 겹쳐 칠해져 얼룩지지 않게. 다른 단위는 테두리로만 */
+.hint-overlay :is(.house.is-primary, .frame) {
   background-color: color-mix(in srgb, var(--hint-ink) 10%, transparent);
 }
 
-/* 강조선은 셀 안쪽 면에 붙이고 셀 오른쪽·아래쪽의 기존 격자선을 비운다. */
-.hint-overlay .house.is-primary::after {
+/* 강조선은 셀 안쪽 면에 붙이고 셀 오른쪽·아래쪽의 기존 격자선을 비운다. 덮개(지우는 쪽) 단위는 점선 */
+.hint-overlay .house::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 2;
   border: var(--board-border) solid var(--hint-ink);
+}
+
+.hint-overlay .house-cover::after {
+  border-style: dashed;
 }
 
 .hint-overlay .frame-pivot {
@@ -952,30 +933,33 @@ body[data-pad="hide"] .key-guide {
   background-color: color-mix(in srgb, var(--hint-ink) 18%, transparent);
 }
 
-/* 그룹 꼬리표: 칸 뒤 배경에 옅게 깔린 큰 글자. 그룹 칸 그림 안에서 맨 아래에 두어 후보 숫자를 가리지 않는다
-   (후보·숫자는 이 위에 그린다). 범례 꼬리표의 글자 견본과 같은 글자 */
+/* 그룹 꼬리표: 칸 오른쪽 아래 모서리의 작은 글자 배지(그룹 색 바탕). 후보 숫자는 칸 안 3×3 자리 가운데라
+   모서리 배지가 숫자를 가리지 않는다. 범례 꼬리표의 글자 견본과 같은 글자 */
 .hint-overlay .group-badge {
   position: absolute;
-  inset: 0;
-  z-index: 0;
+  inset: auto 1px 1px auto;
+  z-index: 3;
   display: grid;
   place-items: center;
-  color: var(--hint-ink);
-  font: 800 calc(var(--cell-size) * 0.62) / 1 var(--font-num);
-  opacity: 0.2;
+  min-width: calc(var(--cell-size) * 0.26);
+  height: calc(var(--cell-size) * 0.26);
+  padding-inline: 2px;
+  border-radius: var(--radius-s);
+  background: var(--hint-ink);
+  color: var(--surface);
+  font: 800 calc(var(--cell-size) * 0.19) / 1 var(--font-num);
   pointer-events: none;
 }
 
-/* 단위(행·열·상자)에 붙은 글자는 단위 가운데가 아니라 첫 칸 크기로 */
+/* 단위(행·열·상자)에 붙은 글자는 단위 끝이 아니라 첫 칸 모서리에 */
 .hint-overlay .house > .group-badge {
-  inset: 0 auto auto 0;
-  width: var(--cell-size);
-  height: var(--cell-size);
+  inset: calc(var(--cell-size) - var(--cell-size) * 0.26 - 1px) auto auto
+    calc(var(--cell-size) - var(--cell-size) * 0.26 - 1px);
 }
 
 /* 그룹 칸은 그룹 색 테두리로도 묶는다 */
 .hint-overlay .frame[data-group] {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hint-ink) 75%, transparent);
+  box-shadow: inset 0 0 0 2px var(--hint-ink);
 }
 
 .hint-overlay .frame-pivot[data-group] {
@@ -1001,11 +985,14 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-overlay .mark {
-  background: color-mix(in srgb, var(--hint-ink) 22%, transparent);
+  background: color-mix(in srgb, var(--hint-ink) 34%, transparent);
+  box-shadow: inset 0 0 0 var(--border-w) color-mix(in srgb, var(--hint-ink) 70%, transparent);
   color: var(--text);
+  font-weight: 800;
 }
 
 .hint-overlay .mark-off {
+  --hint-ink: var(--hint-off);
   background: color-mix(in srgb, var(--hint-off) 24%, transparent);
   color: var(--hint-off);
   text-decoration: line-through;
@@ -1014,15 +1001,22 @@ body[data-pad="hide"] .key-guide {
 .hint-overlay .place {
   display: grid;
   place-items: center;
-  color: var(--hint-on);
+  color: var(--hint-result);
   font: 800 calc(var(--cell-size) * 0.5) / 1 var(--font-num);
 }
 
+/* 단서 칸(이미 놓인 근거 숫자): 칸 전체를 근거 색으로 옅게, 숫자는 근거 색 */
 .cell.is-hint-clue {
-  --hint-clue-fill: color-mix(in srgb, var(--hint-two) 17%, var(--surface));
-  background: linear-gradient(var(--hint-clue-fill), var(--hint-clue-fill)) center / 55% 70% no-repeat padding-box;
-  color: var(--hint-two);
+  background: color-mix(in srgb, var(--hint-on) 18%, var(--surface)) padding-box;
+  color: var(--hint-on);
   font-weight: 900;
+}
+
+/* 앞 장면에서 본 단서: 더 옅게, 숫자는 본래 색(지금 장면의 단서만 눈에 띄게) */
+.cell.is-hint-clue.is-hint-clue-past {
+  background: color-mix(in srgb, var(--hint-on) 7%, var(--surface)) padding-box;
+  color: var(--cell-given);
+  font-weight: 800;
 }
 
 /* 같은 자리에 원래 메모와 힌트 후보가 겹치지 않게 한다. */
@@ -1032,6 +1026,10 @@ body[data-pad="hide"] .key-guide {
 
 .hint-text > p {
   margin: 0;
+}
+
+.hint-compare.is-collapsed {
+  display: none;
 }
 
 .hint-compare {
@@ -1082,13 +1080,20 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-tag-in {
-  --hint-ink: var(--hint-on);
+  --hint-ink: var(--hint-result);
 }
 
-.hint-tag-out,
-.hint-tag-remove,
-.hint-tag-assumed-out {
+.hint-tag-remove {
   --hint-ink: var(--hint-off);
+}
+
+.hint-tag-out {
+  --hint-ink: var(--hint-blocked);
+}
+
+.hint-tag-assumed-in,
+.hint-tag-assumed-out {
+  --hint-ink: var(--hint-assume);
 }
 
 .hint-tag-out .tag-key,
@@ -1097,10 +1102,35 @@ body[data-pad="hide"] .key-guide {
   box-shadow: inset 0 0 0 var(--border-w) var(--hint-ink);
 }
 
+.hint-tag-assumed-in .tag-key {
+  background: color-mix(in srgb, var(--hint-ink) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--hint-ink);
+}
+
 .hint-tag-assumed-out .tag-key {
   box-shadow: none;
   outline: var(--border-w) dashed var(--hint-ink);
   outline-offset: -1px;
+}
+
+/* 링크 꼬리표: 견본은 판의 선 모양(강한 링크 실선, 약한 링크 점선) */
+.hint-tag-link-strong {
+  --hint-ink: var(--hint-on);
+}
+
+.hint-tag-link-weak {
+  --hint-ink: var(--hint-on);
+}
+
+:is(.hint-tag-link-strong, .hint-tag-link-weak) .tag-key {
+  height: 0;
+  background: transparent;
+  border-block-start: 2px solid var(--hint-ink);
+  border-radius: 0;
+}
+
+.hint-tag-link-weak .tag-key {
+  border-block-start-style: dashed;
 }
 
 /* 앞 단계에서 지워진 후보: 판의 표시처럼 옅게 */
@@ -1116,9 +1146,15 @@ body[data-pad="hide"] .key-guide {
   box-shadow: inset 0 0 0 var(--border-w) var(--hint-ink);
 }
 
+/* 가상 배치 2×2: 칸 크기만큼만(이름표 폭으로 늘어나 테두리가 겹쳐 보이지 않게) */
 .hint-example {
   display: grid;
-  grid-template-columns: repeat(2, 1.25em);
+  grid-template-columns: repeat(2, 1.7em);
+  grid-auto-rows: 1.7em;
+  align-items: center;
+  width: max-content;
+  font-size: var(--text-l);
+  font-weight: 800;
   text-align: center;
   gap: var(--border-w);
   background: var(--border);
@@ -1140,23 +1176,102 @@ body[data-pad="hide"] .key-guide {
   margin: 0;
 }
 
+/* 설명 카드 자리: 입력 영역 위에 겹쳐 둔다 — 넓은 화면은 오른쪽 칸의 키보드 안내 자리, 좁은 화면은 숫자 패드 자리.
+   자리 자체는 높이 0(앞뒤 간격도 지운다)이라 카드가 없을 때 배치가 그대로다. 설명 칸 높이는 js가 맞춘다(layoutHint) */
+.hint-dock {
+  position: relative;
+  min-width: 0;
+}
+
+.hint-dock-side {
+  margin-block-end: calc(-1 * var(--space-4));
+}
+
+.hint-dock-pad {
+  display: none;
+  margin-block-end: calc(-1 * var(--space-3));
+}
+
+.hint-dock > .hint-card {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+}
+
+.stage-side:has(> .hint-dock-side > .hint-card:not([hidden])) .key-guide,
+.stage:has(.hint-dock-pad > .hint-card:not([hidden])) :is(.pad, .key-guide) {
+  visibility: hidden;
+}
+
+@media (max-width: 680px) {
+  .hint-dock-side {
+    display: none;
+  }
+
+  .hint-dock-pad {
+    display: block;
+  }
+}
+
+/* 링크 선: 강한 링크는 실선, 약한 링크는 점선(색은 근거 강조색). 칸 위·후보 숫자 밑, 판을 누르는 데 끼지 않는다 */
+.hint-overlay > .hint-links {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.hint-links > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hint-links .link {
+  fill: none;
+  stroke: var(--hint-on);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.hint-links .link-weak {
+  stroke-dasharray: 4px 4px;
+}
+
+/* 맥락 링크(체인의 나머지)와 링크가 많은 장면은 가늘고 옅게 */
+.hint-links .link.is-faint {
+  stroke-width: 1px;
+  opacity: 0.35;
+}
+
+.hint-links.is-dense .link:not(.is-faint) {
+  stroke-width: 1.5px;
+  opacity: 0.75;
+}
+
+/* 이미 불가능: 회색 취소선(지울 후보의 빨강과 구분) */
 .hint-overlay .mark-blocked {
   background: none;
-  color: var(--hint-off);
+  box-shadow: none;
+  color: var(--hint-blocked);
+  font-weight: 700;
   text-decoration: line-through;
 }
 
+/* 가정: 색 없이 모양으로 — 들어감은 실선 테두리, 빠짐은 점선 테두리 */
 .hint-overlay .mark-assumed-in {
-  color: var(--hint-on);
-  background: color-mix(in srgb, var(--hint-on) 13%, transparent);
-  box-shadow: inset 0 0 0 var(--border-w) currentColor;
+  color: var(--hint-assume);
+  background: color-mix(in srgb, var(--hint-assume) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--hint-assume);
 }
 
 .hint-overlay .mark-assumed-out {
   background: none;
-  color: var(--hint-off);
-  outline: var(--border-w) dashed currentColor;
-  outline-offset: calc(-1 * var(--border-w));
+  box-shadow: none;
+  color: var(--hint-assume);
+  outline: 1.5px dashed var(--hint-assume);
+  outline-offset: -1.5px;
 }
 
 /* 숫자 현황(1~9): 판과 같은 폭의 아홉 칸. 남은 개수는 숫자 아래, 9개를 다 채운 숫자는 흐리게(체크) */
@@ -1187,11 +1302,12 @@ body[data-pad="hide"] .key-guide {
 }
 
 /* ---- 힌트 글의 위치 이름(칸·행·열·상자): 점선 밑줄, 올리거나 누르면 판에서 그 자리를 보인다 ---- */
+/* 굵은 글자와 아주 옅은 밑줄로만 구분한다(한 문장에 위치가 여럿이어도 어수선하지 않게). 올리거나 누르면 또렷하게 */
 .loc-ref {
   color: var(--text);
   font-weight: 700;
-  text-decoration: underline dotted;
-  text-decoration-thickness: 1.5px;
+  text-decoration: underline dotted color-mix(in srgb, var(--text-faint) 55%, transparent);
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   border-radius: var(--radius-s);
   cursor: pointer;
@@ -1200,7 +1316,10 @@ body[data-pad="hide"] .key-guide {
 .loc-ref:hover,
 .loc-ref[aria-pressed="true"] {
   background: var(--surface-2);
-  text-decoration-style: solid;
+}
+
+.loc-ref:not(.hint-tag):is(:hover, [aria-pressed="true"]) {
+  text-decoration: underline solid var(--text);
 }
 
 .loc-ref:focus-visible {
@@ -1254,11 +1373,6 @@ body[data-pad="hide"] .key-guide {
   .loc-peek {
     animation: none;
   }
-}
-
-/* 떠 있는 힌트 카드가 짚은 자리를 가리면 잠시 비쳐 보이게 */
-.hint-card.is-see-through {
-  opacity: 0.25;
 }
 
 /* 다음 숫자 힌트: 앞 단계에서 지워진 후보는 자리에 옅은 취소선으로 남긴다(지금 단계의 근거보다 눈에 덜 띄게) */

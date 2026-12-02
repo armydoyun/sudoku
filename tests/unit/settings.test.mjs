@@ -24,8 +24,11 @@ test("설정: 모르는 값은 기본값으로", () => {
       showTimer: true,
       pad: "hide",
       autoClearNotes: false,
+      hintDetail: "full",
       keymap: DEFAULT_SETTINGS.keymap,
     }
   );
   assert.equal(normalizeSettings({ pad: "sometimes" }).pad, "auto");
+  assert.equal(normalizeSettings({ hintDetail: "brief" }).hintDetail, "brief");
+  assert.equal(normalizeSettings({ hintDetail: "short" }).hintDetail, "full");
 });

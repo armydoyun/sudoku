@@ -15,6 +15,8 @@ const frame = (text, marks = {}) => ({ text, visual: { units: [], cells: [], can
 const house = (/** @type {number} */ unit) => ({ unit, role: /** @type {const} */ ("focus") });
 const focus = (/** @type {number} */ cell) => ({ cell, role: /** @type {const} */ ("pivot") });
 const clue = (/** @type {number} */ cell) => ({ cell, role: /** @type {const} */ ("clue") });
+/** 앞 장면에서 본 단서: 옅게(지금 장면의 단서와 구분) */
+const pastClues = (/** @type {Visual["cells"]} */ clues) => clues.map(mark => ({ ...mark, faint: true }));
 const pattern = (/** @type {number} */ cell) => ({ cell, role: /** @type {const} */ ("pattern") });
 const commonHouse = (/** @type {number} */ a, /** @type {number} */ b) =>
   CELL_UNITS[a].find(unit => CELL_UNITS[b].includes(unit));
@@ -110,7 +112,9 @@ const resultFrame = (step, lesson, text) => {
   ]
     .filter(mark => !taken.has(keyOf(mark)))
     .map(mark => ({ ...mark, group: mark.group ?? groupOf(mark.cell) }));
-  const clues = lesson.flatMap(({ visual }) => visual.cells.filter(mark => mark.role === "clue"));
+  const clues = lesson.flatMap(({ visual }) =>
+    visual.cells.filter(mark => mark.role === "clue").map(mark => clue(mark.cell))
+  );
   const cells = uniqueBy(
     [
       ...step.placements.map(([cell]) => focus(cell)),
@@ -182,6 +186,7 @@ const explainNakedSingle = ({ step, cands }, board) => {
     if (!found.length) continue;
     const digits = join(sortNum(found.map(index => board[index])));
     const first = !clues.length;
+    const past = pastClues(clues);
     clues.push(...found.map(clue));
     blocked.push(
       ...onCands(
@@ -194,7 +199,7 @@ const explainNakedSingle = ({ step, cands }, board) => {
         first
           ? `${unitName(unit)}에는 이미 ${josa(digits, "이")} 있어요. 그래서 ${cellName(cell)}에는 ${josa(digits, "을")} 넣을 수 없어요.`
           : `${unitName(unit)}에는 앞에서 지운 숫자 말고도 ${josa(digits, "이")} 있어요. ${found.length > 1 ? "이 숫자들도" : "이 숫자도"} ${cellName(cell)}에 넣을 수 없어요.`,
-        { units: [house(unit)], cells: [focus(cell), ...clues], cands: [...blocked] }
+        { units: [house(unit)], cells: [focus(cell), ...past, ...found.map(clue)], cands: [...blocked] }
       )
     );
   }
@@ -209,7 +214,7 @@ const explainNakedSingle = ({ step, cands }, board) => {
     frames.push(
       frame(
         `${josa(join(rest), "은")} 행·열·상자에 놓여 있지 않지만, 메모나 앞 장면에서 이미 ${cellName(cell)}의 후보에서 지운 숫자예요.`,
-        { cells: [focus(cell), ...clues], cands: [...blocked] }
+        { cells: [focus(cell), ...pastClues(clues)], cands: [...blocked] }
       )
     );
   }
@@ -257,6 +262,7 @@ const explainHiddenSingle = ({ step }, board) => {
   const blocked = [];
   for (const { blocker, group, cells: shut } of exclusions.values()) {
     const excluded = cellList(shut);
+    const past = pastClues(clues);
     if (blocker !== undefined) clues.push(clue(blocker));
     blocked.push(
       ...onCands(
@@ -269,7 +275,10 @@ const explainHiddenSingle = ({ step }, board) => {
         blocker === undefined || group === undefined
           ? `${excluded}의 후보에는 ${josa(digit, "이")} 없어요. 현재 메모나 앞 장면에서 이미 지운 후보예요.`
           : `${cellName(blocker)}에 이미 ${josa(digit, "이")} 있어요. 같은 ${lineKind(group)}에 있는 ${excluded}에는 ${josa(digit, "을")} 넣을 수 없어요.`,
-        { cells: [...shut.map(pattern), ...clues], cands: [...blocked] }
+        {
+          cells: [...shut.map(pattern), ...past, ...(blocker === undefined ? [] : [clue(blocker)])],
+          cands: [...blocked],
+        }
       )
     );
   }
@@ -442,13 +451,15 @@ const explainEmptyRectangle = step => {
       `${unitName(line.unit)}에서 ${josa(digit, "이")} 들어갈 수 있는 자리는 ${name(from)}와 ${name(to)} 두 곳뿐이에요. ${name(to)}가 들어가면 같은 줄의 ${name([target, digit])}는 빠져요.`,
       {
         units: [house(line.unit)],
-        cands: [...onCands([to], "assumed-in"), ...onCands([[target, digit]], "assumed-out")],
+        cands: [...onCands([from]), ...onCands([to], "assumed-in"), ...onCands([[target, digit]], "assumed-out")],
+        links: step.visual.links,
       }
     ),
     frame(
       `반대로 ${name(from)}가 들어가면 상자에서 같은 줄(${unitName(arm.unit)})의 자리가 모두 막혀요. 상자 안의 ${josa(digit, "은")} ${unitName(remainingHouse)}에 들어가야 하므로 ${name([target, digit])}는 이번에도 빠져요.`,
       {
-        units: [house(remainingHouse)],
+        // 막히는 줄(점선)과 상자의 숫자가 들어갈 줄(실선)을 함께
+        units: [house(remainingHouse), { unit: arm.unit, role: /** @type {const} */ ("cover") }],
         cands: [
           ...onCands([from], "assumed-in"),
           ...step.visual.cands
@@ -1096,6 +1107,8 @@ const explainChain = ({ step, cands }) => {
           ...onCands([from], strong ? "assumed-out" : "assumed-in"),
           ...onCands([to], strong ? "assumed-in" : "assumed-out"),
         ],
+        // 지금 따라가는 링크만 진하게, 체인의 나머지는 옅게 깔아 어디쯤인지 보인다
+        links: [...step.visual.links.filter(other => other !== link).map(other => ({ ...other, faint: true })), link],
       }
     );
   });
@@ -1176,6 +1189,19 @@ const explainNodeChain = ({ step, cands }) => {
           cands: [
             ...marksOf(from, strong ? "assumed-out" : from.cells.length > 1 ? "b" : "assumed-in"),
             ...marksOf(to, strong ? (to.cells.length > 1 ? "b" : "assumed-in") : "assumed-out"),
+          ],
+          // 묶음 노드는 자리가 여럿이라 선은 한 칸짜리 노드끼리만
+          links: [
+            ...step.visual.links.map(other => ({ ...other, faint: true })),
+            ...(from.cells.length === 1 && to.cells.length === 1
+              ? [
+                  {
+                    from: /** @type {Mark} */ ([from.cells[0], from.digit]),
+                    to: /** @type {Mark} */ ([to.cells[0], to.digit]),
+                    strong,
+                  },
+                ]
+              : []),
           ],
         }
       )

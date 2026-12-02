@@ -61,7 +61,7 @@
   --accent-ledge: #9fb553;
   --on-accent: #1b2411;
   --accent-soft: rgb(214 237 132 / 0.12);
-  /* 보조색: 강조색과 짝을 이루는 채도를 낮춘 파랑. 힌트 그림의 둘째 역할(덮개 줄·링크·둘째 색)에만 쓴다 */
+  /* 보조색: 강조색과 짝을 이루는 채도를 낮춘 파랑. 힌트 그림의 근거(근거 후보·단위·단서·링크·첫 그룹)에 쓴다 */
   --accent-2: #8fb6d8;
   --hint-three: #e9bd7f;
   --hint-four: #c9a7df;
@@ -156,9 +156,14 @@
   --cell-same: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --cell-selected: color-mix(in srgb, var(--accent) 30%, var(--surface));
   --cell-multi: color-mix(in srgb, var(--accent) 18%, var(--surface));
-  --hint-on: var(--accent);
-  --hint-two: var(--accent-2);
+  /* 힌트 그림의 역할 색(겹치지 않게): 근거·A 그룹 파랑 · 둘째 그룹·덮개 주황 · 결과(확정) 초록 · 지울 후보 빨강 ·
+     이미 불가능 회색 · 가정은 무채색(실선 = 들어감, 점선 = 빠짐) */
+  --hint-on: var(--accent-2);
+  --hint-two: var(--hint-three);
+  --hint-result: var(--accent);
   --hint-off: var(--cell-error);
+  --hint-blocked: var(--text-faint);
+  --hint-assume: var(--text);
   --cell-error: #ff8f7a;
   --cell-error-bg: rgb(255 143 122 / 0.14);
   /* 칸 색칠(색칠 모드 1~6): 역할 색에서 옅게 */

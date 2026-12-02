@@ -98,6 +98,19 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       checked: current.autoClearNotes,
       onChange: on => set({ autoClearNotes: on }),
     });
+    const hintDetail = segmented({
+      id: "set-hint-detail",
+      label: "힌트 설명",
+      options: [
+        ["full", "자세히"],
+        ["brief", "요약"],
+      ],
+      value: current.hintDetail,
+      onChange: v => {
+        setSegmented(hintDetail, v);
+        set({ hintDetail: /** @type {Settings["hintDetail"]} */ (v) });
+      },
+    });
     const timer = toggle({
       id: "set-timer",
       checked: current.showTimer,
@@ -121,6 +134,12 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
         label: "메모 자동 정리",
         hint: "숫자를 넣으면 같은 줄·칸·상자 메모에서 그 숫자를 지운다",
         control: autoClear,
+      }),
+      fieldRow({
+        id: "set-hint-detail",
+        label: "힌트 설명",
+        hint: "요약은 해법마다 핵심 설명과 결론만 보인다",
+        control: hintDetail,
       })
     );
   };
