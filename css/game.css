@@ -603,8 +603,7 @@ body[data-pad="hide"] .key-guide {
   font-size: var(--text-s);
 }
 
-/* 힌트 칸: [다음 숫자 | 다음 한 수] [후보 채우기] / 해법 칩 · 장면 점 / 한 줄 설명 / [이전 | 다음 | 넣기].
-   설명은 판 위 그림이 맡고 글은 한 줄 요약만. 글 칸은 비어 있어도 자리를 차지한다(바뀌어도 아래가 움직이지 않게) */
+/* 힌트 도구와 보드의 설명 카드 */
 .hint-panel {
   display: grid;
   gap: var(--space-2);
@@ -621,51 +620,55 @@ body[data-pad="hide"] .key-guide {
   grid-column: 1 / -1;
 }
 
+.hint-card {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-2);
+  width: min(100%, 18rem);
+  margin-block-start: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-w) solid var(--border-strong);
+  border-block-start: var(--space-1) solid var(--accent);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.hint-card[hidden] {
+  display: none;
+}
+
+.hint-card.is-floating {
+  position: absolute;
+  margin: 0;
+}
+
 .hint-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 24px;
+  color: var(--text-dim);
+  font-size: var(--text-s);
 }
 
 .hint-chip {
-  min-width: 0;
-  overflow: hidden;
+  margin: 0;
   color: var(--accent);
   font-size: var(--text-m);
-  font-weight: 800;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-.hint-dots {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 3px;
-  color: var(--text-faint);
+.hint-text,
+.hint-feedback {
+  margin: 0;
+  color: var(--text-dim);
   font-size: var(--text-s);
-  font-weight: 700;
-}
-
-.hint-dots > i {
-  width: 7px;
-  height: 7px;
-  border: 1.5px solid var(--border-strong);
-}
-
-.hint-dots > i.is-on {
-  border-color: var(--accent);
-  background: var(--accent);
+  line-height: 1.5;
 }
 
 .hint-text {
-  margin: 0;
-  min-height: calc(3 * 1.45em);
-  color: var(--text-dim);
-  font-size: var(--text-s);
-  line-height: 1.45;
+  min-block-size: 4.5em;
 }
 
 .hint-nav {
@@ -679,17 +682,18 @@ body[data-pad="hide"] .key-guide {
     width: calc(var(--cell-size) * 9 + 4px);
   }
 
-  .hint-text {
-    min-height: calc(2 * 1.45em);
+  .hint-card {
+    width: 100%;
   }
 }
 
 /* 힌트 그림: 판 위에 겹친 SVG. 클릭은 아래 칸으로 통과한다 */
 .hint-overlay {
   position: absolute;
-  inset: 2px;
+  inset: 2px auto auto 2px;
   width: calc(100% - 4px);
-  height: calc(100% - 4px);
+  height: auto;
+  aspect-ratio: 1;
   pointer-events: none;
   overflow: visible;
 }

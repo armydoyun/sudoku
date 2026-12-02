@@ -53,7 +53,7 @@ export const alsXz = (/** @type {Grid} */ g) => {
               eliminations: elim.map(c => [c, z]),
               cells: [...A.cells, ...B.cells],
               digits: [x, z],
-              detail: `두 묶음 A(${digitsOf(A.mask).join("")})·B(${digitsOf(B.mask).join("")})에서 ${josa(x, "은")} 한쪽에만 들어간다. 그래서 ${josa(z, "은")} A나 B에 반드시 있다`,
+              detail: `두 묶음 A(${digitsOf(A.mask).join("")})·B(${digitsOf(B.mask).join("")})에서 ${josa(x, "은")} 한쪽에만 들어가요. 그래서 ${josa(z, "은")} A나 B에 반드시 있어요.`,
               visual: {
                 cells: [
                   ...A.cells.map(cell => ({ cell, role: /** @type {const} */ ("a") })),

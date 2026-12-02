@@ -33,7 +33,7 @@ export const uniqueRectangle1 = (/** @type {Grid} */ g) => {
         eliminations: digitsOf(pair).map(d => [extra, d]),
         cells,
         digits: digitsOf(pair),
-        detail: `네 칸이 모두 ${digitsOf(pair).join("·")}만 가지면 해가 둘이 된다. 그래서 ${josa(cellName(extra), "은")} ${josa(digitsOf(pair).join("·"), "이")} 아니다`,
+        detail: `네 칸이 모두 ${digitsOf(pair).join("·")}만 가지면 해가 두 개가 돼요. 그래서 ${josa(cellName(extra), "은")} ${josa(digitsOf(pair).join("·"), "이")} 아니에요.`,
         visual: {
           cells: cells.map(cell => ({ cell, role: /** @type {const} */ ("pattern") })),
           cands: onCands(cells.flatMap(c => digitsOf(pair).map(d => /** @type {[number, number]} */ ([c, d])))),
@@ -62,7 +62,7 @@ export const uniqueRectangle2 = (/** @type {Grid} */ g) => {
           eliminations: elim.map(c => [c, extra]),
           cells,
           digits: [...digitsOf(pair), extra],
-          detail: `해가 하나이려면 지붕 두 칸 중 하나는 ${josa(extra, "이다")}. 두 칸을 모두 보는 칸은 ${josa(extra, "이")} 아니다`,
+          detail: `해가 하나이려면 지붕 두 칸 중 하나는 ${josa(extra, "이에요")}. 두 칸을 모두 보는 칸은 ${josa(extra, "이")} 아니에요.`,
           visual: {
             cells: cells.map(cell => ({ cell, role: /** @type {const} */ ("pattern") })),
             cands: onCands([

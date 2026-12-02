@@ -79,9 +79,7 @@
               <button id="hint-step" class="btn btn-small" type="button"><span class="btn-label">다음 한 수</span><kbd></kbd></button>
               <button id="fill-notes" class="btn btn-small btn-ghost hint-fill" type="button"><span data-icon="edit"></span><span class="btn-label">후보 채우기</span><kbd></kbd></button>
             </div>
-            <div class="hint-head"><span id="hint-chip" class="hint-chip"></span><span id="hint-dots" class="hint-dots"></span></div>
-            <p id="hint-text" class="hint-text" role="status" aria-live="polite"></p>
-            <div id="hint-nav" class="hint-nav"></div>
+            <p id="hint-feedback" class="hint-feedback"></p>
           </section>
           <!-- 키보드 조작: 숫자 패드가 숨겨질 때(마우스·키보드 기기) 대신 보인다 -->
           <section id="key-guide" class="keys key-guide" aria-label="키보드 조작">
@@ -91,6 +89,11 @@
         </div>
         <div class="board-wrap">
           <div id="board" class="board" role="grid" aria-label="스도쿠 판"></div>
+          <section id="hint-card" class="hint-card" aria-labelledby="hint-chip" hidden>
+            <div class="hint-head"><h2 id="hint-chip" class="hint-chip"></h2><span id="hint-dots" class="num"></span></div>
+            <p id="hint-text" class="hint-text"></p>
+            <div id="hint-nav" class="hint-nav"></div>
+          </section>
           <div id="loading-card" class="pause-card loading-card" role="status">
             <p>퍼즐을 만드는 중</p>
             <small class="loading-note">해법으로 난이도를 재고 있어요</small>

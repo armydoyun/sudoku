@@ -26,6 +26,8 @@ import { keyGuideRows, keycap } from "./keycap.js";
 import { TECHNIQUE_BY_ID, TIER_NAMES } from "../core/logic/index.js";
 import { cellName, createGrid } from "../core/logic/grid.js";
 import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
+import { explainStep } from "../core/hint-explanation.js";
+import { positionHintCard } from "./hint-card.js";
 import { createOverlay } from "./hint-overlay.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
@@ -61,21 +63,21 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   let runningSince = /** @type {number | null} */ (null);
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let ticker;
-  /**
-   * 지금 보고 있는 힌트. 판이 바뀌면 지운다.
-   * type: 어느 버튼으로 시작했나 · stage: 1 어디 / 2 근거 · scene: 다음 숫자의 장면 번호
-   * @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, stage: 1 | 2, scene: number }}
-   */
+  /** @typedef {import("../core/logic/step.js").Visual} Visual */
+  /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[] }} HintFrame */
+  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], scene: number }} */
   let hs = null;
   /** 흐린 후보를 그린 칸(내 메모를 잠시 가린다) */
   let ghosted = new Set();
   const hintBtn = /** @type {HTMLButtonElement} */ ($("hint"));
   const stepBtn = /** @type {HTMLButtonElement} */ ($("hint-step"));
   const fillBtn = /** @type {HTMLButtonElement} */ ($("fill-notes"));
+  const hintCard = $("hint-card");
   const hintText = $("hint-text");
+  const hintFeedback = $("hint-feedback");
   const hintChip = $("hint-chip");
   const hintDots = $("hint-dots");
-  const HINT_IDLE = "다음 숫자: 확정할 수 있는 칸과 근거. 다음 한 수: 지금 쓸 수 있는 해법 하나.";
+
   const overlay = createOverlay(/** @type {HTMLElement} */ (boardEl.parentElement));
   const prevBtn = iconButton({ icon: "arrow-left", label: "이전 장면", variant: "default", onClick: () => hintBack() });
   const nextBtn = iconButton({
@@ -92,6 +94,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     onClick: () => hintApply(),
   });
   $("hint-nav").append(prevBtn, nextBtn, applyBtn);
+  new ResizeObserver(() => {
+    if (hs) positionHintCard(boardEl, hintCard, hs.frames[hs.scene].visual);
+  }).observe(boardEl);
 
   // 판 칸: 특수 버튼(.cell) — docs/DESIGN_SYSTEM.md "특수 버튼"
   const cells = Array.from({ length: CELLS }, (_, i) => {
@@ -167,7 +172,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     if (!hs) return new Set();
     const h = hs.hint;
     if (h.kind === "mistake" || h.kind === "notes") return new Set(h.cells);
-    if (h.kind === "reveal" || (h.kind === "step" && hs.stage === 1)) return new Set([h.cell]);
+    if (h.kind === "reveal" || (h.kind === "step" && hs.scene === 0)) return new Set([h.cell]);
     return new Set();
   };
 
@@ -308,94 +313,106 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     hs = null;
     ghosted = new Set();
     overlay.clear();
-    hintChip.textContent = "";
-    hintDots.replaceChildren();
-    hintText.textContent = text ?? HINT_IDLE;
+    hintCard.setAttribute("hidden", "");
+    delete hintCard.dataset.corner;
+    hintFeedback.textContent = text ?? "";
   };
 
-  /** 힌트 칸의 이전·다음·넣기 버튼 상태(자리는 늘 그대로) */
-  const renderHintNav = (/** @type {boolean} */ locked) => {
+  const atLastHintFrame = () => hs !== null && hs.scene === hs.frames.length - 1;
+
+  /** @param {boolean} locked */
+  const renderHintNav = locked => {
     const h = hs?.hint;
-    prevBtn.disabled = locked || !hs || !(hs.stage === 2 && h && (h.kind === "step" || h.kind === "next"));
-    nextBtn.disabled =
-      locked ||
-      !hs ||
-      !h ||
-      !(
-        (h.kind === "step" && !(hs.stage === 2 && hs.scene === h.scenes.length - 1)) ||
-        (h.kind === "next" && hs.stage === 1)
-      );
-    applyBtn.disabled = locked || !hs;
-    const label = !h
-      ? "넣기"
-      : h.kind === "mistake"
-        ? "지우기"
-        : h.kind === "notes"
-          ? "고치기"
-          : h.kind === "next" && !h.scene.step.placements.length
-            ? "적용"
-            : "넣기";
+    hintCard.toggleAttribute("hidden", locked || !hs);
+    prevBtn.disabled = locked || !hs || hs.scene === 0;
+    nextBtn.disabled = locked || !hs || atLastHintFrame();
+    applyBtn.disabled = locked || !atLastHintFrame();
+    const placement = h?.kind === "next" ? h.scene.step.placements[0] : undefined;
+    const digit = h?.kind === "step" || h?.kind === "reveal" ? h.digit : placement?.[1];
+    const label =
+      h?.kind === "mistake" ? "지우기" : h?.kind === "notes" ? "고치기" : digit ? `${digit} 넣기` : "후보 지우기";
     /** @type {HTMLElement} */ (applyBtn.querySelector(".btn-label")).textContent = label;
   };
 
-  /** 지금 힌트를 판·그림·글로 보인다 */
-  const showHint = () => {
-    if (!hs || !game) return;
-    const h = hs.hint;
+  const chipOf = (/** @type {string} */ id) => `${techniqueName(id)} · ${TIER_NAMES[techniqueTier(id)]}`;
+  /** @param {number[]} cells @returns {Visual} */
+  const focusCells = cells => ({
+    units: [],
+    cells: cells.map(cell => ({ cell, role: "pivot" })),
+    cands: [],
+    links: [],
+  });
+
+  /** @param {import("../core/hint.js").Hint} hint @param {number[]} board @returns {HintFrame[]} */
+  const hintFrames = (hint, board) => {
     const names = (/** @type {number[]} */ cells) => cells.map(cellName).join(", ");
-    const chipOf = (/** @type {string} */ id) => `${techniqueName(id)} · ${TIER_NAMES[techniqueTier(id)]}`;
-    hintDots.replaceChildren();
-    ghosted = new Set();
-    overlay.clear();
-    let text = "";
-    if (h.kind === "mistake") {
-      hintChip.textContent = "틀린 숫자";
-      text = `${names(h.cells)}의 숫자가 정답과 달라요. 지우기를 누르면 지워요.`;
-      selected = h.cells[0];
-    } else if (h.kind === "notes") {
-      hintChip.textContent = "메모 확인";
-      text = `${names(h.cells)}의 메모에 정답이 빠져 있어요. 고치기를 누르면 그 칸의 후보를 다시 채워요.`;
-      selected = h.cells[0];
-    } else if (h.kind === "reveal") {
-      hintChip.textContent = "답 보기";
-      text = `이 칸부터 풀어 보세요(${cellName(h.cell)}). 넣기를 누르면 답을 넣어요.`;
-      selected = h.cell;
-    } else if (h.kind === "step") {
-      selected = h.cell;
-      if (hs.stage === 1) {
-        hintChip.textContent = "다음 숫자";
-        text = `강조한 칸의 숫자를 찾을 수 있어요. 필요한 해법: ${h.techniques.map(techniqueName).join(", ")}`;
-        overlay.draw({
-          visual: { units: [], cells: [], cands: [], links: [] },
-          cands: [],
-          level: "region",
-          target: h.cell,
-        });
-      } else {
-        const scene = h.scenes[hs.scene];
-        hintChip.textContent = chipOf(scene.step.technique);
-        hintDots.append(
-          ...h.scenes.map((_, k) => el("i", { class: k === hs?.scene ? "is-on" : "" })),
-          el("span", { class: "num", text: ` ${hs.scene + 1}/${h.scenes.length}` })
-        );
-        text = scene.step.detail;
-        ghosted = overlay.draw({ visual: scene.step.visual, cands: scene.cands, level: "full" });
-      }
-    } else {
-      const { step, cands } = h.scene;
-      hintChip.textContent = chipOf(step.technique);
-      if (hs.stage === 1) {
-        text = `${techniqueName(step.technique)} 해법을 쓸 수 있어요. 강조한 곳을 살펴보세요.`;
-        overlay.draw({ visual: step.visual, cands, level: "region" });
-      } else {
-        text = step.detail;
-        ghosted = overlay.draw({ visual: step.visual, cands, level: "full" });
-      }
-    }
+    if (hint.kind === "mistake")
+      return [
+        {
+          title: "틀린 숫자",
+          text: `${names(hint.cells)}의 숫자가 정답과 달라요. 지우기를 누르면 지워요.`,
+          visual: focusCells(hint.cells),
+        },
+      ];
+    if (hint.kind === "notes")
+      return [
+        {
+          title: "메모 확인",
+          text: `${names(hint.cells)}의 메모에 정답이 빠져 있어요. 고치기를 누르면 후보를 다시 채워요.`,
+          visual: focusCells(hint.cells),
+        },
+      ];
+    if (hint.kind === "reveal")
+      return [
+        {
+          title: "답 보기",
+          text: `${cellName(hint.cell)}에서 막혔다면 답을 넣고 이어서 풀 수 있어요.`,
+          visual: focusCells([hint.cell]),
+        },
+      ];
+    const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
+    const intro =
+      hint.kind === "step"
+        ? {
+            title: "다음 숫자",
+            text: `${cellName(hint.cell)}의 숫자를 찾을 수 있어요. ${hint.techniques.map(techniqueName).join(", ")}의 근거를 차례로 살펴볼게요.`,
+            visual: focusCells([hint.cell]),
+          }
+        : {
+            title: chipOf(hint.scene.step.technique),
+            text: `${techniqueName(hint.scene.step.technique)} 해법을 쓸 수 있어요. 강조한 곳을 살펴보세요.`,
+            visual:
+              hint.scene.step.chain && !hint.scene.step.visual.cells.length
+                ? focusCells(hint.scene.step.chain.slice(0, 2).map(([cell]) => cell))
+                : { ...hint.scene.step.visual, cands: [], links: [] },
+          };
+    return [
+      intro,
+      ...scenes.flatMap(scene =>
+        explainStep(scene, board).map(frame => ({
+          ...frame,
+          title: chipOf(scene.step.technique),
+          cands: scene.cands,
+        }))
+      ),
+    ];
+  };
+
+  const showHint = () => {
+    if (!hs) return;
+    const { title, text, visual, cands } = hs.frames[hs.scene];
+    hintChip.textContent = title;
     hintText.textContent = text;
-    announce(`${hintChip.textContent}. ${text}`);
+    hintFeedback.textContent = "";
+    hintDots.textContent = hs.frames.length > 1 ? `${hs.scene + 1}/${hs.frames.length}` : "";
+    ghosted = overlay.draw({ visual, cands: cands ?? [], level: cands ? "full" : "region" });
+    const focused = document.activeElement;
     render();
-    if (selected >= 0) cells[selected].focus({ preventScroll: true });
+    positionHintCard(boardEl, hintCard, visual);
+    if (focused === nextBtn && nextBtn.disabled) applyBtn.focus({ preventScroll: true });
+    if (focused === prevBtn && prevBtn.disabled) nextBtn.focus({ preventScroll: true });
+    if (!hintCard.contains(focused) && selected >= 0) cells[selected].focus({ preventScroll: true });
+    announce(`${title}. ${text}`);
   };
 
   /**
@@ -407,35 +424,32 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     if (type && (!hs || hs.type !== type)) {
       const hint = type === "digit" ? findHint(game) : findNextStep(game);
       if (!hint) return;
-      hs = { type, hint, stage: 1, scene: 0 };
+      delete hintCard.dataset.corner;
+      hs = { type, hint, frames: hintFrames(hint, game.board), scene: 0 };
+      if (hint.kind === "step" || hint.kind === "reveal") selected = hint.cell;
+      if (hint.kind === "mistake" || hint.kind === "notes") selected = hint.cells[0];
       game.hints += 1;
       onChange(game);
       showHint();
       return;
     }
     if (!hs) return;
-    const h = hs.hint;
-    if (h.kind === "step") {
-      if (hs.stage === 1) hs.stage = 2;
-      else if (hs.scene < h.scenes.length - 1) hs.scene += 1;
-      else return hintApply();
-    } else if (h.kind === "next" && hs.stage === 1) hs.stage = 2;
-    else return hintApply();
+    if (atLastHintFrame()) return hintApply();
+    hs.scene += 1;
     showHint();
   };
 
   /** 이전 장면(Shift+힌트 키) */
   const hintBack = () => {
     if (!hs || paused || finished) return;
-    if (hs.stage !== 2) return;
-    if (hs.hint.kind === "step" && hs.scene > 0) hs.scene -= 1;
-    else hs.stage = 1;
+    if (hs.scene === 0) return;
+    hs.scene -= 1;
     showHint();
   };
 
   /** 넣기·적용·지우기·고치기 */
   const hintApply = () => {
-    if (!hs || !game || paused || finished) return;
+    if (!hs || !game || paused || finished || !atLastHintFrame()) return;
     const g = game;
     const h = hs.hint;
     let done = "";
@@ -457,7 +471,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         : `후보 ${step.eliminations.length}개를 지웠어요${filled ? "(메모가 없던 칸은 후보를 채운 뒤 지웠어요)" : ""}.`;
     }
     selected = h.kind === "mistake" || h.kind === "notes" ? h.cells[0] : h.kind === "next" ? selected : h.cell;
+    const focusWasInCard = hintCard.contains(document.activeElement);
     clearHint(done);
+    if (focusWasInCard) cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
     announce(done);
     if (isComplete(g)) {
       finish();
@@ -510,7 +526,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     paused = false;
     pauseCard.hidden = true;
     startClock();
-    render();
+    if (hs) showHint();
+    else render();
     cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
   };
 

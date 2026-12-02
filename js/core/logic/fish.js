@@ -35,7 +35,7 @@ export const fish = n => (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, d]),
             cells: baseCells,
             digits: [d],
-            detail: `${set.map(s => unitName(base + s.l)).join("·")}의 ${josa(d, "은")} ${covers.map(k => unitName(cover + k)).join("·")} 위에만 있다. 그 ${n}줄의 다른 칸은 ${josa(d, "이")} 아니다`,
+            detail: `${set.map(s => unitName(base + s.l)).join("·")}의 ${josa(d, "은")} ${covers.map(k => unitName(cover + k)).join("·")} 위에만 있어요. 그 ${n}줄의 다른 칸은 ${josa(d, "이")} 아니에요.`,
             visual: {
               units: [
                 ...set.map(s => ({ unit: base + s.l, role: /** @type {const} */ ("base") })),
@@ -109,7 +109,7 @@ const turbot = kind => (/** @type {Grid} */ g) => {
                 eliminations: elim.map(c => [c, d]),
                 cells: [a1, a2, b1, b2],
                 digits: [d],
-                detail: `${josa(unitName(ua), "과")} ${unitName(ub)}의 ${josa(d, "은")} 두 자리씩. 가운데 두 칸은 함께 ${d}일 수 없으니 양 끝 중 하나는 ${josa(d, "이다")}`,
+                detail: `${josa(unitName(ua), "과")} ${unitName(ub)}의 ${josa(d, "은")} 두 자리씩 있어요. 가운데 두 칸은 함께 ${d}일 수 없으니 양 끝 중 하나는 ${josa(d, "이에요")}.`,
                 visual: {
                   units: [
                     { unit: ua, role: "base" },
@@ -181,7 +181,7 @@ export const emptyRectangle = (/** @type {Grid} */ g) => {
                   eliminations: [[target, d]],
                   cells: [...where, p, q],
                   digits: [d],
-                  detail: `${unitName(18 + b)}의 ${josa(d, "은")} ${R + 1}행·${C + 1}열 십자 위에만 있다. ${unitName((byCol ? 9 : 0) + x)}의 두 자리와 이으면 ${josa(cellName(target), "은")} ${josa(d, "이")} 아니다`,
+                  detail: `${unitName(18 + b)}의 ${josa(d, "은")} ${R + 1}행·${C + 1}열 십자 위에만 있어요. ${unitName((byCol ? 9 : 0) + x)}의 두 자리와 이으면 ${josa(cellName(target), "은")} ${josa(d, "이")} 아니에요.`,
                   visual: {
                     units: [
                       { unit: 18 + b, role: "focus" },

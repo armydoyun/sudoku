@@ -43,8 +43,8 @@ export const CELL_UNITS = Array.from({ length: 81 }, (_, c) => [rowOf(c), 9 + co
 export const unitName = (/** @type {number} */ u) =>
   u < 9 ? `${u + 1}행` : u < 18 ? `${u - 8}열` : `${u - 17}번 상자`;
 
-/** 칸 이름 r1c1 */
-export const cellName = (/** @type {number} */ c) => `r${rowOf(c) + 1}c${colOf(c) + 1}`;
+/** 칸 이름(설명용) */
+export const cellName = (/** @type {number} */ c) => `${rowOf(c) + 1}행 ${colOf(c) + 1}열`;
 
 const SEES = new Uint8Array(81 * 81);
 PEERS.forEach((peers, c) => peers.forEach(p => (SEES[c * 81 + p] = 1)));
@@ -129,6 +129,8 @@ const PARTICLES = /** @type {const} */ ({
   이: ["이", "가"],
   과: ["과", "와"],
   이다: ["이다", "다"],
+  이에요: ["이에요", "예요"],
+  을: ["을", "를"],
   이면: ["이면", "면"],
   이든: ["이든", "든"],
 });
