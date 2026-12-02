@@ -11,6 +11,7 @@ import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { findHint } from "../../js/core/hint.js";
+import { dailySeed } from "../../js/core/daily.js";
 import { launchOptions } from "../helpers/browser.mjs";
 
 const SEED = 4242;
@@ -623,6 +624,142 @@ test("힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸�
     .first()
     .evaluate(n => n.style.getPropertyValue("--peek-ink"));
   assert.notEqual(ink, "");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+/** 시계를 고정한 새 프로필로 연다(오늘의 퍼즐은 날짜로 정해진다) */
+const openOn = async (when, { hash = "", permissions = [] } = {}) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "ko-KR" });
+  if (permissions.length) await ctx.grantPermissions(permissions, { origin });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date(when));
+  await page.goto(`${origin}/index.html${hash}`);
+  await page.locator("#mode-list .menu-row").first().waitFor({ state: "attached" });
+  return { ctx, page, errors };
+};
+
+test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속 일수", async () => {
+  // 2026-12-06은 일요일 → 쉬움
+  const { ctx, page, errors } = await openOn("2026-12-06T12:00:00");
+  const row = page.locator("#daily-puzzle");
+  assert.match(await row.innerText(), /오늘의 퍼즐/);
+  assert.match(await row.innerText(), /12월 6일 · 쉬움/);
+  await row.click();
+  await waitBoard(page);
+  assert.match((await page.locator("#session-title").textContent()) ?? "", /^오늘의 퍼즐 12월 6일 · 쉬움 · No\. \d+$/);
+  const made = generate(dailySeed("2026-12-06"), "easy");
+  assert.deepEqual(await boardDigits(page), made.puzzle, "날짜로 정한 판");
+
+  // 메뉴로 나갔다가 오늘의 퍼즐을 누르면 이어서
+  await cell(page, made.puzzle.indexOf(0)).click();
+  await page.keyboard.press(String(made.solution[made.puzzle.indexOf(0)]));
+  await page.keyboard.press("Escape");
+  assert.match(await row.innerText(), /푸는 중/);
+  await row.click();
+  await waitBoard(page);
+  assert.equal(await cell(page, made.puzzle.indexOf(0)).textContent(), String(made.solution[made.puzzle.indexOf(0)]));
+
+  await solveAll(page, made);
+  assert.match((await page.locator("#result-note").textContent()) ?? "", /^오늘의 퍼즐 완료/);
+  await page.locator("#result-home").click();
+  assert.match(await row.innerText(), /완료 \d\d:\d\d/);
+
+  // 다음 날: 새 판, 어제 풀었으니 연속 1일(오늘 풀면 2일)
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00"));
+  await page.reload();
+  await page.locator("#daily-puzzle").waitFor();
+  assert.match(await row.innerText(), /12월 7일 · 보통/);
+  assert.match(await row.innerText(), /연속 1일/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 퍼즐 줄로, 공유 버튼은 링크를 복사한다", async () => {
+  const { ctx, page, errors } = await openOn("2026-12-06T12:00:00", {
+    hash: `#puzzle=hard-${SEED}`,
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  await waitBoard(page);
+  assert.match((await page.locator("#session-title").textContent()) ?? "", new RegExp(`^어려움 · No\\. ${SEED}$`));
+  assert.equal(await page.evaluate(() => location.hash), "", "꺼낸 해시는 지운다");
+  const { puzzle, solution } = generate(SEED, "hard");
+  assert.deepEqual(await boardDigits(page), puzzle);
+
+  // 공유 버튼: 링크를 복사(게임 중에만 보인다)
+  assert.equal(await page.locator("#share-game").isVisible(), true);
+  await page.locator("#share-game").click();
+  await page.locator("#hint-feedback").filter({ hasText: "링크를 복사했어요" }).waitFor();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, new RegExp(`어려움 No\\. ${SEED}`));
+  assert.match(copied, new RegExp(`/index\\.html#puzzle=hard-${SEED}$`));
+
+  // 손댄 판이 있으면 받은 링크를 바로 열지 않는다 → 메뉴 맨 위 "받은 퍼즐"
+  await cell(page, puzzle.indexOf(0)).click();
+  await page.keyboard.press(String(solution[puzzle.indexOf(0)]));
+  await page.evaluate(() => (location.hash = "#daily=2026-12-03"));
+  const incoming = page.locator("#incoming-puzzle");
+  await incoming.waitFor();
+  assert.equal(await page.evaluate(() => document.body.dataset.screen), "menu");
+  assert.match(await incoming.innerText(), /오늘의 퍼즐 12월 3일/);
+  assert.ok(await page.locator("#continue-game").isVisible(), "진행 중인 판은 그대로");
+  await incoming.click();
+  await waitBoard(page);
+  assert.match((await page.locator("#session-title").textContent()) ?? "", /^오늘의 퍼즐 12월 3일 · /);
+  assert.equal(await page.locator("#share-game").isVisible(), true);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#share-game").isVisible(), false, "메뉴에서는 공유 버튼이 숨는다");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("칸 색칠: 색칠 모드에서 1–6은 고른 칸에 색, 0은 지우기. 숫자 현황 자리에 색 견본, 저장된다", async () => {
+  const { ctx, page, errors } = await openApp();
+  const { puzzle } = await openPuzzle(page);
+  const [a, b] = puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 2);
+  const given = puzzle.findIndex(d => d);
+  const color = i =>
+    cell(page, i).evaluate(c => (c.classList.contains("has-mark") ? c.style.getPropertyValue("--mark") : ""));
+  const strip = () =>
+    page.evaluate(() => [
+      document.getElementById("digit-strip").classList.contains("is-invisible"),
+      document.getElementById("color-strip").classList.contains("is-invisible"),
+    ]);
+  assert.deepEqual(await strip(), [false, true]);
+
+  await cell(page, a).click();
+  await page.keyboard.press("k");
+  assert.equal(await page.locator("#color-mode").getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await strip(), [true, false], "숫자 현황 자리에 색 견본");
+  await page.keyboard.press("2");
+  assert.equal(await color(a), "var(--mark-2)");
+  assert.equal(await cell(page, a).textContent(), "", "숫자는 넣지 않는다");
+  await page.keyboard.press("8");
+  assert.equal(await color(a), "var(--mark-2)", "7–9는 쓰지 않는다");
+  // 여러 칸(주어진 칸 포함)은 견본 버튼으로
+  await cell(page, given).click({ modifiers: ["Shift"] });
+  await page.locator('#color-strip [data-color="5"]').click();
+  assert.equal(await color(given), "var(--mark-5)");
+  assert.equal(await color(a), "var(--mark-5)");
+  // 0은 지우기
+  await cell(page, a).click();
+  await page.keyboard.press("0");
+  assert.equal(await color(a), "");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#color-mode").getAttribute("aria-pressed"), "false", "Esc는 색칠 모드부터 끈다");
+  assert.equal(await page.evaluate(() => document.body.dataset.screen), "play");
+  // 숫자 모드로 돌아오면 숫자를 넣는다
+  await cell(page, b).click();
+  await page.keyboard.press("3");
+  assert.equal(await cell(page, b).textContent(), "3");
+
+  // 저장: 메뉴로 나갔다가 이어서 하기
+  await page.keyboard.press("Escape");
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  assert.equal(await color(given), "var(--mark-5)");
   assert.deepEqual(errors, []);
   await ctx.close();
 });

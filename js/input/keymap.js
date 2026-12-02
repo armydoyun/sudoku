@@ -7,7 +7,7 @@
 
 export const SLOTS = 2;
 
-/** @typedef {"UP" | "DOWN" | "LEFT" | "RIGHT" | "NOTE" | "ERASE" | "SELECT_ROW" | "SELECT_COL" | "SELECT_BOX" | "UNDO" | "REDO" | "HINT" | "NEXT_STEP" | "FILL" | "PAUSE"} ActionId */
+/** @typedef {"UP" | "DOWN" | "LEFT" | "RIGHT" | "NOTE" | "ERASE" | "SELECT_ROW" | "SELECT_COL" | "SELECT_BOX" | "UNDO" | "REDO" | "HINT" | "NEXT_STEP" | "FILL" | "COLOR" | "PAUSE"} ActionId */
 /** @typedef {Record<ActionId, string[]>} Keymap */
 
 /** @type {ReadonlyArray<{ id: ActionId, label: string }>} */
@@ -26,6 +26,7 @@ export const ACTIONS = Object.freeze([
   { id: "HINT", label: "힌트: 다음 숫자" },
   { id: "NEXT_STEP", label: "힌트: 다음 한 수" },
   { id: "FILL", label: "후보 채우기" },
+  { id: "COLOR", label: "색칠 모드" },
   { id: "PAUSE", label: "일시정지" },
 ]);
 
@@ -45,6 +46,7 @@ export const DEFAULT_KEYMAP = Object.freeze({
   HINT: ["KeyH"],
   NEXT_STEP: ["KeyG"],
   FILL: ["KeyF"],
+  COLOR: ["KeyK"],
   PAUSE: ["KeyP"],
 });
 

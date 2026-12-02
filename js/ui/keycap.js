@@ -74,6 +74,8 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
     ["다음 숫자", caps("HINT")],
     ["다음 한 수", caps("NEXT_STEP")],
     ["후보 채우기", caps("FILL")],
+    ["색칠 모드", caps("COLOR")],
+    ["색칠 모드에서 칠하기 · 지우기", [textcap("1–6"), textcap("0")]],
     ["이전 장면", [textcap("Shift"), plus(), ...caps("HINT")]],
     ["일시정지", caps("PAUSE")],
     ["메뉴로", [textcap("Esc")]],

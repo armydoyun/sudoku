@@ -9,6 +9,7 @@ import { el } from "./dom.js";
 import { icon } from "./icons.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import {
+  COLORS,
   applyHintStep,
   clearCells,
   digitCells,
@@ -18,6 +19,7 @@ import {
   fillNotes,
   isComplete,
   noteDigits,
+  paintCells,
   place,
   resetNotes,
   toggleNote,
@@ -52,7 +54,9 @@ const sameSet = (/** @type {Set<number>} */ set, /** @type {number[]} */ list) =
  * @param {{
  *   getSettings: () => Settings,
  *   onChange: (game: Game) => void,
- *   onWin: (game: Game) => Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records">,
+ *   onWin: (game: Game) => Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
+ *     daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
+ *   },
  *   onHome: () => void,
  *   onNext: (game: Game) => void,
  *   announce: (text: string) => void,
@@ -359,6 +363,51 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   );
   $("digit-strip").append(...digitChips);
 
+  // ---- 칸 색칠 ----
+  // 색칠 모드(K, "색칠" 버튼)에서는 숫자 현황 자리에 색 견본 줄이 오고, 숫자 1–6은 고른 칸(여러 칸 가능)에 그 색을,
+  // 0·지우기는 색을 지운다. 주어진 칸도 칠할 수 있다. 풀이 도구라 되돌리기 기록에는 넣지 않는다(저장은 된다).
+  let colorMode = false;
+  const colorBtn = /** @type {HTMLButtonElement} */ ($("color-mode"));
+  const digitStrip = $("digit-strip");
+  const colorStrip = $("color-strip");
+  const colorChips = Array.from({ length: COLORS }, (_, k) =>
+    button({
+      label: String(k + 1),
+      class: "color-chip",
+      "data-color": String(k + 1),
+      "aria-label": `색 ${k + 1} 칠하기`,
+      onClick: () => paint(k + 1),
+    })
+  );
+  const colorErase = iconButton({
+    icon: "erase",
+    label: "색 지우기",
+    variant: "default",
+    size: "m",
+    class: "color-chip",
+    "data-color": "0",
+    onClick: () => paint(0),
+  });
+  colorStrip.append(...colorChips, colorErase);
+
+  /** @param {number} color 0은 지우기 */
+  const paint = color => {
+    if (!game || paused || finished || hs || selected < 0) return;
+    if (paintCells(game, selection, color)) onChange(game);
+    render();
+    const n = selection.size;
+    announce(color ? `${n}칸에 색 ${color}` : `${n}칸의 색을 지웠어요`);
+  };
+
+  /** @param {boolean} on */
+  const setColorMode = on => {
+    if (!game || paused || finished || hs) return;
+    colorMode = on;
+    render();
+    announce(on ? "색칠 모드: 숫자 1–6으로 칠하고 0으로 지워요" : "색칠 모드를 껐어요");
+  };
+  colorBtn.addEventListener("click", () => setColorMode(!colorMode));
+
   const padKeys = DIGITS.map(n =>
     button({ label: String(n), class: "pad-key", "data-value": String(n), onClick: () => input(n) })
   );
@@ -517,6 +566,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       const isHead = i === selected;
       // 앞 단계에서 지워진 후보: 지금 메모에 있거나 힌트가 메모에서 지운 것만(메모를 안 쓴 칸에는 없다)
       const gone = d ? 0 : (carried.get(i) ?? 0) & (g.notes[i] | (hs?.erased.get(i) ?? 0));
+      const mark = g.colors[i];
+      if (mark) cell.style.setProperty("--mark", `var(--mark-${mark})`);
+      else cell.style.removeProperty("--mark");
+      cell.classList.toggle("has-mark", mark > 0);
       if (d) cell.textContent = String(d);
       else if (notes.length || gone)
         cell.replaceChildren(notesGrid(g.notes[i] & ~gone, settings.highlightSame ? selValue : 0, gone));
@@ -525,7 +578,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         "aria-label",
         `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
           `${notes.length ? `, 메모 ${notes.join(" ")}` : ""}${errors.has(i) ? ", 실수" : ""}` +
-          `${multi && isHead ? ", 기준 셀" : ""}`
+          `${mark ? `, 색 ${mark}` : ""}${multi && isHead ? ", 기준 셀" : ""}`
       );
       cell.setAttribute("aria-selected", String(isSelected));
       cell.tabIndex = !hs && i === (selected < 0 ? 0 : selected) ? 0 : -1;
@@ -547,21 +600,27 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     boardEl.classList.toggle("is-note-mode", noteMode);
     boardEl.classList.toggle("is-multi-selected", multi);
     boardEl.classList.toggle("is-multi-mode", multiSelectMode);
-    $("key-guide-mode").textContent = multi
-      ? `${noteMode ? "메모" : "숫자"} · ${selection.size}칸`
-      : noteMode
-        ? "메모"
-        : "숫자";
+    const mode = colorMode ? "색칠" : noteMode ? "메모" : "숫자";
+    $("key-guide-mode").textContent = multi ? `${mode} · ${selection.size}칸` : mode;
+    // 색칠 모드: 숫자 현황 자리에 색 견본(자리는 그대로)
+    colorBtn.setAttribute("aria-pressed", String(colorMode));
+    boardEl.classList.toggle("is-color-mode", colorMode);
+    digitStrip.classList.toggle("is-invisible", colorMode);
+    digitStrip.inert = colorMode;
+    colorStrip.classList.toggle("is-invisible", !colorMode);
+    colorStrip.inert = !colorMode;
     renderKeys(settings.keymap);
     const locked = finished || paused;
     renderDigits(g, locked);
     undoBtn.disabled = finished || g.history.length === 0;
     redoBtn.disabled = finished || g.future.length === 0;
     for (const b of padKeys) {
-      b.setAttribute("aria-label", `${b.dataset.value} ${noteMode ? "메모" : "넣기"}`);
-      b.disabled = locked || Boolean(hs) || (multi && !noteMode);
+      const n = Number(b.dataset.value);
+      b.setAttribute("aria-label", colorMode ? `색 ${n} 칠하기` : `${n} ${noteMode ? "메모" : "넣기"}`);
+      b.disabled = locked || Boolean(hs) || (colorMode ? n > COLORS : multi && !noteMode);
     }
     for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked;
+    for (const b of [colorBtn, ...colorChips, colorErase]) b.disabled = locked || Boolean(hs);
     for (const b of [eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn, allBtn]) b.disabled = locked || Boolean(hs);
     renderHintNav(locked);
   };
@@ -613,6 +672,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       [hintBtn, "HINT"],
       [stepBtn, "NEXT_STEP"],
       [fillBtn, "FILL"],
+      [colorBtn, "COLOR"],
     ];
     // 버튼 안 단축키는 첫 번째 키를 키캡으로(tetri-sharp와 같은 모양 — 화살표 키는 아이콘)
     for (const [btn, id] of withKeys) {
@@ -736,7 +796,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     multiSelectMode = false;
     drag = null;
     setSingleSelection(-1);
-    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak } = onWin(game);
+    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily } = onWin(game);
     $("result-summary").textContent =
       `${formatTime(game.elapsed)} · 실수 ${game.mistakes}` + (game.hints ? ` · 힌트 ${game.hints}` : "");
     const hardest = game.rating?.hardest ? TECHNIQUE_BY_ID[game.rating.hardest] : null;
@@ -745,6 +805,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         ? `가장 어려운 해법: ${hardest.name}(${TIER_NAMES[hardest.tier]}) · 난이도 점수 ${game.rating.score}`
         : "";
     const note = [];
+    // 오늘의 퍼즐: 그날 처음이면 완료와 연속 일수, 다시 풀어 빨라졌으면 줄인 시간
+    if (daily)
+      note.push(
+        daily.first
+          ? `오늘의 퍼즐 완료${daily.streak > 1 ? ` · 연속 ${daily.streak}일` : ""}`
+          : daily.isBest && daily.previous !== null
+            ? `오늘의 퍼즐 기록 · ${formatTime(daily.previous - game.elapsed)} 단축`
+            : "오늘의 퍼즐 다시 풀기"
+      );
     if (isBest) note.push(previous === null ? "첫 기록" : `최고 기록 · ${formatTime(previous - game.elapsed)} 단축`);
     else if (isCleanBest)
       note.push(
@@ -769,6 +838,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
    */
   const input = (value, invert = false) => {
     if (!game || paused || finished || selected < 0) return;
+    // 색칠 모드: 1–6은 색, 0(지우기)은 색 지우기, 7–9는 쓰지 않는다
+    if (colorMode) {
+      if (value <= COLORS) paint(value);
+      return;
+    }
     const multi = selection.size > 1;
     const asNote = value !== 0 && noteMode !== invert;
     let changed = false;
@@ -984,6 +1058,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         showEvidence: true,
       };
       drag = null;
+      colorMode = false;
       setSingleSelection(-1);
       game.hints += 1;
       onChange(game);
@@ -1209,6 +1284,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     if (digit) input(Number(digit[1]), e.shiftKey);
     else if (e.key === "Escape") {
       if (hs) closeHint();
+      else if (colorMode) setColorMode(false);
       else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
       else onHome();
     } else if (action === "ERASE") input(0);
@@ -1222,6 +1298,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     else if (action === "HINT") e.shiftKey ? hintBack() : hintForward("digit");
     else if (action === "NEXT_STEP") e.shiftKey ? hintBack() : hintForward("step");
     else if (action === "FILL") doFill();
+    else if (action === "COLOR") setColorMode(!colorMode);
     else if (action === "UP" || action === "DOWN" || action === "LEFT" || action === "RIGHT") move(action, e.shiftKey);
     else return;
     e.preventDefault();
@@ -1243,6 +1320,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       paused = false;
       finished = false;
       noteMode = false;
+      colorMode = false;
       multiSelectMode = false;
       drag = null;
       pauseCard.hidden = true;
@@ -1279,6 +1357,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         hintBtn,
         stepBtn,
         fillBtn,
+        colorBtn,
+        ...colorChips,
+        colorErase,
       ])
         b.disabled = true;
       renderHintNav(true);
@@ -1291,6 +1372,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       paused = false;
       finished = false;
       noteMode = false;
+      colorMode = false;
       multiSelectMode = false;
       drag = null;
       pauseCard.hidden = true;
@@ -1329,6 +1411,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       return true;
     },
     refresh: render,
+    /** 판 아래 알림 줄에 짧은 글(공유했어요 등) */
+    notify(/** @type {string} */ text) {
+      hintFeedback.textContent = text;
+      announce(text);
+    },
+    /** 결과 카드의 공유 버튼 */
+    onShareResult(/** @type {() => void} */ fn) {
+      $("result-share").addEventListener("click", fn);
+    },
     get current() {
       return finished ? null : game;
     },

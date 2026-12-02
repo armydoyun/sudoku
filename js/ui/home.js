@@ -1,5 +1,6 @@
-// 첫 화면: 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
+// 첫 화면: 오늘의 퍼즐, 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
 import { totalWins } from "../core/records.js";
+import { dailyLabel } from "../core/daily.js";
 import { button, menuRow, segmented, setSegmented, textInput } from "./components.js";
 import { el } from "./dom.js";
 import { MAX_SEED } from "../core/game.js";
@@ -26,10 +27,36 @@ const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} *
  *   onStart: (difficulty: Difficulty) => void,
  *   onOpen: (seed: number, difficulty: Difficulty) => void,
  *   onContinue: () => void,
+ *   onDaily: () => void,
  *   notice: (text: string) => void,
  * }} handlers
  */
-export const mountHome = ({ onStart, onOpen, onContinue, notice }) => {
+export const mountHome = ({ onStart, onOpen, onContinue, onDaily, notice }) => {
+  const dailyRow = /** @type {HTMLElement} */ (document.getElementById("daily-row"));
+  const linkRow = /** @type {HTMLElement} */ (document.getElementById("link-row"));
+
+  /**
+   * 공유 링크로 받은 퍼즐: 진행 중인 판이 있어 바로 열지 않았을 때 맨 위에 한 줄(누르면 연다). null이면 없앤다
+   * @param {null | { title: string, desc: string, onOpen: () => void }} incoming
+   */
+  const setIncoming = incoming => {
+    linkRow.replaceChildren(
+      ...(incoming
+        ? [
+            menuRow({
+              id: "incoming-puzzle",
+              title: incoming.title,
+              desc: incoming.desc,
+              meta: "받은 퍼즐",
+              onClick: () => {
+                setIncoming(null);
+                incoming.onOpen();
+              },
+            }),
+          ]
+        : [])
+    );
+  };
   const list = /** @type {HTMLElement} */ (document.getElementById("mode-list"));
   const cont = /** @type {HTMLButtonElement} */ (document.getElementById("continue-game"));
   const contInfo = /** @type {HTMLElement} */ (document.getElementById("continue-info"));
@@ -78,9 +105,30 @@ export const mountHome = ({ onStart, onOpen, onContinue, notice }) => {
   );
 
   /**
-   * @param {{ records: Records, saved: null | { difficulty: Difficulty, seed: number, left: number, elapsed: number } }} state
+   * @param {{
+   *   records: Records,
+   *   saved: null | { difficulty: Difficulty, seed: number, left: number, elapsed: number, daily: string | null },
+   *   daily: { key: string, difficulty: Difficulty, done: number | null, streak: number },
+   * }} state
    */
-  const update = ({ records, saved }) => {
+  const update = ({ records, saved, daily }) => {
+    // 오늘의 퍼즐: 풀었으면 그날 기록, 아직이면 연속 일수(이어 가는 중일 때)
+    const playing = saved?.daily === daily.key;
+    dailyRow.replaceChildren(
+      menuRow({
+        id: "daily-puzzle",
+        title: "오늘의 퍼즐",
+        desc: `${dailyLabel(daily.key)} · ${DIFFICULTY_INFO[daily.difficulty].name}${playing ? " · 푸는 중" : ""}`,
+        meta:
+          daily.done !== null
+            ? `완료 ${formatTime(daily.done)}` + (daily.streak > 1 ? ` · 연속 ${daily.streak}일` : "")
+            : daily.streak > 0
+              ? `연속 ${daily.streak}일`
+              : "",
+        "data-done": daily.done !== null ? "1" : undefined,
+        onClick: onDaily,
+      })
+    );
     list.replaceChildren(
       ...DIFFICULTY_ORDER.map(d =>
         menuRow({
@@ -96,6 +144,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, notice }) => {
     // 좁은 화면에서 줄이 바뀌어도 항목 하나("No. 123", "남은 칸 43")는 끊기지 않게: 항목 안은 줄바꿈 없는 공백
     contInfo.textContent = saved
       ? [
+          ...(saved.daily ? [`오늘의 퍼즐 ${dailyLabel(saved.daily)}`] : []),
           DIFFICULTY_INFO[saved.difficulty].name,
           `No. ${saved.seed}`,
           formatTime(saved.elapsed),
@@ -109,5 +158,5 @@ export const mountHome = ({ onStart, onOpen, onContinue, notice }) => {
     recordsMeta.textContent = wins ? `완료 ${wins}회` + (streak > 1 ? ` · 연속 ${streak}판` : "") : "";
   };
 
-  return { update };
+  return { update, setIncoming };
 };

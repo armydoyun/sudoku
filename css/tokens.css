@@ -161,6 +161,13 @@
   --hint-off: var(--cell-error);
   --cell-error: #ff8f7a;
   --cell-error-bg: rgb(255 143 122 / 0.14);
+  /* 칸 색칠(색칠 모드 1~6): 역할 색에서 옅게 */
+  --mark-1: color-mix(in srgb, var(--cell-error) 28%, transparent);
+  --mark-2: color-mix(in srgb, var(--hint-three) 30%, transparent);
+  --mark-3: color-mix(in srgb, var(--accent) 30%, transparent);
+  --mark-4: color-mix(in srgb, var(--accent-2) 32%, transparent);
+  --mark-5: color-mix(in srgb, var(--hint-four) 32%, transparent);
+  --mark-6: color-mix(in srgb, var(--text-faint) 30%, transparent);
 }
 
 @media (prefers-color-scheme: light) {
