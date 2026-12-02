@@ -1,7 +1,7 @@
 // 날개(wing) 해법: XY-Wing, XYZ-Wing, W-Wing.
-import { bit, cellName, digitsOf, popcount, sees } from "./grid.js";
+import { bit, cellName, digitsOf, popcount, sees, josa } from "./grid.js";
 import { conjugatePairs } from "./fish.js";
-import { makeStep } from "./step.js";
+import { makeStep, onCands } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
 
@@ -21,7 +21,7 @@ const bivalues = (/** @type {Grid} */ g) => {
   return out;
 };
 
-/** XY-Wing: 중심 {x,y}가 날개 {x,z}·{y,z}를 보면 — 따라서 두 날개를 모두 보는 칸에서 z 제거 */
+/** XY-Wing: 중심 {x,y}가 날개 {x,z}·{y,z}를 보면 → 두 날개를 모두 보는 칸에서 z 제거 */
 export const xyWing = (/** @type {Grid} */ g) => {
   const bv = bivalues(g);
   for (const pivot of bv) {
@@ -38,7 +38,26 @@ export const xyWing = (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, z]),
             cells: [pivot, a, b],
             digits: [x, y, z],
-            detail: `중심 ${cellName(pivot)}(${x}${y}), 날개 ${cellName(a)}(${x}${z})·${cellName(b)}(${y}${z}) — 따라서 두 날개 중 하나는 ${z}`,
+            detail: `중심 ${josa(cellName(pivot), "이")} ${josa(x, "이든")} ${josa(y, "이든")} 두 날개 중 하나는 ${josa(z, "이다")}. 두 날개를 모두 보는 칸은 ${josa(z, "이")} 아니다`,
+            visual: {
+              cells: [
+                { cell: pivot, role: "pivot" },
+                { cell: a, role: "pattern" },
+                { cell: b, role: "pattern" },
+              ],
+              cands: onCands([
+                [pivot, x],
+                [pivot, y],
+                [a, x],
+                [a, z],
+                [b, y],
+                [b, z],
+              ]),
+              links: [
+                { from: [pivot, x], to: [a, x], strong: false },
+                { from: [pivot, y], to: [b, y], strong: false },
+              ],
+            },
           });
       }
     }
@@ -46,7 +65,7 @@ export const xyWing = (/** @type {Grid} */ g) => {
   return null;
 };
 
-/** XYZ-Wing: 중심 {x,y,z}가 날개 {x,z}·{y,z}를 보면 — 따라서 세 칸을 모두 보는 칸에서 z 제거 */
+/** XYZ-Wing: 중심 {x,y,z}가 날개 {x,z}·{y,z}를 보면 → 세 칸을 모두 보는 칸에서 z 제거 */
 export const xyzWing = (/** @type {Grid} */ g) => {
   const bv = bivalues(g);
   for (let pivot = 0; pivot < 81; pivot++) {
@@ -64,7 +83,17 @@ export const xyzWing = (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, z]),
             cells: [pivot, a, b],
             digits: digitsOf(g.cands[pivot]),
-            detail: `중심 ${cellName(pivot)}(${digitsOf(g.cands[pivot]).join("")}), 날개 ${cellName(a)}·${cellName(b)} — 따라서 셋 중 하나는 ${z}`,
+            detail: `중심 ${josa(cellName(pivot), "과")} 두 날개 중 하나는 반드시 ${josa(z, "이다")}. 세 칸을 모두 보는 칸은 ${josa(z, "이")} 아니다`,
+            visual: {
+              cells: [
+                { cell: pivot, role: "pivot" },
+                { cell: a, role: "pattern" },
+                { cell: b, role: "pattern" },
+              ],
+              cands: onCands(
+                [pivot, a, b].flatMap(c => digitsOf(g.cands[c]).map(d => /** @type {[number, number]} */ ([c, d])))
+              ),
+            },
           });
       }
     }
@@ -74,7 +103,7 @@ export const xyzWing = (/** @type {Grid} */ g) => {
 
 /**
  * W-Wing: 서로 보지 않는 두 칸이 같은 후보 {x,y}이고, x의 강한 링크 한쪽 끝이 한 칸을, 다른 끝이 다른 칸을 보면
- * — 따라서 두 칸 중 하나는 y — 따라서 두 칸을 모두 보는 칸에서 y 제거
+ * → 두 칸 중 하나는 y → 두 칸을 모두 보는 칸에서 y 제거
  */
 export const wWing = (/** @type {Grid} */ g) => {
   const bv = bivalues(g);
@@ -97,7 +126,26 @@ export const wWing = (/** @type {Grid} */ g) => {
                 eliminations: elim.map(c => [c, y]),
                 cells: [a, b, e1, e2],
                 digits: [x, y],
-                detail: `${cellName(a)}·${cellName(b)}(${x}${y})가 ${x}의 강한 링크 ${cellName(e1)}=${cellName(e2)}로 이어짐 — 따라서 둘 중 하나는 ${y}`,
+                detail: `두 칸이 모두 ${josa(x, "이면")} ${x}의 강한 링크 양 끝이 모두 거짓이 된다. 그래서 둘 중 하나는 ${josa(y, "이다")}`,
+                visual: {
+                  cells: [
+                    { cell: a, role: "pattern" },
+                    { cell: b, role: "pattern" },
+                  ],
+                  cands: onCands([
+                    [a, x],
+                    [a, y],
+                    [b, x],
+                    [b, y],
+                    [e1, x],
+                    [e2, x],
+                  ]),
+                  links: [
+                    { from: [a, x], to: [e1, x], strong: false },
+                    { from: [e1, x], to: [e2, x], strong: true },
+                    { from: [e2, x], to: [b, x], strong: false },
+                  ],
+                },
               });
           }
         }

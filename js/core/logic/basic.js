@@ -14,8 +14,9 @@ import {
   popcount,
   rowOf,
   unitName,
+  josa,
 } from "./grid.js";
-import { makeStep } from "./step.js";
+import { makeStep, onCands } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
 /** @typedef {import("./step.js").Step} Step */
@@ -32,7 +33,8 @@ export const fullHouse = (/** @type {Grid} */ g) => {
       placements: [[c, d]],
       cells: [c],
       digits: [d],
-      detail: `${unitName(u)}에 빈칸이 ${cellName(c)} 하나뿐 — 따라서 ${d}`,
+      detail: `${unitName(u)}에 남은 빈칸은 하나, 남은 숫자는 ${d}`,
+      visual: { units: [{ unit: u, role: "focus" }], cells: [{ cell: c, role: "pattern" }] },
     });
   }
   return null;
@@ -47,7 +49,11 @@ export const nakedSingle = (/** @type {Grid} */ g) => {
       placements: [[c, d]],
       cells: [c],
       digits: [d],
-      detail: `${cellName(c)}에 들어갈 수 있는 숫자는 ${d}뿐`,
+      detail: `${cellName(c)}의 행·열·상자에 ${d} 말고는 모두 있다`,
+      visual: {
+        units: CELL_UNITS[c].map(unit => ({ unit, role: /** @type {const} */ ("focus") })),
+        cells: [{ cell: c, role: "pattern" }],
+      },
     });
   }
   return null;
@@ -55,7 +61,7 @@ export const nakedSingle = (/** @type {Grid} */ g) => {
 
 /** 히든 싱글: 단위 안에서 숫자가 들어갈 자리가 한 칸뿐 */
 export const hiddenSingle = (/** @type {Grid} */ g) => {
-  // 사람이 찾는 순서처럼 상자 — 따라서 행 — 따라서 열
+  // 사람이 찾는 순서처럼 상자 → 행 → 열
   for (const u of [...Array(9).keys()].map(k => 18 + k).concat([...Array(18).keys()])) {
     for (let d = 1; d <= 9; d++) {
       if (UNITS[u].some(c => g.values[c] === d)) continue;
@@ -66,7 +72,8 @@ export const hiddenSingle = (/** @type {Grid} */ g) => {
         placements: [[c, d]],
         cells: [c],
         digits: [d],
-        detail: `${unitName(u)}에서 ${d}가 들어갈 곳은 ${cellName(c)}뿐`,
+        detail: `${unitName(u)}에서 ${josa(d, "이")} 들어갈 수 있는 칸은 하나`,
+        visual: { units: [{ unit: u, role: "focus" }], cells: [{ cell: c, role: "pattern" }] },
       });
     }
   }
@@ -92,7 +99,14 @@ export const pointing = (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, d]),
             cells: where,
             digits: [d],
-            detail: `${unitName(18 + b)}의 ${d}는 ${unitName(key + l)}에만 — 따라서 ${unitName(key + l)}의 나머지에서 ${d} 제거`,
+            detail: `${unitName(18 + b)}의 ${josa(d, "은")} ${unitName(key + l)} 위에만 있다. ${unitName(key + l)}의 나머지 칸은 ${josa(d, "이")} 아니다`,
+            visual: {
+              units: [
+                { unit: 18 + b, role: "base" },
+                { unit: key + l, role: "cover" },
+              ],
+              cands: onCands(where.map(c => [c, d])),
+            },
           });
       }
     }
@@ -114,17 +128,22 @@ export const claiming = (/** @type {Grid} */ g) => {
           eliminations: elim.map(c => [c, d]),
           cells: where,
           digits: [d],
-          detail: `${unitName(u)}의 ${d}는 ${unitName(18 + b)} 안에만 — 따라서 상자의 나머지에서 ${d} 제거`,
+          detail: `${unitName(u)}의 ${josa(d, "은")} ${unitName(18 + b)} 안에만 있다. 상자의 나머지 칸은 ${josa(d, "이")} 아니다`,
+          visual: {
+            units: [
+              { unit: u, role: "base" },
+              { unit: 18 + b, role: "cover" },
+            ],
+            cands: onCands(where.map(c => [c, d])),
+          },
         });
     }
   }
   return null;
 };
 
-const SUBSET_NAMES = { 2: "페어", 3: "트리플", 4: "쿼드" };
-
 /**
- * 네이키드 부분집합: 단위 안 n칸의 후보를 합쳐 정확히 n개 숫자 — 따라서 그 숫자들을 단위의 다른 칸에서 지운다
+ * 네이키드 부분집합: 단위 안 n칸의 후보를 합쳐 정확히 n개 숫자 → 그 숫자들을 단위의 다른 칸에서 지운다
  * @param {2 | 3 | 4} n
  */
 export const nakedSubset = n => {
@@ -145,7 +164,12 @@ export const nakedSubset = n => {
             eliminations: elim,
             cells: set,
             digits: digitsOf(mask),
-            detail: `${unitName(u)}의 ${set.map(cellName).join("·")}에 ${digitsOf(mask).join("")}만 — 따라서 네이키드 ${SUBSET_NAMES[n]}`,
+            detail: `${unitName(u)}의 ${n}칸에 ${digitsOf(mask).join("·")}만 들어간다. 나머지 칸에서 이 숫자들을 지운다`,
+            visual: {
+              units: [{ unit: u, role: "focus" }],
+              cells: set.map(cell => ({ cell, role: /** @type {const} */ ("pattern") })),
+              cands: onCands(set.flatMap(c => digitsOf(g.cands[c]).map(d => /** @type {[number, number]} */ ([c, d])))),
+            },
           });
       }
     }
@@ -154,7 +178,7 @@ export const nakedSubset = n => {
 };
 
 /**
- * 히든 부분집합: 단위 안 n개 숫자가 들어갈 자리가 정확히 n칸 — 따라서 그 칸들의 다른 후보를 지운다
+ * 히든 부분집합: 단위 안 n개 숫자가 들어갈 자리가 정확히 n칸 → 그 칸들의 다른 후보를 지운다
  * @param {2 | 3 | 4} n
  */
 export const hiddenSubset = n => {
@@ -181,7 +205,14 @@ export const hiddenSubset = n => {
             eliminations: elim,
             cells,
             digits,
-            detail: `${unitName(u)}에서 ${digits.join("")}는 ${cells.map(cellName).join("·")}에만 — 따라서 히든 ${SUBSET_NAMES[n]}`,
+            detail: `${unitName(u)}에서 ${josa(digits.join("·"), "이")} 들어갈 수 있는 칸은 이 ${n}칸뿐이다. 이 칸들의 다른 후보를 지운다`,
+            visual: {
+              units: [{ unit: u, role: "focus" }],
+              cells: cells.map(cell => ({ cell, role: /** @type {const} */ ("pattern") })),
+              cands: onCands(
+                cells.flatMap(c => digitsOf(g.cands[c] & mask).map(d => /** @type {[number, number]} */ ([c, d])))
+              ),
+            },
           });
       }
     }

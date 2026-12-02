@@ -2,12 +2,12 @@
 // 한글 입력 상태나 자판 배열과 상관없이 같은 키로 동작한다.
 // 저장 형식: { 동작 id: [키 코드, 키 코드] } — 동작마다 최대 SLOTS개, 한 키는 한 동작에만.
 //
-// 고정 키(바꿀 수 없다): 숫자 1–9 넣기(숫자 줄·숫자 키패드), 0 지우기, Shift+숫자(이번만 반대 모드),
+// 고정 키(바꿀 수 없다): 숫자 1–9 넣기(숫자 줄·숫자 키패드), 0 지우기, Shift+숫자(이번만 반대 모드), Shift+힌트 키(이전 장면),
 // Esc 메뉴로, Ctrl+Z 되돌리기. Tab·Enter(포커스 이동·누르기)와 Shift·Ctrl·Alt·Meta도 배정하지 않는다.
 
 export const SLOTS = 2;
 
-/** @typedef {"UP" | "DOWN" | "LEFT" | "RIGHT" | "NOTE" | "ERASE" | "UNDO" | "HINT" | "PAUSE"} ActionId */
+/** @typedef {"UP" | "DOWN" | "LEFT" | "RIGHT" | "NOTE" | "ERASE" | "UNDO" | "HINT" | "NEXT_STEP" | "FILL" | "PAUSE"} ActionId */
 /** @typedef {Record<ActionId, string[]>} Keymap */
 
 /** @type {ReadonlyArray<{ id: ActionId, label: string }>} */
@@ -19,7 +19,9 @@ export const ACTIONS = Object.freeze([
   { id: "NOTE", label: "메모 모드" },
   { id: "ERASE", label: "지우기" },
   { id: "UNDO", label: "되돌리기" },
-  { id: "HINT", label: "힌트" },
+  { id: "HINT", label: "힌트: 다음 숫자" },
+  { id: "NEXT_STEP", label: "힌트: 다음 한 수" },
+  { id: "FILL", label: "후보 채우기" },
   { id: "PAUSE", label: "일시정지" },
 ]);
 
@@ -33,6 +35,8 @@ export const DEFAULT_KEYMAP = Object.freeze({
   ERASE: ["Delete", "Backspace"],
   UNDO: ["KeyZ"],
   HINT: ["KeyH"],
+  NEXT_STEP: ["KeyG"],
+  FILL: ["KeyF"],
   PAUSE: ["KeyP"],
 });
 

@@ -1,36 +1,98 @@
-// 힌트: 지금 판에서 다음 한 수와 그 근거. DOM 없는 순수 JS.
-//   1) 내가 넣은 숫자 중 정답과 다른 것이 있으면 먼저 그것을 알린다(틀린 판에서 논리를 이어 가면 엉뚱한 결론이 나온다).
-//   2) 아니면 논리 풀이기로 지금 판(내가 넣은 숫자 포함)에서 다음에 확정되는 숫자까지 푼다.
-//      후보 제거 단계 중 그 확정에 필요한 것만 근거로 함께 돌려준다 → 메모를 쓰지 않아도, 같은 제거를 되풀이하지 않는다.
-//   3) 논리로 막히면(이 게임의 퍼즐에서는 생기지 않아야 한다) 후보가 가장 적은 칸의 답을 알려 준다.
-import { CELL_UNITS, UNITS, createGrid, popcount } from "./logic/grid.js";
+// 힌트 두 가지. DOM 없는 순수 JS.
+//   다음 숫자(findHint): 다음에 확정되는 숫자와, 그 확정에 필요한 근거 단계들(장면으로 하나씩 그려 보인다)
+//   다음 한 수(findNextStep): 지금 판에서 바로 쓸 수 있는 해법 하나(확정이든 후보 제거든)
+// 공통:
+//   1) 내가 넣은 숫자 중 정답과 다른 것이 있으면 그것부터 알린다
+//   2) 내 메모에서 정답 숫자를 지운 칸이 있으면 그것부터 알린다(잘못된 메모 위에서는 해법이 엉뚱한 결론을 낸다)
+//   3) 후보는 "판에서 계산한 후보 ∩ 내 메모"(메모가 없는 칸은 계산한 후보) → 내가 이미 지운 후보는 다시 알려 주지 않는다
+//   4) 논리로 막히면(이 게임의 퍼즐에서는 생기지 않아야 한다) 후보가 가장 적은 칸의 답을 알려 준다
+import { CELL_UNITS, UNITS, bit, cloneGrid, createGrid, popcount } from "./logic/grid.js";
 import { TECHNIQUE_BY_ID, applyStep, nextStep } from "./logic/index.js";
 
 /** @typedef {import("./game.js").Game} Game */
 /** @typedef {import("./logic/step.js").Step} Step */
+/** @typedef {import("./logic/grid.js").Grid} Grid */
+/** @typedef {{ step: Step, cands: number[] }} Scene 단계와 그 단계 직전의 후보(그림에 흐린 후보로 보인다) */
 
 /**
  * @typedef {{ kind: "mistake", cells: number[] }
- *   | { kind: "step", cell: number, digit: number, steps: Step[], techniques: string[] }
+ *   | { kind: "notes", cells: number[] }
+ *   | { kind: "step", cell: number, digit: number, scenes: Scene[], techniques: string[] }
+ *   | { kind: "next", scene: Scene }
  *   | { kind: "reveal", cell: number, digit: number }
  * } Hint
- *   step: steps의 마지막이 cell에 digit을 확정하는 단계, 앞의 것은 그에 필요한 후보 제거. techniques는 쓴 해법 id(순서대로, 겹치지 않게)
+ *   mistake: 틀린 숫자 · notes: 정답이 빠진 메모
+ *   step(다음 숫자): scenes의 마지막이 cell에 digit을 확정하는 단계, 앞의 것은 그에 필요한 후보 제거. techniques는 쓴 해법 id(순서대로, 겹치지 않게)
+ *   next(다음 한 수): 바로 쓸 수 있는 한 단계
  */
 
 const MAX_STEPS = 400;
 
 /**
+ * 힌트가 쓰는 후보: 판에서 계산한 후보 ∩ 내 메모
+ * @param {Game} game
+ * @returns {Grid}
+ */
+export const hintGrid = game => {
+  const g = createGrid(game.board);
+  for (let i = 0; i < 81; i++) if (!game.board[i] && game.notes[i]) g.cands[i] &= game.notes[i];
+  return g;
+};
+
+/**
+ * 틀린 숫자·잘못된 메모
+ * @param {Game} game
+ * @returns {Hint | null}
+ */
+const problems = game => {
+  const wrong = [];
+  const notes = [];
+  for (let i = 0; i < 81; i++) {
+    if (game.puzzle[i]) continue;
+    if (game.board[i] && game.board[i] !== game.solution[i]) wrong.push(i);
+    else if (!game.board[i] && game.notes[i] && !(game.notes[i] & bit(game.solution[i]))) notes.push(i);
+  }
+  if (wrong.length) return { kind: "mistake", cells: wrong };
+  if (notes.length) return { kind: "notes", cells: notes };
+  return null;
+};
+
+/** 막혔을 때: 후보가 가장 적은 빈칸의 답 */
+const reveal = (/** @type {Game} */ game, /** @type {Grid} */ g) => {
+  let cell = -1;
+  for (let i = 0; i < 81; i++) {
+    if (game.board[i]) continue;
+    if (cell < 0 || popcount(g.cands[i]) < popcount(g.cands[cell])) cell = i;
+  }
+  return /** @type {Hint} */ ({ kind: "reveal", cell, digit: game.solution[cell] });
+};
+
+/**
+ * 단계들을 장면으로: 각 단계 직전의 후보를 함께 담는다
+ * @param {Grid} start
+ * @param {Step[]} steps
+ * @returns {Scene[]}
+ */
+export const buildScenes = (start, steps) => {
+  const g = cloneGrid(start);
+  return steps.map(step => {
+    const scene = { step, cands: g.cands.slice() };
+    applyStep(g, step);
+    return scene;
+  });
+};
+
+/**
+ * 다음 숫자 힌트
  * @param {Game} game
  * @returns {Hint | null} 다 채운 판이면 null
  */
 export const findHint = game => {
-  const wrong = [];
-  for (let i = 0; i < 81; i++)
-    if (game.puzzle[i] === 0 && game.board[i] !== 0 && game.board[i] !== game.solution[i]) wrong.push(i);
-  if (wrong.length) return { kind: "mistake", cells: wrong };
+  const problem = problems(game);
+  if (problem) return problem;
   if (!game.board.includes(0)) return null;
-
-  const g = createGrid(game.board);
+  const start = hintGrid(game);
+  const g = cloneGrid(start);
   /** @type {Step[]} */
   const steps = [];
   for (let n = 0; n < MAX_STEPS; n++) {
@@ -41,17 +103,32 @@ export const findHint = game => {
     if (placed) {
       const [cell, digit] = placed;
       const needed = relevantSteps(steps);
-      return { kind: "step", cell, digit, steps: needed, techniques: [...new Set(needed.map(s => s.technique))] };
+      return {
+        kind: "step",
+        cell,
+        digit,
+        scenes: buildScenes(start, needed),
+        techniques: [...new Set(needed.map(s => s.technique))],
+      };
     }
     applyStep(g, found.step);
   }
-  // 막힘: 후보가 가장 적은 빈칸
-  let cell = -1;
-  for (let i = 0; i < 81; i++) {
-    if (game.board[i]) continue;
-    if (cell < 0 || popcount(g.cands[i]) < popcount(g.cands[cell])) cell = i;
-  }
-  return { kind: "reveal", cell, digit: game.solution[cell] };
+  return reveal(game, g);
+};
+
+/**
+ * 다음 한 수 힌트
+ * @param {Game} game
+ * @returns {Hint | null}
+ */
+export const findNextStep = game => {
+  const problem = problems(game);
+  if (problem) return problem;
+  if (!game.board.includes(0)) return null;
+  const g = hintGrid(game);
+  const found = nextStep(g);
+  if (!found) return reveal(game, g);
+  return { kind: "next", scene: { step: found.step, cands: g.cands.slice() } };
 };
 
 /**
@@ -87,19 +164,8 @@ export const relevantSteps = steps => {
 };
 
 /**
- * 해법 이름(사람이 읽는)
+ * 해법 이름(사람이 읽는)과 등급
  * @param {string} id
  */
 export const techniqueName = id => TECHNIQUE_BY_ID[id]?.name ?? id;
-
-/** 단계의 제거를 칸별 숫자로(화면에서 메모에 표시) */
-export const eliminationsByCell = (/** @type {Step[]} */ steps) => {
-  /** @type {Map<number, Set<number>>} */
-  const out = new Map();
-  for (const s of steps)
-    for (const [c, d] of s.eliminations) {
-      if (!out.has(c)) out.set(c, new Set());
-      /** @type {Set<number>} */ (out.get(c)).add(d);
-    }
-  return out;
-};
+export const techniqueTier = (/** @type {string} */ id) => TECHNIQUE_BY_ID[id]?.tier ?? 1;

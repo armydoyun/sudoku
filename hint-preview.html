@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>힌트 그림 견본</title>
+    <!-- 개발용: 해법마다 실제 퍼즐의 한 장면을 게임과 같은 그림으로 보인다(배포하지 않는다). npx serve . 후 /hint-preview.html -->
+    <link rel="stylesheet" href="./css/tokens.css">
+    <link rel="stylesheet" href="./css/base.css">
+    <link rel="stylesheet" href="./css/controls.css">
+    <link rel="stylesheet" href="./css/components.css">
+    <link rel="stylesheet" href="./css/game.css">
+    <style>
+      .preview { width: min(1180px, 100%); margin: 0 auto; padding: var(--space-4); }
+      .preview h1 { margin: 0 0 var(--space-4); font-size: var(--text-2xl); }
+      .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-5); }
+      .preview-card { --cell-size: 30px; display: grid; gap: var(--space-2); align-content: start; }
+      .preview-card .board-wrap { grid-area: auto; position: relative; justify-self: start; }
+      .preview-card p { margin: 0; color: var(--text-dim); font-size: var(--text-s); min-height: 4.4em; }
+    </style>
+  </head>
+  <body>
+    <main class="preview">
+      <h1 class="section-title">힌트 그림 견본</h1>
+      <div id="preview" class="preview-grid"></div>
+    </main>
+    <script type="module" src="./js/hint-preview/main.js"></script>
+  </body>
+</html>

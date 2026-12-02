@@ -46,7 +46,12 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
           ),
     ],
     ["되돌리기", all ? [...caps("UNDO"), textcap("Ctrl"), plus(), textcap("Z")] : caps("UNDO")],
-    ["힌트", caps("HINT")],
+    ["다음 숫자", caps("HINT")],
+    ["다음 한 수", caps("NEXT_STEP")],
+    ["후보 채우기", caps("FILL")],
+    ...(all
+      ? /** @type {Array<[string, Node[]]>} */ ([["이전 장면", [textcap("Shift"), plus(), ...caps("HINT")]]])
+      : []),
     ["일시정지", caps("PAUSE")],
     ["메뉴로", [textcap("Esc")]],
   ];

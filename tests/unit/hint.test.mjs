@@ -1,94 +1,187 @@
-// 힌트: 틀린 숫자 먼저, 아니면 다음에 확정되는 숫자와 근거 단계. 힌트만으로 끝까지 풀 수 있어야 한다.
+// 힌트: 다음 숫자(확정까지의 근거 장면) · 다음 한 수(바로 쓸 수 있는 해법 하나).
+// 틀린 숫자·잘못된 메모가 먼저이고, 힌트만 따라가도 끝까지 풀려야 한다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createGame, isComplete, place } from "../../js/core/game.js";
-import { eliminationsByCell, findHint } from "../../js/core/hint.js";
+import {
+  applyHintStep,
+  createGame,
+  fillNotes,
+  isComplete,
+  place,
+  resetNotes,
+  toggleNote,
+  undo,
+} from "../../js/core/game.js";
+import { findHint, findNextStep, hintGrid } from "../../js/core/hint.js";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
 import { TECHNIQUE_BY_ID, applyStep } from "../../js/core/logic/index.js";
-import { UNITS, bit, createGrid, popcount } from "../../js/core/logic/grid.js";
+import { UNITS, bit, cloneGrid, createGrid, hasBatchim, josa } from "../../js/core/logic/grid.js";
 import { DEFAULT_KEYMAP, sanitizeKeymap } from "../../js/input/keymap.js";
 
+const TIER = { easy: 1, medium: 2, hard: 3, expert: 4 };
+
 for (const level of /** @type {const} */ (["easy", "medium", "hard", "expert"])) {
-  test(`${level}: 힌트만 따라 넣어도 끝까지 풀리고, 힌트 숫자는 늘 정답이다`, () => {
+  test(`${level} 다음 숫자: 힌트만 따라 넣어도 끝까지 풀리고, 장면은 정답과 맞으며 다시 따라가도 성립한다`, () => {
     const g = createGame(4242, level);
     const used = new Set();
     for (let n = 0; n < 81 && !isComplete(g); n++) {
       const h = findHint(g);
       assert.ok(h && h.kind === "step", `${level}: 논리 힌트`);
       assert.equal(h.digit, g.solution[h.cell]);
-      assert.equal(g.board[h.cell], 0);
-      // 마지막 단계만 확정, 앞 단계는 후보 제거
-      const last = h.steps.at(-1);
-      assert.deepEqual(last?.placements[0], [h.cell, h.digit]);
-      for (const st of h.steps.slice(0, -1)) assert.equal(st.placements.length, 0);
-      for (const [c, d] of h.steps.flatMap(st => st.eliminations)) assert.notEqual(g.solution[c], d);
-      // 남긴 근거 단계만 순서대로 따라가도 마지막 확정이 싱글로 성립한다(필요한 단계를 빼먹지 않았다)
-      const replay = createGrid(g.board);
-      for (const st of h.steps.slice(0, -1)) applyStep(replay, st);
+      const steps = h.scenes.map(s => s.step);
+      assert.deepEqual(steps.at(-1)?.placements[0], [h.cell, h.digit]);
+      for (const st of steps.slice(0, -1)) assert.equal(st.placements.length, 0);
+      for (const [c, d] of steps.flatMap(st => st.eliminations)) assert.notEqual(g.solution[c], d);
+      // 장면의 후보 = 그 단계 직전의 후보, 남긴 단계만 따라가도 마지막 확정이 싱글로 성립
+      const replay = hintGrid(g);
+      for (const scene of h.scenes) {
+        assert.deepEqual(scene.cands, replay.cands);
+        if (scene.step.placements.length) break;
+        applyStep(replay, scene.step);
+      }
       const cands = replay.cands[h.cell];
-      const single =
+      assert.ok(
         cands === bit(h.digit) ||
-        UNITS.some(u => u.includes(h.cell) && u.filter(c => replay.cands[c] & bit(h.digit)).length === 1);
-      assert.ok(single && popcount(cands) >= 1, `${level}: ${h.steps.map(st => st.technique).join(",")}`);
+          UNITS.some(u => u.includes(h.cell) && u.filter(c => replay.cands[c] & bit(h.digit)).length === 1),
+        `${level}: ${steps.map(st => st.technique).join(",")}`
+      );
       h.techniques.forEach(t => used.add(TECHNIQUE_BY_ID[t].tier));
       place(g, h.cell, h.digit);
     }
     assert.ok(isComplete(g));
-    assert.equal(
-      Math.max(...used),
-      { easy: 1, medium: 2, hard: 3, expert: 4 }[level],
-      "그 난이도의 해법이 힌트에 나온다"
-    );
+    assert.equal(Math.max(...used), TIER[level], "그 난이도의 해법이 힌트에 나온다");
+  });
+
+  test(`${level} 다음 한 수: 한 수씩 적용(제거는 메모에)해도 끝까지 풀린다`, () => {
+    const g = createGame(4242, level);
+    const used = new Set();
+    for (let n = 0; n < 2000 && !isComplete(g); n++) {
+      const h = findNextStep(g);
+      assert.ok(h && h.kind === "next", `${level}: 한 수`);
+      const { step } = h.scene;
+      for (const [c, d] of step.placements) assert.equal(g.solution[c], d);
+      for (const [c, d] of step.eliminations) assert.notEqual(g.solution[c], d);
+      used.add(TECHNIQUE_BY_ID[step.technique].tier);
+      assert.ok(applyHintStep(g, step, h.scene.cands), "판이나 메모가 바뀐다");
+    }
+    assert.ok(isComplete(g));
+    assert.equal(Math.max(...used), TIER[level]);
   });
 }
 
-test("틀린 숫자가 있으면 그것부터 알린다(주어진 칸·빈칸·맞는 숫자는 빼고)", () => {
+test("다음 한 수는 내 메모를 따른다: 이미 지운 후보는 다시 알려 주지 않고, 적용은 되돌리기 한 번", () => {
+  const g = createGame(4242, "hard");
+  // 쉬운 수가 없을 때까지 정답을 넣는다
+  for (;;) {
+    const h = findNextStep(g);
+    if (h?.kind !== "next" || !h.scene.step.placements.length) break;
+    place(g, h.scene.step.placements[0][0], h.scene.step.placements[0][1]);
+  }
+  const first = findNextStep(g);
+  assert.ok(first?.kind === "next" && first.scene.step.eliminations.length);
+  if (first?.kind !== "next") return;
+  const before = { notes: g.notes.slice(), history: g.history.length };
+  applyHintStep(g, first.scene.step, first.scene.cands);
+  // 메모가 없던 칸은 힌트가 본 후보로 채운 뒤 지웠다
+  for (const [c, d] of first.scene.step.eliminations) {
+    assert.ok(g.notes[c], "메모가 생겼다");
+    assert.equal(g.notes[c] & bit(d), 0, "지운 후보");
+  }
+  assert.equal(g.history.length, before.history + 1);
+  const second = findNextStep(g);
+  assert.notDeepEqual(
+    second?.kind === "next" && second.scene.step.eliminations,
+    first.scene.step.eliminations,
+    "같은 제거를 되풀이하지 않는다"
+  );
+  undo(g);
+  assert.deepEqual(g.notes, before.notes);
+});
+
+test("틀린 숫자, 정답이 빠진 메모 순서로 먼저 알린다", () => {
   const g = createGame(7, "medium");
   const empties = g.puzzle.flatMap((d, i) => (d ? [] : [i]));
-  const [right, wrong] = empties;
+  const [right, wrong, noted] = empties;
   place(g, right, g.solution[right]);
+  // 정답이 빠진 메모
+  const other = (g.solution[noted] % 9) + 1;
+  toggleNote(g, noted, other);
+  assert.deepEqual(findHint(g), { kind: "notes", cells: [noted] });
+  assert.deepEqual(findNextStep(g), { kind: "notes", cells: [noted] });
   place(g, wrong, (g.solution[wrong] % 9) + 1);
   assert.deepEqual(findHint(g), { kind: "mistake", cells: [wrong] });
+  // 메모 고치기: 판에서 계산한 후보로
+  const cands = createGrid(g.board).cands;
+  assert.ok(resetNotes(g, [noted], cands));
+  assert.equal(g.notes[noted], cands[noted]);
+});
+
+test("후보 채우기: 빈칸마다 후보를 적고, 내가 지운 후보는 되살리지 않으며, 되돌리기 한 번", () => {
+  const g = createGame(9, "easy");
+  const empty = g.puzzle.indexOf(0);
+  const cands = createGrid(g.board).cands;
+  const keep = cands[empty] & -cands[empty]; // 가장 작은 후보 하나만 남긴 메모
+  for (let d = 1; d <= 9; d++) if (keep & bit(d)) toggleNote(g, empty, d);
+  const history = g.history.length;
+  assert.ok(fillNotes(g, cands));
+  assert.equal(g.history.length, history + 1);
+  assert.equal(g.notes[empty], keep, "메모가 있던 칸은 그대로");
+  g.board.forEach((v, i) => !v && i !== empty && assert.equal(g.notes[i], cands[i]));
+  assert.equal(fillNotes(g, cands), false, "더 채울 것이 없다");
+  undo(g);
+  assert.equal(g.notes.filter(Boolean).length, 1);
 });
 
 test("다 채운 판에는 힌트가 없다", () => {
   const g = createGame(7, "easy");
   g.board = g.solution.slice();
   assert.equal(findHint(g), null);
+  assert.equal(findNextStep(g), null);
 });
 
 test("논리로 막히는 판이면 후보가 가장 적은 칸의 답을 알려 준다", () => {
   const puzzle = parseBoard("100000002090400050006000700050903000000070000000850040700000600030009080002000001");
   const solution = /** @type {number[]} */ (solve(puzzle).solution);
   const g = createGame(1, "expert", { puzzle, solution });
-  const h = findHint(g);
-  assert.equal(h?.kind, "reveal");
-  if (h?.kind !== "reveal") return;
-  assert.equal(g.board[h.cell], 0);
-  assert.equal(h.digit, solution[h.cell]);
+  for (const h of [findHint(g), findNextStep(g)]) {
+    assert.equal(h?.kind, "reveal");
+    if (h?.kind !== "reveal") return;
+    assert.equal(g.board[h.cell], 0);
+    assert.equal(h.digit, solution[h.cell]);
+  }
 });
 
-test("근거 단계의 제거를 칸별로 모은다", () => {
-  const map = eliminationsByCell([
-    /** @type {any} */ ({
-      eliminations: [
-        [3, 1],
-        [3, 5],
-      ],
-    }),
-    /** @type {any} */ ({
-      eliminations: [
-        [3, 1],
-        [9, 2],
-      ],
-    }),
-  ]);
-  assert.deepEqual([...(map.get(3) ?? [])], [1, 5]);
-  assert.deepEqual([...(map.get(9) ?? [])], [2]);
+test("힌트 키: 기본 H·G·F, 예전에 저장한 키 배치에 없으면 기본값으로 채운다", () => {
+  assert.deepEqual(
+    [DEFAULT_KEYMAP.HINT, DEFAULT_KEYMAP.NEXT_STEP, DEFAULT_KEYMAP.FILL],
+    [["KeyH"], ["KeyG"], ["KeyF"]]
+  );
+  const { HINT: _a, NEXT_STEP: _b, FILL: _c, ...old } = DEFAULT_KEYMAP;
+  const km = sanitizeKeymap(old);
+  assert.deepEqual([km.HINT, km.NEXT_STEP, km.FILL], [["KeyH"], ["KeyG"], ["KeyF"]]);
 });
 
-test("힌트 키: 기본 H, 예전에 저장한 키 배치에 없으면 기본값으로 채운다", () => {
-  assert.deepEqual(DEFAULT_KEYMAP.HINT, ["KeyH"]);
-  const { HINT: _drop, ...old } = DEFAULT_KEYMAP;
-  assert.deepEqual(sanitizeKeymap(old).HINT, ["KeyH"]);
+test("설명 글의 조사: 받침에 따라 은/는·이/가·과/와·이다/다", () => {
+  assert.deepEqual(
+    [
+      josa(6, "은"),
+      josa(2, "은"),
+      josa("2행", "과"),
+      josa("1번 상자", "과"),
+      josa(7, "이다"),
+      josa(5, "이다"),
+      josa("r3c5", "이"),
+    ],
+    ["6은", "2는", "2행과", "1번 상자와", "7이다", "5다", "r3c5가"]
+  );
+  assert.equal(hasBatchim("열"), true);
+});
+
+test("장면 그림의 복사본은 원래 판을 바꾸지 않는다", () => {
+  const { puzzle } = createGame(3, "medium");
+  const g = createGrid(puzzle);
+  const empty = puzzle.indexOf(0);
+  const copy = cloneGrid(g);
+  copy.cands[empty] = 0;
+  assert.notEqual(g.cands[empty], 0);
 });

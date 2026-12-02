@@ -1,6 +1,6 @@
 // 숫자 하나로 푸는 고급 해법: 피시(X-Wing · Swordfish · Jellyfish), 스카이스크래퍼, 투스트링 카이트, 빈 사각형.
-import { UNITS, bit, boxOf, cellName, cellsWith, colOf, combinations, rowOf, sees, unitName } from "./grid.js";
-import { makeStep } from "./step.js";
+import { UNITS, bit, boxOf, cellName, cellsWith, colOf, combinations, rowOf, sees, unitName, josa } from "./grid.js";
+import { makeStep, onCands } from "./step.js";
 
 /** @typedef {import("./grid.js").Grid} Grid */
 
@@ -35,7 +35,14 @@ export const fish = n => (/** @type {Grid} */ g) => {
             eliminations: elim.map(c => [c, d]),
             cells: baseCells,
             digits: [d],
-            detail: `${d}: ${set.map(s => unitName(base + s.l)).join("·")}의 ${d}가 ${covers.map(k => unitName(cover + k)).join("·")} 안에만 — 따라서 ${FISH[n][1]}`,
+            detail: `${set.map(s => unitName(base + s.l)).join("·")}의 ${josa(d, "은")} ${covers.map(k => unitName(cover + k)).join("·")} 위에만 있다. 그 ${n}줄의 다른 칸은 ${josa(d, "이")} 아니다`,
+            visual: {
+              units: [
+                ...set.map(s => ({ unit: base + s.l, role: /** @type {const} */ ("base") })),
+                ...covers.map(k => ({ unit: cover + k, role: /** @type {const} */ ("cover") })),
+              ],
+              cands: onCands(baseCells.map(c => [c, d])),
+            },
           });
       }
     }
@@ -69,7 +76,7 @@ const seenByBoth = (
 
 /**
  * 강한 링크 둘을 약한 링크 하나로 잇는 단일 숫자 패턴(터보 피시 계열).
- * 강한 링크 [a1 = a2], [b1 = b2]에서 a2와 b1이 서로 보면 a1, b2 중 하나는 참 — 따라서 둘을 모두 보는 칸에서 d 제거.
+ * 강한 링크 [a1 = a2], [b1 = b2]에서 a2와 b1이 서로 보면 a1, b2 중 하나는 참 → 둘을 모두 보는 칸에서 d 제거.
  * @param {"skyscraper" | "kite"} kind  skyscraper: 같은 방향(행·행 또는 열·열) 두 링크 · kite: 행 하나·열 하나가 상자에서 만남
  */
 const turbot = kind => (/** @type {Grid} */ g) => {
@@ -102,7 +109,24 @@ const turbot = kind => (/** @type {Grid} */ g) => {
                 eliminations: elim.map(c => [c, d]),
                 cells: [a1, a2, b1, b2],
                 digits: [d],
-                detail: `${d}: ${unitName(ua)}(${cellName(a1)}=${cellName(a2)})와 ${unitName(ub)}(${cellName(b1)}=${cellName(b2)}) — 따라서 ${cellName(a1)}·${cellName(b2)} 중 하나는 ${d}`,
+                detail: `${josa(unitName(ua), "과")} ${unitName(ub)}의 ${josa(d, "은")} 두 자리씩. 가운데 두 칸은 함께 ${d}일 수 없으니 양 끝 중 하나는 ${josa(d, "이다")}`,
+                visual: {
+                  units: [
+                    { unit: ua, role: "base" },
+                    { unit: ub, role: "base" },
+                  ],
+                  cands: onCands([
+                    [a1, d],
+                    [a2, d],
+                    [b1, d],
+                    [b2, d],
+                  ]),
+                  links: [
+                    { from: [a1, d], to: [a2, d], strong: true },
+                    { from: [a2, d], to: [b1, d], strong: false },
+                    { from: [b1, d], to: [b2, d], strong: true },
+                  ],
+                },
                 chain: [
                   [a1, d],
                   [a2, d],
@@ -136,10 +160,10 @@ export const emptyRectangle = (/** @type {Grid} */ g) => {
       for (let R = br; R < br + 3; R++) {
         for (let C = bc; C < bc + 3; C++) {
           if (!where.every(c => rowOf(c) === R || colOf(c) === C)) continue;
-          // 한 줄에만 있으면 포인팅이다 — 따라서 십자의 양쪽 팔에 모두 후보가 있어야 한다
+          // 한 줄에만 있으면 포인팅이다 → 십자의 양쪽 팔에 모두 후보가 있어야 한다
           if (where.every(c => rowOf(c) === R) || where.every(c => colOf(c) === C)) continue;
           for (const byCol of [true, false]) {
-            // byCol: 열 X의 강한 링크(한쪽 끝이 행 R) — 따라서 (q, C) 제거. 아니면 행 Y의 강한 링크(한쪽 끝이 열 C) — 따라서 (R, q) 제거
+            // byCol: 열 X의 강한 링크(한쪽 끝이 행 R) → (q, C) 제거. 아니면 행 Y의 강한 링크(한쪽 끝이 열 C) → (R, q) 제거
             for (let x = 0; x < 9; x++) {
               if (byCol ? Math.floor(x / 3) === b % 3 : Math.floor(x / 3) === Math.floor(b / 3)) continue;
               const line = cellsWith(g, UNITS[(byCol ? 9 : 0) + x], d);
@@ -157,7 +181,16 @@ export const emptyRectangle = (/** @type {Grid} */ g) => {
                   eliminations: [[target, d]],
                   cells: [...where, p, q],
                   digits: [d],
-                  detail: `${d}: ${unitName(18 + b)}의 ${d}는 ${R + 1}행·${C + 1}열 십자 위에만, ${unitName((byCol ? 9 : 0) + x)}의 ${cellName(p)}=${cellName(q)} — 따라서 빈 사각형`,
+                  detail: `${unitName(18 + b)}의 ${josa(d, "은")} ${R + 1}행·${C + 1}열 십자 위에만 있다. ${unitName((byCol ? 9 : 0) + x)}의 두 자리와 이으면 ${josa(cellName(target), "은")} ${josa(d, "이")} 아니다`,
+                  visual: {
+                    units: [
+                      { unit: 18 + b, role: "focus" },
+                      { unit: (byCol ? 9 : 0) + x, role: "base" },
+                      { unit: byCol ? R : 9 + C, role: "cover" },
+                    ],
+                    cands: onCands([...where, p, q].map(c => [c, d])),
+                    links: [{ from: [p, d], to: [q, d], strong: true }],
+                  },
                 });
               }
             }

@@ -1,9 +1,11 @@
 // 단순 색칠(Simple Colors): 숫자 하나의 강한 링크를 이어 두 색으로 칠한다. 한 색이 참이면 다른 색은 모두 거짓.
-//   색 겹침(color wrap): 같은 색 두 칸이 서로 보면 그 색은 거짓 — 따라서 그 색 칸들에서 d 제거
+//   색 겹침(color wrap): 같은 색 두 칸이 서로 보면 그 색은 거짓 → 그 색 칸들에서 d 제거
 //   색 가둠(color trap): 두 색을 모두 보는 칸은 d가 될 수 없다
-import { bit, cellName, sees } from "./grid.js";
+import { bit, sees, josa } from "./grid.js";
 import { conjugatePairs } from "./fish.js";
 import { makeStep } from "./step.js";
+
+/** @typedef {import("./step.js").VisualParts} VisualParts */
 
 /** @typedef {import("./grid.js").Grid} Grid */
 
@@ -11,7 +13,8 @@ export const simpleColors = (/** @type {Grid} */ g) => {
   for (let d = 1; d <= 9; d++) {
     /** @type {Map<number, number[]>} */
     const adj = new Map();
-    for (const [a, b] of conjugatePairs(g, d)) {
+    const pairs = conjugatePairs(g, d);
+    for (const [a, b] of pairs) {
       adj.set(a, [...(adj.get(a) ?? []), b]);
       adj.set(b, [...(adj.get(b) ?? []), a]);
     }
@@ -31,6 +34,13 @@ export const simpleColors = (/** @type {Grid} */ g) => {
       }
       if (cluster.length < 4) continue; // 링크 하나·둘짜리는 더 쉬운 해법이 처리한다
       const side = [0, 1].map(k => cluster.filter(c => color.get(c) === k));
+      /** 두 색 후보와 강한 링크 선 @type {VisualParts} */
+      const visual = {
+        cands: cluster.map(cell => ({ cell, digit: d, role: color.get(cell) === 0 ? "a" : "b" })),
+        links: pairs
+          .filter(([a, b]) => color.has(a) && cluster.includes(a) && cluster.includes(b))
+          .map(([a, b]) => ({ from: [a, d], to: [b, d], strong: true })),
+      };
       // 색 겹침
       for (const k of [0, 1]) {
         const s = side[k];
@@ -39,7 +49,8 @@ export const simpleColors = (/** @type {Grid} */ g) => {
             eliminations: s.map(c => [c, d]),
             cells: cluster,
             digits: [d],
-            detail: `${d}: 강한 링크를 두 색으로 칠하면 같은 색 두 칸이 서로 봄 — 따라서 그 색(${s.map(cellName).join("·")})은 ${d}가 아니다`,
+            detail: `${d}의 강한 링크를 두 색으로 칠하면 같은 색 두 칸이 서로 본다. 그 색은 모두 ${josa(d, "이")} 아니다`,
+            visual,
           });
       }
       // 색 가둠
@@ -53,7 +64,8 @@ export const simpleColors = (/** @type {Grid} */ g) => {
           eliminations: elim.map(c => [c, d]),
           cells: cluster,
           digits: [d],
-          detail: `${d}: 강한 링크를 두 색으로 칠하면 ${elim.map(cellName).join("·")}가 두 색을 모두 봄 — 따라서 ${d}가 아니다`,
+          detail: `${d}의 강한 링크를 두 색으로 칠하면 한 색은 반드시 ${josa(d, "이다")}. 두 색을 모두 보는 칸은 ${josa(d, "이")} 아니다`,
+          visual,
         });
     }
   }

@@ -1,0 +1,47 @@
+// 힌트 그림 견본(개발용 hint-preview.html): 해법마다 처음 나오는 장면을 찾아 게임과 같은 그림(js/ui/hint-overlay.js)으로 그린다.
+// 퍼즐은 논리 풀이기 테스트와 같은 묶음(tests/helpers/puzzles.mjs의 시드)에서 고른다.
+import { randomPuzzle } from "../../tests/helpers/puzzles.mjs";
+import { createGrid, isFilled } from "../core/logic/grid.js";
+import { TECHNIQUES, TIER_NAMES, applyStep, nextStep } from "../core/logic/index.js";
+import { el } from "../ui/dom.js";
+import { createOverlay } from "../ui/hint-overlay.js";
+
+const SEEDS = [
+  104742, 209471, 523658, 628387, 733116, 1780406, 3246612, 3560799, 4189173, 8064146, 11729661, 27020095, 182752118,
+];
+
+/** @type {Map<string, { values: number[], scene: { step: import("../core/logic/step.js").Step, cands: number[] } }>} */
+const found = new Map();
+for (const seed of SEEDS) {
+  const g = createGrid(randomPuzzle(seed, 26).puzzle);
+  while (!isFilled(g)) {
+    const f = nextStep(g);
+    if (!f) break;
+    if (!found.has(f.technique.id))
+      found.set(f.technique.id, { values: g.values.slice(), scene: { step: f.step, cands: g.cands.slice() } });
+    applyStep(g, f.step);
+  }
+}
+
+const root = /** @type {HTMLElement} */ (document.getElementById("preview"));
+for (const t of TECHNIQUES) {
+  const hit = found.get(t.id);
+  if (!hit) continue;
+  // 판은 그림 바탕일 뿐이라 누를 수 없는 칸(div)으로 그린다
+  const board = el(
+    "div",
+    { class: "board", "aria-hidden": "true" },
+    ...hit.values.map(v => el("div", { class: `cell${v ? " is-given" : ""}`, text: v ? String(v) : "" }))
+  );
+  const wrap = el("div", { class: "board-wrap" }, board);
+  root.append(
+    el(
+      "section",
+      { class: "preview-card" },
+      el("h2", { class: "section-title", text: `${t.name} · ${TIER_NAMES[t.tier]}` }),
+      wrap,
+      el("p", { text: hit.scene.step.detail })
+    )
+  );
+  createOverlay(wrap).draw({ visual: hit.scene.step.visual, cands: hit.scene.cands, level: "full" });
+}

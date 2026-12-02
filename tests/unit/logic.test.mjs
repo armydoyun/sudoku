@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
 import { randomPuzzle } from "../helpers/puzzles.mjs";
-import { createGrid, isBroken, isFilled, bit } from "../../js/core/logic/grid.js";
+import { UNITS, createGrid, isBroken, isFilled, bit, popcount } from "../../js/core/logic/grid.js";
 import { hiddenSubset } from "../../js/core/logic/basic.js";
 import { TECHNIQUES, TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
 
@@ -93,4 +93,51 @@ test("논리로 풀 수 없는 퍼즐(Easter Monster)은 막혔다고 알리고 
   assert.equal(r.solved, false);
   const { g } = checkSound(board, /** @type {number[]} */ (solution));
   assert.equal(isFilled(g), false);
+});
+
+test("그림 정보: 모든 해법이 그릴 것을 채우고, 그림이 판과 맞는다(후보가 실제로 있고, 실선은 정말 강한 링크)", () => {
+  const seen = new Set();
+  const isStrong = (g, [c1, d1], [c2, d2]) => {
+    if (c1 === c2) return d1 !== d2 && popcount(g.cands[c1]) === 2;
+    if (d1 !== d2) return false;
+    return UNITS.some(u => u.includes(c1) && u.includes(c2) && u.filter(c => g.cands[c] & bit(d1)).length === 2);
+  };
+  for (const seed of COVERAGE_SEEDS) {
+    const { puzzle } = randomPuzzle(seed, 26);
+    const g = createGrid(puzzle);
+    while (!isFilled(g)) {
+      const found = nextStep(g);
+      if (!found) break;
+      const { step, technique } = found;
+      const v = step.visual;
+      const where = `${technique.id} (${step.detail})`;
+      assert.ok(step.detail.length > 0 && step.detail.length < 160, `${where}: 한 줄 설명`);
+      for (const u of v.units) assert.ok(u.unit >= 0 && u.unit < 27, where);
+      for (const c of v.cells) assert.ok(c.cell >= 0 && c.cell < 81 && !g.values[c.cell], `${where}: 빈칸만 테두리`);
+      for (const c of v.cands) {
+        if (c.role === "place") continue;
+        assert.ok(g.cands[c.cell] & bit(c.digit), `${where}: ${c.cell}의 ${c.digit}는 후보여야 한다`);
+      }
+      const off = v.cands.filter(c => c.role === "off").map(c => [c.cell, c.digit]);
+      assert.deepEqual(off, step.eliminations, `${where}: 지울 후보 = 제거`);
+      const place = v.cands.filter(c => c.role === "place").map(c => [c.cell, c.digit]);
+      assert.deepEqual(place, step.placements, `${where}: 확정 표시`);
+      for (const l of v.links) {
+        assert.ok(
+          g.cands[l.from[0]] & bit(l.from[1]) && g.cands[l.to[0]] & bit(l.to[1]),
+          `${where}: 링크 양 끝은 후보`
+        );
+        if (l.strong) assert.ok(isStrong(g, l.from, l.to), `${where}: 실선은 강한 링크`);
+      }
+      // 확정이 아닌 해법은 근거 후보·단위·칸·링크 중 하나 이상을 그린다
+      if (!step.placements.length)
+        assert.ok(
+          v.units.length + v.cells.length + v.links.length + v.cands.filter(c => c.role !== "off").length > 0,
+          where
+        );
+      seen.add(technique.id);
+      applyStep(g, step);
+    }
+  }
+  assert.ok(seen.size >= TECHNIQUES.length - 1, "히든 쿼드를 뺀 모든 해법");
 });

@@ -1,4 +1,19 @@
-// 한 단계(풀이 한 수): 어떤 해법으로, 어디에 숫자를 확정하고 어떤 후보를 지웠는지. 힌트·난이도 측정이 같이 쓴다.
+// 한 단계(풀이 한 수): 어떤 해법으로, 어디에 숫자를 확정하고 어떤 후보를 지웠는지, 판 위에 어떻게 그려 보일지.
+// 힌트(그림 설명)·난이도 측정이 같이 쓴다.
+
+/**
+ * 판 위 그림(js/ui/hint-overlay.js가 그린다)
+ * @typedef {{
+ *   units: Array<{ unit: number, role: "focus" | "base" | "cover" }>,
+ *   cells: Array<{ cell: number, role: "pattern" | "pivot" | "a" | "b" }>,
+ *   cands: Array<{ cell: number, digit: number, role: "on" | "off" | "place" | "a" | "b" }>,
+ *   links: Array<{ from: [number, number], to: [number, number], strong: boolean }>,
+ * }} Visual
+ *   units: 단위 띠 — focus: 살펴볼 단위 · base: 기준(근거가 있는 곳) · cover: 덮개(지우는 곳)
+ *   cells: 칸 테두리 — pattern: 근거 칸 · pivot: 날개의 중심 · a/b: 두 묶음(ALS)
+ *   cands: 칸 안 후보 — on: 근거 후보 · off: 지울 후보 · place: 확정할 숫자 · a/b: 두 색(색칠)
+ *   links: 후보 사이 링크 — strong: 실선(둘 중 하나는 참) · 아니면 점선(함께 참일 수 없다)
+ */
 
 /**
  * @typedef {{
@@ -8,28 +23,75 @@
  *   cells: number[],
  *   digits: number[],
  *   detail: string,
+ *   visual: Visual,
  *   chain?: Array<[number, number]>,
  * }} Step
  *   placements: [칸, 숫자] 확정
  *   eliminations: [칸, 숫자] 후보 제거
- *   cells: 근거가 된 칸(강조용) · digits: 근거 숫자 · detail: 사람이 읽는 짧은 근거
+ *   cells: 근거가 된 칸 · digits: 근거 숫자 · detail: 한 줄 설명(그림과 함께 보인다)
  *   chain: 체인 해법의 노드 순서 [칸, 숫자]
  */
 
 /**
+ * @typedef {{
+ *   units?: Visual["units"],
+ *   cells?: Visual["cells"],
+ *   cands?: Visual["cands"],
+ *   links?: Visual["links"],
+ * }} VisualParts
+ */
+
+/**
  * @param {string} technique
- * @param {Partial<Step>} parts
+ * @param {Partial<Omit<Step, "visual">> & { visual?: VisualParts }} parts
  * @returns {Step}
  */
-export const makeStep = (technique, parts) => ({
-  technique,
-  placements: parts.placements ?? [],
-  eliminations: dedupe(parts.eliminations ?? []),
-  cells: [...new Set(parts.cells ?? [])],
-  digits: [...new Set(parts.digits ?? [])].sort((a, b) => a - b),
-  detail: parts.detail ?? "",
-  ...(parts.chain ? { chain: parts.chain } : {}),
-});
+export const makeStep = (technique, parts) => {
+  const placements = parts.placements ?? [];
+  const eliminations = dedupe(parts.eliminations ?? []);
+  const v = parts.visual ?? {};
+  // 확정·제거는 그림에 늘 들어간다. 근거 후보가 지울 후보와 겹치면 지울 후보로 보인다
+  const marked = new Set([...placements, ...eliminations].map(([c, d]) => c * 10 + d));
+  const cands = [
+    ...(v.cands ?? []).filter(x => !marked.has(x.cell * 10 + x.digit)),
+    ...eliminations.map(([cell, digit]) => ({ cell, digit, role: /** @type {const} */ ("off") })),
+    ...placements.map(([cell, digit]) => ({ cell, digit, role: /** @type {const} */ ("place") })),
+  ];
+  return {
+    technique,
+    placements,
+    eliminations,
+    cells: [...new Set(parts.cells ?? [])],
+    digits: [...new Set(parts.digits ?? [])].sort((a, b) => a - b),
+    detail: parts.detail ?? "",
+    visual: {
+      units: uniqueBy(v.units ?? [], u => u.unit),
+      cells: uniqueBy(v.cells ?? [], c => c.cell),
+      cands: uniqueBy(cands, c => c.cell * 10 + c.digit),
+      links: v.links ?? [],
+    },
+    ...(parts.chain ? { chain: parts.chain } : {}),
+  };
+};
+
+/** 후보 목록 → 근거 후보(on) 그림 조각 */
+export const onCands = (/** @type {Array<[number, number]>} */ list, role = /** @type {"on" | "a" | "b"} */ ("on")) =>
+  list.map(([cell, digit]) => ({ cell, digit, role }));
+
+/**
+ * @template T
+ * @param {T[]} list
+ * @param {(x: T) => number} key
+ */
+const uniqueBy = (list, key) => {
+  const seen = new Set();
+  return list.filter(x => {
+    const k = key(x);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+};
 
 /** @param {Array<[number, number]>} list */
 const dedupe = list => {
