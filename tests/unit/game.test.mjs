@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  clearCells,
   createGame,
   noteDigits,
   toggleNote,
+  toggleNotes,
   emptyCount,
   errorCells,
   isComplete,
@@ -194,4 +196,57 @@ test("저장본: 퍼즐·난이도를 담고, 퍼즐이 망가졌으면 버린�
   assert.equal(restoreGame({ ...raw, puzzle: "0".repeat(81), board: "0".repeat(81) }, DIFFS), null);
   // 예전 형식(v1·v2)은 더 읽지 않는다
   assert.equal(restoreGame({ ...raw, v: 2 }, DIFFS), null);
+});
+
+test("다중 선택 메모: 기준 셀 상태에 따라 선택한 빈칸 전체에 같은 추가·제거를 한 번에 적용하고 되돌린다", () => {
+  const g = createGame(5, "medium");
+  const empties = g.puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const [a, b, c] = empties;
+  const given = g.puzzle.findIndex(d => d);
+
+  // a에는 4가 있고, b·c에는 없다. 기준 셀이 b(없음)면 세 칸 모두에 4를 넣는다
+  toggleNote(g, a, 4);
+  assert.equal(toggleNotes(g, [a, b, c, given], 4, b), true);
+  assert.deepEqual(noteDigits(g.notes[a]), [4]);
+  assert.deepEqual(noteDigits(g.notes[b]), [4]);
+  assert.deepEqual(noteDigits(g.notes[c]), [4]);
+  assert.equal(g.notes[given], 0, "주어진 칸은 건드리지 않는다");
+
+  // 기준 셀이 a(4 있음)면 선택한 칸 전체에서 4를 지운다
+  assert.equal(toggleNotes(g, [a, b, c], 4, a), true);
+  assert.deepEqual(noteDigits(g.notes[a]), []);
+  assert.deepEqual(noteDigits(g.notes[b]), []);
+  assert.deepEqual(noteDigits(g.notes[c]), []);
+
+  // 되돌리기 한 번으로 통째로 돌아오고 기준 셀(a)을 돌려준다
+  assert.equal(undo(g), a);
+  assert.deepEqual(noteDigits(g.notes[a]), [4]);
+  assert.deepEqual(noteDigits(g.notes[b]), [4]);
+  assert.deepEqual(noteDigits(g.notes[c]), [4]);
+
+  // 기준 셀이 숫자가 들어 있는 칸이면 나머지 빈칸이 모두 가졌을 때만 지운다
+  place(g, a, g.solution[a]);
+  assert.equal(toggleNotes(g, [a, b, c], 4, a), true);
+  assert.deepEqual(noteDigits(g.notes[b]), []);
+  assert.deepEqual(noteDigits(g.notes[c]), []);
+});
+
+test("다중 선택 지우기: 숫자가 있으면 숫자를, 없으면 메모를 한 번에 지우고 한 번에 되돌린다", () => {
+  const g = createGame(5, "medium");
+  const [a, b, c] = g.puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const given = g.puzzle.findIndex(d => d);
+  place(g, a, g.solution[a]);
+  toggleNote(g, b, 2);
+  toggleNote(g, b, 7);
+
+  assert.equal(clearCells(g, [a, b, c, given], b), true);
+  assert.equal(g.board[a], 0);
+  assert.equal(g.notes[b], 0);
+  assert.equal(g.notes[c], 0);
+  assert.equal(g.board[given], g.puzzle[given], "주어진 칸은 지우지 않는다");
+
+  assert.equal(undo(g), b);
+  assert.equal(g.board[a], g.solution[a]);
+  assert.deepEqual(noteDigits(g.notes[b]), [2, 7]);
+  assert.equal(clearCells(g, [c, given], c), false, "바뀌는 칸이 없으면 기록하지 않는다");
 });

@@ -138,6 +138,72 @@ export const toggleNote = (game, index, digit) => {
 };
 
 /**
+ * 선택한 여러 칸을 기준 셀(head) 기준으로 순서대로 정리한다(중복 제거, 기준 셀이 맨 앞).
+ * @param {Iterable<number>} cells
+ * @param {number} head
+ * @returns {number[]}
+ */
+const orderedSelection = (cells, head) => {
+  const unique = [...new Set(cells)];
+  if (unique.includes(head)) return [head, ...unique.filter(c => c !== head)];
+  return unique;
+};
+
+/**
+ * 여러 칸의 후보 메모를 한 번에 켜거나 끈다(되돌리기 한 번으로 통째로 되돌린다).
+ * 기준 셀(head)에 그 후보가 있으면 선택한 빈칸 전체에서 지우고, 없으면 전체에 넣는다.
+ * 기준 셀이 주어진 칸이거나 숫자가 들어 있으면, 선택한 빈칸이 모두 그 후보를 가졌을 때만 지운다.
+ * @param {Game} game
+ * @param {Iterable<number>} cells
+ * @param {number} digit 1~9
+ * @param {number} [head]
+ * @returns {boolean} 바뀌었는가
+ */
+export const toggleNotes = (game, cells, digit, head = -1) => {
+  if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
+  const targets = orderedSelection(cells, head).filter(c => editable(game, c) && game.board[c] === 0);
+  if (!targets.length) return false;
+  const mask = bit(digit);
+  const headValid = editable(game, head) && game.board[head] === 0 && targets.includes(head);
+  const remove = headValid ? Boolean(game.notes[head] & mask) : targets.every(c => Boolean(game.notes[c] & mask));
+  const { changes, touch } = recorder(game);
+  for (const c of targets) {
+    const next = remove ? game.notes[c] & ~mask : game.notes[c] | mask;
+    if (next === game.notes[c]) continue;
+    touch(c);
+    game.notes[c] = next;
+  }
+  if (!changes.length) return false;
+  game.history.push(changes);
+  return true;
+};
+
+/**
+ * 여러 칸을 한 번에 지운다(되돌리기 한 번으로 통째로 되돌린다).
+ * 칸마다 숫자가 있으면 숫자를, 없으면 그 칸의 메모를 지운다.
+ * @param {Game} game
+ * @param {Iterable<number>} cells
+ * @param {number} [head]
+ * @returns {boolean} 바뀌었는가
+ */
+export const clearCells = (game, cells, head = -1) => {
+  const { changes, touch } = recorder(game);
+  for (const c of orderedSelection(cells, head)) {
+    if (!editable(game, c)) continue;
+    if (game.board[c] !== 0) {
+      touch(c);
+      game.board[c] = 0;
+    } else if (game.notes[c] !== 0) {
+      touch(c);
+      game.notes[c] = 0;
+    }
+  }
+  if (!changes.length) return false;
+  game.history.push(changes);
+  return true;
+};
+
+/**
  * 힌트의 한 단계를 판에 적용한다(되돌리기 한 번으로 통째로 되돌린다).
  * 후보 제거는 메모에서 지운다 — 메모가 없던 칸은 힌트가 본 후보(cands)로 메모를 채운 뒤 지운다.
  * 확정은 숫자를 넣고 이웃 메모에서 그 숫자를 지운다.

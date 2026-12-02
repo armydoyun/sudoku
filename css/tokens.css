@@ -155,6 +155,7 @@
   --cell-peer: var(--surface-2);
   --cell-same: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --cell-selected: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  --cell-multi: color-mix(in srgb, var(--accent) 18%, var(--surface));
   --hint-on: var(--accent);
   --hint-two: var(--accent-2);
   --hint-off: var(--cell-error);

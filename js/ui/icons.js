@@ -51,6 +51,13 @@ export const ICONS = Object.freeze({
   // 지우기: 45° 기운 지우개(아래 1/3이 고무)와 바닥선 — 편집(연필)과 같은 기울기·굵기
   erase: [["path", { d: "M13 4l7 7-9 9-7-7zM8.5 8.5l7 7M14 20h6" }]],
   hash: [["path", { d: "M9.5 4 8 20M16 4l-1.5 16M4.5 9h16M3.5 15h16" }]],
+  // 다중 선택: 칸 셋과 더하기(+)
+  "multi-select": [
+    ["rect", { x: 4, y: 4, width: 6.5, height: 6.5 }],
+    ["rect", { x: 13.5, y: 4, width: 6.5, height: 6.5 }],
+    ["rect", { x: 4, y: 13.5, width: 6.5, height: 6.5 }],
+    ["path", { d: "M13.5 16.75h6.5M16.75 13.5v6.5" }],
+  ],
 });
 
 /** @typedef {keyof typeof ICONS} IconName */

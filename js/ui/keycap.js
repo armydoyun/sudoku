@@ -34,6 +34,7 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
     ["메모 모드", caps("NOTE")],
     ["반대 모드", [textcap("Shift"), plus(), textcap("1–9")]],
     ["지우기", all ? [...caps("ERASE"), textcap("0")] : caps("ERASE")],
+    ["다중 선택", [textcap("Shift"), plus(), textcap(all ? "클릭·드래그" : "클릭")]],
     [
       // 좁은 게임 화면 안내에는 키캡이 넷이라 이름을 짧게
       all ? "칸 옮기기" : "이동",

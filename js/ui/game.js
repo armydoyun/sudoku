@@ -9,6 +9,7 @@ import { el } from "./dom.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import {
   applyHintStep,
+  clearCells,
   emptyCount,
   errorCells,
   fillNotes,
@@ -17,6 +18,7 @@ import {
   place,
   resetNotes,
   toggleNote,
+  toggleNotes,
   undo,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
@@ -55,18 +57,26 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   /** @type {Game | null} */
   let game = null;
+  /** 기준 셀(head): 단일 선택에서는 고른 칸, 다중 선택에서는 마지막으로 조작한 칸 */
   let selected = -1;
+  /** @type {Set<number>} */
+  let selection = new Set();
   let paused = false;
   let finished = false;
   /** 메모 모드: 숫자를 넣는 대신 후보 메모를 켜고 끈다 */
   let noteMode = false;
+  /** 터치 다중 선택 모드: 켜면 칸을 탭하거나 끌어 여러 칸을 고른다 */
+  let multiSelectMode = false;
+  /** @type {null | { pointerId: number, start: number, moved: boolean, toggleOff: boolean }} */
+  let drag = null;
+  let suppressClick = false;
   /** 시간이 흐르기 시작한 시각(performance.now). 멈춰 있으면 null */
   let runningSince = /** @type {number | null} */ (null);
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let ticker;
   /** @typedef {import("../core/logic/step.js").Visual} Visual */
   /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][] }} HintFrame */
-  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], scene: number, selection: number, showEvidence: boolean }} */
+  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
   let hs = null;
   /** 흐린 후보를 그린 칸(내 메모를 잠시 가린다) */
   let ghosted = new Set();
@@ -113,10 +123,109 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   new ResizeObserver(layoutHint).observe(hintCard);
   matchMedia("(max-width: 680px)").addEventListener("change", layoutHint);
 
+  /** @param {number} i */
+  const setSingleSelection = i => {
+    selected = i;
+    selection = i >= 0 ? new Set([i]) : new Set();
+  };
+
+  /** @param {number} i */
+  const addToSelection = i => {
+    selection.delete(i);
+    selection.add(i);
+    selected = i;
+  };
+
+  /** @param {number} i */
+  const toggleInSelection = i => {
+    if (selection.has(i)) {
+      if (selection.size <= 1) return;
+      selection.delete(i);
+      if (selected === i) selected = [...selection].at(-1) ?? -1;
+    } else {
+      addToSelection(i);
+    }
+  };
+
+  /** @param {number} x @param {number} y */
+  const cellIndexAt = (x, y) => {
+    const hit = document.elementFromPoint(x, y)?.closest(".cell");
+    if (!hit || !boardEl.contains(hit)) return -1;
+    const idx = Number(hit.getAttribute("data-index"));
+    return Number.isInteger(idx) && idx >= 0 && idx < CELLS ? idx : -1;
+  };
+
+  /** @param {PointerEvent} e */
+  const finishDrag = e => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const ended = drag;
+    drag = null;
+    if (e.type === "pointerup" && ended.toggleOff && !ended.moved && selection.size > 1) {
+      selection.delete(ended.start);
+      if (selected === ended.start) selected = [...selection].at(-1) ?? -1;
+      render();
+    }
+    if (selected >= 0) cells[selected].focus({ preventScroll: true });
+    setTimeout(() => {
+      suppressClick = false;
+    }, 0);
+  };
+
+  boardEl.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!game || paused || finished || hs) {
+      drag = null;
+      return;
+    }
+    const idx = cellIndexAt(e.clientX, e.clientY);
+    if (idx < 0 || idx === selected) return;
+    drag.moved = true;
+    drag.toggleOff = false;
+    addToSelection(idx);
+    render();
+  });
+  window.addEventListener("pointerup", finishDrag);
+  window.addEventListener("pointercancel", finishDrag);
+
   // 판 칸: 특수 버튼(.cell) — docs/DESIGN_SYSTEM.md "특수 버튼"
   const cells = Array.from({ length: CELLS }, (_, i) => {
     const cell = el("button", { type: "button", class: "cell", role: "gridcell", "data-index": String(i) });
-    cell.addEventListener("click", () => select(i));
+    cell.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || !game || paused || finished || hs) return;
+      const additive = e.shiftKey || multiSelectMode;
+      const canDrag = e.pointerType !== "touch" || multiSelectMode;
+      suppressClick = true;
+      if (additive) {
+        if (selection.has(i)) {
+          drag = canDrag ? { pointerId: e.pointerId, start: i, moved: false, toggleOff: true } : null;
+          if (!canDrag && selection.size > 1) {
+            selection.delete(i);
+            if (selected === i) selected = [...selection].at(-1) ?? -1;
+            render();
+          }
+        } else {
+          addToSelection(i);
+          drag = canDrag ? { pointerId: e.pointerId, start: i, moved: false, toggleOff: false } : null;
+          render();
+        }
+      } else {
+        setSingleSelection(i);
+        drag = canDrag ? { pointerId: e.pointerId, start: i, moved: false, toggleOff: false } : null;
+        render();
+      }
+      if (!canDrag) {
+        setTimeout(() => {
+          suppressClick = false;
+        }, 0);
+      }
+    });
+    cell.addEventListener("click", e => {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
+      select(i, e.shiftKey || multiSelectMode);
+    });
     boardEl.append(cell);
     return cell;
   });
@@ -143,10 +252,18 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     "aria-pressed": "false",
     onClick: () => setNoteMode(!noteMode),
   });
+  const multiBtn = button({
+    id: "multi-select",
+    label: "다중 선택",
+    icon: "multi-select",
+    class: "btn-toggle",
+    "aria-pressed": "false",
+    onClick: () => setMultiSelectMode(!multiSelectMode),
+  });
   // 단축키 자리(kbd)는 키 배치가 키캡으로 채운다(renderKeys)
   const undoBtn = button({ id: "undo", label: "되돌리기", icon: "undo", kbd: " ", onClick: () => doUndo() });
   const pauseBtn = button({ id: "pause", label: "일시정지", icon: "pause", kbd: " ", onClick: () => pause() });
-  padEl.append(...padKeys, eraseKey, el("div", { class: "pad-tools" }, noteBtn, undoBtn, pauseBtn));
+  padEl.append(...padKeys, eraseKey, el("div", { class: "pad-tools" }, noteBtn, multiBtn, undoBtn, pauseBtn));
 
   const elapsed = () => (game ? game.elapsed + (runningSince === null ? 0 : performance.now() - runningSince) : 0);
 
@@ -188,26 +305,32 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     const g = game;
     const settings = getSettings();
     const errors = errorCells(g, settings.mistakes);
-    const selValue = selected >= 0 ? g.board[selected] : 0;
-    const peers = new Set(selected >= 0 ? PEERS[selected] : []);
+    const multi = selection.size > 1;
+    const selValue = !multi && selected >= 0 ? g.board[selected] : 0;
+    const peers = new Set(!multi && selected >= 0 ? PEERS[selected] : []);
     cells.forEach((cell, i) => {
       const d = g.board[i];
       const given = g.puzzle[i] !== 0;
       const notes = d ? [] : noteDigits(g.notes[i]);
+      const isSelected = selection.has(i);
+      const isHead = i === selected;
       if (d) cell.textContent = String(d);
       else if (notes.length) cell.replaceChildren(notesGrid(g.notes[i], settings.highlightSame ? selValue : 0));
       else cell.textContent = "";
       cell.setAttribute(
         "aria-label",
         `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
-          `${notes.length ? `, 메모 ${notes.join(" ")}` : ""}${errors.has(i) ? ", 실수" : ""}`
+          `${notes.length ? `, 메모 ${notes.join(" ")}` : ""}${errors.has(i) ? ", 실수" : ""}` +
+          `${multi && isHead ? ", 기준 셀" : ""}`
       );
+      cell.setAttribute("aria-selected", String(isSelected));
       cell.tabIndex = !hs && i === (selected < 0 ? 0 : selected) ? 0 : -1;
       cell.classList.toggle("is-given", given);
       cell.classList.toggle("has-notes", notes.length > 0);
-      cell.classList.toggle("is-selected", i === selected);
+      cell.classList.toggle("is-selected", isSelected);
+      cell.classList.toggle("is-head", isHead);
       cell.classList.toggle("is-peer", peers.has(i));
-      cell.classList.toggle("is-same", settings.highlightSame && selValue !== 0 && d === selValue && i !== selected);
+      cell.classList.toggle("is-same", settings.highlightSame && selValue !== 0 && d === selValue && !isSelected);
       cell.classList.toggle("is-error", errors.has(i));
       cell.classList.toggle("is-ghosted", ghosted.has(i));
     });
@@ -216,14 +339,20 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     $("hud-time").closest("div")?.classList.toggle("is-invisible", !settings.showTimer);
     renderTime();
     noteBtn.setAttribute("aria-pressed", String(noteMode));
+    multiBtn.setAttribute("aria-pressed", String(multiSelectMode));
     boardEl.classList.toggle("is-note-mode", noteMode);
-    $("key-guide-mode").textContent = noteMode ? "메모" : "숫자";
+    boardEl.classList.toggle("is-multi-selected", multi);
+    boardEl.classList.toggle("is-multi-mode", multiSelectMode);
+    $("key-guide-mode").textContent = multi ? `${noteMode ? "메모" : "숫자"} · ${selection.size}칸` : noteMode ? "메모" : "숫자";
     renderKeys(settings.keymap);
-    for (const b of padKeys) b.setAttribute("aria-label", `${b.dataset.value} ${noteMode ? "메모" : "넣기"}`);
     undoBtn.disabled = finished || g.history.length === 0;
     const locked = finished || paused;
+    for (const b of padKeys) {
+      b.setAttribute("aria-label", `${b.dataset.value} ${noteMode ? "메모" : "넣기"}`);
+      b.disabled = locked || Boolean(hs) || (multi && !noteMode);
+    }
     for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked;
-    for (const b of [...padKeys, eraseKey, noteBtn]) b.disabled = locked || Boolean(hs);
+    for (const b of [eraseKey, noteBtn, multiBtn]) b.disabled = locked || Boolean(hs);
     renderHintNav(locked);
   };
 
@@ -254,10 +383,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     }
   };
 
-  /** @param {number} i */
-  const select = i => {
+  /** @param {number} i @param {boolean} [additive] */
+  const select = (i, additive = false) => {
     if (!game || paused || finished || hs) return;
-    selected = i;
+    if (additive) toggleInSelection(i);
+    else setSingleSelection(i);
     render();
   };
 
@@ -269,11 +399,32 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     announce(on ? "메모 모드" : "숫자 모드");
   };
 
+  /** @param {boolean} on */
+  const setMultiSelectMode = on => {
+    if (!game || paused || finished || hs) return;
+    multiSelectMode = on;
+    drag = null;
+    if (!on && selected >= 0) selection = new Set([selected]);
+    render();
+    announce(on ? "다중 선택 모드" : "단일 선택 모드");
+  };
+
+  const clearMultiSelect = () => {
+    multiSelectMode = false;
+    drag = null;
+    if (selected >= 0) selection = new Set([selected]);
+    else selection = new Set();
+    render();
+    announce("다중 선택을 해제했어요");
+  };
+
   const finish = () => {
     if (!game) return;
     stopClock();
     finished = true;
-    selected = -1;
+    multiSelectMode = false;
+    drag = null;
+    setSingleSelection(-1);
     const { isBest, previous } = onWin(game);
     $("result-summary").textContent =
       `${formatTime(game.elapsed)} · 실수 ${game.mistakes}` + (game.hints ? ` · 힌트 ${game.hints}` : "");
@@ -295,15 +446,27 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   /**
    * 숫자 하나를 넣거나(숫자 모드) 메모를 켜고 끈다(메모 모드). 0은 지우기.
+   * 여러 칸을 고른 상태에서는 기준 셀의 후보 상태를 기준으로 후보 메모·지우기를 일괄 적용한다.
    * @param {number} value
    * @param {boolean} [invert] 이번 한 번만 반대 모드로(Shift+숫자)
    */
   const input = (value, invert = false) => {
     if (!game || paused || finished || selected < 0) return;
+    const multi = selection.size > 1;
     const asNote = value !== 0 && noteMode !== invert;
-    const changed = asNote
-      ? toggleNote(game, selected, value)
-      : place(game, selected, value, { autoClear: getSettings().autoClearNotes });
+    let changed = false;
+    if (multi) {
+      if (value === 0) changed = clearCells(game, selection, selected);
+      else if (asNote) changed = toggleNotes(game, selection, value, selected);
+      else {
+        announce("여러 칸을 고른 상태에서는 메모나 지우기만 할 수 있어요");
+        return;
+      }
+    } else {
+      changed = asNote
+        ? toggleNote(game, selected, value)
+        : place(game, selected, value, { autoClear: getSettings().autoClearNotes });
+    }
     if (!changed) return;
     clearHint();
     if (isComplete(game)) {
@@ -316,7 +479,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   /** @param {string} [text] 힌트 칸에 남길 글(없으면 안내 문구) */
   const clearHint = text => {
-    if (hs) selected = hs.selection;
+    if (hs) {
+      selected = hs.selection.head;
+      selection = new Set(hs.selection.cells);
+    }
     hs = null;
     ghosted = new Set();
     overlay.clear();
@@ -442,10 +608,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
         hint,
         frames: hintFrames(hint, game.board),
         scene: 0,
-        selection: hs?.selection ?? selected,
+        selection: hs?.selection ?? { head: selected, cells: [...selection] },
         showEvidence: true,
       };
-      selected = -1;
+      drag = null;
+      setSingleSelection(-1);
       game.hints += 1;
       onChange(game);
       showHint();
@@ -524,7 +691,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     const at = undo(game);
     if (at < 0) return;
     clearHint();
-    if (!wasHint) selected = at;
+    if (!wasHint) {
+      if (selection.size > 1 && selection.has(at)) selected = at;
+      else setSingleSelection(at);
+    }
     onChange(game);
     render();
     cells[selected < 0 ? 0 : selected].focus({ preventScroll: true });
@@ -552,10 +722,16 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     }
   };
 
-  /** @param {number} i */
-  const moveTo = i => {
+  /** @param {number} i @param {boolean} [extend] */
+  const moveTo = (i, extend = false) => {
     if (hs) return;
-    select(i);
+    if (extend) {
+      if (selected >= 0 && !selection.has(selected)) selection.add(selected);
+      addToSelection(i);
+      render();
+    } else {
+      select(i);
+    }
     cells[i].focus({ preventScroll: true });
   };
 
@@ -576,8 +752,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     return compiled.map.get(code);
   };
 
-  /** @param {string} action */
-  const move = action => {
+  /** @param {string} action @param {boolean} [extend] */
+  const move = (action, extend = false) => {
     const cur = selected < 0 ? 0 : selected;
     let r = Math.floor(cur / 9);
     let c = cur % 9;
@@ -587,7 +763,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       if (action === "LEFT") c = (c + 8) % 9;
       if (action === "RIGHT") c = (c + 1) % 9;
     }
-    moveTo(r * 9 + c);
+    moveTo(r * 9 + c, extend);
   };
 
   // 키는 e.code(물리 위치)로 본다: 한글 입력 상태에서도 같은 자리에서 동작하도록
@@ -615,7 +791,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     }
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
     if (digit) input(Number(digit[1]), e.shiftKey);
-    else if (e.key === "Escape") hs ? closeHint() : onHome();
+    else if (e.key === "Escape") {
+      if (hs) closeHint();
+      else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
+      else onHome();
+    }
     else if (action === "ERASE") input(0);
     else if (action === "NOTE") setNoteMode(!noteMode);
     else if (action === "UNDO") doUndo();
@@ -623,7 +803,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     else if (action === "HINT") e.shiftKey ? hintBack() : hintForward("digit");
     else if (action === "NEXT_STEP") e.shiftKey ? hintBack() : hintForward("step");
     else if (action === "FILL") doFill();
-    else if (action === "UP" || action === "DOWN" || action === "LEFT" || action === "RIGHT") move(action);
+    else if (action === "UP" || action === "DOWN" || action === "LEFT" || action === "RIGHT") move(action, e.shiftKey);
     else return;
     e.preventDefault();
   };
@@ -640,10 +820,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       stopClock();
       clearHint();
       game = null;
-      selected = -1;
+      setSingleSelection(-1);
       paused = false;
       finished = false;
       noteMode = false;
+      multiSelectMode = false;
+      drag = null;
       pauseCard.hidden = true;
       resultCard.hidden = true;
       boardWrap.classList.add("is-loading");
@@ -657,7 +839,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
       renderKeys(getSettings().keymap);
-      for (const b of [...padKeys, eraseKey, noteBtn, undoBtn, pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = true;
+      for (const b of [...padKeys, eraseKey, noteBtn, multiBtn, undoBtn, pauseBtn, hintBtn, stepBtn, fillBtn])
+        b.disabled = true;
       renderHintNav(true);
     },
     /** @param {Game} next */
@@ -668,13 +851,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       paused = false;
       finished = false;
       noteMode = false;
+      multiSelectMode = false;
+      drag = null;
       pauseCard.hidden = true;
       resultCard.hidden = true;
       clearHint();
       startClock();
       // 첫 빈칸을 골라 둔다 → 키보드로 바로 숫자를 넣을 수 있다
       const first = game.board.indexOf(0);
-      selected = first < 0 ? 0 : first;
+      setSingleSelection(first < 0 ? 0 : first);
       render();
       cells[selected].focus({ preventScroll: true });
     },

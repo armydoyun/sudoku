@@ -972,3 +972,87 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
   assert.deepEqual(await hintGridErrors(page), []);
   await ctx.close();
 });
+
+test("다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고르고 기준 셀 상태로 후보 메모·지우기를 일괄 적용한다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle } = await openPuzzle(page);
+  const empties = puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const [a, b, c] = empties;
+
+  // a에 먼저 메모 4를 넣어 둔다
+  await cell(page, a).click();
+  await page.keyboard.press("n");
+  await page.keyboard.press("4");
+  assert.deepEqual((await cell(page, a).locator(".note").allTextContents()).filter(Boolean), ["4"]);
+
+  // Shift+클릭으로 b, c를 추가 → 마지막으로 조작한 c가 기준 셀(head)
+  await cell(page, b).click({ modifiers: ["Shift"] });
+  await cell(page, c).click({ modifiers: ["Shift"] });
+  assert.equal(await page.locator(".cell.is-selected").count(), 3);
+  assert.equal(await page.locator(".cell.is-head").getAttribute("data-index"), String(c));
+  assert.equal(await page.locator("#key-guide-mode").textContent(), "메모 · 3칸");
+
+  // 기준 셀 c에 4가 없으므로 4를 누르면 세 칸 모두 4를 갖는다
+  await page.keyboard.press("4");
+  for (const idx of [a, b, c])
+    assert.ok((await cell(page, idx).locator(".note").allTextContents()).includes("4"));
+
+  // 이제 기준 셀 c에 4가 있으므로 4를 다시 누르면 세 칸 모두에서 4가 빠진다
+  await page.keyboard.press("4");
+  for (const idx of [a, b, c]) assert.equal(await cell(page, idx).locator(".note").count(), 0);
+
+  // 되돌리기 한 번으로 세 칸 모두 복원
+  await page.keyboard.press("z");
+  for (const idx of [a, b, c])
+    assert.ok((await cell(page, idx).locator(".note").allTextContents()).includes("4"));
+
+  // 지우기 일괄 적용
+  await page.keyboard.press("Delete");
+  for (const idx of [a, b, c]) assert.equal(await cell(page, idx).locator(".note").count(), 0);
+
+  // 마우스 드래그로 인접 칸 선택
+  const from = await cell(page, 0).boundingBox();
+  const to = await cell(page, 2).boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+  await page.mouse.up();
+  assert.equal(await page.locator(".cell.is-selected").count(), 3);
+  assert.equal(await page.locator(".cell.is-head").getAttribute("data-index"), "2");
+
+  // Esc로 다중 선택만 먼저 해제(메뉴로 나가지 않는다)
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "play");
+  assert.equal(await page.locator(".cell.is-selected").count(), 1);
+  await ctx.close();
+});
+
+test("다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메모·지우기를 일괄 적용한다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  const { puzzle } = await openPuzzle(page);
+  const [a, b] = puzzle.flatMap((d, i) => (d ? [] : [i]));
+
+  await cell(page, a).tap();
+  await page.locator("#multi-select").tap();
+  assert.equal(await page.locator("#multi-select").getAttribute("aria-pressed"), "true");
+  await cell(page, b).tap();
+  assert.equal(await page.locator(".cell.is-selected").count(), 2);
+  assert.equal(await page.locator(".cell.is-head").getAttribute("data-index"), String(b));
+  assert.equal(await page.locator('.pad .pad-key[data-value="3"]').isDisabled(), true, "숫자 모드에서는 다중 입력을 막는다");
+
+  await page.locator("#note-mode").tap();
+  assert.equal(await page.locator('.pad .pad-key[data-value="3"]').isDisabled(), false);
+  await page.locator('.pad .pad-key[data-value="3"]').tap();
+  for (const idx of [a, b])
+    assert.ok((await cell(page, idx).locator(".note").allTextContents()).includes("3"));
+
+  await page.locator('.pad .pad-key[data-value="0"]').tap();
+  for (const idx of [a, b]) assert.equal(await cell(page, idx).locator(".note").count(), 0);
+
+  // 다중 선택 모드를 끄면 기준 셀만 남는다
+  await page.locator("#multi-select").tap();
+  assert.equal(await page.locator("#multi-select").getAttribute("aria-pressed"), "false");
+  assert.equal(await page.locator(".cell.is-selected").count(), 1);
+  assert.equal(await page.locator(".cell.is-selected").getAttribute("data-index"), String(b));
+  await ctx.close();
+});
