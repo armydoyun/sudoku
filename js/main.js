@@ -221,3 +221,15 @@ window.addEventListener("popstate", () => {
 
 refreshHome();
 syncBackGuard();
+
+// 설치형 앱(GitHub Pages 배포본): 매니페스트가 걸려 있을 때만 서비스 워커를 등록한다 → 한 번 열면 오프라인에서도 열린다.
+// 한 파일 배포본(파일로 열기)·개발용에는 매니페스트가 없어서 등록하지 않는다.
+if (
+  "serviceWorker" in navigator &&
+  document.querySelector('link[rel="manifest"]') &&
+  location.protocol.startsWith("http")
+) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {
+    /* 등록이 안 돼도 게임은 그대로 된다 */
+  });
+}

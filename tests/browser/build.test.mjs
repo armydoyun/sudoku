@@ -327,6 +327,56 @@ test("뒤로가기: 게임·대화상자에서는 페이지를 떠나지 않고 
   }
 });
 
+test("힌트 글의 위치 이름: 올리면 판에서 그 자리를 보이고, 누르면 다시 누를 때까지 남고, 장면이 바뀌면 지운다", async () => {
+  const { ctx, page, errors } = await openApp();
+  await openPuzzle(page, SEED, "hard");
+  await page.locator("#hint").click();
+  await page.locator("#hint-card").waitFor();
+  const refs = page.locator("#hint-text .loc-ref");
+  const next = page.locator('#hint-nav [aria-label="다음 장면"]');
+  for (let k = 0; k < 12 && (await refs.count()) < 2; k++) await next.click();
+  assert.ok((await refs.count()) >= 2, "위치가 둘 이상 나오는 장면");
+  const peek = page.locator("#board .loc-peek");
+  const area = () => peek.evaluate(n => n.style.gridArea);
+  const expected = ref =>
+    ref.evaluate(r => {
+      const cell = r.dataset.cell;
+      return cell === undefined ? null : `${Math.floor(cell / 9) + 1} / ${(cell % 9) + 1} / span 1 / span 1`;
+    });
+
+  // 올리면 보이고, 떼면 사라진다
+  const first = refs.first();
+  await first.hover();
+  assert.equal(await peek.count(), 1);
+  const want = await expected(first);
+  if (want) assert.equal(await area(), want);
+  await page.mouse.move(1, 1);
+  assert.equal(await peek.count(), 0);
+
+  // 누르면 남는다(다른 데로 옮겨도). 다시 누르면 사라진다
+  const second = refs.nth(1);
+  await second.click();
+  await page.mouse.move(1, 1);
+  assert.equal(await peek.count(), 1);
+  assert.equal(await second.getAttribute("aria-pressed"), "true");
+  await second.click();
+  await page.mouse.move(1, 1);
+  assert.equal(await peek.count(), 0);
+
+  // 키보드: Tab으로 옮기면 보이고, Space는 메모 모드를 바꾸지 않고 고정한다
+  await second.focus();
+  await page.keyboard.press("Space");
+  assert.equal(await second.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#key-guide-mode").textContent(), "숫자", "Space가 메모 모드로 새지 않는다");
+  assert.equal(await peek.count(), 1);
+
+  // 장면이 바뀌면 지운다
+  await next.click();
+  assert.equal(await peek.count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("일시정지는 판을 가리고 입력을 막는다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle } = await openPuzzle(page);

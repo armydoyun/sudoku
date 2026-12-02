@@ -1,5 +1,6 @@
 import { segmented, setSegmented } from "./components.js";
 import { el } from "./dom.js";
+import { parseLocations } from "../core/logic/grid.js";
 
 /** @typedef {import("../core/logic/step.js").Visual} Visual */
 
@@ -11,9 +12,30 @@ export const resultOnly = visual => {
   return { ...visual, cands, units: [], cells: visual.cells.filter(mark => mark.role === "pivot") };
 };
 
+/**
+ * 설명 글. 위치 이름(칸·행·열·상자)은 짚을 수 있는 조각(.loc-ref)으로: 마우스를 올리거나 누르면 판에서 그 자리를 보인다
+ * (js/ui/game.js가 이 조각들의 이벤트를 한곳에서 받는다).
+ * @param {string} text
+ */
+export const locationText = text =>
+  parseLocations(text).map(({ text, cell, unit }) =>
+    cell === undefined && unit === undefined
+      ? text
+      : el("span", {
+          class: "loc-ref",
+          role: "button",
+          tabIndex: 0,
+          title: "판에서 위치 보기",
+          "aria-pressed": "false",
+          "data-cell": cell === undefined ? undefined : String(cell),
+          "data-unit": unit === undefined ? undefined : String(unit),
+          text,
+        })
+  );
+
 /** @param {HTMLElement} container @param {string} text @param {Visual} visual @param {number[][]} [examples] */
 export const renderExplanation = (container, text, visual, examples) => {
-  container.replaceChildren(el("p", { text }));
+  container.replaceChildren(el("p", {}, ...locationText(text)));
   const roles = new Set(visual.cands.map(mark => mark.role));
   const tags = el("div", { class: "hint-tags" });
   const label = (/** @type {string} */ text, /** @type {string} */ style) =>

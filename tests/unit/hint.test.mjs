@@ -15,7 +15,17 @@ import {
 import { findHint, findNextStep, hintGrid } from "../../js/core/hint.js";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
 import { TECHNIQUE_BY_ID, applyStep } from "../../js/core/logic/index.js";
-import { UNITS, bit, cloneGrid, createGrid, hasBatchim, josa } from "../../js/core/logic/grid.js";
+import {
+  UNITS,
+  bit,
+  cellName,
+  cloneGrid,
+  createGrid,
+  hasBatchim,
+  josa,
+  parseLocations,
+  unitName,
+} from "../../js/core/logic/grid.js";
 import { DEFAULT_KEYMAP, sanitizeKeymap } from "../../js/input/keymap.js";
 
 const TIER = { easy: 1, medium: 2, hard: 3, expert: 4 };
@@ -184,4 +194,23 @@ test("장면 그림의 복사본은 원래 판을 바꾸지 않는다", () => {
   const copy = cloneGrid(g);
   copy.cands[empty] = 0;
   assert.notEqual(g.cands[empty], 0);
+});
+
+test("위치 짚기: 힌트 글에서 칸·행·열·상자 이름을 찾고, 나머지 글은 그대로 둔다", () => {
+  for (let c = 0; c < 81; c++) assert.deepEqual(parseLocations(cellName(c)), [{ text: cellName(c), cell: c }]);
+  for (let u = 0; u < 27; u++) assert.deepEqual(parseLocations(unitName(u)), [{ text: unitName(u), unit: u }]);
+  const text = "5행 2열에 이미 8이 있어요. 같은 3번 상자의 1행·9열 십자와 15행, 행·열은 아니에요.";
+  const parts = parseLocations(text);
+  assert.equal(parts.map(p => p.text).join(""), text, "이어 붙이면 원래 글");
+  assert.deepEqual(
+    parts.filter(p => p.cell !== undefined || p.unit !== undefined),
+    [
+      { text: "5행 2열", cell: 37 },
+      { text: "3번 상자", unit: 20 },
+      { text: "1행", unit: 0 },
+      { text: "9열", unit: 17 },
+    ]
+  );
+  assert.deepEqual(parseLocations("위치 없음"), [{ text: "위치 없음" }]);
+  assert.deepEqual(parseLocations(""), []);
 });

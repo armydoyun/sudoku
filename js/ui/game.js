@@ -33,7 +33,7 @@ import { cellName, createGrid } from "../core/logic/grid.js";
 import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
 import { explainStep } from "../core/hint-explanation.js";
 import { positionHintCard } from "./hint-card.js";
-import { createOverlay } from "./hint-overlay.js";
+import { createOverlay, createPeek } from "./hint-overlay.js";
 import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
@@ -237,6 +237,93 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     return cell;
   });
   const overlay = createOverlay(boardEl);
+  const peek = createPeek(boardEl);
+
+  // ---- 힌트 글의 위치 짚기 ----
+  // 위치 이름(.loc-ref)에 마우스를 올리거나 키보드로 옮기면 그동안, 누르면(터치 포함) 다시 누를 때까지 판의 그 자리를 보인다.
+  // 떠 있는 힌트 카드가 그 자리를 가리면 카드를 잠시 비쳐 보이게 한다.
+  /** @type {HTMLElement | null} 누른 조각 */
+  let pinnedRef = null;
+  /** @type {HTMLElement | null} 마우스·포커스가 있는 조각 */
+  let hoverRef = null;
+  const refOf = (/** @type {EventTarget | null} */ t) =>
+    t instanceof Element ? /** @type {HTMLElement | null} */ (t.closest(".loc-ref")) : null;
+  const renderPeek = () => {
+    const ref = hoverRef ?? pinnedRef;
+    for (const r of hintText.querySelectorAll(".loc-ref")) r.setAttribute("aria-pressed", String(r === pinnedRef));
+    if (!ref) {
+      peek.hide();
+      hintCard.classList.remove("is-see-through");
+      return;
+    }
+    const node = peek.show(
+      ref.dataset.cell !== undefined ? { cell: Number(ref.dataset.cell) } : { unit: Number(ref.dataset.unit) }
+    );
+    const a = node.getBoundingClientRect();
+    const b = hintCard.getBoundingClientRect();
+    const covered =
+      hintCard.classList.contains("is-floating") &&
+      a.left < b.right &&
+      b.left < a.right &&
+      a.top < b.bottom &&
+      b.top < a.bottom;
+    hintCard.classList.toggle("is-see-through", covered);
+  };
+  /** 장면이 바뀌거나 힌트를 닫을 때 */
+  const resetPeek = () => {
+    pinnedRef = null;
+    hoverRef = null;
+    renderPeek();
+  };
+  const togglePin = (/** @type {HTMLElement} */ ref) => {
+    pinnedRef = pinnedRef === ref ? null : ref;
+    renderPeek();
+    // 누른 자리가 화면 밖이면(휴대폰에서 판이 위로 밀려났을 때) 그 자리만 보이게 조금 굴린다
+    const node = boardEl.querySelector(".loc-peek");
+    if (!pinnedRef || !node) return;
+    const r = node.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight)
+      node.scrollIntoView({
+        block: "nearest",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+  };
+  hintText.addEventListener("pointerover", e => {
+    const ref = refOf(e.target);
+    if (e.pointerType !== "mouse" || !ref || ref === hoverRef) return;
+    hoverRef = ref;
+    renderPeek();
+  });
+  hintText.addEventListener("pointerout", e => {
+    const ref = refOf(e.target);
+    if (e.pointerType !== "mouse" || !ref || ref !== hoverRef || ref.contains(/** @type {Node} */ (e.relatedTarget)))
+      return;
+    hoverRef = ref.matches(":focus-visible") ? ref : null;
+    renderPeek();
+  });
+  hintText.addEventListener("focusin", e => {
+    const ref = refOf(e.target);
+    if (!ref || !ref.matches(":focus-visible")) return;
+    hoverRef = ref;
+    renderPeek();
+  });
+  hintText.addEventListener("focusout", e => {
+    if (refOf(e.target) !== hoverRef) return;
+    hoverRef = null;
+    renderPeek();
+  });
+  hintText.addEventListener("click", e => {
+    const ref = refOf(e.target);
+    if (ref) togglePin(ref);
+  });
+  hintText.addEventListener("keydown", e => {
+    const ref = refOf(e.target);
+    if (!ref || (e.key !== "Enter" && e.key !== " ")) return;
+    // Space는 게임 키(메모 모드)이기도 하다 → 여기서 끝낸다
+    e.preventDefault();
+    e.stopPropagation();
+    togglePin(ref);
+  });
 
   // 숫자 현황: 누르면 그 숫자가 놓인 칸을 모두 선택(다시 누르면 해제). 남은 개수는 이름 아래 작게, 다 채우면 체크
   const digitChips = DIGITS.map(n =>
@@ -658,6 +745,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
 
   /** @param {string} [text] 힌트 칸에 남길 글(없으면 안내 문구) */
   const clearHint = text => {
+    resetPeek();
     if (hs) {
       selected = hs.selection.head;
       selection = new Set(hs.selection.cells);
@@ -758,6 +846,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     const plain = resultOnly(visual);
     const shown = !hs.showEvidence && plain ? plain : visual;
     hintChip.textContent = title;
+    resetPeek();
     renderExplanation(hintText, text, shown, examples);
     comparison.render(Boolean(plain), hs.showEvidence);
     hintFeedback.textContent = "";

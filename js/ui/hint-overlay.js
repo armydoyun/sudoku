@@ -12,6 +12,36 @@ const setGridEdges = (node, row, col) => {
   node.setAttribute("data-grid-bottom", edgeType(row));
 };
 
+/**
+ * 위치 짚기: 힌트 글의 위치 이름(칸·행·열·상자)에 마우스를 올리거나 누르면 판의 그 자리를 굵은 테두리로 보인다.
+ * 힌트 그림과 겹쳐도 보이도록 그 위에 그리고, 판을 누르는 데는 끼어들지 않는다.
+ * @param {HTMLElement} board
+ */
+export const createPeek = board => {
+  const node = el("div", { class: "loc-peek", "aria-hidden": "true" });
+  return {
+    /** @param {{ cell?: number, unit?: number }} target */
+    show(target) {
+      const cells = target.cell !== undefined ? [target.cell] : UNITS[/** @type {number} */ (target.unit)];
+      const first = cells[0];
+      const last = cells[cells.length - 1];
+      const row = rowOf(first);
+      const col = colOf(first);
+      const rows = rowOf(last) - row + 1;
+      const cols = colOf(last) - col + 1;
+      node.style.gridArea = `${row + 1} / ${col + 1} / span ${rows} / span ${cols}`;
+      setGridEdges(node, row + rows - 1, col + cols - 1);
+      // 다시 붙여 깜박임을 처음부터
+      node.remove();
+      board.append(node);
+      return node;
+    },
+    hide() {
+      node.remove();
+    },
+  };
+};
+
 /** @param {HTMLElement} board 셀을 모두 만든 뒤 호출한다. */
 export const createOverlay = board => {
   const cells = [...board.querySelectorAll(":scope > .cell")];
