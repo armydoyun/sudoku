@@ -341,6 +341,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     t instanceof Element ? /** @type {HTMLElement | null} */ (t.closest(".loc-ref")) : null;
   const renderPeek = () => {
     const ref = hoverRef ?? pinnedRef;
+    // 링크 꼬리표: 그 종류의 선만 굵고 진하게(css: .hint-overlay[data-link-focus])
+    boardEl.querySelector(".hint-overlay")?.setAttribute("data-link-focus", ref?.dataset.links ?? "");
     for (const r of hintText.querySelectorAll(".loc-ref")) r.setAttribute("aria-pressed", String(r === pinnedRef));
     if (!ref) {
       peek.hide();

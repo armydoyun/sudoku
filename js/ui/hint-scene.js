@@ -37,9 +37,10 @@ export const locationText = text =>
  * 범례 꼬리표 하나: [색 견본(그룹이면 글자)] [이름]. 위치 이름처럼 짚을 수 있다(.loc-ref) —
  * 올리거나 누르면 그 꼬리표가 가리키는 칸(그룹 칸·지울 후보 칸…)을 판에서 짚는다.
  * 칸 테두리를 가리키면 칸을(cells·units), 칸 안 후보를 가리키면 그 후보 자리만(cands) 짚는다.
- * @param {{ label: string, kind: string, cells?: Iterable<number>, units?: number[], cands?: Array<[number, number]>, group?: string }} o
+ * links: 링크 꼬리표면 "strong"·"weak" — 짚으면 그 종류의 선만 굵고 진하게, 다른 선은 흐리게(js/ui/game.js renderPeek)
+ * @param {{ label: string, kind: string, cells?: Iterable<number>, units?: number[], cands?: Array<[number, number]>, group?: string, links?: string }} o
  */
-const legendTag = ({ label, kind, cells = [], units = [], cands = [], group }) =>
+const legendTag = ({ label, kind, cells = [], units = [], cands = [], group, links }) =>
   el(
     "span",
     {
@@ -49,6 +50,7 @@ const legendTag = ({ label, kind, cells = [], units = [], cands = [], group }) =
       title: "판에서 위치 보기",
       "aria-pressed": "false",
       "data-group": group,
+      "data-links": links,
       "data-cells": [...new Set(cells)].join(","),
       "data-units": units.join(","),
       "data-cands": [...new Set(cands.map(([c, d]) => `${c}:${d}`))].join(","),
@@ -109,13 +111,13 @@ export const renderExplanation = (container, text, visual, examples, carried = n
         : legendTag({ label, kind, cands: marks.map(m => /** @type {[number, number]} */ ([m.cell, m.digit])) })
     );
   }
-  // 링크 선: 강한(실선)·약한(점선). 짚으면 링크 양 끝 후보를
+  // 링크 선: 강한(실선)·약한(점선). 짚으면 그 종류의 선만 굵고 진하게(후보 자리는 짚지 않는다 — 선이 주인공)
   for (const [strong, label, kind] of /** @type {const} */ ([
     [true, "강한 링크", "link-strong"],
     [false, "약한 링크", "link-weak"],
   ])) {
-    const links = visual.links.filter(link => link.strong === strong && !link.faint);
-    if (links.length) tags.append(legendTag({ label, kind, cands: links.flatMap(link => [link.from, link.to]) }));
+    if (visual.links.some(link => link.strong === strong && !link.faint))
+      tags.append(legendTag({ label, kind, links: strong ? "strong" : "weak" }));
   }
   if (carried.size) {
     /** @type {Array<[number, number]>} */

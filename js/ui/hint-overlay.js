@@ -153,21 +153,32 @@ export const createOverlay = board => {
   const draw = ({ visual, cands, notes: playerNotes, level, removed }) => {
     clear();
     board.classList.add("has-hint");
+    // 단위와 강조 칸은 같은 역할·같은 그룹끼리 칸 집합으로 합쳐, 집합의 바깥 변에만 테두리를 그린다
+    // (행·열·상자가 겹치거나 강조 칸이 이어져도 안쪽 선이 여러 겹 생기지 않는다). 칸마다 하나씩 그리고
+    // 이웃이 집합 밖인 변만 --edge-*를 1로 둔다(css/game.css .hint-overlay .house·.frame ::after)
+    /** @type {Map<string, { cls: string, group?: string, cells: Set<number>, badge?: number }>} */
+    const regions = new Map();
+    const regionOf = (
+      /** @type {string} */ key,
+      /** @type {string} */ cls,
+      /** @type {string | undefined} */ group
+    ) => {
+      const r = regions.get(key) ?? { cls, group, cells: new Set() };
+      regions.set(key, r);
+      return r;
+    };
     const primary = visual.units.find(unit => unit.role !== "cover");
     for (const { unit, role, group } of visual.units) {
-      const node = el("div", {
-        class: `house house-${role}${unit === primary?.unit ? " is-primary" : ""}`,
-        "data-group": group,
-      });
-      const unitCells = UNITS[unit];
-      const first = unitCells[0];
-      const last = unitCells[unitCells.length - 1];
-      const row = rowOf(first);
-      const col = colOf(first);
-      add(node, row, col, rowOf(last) - row + 1, colOf(last) - col + 1);
-      if (group) node.append(el("span", { class: "group-badge", text: group }));
+      const kind = role === "cover" ? "cover" : "base";
+      const r = regionOf(
+        `house:${kind}:${group ?? ""}`,
+        `house house-${role}${primary && primary.role === role && primary.group === group ? " is-primary" : ""}`,
+        group
+      );
+      for (const c of UNITS[unit]) r.cells.add(c);
+      // 단위 글자는 그 단위 첫 칸 모서리에
+      if (group && r.badge === undefined) r.badge = UNITS[unit][0];
     }
-
     for (const { cell, role, group, faint } of visual.cells) {
       if (role === "clue") {
         const clue = cells[cell];
@@ -178,9 +189,25 @@ export const createOverlay = board => {
         }
         continue;
       }
-      const node = el("div", { class: `frame frame-${role}`, "data-group": group });
-      add(node, rowOf(cell), colOf(cell));
-      if (group) node.append(el("span", { class: "group-badge", text: group }));
+      const r = regionOf(`frame:${role}:${group ?? ""}`, `frame frame-${role}`, group);
+      r.cells.add(cell);
+      // 그룹 글자는 그 그룹 칸들 중 오른쪽 아래 칸 하나에
+      if (group) r.badge = Math.max(r.badge ?? -1, cell);
+    }
+    for (const { cls, group, cells: set, badge } of regions.values()) {
+      const outside = (/** @type {number} */ r, /** @type {number} */ c) =>
+        r < 0 || r > 8 || c < 0 || c > 8 || !set.has(r * 9 + c);
+      for (const cell of set) {
+        const row = rowOf(cell);
+        const col = colOf(cell);
+        const node = el("div", { class: cls, "data-group": group });
+        node.style.setProperty("--edge-t", outside(row - 1, col) ? "1" : "0");
+        node.style.setProperty("--edge-r", outside(row, col + 1) ? "1" : "0");
+        node.style.setProperty("--edge-b", outside(row + 1, col) ? "1" : "0");
+        node.style.setProperty("--edge-l", outside(row, col - 1) ? "1" : "0");
+        add(node, row, col);
+        if (cell === badge && group) node.append(el("span", { class: "group-badge", text: group }));
+      }
     }
     if (level === "region") return new Set();
     // 링크 선은 후보 숫자 밑(먼저 붙인다)
