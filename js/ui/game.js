@@ -823,7 +823,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     setSingleSelection(-1);
     const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily } = onWin(game);
     $("result-title").textContent = exercise ? "해법 적용 완료" : "완성";
-    $("result-next").querySelector(".btn-label").textContent = exercise ? "다시 연습" : "다음 퍼즐";
+    $("result-next").querySelector(".btn-label").textContent = exercise ? "다음 연습" : "다음 퍼즐";
     resultShare.disabled = Boolean(exercise);
     $("result-summary").textContent =
       `${formatTime(game.elapsed)} · 실수 ${game.mistakes}` + (game.hints ? ` · 힌트 ${game.hints}` : "");
@@ -1179,7 +1179,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       for (const c of h.cells) place(g, c, 0);
       done = `${exercise ? "입력한" : "틀린"} 숫자를 지웠어요: ${h.cells.map(cellName).join(", ")}`;
     } else if (h.kind === "notes") {
-      resetNotes(g, h.cells, createGrid(g.board).cands);
+      resetNotes(g, h.cells, exercise?.cands ?? createGrid(g.board).cands);
       done = `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
     } else if (h.kind === "step" || h.kind === "reveal") {
       // 다음 숫자: 앞 단계들이 지운 후보 중 아직 메모에 남은 것도 함께 지운다(보통은 지나가며 이미 지웠다)
@@ -1216,7 +1216,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   /** 후보 채우기(F): 빈칸마다 가능한 후보를 메모로 */
   const doFill = () => {
     if (!game || paused || finished || editing || eliminates()) return;
-    if (!fillNotes(game, createGrid(game.board).cands)) {
+    const cands = createGrid(game.board).cands;
+    if (exercise) exercise.cands.forEach((mask, cell) => (cands[cell] &= mask));
+    if (!fillNotes(game, cands)) {
       clearHint("채울 후보가 없어요.");
       return;
     }

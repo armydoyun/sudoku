@@ -111,6 +111,7 @@ test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아
   const { ctx, page } = await openApp();
   await page.locator("#practice-start").click();
   await waitBoard(page);
+  const original = await boardDigits(page);
   assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
   await cell(page, 31).click();
   await page.keyboard.press("1");
@@ -121,7 +122,21 @@ test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아
   assert.ok((await boardDigits(page)).includes(0));
   await page.locator("#result-next").click();
   assert.equal(await page.locator("#result-card").isVisible(), false);
-  assert.equal(await cell(page, 31).textContent(), "");
+  assert.notDeepEqual(await boardDigits(page), original);
+  await ctx.close();
+});
+
+test("해법 목록은 모든 등급을 제공하고 마지막 전문가 해법도 기존 힌트로 볼 수 있다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
+  await page.locator("#practice-technique").click();
+  assert.equal(await page.getByRole("option").count(), 27);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.locator("#practice-start").click();
+  await waitBoard(page);
+  assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · ALS-XZ");
+  await page.locator("#hint-step").click();
+  assert.match((await page.locator("#hint-chip").textContent()) ?? "", /ALS-XZ/);
   await ctx.close();
 });
 
@@ -136,6 +151,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.getByRole("option", { name: "X-Wing" }).click();
   await page.locator("#practice-start").click();
   await waitBoard(page);
+  const original = await page.locator(".cell").evaluateAll(cells => cells.map(cell => cell.getAttribute("aria-label")));
   const remove = async index => {
     await cell(page, index).click();
     await page.locator('#pad button[data-value="7"]').click();
@@ -143,6 +159,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await remove(32);
   assert.equal(await page.locator("#result-card").isVisible(), false);
   await page.locator("#go-home").click();
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await page.locator("#practice-technique").click();
   await page.getByRole("option", { name: "X-Wing" }).click();
@@ -157,6 +174,16 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   assert.equal(await page.locator("#result-title").textContent(), "해법 적용 완료");
   assert.equal(await page.evaluate(() => localStorage.getItem("sudoku.records")), null);
   await page.locator("#result-home").click();
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
+  await page.reload();
+  await page.locator("#practice-technique").click();
+  await page.getByRole("option", { name: "X-Wing" }).click();
+  await page.locator("#practice-start").click();
+  assert.notDeepEqual(
+    await page.locator(".cell").evaluateAll(cells => cells.map(cell => cell.getAttribute("aria-label"))),
+    original
+  );
+  await page.locator("#go-home").click();
   await page.locator("#continue-game").click();
   assert.equal(await cell(page, target).textContent(), String(solution[target]));
   await ctx.close();
@@ -393,6 +420,7 @@ test("설정: 화면 색(세그먼트)과 시간 표시(스위치)가 바로 반
   await page.locator("#set-timer").click();
   await page.keyboard.press("Escape");
 
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await page.locator("#mode-list .menu-row").first().waitFor();
   assert.equal(await page.locator("html").getAttribute("data-scheme"), "light");

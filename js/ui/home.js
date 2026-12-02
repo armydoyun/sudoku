@@ -5,8 +5,7 @@ import { button, dropdown, menuRow, segmented, setSegmented, textInput } from ".
 import { el } from "./dom.js";
 import { MAX_SEED } from "../core/game.js";
 import { formatTime } from "../core/time.js";
-import { techniqueName } from "../core/hint.js";
-import { EXERCISES } from "../core/practice.js";
+import { TECHNIQUES, TIER_NAMES } from "../core/logic/index.js";
 
 /** @typedef {import("../core/generator.js").Level} Difficulty */
 /** @typedef {import("../core/records.js").Records} Records */
@@ -73,8 +72,8 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
   const practiceSelect = dropdown({
     id: "practice-technique",
     label: "연습할 해법",
-    options: EXERCISES.map(({ id }) => ({ value: id, label: techniqueName(id) })),
-    value: EXERCISES[0].id,
+    options: TECHNIQUES.map(({ id, name, tier }) => ({ value: id, label: name, hint: TIER_NAMES[tier] })),
+    value: "hidden-single",
     onChange: () => {},
   });
   /** @type {HTMLElement} */ (document.getElementById("practice-controls")).append(
