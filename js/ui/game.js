@@ -39,7 +39,6 @@ import { cellName, createGrid } from "../core/logic/grid.js";
 import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
 import { explainStep } from "../core/hint-explanation.js";
-import { positionHintCard } from "./hint-card.js";
 import { createOverlay, createPeek } from "./hint-overlay.js";
 import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.js";
 import { createTimeline } from "./hint-timeline.js";
@@ -130,6 +129,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     variant: "default",
     onClick: () => hintForward(),
   });
+  // 결과로 건너뛰기: 중간 장면을 건너 마지막(결과) 장면으로. 지나간 단계의 후보 지우기는 그대로 반영된다(goToFrame)
+  const skipBtn = iconButton({
+    icon: "skip-end",
+    label: "결과로 건너뛰기",
+    variant: "default",
+    onClick: () => {
+      if (hs && !paused && !finished) goToFrame(hs.frames.length - 1);
+    },
+  });
   const applyBtn = button({
     id: "hint-apply",
     label: "넣기",
@@ -137,7 +145,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     size: "s",
     onClick: () => hintApply(),
   });
-  $("hint-nav").append(prevBtn, nextBtn, applyBtn);
+  $("hint-nav").append(prevBtn, nextBtn, skipBtn, applyBtn);
   // 장면 바: 다음 숫자 하나에 해법이 여러 단계 필요하면 머리 아래에 단계별 칸. 툴팁으로 위치를, 누르면 그 장면으로
   const timeline = createTimeline({
     onJump: frame => {
@@ -153,43 +161,52 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   });
   $("hint-nav").before(comparison.element);
   $("hint-head").append(iconButton({ icon: "close", label: "힌트 닫기", onClick: () => closeHint() }));
-  // 설명 카드 자리: 넓은 화면(판 | 오른쪽 칸)에서는 오른쪽 칸의 키보드 안내 자리에 두고 화면 아래까지 채운다 —
-  // 판을 가리지 않고, 장면이 바뀌어도 그대로이며, 페이지가 길어져 스크롤이 생기지 않는다(글이 길면 설명만 스크롤).
-  // 좁은 화면에서는 판 위 빈자리에 띄우고, 없으면 판 아래(positionHintCard).
-  const hintHome = /** @type {HTMLElement} */ (hintCard.parentElement);
-  const hintDock = $("hint-dock");
+  // 설명 카드 자리: 입력 영역 위에 겹쳐 둔다 — 넓은 화면은 오른쪽 칸의 키보드 안내 자리(#hint-dock),
+  // 좁은 화면은 판 아래 숫자 패드 자리(#hint-dock-pad). 판을 가리지 않고, 장면이 바뀌어도 자리·크기가 그대로다.
+  // 설명 칸 높이는 이 힌트의 장면 중 가장 긴 설명에 맞추고(빈 공간 없이), 화면 아래를 넘으면 설명만 스크롤한다.
+  const boardColumn = /** @type {HTMLElement} */ (hintCard.parentElement);
+  const hintDocks = { wide: $("hint-dock"), narrow: $("hint-dock-pad") };
   const narrow = matchMedia("(max-width: 680px)");
-  const DOCK_MIN = 240;
-  const DOCK_MAX = 440;
   const DOCK_MARGIN = 16;
+  /** 잰 결과: 어느 힌트(장면 목록)를 어느 폭에서 */
+  let measured = { frames: /** @type {unknown} */ (null), width: 0, height: 0 };
+  /** 이 힌트의 장면마다 설명을 보이지 않는 복제 칸에 그려 가장 높은 것을 잰다 */
+  const measureHintText = (/** @type {NonNullable<typeof hs>} */ state, /** @type {number} */ width) => {
+    const probe = /** @type {HTMLElement} */ (hintText.cloneNode(false));
+    probe.removeAttribute("id");
+    probe.setAttribute("aria-hidden", "true");
+    // overflow: hidden이어야 스크롤바 자리(scrollbar-gutter)가 실제 칸과 같게 잡힌다
+    probe.style.cssText = `position:absolute;visibility:hidden;inset-inline-start:0;inline-size:${width}px;block-size:auto;overflow:hidden`;
+    hintCard.append(probe);
+    // 여러 단계 힌트는 "앞 단계에서 지워진 후보" 꼬리표가 붙을 수 있다
+    const carried = state.hint.kind === "step" && state.hint.scenes.length > 1 ? new Map([[0, 1]]) : new Map();
+    let height = 0;
+    for (const { text, visual, examples } of state.frames) {
+      renderExplanation(probe, text, visual, examples, carried);
+      height = Math.max(height, probe.scrollHeight);
+    }
+    probe.remove();
+    return Math.ceil(height);
+  };
   const layoutHint = () => {
-    const docked = !narrow.matches;
-    const parent = docked ? hintDock : hintHome;
-    if (hintCard.parentElement !== parent) {
+    const dock = narrow.matches ? hintDocks.narrow : hintDocks.wide;
+    if (hintCard.parentElement !== dock) {
       const focused = hintCard.contains(document.activeElement)
         ? /** @type {HTMLElement} */ (document.activeElement)
         : null;
-      if (docked) hintDock.append(hintCard);
-      else hintHome.insertBefore(hintCard, $("hint-feedback"));
+      dock.append(hintCard);
       focused?.focus({ preventScroll: true });
     }
-    if (docked) {
-      hintCard.classList.remove("is-floating");
-      hintCard.style.removeProperty("left");
-      hintCard.style.removeProperty("top");
-      // 문서 좌표: 판 열의 아래와 (스크롤 0일 때) 화면 아래 중 더 아래까지
-      const top = hintDock.getBoundingClientRect().top + scrollY;
-      const bottom = Math.max(hintHome.getBoundingClientRect().bottom + scrollY, innerHeight - DOCK_MARGIN);
-      hintCard.style.blockSize = `${Math.round(Math.max(DOCK_MIN, Math.min(DOCK_MAX, bottom - top)))}px`;
-      return;
-    }
-    hintCard.style.removeProperty("block-size");
-    if (hs)
-      positionHintCard(
-        boardEl,
-        hintCard,
-        hs.frames.map(frame => frame.visual)
-      );
+    if (!hs || hintCard.hidden) return;
+    const width = hintText.offsetWidth;
+    if (measured.frames !== hs.frames || measured.width !== width)
+      measured = { frames: hs.frames, width, height: measureHintText(hs, width) };
+    const line = parseFloat(getComputedStyle(hintText).lineHeight) || 20;
+    hintText.style.blockSize = `${Math.max(line * 2, measured.height)}px`;
+    // 문서 좌표: (스크롤 0일 때) 화면 아래와 판 열 아래 중 더 아래까지. 넘치면 설명 칸만 줄인다(최소 세 줄)
+    const limit = Math.max(innerHeight - DOCK_MARGIN, boardColumn.getBoundingClientRect().bottom + scrollY);
+    const over = hintCard.getBoundingClientRect().bottom + scrollY - limit;
+    if (over > 0) hintText.style.blockSize = `${Math.max(line * 3, measured.height - over)}px`;
   };
   new ResizeObserver(layoutHint).observe(boardEl);
   new ResizeObserver(layoutHint).observe(hintCard);
@@ -320,13 +337,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     for (const r of hintText.querySelectorAll(".loc-ref")) r.setAttribute("aria-pressed", String(r === pinnedRef));
     if (!ref) {
       peek.hide();
-      hintCard.classList.remove("is-see-through");
       return;
     }
     // 위치 이름은 data-cell·data-unit 하나, 범례 꼬리표는 data-cells·data-units 여럿
     const list = (/** @type {string | undefined} */ v) => (v ? v.split(",").map(Number) : []);
     const { cell, unit, cells: many, units: manyUnits, cands } = ref.dataset;
-    const nodes = peek.show({
+    peek.show({
       cells: cell !== undefined ? [Number(cell)] : list(many),
       units: unit !== undefined ? [Number(unit)] : list(manyUnits),
       cands: (cands ? cands.split(",") : []).map(
@@ -335,14 +351,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       // 꼬리표는 제 색(그룹 색·지울 후보 색)으로 짚는다. 위치 이름은 강조색
       ink: ref.classList.contains("hint-tag") ? getComputedStyle(ref).getPropertyValue("--hint-ink").trim() : "",
     });
-    const b = hintCard.getBoundingClientRect();
-    const covered =
-      hintCard.classList.contains("is-floating") &&
-      nodes.some(n => {
-        const a = n.getBoundingClientRect();
-        return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      });
-    hintCard.classList.toggle("is-see-through", covered);
   };
   /** 장면이 바뀌거나 힌트를 닫을 때 */
   const resetPeek = () => {
@@ -982,7 +990,13 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     hintCard.toggleAttribute("hidden", locked || !hs);
     prevBtn.disabled = locked || !hs || hs.scene === 0;
     nextBtn.disabled = locked || !hs || atLastHintFrame();
+    skipBtn.disabled = nextBtn.disabled;
     applyBtn.disabled = locked || !atLastHintFrame();
+    // 꺼진 이유를 알린다(마우스를 올리면 보이고, 화면 읽기에도 읽힌다)
+    const why = !locked && hs && !atLastHintFrame() ? "마지막 장면에서 적용할 수 있어요" : "";
+    applyBtn.title = why;
+    if (why) applyBtn.setAttribute("aria-description", why);
+    else applyBtn.removeAttribute("aria-description");
     const placement = h?.kind === "next" ? h.scene.step.placements[0] : undefined;
     const digit = h?.kind === "step" || h?.kind === "reveal" ? h.digit : placement?.[1];
     const label =
@@ -1074,8 +1088,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
             },
           ]
         : [];
+    // 요약 설정이면 해법마다 마지막 설명 장면과 결론만
+    const brief = getSettings().hintDetail === "brief";
     const perScene = scenes.map(scene =>
-      explainStep(scene, board).map(frame => ({
+      (brief ? explainStep(scene, board).slice(-2) : explainStep(scene, board)).map(frame => ({
         ...frame,
         title: chipOf(scene.step.technique),
         cands: scene.cands,
@@ -1115,7 +1131,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     const focused = document.activeElement;
     render();
     hintText.scrollTop = 0;
-    if (focused === nextBtn && nextBtn.disabled) applyBtn.focus({ preventScroll: true });
+    if ((focused === nextBtn || focused === skipBtn) && nextBtn.disabled) applyBtn.focus({ preventScroll: true });
     if (focused === prevBtn && prevBtn.disabled) nextBtn.focus({ preventScroll: true });
     if (boardEl.contains(focused) || focused === $("resume"))
       (nextBtn.disabled ? applyBtn : nextBtn).focus({ preventScroll: true });

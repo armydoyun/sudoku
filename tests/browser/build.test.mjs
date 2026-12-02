@@ -1786,10 +1786,11 @@ test("넓은 화면: 설명 카드는 오른쪽 칸에 머물러 판을 가리�
   }
   await page.getByRole("button", { name: "힌트 닫기" }).evaluate(button => button.click());
   assert.ok(await page.locator("#key-guide").isVisible());
-  // 좁아지면 판 쪽 열로 돌아간다
   await page.keyboard.press("g");
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.waitForFunction(() => document.querySelector(".board-column > #hint-card") !== null);
+  // 좁아지면 숫자 패드 자리로 옮기고, 패드는 자리만 남긴다
+  await page.waitForFunction(() => document.querySelector("#hint-dock-pad > #hint-card") !== null);
+  assert.equal(await page.locator("#pad").evaluate(pad => getComputedStyle(pad).visibility), "hidden");
   await ctx.close();
 });
 

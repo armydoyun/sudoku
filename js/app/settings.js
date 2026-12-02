@@ -1,9 +1,10 @@
-// 설정: 화면 색, 실수 표시, 같은 숫자 강조, 시간 표시, 숫자 패드, 메모 자동 정리, 키 배치
+// 설정: 화면 색, 실수 표시, 같은 숫자 강조, 시간 표시, 숫자 패드, 메모 자동 정리, 힌트 설명, 키 배치
 import { DEFAULT_KEYMAP, sanitizeKeymap } from "../input/keymap.js";
 
 /** @typedef {"system" | "light" | "dark"} Scheme */
 /** @typedef {import("../core/game.js").MistakeMode} MistakeMode */
 /** @typedef {"auto" | "show" | "hide"} PadMode 숫자 패드: 자동(마우스·키보드 기기에서 숨김) · 보이기 · 숨기기 */
+/** @typedef {"full" | "brief"} HintDetail 힌트 설명: 자세히(장면 전부) · 요약(해법마다 마지막 설명과 결론만) */
 /**
  * @typedef {{
  *   scheme: Scheme,
@@ -12,6 +13,7 @@ import { DEFAULT_KEYMAP, sanitizeKeymap } from "../input/keymap.js";
  *   showTimer: boolean,
  *   pad: PadMode,
  *   autoClearNotes: boolean,
+ *   hintDetail: HintDetail,
  *   keymap: import("../input/keymap.js").Keymap,
  * }} Settings
  */
@@ -24,12 +26,14 @@ export const DEFAULT_SETTINGS = Object.freeze({
   showTimer: true,
   pad: "auto",
   autoClearNotes: true,
+  hintDetail: "full",
   keymap: DEFAULT_KEYMAP,
 });
 
 export const SCHEMES = /** @type {const} */ (["system", "light", "dark"]);
 export const MISTAKE_MODES = /** @type {const} */ (["conflicts", "wrong", "off"]);
 export const PAD_MODES = /** @type {const} */ (["auto", "show", "hide"]);
+export const HINT_DETAILS = /** @type {const} */ (["full", "brief"]);
 
 /**
  * @param {unknown} raw
@@ -44,6 +48,7 @@ export const normalizeSettings = raw => {
     showTimer: typeof r.showTimer === "boolean" ? r.showTimer : DEFAULT_SETTINGS.showTimer,
     pad: PAD_MODES.includes(r.pad) ? r.pad : DEFAULT_SETTINGS.pad,
     autoClearNotes: typeof r.autoClearNotes === "boolean" ? r.autoClearNotes : DEFAULT_SETTINGS.autoClearNotes,
+    hintDetail: HINT_DETAILS.includes(r.hintDetail) ? r.hintDetail : DEFAULT_SETTINGS.hintDetail,
     keymap: sanitizeKeymap(r.keymap),
   };
 };

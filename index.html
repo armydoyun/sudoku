@@ -105,8 +105,8 @@
               </div>
             </section>
           </div>
-          <!-- 넓은 화면에서 힌트 설명 카드가 머무는 자리: 키보드 안내 위에 겹쳐 놓고 화면 아래까지 채운다(js/ui/game.js layoutHint) -->
-          <div id="hint-dock" class="hint-dock"></div>
+          <!-- 넓은 화면에서 힌트 설명 카드가 머무는 자리: 키보드 안내 위에 겹쳐 놓는다(js/ui/game.js layoutHint) -->
+          <div id="hint-dock" class="hint-dock hint-dock-side"></div>
           <!-- 키보드 조작: 숫자 패드가 숨겨질 때(마우스·키보드 기기) 대신 보인다 -->
           <section id="key-guide" class="keys key-guide" aria-label="키보드 조작">
             <div><span class="keys-label">입력</span><strong id="key-guide-mode" class="key-guide-mode">숫자</strong></div>
@@ -144,6 +144,8 @@
           </div>
           <!-- 직접 입력(편집) 중에만: [비우기 | 검사하고 시작] -->
           <div id="edit-bar" class="edit-bar" role="group" aria-label="직접 입력"></div>
+          <!-- 좁은 화면에서 힌트 설명 카드가 머무는 자리: 숫자 패드 위에 겹쳐 놓는다(힌트를 보는 동안 패드는 쓰지 않는다) -->
+          <div id="hint-dock-pad" class="hint-dock hint-dock-pad"></div>
           <div id="pad" class="pad" aria-label="숫자 입력"></div>
           <section id="hint-card" class="hint-card" aria-labelledby="hint-chip" hidden>
             <div id="hint-head" class="hint-head"><h2 id="hint-chip" class="hint-chip"></h2><span id="hint-dots" class="num"></span></div>

@@ -92,8 +92,12 @@ export const renderExplanation = (container, text, visual, examples, carried = n
     if (name) groupOf(name).cands.push([cell, digit]);
   }
   for (const { unit, group } of visual.units) if (group) groupOf(group).units.push(unit);
+  // 이름: 중심이 있으면 나머지는 날개(XY-Wing류), 칸 묶음이면 묶음(ALS·체인), 후보만 칠한 색이면 그룹(색칠)
+  const hasPivot = [...groups.values()].some(g => g.pivot);
+  const labelOf = (/** @type {{ pivot: boolean, cells: number[] }} */ g) =>
+    g.pivot ? "중심" : hasPivot ? "날개" : g.cells.length ? "묶음" : "그룹";
   for (const [name, g] of [...groups].sort(([a], [b]) => a.localeCompare(b)))
-    tags.append(legendTag({ label: g.pivot ? "중심" : "그룹", kind: "group", ...g, group: name }));
+    tags.append(legendTag({ label: labelOf(g), kind: "group", ...g, group: name }));
   // 그룹 다음에 역할(지울 후보·확정할 숫자…), 맨 끝에 앞 단계에서 지워진 후보
   for (const [role, label, kind] of ROLE_TAGS) {
     const marks = marksOf(role);
@@ -155,6 +159,7 @@ export const createResultSwitch = onChange => {
     radio: true,
     onChange: value => onChange(value === "evidence"),
   });
+  element.title = "판에 결과만 보일지, 결과를 이끈 근거도 함께 보일지 고른다";
   const render = (/** @type {boolean} */ visible, /** @type {boolean} */ show) => {
     element.classList.toggle("is-invisible", !visible);
     element.inert = !visible;

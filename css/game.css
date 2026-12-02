@@ -723,11 +723,6 @@ body[data-pad="hide"] .key-guide {
   display: none;
 }
 
-.hint-card.is-floating {
-  position: absolute;
-  margin: 0;
-}
-
 .hint-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -756,6 +751,11 @@ body[data-pad="hide"] .key-guide {
   cursor: pointer;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* 단계가 하나뿐인 힌트는 막대 자리도 두지 않는다(한 힌트 안에서는 바뀌지 않으므로 장면을 넘겨도 배치가 그대로) */
+.hint-timeline.is-invisible {
+  display: none;
 }
 
 .hint-timeline:focus-visible {
@@ -838,7 +838,11 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-text {
+  /* 높이는 이 힌트의 가장 긴 설명에 맞춘다(js/ui/game.js layoutHint). 재기 전 기본값 */
   block-size: 7lh;
+  color: var(--text);
+  font-size: var(--text-l);
+  line-height: 1.55;
   overflow: auto;
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -851,43 +855,13 @@ body[data-pad="hide"] .key-guide {
 
 .hint-nav {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto auto auto minmax(0, 1fr);
   gap: var(--space-1);
 }
 
 @media (max-width: 680px) {
   .hint-panel {
     width: calc(var(--cell-size) * 9 + 4px);
-  }
-
-  .hint-card {
-    width: 100%;
-  }
-
-  .hint-card.is-floating {
-    width: min(calc(var(--cell-size) * 5.2), calc(100% - var(--space-2)));
-    gap: var(--space-1);
-    padding: var(--space-2);
-  }
-
-  .hint-card.is-floating .hint-chip {
-    font-size: var(--text-s);
-  }
-
-  .hint-card.is-floating .hint-text {
-    block-size: 3.5lh;
-    font-size: var(--text-xs);
-    line-height: 1.4;
-  }
-
-  .hint-card.is-floating .btn {
-    --btn-px: var(--space-2);
-    --btn-font: var(--text-xs);
-  }
-
-  .hint-card.is-floating .segmented {
-    --seg-px: var(--space-1);
-    --seg-font: var(--text-xs);
   }
 }
 
@@ -1168,9 +1142,15 @@ body[data-pad="hide"] .key-guide {
   box-shadow: inset 0 0 0 var(--border-w) var(--hint-ink);
 }
 
+/* 가상 배치 2×2: 칸 크기만큼만(이름표 폭으로 늘어나 테두리가 겹쳐 보이지 않게) */
 .hint-example {
   display: grid;
-  grid-template-columns: repeat(2, 1.25em);
+  grid-template-columns: repeat(2, 1.7em);
+  grid-auto-rows: 1.7em;
+  align-items: center;
+  width: max-content;
+  font-size: var(--text-l);
+  font-weight: 800;
   text-align: center;
   gap: var(--border-w);
   background: var(--border);
@@ -1192,39 +1172,40 @@ body[data-pad="hide"] .key-guide {
   margin: 0;
 }
 
-/* 넓은 화면의 설명 카드 자리(오른쪽 칸): 높이 0인 자리에서 키보드 안내 위로 겹쳐 놓는다.
-   높이는 js가 화면 아래까지 맞추고(block-size), 넘치는 설명은 글 칸만 스크롤 */
+/* 설명 카드 자리: 입력 영역 위에 겹쳐 둔다 — 넓은 화면은 오른쪽 칸의 키보드 안내 자리, 좁은 화면은 숫자 패드 자리.
+   자리 자체는 높이 0(앞뒤 간격도 지운다)이라 카드가 없을 때 배치가 그대로다. 설명 칸 높이는 js가 맞춘다(layoutHint) */
 .hint-dock {
   position: relative;
   min-width: 0;
+}
+
+.hint-dock-side {
   margin-block-end: calc(-1 * var(--space-4));
+}
+
+.hint-dock-pad {
+  display: none;
+  margin-block-end: calc(-1 * var(--space-3));
 }
 
 .hint-dock > .hint-card {
   position: absolute;
   inset: 0 0 auto;
-  display: flex;
-  flex-direction: column;
   width: auto;
 }
 
-.hint-dock > .hint-card[hidden] {
-  display: none;
-}
-
-.hint-dock .hint-text {
-  flex: 1 1 0;
-  block-size: auto;
-  min-block-size: 3lh;
-}
-
-.stage-side:has(> .hint-dock > .hint-card:not([hidden])) .key-guide {
+.stage-side:has(> .hint-dock-side > .hint-card:not([hidden])) .key-guide,
+.stage:has(.hint-dock-pad > .hint-card:not([hidden])) :is(.pad, .key-guide) {
   visibility: hidden;
 }
 
 @media (max-width: 680px) {
-  .hint-dock {
+  .hint-dock-side {
     display: none;
+  }
+
+  .hint-dock-pad {
+    display: block;
   }
 }
 
@@ -1317,11 +1298,12 @@ body[data-pad="hide"] .key-guide {
 }
 
 /* ---- 힌트 글의 위치 이름(칸·행·열·상자): 점선 밑줄, 올리거나 누르면 판에서 그 자리를 보인다 ---- */
+/* 굵은 글자와 아주 옅은 밑줄로만 구분한다(한 문장에 위치가 여럿이어도 어수선하지 않게). 올리거나 누르면 또렷하게 */
 .loc-ref {
   color: var(--text);
   font-weight: 700;
-  text-decoration: underline dotted;
-  text-decoration-thickness: 1.5px;
+  text-decoration: underline dotted color-mix(in srgb, var(--text-faint) 55%, transparent);
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   border-radius: var(--radius-s);
   cursor: pointer;
@@ -1330,7 +1312,10 @@ body[data-pad="hide"] .key-guide {
 .loc-ref:hover,
 .loc-ref[aria-pressed="true"] {
   background: var(--surface-2);
-  text-decoration-style: solid;
+}
+
+.loc-ref:not(.hint-tag):is(:hover, [aria-pressed="true"]) {
+  text-decoration: underline solid var(--text);
 }
 
 .loc-ref:focus-visible {
@@ -1384,11 +1369,6 @@ body[data-pad="hide"] .key-guide {
   .loc-peek {
     animation: none;
   }
-}
-
-/* 떠 있는 힌트 카드가 짚은 자리를 가리면 잠시 비쳐 보이게 */
-.hint-card.is-see-through {
-  opacity: 0.25;
 }
 
 /* 다음 숫자 힌트: 앞 단계에서 지워진 후보는 자리에 옅은 취소선으로 남긴다(지금 단계의 근거보다 눈에 덜 띄게) */
