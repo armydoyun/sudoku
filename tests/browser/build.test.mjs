@@ -795,6 +795,9 @@ for (const [viewport, mobile] of [
           if (!box.width || getComputedStyle(b).visibility === "hidden") continue;
           if (box.right > window.innerWidth + 0.5 || box.left < -0.5)
             problems.push(`화면 밖 버튼 ${b.id || b.textContent}`);
+          // 이름이 버튼 폭을 넘치지 않는다(좁은 칸에 아이콘·이름·키캡이 다 들어가는가)
+          if (b.scrollWidth > b.clientWidth + 1)
+            problems.push(`내용이 넘침 ${b.id || b.textContent}: ${b.scrollWidth} > ${b.clientWidth}`);
           const kids = [...b.children].filter(k => getComputedStyle(k).display !== "none");
           if (!kids.length) continue;
           const top = Math.min(...kids.map(k => k.getBoundingClientRect().top));
@@ -824,6 +827,12 @@ for (const [viewport, mobile] of [
     await page.keyboard.press("1");
     await page.keyboard.press("Escape");
     await page.locator("#continue-game").waitFor();
+    assert.deepEqual(await audit(), []);
+    // 결과 카드: [목록으로 | 공유 | 다음 퍼즐]이 넘치지 않는다(좁으면 다음 퍼즐이 아랫줄로)
+    await page.locator("#continue-game").click();
+    await waitBoard(page);
+    await page.keyboard.press("z");
+    await solveAll(page, generate(2241910108, "easy"));
     assert.deepEqual(await audit(), []);
     await ctx.close();
   });
