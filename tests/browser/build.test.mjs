@@ -9,6 +9,8 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
+import { createGame, place, serializeGame } from "../../js/core/game.js";
+import { findHint } from "../../js/core/hint.js";
 import { launchOptions } from "../helpers/browser.mjs";
 
 const SEED = 4242;
@@ -427,6 +429,73 @@ test("힌트 글의 위치 이름: 올리면 판에서 그 자리를 보이고, 
   // 장면이 바뀌면 지운다
   await next.click();
   assert.equal(await peek.count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+/** 다음 숫자 힌트가 여러 해법 단계를 거치는 판(전문가 1번을 쉬운 수부터 채워 나간다) */
+const multiStepGame = () => {
+  const g = createGame(1, "expert");
+  for (let k = 0; k < 81; k++) {
+    const h = findHint(g);
+    if (h?.kind !== "step") break;
+    if (h.scenes.length >= 3) return { saved: serializeGame(g), scenes: h.scenes.length };
+    place(g, h.cell, h.digit);
+  }
+  throw new Error("여러 단계 힌트가 나오는 판을 찾지 못했어요");
+};
+
+test("힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장면으로, 키보드로도 옮긴다", async () => {
+  const { saved, scenes } = multiStepGame();
+  const { ctx, page, errors } = await openApp();
+  await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
+  await page.reload();
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  await page.locator("#hint").click();
+  const bar = page.locator(".hint-timeline");
+  const segs = bar.locator(".timeline-seg");
+  const dots = () => page.locator("#hint-dots").textContent();
+  await page.locator("#hint-card").waitFor();
+  assert.equal(await bar.evaluate(b => b.classList.contains("is-invisible")), false);
+  assert.equal(await segs.count(), scenes + 1, "시작 + 해법 단계마다 한 칸");
+  const total = Number(await bar.getAttribute("aria-valuemax"));
+  assert.equal(await dots(), `1/${total}`);
+
+  // 셋째 칸 왼쪽 끝에 올리면 툴팁, 누르면 그 단계의 첫 장면
+  const third = await segs.nth(2).boundingBox();
+  await page.mouse.move(third.x + 1, third.y + third.height / 2);
+  const tip = bar.locator(".timeline-tip");
+  await tip.waitFor({ state: "visible" });
+  assert.match(await tip.innerText(), new RegExp(`^3/${scenes + 1}단계 · `));
+  await page.mouse.down();
+  await page.mouse.up();
+  const at = Number(((await dots()) ?? "").split("/")[0]);
+  assert.match(await tip.innerText(), new RegExp(`장면 ${at}/${total}`));
+  assert.equal(await bar.getAttribute("aria-valuenow"), String(at));
+  assert.ok(await segs.nth(2).evaluate(s => s.classList.contains("is-current")));
+  assert.ok(await segs.nth(0).evaluate(s => s.classList.contains("is-done")));
+  await page.mouse.move(1, 1);
+  assert.equal(await tip.isVisible(), false, "떠나면 툴팁을 닫는다");
+
+  // 키보드: End 끝, ← 하나 앞, Home 처음, ↓ 다음 단계 첫 장면. 방향키는 판으로 새지 않는다
+  await bar.focus();
+  await page.keyboard.press("End");
+  assert.equal(await dots(), `${total}/${total}`);
+  assert.equal(await page.locator("#hint-apply").isDisabled(), false, "마지막 장면이면 넣을 수 있다");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await dots(), `${total - 1}/${total}`);
+  await page.keyboard.press("Home");
+  assert.equal(await dots(), `1/${total}`);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await dots(), `2/${total}`, "시작 다음 단계의 첫 장면");
+  assert.equal(await page.locator(".cell.is-selected").count(), 0, "힌트 중에는 판 선택이 없다");
+
+  // 해법 한 단계짜리 힌트(다음 한 수)는 바 자리만 남긴다
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("g");
+  await page.locator("#hint-card").waitFor();
+  assert.equal(await bar.evaluate(b => b.classList.contains("is-invisible")), true);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

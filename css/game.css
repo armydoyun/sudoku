@@ -730,6 +730,89 @@ body[data-pad="hide"] .key-guide {
   font-size: var(--text-m);
 }
 
+/* 장면 바: 해법 한 단계 = 칸 하나(폭은 장면 수에 비례). 지난 단계는 강조색, 지금 단계는 지금 장면까지 채운다.
+   올리면 툴팁(.timeline-tip)으로 그 자리의 단계·해법·하는 일·장면 번호. 단계가 하나뿐이면 자리만 남긴다(.is-invisible) */
+.hint-timeline {
+  position: relative;
+  /* 막대는 8px이지만 누를 자리는 위아래로 넓게(손가락) */
+  margin: calc(-1 * var(--space-1)) 0;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hint-timeline:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+
+.timeline-track {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.timeline-seg {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 var(--border-w) var(--border);
+}
+
+.timeline-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--accent);
+}
+
+.timeline-seg.is-done .timeline-fill {
+  opacity: 0.55;
+}
+
+.timeline-seg.is-current {
+  box-shadow: inset 0 0 0 var(--border-w) var(--accent);
+}
+
+.hint-timeline:hover .timeline-seg {
+  background: var(--surface-2);
+}
+
+.timeline-tip {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 3;
+  display: none;
+  gap: 2px;
+  width: max-content;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.hint-timeline.is-tip .timeline-tip {
+  display: grid;
+}
+
+.timeline-tip strong {
+  color: var(--text);
+  font-size: var(--text-s);
+}
+
 .hint-text,
 .hint-feedback {
   margin: 0;

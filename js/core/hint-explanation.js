@@ -258,8 +258,8 @@ const explainSubset = step => {
     ),
     frame(
       hidden
-        ? `${digits}가 표시한 ${n}칸을 모두 차지해요. 그래서 같은 칸에 적힌 다른 후보를 지울 수 있어요.`
-        : `${n}칸이 이 ${n}가지 숫자를 하나씩 써야 해요. 그래서 같은 영역의 다른 칸에는 이 숫자들이 들어갈 수 없어요.`,
+        ? `${josa(digits, "이")} 표시한 ${n}칸을 모두 차지해요. 그래서 이 칸들에 적힌 다른 후보를 지울 수 있어요.`
+        : `${step.cells.map(cellName).join(", ")}에는 ${josa(digits, "이")} 하나씩 들어가요. ${n}칸이 ${n}개 숫자를 나눠 가지므로 ${unitName(unit)}의 다른 칸에는 ${josa(digits, "이")} 들어갈 수 없어요.`,
       {
         cells: step.visual.cells,
         cands,

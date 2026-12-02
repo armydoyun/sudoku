@@ -35,6 +35,7 @@ import { explainStep } from "../core/hint-explanation.js";
 import { positionHintCard } from "./hint-card.js";
 import { createOverlay, createPeek } from "./hint-overlay.js";
 import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.js";
+import { createTimeline } from "./hint-timeline.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../app/settings.js").Settings} Settings */
@@ -83,7 +84,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   let ticker;
   /** @typedef {import("../core/logic/step.js").Visual} Visual */
   /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][] }} HintFrame */
-  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
+  /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
+  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
   let hs = null;
   /** 흐린 후보를 그린 칸(내 메모를 잠시 가린다) */
   let ghosted = new Set();
@@ -111,6 +113,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     onClick: () => hintApply(),
   });
   $("hint-nav").append(prevBtn, nextBtn, applyBtn);
+  // 장면 바: 다음 숫자 하나에 해법이 여러 단계 필요하면 머리 아래에 단계별 칸. 툴팁으로 위치를, 누르면 그 장면으로
+  const timeline = createTimeline({
+    onJump: frame => {
+      if (!hs || paused || finished) return;
+      hs.scene = frame;
+      showHint();
+    },
+  });
+  $("hint-head").after(timeline.element);
   const comparison = createResultSwitch(show => {
     if (!hs) return;
     hs.showEvidence = show;
@@ -796,6 +807,39 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     links: [],
   });
 
+  /**
+   * 장면 바의 단계: 시작 장면과 해법 한 단계(scene)마다 하나. 툴팁의 짧은 설명은 그 단계가 하는 일
+   * @param {import("../core/hint.js").Hint} hint @param {HintFrame[]} frames @returns {TimelineGroup[]}
+   */
+  const hintGroups = (hint, frames) => {
+    if (hint.kind !== "step" && hint.kind !== "next")
+      return [{ title: frames[0].title, detail: "", start: 0, count: 1 }];
+    /** @type {TimelineGroup[]} */
+    const groups = [];
+    let start = 0;
+    if (hint.kind === "step") {
+      groups.push({ title: "시작", detail: `${cellName(hint.cell)}에 들어갈 숫자 찾기`, start: 0, count: 1 });
+      start = 1;
+    }
+    const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
+    scenes.forEach((scene, i) => {
+      const { placements, eliminations, technique } = scene.step;
+      const count = frameCounts[i];
+      groups.push({
+        title: chipOf(technique),
+        detail: placements.length
+          ? placements.map(([c, d]) => `${cellName(c)}에 ${d} 확정`).join(", ")
+          : `후보 ${eliminations.length}개 지우기`,
+        start,
+        count,
+      });
+      start += count;
+    });
+    return groups;
+  };
+  /** hintFrames가 해법 단계마다 만든 장면 수(hintGroups가 쓴다) */
+  let frameCounts = /** @type {number[]} */ ([]);
+
   /** @param {import("../core/hint.js").Hint} hint @param {number[]} board @returns {HintFrame[]} */
   const hintFrames = (hint, board) => {
     const names = (/** @type {number[]} */ cells) => cells.map(cellName).join(", ");
@@ -834,16 +878,15 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
             },
           ]
         : [];
-    return [
-      ...intro,
-      ...scenes.flatMap(scene =>
-        explainStep(scene, board).map(frame => ({
-          ...frame,
-          title: chipOf(scene.step.technique),
-          cands: scene.cands,
-        }))
-      ),
-    ];
+    const perScene = scenes.map(scene =>
+      explainStep(scene, board).map(frame => ({
+        ...frame,
+        title: chipOf(scene.step.technique),
+        cands: scene.cands,
+      }))
+    );
+    frameCounts = perScene.map(frames => frames.length);
+    return [...intro, ...perScene.flat()];
   };
 
   const showHint = () => {
@@ -857,6 +900,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     comparison.render(Boolean(plain), hs.showEvidence);
     hintFeedback.textContent = "";
     hintDots.textContent = hs.frames.length > 1 ? `${hs.scene + 1}/${hs.frames.length}` : "";
+    timeline.render(hs.groups, hs.scene);
     ghosted = overlay.draw({ visual: shown, cands: cands ?? [], notes: game?.notes, level: cands ? "full" : "region" });
     const focused = document.activeElement;
     render();
@@ -877,10 +921,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     if (type && (!hs || hs.type !== type)) {
       const hint = type === "digit" ? findHint(game) : findNextStep(game);
       if (!hint) return;
+      const frames = hintFrames(hint, game.board);
       hs = {
         type,
         hint,
-        frames: hintFrames(hint, game.board),
+        frames,
+        groups: hintGroups(hint, frames),
         scene: 0,
         selection: hs?.selection ?? { head: selected, cells: [...selection] },
         showEvidence: true,
