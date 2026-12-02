@@ -105,6 +105,14 @@ export const renderExplanation = (container, text, visual, examples, carried = n
         : legendTag({ label, kind, cands: marks.map(m => /** @type {[number, number]} */ ([m.cell, m.digit])) })
     );
   }
+  // 링크 선: 강한(실선)·약한(점선). 짚으면 링크 양 끝 후보를
+  for (const [strong, label, kind] of /** @type {const} */ ([
+    [true, "강한 링크", "link-strong"],
+    [false, "약한 링크", "link-weak"],
+  ])) {
+    const links = visual.links.filter(link => link.strong === strong);
+    if (links.length) tags.append(legendTag({ label, kind, cands: links.flatMap(link => [link.from, link.to]) }));
+  }
   if (carried.size) {
     /** @type {Array<[number, number]>} */
     const cands = [];

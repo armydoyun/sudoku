@@ -1103,6 +1103,22 @@ body[data-pad="hide"] .key-guide {
   outline-offset: -1px;
 }
 
+/* 링크 꼬리표: 견본은 판의 선 모양(강한 링크 실선, 약한 링크 점선) */
+.hint-tag-link-weak {
+  --hint-ink: var(--hint-two);
+}
+
+:is(.hint-tag-link-strong, .hint-tag-link-weak) .tag-key {
+  height: 0;
+  background: transparent;
+  border-block-start: 2px solid var(--hint-ink);
+  border-radius: 0;
+}
+
+.hint-tag-link-weak .tag-key {
+  border-block-start-style: dashed;
+}
+
 /* 앞 단계에서 지워진 후보: 판의 표시처럼 옅게 */
 .hint-tag-carried {
   --hint-ink: var(--text-faint);
@@ -1138,6 +1154,63 @@ body[data-pad="hide"] .key-guide {
 
 .hint-examples > figure {
   margin: 0;
+}
+
+/* 넓은 화면의 설명 카드 자리(오른쪽 칸): 높이 0인 자리에서 키보드 안내 위로 겹쳐 놓는다.
+   높이는 js가 화면 아래까지 맞추고(block-size), 넘치는 설명은 글 칸만 스크롤 */
+.hint-dock {
+  position: relative;
+  min-width: 0;
+  margin-block-end: calc(-1 * var(--space-4));
+}
+
+.hint-dock > .hint-card {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+}
+
+.hint-dock > .hint-card[hidden] {
+  display: none;
+}
+
+.hint-dock .hint-text {
+  flex: 1 1 0;
+  block-size: auto;
+  min-block-size: 3lh;
+}
+
+.stage-side:has(> .hint-dock > .hint-card:not([hidden])) .key-guide {
+  visibility: hidden;
+}
+
+@media (max-width: 680px) {
+  .hint-dock {
+    display: none;
+  }
+}
+
+/* 링크 선: 강한 링크는 실선, 약한 링크는 점선(색은 근거 강조색). 칸 위·후보 숫자 밑, 판을 누르는 데 끼지 않는다 */
+.hint-overlay > .hint-links {
+  z-index: 2;
+  border: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hint-links .link {
+  fill: none;
+  stroke: var(--hint-on);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.hint-links .link-weak {
+  stroke: var(--hint-two);
+  stroke-dasharray: 4px 4px;
 }
 
 .hint-overlay .mark-blocked {

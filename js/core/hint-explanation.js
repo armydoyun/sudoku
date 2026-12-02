@@ -1096,6 +1096,7 @@ const explainChain = ({ step, cands }) => {
           ...onCands([from], strong ? "assumed-out" : "assumed-in"),
           ...onCands([to], strong ? "assumed-in" : "assumed-out"),
         ],
+        links: [link],
       }
     );
   });
@@ -1177,6 +1178,17 @@ const explainNodeChain = ({ step, cands }) => {
             ...marksOf(from, strong ? "assumed-out" : from.cells.length > 1 ? "b" : "assumed-in"),
             ...marksOf(to, strong ? (to.cells.length > 1 ? "b" : "assumed-in") : "assumed-out"),
           ],
+          // 묶음 노드는 자리가 여럿이라 선은 한 칸짜리 노드끼리만
+          links:
+            from.cells.length === 1 && to.cells.length === 1
+              ? [
+                  {
+                    from: /** @type {Mark} */ ([from.cells[0], from.digit]),
+                    to: /** @type {Mark} */ ([to.cells[0], to.digit]),
+                    strong,
+                  },
+                ]
+              : [],
         }
       )
     ),

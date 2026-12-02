@@ -69,6 +69,53 @@ export const createPeek = board => {
   };
 };
 
+const SVG = "http://www.w3.org/2000/svg";
+
+/** 후보 [칸, 숫자]의 판 위 자리(칸 한 변 = 1): 칸 안 3×3 메모 자리의 가운데 */
+const candPoint = (/** @type {[number, number]} */ [cell, digit]) => [
+  colOf(cell) + ((digit - 1) % 3) / 3 + 1 / 6,
+  rowOf(cell) + Math.floor((digit - 1) / 3) / 3 + 1 / 6,
+];
+
+/**
+ * 링크 선: 강한 링크(둘 중 하나는 참)는 실선, 약한 링크(함께 참일 수 없음)는 점선.
+ * 판 전체를 덮는 SVG 하나에 칸 한 변 = 1인 좌표로 그린다. 선이 사이 후보를 덜 가리게 살짝 휘고, 두 끝은 후보 숫자에서 조금 띄운다.
+ * @param {Visual["links"]} links
+ */
+const linkLayer = links => {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "hint-links");
+  svg.setAttribute("viewBox", "0 0 9 9");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.style.gridArea = "1 / 1 / span 9 / span 9";
+  links.forEach(({ from, to, strong }, i) => {
+    const [x1, y1] = candPoint(from);
+    const [x2, y2] = candPoint(to);
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const length = Math.hypot(dx, dy) || 1;
+    // 끝을 후보 숫자 가장자리까지 당기고(1/7칸), 가운데를 옆으로 휜다(번갈아 방향을 바꿔 겹친 선을 가른다)
+    const pull = Math.min(1 / 7, length / 3);
+    const ax = x1 + (dx / length) * pull;
+    const ay = y1 + (dy / length) * pull;
+    const bx = x2 - (dx / length) * pull;
+    const by = y2 - (dy / length) * pull;
+    // 판 가운데 쪽으로 휜다(가장자리 선이 판 밖으로 나가지 않게). 가운데를 지나는 선은 번갈아 방향을 바꿔 겹친 선을 가른다
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+    const toward = (4.5 - mx) * -dy + (4.5 - my) * dx;
+    const side = Math.abs(toward) > 0.01 ? Math.sign(toward) : i % 2 ? -1 : 1;
+    const bend = Math.min(0.35, length * 0.12) * side;
+    const cx = mx - (dy / length) * bend;
+    const cy = my + (dx / length) * bend;
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", `M ${ax} ${ay} Q ${cx} ${cy} ${bx} ${by}`);
+    path.setAttribute("class", strong ? "link link-strong" : "link link-weak");
+    svg.append(path);
+  });
+  return svg;
+};
+
 /** @param {HTMLElement} board 셀을 모두 만든 뒤 호출한다. */
 export const createOverlay = board => {
   const cells = [...board.querySelectorAll(":scope > .cell")];
@@ -128,6 +175,8 @@ export const createOverlay = board => {
       if (group) node.append(el("span", { class: "group-badge", text: group }));
     }
     if (level === "region") return new Set();
+    // 링크 선은 후보 숫자 밑(먼저 붙인다)
+    if (visual.links.length) root.append(linkLayer(visual.links));
 
     const ghosted = new Set(visual.cands.map(mark => mark.cell));
     const cellGroups = new Map(visual.cells.map(mark => [mark.cell, mark.group]));

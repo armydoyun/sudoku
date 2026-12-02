@@ -153,7 +153,37 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   });
   $("hint-nav").before(comparison.element);
   $("hint-head").append(iconButton({ icon: "close", label: "힌트 닫기", onClick: () => closeHint() }));
+  // 설명 카드 자리: 넓은 화면(판 | 오른쪽 칸)에서는 오른쪽 칸의 키보드 안내 자리에 두고 화면 아래까지 채운다 —
+  // 판을 가리지 않고, 장면이 바뀌어도 그대로이며, 페이지가 길어져 스크롤이 생기지 않는다(글이 길면 설명만 스크롤).
+  // 좁은 화면에서는 판 위 빈자리에 띄우고, 없으면 판 아래(positionHintCard).
+  const hintHome = /** @type {HTMLElement} */ (hintCard.parentElement);
+  const hintDock = $("hint-dock");
+  const narrow = matchMedia("(max-width: 680px)");
+  const DOCK_MIN = 240;
+  const DOCK_MAX = 440;
+  const DOCK_MARGIN = 16;
   const layoutHint = () => {
+    const docked = !narrow.matches;
+    const parent = docked ? hintDock : hintHome;
+    if (hintCard.parentElement !== parent) {
+      const focused = hintCard.contains(document.activeElement)
+        ? /** @type {HTMLElement} */ (document.activeElement)
+        : null;
+      if (docked) hintDock.append(hintCard);
+      else hintHome.insertBefore(hintCard, $("hint-feedback"));
+      focused?.focus({ preventScroll: true });
+    }
+    if (docked) {
+      hintCard.classList.remove("is-floating");
+      hintCard.style.removeProperty("left");
+      hintCard.style.removeProperty("top");
+      // 문서 좌표: 판 열의 아래와 (스크롤 0일 때) 화면 아래 중 더 아래까지
+      const top = hintDock.getBoundingClientRect().top + scrollY;
+      const bottom = Math.max(hintHome.getBoundingClientRect().bottom + scrollY, innerHeight - DOCK_MARGIN);
+      hintCard.style.blockSize = `${Math.round(Math.max(DOCK_MIN, Math.min(DOCK_MAX, bottom - top)))}px`;
+      return;
+    }
+    hintCard.style.removeProperty("block-size");
     if (hs)
       positionHintCard(
         boardEl,
@@ -163,7 +193,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   };
   new ResizeObserver(layoutHint).observe(boardEl);
   new ResizeObserver(layoutHint).observe(hintCard);
-  matchMedia("(max-width: 680px)").addEventListener("change", layoutHint);
+  narrow.addEventListener("change", layoutHint);
+  addEventListener("resize", layoutHint);
+  layoutHint();
 
   /** @param {number} i */
   const setSingleSelection = i => {
