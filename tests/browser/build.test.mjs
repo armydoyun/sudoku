@@ -59,9 +59,13 @@ const openApp = async ({ viewport = { width: 1280, height: 800 }, mobile = false
   return { ctx, page, errors, requests };
 };
 
-/** 번호로 열기: 난이도 세그먼트 → 번호 입력 → 열기 */
+/** 번호로 열기: 난이도 선택, 번호 입력, 열기 */
+const chooseDifficulty = async (page, difficulty) => {
+  await page.locator("#open-difficulty").click();
+  await page.locator(`#open-difficulty-list [data-value="${difficulty}"]`).click();
+};
 const openPuzzle = async (page, seed = SEED, difficulty = "medium") => {
-  await page.locator(`#open-difficulty button[data-value="${difficulty}"]`).click();
+  await chooseDifficulty(page, difficulty);
   await page.locator("#open-seed").fill(String(seed));
   await page.locator("#open-seed-go").click();
   await waitBoard(page);
@@ -83,10 +87,14 @@ test("첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다"
   assert.ok(await page.locator("#menu").isVisible());
   assert.equal(await page.locator("#stage").isVisible(), false);
   assert.deepEqual(await page.locator("#mode-list .menu-row strong").allTextContents(), [
+    "입문",
     "쉬움",
     "보통",
+    "보통+",
     "어려움",
+    "어려움+",
     "전문가",
+    "전문가+",
   ]);
   assert.equal(await page.locator("#continue-game").isVisible(), false, "저장된 판이 없으면 이어서 하기가 없다");
   assert.deepEqual(errors, []);
@@ -221,10 +229,10 @@ test("번호로 열기는 코어가 만든 퍼즐과 같은 판을 연다. 잘�
   assert.match((await page.locator("#menu-notice").textContent()) ?? "", /퍼즐 번호는/);
   assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
 
-  const { puzzle } = await openPuzzle(page, SEED, "hard");
+  const { puzzle } = await openPuzzle(page, SEED, "hard-plus");
   assert.deepEqual(await boardDigits(page), puzzle);
   assert.equal(await page.locator(".cell.is-given").count(), puzzle.filter(d => d).length);
-  assert.equal(await page.locator("#session-title").textContent(), `어려움 · No. ${SEED}`);
+  assert.equal(await page.locator("#session-title").textContent(), `어려움+ · No. ${SEED}`);
   await ctx.close();
 });
 
@@ -505,7 +513,7 @@ test("뒤로가기: 게임·대화상자에서는 페이지를 떠나지 않고 
 
 test("힌트 글의 위치 이름: 올리면 판에서 그 자리를 보이고, 누르면 다시 누를 때까지 남고, 장면이 바뀌면 지운다", async () => {
   const { ctx, page, errors } = await openApp();
-  await openPuzzle(page, SEED, "hard");
+  await openPuzzle(page, SEED, "hard-plus");
   await page.locator("#hint").click();
   await page.locator("#hint-card").waitFor();
   const refs = page.locator("#hint-text p .loc-ref");
@@ -553,9 +561,9 @@ test("힌트 글의 위치 이름: 올리면 판에서 그 자리를 보이고, 
   await ctx.close();
 });
 
-/** 다음 숫자 힌트가 여러 해법 단계를 거치는 판(전문가 1번을 쉬운 수부터 채워 나간다) */
+/** 다음 숫자 힌트가 여러 해법 단계를 거치는 판(전문가+ 1번을 쉬운 수부터 채워 나간다) */
 const multiStepGame = () => {
-  const g = createGame(1, "expert");
+  const g = createGame(1, "expert-plus");
   for (let k = 0; k < 81; k++) {
     const h = findHint(g);
     if (h?.kind !== "step") break;
@@ -761,15 +769,15 @@ const openOn = async (when, { hash = "", permissions = [] } = {}) => {
 };
 
 test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속 일수", async () => {
-  // 2026-12-06은 일요일 → 쉬움
+  // 2026-12-06은 일요일 → 입문
   const { ctx, page, errors } = await openOn("2026-12-06T12:00:00");
   const row = page.locator("#daily-puzzle");
   assert.match(await row.innerText(), /오늘의 퍼즐/);
-  assert.match(await row.innerText(), /12월 6일 · 쉬움/);
+  assert.match(await row.innerText(), /12월 6일 · 입문/);
   await row.click();
   await waitBoard(page);
-  assert.match((await page.locator("#session-title").textContent()) ?? "", /^오늘의 퍼즐 12월 6일 · 쉬움 · No\. \d+$/);
-  const made = generate(dailySeed("2026-12-06"), "easy");
+  assert.match((await page.locator("#session-title").textContent()) ?? "", /^오늘의 퍼즐 12월 6일 · 입문 · No\. \d+$/);
+  const made = generate(dailySeed("2026-12-06"), "intro");
   assert.deepEqual(await boardDigits(page), made.puzzle, "날짜로 정한 판");
 
   // 메뉴로 나갔다가 오늘의 퍼즐을 누르면 이어서
@@ -790,7 +798,7 @@ test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속
   await page.clock.setFixedTime(new Date("2026-12-07T12:00:00"));
   await page.reload();
   await page.locator("#daily-puzzle").waitFor();
-  assert.match(await row.innerText(), /12월 7일 · 보통/);
+  assert.match(await row.innerText(), /12월 7일 · 쉬움/);
   assert.match(await row.innerText(), /연속 1일/);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -798,13 +806,13 @@ test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속
 
 test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 퍼즐 줄로, 공유 버튼은 링크를 복사한다", async () => {
   const { ctx, page, errors } = await openOn("2026-12-06T12:00:00", {
-    hash: `#puzzle=hard-${SEED}`,
+    hash: `#puzzle=hard-plus-${SEED}`,
     permissions: ["clipboard-read", "clipboard-write"],
   });
   await waitBoard(page);
-  assert.match((await page.locator("#session-title").textContent()) ?? "", new RegExp(`^어려움 · No\\. ${SEED}$`));
+  assert.match((await page.locator("#session-title").textContent()) ?? "", new RegExp(`^어려움\\+ · No\\. ${SEED}$`));
   assert.equal(await page.evaluate(() => location.hash), "", "꺼낸 해시는 지운다");
-  const { puzzle, solution } = generate(SEED, "hard");
+  const { puzzle, solution } = generate(SEED, "hard-plus");
   assert.deepEqual(await boardDigits(page), puzzle);
 
   // 공유 버튼: 링크를 복사(게임 중에만 보인다)
@@ -812,8 +820,8 @@ test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 �
   await page.locator("#share-game").click();
   await page.locator("#hint-feedback").filter({ hasText: "링크를 복사했어요" }).waitFor();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  assert.match(copied, new RegExp(`어려움 No\\. ${SEED}`));
-  assert.match(copied, new RegExp(`/index\\.html#puzzle=hard-${SEED}$`));
+  assert.match(copied, new RegExp(`어려움\\+ No\\. ${SEED}`));
+  assert.match(copied, new RegExp(`/index\\.html#puzzle=hard-plus-${SEED}$`));
 
   // 손댄 판이 있으면 받은 링크를 바로 열지 않는다 → 메뉴 맨 위 "받은 퍼즐"
   await cell(page, puzzle.indexOf(0)).click();
@@ -1079,7 +1087,10 @@ const arrowTo = async (page, from, to) => {
 test("데스크톱: 숫자 패드 없이 키보드만으로 메뉴에서 시작해 완성까지 간다", async () => {
   const { ctx, page } = await openApp();
   // 메뉴도 키보드로: 번호 입력 → Enter
-  await page.locator('#open-difficulty button[data-value="easy"]').focus();
+  await page.locator("#open-difficulty").focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await page.locator("#open-seed").focus();
   await page.keyboard.type(String(SEED));
@@ -1305,7 +1316,7 @@ test("키 설정: 칸을 누르고 키를 누르면 바뀌고, 고정 키는 거
 
 test("전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만들면 코어와 같은 퍼즐이 열린다", async () => {
   const { ctx, page, errors } = await openApp();
-  await page.locator('#open-difficulty button[data-value="expert"]').click();
+  await chooseDifficulty(page, "expert");
   await page.locator("#open-seed").fill("31");
   await page.locator("#open-seed-go").click();
   await page.locator('body[data-screen="play"]').waitFor();
@@ -1403,11 +1414,11 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
 
 test("다음 한 수: G로 해법과 살펴볼 곳 → 근거 그림 → 적용(후보 제거는 메모에), 되돌리기 한 번", async () => {
   const { ctx, page } = await openApp();
-  const { puzzle, solution } = await openPuzzle(page, SEED, "hard");
+  const { puzzle, solution } = await openPuzzle(page, SEED, "hard-plus");
   // 싱글로 풀리는 동안은 정답을 넣어 제거가 필요한 판까지 간다
   const { createGame, place } = await import("../../js/core/game.js");
   const { findNextStep } = await import("../../js/core/hint.js");
-  const g = createGame(SEED, "hard");
+  const g = createGame(SEED, "hard-plus");
   assert.deepEqual(g.puzzle, puzzle);
   for (;;) {
     const h = findNextStep(g);

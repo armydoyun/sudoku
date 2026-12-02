@@ -1,12 +1,12 @@
 // 오늘의 퍼즐: 날짜("YYYY-MM-DD")만으로 판 번호와 난이도를 정한다 → 같은 날이면 누구나 같은 판.
 // 순수 JS: 오늘 날짜를 읽는 일은 화면 쪽(js/app/daily-date.js)에서 하고, 여기에는 날짜 글자만 들어온다.
 //
-// 난이도는 요일로 돈다(달력 기준, 시간대와 무관): 일 쉬움 · 월 보통 · 화 보통 · 수 어려움 · 목 어려움 · 금 보통 · 토 전문가.
+// 일요일 입문부터 토요일 전문가까지 난이도가 오른다. 토요일은 격주로 전문가+를 낸다.
 
 /** @typedef {import("./generator.js").Level} Level */
 
 /** @type {ReadonlyArray<Level>} 요일(일=0)마다 난이도 */
-export const DAILY_LEVELS = Object.freeze(["easy", "medium", "medium", "hard", "hard", "medium", "expert"]);
+export const DAILY_LEVELS = Object.freeze(["intro", "easy", "medium", "medium-plus", "hard", "hard-plus", "expert"]);
 
 /**
  * 올바른 달력 날짜인가("2026-02-30"은 아니다)
@@ -54,7 +54,12 @@ export const dailySeed = key => {
  * @param {string} key
  * @returns {Level}
  */
-export const dailyLevel = key => DAILY_LEVELS[((utcDay(key) % 7) + 7 + 4) % 7];
+export const dailyLevel = key => {
+  const day = utcDay(key) + 4;
+  const weekday = ((day % 7) + 7) % 7;
+  if (weekday === 6 && Math.floor(day / 7) % 2 !== 0) return "expert-plus";
+  return DAILY_LEVELS[weekday];
+};
 
 /**
  * 그날의 판

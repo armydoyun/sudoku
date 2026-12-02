@@ -174,15 +174,10 @@ body[data-screen="play"] .home {
   width: 100%;
 }
 
-/* 번호로 열기: 난이도 세그먼트 한 줄 + [번호 입력 | 열기] */
+/* 번호로 열기: 난이도 선택 + [번호 입력 | 열기] */
 .open-by-number {
   display: grid;
   gap: var(--space-2);
-}
-
-.open-by-number .segmented {
-  display: grid;
-  width: 100%;
 }
 
 .inline-control {

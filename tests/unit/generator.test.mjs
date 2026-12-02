@@ -1,11 +1,20 @@
 // 생성기: 같은 번호·난이도면 같은 퍼즐, 해는 하나, 난이도는 꼭 필요한 해법의 등급과 같다
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LEVEL_TIER, generatePuzzle } from "../../js/core/generator.js";
+import { generatePuzzle } from "../../js/core/generator.js";
+import { LEVEL_TIER, LEVELS } from "../../js/core/difficulty.js";
 import { solve } from "../../js/core/sudoku.js";
 import { solveLogically } from "../../js/core/logic/index.js";
 
-for (const level of /** @type {const} */ (["easy", "medium", "hard", "expert"])) {
+const STEP_RANGES = {
+  medium: [1, 2],
+  "medium-plus": [3, Infinity],
+  hard: [1, 1],
+  "hard-plus": [2, Infinity],
+  expert: [1, 2],
+  "expert-plus": [3, Infinity],
+};
+for (const level of LEVELS) {
   test(`${level}: 해가 하나이고, ${LEVEL_TIER[level]}등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다`, () => {
     for (const seed of [1, 4242, 987654321]) {
       const { puzzle, solution, rating } = generatePuzzle(seed, level);
@@ -26,7 +35,14 @@ for (const level of /** @type {const} */ (["easy", "medium", "hard", "expert"]))
           false,
           "한 등급 낮은 해법만으로는 안 풀린다"
         );
-      if (level === "easy") assert.ok(puzzle.filter(d => d).length >= 34, "쉬움은 힌트가 넉넉하다");
+      const clues = puzzle.filter(Boolean).length;
+      if (level === "intro") assert.ok(clues >= 42);
+      else if (level === "easy") assert.ok(clues >= 34 && clues < 42);
+      else {
+        const [min, max] = STEP_RANGES[level];
+        assert.ok(full.hardCount >= min && full.hardCount <= max, `${level} ${seed}: ${full.hardCount}수`);
+        if (full.tier === 2) assert.ok(clues >= 28);
+      }
     }
   });
 }
@@ -34,5 +50,5 @@ for (const level of /** @type {const} */ (["easy", "medium", "hard", "expert"]))
 test("같은 번호·난이도면 같은 퍼즐, 번호나 난이도가 다르면 다른 퍼즐", () => {
   assert.deepEqual(generatePuzzle(77, "hard"), generatePuzzle(77, "hard"));
   assert.notDeepEqual(generatePuzzle(77, "hard").puzzle, generatePuzzle(78, "hard").puzzle);
-  assert.notDeepEqual(generatePuzzle(77, "hard").puzzle, generatePuzzle(77, "expert").puzzle);
+  assert.notDeepEqual(generatePuzzle(77, "hard").puzzle, generatePuzzle(77, "hard-plus").puzzle);
 });
