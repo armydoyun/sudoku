@@ -1,8 +1,12 @@
 // 보드와 같은 CSS 격자 위에 하우스, 셀, 후보를 표시한다.
-import { colOf, rowOf } from "../core/logic/grid.js";
+import { UNITS, colOf, rowOf } from "../core/logic/grid.js";
 import { el } from "./dom.js";
 
 /** @typedef {import("../core/logic/step.js").Visual} Visual */
+
+// 셀의 실제 선은 오른쪽과 아래에 있다. 보드 끝에는 바깥 테두리가 따로 있다.
+const trailingGridWidth = (/** @type {number} */ index) =>
+  index === 8 ? "0px" : index % 3 === 2 ? "var(--board-border)" : "var(--border-w)";
 
 /** @param {HTMLElement} host */
 export const createOverlay = host => {
@@ -35,9 +39,14 @@ export const createOverlay = host => {
         class: `house house-${role}${unit === primary?.unit ? " is-primary" : ""}`,
         "data-group": group,
       });
-      if (unit < 9) add(node, unit, 0, 1, 9);
-      else if (unit < 18) add(node, 0, unit - 9, 9, 1);
-      else add(node, Math.floor((unit - 18) / 3) * 3, ((unit - 18) % 3) * 3, 3, 3);
+      const cells = UNITS[unit];
+      const first = cells[0];
+      const last = cells[cells.length - 1];
+      const row = rowOf(first);
+      const col = colOf(first);
+      node.style.setProperty("--hint-right-grid", trailingGridWidth(colOf(last)));
+      node.style.setProperty("--hint-bottom-grid", trailingGridWidth(rowOf(last)));
+      add(node, row, col, rowOf(last) - row + 1, colOf(last) - col + 1);
       if (group) node.append(el("span", { class: "group-badge", text: group }));
     }
 
@@ -66,8 +75,8 @@ export const createOverlay = host => {
         continue;
       }
       const notes = el("div", { class: "hint-candidates", "data-cell": String(cell) });
-      notes.style.paddingInlineEnd = `calc(var(--hint-note-inset) + ${colOf(cell) === 8 ? "0px" : colOf(cell) % 3 === 2 ? "var(--board-border)" : "var(--border-w)"})`;
-      notes.style.paddingBlockEnd = `calc(var(--hint-note-inset) + ${rowOf(cell) === 8 ? "0px" : rowOf(cell) % 3 === 2 ? "var(--board-border)" : "var(--border-w)"})`;
+      notes.style.paddingInlineEnd = `calc(var(--hint-note-inset) + ${trailingGridWidth(colOf(cell))})`;
+      notes.style.paddingBlockEnd = `calc(var(--hint-note-inset) + ${trailingGridWidth(rowOf(cell))})`;
       for (let digit = 1; digit <= 9; digit++) {
         const mark = marks.find(mark => mark.digit === digit);
         const visible = mark || cands[cell] & (1 << (digit - 1));
