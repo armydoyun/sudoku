@@ -1,18 +1,18 @@
 // 첫 화면: 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
 import { button, menuRow, segmented, setSegmented, textInput } from "./components.js";
 import { el } from "./dom.js";
-import { DIFFICULTIES } from "../core/sudoku.js";
 import { MAX_SEED } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 
-/** @typedef {import("../core/sudoku.js").Difficulty} Difficulty */
+/** @typedef {import("../core/generator.js").Level} Difficulty */
 /** @typedef {import("../core/records.js").Records} Records */
 
-/** 난이도 이름과 설명(목록 줄·세그먼트·계기판이 같이 쓴다) */
+/** 난이도 이름과 설명(목록 줄·세그먼트·계기판이 같이 쓴다). 난이도는 꼭 필요한 해법으로 정한다 — docs/SOLVING_TECHNIQUES.md */
 export const DIFFICULTY_INFO = Object.freeze({
-  easy: { name: "쉬움", desc: `힌트 ${DIFFICULTIES.easy}개 안팎. 규칙을 익히기 좋은 판` },
-  medium: { name: "보통", desc: `힌트 ${DIFFICULTIES.medium}개 안팎. 몇 수 앞을 봐야 하는 판` },
-  hard: { name: "어려움", desc: `힌트 ${DIFFICULTIES.hard}개 안팎. 후보를 좁혀 가며 푸는 판` },
+  easy: { name: "쉬움", desc: "싱글만으로 풀리는 판. 규칙을 익히기 좋다" },
+  medium: { name: "보통", desc: "포인팅·페어 같은 중급 해법이 필요한 판" },
+  hard: { name: "어려움", desc: "X-Wing·XY-Wing 같은 고급 해법이 필요한 판" },
+  expert: { name: "전문가", desc: "체인·ALS 같은 전문가 해법이 필요한 판" },
 });
 
 export const DIFFICULTY_ORDER = /** @type {Difficulty[]} */ (Object.keys(DIFFICULTY_INFO));

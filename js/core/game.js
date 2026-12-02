@@ -1,7 +1,9 @@
 // 한 판의 상태: 퍼즐·정답·지금 판·후보 메모·되돌리기 기록·흐른 시간. DOM 없는 순수 JS(저장·복원·테스트가 쉽도록).
-import { CELLS, PEERS, conflicts, generate, isSolved } from "./sudoku.js";
+import { CELLS, PEERS, conflicts, generate, isSolved, solve } from "./sudoku.js";
+import { GENERATOR_VERSION, generatePuzzle } from "./generator.js";
 
-/** @typedef {import("./sudoku.js").Difficulty} Difficulty */
+/** @typedef {import("./generator.js").Level} Difficulty */
+/** @typedef {{ tier: number, score: number, hardest: string | null }} Rating */
 /** @typedef {"conflicts" | "wrong" | "off"} MistakeMode 실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 표시 안 함 */
 /** @typedef {[number, number, number]} Change [칸, 바꾸기 전 값, 바꾸기 전 메모] */
 
@@ -9,6 +11,8 @@ import { CELLS, PEERS, conflicts, generate, isSolved } from "./sudoku.js";
  * @typedef {{
  *   seed: number,
  *   difficulty: Difficulty,
+ *   gen: number,
+ *   rating: Rating | null,
  *   puzzle: number[],
  *   solution: number[],
  *   board: number[],
@@ -17,6 +21,7 @@ import { CELLS, PEERS, conflicts, generate, isSolved } from "./sudoku.js";
  *   elapsed: number,
  *   mistakes: number,
  * }} Game
+ *   gen: 생성기 판(1: 힌트 수로 난이도, 2: 논리 풀이기로 난이도) · rating: 생성기 2판이 잰 난이도(1판은 null)
  *   notes: 칸마다 후보 메모(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
  *   history: 한 번의 조작이 바꾼 칸들 — 되돌리기는 한 조작을 통째로 되돌린다
  *   elapsed: 흐른 시간(ms). 화면이 멈춘 동안은 늘지 않는다
@@ -38,15 +43,29 @@ const bit = d => 1 << (d - 1);
 export const noteDigits = mask => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => mask & bit(d));
 
 /**
+ * 새 판. puzzle을 주면(Worker가 미리 만든 퍼즐) 그대로 쓰고, 없으면 여기서 만든다.
+ * gen 1은 예전 생성기(저장된 예전 판 복원용).
  * @param {number} seed
  * @param {Difficulty} difficulty
+ * @param {{ gen?: number, puzzle?: number[], solution?: number[], rating?: Rating | null }} [made]
  * @returns {Game}
  */
-export const createGame = (seed, difficulty) => {
-  const { puzzle, solution } = generate(seed >>> 0, difficulty);
+export const createGame = (seed, difficulty, made = {}) => {
+  const gen = made.gen ?? GENERATOR_VERSION;
+  let { puzzle, solution, rating = null } = made;
+  if (!puzzle || !solution) {
+    if (gen === 1) ({ puzzle, solution } = generate(seed >>> 0, /** @type {any} */ (difficulty)));
+    else {
+      const r = generatePuzzle(seed >>> 0, difficulty);
+      ({ puzzle, solution } = r);
+      rating = { tier: r.rating.tier, score: r.rating.score, hardest: r.rating.hardest };
+    }
+  }
   return {
     seed: seed >>> 0,
     difficulty,
+    gen,
+    rating,
     puzzle,
     solution,
     board: puzzle.slice(),
@@ -164,13 +183,16 @@ export const errorCells = (game, mode) => {
 };
 
 /**
- * 저장용 객체(정답·퍼즐은 시드로 다시 만든다)
+ * 저장용 객체. 퍼즐을 함께 저장한다(v3) → 복원할 때 다시 만들지 않는다(정답은 백트래킹으로 바로 구한다)
  * @param {Game} game
  */
 export const serializeGame = game => ({
-  v: 2,
+  v: 3,
   seed: game.seed,
   difficulty: game.difficulty,
+  gen: game.gen,
+  puzzle: game.puzzle.join(""),
+  rating: game.rating,
   board: game.board.join(""),
   notes: game.notes.slice(),
   history: game.history,
@@ -184,7 +206,7 @@ const isDigit = n => Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /*
 const isMask = n => Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /** @type {number} */ (n) <= ALL_NOTES;
 
 /**
- * 저장한 판을 복원한다(v1: 메모 없음, v2). 모양이 맞지 않거나 퍼즐과 어긋나면 null.
+ * 저장한 판을 복원한다(v1: 메모 없음, v2: 메모, v3: 퍼즐·생성기 판·난이도 포함). 모양이 맞지 않거나 퍼즐과 어긋나면 null.
  * @param {unknown} raw
  * @param {ReadonlyArray<string>} difficulties
  * @returns {Game | null}
@@ -192,14 +214,35 @@ const isMask = n => Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /**
 export const restoreGame = (raw, difficulties) => {
   if (!raw || typeof raw !== "object") return null;
   const r = /** @type {Record<string, any>} */ (raw);
-  if ((r.v !== 1 && r.v !== 2) || !Number.isInteger(r.seed) || r.seed < 0 || r.seed > MAX_SEED) return null;
+  if (![1, 2, 3].includes(r.v) || !Number.isInteger(r.seed) || r.seed < 0 || r.seed > MAX_SEED) return null;
   if (!difficulties.includes(r.difficulty) || typeof r.board !== "string" || !/^[0-9]{81}$/.test(r.board)) return null;
-  const game = createGame(r.seed, r.difficulty);
+  /** @type {Game} */
+  let game;
+  if (r.v === 3) {
+    // 저장된 퍼즐: 해가 하나뿐인지 확인하고 정답을 구한다
+    if (typeof r.puzzle !== "string" || !/^[0-9]{81}$/.test(r.puzzle)) return null;
+    const puzzle = [...r.puzzle].map(Number);
+    const solved = solve(puzzle, { limit: 2 });
+    if (solved.count !== 1 || !solved.solution) return null;
+    const rating =
+      r.rating && typeof r.rating === "object" && Number.isFinite(r.rating.score)
+        ? {
+            tier: Number(r.rating.tier) || 0,
+            score: r.rating.score,
+            hardest: typeof r.rating.hardest === "string" ? r.rating.hardest : null,
+          }
+        : null;
+    game = createGame(r.seed, r.difficulty, { gen: r.gen === 1 ? 1 : 2, puzzle, solution: solved.solution, rating });
+  } else {
+    // v1·v2: 퍼즐을 저장하지 않던 때 → 예전 생성기(1판)로 같은 퍼즐을 다시 만든다
+    if (r.difficulty === "expert") return null;
+    game = createGame(r.seed, r.difficulty, { gen: 1 });
+  }
   const board = [...r.board].map(Number);
   // 주어진 칸은 그대로여야 한다
   if (game.puzzle.some((d, i) => d !== 0 && board[i] !== d)) return null;
   game.board = board;
-  if (r.v === 2 && Array.isArray(r.notes) && r.notes.length === CELLS && r.notes.every(isMask))
+  if (r.v >= 2 && Array.isArray(r.notes) && r.notes.length === CELLS && r.notes.every(isMask))
     game.notes = r.notes.map((n, i) => (game.puzzle[i] === 0 ? n : 0));
   const editableChange = (/** @type {unknown} */ c) =>
     Array.isArray(c) && editable(game, c[0]) && isDigit(c[1]) && isMask(c[2] ?? 0);

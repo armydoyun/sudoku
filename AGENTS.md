@@ -19,6 +19,7 @@
 - 되돌릴 수 없는 일은 `window.confirm` 대신 `confirmButton()`(두 번 눌러 확정)으로. `window.confirm·alert·prompt`는 테스트가 막는다.
 - 색·간격·크기는 `css/tokens.css` 변수만 쓴다. 이모지·기호 글자 아이콘(× ← ✓ 등)은 쓰지 않는다 — `js/ui/icons.js`의 SVG.
 - 코어(`js/core/`)는 DOM·`Math.random`·`Date.now`를 쓰지 않는다(같은 번호면 같은 퍼즐, Node 테스트에서 그대로 돈다).
+- 해법을 더하거나 고칠 때는 `docs/SOLVING_TECHNIQUES.md`를 함께 고치고, `tests/unit/logic.test.mjs`의 정답 대조(틀린 확정·제거 0개)를 통과시킨다. 생성기를 바꿔 같은 번호의 퍼즐이 달라지면 `GENERATOR_VERSION`을 올리고 예전 판 복원을 유지한다.
 
 ## 확인
 

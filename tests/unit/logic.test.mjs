@@ -1,0 +1,95 @@
+// 논리 풀이기: 매 단계가 정답(백트래킹 해)과 어긋나지 않는지, 모든 해법이 실제로 쓰이는지, 등급·점수 계산
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { generate, parseBoard, solve } from "../../js/core/sudoku.js";
+import { createGrid, isBroken, isFilled, bit } from "../../js/core/logic/grid.js";
+import { hiddenSubset } from "../../js/core/logic/basic.js";
+import { TECHNIQUES, TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
+
+/** 한 퍼즐을 한 수씩 풀며 모든 확정·제거를 정답과 대조한다 */
+const checkSound = (puzzle, solution) => {
+  const g = createGrid(puzzle);
+  const used = new Set();
+  while (!isFilled(g)) {
+    const found = nextStep(g);
+    if (!found) break;
+    const { step, technique } = found;
+    assert.ok(step.placements.length || step.eliminations.length, `${technique.id}: 빈 단계`);
+    for (const [c, d] of step.placements) assert.equal(solution[c], d, `${technique.id}: 틀린 확정 ${c}=${d}`);
+    for (const [c, d] of step.eliminations) {
+      assert.notEqual(solution[c], d, `${technique.id}: 정답을 지움 ${c}≠${d} (${step.detail})`);
+      assert.ok(g.cands[c] & bit(d), `${technique.id}: 없는 후보를 지움`);
+    }
+    applyStep(g, step);
+    assert.equal(isBroken(g), false);
+    used.add(technique.id);
+  }
+  return { g, used };
+};
+
+// 이 시드들(legacy generate(seed, "hard"))을 풀면 히든 쿼드를 뺀 모든 해법이 한 번 이상 쓰인다
+const COVERAGE_SEEDS = [
+  104742, 209471, 523658, 628387, 733116, 1780406, 3246612, 3560799, 4189173, 8064146, 11729661, 27020095, 182752118,
+];
+
+test("해법 목록: id가 겹치지 않고, 등급은 1~4, 쉬운 등급이 먼저", () => {
+  assert.equal(new Set(TECHNIQUES.map(t => t.id)).size, TECHNIQUES.length);
+  let prev = 1;
+  for (const t of TECHNIQUES) {
+    assert.ok([1, 2, 3, 4].includes(t.tier), t.id);
+    assert.ok(t.tier >= prev, `${t.id}는 더 쉬운 해법 뒤에 있어야 한다`);
+    assert.ok(t.score > 0);
+    prev = t.tier;
+  }
+});
+
+test("모든 해법이 실제로 쓰이고, 쓰일 때마다 정답과 어긋나지 않는다", () => {
+  const used = new Set();
+  for (const seed of COVERAGE_SEEDS) {
+    const { puzzle, solution } = generate(seed, "hard");
+    for (const id of checkSound(puzzle, solution).used) used.add(id);
+  }
+  const missing = TECHNIQUES.map(t => t.id).filter(id => id !== "hidden-quad" && !used.has(id));
+  assert.deepEqual(missing, []);
+});
+
+test("무작위 퍼즐 150개: 논리로 끝까지 풀면 답이 정답과 같다", () => {
+  for (let s = 1; s <= 150; s++) {
+    const { puzzle, solution } = generate(s * 7919, s % 2 ? "hard" : "medium");
+    const { g } = checkSound(puzzle, solution);
+    if (isFilled(g)) assert.deepEqual(g.values, solution, `seed ${s}`);
+  }
+});
+
+test("히든 쿼드: 한 줄에서 네 숫자가 네 칸에만 있으면 그 칸의 다른 후보를 지운다", () => {
+  const g = { values: Array(81).fill(0), cands: Array(81).fill(0b111111111) };
+  // 1행: 1·2·3·4는 앞 네 칸에만, 뒤 다섯 칸은 5~9만
+  for (let c = 4; c < 9; c++) g.cands[c] = 0b111110000;
+  const step = hiddenSubset(4)(g);
+  assert.ok(step);
+  assert.equal(step.technique, "hidden-quad");
+  assert.deepEqual(step.digits, [1, 2, 3, 4]);
+  assert.deepEqual(step.cells, [0, 1, 2, 3]);
+  assert.equal(step.eliminations.length, 4 * 5, "앞 네 칸에서 5~9를 지운다");
+});
+
+test("등급·점수: 가장 어려운 해법의 등급, 단계 점수의 합", () => {
+  const { puzzle } = generate(COVERAGE_SEEDS[0], "hard");
+  const r = solveLogically(puzzle);
+  assert.equal(r.solved, true);
+  const expectScore = Object.entries(r.counts).reduce((s, [id, n]) => s + TECHNIQUE_BY_ID[id].score * n, 0);
+  assert.equal(r.score, expectScore);
+  assert.equal(r.tier, Math.max(...Object.keys(r.counts).map(id => TECHNIQUE_BY_ID[id].tier)));
+  assert.equal(TECHNIQUE_BY_ID[/** @type {string} */ (r.hardest)].tier, r.tier);
+  // 등급을 낮춰 풀면 못 푼다(더 어려운 해법이 필요했으므로)
+  if (r.tier > 1) assert.equal(solveLogically(puzzle, { maxTier: /** @type {1|2|3} */ (r.tier - 1) }).solved, false);
+});
+
+test("논리로 풀 수 없는 퍼즐(Easter Monster)은 막혔다고 알리고 틀린 수를 두지 않는다", () => {
+  const board = parseBoard("100000002090400050006000700050903000000070000000850040700000600030009080002000001");
+  const { solution } = solve(board);
+  const r = solveLogically(board);
+  assert.equal(r.solved, false);
+  const { g } = checkSound(board, /** @type {number[]} */ (solution));
+  assert.equal(isFilled(g), false);
+});

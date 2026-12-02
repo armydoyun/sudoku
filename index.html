@@ -80,6 +80,10 @@
         </div>
         <div class="board-wrap">
           <div id="board" class="board" role="grid" aria-label="스도쿠 판"></div>
+          <div id="loading-card" class="pause-card loading-card" role="status">
+            <p>퍼즐을 만드는 중</p>
+            <small class="loading-note">해법으로 난이도를 재고 있어요</small>
+          </div>
           <div id="pause-card" class="pause-card" hidden>
             <p>일시정지</p>
             <button id="resume" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">계속하기</span></button>
@@ -88,6 +92,7 @@
             <h2 id="result-title" class="result-title">완성</h2>
             <p id="result-summary" class="result-summary num"></p>
             <p id="result-note" class="result-note"></p>
+            <p id="result-rating" class="result-rating"></p>
             <div class="actions-row">
               <button id="result-home" class="btn" type="button"><span class="btn-label">목록으로</span></button>
               <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>

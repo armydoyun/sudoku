@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { build } from "../../tools/build.mjs";
-import { generate } from "../../js/core/sudoku.js";
+import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { launchOptions } from "../helpers/browser.mjs";
 
 const SEED = 4242;
@@ -60,8 +60,14 @@ const openPuzzle = async (page, seed = SEED, difficulty = "medium") => {
   await page.locator(`#open-difficulty button[data-value="${difficulty}"]`).click();
   await page.locator("#open-seed").fill(String(seed));
   await page.locator("#open-seed-go").click();
-  await page.locator('body[data-screen="play"]').waitFor();
+  await waitBoard(page);
   return generate(seed, difficulty);
+};
+
+/** 퍼즐 생성(Worker)이 끝나 판이 그려질 때까지 */
+const waitBoard = async page => {
+  await page.locator('body[data-screen="play"]').waitFor();
+  await page.locator(".board-wrap:not(.is-loading) .cell.is-given").first().waitFor();
 };
 
 const boardDigits = page => page.locator(".cell").evaluateAll(cells => cells.map(c => Number(c.textContent || 0)));
@@ -72,7 +78,12 @@ test("첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다"
   assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
   assert.ok(await page.locator("#menu").isVisible());
   assert.equal(await page.locator("#stage").isVisible(), false);
-  assert.deepEqual(await page.locator("#mode-list .menu-row strong").allTextContents(), ["쉬움", "보통", "어려움"]);
+  assert.deepEqual(await page.locator("#mode-list .menu-row strong").allTextContents(), [
+    "쉬움",
+    "보통",
+    "어려움",
+    "전문가",
+  ]);
   assert.equal(await page.locator("#continue-game").isVisible(), false, "저장된 판이 없으면 이어서 하기가 없다");
   assert.deepEqual(errors, []);
   assert.deepEqual(
@@ -85,7 +96,7 @@ test("첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다"
 test("목록에서 난이도를 고르면 그 난이도의 새 판이 시작된다", async () => {
   const { ctx, page } = await openApp();
   await page.locator('#mode-list .menu-row[data-difficulty="easy"]').click();
-  await page.locator('body[data-screen="play"]').waitFor();
+  await waitBoard(page);
   assert.equal(await page.locator("#hud-difficulty").textContent(), "쉬움");
   const title = (await page.locator("#session-title").textContent()) ?? "";
   const seed = Number(/No\. (\d+)/.exec(title)?.[1]);
@@ -161,6 +172,11 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   assert.equal(await page.locator("#result-title").textContent(), "완성");
   assert.match((await page.locator("#result-summary").textContent()) ?? "", /^\d\d:\d\d · 실수 0$/);
   assert.equal(await page.locator("#result-note").textContent(), "첫 기록");
+  assert.match(
+    (await page.locator("#result-rating").textContent()) ?? "",
+    /^가장 어려운 해법: (풀 하우스|네이키드 싱글|히든 싱글)\(기초\) · 난이도 점수 \d+$/,
+    "쉬움은 기초 해법만"
+  );
 
   await page.locator("#result-home").click();
   assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
@@ -286,7 +302,7 @@ test("데스크톱: 숫자 패드 없이 키보드만으로 메뉴에서 시작�
   await page.locator("#open-seed").focus();
   await page.keyboard.type(String(SEED));
   await page.keyboard.press("Enter");
-  await page.locator('body[data-screen="play"]').waitFor();
+  await waitBoard(page);
   assert.equal(await page.locator("#pad").isVisible(), false);
   assert.ok(await page.locator("#key-guide").isVisible());
 
@@ -499,5 +515,51 @@ test("키 설정: 칸을 누르고 키를 누르면 바뀌고, 고정 키는 거
   await page.locator("#keys-reset").click();
   assert.equal(await slot("PAUSE", 0).textContent(), "P");
   assert.equal(await slot("NOTE", 1).textContent(), "Space");
+  await ctx.close();
+});
+
+test("전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만들면 코어와 같은 퍼즐이 열린다", async () => {
+  const { ctx, page, errors } = await openApp();
+  await page.locator('#open-difficulty button[data-value="expert"]').click();
+  await page.locator("#open-seed").fill("31");
+  await page.locator("#open-seed-go").click();
+  await page.locator('body[data-screen="play"]').waitFor();
+  assert.equal(await page.locator("#hud-difficulty").textContent(), "전문가");
+  await waitBoard(page);
+  assert.equal(await page.locator("#loading-card").isVisible(), false);
+  assert.deepEqual(await boardDigits(page), generate(31, "expert").puzzle);
+  // 이어서 하기로 돌아와도 같은 퍼즐(저장본에 퍼즐이 있다)
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.locator("#continue-game").click();
+  assert.deepEqual(await boardDigits(page), generate(31, "expert").puzzle);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("예전 저장본(v2, 생성기 1판)은 예전 퍼즐 그대로 이어서 한다", async () => {
+  const { ctx, page } = await openApp();
+  const { generate: legacy } = await import("../../js/core/sudoku.js");
+  const old = legacy(SEED, "medium");
+  await page.evaluate(
+    ([board]) =>
+      localStorage.setItem(
+        "sudoku.current",
+        JSON.stringify({
+          v: 2,
+          seed: 4242,
+          difficulty: "medium",
+          board,
+          notes: Array(81).fill(0),
+          history: [],
+          elapsed: 5000,
+          mistakes: 0,
+        })
+      ),
+    [old.puzzle.join("")]
+  );
+  await page.reload();
+  await page.locator("#continue-game").click();
+  assert.deepEqual(await boardDigits(page), old.puzzle);
   await ctx.close();
 });

@@ -9,6 +9,7 @@ import { formatTime } from "../core/time.js";
 import { DIFFICULTY_INFO } from "./home.js";
 import { compileKeymap, keyLabel } from "../input/keymap.js";
 import { keyGuideRows } from "./keycap.js";
+import { TECHNIQUE_BY_ID, TIER_NAMES } from "../core/logic/index.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../app/settings.js").Settings} Settings */
@@ -200,6 +201,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     selected = -1;
     const { isBest, previous } = onWin(game);
     $("result-summary").textContent = `${formatTime(game.elapsed)} · 실수 ${game.mistakes}`;
+    const hardest = game.rating?.hardest ? TECHNIQUE_BY_ID[game.rating.hardest] : null;
+    $("result-rating").textContent =
+      hardest && game.rating
+        ? `가장 어려운 해법: ${hardest.name}(${TIER_NAMES[hardest.tier]}) · 난이도 점수 ${game.rating.score}`
+        : "";
     $("result-note").textContent = isBest
       ? previous === null
         ? "첫 기록"
@@ -331,9 +337,38 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   };
   document.addEventListener("keydown", onKey);
 
+  const boardWrap = /** @type {HTMLElement} */ (boardEl.parentElement);
+
   return {
+    /**
+     * 퍼즐을 만드는 동안: 판을 비우고 "만드는 중" 카드. 입력은 막힌다(game이 없다)
+     * @param {import("../core/generator.js").Level} difficulty
+     */
+    prepare(difficulty) {
+      stopClock();
+      game = null;
+      selected = -1;
+      paused = false;
+      finished = false;
+      noteMode = false;
+      pauseCard.hidden = true;
+      resultCard.hidden = true;
+      boardWrap.classList.add("is-loading");
+      for (const cell of cells) {
+        cell.textContent = "";
+        cell.className = "cell";
+        cell.removeAttribute("aria-label");
+      }
+      $("hud-difficulty").textContent = DIFFICULTY_INFO[difficulty].name;
+      $("hud-left").textContent = "–";
+      $("hud-time").textContent = formatTime(0);
+      $("key-guide-mode").textContent = "숫자";
+      renderKeys(getSettings().keymap);
+      for (const b of [...padKeys, eraseKey, noteBtn, undoBtn, pauseBtn]) b.disabled = true;
+    },
     /** @param {Game} next */
     start(next) {
+      boardWrap.classList.remove("is-loading");
       stopClock();
       game = next;
       paused = false;
