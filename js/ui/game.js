@@ -21,8 +21,8 @@ import {
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { DIFFICULTY_INFO } from "./home.js";
-import { compileKeymap, keyLabel } from "../input/keymap.js";
-import { keyGuideRows } from "./keycap.js";
+import { compileKeymap } from "../input/keymap.js";
+import { keyGuideRows, keycap } from "./keycap.js";
 import { TECHNIQUE_BY_ID, TIER_NAMES } from "../core/logic/index.js";
 import { cellName, createGrid } from "../core/logic/grid.js";
 import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
@@ -117,13 +117,14 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     id: "note-mode",
     label: "메모",
     icon: "edit",
-    kbd: "N",
+    kbd: " ",
     class: "btn-toggle",
     "aria-pressed": "false",
     onClick: () => setNoteMode(!noteMode),
   });
-  const undoBtn = button({ id: "undo", label: "되돌리기", icon: "undo", kbd: "Z", onClick: () => doUndo() });
-  const pauseBtn = button({ id: "pause", label: "일시정지", icon: "pause", kbd: "P", onClick: () => pause() });
+  // 단축키 자리(kbd)는 키 배치가 키캡으로 채운다(renderKeys)
+  const undoBtn = button({ id: "undo", label: "되돌리기", icon: "undo", kbd: " ", onClick: () => doUndo() });
+  const pauseBtn = button({ id: "pause", label: "일시정지", icon: "pause", kbd: " ", onClick: () => pause() });
   padEl.append(...padKeys, eraseKey, el("div", { class: "pad-tools" }, noteBtn, undoBtn, pauseBtn));
 
   const elapsed = () => (game ? game.elapsed + (runningSince === null ? 0 : performance.now() - runningSince) : 0);
@@ -235,11 +236,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       [stepBtn, "NEXT_STEP"],
       [fillBtn, "FILL"],
     ];
+    // 버튼 안 단축키는 첫 번째 키를 키캡으로(tetri-sharp와 같은 모양 — 화살표 키는 아이콘)
     for (const [btn, id] of withKeys) {
-      const kbd = btn.querySelector("kbd");
       const code = keymap[id][0];
-      // 화살표처럼 이름이 긴 키는 버튼에 적지 않는다(안내에는 아이콘으로 보인다)
-      if (kbd) kbd.textContent = code && !code.startsWith("Arrow") ? keyLabel(code) : "";
+      btn.querySelector("kbd")?.replaceChildren(...(code ? [keycap(code)] : []));
     }
   };
 
