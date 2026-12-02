@@ -281,6 +281,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     kbd: " ",
     onClick: () => selectUnit("box", multiSelectMode),
   });
+  const allBtn = button({
+    id: "select-all",
+    label: "전체",
+    size: "s",
+    onClick: () => selectAll(),
+  });
   // 단축키 자리(kbd)는 키 배치가 키캡으로 채운다(renderKeys)
   const undoBtn = button({ id: "undo", label: "되돌리기", icon: "undo", kbd: " ", onClick: () => doUndo() });
   const pauseBtn = button({ id: "pause", label: "일시정지", icon: "pause", kbd: " ", onClick: () => pause() });
@@ -288,7 +294,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     ...padKeys,
     eraseKey,
     el("div", { class: "pad-tools" }, noteBtn, multiBtn, undoBtn, pauseBtn),
-    el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn)
+    el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn, allBtn)
   );
 
   const elapsed = () => (game ? game.elapsed + (runningSince === null ? 0 : performance.now() - runningSince) : 0);
@@ -378,7 +384,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       b.disabled = locked || Boolean(hs) || (multi && !noteMode);
     }
     for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked;
-    for (const b of [eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn]) b.disabled = locked || Boolean(hs);
+    for (const b of [eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn, allBtn]) b.disabled = locked || Boolean(hs);
     renderHintNav(locked);
   };
 
@@ -478,6 +484,21 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     render();
     cells[head].focus({ preventScroll: true });
     announce(kind === "row" ? `${r + 1}행 선택` : kind === "col" ? `${c + 1}열 선택` : "상자 선택");
+  };
+
+  /** 판의 81칸 전체를 선택한다(현재 기준 셀 유지) */
+  const selectAll = () => {
+    if (!game || paused || finished || hs) return;
+    const head = selected < 0 ? 0 : selected;
+    const next = new Set();
+    for (let i = 0; i < CELLS; i++) next.add(i);
+    next.delete(head);
+    next.add(head);
+    selection = next;
+    selected = head;
+    render();
+    cells[head].focus({ preventScroll: true });
+    announce("전체 칸 선택");
   };
 
   const finish = () => {
@@ -839,6 +860,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       if (e.code === "KeyZ") {
         e.preventDefault();
         doUndo();
+      } else if (e.code === "KeyA" && !paused && !finished) {
+        e.preventDefault();
+        selectAll();
       }
       return;
     }
@@ -904,7 +928,21 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
       renderKeys(getSettings().keymap);
-      for (const b of [...padKeys, eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn, undoBtn, pauseBtn, hintBtn, stepBtn, fillBtn])
+      for (const b of [
+        ...padKeys,
+        eraseKey,
+        noteBtn,
+        multiBtn,
+        rowBtn,
+        colBtn,
+        boxBtn,
+        allBtn,
+        undoBtn,
+        pauseBtn,
+        hintBtn,
+        stepBtn,
+        fillBtn,
+      ])
         b.disabled = true;
       renderHintNav(true);
     },

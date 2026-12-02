@@ -750,7 +750,13 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   const card = page.locator("#hint-card");
   const board = await page.locator("#board").boundingBox();
   const bounds = await card.boundingBox();
-  assert.ok(bounds.y >= board.y + board.height);
+  const floating = await card.evaluate(node => node.classList.contains("is-floating"));
+  if (floating) {
+    assert.ok(bounds.x >= board.x && bounds.x + bounds.width <= board.x + board.width);
+    assert.ok(bounds.y >= board.y && bounds.y + bounds.height <= board.y + board.height);
+  } else {
+    assert.ok(bounds.y >= board.y + board.height);
+  }
   assert.ok(bounds.x + bounds.width <= 320);
   const next = card.getByRole("button", { name: "다음 장면" });
   assert.match(await hintText(page), /빈칸을 살펴보면서/);
@@ -1031,6 +1037,11 @@ test("다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고�
   assert.equal(await page.locator(".cell.is-selected").count(), 9);
   assert.equal(await page.locator(".cell.is-head").getAttribute("data-index"), "10");
 
+  // Ctrl+A로 전체 81칸 선택(기준 셀 유지)
+  await page.keyboard.press("Control+a");
+  assert.equal(await page.locator(".cell.is-selected").count(), 81);
+  assert.equal(await page.locator(".cell.is-head").getAttribute("data-index"), "10");
+
   // 키 안내에 마우스 좌클릭 아이콘이 표시된다
   assert.ok(await page.locator('#key-guide-rows svg[aria-label="마우스 왼쪽 클릭"]').count());
 
@@ -1063,9 +1074,11 @@ test("다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메
   await page.locator('.pad .pad-key[data-value="0"]').tap();
   for (const idx of [a, b]) assert.equal(await cell(page, idx).locator(".note").count(), 0);
 
-  // 터치 패드의 행·열·상자 버튼
+  // 터치 패드의 행·열·상자·전체 버튼
   await page.locator("#select-row").tap();
   assert.ok((await page.locator(".cell.is-selected").count()) >= 9);
+  await page.locator("#select-all").tap();
+  assert.equal(await page.locator(".cell.is-selected").count(), 81);
 
   // 다중 선택 모드를 끄면 기준 셀만 남는다
   await page.locator("#multi-select").tap();
