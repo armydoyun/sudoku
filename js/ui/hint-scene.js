@@ -1,4 +1,4 @@
-import { button } from "./components.js";
+import { segmented, setSegmented } from "./components.js";
 import { el } from "./dom.js";
 
 /** @typedef {import("../core/logic/step.js").Visual} Visual */
@@ -57,22 +57,21 @@ export const renderExplanation = (container, text, visual, examples) => {
 
 /** @param {(show: boolean) => void} onChange */
 export const createResultSwitch = onChange => {
-  const options = [
-    button({ label: "결과만", size: "s", onClick: () => onChange(false) }),
-    button({ label: "근거와 결과", size: "s", onClick: () => onChange(true) }),
-  ];
-  const element = el(
-    "div",
-    { class: "hint-compare is-invisible", role: "group", "aria-label": "힌트 결과 보기" },
-    ...options
-  );
+  const element = segmented({
+    class: "hint-compare is-invisible",
+    label: "힌트 결과 보기",
+    options: [
+      ["result", "결과만"],
+      ["evidence", "근거와 결과"],
+    ],
+    value: "evidence",
+    radio: true,
+    onChange: value => onChange(value === "evidence"),
+  });
   const render = (/** @type {boolean} */ visible, /** @type {boolean} */ show) => {
     element.classList.toggle("is-invisible", !visible);
     element.inert = !visible;
-    options.forEach((option, index) => {
-      option.classList.toggle("btn-primary", Boolean(index) === show);
-      option.setAttribute("aria-pressed", String(Boolean(index) === show));
-    });
+    setSegmented(element, show ? "evidence" : "result");
   };
   return { element, render };
 };

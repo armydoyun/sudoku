@@ -789,10 +789,10 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.match(await hintText(page), /자리는 .*뿐이에요/);
   assert.equal(await page.locator(".hint-overlay .place").textContent(), String(digit));
   assert.ok(await cell(page, target).locator(".note").count());
-  await card.getByRole("button", { name: "결과만", exact: true }).click();
+  await card.getByRole("radio", { name: "결과만", exact: true }).click();
   assert.equal(await page.locator(".cell.is-hint-clue").count(), 0);
   assert.equal(await overlayCount(page, ".place"), 1);
-  await card.getByRole("button", { name: "근거와 결과", exact: true }).click();
+  await card.getByRole("radio", { name: "근거와 결과", exact: true }).click();
   assert.ok(await page.locator(".cell.is-hint-clue").count());
   await card.getByRole("button", { name: `${digit} 넣기` }).click();
   assert.equal(await cell(page, target).textContent(), String(digit));
@@ -857,10 +857,18 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   assert.equal(await overlayCount(page, "svg"), 0);
   assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
   assert.equal(await overlayCount(page, ".mark-on"), 2);
-  await card.getByRole("button", { name: "결과만", exact: true }).click();
+  const result = card.getByRole("radio", { name: "결과만", exact: true });
+  const evidence = card.getByRole("radio", { name: "근거와 결과", exact: true });
+  assert.equal(await evidence.getAttribute("aria-checked"), "true");
+  assert.equal(await result.getAttribute("tabindex"), "-1");
+  await evidence.press("ArrowLeft");
+  assert.equal(await result.getAttribute("aria-checked"), "true");
+  assert.equal(await result.evaluate(node => node === document.activeElement), true);
+  assert.equal(await evidence.getAttribute("aria-checked"), "false");
   assert.equal(await overlayCount(page, ".mark-on"), 0);
   assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
-  await card.getByRole("button", { name: "근거와 결과", exact: true }).click();
+  await result.press("ArrowRight");
+  assert.equal(await evidence.getAttribute("aria-checked"), "true");
   assert.equal(await overlayCount(page, ".mark-on"), 2);
   await card.getByRole("button", { name: "후보 지우기" }).click();
   for (const [c, d] of step.eliminations)

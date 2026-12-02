@@ -593,6 +593,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
   // 키는 e.code(물리 위치)로 본다: 한글 입력 상태에서도 같은 자리에서 동작하도록
   /** @param {KeyboardEvent} e */
   const onKey = e => {
+    if (e.defaultPrevented) return;
     if (e.target === hintText && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) return;
     if (document.body.dataset.screen !== "play" || document.querySelector("dialog[open]")) return;
     if (e.altKey || e.metaKey) return;

@@ -261,7 +261,7 @@
   background: var(--surface-2);
 }
 
-:is(.segmented, .choice) > button[aria-pressed="true"] {
+:is(.segmented, .choice) > button:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--accent);
   box-shadow: inset 0 calc(-1 * var(--ledge)) 0 var(--accent-ledge);
   color: var(--on-accent);
