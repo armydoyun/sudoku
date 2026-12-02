@@ -145,6 +145,9 @@
 /* ---- 스도쿠 판: 위 역할 색에서 만든다(새 색을 직접 쓰지 않는다. 틀린 숫자 색만 판 전용) ---- */
 :root {
   --cell-size: min(calc((100vw - 2 * var(--space-4) - 4px) / 9), 52px);
+  --board-border: 2px;
+  --hint-note-inset: 2px;
+  --board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
   --grid-line: var(--border);
   --grid-box: var(--border-strong);
   --cell-given: var(--text);
@@ -152,9 +155,6 @@
   --cell-peer: var(--surface-2);
   --cell-same: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --cell-selected: color-mix(in srgb, var(--accent) 30%, var(--surface));
-  /* 힌트 외곽선: 픽셀 폭을 유지해 좁은 화면에서도 읽히게 한다. */
-  --hint-outline: 2px;
-  --hint-outline-focus: 3px;
   --hint-on: var(--accent);
   --hint-two: var(--accent-2);
   --hint-off: var(--cell-error);

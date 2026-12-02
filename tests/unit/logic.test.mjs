@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
 import { randomPuzzle } from "../helpers/puzzles.mjs";
 import { UNITS, createGrid, isBroken, isFilled, bit, popcount } from "../../js/core/logic/grid.js";
+import { explainStep } from "../../js/core/hint-explanation.js";
 import { hiddenSubset } from "../../js/core/logic/basic.js";
 import { TECHNIQUES, TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
 
@@ -62,6 +63,29 @@ test("무작위 퍼즐 150개: 논리로 끝까지 풀면 답이 정답과 같�
   }
 });
 
+const assertLesson = (g, step) => {
+  const frames = explainStep({ step, cands: g.cands }, g.values);
+  assert.ok(frames.length >= 3, `${step.technique}: 관찰, 이유, 결론을 보여 준다`);
+  for (const { text, visual } of frames.slice(0, -1)) {
+    assert.ok(text.trim());
+    assert.ok(visual.units.length || visual.cells.length || visual.cands.length, text);
+    assert.ok(!visual.cands.some(mark => mark.role === "off" || mark.role === "place"), text);
+    for (const { cell, role } of visual.cells) if (role === "clue") assert.ok(g.values[cell], text);
+    for (const { cell, digit } of visual.cands) assert.ok(g.cands[cell] & bit(digit), text);
+  }
+  const { cands } = frames.at(-1).visual;
+  assert.deepEqual(
+    cands.filter(c => c.role === "off").map(c => [c.cell, c.digit]),
+    step.eliminations,
+    step.technique
+  );
+  assert.deepEqual(
+    cands.filter(c => c.role === "place").map(c => [c.cell, c.digit]),
+    step.placements,
+    step.technique
+  );
+};
+
 test("히든 쿼드: 한 줄에서 네 숫자가 네 칸에만 있으면 그 칸의 다른 후보를 지운다", () => {
   const g = { values: Array(81).fill(0), cands: Array(81).fill(0b111111111) };
   // 1행: 1·2·3·4는 앞 네 칸에만, 뒤 다섯 칸은 5~9만
@@ -72,6 +96,25 @@ test("히든 쿼드: 한 줄에서 네 숫자가 네 칸에만 있으면 그 칸
   assert.deepEqual(step.digits, [1, 2, 3, 4]);
   assert.deepEqual(step.cells, [0, 1, 2, 3]);
   assert.equal(step.eliminations.length, 4 * 5, "앞 네 칸에서 5~9를 지운다");
+  assertLesson(g, step);
+});
+
+test("등록된 해법마다 실제 후보에 기반한 관찰·근거·결론을 제공한다", () => {
+  const seen = new Set();
+  for (const seed of COVERAGE_SEEDS) {
+    const g = createGrid(randomPuzzle(seed, 26).puzzle);
+    while (!isFilled(g)) {
+      const found = nextStep(g);
+      if (!found) break;
+      assertLesson(g, found.step);
+      seen.add(found.step.technique);
+      applyStep(g, found.step);
+    }
+  }
+  assert.deepEqual(
+    TECHNIQUES.map(t => t.id).filter(id => id !== "hidden-quad" && !seen.has(id)),
+    []
+  );
 });
 
 test("등급·점수: 가장 어려운 해법의 등급, 단계 점수의 합", () => {

@@ -7,7 +7,7 @@
  * 판 위 그림(js/ui/hint-overlay.js가 그린다)
  * @typedef {{
  *   units: Array<{ unit: number, role: "focus" | "base" | "cover"; group?: VisualGroup }>,
- *   cells: Array<{ cell: number, role: "pattern" | "pivot" | "a" | "b"; group?: VisualGroup }>,
+ *   cells: Array<{ cell: number, role: "pattern" | "pivot" | "a" | "b" | "clue"; group?: VisualGroup }>,
  *   cands: Array<{ cell: number, digit: number, role: "on" | "off" | "place" | "a" | "b"; group?: VisualGroup }>,
  *   links: Array<{ from: [number, number], to: [number, number], strong: boolean }>,
  * }} Visual
@@ -15,7 +15,7 @@
  *   units: 단위 외곽선 — focus: 살펴볼 단위 · base: 기준(근거가 있는 곳) · cover: 덮개(지우는 곳)
  *   cells: 칸 테두리 — pattern: 근거 칸 · pivot: 날개의 중심 · a/b: 두 묶음(ALS)
  *   cands: 칸 안 후보 — on: 근거 후보 · off: 지울 후보 · place: 확정할 숫자 · a/b: 두 색(색칠)
- *   links: 후보 사이 링크 — strong: 실선(둘 중 하나는 참) · 아니면 점선(함께 참일 수 없다)
+ *   links: 후보 사이 링크 — strong: 둘 중 하나는 참 · 아니면 함께 참일 수 없다
  */
 
 /**

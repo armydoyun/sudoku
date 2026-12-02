@@ -6,9 +6,9 @@ import { UNITS, colOf, rowOf } from "../core/logic/grid.js";
  * 보드 모서리에서 근거와 겹치지 않는, 초점과 가장 가까운 자리를 찾는다.
  * @param {HTMLElement} board
  * @param {HTMLElement} card
- * @param {Visual} visual
+ * @param {Visual[]} visuals
  */
-export const positionHintCard = (board, card, visual) => {
+export const positionHintCard = (board, card, visuals) => {
   card.classList.remove("is-floating");
   card.style.removeProperty("left");
   card.style.removeProperty("top");
@@ -22,9 +22,16 @@ export const positionHintCard = (board, card, visual) => {
   const bottom = board.offsetHeight - height - gap;
   if (right < gap || bottom < gap) return;
 
-  const focus = [...visual.cands.map(c => c.cell), ...visual.cells.map(c => c.cell)];
-  const protectedCells = [...new Set([...focus, ...visual.units.flatMap(({ unit }) => UNITS[unit])])];
-  const anchor = focus[0] ?? protectedCells[Math.floor(protectedCells.length / 2)] ?? 40;
+  const protectedCells = [
+    ...new Set(
+      visuals.flatMap(visual => [
+        ...visual.cands.map(c => c.cell),
+        ...visual.cells.map(c => c.cell),
+        ...visual.units.flatMap(({ unit }) => UNITS[unit]),
+      ])
+    ),
+  ];
+  const anchor = protectedCells[0] ?? 40;
   const corners = [
     [gap, gap],
     [right, gap],
@@ -39,14 +46,8 @@ export const positionHintCard = (board, card, visual) => {
       const top = rowOf(cell) * size;
       return x + width <= left || x >= left + size || y + height <= top || y >= top + size;
     });
-  // 가능한 동안 기존 모서리를 유지해 설명을 읽는 위치가 움직이지 않게 한다.
-  const current = Number(card.dataset.corner);
-  const chosen =
-    corners[current] && fits(corners[current])
-      ? corners[current]
-      : corners.filter(fits).sort((a, b) => distance(a) - distance(b))[0];
+  const chosen = corners.filter(fits).sort((a, b) => distance(a) - distance(b))[0];
   if (!chosen) return;
-  card.dataset.corner = String(corners.indexOf(chosen));
   card.style.left = `${chosen[0]}px`;
   card.style.top = `${chosen[1]}px`;
   card.classList.add("is-floating");

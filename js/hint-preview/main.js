@@ -25,6 +25,15 @@ for (const seed of SEEDS) {
   }
 }
 
+// 히든 쿼드는 견본 퍼즐에서 찾기 어려워 후보가 제한된 예제를 쓴다.
+if (!found.has("hidden-quad")) {
+  const values = Array(81).fill(0);
+  const cands = Array(81).fill(0b111111111);
+  cands.fill(0b111110000, 4, 9);
+  const step = TECHNIQUES.find(t => t.id === "hidden-quad")?.find({ values, cands });
+  if (step) found.set(step.technique, { values, scene: { step, cands } });
+}
+
 const root = /** @type {HTMLElement} */ (document.getElementById("preview"));
 for (const t of TECHNIQUES) {
   const hit = found.get(t.id);
