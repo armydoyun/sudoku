@@ -1,6 +1,8 @@
 // 기록: 난이도별 최고 시간·힌트 없이 최고 시간·평균·완료 횟수, 그리고 연속 완료. 순수 JS(저장은 js/app/storage.js).
 //
 // 연속 완료: 판을 끝낼 때마다 1씩 늘고, 손댄 판을 끝내지 않고 다른 판을 시작하면 0으로 돌아간다(난이도와 상관없이 하나).
+// 오늘의 퍼즐: 날짜마다 가장 빠른 시간, 그리고 연속 일수(어제도 풀었으면 이어지고, 하루를 건너뛰면 1부터).
+import { isDailyKey, shiftDay } from "./daily.js";
 
 /**
  * @typedef {{
@@ -16,7 +18,14 @@
  *   totalMs·timed: 평균용 시간 합계와 그 판 수(예전 저장본의 완료는 시간을 몰라 평균에 넣지 않는다)
  */
 /** @typedef {{ current: number, best: number }} Streak */
-/** @typedef {{ levels: { [difficulty: string]: RecordEntry }, streak: Streak }} Records */
+/**
+ * @typedef {{ done: { [date: string]: number }, current: number, best: number, last: string | null }} DailyRecords
+ *   done: 날짜 → 가장 빠른 시간(최근 DAILY_KEEP일만) · current·best: 연속 일수 · last: 마지막으로 푼 날짜
+ */
+/** @typedef {{ levels: { [difficulty: string]: RecordEntry }, streak: Streak, daily: DailyRecords }} Records */
+
+/** 오늘의 퍼즐 완료 기록은 최근 이만큼만 남긴다 */
+export const DAILY_KEEP = 400;
 
 /** @param {unknown} n */
 const time = n => (Number.isFinite(n) && /** @type {number} */ (n) > 0 ? /** @type {number} */ (n) : null);
@@ -53,7 +62,69 @@ export const normalizeRecords = (raw, difficulties) => {
   }
   const s = src.streak && typeof src.streak === "object" ? src.streak : {};
   const current = count(s.current);
-  return { levels: out, streak: { current, best: Math.max(count(s.best), current) } };
+  const dl = src.daily && typeof src.daily === "object" ? src.daily : {};
+  /** @type {DailyRecords["done"]} */
+  const done = {};
+  const doneSrc = dl.done && typeof dl.done === "object" ? dl.done : {};
+  for (const key of Object.keys(doneSrc).filter(isDailyKey).sort().slice(-DAILY_KEEP)) {
+    const ms = time(doneSrc[key]);
+    if (ms) done[key] = ms;
+  }
+  const last = isDailyKey(dl.last) ? dl.last : null;
+  const dailyCurrent = last ? count(dl.current) : 0;
+  return {
+    levels: out,
+    streak: { current, best: Math.max(count(s.best), current) },
+    daily: { done, current: dailyCurrent, best: Math.max(count(dl.best), dailyCurrent), last },
+  };
+};
+
+/**
+ * 오늘의 퍼즐을 끝냈을 때(원본은 그대로). 같은 날을 다시 풀면 더 빠른 시간만 남기고 연속 일수는 그대로.
+ * @param {Records} records
+ * @param {string} key 그 퍼즐의 날짜
+ * @param {number} ms
+ * @returns {{ records: Records, first: boolean, isBest: boolean, previous: number | null, streak: number }}
+ *   first: 그날 처음 풀었는가 · isBest·previous: 그날 기록이 빨라졌는가와 그 전 기록 · streak: 연속 일수
+ */
+export const recordDaily = (records, key, ms) => {
+  const d = records.daily;
+  const previous = d.done[key] ?? null;
+  const first = previous === null;
+  let current = d.current;
+  let last = d.last;
+  // 연속 일수는 날짜 순서로만 잇는다(지난 날짜를 나중에 풀어도 오늘의 연속을 흔들지 않는다)
+  if (first && (last === null || key > last)) {
+    current = last !== null && shiftDay(last, 1) === key ? current + 1 : 1;
+    last = key;
+  }
+  const done = { ...d.done, [key]: first ? ms : Math.min(ms, /** @type {number} */ (previous)) };
+  const keep = Object.keys(done).sort().slice(-DAILY_KEEP);
+  return {
+    records: {
+      ...records,
+      daily: {
+        done: Object.fromEntries(keep.map(k => [k, done[k]])),
+        current,
+        best: Math.max(d.best, current),
+        last,
+      },
+    },
+    first,
+    isBest: first || ms < /** @type {number} */ (previous),
+    previous,
+    streak: current,
+  };
+};
+
+/**
+ * 오늘 기준 연속 일수: 오늘이나 어제 푼 것이 마지막이면 이어지는 중, 아니면 끊겼다(0)
+ * @param {Records} records
+ * @param {string} today
+ */
+export const dailyStreakOn = (records, today) => {
+  const { last, current } = records.daily;
+  return last && (last === today || shiftDay(last, 1) === today) ? current : 0;
 };
 
 /**
@@ -88,6 +159,7 @@ export const recordWin = (records, difficulty, ms, hints = 0) => {
   const current = records.streak.current + 1;
   return {
     records: {
+      ...records,
       levels: {
         ...records.levels,
         [difficulty]: {

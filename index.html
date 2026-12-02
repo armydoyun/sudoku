@@ -24,6 +24,8 @@
         </h1>
         <p id="session-title" class="session-title"></p>
         <div class="header-actions">
+          <!-- 게임 중에만 보인다(자리는 늘 남는다): 이 판의 링크를 공유·복사 -->
+          <button id="share-game" class="btn btn-ghost share-game" type="button" aria-label="이 퍼즐 공유"><span data-icon="share"></span><span class="btn-label header-label">공유</span></button>
           <button id="open-help" class="btn btn-ghost" type="button" aria-label="도움말"><span data-icon="help"></span><span class="btn-label header-label">도움말</span></button>
           <button id="open-settings" class="btn btn-ghost" type="button" aria-label="설정"><span data-icon="sliders"></span><span class="btn-label header-label">설정</span></button>
         </div>
@@ -36,6 +38,10 @@
             <div class="block-head">
               <h2 id="new-game-title" class="section-title">새 게임</h2>
             </div>
+            <!-- 공유 링크로 받은 퍼즐(진행 중인 판이 있어 바로 열지 않았을 때만) -->
+            <div id="link-row" class="menu-list"></div>
+            <!-- 오늘의 퍼즐: 날짜로 정한 판(요일마다 난이도). 완료 기록과 연속 일수 -->
+            <div id="daily-row" class="menu-list"></div>
             <button id="continue-game" class="btn btn-primary btn-split btn-wrap" type="button" hidden><span class="btn-label">이어서 하기</span><small id="continue-info" class="btn-meta"></small></button>
             <div id="mode-list" class="menu-list"></div>
           </section>
@@ -79,6 +85,8 @@
                 <button id="hint" class="btn btn-small" type="button"><span class="btn-label">다음 숫자</span><kbd></kbd></button>
                 <button id="hint-step" class="btn btn-small" type="button"><span class="btn-label">다음 한 수</span><kbd></kbd></button>
                 <button id="fill-notes" class="btn btn-small btn-ghost hint-fill" type="button"><span data-icon="edit"></span><span class="btn-label">후보 채우기</span><kbd></kbd></button>
+                <!-- 색칠 모드: 숫자 현황 자리에 색 견본 줄, 숫자 키 1–6은 고른 칸에 색, 0은 지우기 -->
+                <button id="color-mode" class="btn btn-small btn-ghost btn-toggle" type="button" aria-pressed="false"><span data-icon="paint"></span><span class="btn-label">색칠</span><kbd></kbd></button>
               </div>
             </section>
           </div>
@@ -106,12 +114,17 @@
               <p id="result-rating" class="result-rating"></p>
               <div class="actions-row">
                 <button id="result-home" class="btn" type="button"><span class="btn-label">목록으로</span></button>
+                <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
                 <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
               </div>
             </div>
           </div>
           <!-- 숫자 현황: 1~9마다 남은 개수, 9개를 다 채운 숫자는 흐리게. 누르면 그 숫자가 놓인 칸을 모두 선택 -->
-          <div id="digit-strip" class="digit-strip" role="group" aria-label="숫자 현황"></div>
+          <!-- 숫자 현황과 색 견본은 같은 자리(색칠 모드일 때만 색 견본) -->
+          <div class="strip-slot">
+            <div id="digit-strip" class="digit-strip" role="group" aria-label="숫자 현황"></div>
+            <div id="color-strip" class="color-strip is-invisible" role="group" aria-label="색 견본"></div>
+          </div>
           <div id="pad" class="pad" aria-label="숫자 입력"></div>
           <section id="hint-card" class="hint-card" aria-labelledby="hint-chip" hidden>
             <div id="hint-head" class="hint-head"><h2 id="hint-chip" class="hint-chip"></h2><span id="hint-dots" class="num"></span></div>

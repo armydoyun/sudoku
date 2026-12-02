@@ -1,0 +1,74 @@
+// 공유 링크: 같은 판을 주소 하나로 주고받는다. 서버 없이 주소의 해시만 쓴다(tetri-sharp와 같은 방식).
+//   #puzzle=<난이도>-<번호>   예: #puzzle=medium-12345
+//   #daily=<날짜>              예: #daily=2026-12-03 (그날의 오늘의 퍼즐)
+// 받은 쪽은 해시를 한 번만 꺼내 쓰고 주소에서 지운다(새로 고침해도 다시 들이지 않게).
+import { MAX_SEED } from "../core/game.js";
+import { isDailyKey } from "../core/daily.js";
+
+/** @typedef {import("../core/generator.js").Level} Level */
+/** @typedef {{ kind: "puzzle", seed: number, difficulty: Level } | { kind: "daily", key: string }} SharedPuzzle */
+
+const LEVELS = /** @type {ReadonlyArray<Level>} */ (["easy", "medium", "hard", "expert"]);
+
+/**
+ * 판 → 해시
+ * @param {{ seed: number, difficulty: Level, daily?: string | null }} game
+ */
+export const linkHash = ({ seed, difficulty, daily }) => (daily ? `#daily=${daily}` : `#puzzle=${difficulty}-${seed}`);
+
+/**
+ * 해시 → 판(모양이 틀리면 null)
+ * @param {string} hash
+ * @returns {SharedPuzzle | null}
+ */
+export const parseLink = hash => {
+  const daily = /(?:^#|&)daily=([^&]*)/.exec(hash)?.[1];
+  if (daily !== undefined) return isDailyKey(daily) ? { kind: "daily", key: daily } : null;
+  const m = /(?:^#|&)puzzle=([a-z]+)-(\d{1,10})(?:&|$)/.exec(hash);
+  if (!m) return null;
+  const difficulty = /** @type {Level} */ (m[1]);
+  const seed = Number(m[2]);
+  if (!LEVELS.includes(difficulty) || !Number.isInteger(seed) || seed < 1 || seed > MAX_SEED) return null;
+  return { kind: "puzzle", seed, difficulty };
+};
+
+/** 이 페이지의 주소(해시 없이) + 해시 */
+export const linkUrl = (/** @type {string} */ hash) => `${location.href.split("#")[0]}${hash}`;
+
+/**
+ * 주소에 공유 링크가 있으면 꺼내고 주소에서 지운다
+ * @returns {SharedPuzzle | null}
+ */
+export const takeLink = () => {
+  if (!/[#&](puzzle|daily)=/.test(location.hash)) return null;
+  const link = parseLink(location.hash);
+  try {
+    history.replaceState(history.state, "", location.pathname + location.search);
+  } catch {
+    /* file:// 등에서 막혀도 괜찮다 */
+  }
+  return link;
+};
+
+/**
+ * 공유하기: 휴대폰 등 공유 창이 있으면 그것으로, 없으면 글과 주소를 클립보드에 복사한다.
+ * @param {{ title: string, text: string, url: string }} data
+ * @returns {Promise<"shared" | "copied" | "cancelled" | "failed">}
+ */
+export const shareLink = async ({ title, text, url }) => {
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  if (coarse && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title, text, url });
+      return "shared";
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    return "copied";
+  } catch {
+    return "failed";
+  }
+};

@@ -7,7 +7,11 @@ import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
 import { KEYS, load, save } from "./app/storage.js";
 import { requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
-import { breakStreak, normalizeRecords, recordWin } from "./core/records.js";
+import { breakStreak, dailyStreakOn, normalizeRecords, recordDaily, recordWin } from "./core/records.js";
+import { dailyLabel, dailyPuzzle } from "./core/daily.js";
+import { todayKey } from "./app/daily-date.js";
+import { linkHash, linkUrl, shareLink, takeLink } from "./app/links.js";
+import { formatTime } from "./core/time.js";
 import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
@@ -38,6 +42,7 @@ const home = mountHome({
   onStart: difficulty => startNew(randomSeed(), difficulty),
   onOpen: (seed, difficulty) => startNew(seed, difficulty),
   onContinue: () => saved && play(saved),
+  onDaily: () => startDaily(),
   notice,
 });
 
@@ -48,19 +53,29 @@ const game = mountGame({
     save(KEYS.current, serializeGame(g));
   },
   onWin: g => {
+    lastWin = g;
     const result = recordWin(records, g.difficulty, g.elapsed, g.hints);
     records = result.records;
+    /** @type {null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number }} */
+    let daily = null;
+    if (g.daily) {
+      const d = recordDaily(records, g.daily, g.elapsed);
+      records = d.records;
+      daily = { key: g.daily, first: d.first, isBest: d.isBest, previous: d.previous, streak: d.streak };
+    }
     save(KEYS.records, records);
     saved = null;
     save(KEYS.current, null);
-    return result;
+    return { ...result, daily };
   },
   onHome: () => showMenu(),
   onNext: g => startNew(randomSeed(), g.difficulty),
   announce,
 });
 
-const refreshHome = () =>
+const refreshHome = () => {
+  const key = todayKey();
+  const today = dailyPuzzle(key);
   home.update({
     records,
     saved: saved && {
@@ -68,15 +83,31 @@ const refreshHome = () =>
       seed: saved.seed,
       left: emptyCount(saved),
       elapsed: saved.elapsed,
+      daily: saved.daily,
+    },
+    daily: {
+      key,
+      difficulty: today.difficulty,
+      done: records.daily.done[key] ?? null,
+      streak: dailyStreakOn(records, key),
     },
   });
+};
 
-/** 머리글 가운데: 난이도 · 번호 */
-const setTitle = (/** @type {Difficulty} */ difficulty, /** @type {number} */ seed) =>
+/** 머리글 가운데: 난이도 · 번호(오늘의 퍼즐이면 날짜도) */
+const setTitle = (
+  /** @type {Difficulty} */ difficulty,
+  /** @type {number} */ seed,
+  /** @type {string | null} */ daily = null
+) =>
   $("session-title").replaceChildren(
+    ...(daily ? [el("span", { text: `오늘의 퍼즐 ${dailyLabel(daily)} · ` })] : []),
     el("span", { text: `${DIFFICULTY_INFO[difficulty].name} · ` }),
     el("span", { class: "num", text: `No. ${seed}` })
   );
+
+/** 방금 끝낸 판(결과 카드의 공유용) @type {Game | null} */
+let lastWin = null;
 
 /** 만들고 있는 퍼즐 표시: 메뉴로 나가거나 다른 판을 고르면 늘어나 늦게 온 결과를 버린다 */
 let generation = 0;
@@ -85,8 +116,9 @@ let generation = 0;
  * 새 판: 게임 화면으로 바꾸고 Worker에서 퍼즐을 만든 뒤 시작한다
  * @param {number} seed
  * @param {Difficulty} difficulty
+ * @param {string | null} [daily] 오늘의 퍼즐이면 그 날짜
  */
-const startNew = async (seed, difficulty) => {
+const startNew = async (seed, difficulty, daily = null) => {
   const token = ++generation;
   // 손댄 판을 끝내지 않고 다른 판을 시작하면 그 판은 사라진다 → 연속 완료가 끊긴다(같은 판을 다시 여는 것은 아니다)
   if (
@@ -100,7 +132,7 @@ const startNew = async (seed, difficulty) => {
   notice("");
   if (document.body.dataset.screen === "play") game.leave();
   document.body.dataset.screen = "play";
-  setTitle(difficulty, seed);
+  setTitle(difficulty, seed, daily);
   game.prepare(difficulty);
   announce(`${DIFFICULTY_INFO[difficulty].name} 퍼즐 ${seed}번을 만드는 중`);
   try {
@@ -111,6 +143,7 @@ const startNew = async (seed, difficulty) => {
         puzzle: made.puzzle,
         solution: made.solution,
         rating: { tier: made.rating.tier, score: made.rating.score, hardest: made.rating.hardest },
+        daily,
       })
     );
   } catch {
@@ -126,9 +159,19 @@ const play = g => {
   saved = g;
   save(KEYS.current, serializeGame(g));
   document.body.dataset.screen = "play";
-  setTitle(g.difficulty, g.seed);
+  setTitle(g.difficulty, g.seed, g.daily);
   game.start(g);
   announce(`${DIFFICULTY_INFO[g.difficulty].name} 퍼즐 ${g.seed}번을 시작합니다`);
+};
+
+/**
+ * 오늘의 퍼즐: 푸는 중이면 이어서, 아니면 그날 판을 새로(이미 풀었어도 다시 풀 수 있다 — 기록은 더 빠를 때만 바뀐다)
+ * @param {string} [key] 날짜(공유 링크로 연 지난 날짜). 없으면 오늘
+ */
+const startDaily = (key = todayKey()) => {
+  if (saved && saved.daily === key) return play(saved);
+  const p = dailyPuzzle(key);
+  startNew(p.seed, p.difficulty, key);
 };
 
 const showMenu = () => {
@@ -142,6 +185,66 @@ const showMenu = () => {
   )?.focus({
     preventScroll: true,
   });
+};
+
+// ---- 공유 링크 ----
+/** 판 이름: "오늘의 퍼즐 12월 3일(보통)" 또는 "보통 No. 12345" */
+const puzzleName = (/** @type {{ seed: number, difficulty: Difficulty, daily: string | null }} */ g) =>
+  g.daily
+    ? `오늘의 퍼즐 ${dailyLabel(g.daily)}(${DIFFICULTY_INFO[g.difficulty].name})`
+    : `${DIFFICULTY_INFO[g.difficulty].name} No. ${g.seed}`;
+
+/** @param {{ seed: number, difficulty: Difficulty, daily: string | null }} g @param {string} text */
+const shareGame = async (g, text) => {
+  const result = await shareLink({ title: "Sudoku", text, url: linkUrl(linkHash(g)) });
+  const notes = {
+    shared: "공유했어요.",
+    copied: "링크를 복사했어요. 붙여 넣어 보내 보세요.",
+    cancelled: "",
+    failed: `복사하지 못했어요. 이 주소를 보내 주세요: ${linkUrl(linkHash(g))}`,
+  };
+  if (notes[result]) game.notify(notes[result]);
+};
+
+// 머리글 공유: 지금 푸는 판의 링크
+$("share-game").addEventListener("click", () => {
+  const g = game.current ?? lastWin;
+  if (g) shareGame(g, `Sudoku ${puzzleName(g)} — 같은 판을 풀어 보세요.`);
+});
+// 결과 카드 공유: 기록과 링크
+game.onShareResult(() => {
+  if (!lastWin) return;
+  const g = lastWin;
+  const parts = [formatTime(g.elapsed), g.hints ? `힌트 ${g.hints}` : "힌트 없이", `실수 ${g.mistakes}`];
+  shareGame(g, `Sudoku ${puzzleName(g)} 완성 · ${parts.join(" · ")}`);
+});
+
+/**
+ * 공유 링크로 받은 퍼즐을 연다. 손댄 판이 있으면 잃지 않게 바로 열지 않고 메뉴 맨 위에 "받은 퍼즐" 줄로 둔다.
+ * @param {import("./app/links.js").SharedPuzzle | null} link
+ */
+const openLink = link => {
+  if (!link) return;
+  const open = () => (link.kind === "daily" ? startDaily(link.key) : startNew(link.seed, link.difficulty));
+  const same =
+    saved &&
+    (link.kind === "daily"
+      ? saved.daily === link.key
+      : !saved.daily && saved.seed === link.seed && saved.difficulty === link.difficulty);
+  if (same && saved) return play(saved);
+  const touched = saved && saved.history.length + saved.future.length > 0;
+  if (!touched) return open();
+  if (document.body.dataset.screen !== "menu") showMenu();
+  const p = link.kind === "daily" ? dailyPuzzle(link.key) : link;
+  home.setIncoming({
+    title:
+      link.kind === "daily"
+        ? `오늘의 퍼즐 ${dailyLabel(link.key)}`
+        : `${DIFFICULTY_INFO[p.difficulty].name} No. ${p.seed}`,
+    desc: "진행 중인 판이 있어 바로 열지 않았어요. 누르면 열어요.",
+    onOpen: open,
+  });
+  notice("공유 링크로 받은 퍼즐이 있어요.");
 };
 
 const settingsDialog = mountSettings(/** @type {HTMLDialogElement} */ ($("settings")), {
@@ -231,6 +334,9 @@ window.addEventListener("popstate", () => {
 
 refreshHome();
 syncBackGuard();
+openLink(takeLink());
+// 이미 열려 있는 앱에서 공유 링크를 열면 해시만 바뀐다
+window.addEventListener("hashchange", () => openLink(takeLink()));
 
 // 설치형 앱(GitHub Pages 배포본): 매니페스트가 걸려 있을 때만 서비스 워커를 등록한다 → 한 번 열면 오프라인에서도 열린다.
 // 한 파일 배포본(파일로 열기)·개발용에는 매니페스트가 없어서 등록하지 않는다.

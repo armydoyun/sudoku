@@ -1,6 +1,7 @@
 // 한 판의 상태: 퍼즐·정답·지금 판·후보 메모·되돌리기 기록·흐른 시간. DOM 없는 순수 JS(저장·복원·테스트가 쉽도록).
 import { CELLS, PEERS, conflicts, isSolved, solve } from "./sudoku.js";
 import { generatePuzzle } from "./generator.js";
+import { isDailyKey } from "./daily.js";
 
 /** @typedef {import("./generator.js").Level} Difficulty */
 /** @typedef {{ tier: number, score: number, hardest: string | null }} Rating */
@@ -21,6 +22,8 @@ import { generatePuzzle } from "./generator.js";
  *   elapsed: number,
  *   mistakes: number,
  *   hints: number,
+ *   daily: string | null,
+ *   colors: number[],
  * }} Game
  *   rating: 생성기가 잰 난이도(가장 어려운 해법의 등급·점수)
  *   notes: 칸마다 후보 메모(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
@@ -28,7 +31,12 @@ import { generatePuzzle } from "./generator.js";
  *   future: 되돌린 조작들(다시 하기용, 마지막에 되돌린 것이 끝). 새 조작을 하면 비운다
  *   elapsed: 흐른 시간(ms). 화면이 멈춘 동안은 늘지 않는다
  *   mistakes: 정답과 다른 숫자를 넣은 횟수 · hints: 힌트를 본 횟수
+ *   daily: 오늘의 퍼즐이면 그 날짜("YYYY-MM-DD"), 아니면 null
+ *   colors: 칸마다 색칠(0 없음, 1~COLORS). 풀이 도구라 되돌리기 기록에는 넣지 않는다
  */
+
+/** 칸 색칠에 쓸 수 있는 색 수(1~COLORS) */
+export const COLORS = 6;
 
 /** 판 번호의 범위(32비트 시드). 화면에서는 1~MAX_SEED로 보인다 */
 export const MAX_SEED = 2 ** 32 - 1;
@@ -48,11 +56,11 @@ export const noteDigits = mask => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => mask &
  * 새 판. puzzle을 주면(Worker가 미리 만든 퍼즐) 그대로 쓰고, 없으면 여기서 만든다.
  * @param {number} seed
  * @param {Difficulty} difficulty
- * @param {{ puzzle?: number[], solution?: number[], rating?: Rating | null }} [made]
+ * @param {{ puzzle?: number[], solution?: number[], rating?: Rating | null, daily?: string | null }} [made]
  * @returns {Game}
  */
 export const createGame = (seed, difficulty, made = {}) => {
-  let { puzzle, solution, rating = null } = made;
+  let { puzzle, solution, rating = null, daily = null } = made;
   if (!puzzle || !solution) {
     const r = generatePuzzle(seed >>> 0, difficulty);
     ({ puzzle, solution } = r);
@@ -71,7 +79,27 @@ export const createGame = (seed, difficulty, made = {}) => {
     elapsed: 0,
     mistakes: 0,
     hints: 0,
+    daily: isDailyKey(daily) ? daily : null,
+    colors: Array(CELLS).fill(0),
   };
+};
+
+/**
+ * 칸들에 색을 칠한다(0은 지우기). 주어진 칸도 칠할 수 있다. 되돌리기 기록에는 넣지 않는다.
+ * @param {Game} game
+ * @param {Iterable<number>} cells
+ * @param {number} color 0~COLORS
+ * @returns {boolean} 바뀌었는가
+ */
+export const paintCells = (game, cells, color) => {
+  if (!Number.isInteger(color) || color < 0 || color > COLORS) return false;
+  let changed = false;
+  for (const c of cells) {
+    if (!Number.isInteger(c) || c < 0 || c >= CELLS || game.colors[c] === color) continue;
+    game.colors[c] = color;
+    changed = true;
+  }
+  return changed;
 };
 
 /** @param {Game} game @param {number} index */
@@ -404,6 +432,8 @@ export const serializeGame = game => ({
   elapsed: Math.round(game.elapsed),
   mistakes: game.mistakes,
   hints: game.hints,
+  daily: game.daily,
+  colors: game.colors.join(""),
 });
 
 /** @param {unknown} n */
@@ -435,7 +465,7 @@ export const restoreGame = (raw, difficulties) => {
           hardest: typeof r.rating.hardest === "string" ? r.rating.hardest : null,
         }
       : null;
-  const game = createGame(r.seed, r.difficulty, { puzzle, solution: solved.solution, rating });
+  const game = createGame(r.seed, r.difficulty, { puzzle, solution: solved.solution, rating, daily: r.daily });
   const board = [...r.board].map(Number);
   // 주어진 칸은 그대로여야 한다
   if (game.puzzle.some((d, i) => d !== 0 && board[i] !== d)) return null;
@@ -453,5 +483,7 @@ export const restoreGame = (raw, difficulties) => {
   game.elapsed = Number.isFinite(r.elapsed) && r.elapsed > 0 ? r.elapsed : 0;
   game.mistakes = Number.isInteger(r.mistakes) && r.mistakes > 0 ? r.mistakes : 0;
   game.hints = Number.isInteger(r.hints) && r.hints > 0 ? r.hints : 0;
+  if (typeof r.colors === "string" && new RegExp(`^[0-${COLORS}]{81}$`).test(r.colors))
+    game.colors = [...r.colors].map(Number);
   return game;
 };

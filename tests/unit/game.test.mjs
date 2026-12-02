@@ -6,6 +6,7 @@ import {
   digitCells,
   eraseNotes,
   noteDigits,
+  paintCells,
   toggleNote,
   toggleNotes,
   emptyCount,
@@ -154,6 +155,23 @@ test("메모 후보 지우기(eraseNotes): 메모에 있는 것만 지우고 실
   assert.deepEqual(eraseNotes(g, [[b, 3]]), [], "지울 것이 없으면 기록하지 않는다");
   undo(g);
   assert.deepEqual(g.notes, before);
+});
+
+test("칸 색칠: 여러 칸·주어진 칸도 칠하고 0으로 지운다. 저장·복원되고 되돌리기 기록에는 넣지 않는다", () => {
+  const g = createGame(7, "easy");
+  const given = g.puzzle.findIndex(d => d);
+  const empty = g.puzzle.indexOf(0);
+  assert.equal(paintCells(g, [given, empty], 3), true);
+  assert.deepEqual([g.colors[given], g.colors[empty]], [3, 3]);
+  assert.equal(paintCells(g, [given], 3), false, "같은 색이면 바뀌지 않는다");
+  assert.equal(paintCells(g, [empty], 7), false, "없는 색");
+  assert.equal(paintCells(g, [99, -1], 2), false, "없는 칸");
+  assert.equal(g.history.length, 0);
+  const back = restoreGame(JSON.parse(JSON.stringify(serializeGame(g))), DIFFS);
+  assert.deepEqual(back?.colors, g.colors);
+  assert.equal(paintCells(g, [given], 0), true);
+  assert.equal(g.colors[given], 0);
+  assert.deepEqual(restoreGame({ ...serializeGame(g), colors: "9".repeat(81) }, DIFFS)?.colors, Array(81).fill(0));
 });
 
 test("실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 끔", () => {

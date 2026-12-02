@@ -46,13 +46,13 @@ test("키를 배정하면 다른 동작에 있던 같은 키는 빠진다", () =
   assert.deepEqual(r.keymap.PAUSE, ["KeyZ"]);
   assert.deepEqual(r.keymap.UNDO, []);
 
-  const second = assignKey(r.keymap, "PAUSE", 1, "KeyK");
-  assert.deepEqual(second.keymap.PAUSE, ["KeyZ", "KeyK"]);
+  const second = assignKey(r.keymap, "PAUSE", 1, "KeyO");
+  assert.deepEqual(second.keymap.PAUSE, ["KeyZ", "KeyO"]);
   assert.equal(second.movedFrom, null);
 
   // 같은 동작 안에서 자리 바꾸기
-  const swap = assignKey(second.keymap, "PAUSE", 0, "KeyK");
-  assert.deepEqual(swap.keymap.PAUSE, ["KeyK"]);
+  const swap = assignKey(second.keymap, "PAUSE", 0, "KeyO");
+  assert.deepEqual(swap.keymap.PAUSE, ["KeyO"]);
   assert.deepEqual(clearKey(DEFAULT_KEYMAP, "UP", 1).UP, ["ArrowUp"]);
 });
 
