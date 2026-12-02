@@ -9,6 +9,8 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
+import { createGame, place, serializeGame } from "../../js/core/game.js";
+import { findHint } from "../../js/core/hint.js";
 import { launchOptions } from "../helpers/browser.mjs";
 
 const SEED = 4242;
@@ -386,7 +388,7 @@ test("힌트 글의 위치 이름: 올리면 판에서 그 자리를 보이고, 
   await openPuzzle(page, SEED, "hard");
   await page.locator("#hint").click();
   await page.locator("#hint-card").waitFor();
-  const refs = page.locator("#hint-text .loc-ref");
+  const refs = page.locator("#hint-text p .loc-ref");
   const next = page.locator('#hint-nav [aria-label="다음 장면"]');
   for (let k = 0; k < 12 && (await refs.count()) < 2; k++) await next.click();
   assert.ok((await refs.count()) >= 2, "위치가 둘 이상 나오는 장면");
@@ -427,6 +429,200 @@ test("힌트 글의 위치 이름: 올리면 판에서 그 자리를 보이고, 
   // 장면이 바뀌면 지운다
   await next.click();
   assert.equal(await peek.count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+/** 다음 숫자 힌트가 여러 해법 단계를 거치는 판(전문가 1번을 쉬운 수부터 채워 나간다) */
+const multiStepGame = () => {
+  const g = createGame(1, "expert");
+  for (let k = 0; k < 81; k++) {
+    const h = findHint(g);
+    if (h?.kind !== "step") break;
+    if (h.scenes.length >= 3) return { saved: serializeGame(g), scenes: h.scenes.length };
+    place(g, h.cell, h.digit);
+  }
+  throw new Error("여러 단계 힌트가 나오는 판을 찾지 못했어요");
+};
+
+test("힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장면으로, 키보드로도 옮긴다", async () => {
+  const { saved, scenes } = multiStepGame();
+  const { ctx, page, errors } = await openApp();
+  await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
+  await page.reload();
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  await page.locator("#hint").click();
+  const bar = page.locator(".hint-timeline");
+  const segs = bar.locator(".timeline-seg");
+  const dots = () => page.locator("#hint-dots").textContent();
+  await page.locator("#hint-card").waitFor();
+  assert.equal(await bar.evaluate(b => b.classList.contains("is-invisible")), false);
+  assert.equal(await segs.count(), scenes + 1, "시작 + 해법 단계마다 한 칸");
+  const total = Number(await bar.getAttribute("aria-valuemax"));
+  assert.equal(await dots(), `1/${total}`);
+
+  // 셋째 칸 왼쪽 끝에 올리면 툴팁, 누르면 그 단계의 첫 장면
+  const third = await segs.nth(2).boundingBox();
+  await page.mouse.move(third.x + 1, third.y + third.height / 2);
+  const tip = bar.locator(".timeline-tip");
+  await tip.waitFor({ state: "visible" });
+  assert.match(await tip.innerText(), new RegExp(`^3/${scenes + 1}단계 · `));
+  await page.mouse.down();
+  await page.mouse.up();
+  const at = Number(((await dots()) ?? "").split("/")[0]);
+  assert.match(await tip.innerText(), new RegExp(`장면 ${at}/${total}`));
+  assert.equal(await bar.getAttribute("aria-valuenow"), String(at));
+  assert.ok(await segs.nth(2).evaluate(s => s.classList.contains("is-current")));
+  assert.ok(await segs.nth(0).evaluate(s => s.classList.contains("is-done")));
+  await page.mouse.move(1, 1);
+  assert.equal(await tip.isVisible(), false, "떠나면 툴팁을 닫는다");
+
+  // 키보드: End 끝, ← 하나 앞, Home 처음, ↓ 다음 단계 첫 장면. 방향키는 판으로 새지 않는다
+  await bar.focus();
+  await page.keyboard.press("End");
+  assert.equal(await dots(), `${total}/${total}`);
+  assert.equal(await page.locator("#hint-apply").isDisabled(), false, "마지막 장면이면 넣을 수 있다");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await dots(), `${total - 1}/${total}`);
+  await page.keyboard.press("Home");
+  assert.equal(await dots(), `1/${total}`);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await dots(), `2/${total}`, "시작 다음 단계의 첫 장면");
+  assert.equal(await page.locator(".cell.is-selected").count(), 0, "힌트 중에는 판 선택이 없다");
+
+  // 해법 한 단계짜리 힌트(다음 한 수)는 바 자리만 남긴다
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("g");
+  await page.locator("#hint-card").waitFor();
+  assert.equal(await bar.evaluate(b => b.classList.contains("is-invisible")), true);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보를 메모에서 지우고, 판에는 옅은 취소선으로 남긴다", async () => {
+  const { saved } = multiStepGame();
+  const { ctx, page, errors } = await openApp();
+  await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
+  await page.reload();
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  await page.keyboard.press("f"); // 후보 채우기: 지울 후보가 메모에 있게
+  await page.locator("#hint").click();
+  const bar = page.locator(".hint-timeline");
+  const apply = page.locator("#hint-apply");
+  const gone = page.locator(".cell .note.is-gone");
+  const goneList = () =>
+    gone.evaluateAll(ns =>
+      ns.map(n => [Number(n.closest(".cell").dataset.index), [...n.parentElement.children].indexOf(n) + 1])
+    );
+  const savedNote = ([c, d]) =>
+    page.evaluate(
+      ([c, d]) => Boolean(JSON.parse(localStorage.getItem("sudoku.current")).notes[c] & (1 << (d - 1))),
+      [c, d]
+    );
+
+  // 시작 → 첫 해법 단계: 아직 지운 것이 없다
+  await bar.focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await gone.count(), 0);
+  const label = await apply.innerText();
+  assert.match(label, /^\d 넣기$/);
+
+  // 둘째 단계로 넘어가면 첫 단계가 지운 후보를 메모에서 지우고, 자리에는 옅은 취소선
+  await page.keyboard.press("ArrowDown");
+  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /메모에서도 지웠어요/);
+  const left = await goneList();
+  assert.ok(left.length > 0);
+  for (const at of left) assert.equal(await savedNote(at), false, `${at} 메모에서 지워짐`);
+  assert.equal(await page.locator("#hint-text .hint-tag-carried").textContent(), "앞 단계에서 지워진 후보");
+  assert.equal(await apply.innerText(), label, "따로 누를 버튼은 없다");
+  assert.equal(await apply.isDisabled(), true);
+
+  // 되돌리기 한 번이면 메모가 돌아온다(힌트는 닫힌다)
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("z");
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 되돌림`);
+
+  // 다음 장면 버튼으로 끝까지 가도 같다. 마지막 넣기 뒤에는 지운 후보가 메모에 없다
+  await page.locator("#hint").click();
+  const next = page.locator('#hint-nav [aria-label="다음 장면"]');
+  while (!(await next.isDisabled())) await next.click();
+  await apply.click();
+  for (const at of left) assert.equal(await savedNote(at), false);
+  assert.equal(await gone.count(), 0, "힌트를 닫으면 취소선도 없다");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸들을 판에서 짚는다", async () => {
+  const { saved } = multiStepGame();
+  const { ctx, page, errors } = await openApp();
+  await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
+  await page.reload();
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  await page.locator("#hint").click();
+  const next = page.locator('#hint-nav [aria-label="다음 장면"]');
+  const groupTags = page.locator("#hint-text .hint-tag[data-group]");
+  for (let k = 0; k < 20 && (await groupTags.count()) < 2; k++) await next.click();
+  assert.ok((await groupTags.count()) >= 2, "그룹이 둘 이상인 장면");
+  // 그룹 꼬리표는 [글자 견본 | 이름], 판의 그룹 칸에도 같은 글자 꼬리표
+  const tag = groupTags.nth(1);
+  const group = await tag.getAttribute("data-group");
+  assert.equal(await tag.locator(".tag-key").textContent(), group);
+  assert.ok((await page.locator(`#board .group-badge`).filter({ hasText: group }).count()) > 0);
+
+  const peeks = page.locator("#board .loc-peek");
+  const areas = () => peeks.evaluateAll(ns => ns.map(n => n.style.gridArea).sort());
+  // 칸 테두리 → 칸 하나, 칸 안 후보 → 그 칸에 고리 묶음 하나(후보마다 고리)
+  const expected = async t => {
+    const cells = ((await t.getAttribute("data-cells")) ?? "").split(",").filter(Boolean).map(Number);
+    const cands = ((await t.getAttribute("data-cands")) ?? "").split(",").filter(Boolean);
+    const candCells = [...new Set(cands.map(p => Number(p.split(":")[0])))];
+    return [...cells, ...candCells].map(c => `${Math.floor(c / 9) + 1} / ${(c % 9) + 1} / span 1 / span 1`).sort();
+  };
+  const rings = () =>
+    page
+      .locator("#board .loc-peek-cands > span")
+      .evaluateAll(ns => ns.map(n => `${n.parentElement.style.gridArea}|${n.style.gridArea}`).sort());
+  const expectedRings = async t =>
+    ((await t.getAttribute("data-cands")) ?? "")
+      .split(",")
+      .filter(Boolean)
+      .map(p => p.split(":").map(Number))
+      .map(
+        ([c, d]) =>
+          `${Math.floor(c / 9) + 1} / ${(c % 9) + 1} / span 1 / span 1|${Math.floor((d - 1) / 3) + 1} / ${((d - 1) % 3) + 1}`
+      )
+      .sort();
+  await tag.hover();
+  assert.deepEqual(await areas(), await expected(tag), "그룹의 칸을 모두 짚는다");
+  await page.mouse.move(1, 1);
+  assert.equal(await peeks.count(), 0);
+  // 누르면 남는다(다시 누르면 사라진다)
+  await tag.click();
+  await page.mouse.move(1, 1);
+  assert.equal(await tag.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await areas(), await expected(tag));
+  await tag.click();
+  await page.mouse.move(1, 1);
+  assert.equal(await peeks.count(), 0);
+  // 후보를 가리키는 꼬리표(지울 후보·후보 그룹)는 칸이 아니라 그 후보 자리에 고리
+  for (let k = 0; k < 20 && !(await page.locator("#hint-text .hint-tag-remove").count()); k++) await next.click();
+  const remove = page.locator("#hint-text .hint-tag-remove");
+  assert.ok(await remove.count(), "지울 후보가 있는 장면");
+  await remove.hover();
+  assert.deepEqual(await areas(), await expected(remove));
+  assert.deepEqual(await rings(), await expectedRings(remove));
+  assert.ok((await rings()).length > 0);
+  // 지울 후보는 그 꼬리표 색(빨강 계열)으로 짚는다
+  const ink = await page
+    .locator("#board .loc-peek")
+    .first()
+    .evaluate(n => n.style.getPropertyValue("--peek-ink"));
+  assert.notEqual(ink, "");
   assert.deepEqual(errors, []);
   await ctx.close();
 });

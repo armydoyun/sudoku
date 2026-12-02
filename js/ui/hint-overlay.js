@@ -18,27 +18,54 @@ const setGridEdges = (node, row, col) => {
  * @param {HTMLElement} board
  */
 export const createPeek = board => {
-  const node = el("div", { class: "loc-peek", "aria-hidden": "true" });
+  /** @type {HTMLElement[]} */
+  let nodes = [];
+  const hide = () => {
+    for (const n of nodes) n.remove();
+    nodes = [];
+  };
+  /** @param {string} cls @param {number[]} area @param {string} ink */
+  const place = (cls, area, ink) => {
+    const first = area[0];
+    const last = area[area.length - 1];
+    const row = rowOf(first);
+    const col = colOf(first);
+    const rows = rowOf(last) - row + 1;
+    const cols = colOf(last) - col + 1;
+    const node = el("div", { class: cls, "aria-hidden": "true" });
+    node.style.gridArea = `${row + 1} / ${col + 1} / span ${rows} / span ${cols}`;
+    if (ink) node.style.setProperty("--peek-ink", ink);
+    setGridEdges(node, row + rows - 1, col + cols - 1);
+    board.append(node);
+    nodes.push(node);
+    return node;
+  };
   return {
-    /** @param {{ cell?: number, unit?: number }} target */
-    show(target) {
-      const cells = target.cell !== undefined ? [target.cell] : UNITS[/** @type {number} */ (target.unit)];
-      const first = cells[0];
-      const last = cells[cells.length - 1];
-      const row = rowOf(first);
-      const col = colOf(first);
-      const rows = rowOf(last) - row + 1;
-      const cols = colOf(last) - col + 1;
-      node.style.gridArea = `${row + 1} / ${col + 1} / span ${rows} / span ${cols}`;
-      setGridEdges(node, row + rows - 1, col + cols - 1);
-      // 다시 붙여 깜박임을 처음부터
-      node.remove();
-      board.append(node);
-      return node;
+    /**
+     * 칸·단위·후보를 짚는다(범례 꼬리표는 여러 개). 다시 붙여 깜박임을 처음부터.
+     * 후보는 칸 안 3×3 메모 자리(1은 왼쪽 위, 9는 오른쪽 아래)에 고리를 그린다.
+     * @param {{ cells?: number[], units?: number[], cands?: Array<[number, number]>, ink?: string }} target
+     *   ink: 짚는 색(그룹 색·지울 후보 색). 없으면 강조색
+     * @returns {HTMLElement[]}
+     */
+    show({ cells = [], units = [], cands = [], ink = "" }) {
+      hide();
+      for (const u of units) place("loc-peek", UNITS[u], ink);
+      for (const c of cells) place("loc-peek", [c], ink);
+      /** @type {Map<number, number[]>} */
+      const byCell = new Map();
+      for (const [c, d] of cands) byCell.set(c, [...(byCell.get(c) ?? []), d]);
+      for (const [c, digits] of byCell) {
+        const node = place("loc-peek loc-peek-cands", [c], ink);
+        for (const d of new Set(digits)) {
+          const ring = el("span", {});
+          ring.style.gridArea = `${Math.floor((d - 1) / 3) + 1} / ${((d - 1) % 3) + 1}`;
+          node.append(ring);
+        }
+      }
+      return nodes;
     },
-    hide() {
-      node.remove();
-    },
+    hide,
   };
 };
 
@@ -65,8 +92,11 @@ export const createOverlay = board => {
     root.append(node);
   };
 
-  /** @param {{ visual: Visual, cands: number[], notes?: number[], level: "region" | "full" }} scene */
-  const draw = ({ visual, cands, notes: playerNotes, level }) => {
+  /**
+   * @param {{ visual: Visual, cands: number[], notes?: number[], level: "region" | "full", removed?: Map<number, number> }} scene
+   *   removed: 앞 단계에서 지운 후보(칸 → 숫자 비트). 그림 칸에서 취소선으로 남긴다
+   */
+  const draw = ({ visual, cands, notes: playerNotes, level, removed }) => {
     clear();
     board.classList.add("has-hint");
     const primary = visual.units.find(unit => unit.role !== "cover");
@@ -112,10 +142,15 @@ export const createOverlay = board => {
       const notes = el("div", { class: "hint-candidates", "data-cell": String(cell) });
       for (let digit = 1; digit <= 9; digit++) {
         const mark = marks.find(mark => mark.digit === digit);
-        const visible = mark || mask & (1 << (digit - 1));
+        const gone = !mark && Boolean((removed?.get(cell) ?? 0) & (1 << (digit - 1)));
+        const visible = mark || gone || mask & (1 << (digit - 1));
         notes.append(
           el("span", {
-            class: mark ? `hint-candidate mark mark-${mark.role}` : "hint-candidate ghost",
+            class: mark
+              ? `hint-candidate mark mark-${mark.role}`
+              : gone
+                ? "hint-candidate carried"
+                : "hint-candidate ghost",
             "data-group": mark?.group ?? cellGroups.get(cell),
             "data-digit": String(digit),
             text: visible ? String(digit) : "",

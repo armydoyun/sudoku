@@ -4,6 +4,7 @@ import {
   clearCells,
   createGame,
   digitCells,
+  eraseNotes,
   noteDigits,
   toggleNote,
   toggleNotes,
@@ -109,6 +110,50 @@ test("숫자 현황: 숫자마다 놓인 칸(주어진 칸 포함), 넣고 지�
   // 정답을 다 넣으면 숫자마다 9칸
   g.solution.forEach((v, i) => place(g, i, v));
   for (let k = 1; k <= 9; k++) assert.equal(digitCells(g)[k].length, 9);
+});
+
+test("숫자를 넣으면서 함께 지울 후보(erase): 메모에 있는 것만 지우고, 되돌리기 한 번에 함께 돌아온다", () => {
+  const g = createGame(7, "easy");
+  const [a, b, c] = g.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 3);
+  toggleNote(g, b, 4);
+  toggleNote(g, b, 6);
+  const before = g.notes.slice();
+  place(g, a, g.solution[a], {
+    autoClear: false,
+    erase: [
+      [b, 4],
+      [c, 5],
+      [a, 1],
+    ],
+  });
+  assert.deepEqual(noteDigits(g.notes[b]), [6], "메모에 있던 4만 지운다");
+  assert.equal(g.notes[c], 0, "메모가 없던 칸은 채우지 않는다");
+  undo(g);
+  assert.deepEqual(g.notes, before);
+  assert.equal(g.board[a], 0);
+});
+
+test("메모 후보 지우기(eraseNotes): 메모에 있는 것만 지우고 실제로 지운 것을 돌려주며, 되돌리기 한 번", () => {
+  const g = createGame(7, "easy");
+  const [a, b] = g.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 2);
+  const given = g.puzzle.findIndex(d => d);
+  toggleNote(g, a, 2);
+  toggleNote(g, a, 5);
+  const before = g.notes.slice();
+  assert.deepEqual(
+    eraseNotes(g, [
+      [a, 2],
+      [a, 9],
+      [b, 3],
+      [given, 1],
+    ]),
+    [[a, 2]]
+  );
+  assert.deepEqual(noteDigits(g.notes[a]), [5]);
+  assert.equal(g.notes[b], 0, "빈 메모는 채우지 않는다");
+  assert.deepEqual(eraseNotes(g, [[b, 3]]), [], "지울 것이 없으면 기록하지 않는다");
+  undo(g);
+  assert.deepEqual(g.notes, before);
 });
 
 test("실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 끔", () => {

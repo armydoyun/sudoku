@@ -101,13 +101,14 @@ const commit = (game, changes) => {
  * 칸에 숫자를 넣는다(0은 지우기). 주어진 칸이거나 바뀌는 것이 없으면 아무것도 하지 않는다.
  * 숫자를 넣으면 autoClear일 때 같은 줄·칸·상자의 메모에서 그 숫자를 지운다(같은 조작으로 되돌린다).
  * 지우기는 숫자가 있으면 숫자를, 없으면 그 칸의 메모를 지운다.
+ * erase: 숫자를 넣으면서 함께 지울 메모 후보 [칸, 숫자](다음 숫자 힌트가 앞 단계에서 지운 후보). 메모에 있는 것만 지운다.
  * @param {Game} game
  * @param {number} index
  * @param {number} value
- * @param {{ autoClear?: boolean }} [options]
+ * @param {{ autoClear?: boolean, erase?: Array<[number, number]> }} [options]
  * @returns {boolean} 바뀌었는가
  */
-export const place = (game, index, value, { autoClear = true } = {}) => {
+export const place = (game, index, value, { autoClear = true, erase = [] } = {}) => {
   if (!editable(game, index) || !Number.isInteger(value) || value < 0 || value > 9) return false;
   const { changes, touch } = recorder(game);
   if (value === 0) {
@@ -129,6 +130,11 @@ export const place = (game, index, value, { autoClear = true } = {}) => {
           game.notes[p] &= ~bit(value);
         }
       }
+    for (const [c, d] of erase) {
+      if (!editable(game, c) || game.board[c] !== 0 || !(game.notes[c] & bit(d))) continue;
+      touch(c);
+      game.notes[c] &= ~bit(d);
+    }
   }
   if (!changes.length) return false;
   commit(game, changes);
@@ -248,6 +254,27 @@ export const applyHintStep = (game, step, cands) => {
   if (!changes.length) return false;
   commit(game, changes);
   return true;
+};
+
+/**
+ * 메모에서 후보를 지운다(메모에 있는 것만, 빈 메모는 채우지 않는다). 한 조작으로 기록한다(되돌리기 한 번).
+ * 다음 숫자 힌트가 중간 단계를 지나갈 때 그 단계가 지운 후보를 내 메모에도 반영하는 데 쓴다.
+ * @param {Game} game
+ * @param {Array<[number, number]>} list [칸, 숫자]
+ * @returns {Array<[number, number]>} 실제로 지운 것
+ */
+export const eraseNotes = (game, list) => {
+  const { changes, touch } = recorder(game);
+  /** @type {Array<[number, number]>} */
+  const erased = [];
+  for (const [c, d] of list) {
+    if (!editable(game, c) || game.board[c] !== 0 || !(game.notes[c] & bit(d))) continue;
+    touch(c);
+    game.notes[c] &= ~bit(d);
+    erased.push([c, d]);
+  }
+  if (changes.length) commit(game, changes);
+  return erased;
 };
 
 /**
