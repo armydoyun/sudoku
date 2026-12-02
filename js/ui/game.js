@@ -168,6 +168,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   const hintDocks = { wide: $("hint-dock"), narrow: $("hint-dock-pad") };
   const narrow = matchMedia("(max-width: 680px)");
   const DOCK_MARGIN = 16;
+  const DOCK_WIDE_EXTRA = 80;
   /** 잰 결과: 어느 힌트(장면 목록)를 어느 폭에서 */
   let measured = { frames: /** @type {unknown} */ (null), width: 0, height: 0 };
   /** 이 힌트의 장면마다 설명을 보이지 않는 복제 칸에 그려 가장 높은 것을 잰다 */
@@ -198,6 +199,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       focused?.focus({ preventScroll: true });
     }
     if (!hs || hintCard.hidden) return;
+    // 넓은 화면: 오른쪽 칸(240px) 바깥에 여유가 있으면 카드를 오른쪽으로 넓힌다(최대 320px) — 긴 설명의 스크롤을 줄인다
+    if (dock === hintDocks.wide) {
+      const base = dock.getBoundingClientRect();
+      const spare = document.documentElement.clientWidth - base.right - DOCK_MARGIN;
+      hintCard.style.inlineSize = `${Math.round(base.width + Math.max(0, Math.min(DOCK_WIDE_EXTRA, spare)))}px`;
+    } else hintCard.style.removeProperty("inline-size");
     const width = hintText.offsetWidth;
     if (measured.frames !== hs.frames || measured.width !== width)
       measured = { frames: hs.frames, width, height: measureHintText(hs, width) };
@@ -1118,6 +1125,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     );
     renderExplanation(hintText, text, shown, examples, visibleCarried);
     comparison.render(Boolean(plain), hs.showEvidence);
+    // 이 힌트에 결과만/근거와 결과를 고를 장면이 하나도 없으면 자리도 두지 않는다(한 힌트 안에서는 그대로라 배치가 흔들리지 않는다)
+    comparison.element.classList.toggle("is-collapsed", !hs.frames.some(frame => resultOnly(frame.visual)));
     hintFeedback.textContent = "";
     hintDots.textContent = hs.frames.length > 1 ? `${hs.scene + 1}/${hs.frames.length}` : "";
     timeline.render(hs.groups, hs.scene);

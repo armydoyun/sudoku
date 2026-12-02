@@ -1028,6 +1028,10 @@ body[data-pad="hide"] .key-guide {
   margin: 0;
 }
 
+.hint-compare.is-collapsed {
+  display: none;
+}
+
 .hint-compare {
   --seg-px: var(--space-1);
   --seg-font: var(--text-s);
@@ -1190,8 +1194,8 @@ body[data-pad="hide"] .key-guide {
 
 .hint-dock > .hint-card {
   position: absolute;
-  inset: 0 0 auto;
-  width: auto;
+  inset: 0 auto auto 0;
+  width: 100%;
 }
 
 .stage-side:has(> .hint-dock-side > .hint-card:not([hidden])) .key-guide,
