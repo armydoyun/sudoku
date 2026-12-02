@@ -547,6 +547,25 @@ test("다음 숫자의 중간 단계: 앞 단계가 지운 후보는 취소선�
   await page.keyboard.press("Escape");
   await page.keyboard.press("z");
   assert.equal(await note.textContent(), String(digit));
+
+  // 지우지 않고 마지막 넣기까지 가면, 남은 앞 단계 후보도 함께 지운다(되돌리기 한 번에 함께 돌아온다)
+  await page.locator("#hint").click();
+  await bar.focus();
+  await page.keyboard.press("End");
+  const left = await struck.evaluateAll(ns =>
+    ns.map(n => [Number(n.closest(".cell").dataset.index), [...n.parentElement.children].indexOf(n) + 1])
+  );
+  assert.ok(left.length > 0);
+  await apply.click();
+  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /앞 단계 후보 \d+개도 메모에서 지웠어요/);
+  const noteAt = ([c, d]) =>
+    page
+      .locator(`.cell[data-index="${c}"]`)
+      .evaluate((cell, d) => cell.querySelectorAll(".note")[d - 1]?.textContent ?? "-", d);
+  // 숫자를 넣은 칸은 메모가 없다("-"). 나머지 칸에서는 지워졌다("")
+  for (const at of left) assert.notEqual(await noteAt(at), String(at[1]), `${at} 지워짐`);
+  await page.keyboard.press("z");
+  for (const at of left) assert.equal(await noteAt(at), String(at[1]), `${at} 되돌림`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -1026,8 +1026,16 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       resetNotes(g, h.cells, createGrid(g.board).cands);
       done = `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
     } else if (h.kind === "step" || h.kind === "reveal") {
-      place(g, h.cell, h.digit, { autoClear: getSettings().autoClearNotes });
-      done = `넣었어요: ${cellName(h.cell)} = ${h.digit}`;
+      // 다음 숫자: 앞 단계들이 지운 후보 중 아직 메모에 남은 것도 함께 지운다(한 조작 → 되돌리기 한 번)
+      /** @type {Array<[number, number]>} */
+      const erase = [];
+      hs.scenes.forEach((scene, k) => {
+        if (scene && !hs?.applied.has(k)) erase.push(...scene.step.eliminations);
+      });
+      const left = erase.filter(([c, d]) => g.board[c] === 0 && g.notes[c] & (1 << (d - 1))).length;
+      place(g, h.cell, h.digit, { autoClear: getSettings().autoClearNotes, erase });
+      done =
+        `넣었어요: ${cellName(h.cell)} = ${h.digit}` + (left ? ` · 앞 단계 후보 ${left}개도 메모에서 지웠어요` : "");
     } else {
       const { step, cands } = h.scene;
       const filled = step.eliminations.some(([c]) => !g.notes[c]);

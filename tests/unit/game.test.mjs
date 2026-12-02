@@ -111,6 +111,27 @@ test("숫자 현황: 숫자마다 놓인 칸(주어진 칸 포함), 넣고 지�
   for (let k = 1; k <= 9; k++) assert.equal(digitCells(g)[k].length, 9);
 });
 
+test("숫자를 넣으면서 함께 지울 후보(erase): 메모에 있는 것만 지우고, 되돌리기 한 번에 함께 돌아온다", () => {
+  const g = createGame(7, "easy");
+  const [a, b, c] = g.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 3);
+  toggleNote(g, b, 4);
+  toggleNote(g, b, 6);
+  const before = g.notes.slice();
+  place(g, a, g.solution[a], {
+    autoClear: false,
+    erase: [
+      [b, 4],
+      [c, 5],
+      [a, 1],
+    ],
+  });
+  assert.deepEqual(noteDigits(g.notes[b]), [6], "메모에 있던 4만 지운다");
+  assert.equal(g.notes[c], 0, "메모가 없던 칸은 채우지 않는다");
+  undo(g);
+  assert.deepEqual(g.notes, before);
+  assert.equal(g.board[a], 0);
+});
+
 test("실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 끔", () => {
   const g = createGame(11, "medium");
   const empty = g.puzzle.indexOf(0);
