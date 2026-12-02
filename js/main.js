@@ -3,7 +3,7 @@ import { hydrateIcons } from "./ui/icons.js";
 import { el } from "./ui/dom.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER, mountHome } from "./ui/home.js";
 import { mountGame } from "./ui/game.js";
-import { openHelp, openRecords, openSettings } from "./ui/dialogs.js";
+import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
 import { KEYS, load, save } from "./app/storage.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
 import { normalizeRecords, recordWin } from "./core/records.js";
@@ -96,15 +96,19 @@ const showMenu = () => {
   });
 };
 
-const showSettings = () =>
-  openSettings(/** @type {HTMLDialogElement} */ ($("settings")), settings, next => {
+const settingsDialog = mountSettings(/** @type {HTMLDialogElement} */ ($("settings")), {
+  getSettings: () => settings,
+  onChange: next => {
     settings = next;
     save(KEYS.settings, settings);
     applyScheme(settings.scheme);
     applyPad(settings.pad);
     game.refresh();
-  });
-const showHelp = () => openHelp(/** @type {HTMLDialogElement} */ ($("help")));
+  },
+});
+const showSettings = () => settingsDialog.open();
+const showHelp = () =>
+  openHelp(/** @type {HTMLDialogElement} */ ($("help")), settings.keymap, () => settingsDialog.open("keys"));
 const showRecords = () =>
   openRecords(/** @type {HTMLDialogElement} */ ($("records")), records, () => {
     records = normalizeRecords(null, DIFFICULTY_ORDER);

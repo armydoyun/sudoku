@@ -797,6 +797,58 @@
   display: none;
 }
 
+/* ---- 키 칸(설정 · 키 설정): 특수 버튼 — docs/DESIGN_SYSTEM.md "특수 버튼" ---- */
+.key-slot {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-h-s);
+  min-height: var(--touch-min, 0px);
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border: var(--border-w) dashed var(--border-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--text-s);
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+
+.key-slot:not(.is-empty) {
+  border-style: solid;
+}
+
+.key-slot:hover {
+  border-color: var(--accent);
+}
+
+.key-slot.is-empty {
+  color: var(--text-faint);
+}
+
+.key-slot.is-waiting {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.key-slot .keycap {
+  height: 22px;
+}
+
+.key-slot .keycap .icon {
+  width: 13px;
+  height: 13px;
+}
+
 /* 도구 줄 오른쪽 작은 정보(퍼즐 진행도 등) — 누를 수 있는 줄에서도 보인다 */
 .tool-row > small.tool-meta {
   color: var(--text-dim);
@@ -804,11 +856,11 @@
 
 /* ---- 터치 화면: 누르는 것은 모두 44px 이상(각 컨트롤이 --touch-min을 최소 높이로 쓴다) ---- */
 @media (pointer: coarse) {
-  :is(.btn, .choice > button, .segmented > button, .select, .text-input, .tool-row, .select-option) {
+  :is(.btn, .choice > button, .segmented > button, .select, .text-input, .tool-row, .key-slot, .select-option) {
     --touch-min: 44px;
   }
 }
 
-body.touch-on :is(.btn, .choice > button, .segmented > button, .select, .text-input, .tool-row) {
+body.touch-on :is(.btn, .choice > button, .segmented > button, .select, .text-input, .tool-row, .key-slot) {
   --touch-min: 44px;
 }

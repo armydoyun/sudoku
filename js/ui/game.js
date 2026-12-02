@@ -1,11 +1,14 @@
 // 게임 화면: 판 그리기, 칸 고르기, 숫자·후보 메모 넣기(키보드·숫자 패드), 되돌리기, 시간, 일시정지, 결과 카드.
-// 키보드만으로 끝까지 할 수 있다: 방향키 이동 · 1–9 넣기 · N 메모 모드 · Shift+숫자 반대 모드로 한 번 · Z 되돌리기 · P 일시정지 · Esc 메뉴.
+// 키보드만으로 끝까지 할 수 있다. 고정 키: 1–9 넣기 · 0 지우기 · Shift+숫자(이번만 반대 모드) · Esc 메뉴 · Ctrl+Z 되돌리기.
+// 칸 옮기기·메모 모드·지우기·되돌리기·일시정지는 설정의 키 배치(js/input/keymap.js)를 따른다.
 import { button, iconButton } from "./components.js";
 import { el } from "./dom.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import { emptyCount, errorCells, isComplete, noteDigits, place, toggleNote, undo } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { DIFFICULTY_INFO } from "./home.js";
+import { compileKeymap, keyLabel } from "../input/keymap.js";
+import { keyGuideRows } from "./keycap.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../app/settings.js").Settings} Settings */
@@ -143,10 +146,36 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     noteBtn.setAttribute("aria-pressed", String(noteMode));
     boardEl.classList.toggle("is-note-mode", noteMode);
     $("key-guide-mode").textContent = noteMode ? "메모" : "숫자";
+    renderKeys(settings.keymap);
     for (const b of padKeys) b.setAttribute("aria-label", `${b.dataset.value} ${noteMode ? "메모" : "넣기"}`);
     undoBtn.disabled = finished || g.history.length === 0;
     const locked = finished || paused;
     for (const b of [...padKeys, eraseKey, noteBtn, pauseBtn]) b.disabled = locked;
+  };
+
+  /** 키 배치가 바뀌었을 때만: 게임 화면 키보드 안내와 패드 버튼의 단축키 표시 */
+  let keysFor = /** @type {unknown} */ (null);
+  /** @param {import("../input/keymap.js").Keymap} keymap */
+  const renderKeys = keymap => {
+    if (keysFor === keymap) return;
+    keysFor = keymap;
+    $("key-guide-rows").replaceChildren(
+      ...keyGuideRows(keymap).map(([label, caps]) =>
+        el("div", {}, el("span", { class: "keys-label", text: label }), ...caps)
+      )
+    );
+    /** @type {Array<[HTMLButtonElement, import("../input/keymap.js").ActionId]>} */
+    const withKeys = [
+      [noteBtn, "NOTE"],
+      [undoBtn, "UNDO"],
+      [pauseBtn, "PAUSE"],
+    ];
+    for (const [btn, id] of withKeys) {
+      const kbd = btn.querySelector("kbd");
+      const code = keymap[id][0];
+      // 화살표처럼 이름이 긴 키는 버튼에 적지 않는다(안내에는 아이콘으로 보인다)
+      if (kbd) kbd.textContent = code && !code.startsWith("Arrow") ? keyLabel(code) : "";
+    }
   };
 
   /** @param {number} i */
@@ -246,7 +275,29 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     if (document.hidden && runningSince !== null) pause();
   });
 
-  // 글자 키는 e.code로 본다: 한글 입력 상태에서도 N·Z·P가 같은 자리에서 동작하도록
+  /** 키 배치는 설정이 바뀔 때만 다시 만든다 */
+  let compiled = { from: /** @type {unknown} */ (null), map: /** @type {Map<string, string>} */ (new Map()) };
+  const actionFor = (/** @type {string} */ code) => {
+    const keymap = getSettings().keymap;
+    if (compiled.from !== keymap) compiled = { from: keymap, map: compileKeymap(keymap) };
+    return compiled.map.get(code);
+  };
+
+  /** @param {string} action */
+  const move = action => {
+    const cur = selected < 0 ? 0 : selected;
+    let r = Math.floor(cur / 9);
+    let c = cur % 9;
+    if (selected >= 0) {
+      if (action === "UP") r = (r + 8) % 9;
+      if (action === "DOWN") r = (r + 1) % 9;
+      if (action === "LEFT") c = (c + 8) % 9;
+      if (action === "RIGHT") c = (c + 1) % 9;
+    }
+    moveTo(r * 9 + c);
+  };
+
+  // 키는 e.code(물리 위치)로 본다: 한글 입력 상태에서도 같은 자리에서 동작하도록
   /** @param {KeyboardEvent} e */
   const onKey = e => {
     if (document.body.dataset.screen !== "play" || document.querySelector("dialog[open]")) return;
@@ -259,8 +310,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       return;
     }
     if (finished) return; // 결과 카드의 버튼은 Tab·Enter로
+    const action = actionFor(e.code);
     if (paused) {
-      if (e.code === "KeyP" || e.key === "Escape") {
+      if (action === "PAUSE" || e.key === "Escape") {
         e.preventDefault();
         resume();
       }
@@ -268,23 +320,13 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     }
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
     if (digit) input(Number(digit[1]), e.shiftKey);
-    else if (e.key === "Backspace" || e.key === "Delete") input(0);
-    else if (e.code === "KeyN") setNoteMode(!noteMode);
-    else if (e.code === "KeyZ") doUndo();
-    else if (e.code === "KeyP") pause();
     else if (e.key === "Escape") onHome();
-    else if (e.key.startsWith("Arrow")) {
-      const cur = selected < 0 ? 0 : selected;
-      let r = Math.floor(cur / 9);
-      let c = cur % 9;
-      if (selected >= 0) {
-        if (e.key === "ArrowUp") r = (r + 8) % 9;
-        if (e.key === "ArrowDown") r = (r + 1) % 9;
-        if (e.key === "ArrowLeft") c = (c + 8) % 9;
-        if (e.key === "ArrowRight") c = (c + 1) % 9;
-      }
-      moveTo(r * 9 + c);
-    } else return;
+    else if (action === "ERASE") input(0);
+    else if (action === "NOTE") setNoteMode(!noteMode);
+    else if (action === "UNDO") doUndo();
+    else if (action === "PAUSE") pause();
+    else if (action === "UP" || action === "DOWN" || action === "LEFT" || action === "RIGHT") move(action);
+    else return;
     e.preventDefault();
   };
   document.addEventListener("keydown", onKey);

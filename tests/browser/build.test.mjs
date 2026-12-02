@@ -384,3 +384,120 @@ test("설정 '숫자 패드'로 데스크톱에서도 패드를 보이게 할 �
   await page.locator('.pad .pad-key[data-value="3"]').click();
   await ctx.close();
 });
+
+test("고른 칸 테두리: 마우스로 골라도 보이고, 칸 선·판 테두리를 덮지 않는다", async () => {
+  const { ctx, page } = await openApp();
+  await openPuzzle(page);
+  // 0: 판 왼쪽 위 모서리, 2: 오른쪽이 굵은 상자 경계, 20: 오른쪽·아래가 굵은 경계, 80: 판 오른쪽 아래 모서리
+  for (const i of [0, 2, 20, 80]) {
+    await cell(page, i).click();
+    const frame = await cell(page, i).evaluate(c => {
+      const after = getComputedStyle(c, "::after");
+      const box = c.getBoundingClientRect();
+      const style = getComputedStyle(c);
+      return {
+        content: after.content,
+        position: after.position,
+        inset: [after.top, after.right, after.bottom, after.left],
+        border: after.borderTopWidth,
+        outline: style.outlineStyle,
+        // 칸의 안쪽(padding box) = 테두리 상자에서 칸 자신의 선을 뺀 곳. ::after(absolute)는 이 안에 놓인다
+        padding: [
+          c.clientLeft,
+          c.clientTop,
+          box.width - c.clientWidth - c.clientLeft,
+          box.height - c.clientHeight - c.clientTop,
+        ],
+      };
+    });
+    assert.equal(frame.content, '""', `${i}: 테두리가 있다`);
+    assert.equal(frame.position, "absolute");
+    assert.deepEqual(frame.inset, ["1px", "1px", "1px", "1px"], `${i}: 칸 안쪽에서 1px 띄운다`);
+    assert.equal(frame.border, "2px");
+    assert.equal(frame.outline, "none", `${i}: 칸 선을 덮던 윤곽선은 없다`);
+  }
+  // 굵은 경계 칸도 자기 선은 그대로 보인다(테두리는 padding box 안에만 그려진다)
+  assert.equal(await cell(page, 2).evaluate(c => getComputedStyle(c).borderRightWidth), "2px");
+  // 키보드로 옮겨도 같은 테두리
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await cell(page, 79).evaluate(c => getComputedStyle(c, "::after").content), '""');
+  assert.equal(await cell(page, 80).evaluate(c => getComputedStyle(c, "::after").content), "none");
+  await ctx.close();
+});
+
+test("키 설정: 칸을 누르고 키를 누르면 바뀌고, 고정 키는 거절하며, 게임·안내·도움말이 따른다", async () => {
+  const { ctx, page } = await openApp();
+  const slot = (action, n) => page.locator(`.key-slot[data-action="${action}"][data-slot="${n}"]`);
+  await page.locator("#open-settings").click();
+  await page.locator('#dialog-tab button[data-value="keys"]').click();
+  assert.equal(await slot("PAUSE", 0).textContent(), "P");
+
+  // 고정 키(숫자)는 거절하고 계속 기다린다
+  await slot("PAUSE", 0).click();
+  assert.equal(await slot("PAUSE", 0).textContent(), "누르세요");
+  await page.keyboard.press("5");
+  assert.match((await page.locator("#settings .notice-slot").textContent()) ?? "", /고정 키/);
+  assert.equal(await slot("PAUSE", 0).textContent(), "누르세요");
+  // Esc는 대화상자를 닫지 않고 기다리기만 취소한다
+  await page.keyboard.press("Escape");
+  assert.ok(await page.locator("#settings").evaluate(d => d.open));
+  assert.equal(await slot("PAUSE", 0).textContent(), "P");
+
+  // P → K
+  await slot("PAUSE", 0).click();
+  await page.keyboard.press("k");
+  assert.equal(await slot("PAUSE", 0).textContent(), "K");
+  // 다른 동작의 키를 가져오면 그쪽에서 빠진다
+  await slot("UNDO", 1).click();
+  await page.keyboard.press("p");
+  assert.equal(await slot("UNDO", 1).textContent(), "P");
+  // 메모 모드 보조 키(Space) 비우기
+  await slot("NOTE", 1).click();
+  await page.keyboard.press("Backspace");
+  assert.equal(await slot("NOTE", 1).textContent(), "없음");
+  await page.locator("#settings-close").click();
+
+  // 게임: K가 일시정지, P는 되돌리기
+  const { puzzle, solution } = await openPuzzle(page);
+  const empty = puzzle.indexOf(0);
+  assert.deepEqual(
+    await page
+      .locator("#key-guide-rows > div")
+      .evaluateAll(rows =>
+        rows
+          .filter(r => r.firstElementChild?.textContent === "일시정지")
+          .map(r => r.querySelector(".keycap")?.textContent)
+      ),
+    ["K"]
+  );
+  await cell(page, empty).click();
+  await page.keyboard.press(String(solution[empty]));
+  await page.keyboard.press("p");
+  assert.equal(await cell(page, empty).textContent(), "", "P가 되돌리기");
+  await page.keyboard.press("k");
+  assert.ok(await page.locator("#pause-card").isVisible(), "K가 일시정지");
+  await page.keyboard.press("k");
+  assert.equal(await page.locator("#pause-card").isVisible(), false);
+  await page.keyboard.press("Space");
+  assert.equal(await page.locator("#key-guide-mode").textContent(), "숫자", "비운 키는 아무 일도 하지 않는다");
+
+  // 다시 열어도 남아 있고, 도움말도 지금 키를 보인다
+  await page.reload();
+  await page.locator("#open-help").click();
+  const helpPause = await page
+    .locator("#help .keys > div")
+    .evaluateAll(rows =>
+      rows
+        .filter(r => r.firstElementChild?.textContent === "일시정지")
+        .flatMap(r => [...r.querySelectorAll(".keycap")].map(k => k.textContent))
+    );
+  assert.deepEqual(helpPause, ["K"]);
+  // 도움말의 "키 바꾸기" → 설정 키 탭, 두 번 눌러 초기화
+  await page.locator("#help-edit-keys").click();
+  assert.equal(await page.locator('#dialog-tab button[data-value="keys"]').getAttribute("aria-pressed"), "true");
+  await page.locator("#keys-reset").click();
+  await page.locator("#keys-reset").click();
+  assert.equal(await slot("PAUSE", 0).textContent(), "P");
+  assert.equal(await slot("NOTE", 1).textContent(), "Space");
+  await ctx.close();
+});

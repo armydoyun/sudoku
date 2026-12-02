@@ -292,6 +292,29 @@
   grid-area: 1 / 1;
 }
 
+/* 키 설정 표: [동작 | 기본 키 | 보조 키] */
+.key-row {
+  grid-template-columns: minmax(0, 1fr) repeat(2, min(140px, 27%));
+  min-height: 48px;
+}
+
+@media (max-width: 560px) {
+  .key-row {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 0.7fr));
+  }
+}
+
+.key-head {
+  min-height: 0;
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  font-weight: 800;
+}
+
+.key-head > :not(:first-child) {
+  text-align: center;
+}
+
 /* 카드형 선택은 한 줄을 다 쓴다 */
 .field-row.is-wide {
   grid-template-columns: minmax(0, 1fr);

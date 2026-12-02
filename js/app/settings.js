@@ -1,4 +1,5 @@
-// 설정: 화면 색, 실수 표시, 같은 숫자 강조, 시간 표시, 숫자 패드, 메모 자동 정리
+// 설정: 화면 색, 실수 표시, 같은 숫자 강조, 시간 표시, 숫자 패드, 메모 자동 정리, 키 배치
+import { DEFAULT_KEYMAP, sanitizeKeymap } from "../input/keymap.js";
 
 /** @typedef {"system" | "light" | "dark"} Scheme */
 /** @typedef {import("../core/game.js").MistakeMode} MistakeMode */
@@ -11,6 +12,7 @@
  *   showTimer: boolean,
  *   pad: PadMode,
  *   autoClearNotes: boolean,
+ *   keymap: import("../input/keymap.js").Keymap,
  * }} Settings
  */
 
@@ -22,6 +24,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   showTimer: true,
   pad: "auto",
   autoClearNotes: true,
+  keymap: DEFAULT_KEYMAP,
 });
 
 export const SCHEMES = /** @type {const} */ (["system", "light", "dark"]);
@@ -41,6 +44,7 @@ export const normalizeSettings = raw => {
     showTimer: typeof r.showTimer === "boolean" ? r.showTimer : DEFAULT_SETTINGS.showTimer,
     pad: PAD_MODES.includes(r.pad) ? r.pad : DEFAULT_SETTINGS.pad,
     autoClearNotes: typeof r.autoClearNotes === "boolean" ? r.autoClearNotes : DEFAULT_SETTINGS.autoClearNotes,
+    keymap: sanitizeKeymap(r.keymap),
   };
 };
 
