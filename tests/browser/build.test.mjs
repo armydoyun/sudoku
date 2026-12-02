@@ -1020,6 +1020,20 @@ test("다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고�
   assert.equal(await page.locator(".cell.is-selected").count(), 3);
   assert.equal(await page.locator(".cell.is-head").getAttribute("data-index"), "2");
 
+  // 행(R)·열(C)·상자(B) 선택: 기준 셀을 유지하며 9칸 선택, Shift 조합은 추가 선택
+  await cell(page, 10).click();
+  await page.keyboard.press("r");
+  assert.equal(await page.locator(".cell.is-selected").count(), 9);
+  assert.equal(await page.locator(".cell.is-head").getAttribute("data-index"), "10");
+  await page.keyboard.press("Shift+KeyC");
+  assert.equal(await page.locator(".cell.is-selected").count(), 17, "행 9칸 + 열 9칸 - 교차 1칸");
+  await page.keyboard.press("b");
+  assert.equal(await page.locator(".cell.is-selected").count(), 9);
+  assert.equal(await page.locator(".cell.is-head").getAttribute("data-index"), "10");
+
+  // 키 안내에 마우스 좌클릭 아이콘이 표시된다
+  assert.ok(await page.locator('#key-guide-rows svg[aria-label="마우스 왼쪽 클릭"]').count());
+
   // Esc로 다중 선택만 먼저 해제(메뉴로 나가지 않는다)
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("body").getAttribute("data-screen"), "play");
@@ -1048,6 +1062,10 @@ test("다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메
 
   await page.locator('.pad .pad-key[data-value="0"]').tap();
   for (const idx of [a, b]) assert.equal(await cell(page, idx).locator(".note").count(), 0);
+
+  // 터치 패드의 행·열·상자 버튼
+  await page.locator("#select-row").tap();
+  assert.ok((await page.locator(".cell.is-selected").count()) >= 9);
 
   // 다중 선택 모드를 끄면 기준 셀만 남는다
   await page.locator("#multi-select").tap();

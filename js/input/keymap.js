@@ -7,7 +7,7 @@
 
 export const SLOTS = 2;
 
-/** @typedef {"UP" | "DOWN" | "LEFT" | "RIGHT" | "NOTE" | "ERASE" | "UNDO" | "HINT" | "NEXT_STEP" | "FILL" | "PAUSE"} ActionId */
+/** @typedef {"UP" | "DOWN" | "LEFT" | "RIGHT" | "NOTE" | "ERASE" | "SELECT_ROW" | "SELECT_COL" | "SELECT_BOX" | "UNDO" | "HINT" | "NEXT_STEP" | "FILL" | "PAUSE"} ActionId */
 /** @typedef {Record<ActionId, string[]>} Keymap */
 
 /** @type {ReadonlyArray<{ id: ActionId, label: string }>} */
@@ -18,6 +18,9 @@ export const ACTIONS = Object.freeze([
   { id: "RIGHT", label: "오른쪽 칸으로" },
   { id: "NOTE", label: "메모 모드" },
   { id: "ERASE", label: "지우기" },
+  { id: "SELECT_ROW", label: "행 선택" },
+  { id: "SELECT_COL", label: "열 선택" },
+  { id: "SELECT_BOX", label: "상자 선택" },
   { id: "UNDO", label: "되돌리기" },
   { id: "HINT", label: "힌트: 다음 숫자" },
   { id: "NEXT_STEP", label: "힌트: 다음 한 수" },
@@ -33,6 +36,9 @@ export const DEFAULT_KEYMAP = Object.freeze({
   RIGHT: ["ArrowRight", "KeyD"],
   NOTE: ["KeyN", "Space"],
   ERASE: ["Delete", "Backspace"],
+  SELECT_ROW: ["KeyR"],
+  SELECT_COL: ["KeyC"],
+  SELECT_BOX: ["KeyB"],
   UNDO: ["KeyZ"],
   HINT: ["KeyH"],
   NEXT_STEP: ["KeyG"],

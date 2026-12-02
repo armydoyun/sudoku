@@ -260,10 +260,36 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     "aria-pressed": "false",
     onClick: () => setMultiSelectMode(!multiSelectMode),
   });
+  const rowBtn = button({
+    id: "select-row",
+    label: "행",
+    size: "s",
+    kbd: " ",
+    onClick: () => selectUnit("row", multiSelectMode),
+  });
+  const colBtn = button({
+    id: "select-col",
+    label: "열",
+    size: "s",
+    kbd: " ",
+    onClick: () => selectUnit("col", multiSelectMode),
+  });
+  const boxBtn = button({
+    id: "select-box",
+    label: "상자",
+    size: "s",
+    kbd: " ",
+    onClick: () => selectUnit("box", multiSelectMode),
+  });
   // 단축키 자리(kbd)는 키 배치가 키캡으로 채운다(renderKeys)
   const undoBtn = button({ id: "undo", label: "되돌리기", icon: "undo", kbd: " ", onClick: () => doUndo() });
   const pauseBtn = button({ id: "pause", label: "일시정지", icon: "pause", kbd: " ", onClick: () => pause() });
-  padEl.append(...padKeys, eraseKey, el("div", { class: "pad-tools" }, noteBtn, multiBtn, undoBtn, pauseBtn));
+  padEl.append(
+    ...padKeys,
+    eraseKey,
+    el("div", { class: "pad-tools" }, noteBtn, multiBtn, undoBtn, pauseBtn),
+    el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn)
+  );
 
   const elapsed = () => (game ? game.elapsed + (runningSince === null ? 0 : performance.now() - runningSince) : 0);
 
@@ -352,7 +378,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       b.disabled = locked || Boolean(hs) || (multi && !noteMode);
     }
     for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked;
-    for (const b of [eraseKey, noteBtn, multiBtn]) b.disabled = locked || Boolean(hs);
+    for (const b of [eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn]) b.disabled = locked || Boolean(hs);
     renderHintNav(locked);
   };
 
@@ -370,6 +396,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     /** @type {Array<[HTMLButtonElement, import("../input/keymap.js").ActionId]>} */
     const withKeys = [
       [noteBtn, "NOTE"],
+      [rowBtn, "SELECT_ROW"],
+      [colBtn, "SELECT_COL"],
+      [boxBtn, "SELECT_BOX"],
       [undoBtn, "UNDO"],
       [pauseBtn, "PAUSE"],
       [hintBtn, "HINT"],
@@ -416,6 +445,39 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
     else selection = new Set();
     render();
     announce("다중 선택을 해제했어요");
+  };
+
+  /**
+   * 기준 셀이 속한 행·열·상자 전체를 선택한다(기준 셀은 그대로 유지).
+   * @param {"row" | "col" | "box"} kind
+   * @param {boolean} [additive]
+   */
+  const selectUnit = (kind, additive = false) => {
+    if (!game || paused || finished || hs) return;
+    const head = selected < 0 ? 0 : selected;
+    const r = Math.floor(head / 9);
+    const c = head % 9;
+    /** @type {number[]} */
+    const group = [];
+    if (kind === "row") {
+      for (let col = 0; col < 9; col++) group.push(r * 9 + col);
+    } else if (kind === "col") {
+      for (let row = 0; row < 9; row++) group.push(row * 9 + c);
+    } else {
+      const br = Math.floor(r / 3) * 3;
+      const bc = Math.floor(c / 3) * 3;
+      for (let dr = 0; dr < 3; dr++) for (let dc = 0; dc < 3; dc++) group.push((br + dr) * 9 + bc + dc);
+    }
+    const next = additive ? new Set(selection) : new Set();
+    for (const idx of group) next.add(idx);
+    // 기준 셀을 맨 끝으로 두어 마지막 조작 칸 순서를 유지한다
+    next.delete(head);
+    next.add(head);
+    selection = next;
+    selected = head;
+    render();
+    cells[head].focus({ preventScroll: true });
+    announce(kind === "row" ? `${r + 1}행 선택` : kind === "col" ? `${c + 1}열 선택` : "상자 선택");
   };
 
   const finish = () => {
@@ -797,6 +859,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       else onHome();
     }
     else if (action === "ERASE") input(0);
+    else if (action === "SELECT_ROW") selectUnit("row", e.shiftKey);
+    else if (action === "SELECT_COL") selectUnit("col", e.shiftKey);
+    else if (action === "SELECT_BOX") selectUnit("box", e.shiftKey);
     else if (action === "NOTE") setNoteMode(!noteMode);
     else if (action === "UNDO") doUndo();
     else if (action === "PAUSE") pause();
@@ -839,7 +904,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, announ
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
       renderKeys(getSettings().keymap);
-      for (const b of [...padKeys, eraseKey, noteBtn, multiBtn, undoBtn, pauseBtn, hintBtn, stepBtn, fillBtn])
+      for (const b of [...padKeys, eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn, undoBtn, pauseBtn, hintBtn, stepBtn, fillBtn])
         b.disabled = true;
       renderHintNav(true);
     },

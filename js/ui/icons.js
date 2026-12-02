@@ -58,6 +58,12 @@ export const ICONS = Object.freeze({
     ["rect", { x: 4, y: 13.5, width: 6.5, height: 6.5 }],
     ["path", { d: "M13.5 16.75h6.5M16.75 13.5v6.5" }],
   ],
+  // 마우스 좌클릭: 왼쪽 버튼만 안쪽 사각형 선으로 강조
+  "mouse-left": [
+    ["rect", { x: 6, y: 3, width: 12, height: 18, rx: 6 }],
+    ["path", { d: "M6 10h12M12 3v7" }],
+    ["rect", { x: 8.5, y: 5.5, width: 1.5, height: 2.5 }],
+  ],
 });
 
 /** @typedef {keyof typeof ICONS} IconName */
