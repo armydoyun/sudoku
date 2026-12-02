@@ -29,6 +29,7 @@ const buttonClass = ({ variant = "default", size = "m", wrap = false, iconOnly =
 
 /**
  * 버튼: [아이콘] [이름] [단축키]. 이름이 길 수 있는 곳(좁은 칸·영어)은 wrap으로 줄을 바꾸게 한다.
+ * stack: 이름 아래에 부가 정보(meta)를 작게 쌓는 좁은 버튼(숫자 현황처럼 칸이 좁은 곳). 없으면 meta는 오른쪽(.btn-split).
  * 나머지 속성(id, disabled, title, data-*, aria-*)은 그대로 붙는다.
  * @param {{
  *   label: string,
@@ -38,24 +39,25 @@ const buttonClass = ({ variant = "default", size = "m", wrap = false, iconOnly =
  *   wrap?: boolean,
  *   kbd?: string,
  *   meta?: string,
+ *   stack?: boolean,
  *   onClick?: (e: MouseEvent) => void,
  *   class?: string,
  *   [attr: string]: any,
  * }} o
  * @returns {HTMLButtonElement}
  */
-export const button = ({ label, icon, variant, size, wrap, kbd, meta, onClick, class: extra, ...attrs }) => {
+export const button = ({ label, icon, variant, size, wrap, kbd, meta, stack, onClick, class: extra, ...attrs }) => {
   const b = el(
     "button",
     {
       type: "button",
       ...attrs,
-      // 부가 정보(meta)가 있으면 줄 전체 폭 버튼: 이름은 왼쪽, 정보는 오른쪽(.btn-split)
+      // 부가 정보(meta)가 있으면 줄 전체 폭 버튼: 이름은 왼쪽, 정보는 오른쪽(.btn-split). stack이면 이름 아래(.btn-stack)
       class: buttonClass({
         variant,
         size,
         wrap,
-        extra: [meta !== undefined ? "btn-split" : "", extra].filter(Boolean).join(" "),
+        extra: [stack ? "btn-stack" : meta !== undefined ? "btn-split" : "", extra].filter(Boolean).join(" "),
       }),
     },
     ...(icon ? [iconSvg(icon)] : []),

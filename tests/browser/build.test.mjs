@@ -118,6 +118,43 @@ test("번호로 열기는 코어가 만든 퍼즐과 같은 판을 연다. 잘�
   await ctx.close();
 });
 
+test("숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, 누르면 그 숫자 칸을 모두 선택하고 다시 누르면 해제", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle, solution } = await openPuzzle(page);
+  const chip = d => page.locator(`#digit-strip .digit-chip[data-digit="${d}"]`);
+  const where = (board, d) => board.flatMap((v, i) => (v === d ? [i] : []));
+  // 숫자 1을 정답대로 다 채운다 → 체크
+  const d = 1;
+  assert.equal(await chip(d).locator(".btn-meta").textContent(), String(9 - where(puzzle, d).length));
+  for (const i of where(solution, d).filter(i => !puzzle[i])) {
+    await cell(page, i).click();
+    await page.keyboard.press(String(d));
+  }
+  assert.ok(await chip(d).evaluate(b => b.classList.contains("is-done")));
+  assert.equal(await chip(d).locator(".btn-meta svg.icon").count(), 1);
+  assert.match((await chip(d).getAttribute("aria-label")) ?? "", /9개 모두/);
+
+  // 다른 숫자를 누르면 그 숫자가 놓인 칸이 모두 선택된다
+  const e = 2;
+  const placed = where(puzzle, e);
+  await chip(e).click();
+  const selected = await page
+    .locator(".cell.is-selected")
+    .evaluateAll(cs => cs.map(c => Number(c.getAttribute("data-index"))).sort((a, b) => a - b));
+  assert.deepEqual(selected, placed);
+  assert.equal(await chip(e).getAttribute("aria-pressed"), "true");
+  assert.equal(await chip(d).getAttribute("aria-pressed"), "false");
+  // 다시 누르면 해제(기준 칸 하나만 남는다)
+  await chip(e).click();
+  assert.equal(await page.locator(".cell.is-selected").count(), 1);
+  assert.equal(await chip(e).getAttribute("aria-pressed"), "false");
+
+  // 일시정지 중에는 누를 수 없다
+  await page.keyboard.press("p");
+  assert.ok(await chip(e).isDisabled());
+  await ctx.close();
+});
+
 test("빈칸에 넣고 지우고 되돌리고 다시 한다. 주어진 칸은 바뀌지 않는다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle, solution } = await openPuzzle(page);

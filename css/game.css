@@ -994,3 +994,30 @@ body[data-pad="hide"] .key-guide {
   outline: var(--border-w) dashed currentColor;
   outline-offset: calc(-1 * var(--border-w));
 }
+
+/* 숫자 현황(1~9): 판과 같은 폭의 아홉 칸. 남은 개수는 숫자 아래, 9개를 다 채운 숫자는 흐리게(체크) */
+.digit-strip {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: var(--space-1);
+  width: calc(var(--cell-size) * 9 + 4px);
+}
+
+.digit-strip .digit-chip {
+  --btn-px: 0px;
+  --btn-font: var(--text-xl);
+  font-family: var(--font-num);
+}
+
+.digit-chip > .btn-meta {
+  color: var(--text-dim);
+}
+
+.digit-chip.is-done:not([aria-pressed="true"]) {
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.digit-chip.is-done > .btn-meta {
+  color: var(--accent);
+}
