@@ -1668,8 +1668,10 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
     assert.equal(await overlayCount(page, ".mark"), 2);
     assert.match(await hintText(page), link.strong ? /들어가야 해요/ : /빠져요/);
     // 지금 따라가는 링크 하나를 선으로: 강한 링크는 실선, 약한 링크는 점선
-    assert.equal(await overlayCount(page, ".hint-links .link"), 1);
-    assert.equal(await overlayCount(page, link.strong ? ".link-strong" : ".link-weak"), 1);
+    // 체인의 나머지 링크는 옅게(맥락) 깔린다
+    assert.equal(await overlayCount(page, ".hint-links .link:not(.is-faint)"), 1);
+    assert.equal(await overlayCount(page, `${link.strong ? ".link-strong" : ".link-weak"}:not(.is-faint)`), 1);
+    assert.equal(await overlayCount(page, ".hint-links .link.is-faint"), step.visual.links.length - 1);
   }
   await next.click();
   assert.match(await hintText(page), /처음 후보인 .* 들어가는 경우/);

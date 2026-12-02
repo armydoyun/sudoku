@@ -70,7 +70,7 @@ export const renderExplanation = (container, text, visual, examples, carried = n
     ["place", "확정할 숫자", "in"],
     ["off", "이번에 지울 후보", "remove"],
     ["blocked", "이미 불가능", "out"],
-    ["assumed-in", "가정에서 들어감", "in"],
+    ["assumed-in", "가정에서 들어감", "assumed-in"],
     ["assumed-out", "가정에서 빠짐", "assumed-out"],
   ];
   // 그룹: 칸 테두리·후보·단위에 붙은 같은 글자(중심이 있으면 "중심")
@@ -110,7 +110,7 @@ export const renderExplanation = (container, text, visual, examples, carried = n
     [true, "강한 링크", "link-strong"],
     [false, "약한 링크", "link-weak"],
   ])) {
-    const links = visual.links.filter(link => link.strong === strong);
+    const links = visual.links.filter(link => link.strong === strong && !link.faint);
     if (links.length) tags.append(legendTag({ label, kind, cands: links.flatMap(link => [link.from, link.to]) }));
   }
   if (carried.size) {

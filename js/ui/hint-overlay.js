@@ -91,7 +91,11 @@ const linkLayer = links => {
   svg.setAttribute("viewBox", "0 0 9 9");
   svg.setAttribute("preserveAspectRatio", "none");
   layer.append(svg);
-  links.forEach(({ from, to, strong }, i) => {
+  // 진한 링크가 많으면(6개 넘게) 선을 가늘고 옅게 — 판이 선으로 뒤덮이지 않게
+  layer.classList.toggle("is-dense", links.filter(link => !link.faint).length > 6);
+  // 옅은 맥락 링크를 먼저(밑에) 그린다
+  const ordered = [...links.filter(link => link.faint), ...links.filter(link => !link.faint)];
+  ordered.forEach(({ from, to, strong, faint }, i) => {
     const [x1, y1] = candPoint(from);
     const [x2, y2] = candPoint(to);
     const dx = x2 - x1;
@@ -113,7 +117,7 @@ const linkLayer = links => {
     const cy = my + (dx / length) * bend;
     const path = document.createElementNS(SVG, "path");
     path.setAttribute("d", `M ${ax} ${ay} Q ${cx} ${cy} ${bx} ${by}`);
-    path.setAttribute("class", strong ? "link link-strong" : "link link-weak");
+    path.setAttribute("class", `link ${strong ? "link-strong" : "link-weak"}${faint ? " is-faint" : ""}`);
     svg.append(path);
   });
   return layer;
@@ -129,7 +133,7 @@ export const createOverlay = board => {
   /** @type {Element[]} */
   let clues = [];
   const clear = () => {
-    for (const cell of clues) cell.classList.remove("is-hint-clue");
+    for (const cell of clues) cell.classList.remove("is-hint-clue", "is-hint-clue-past");
     clues = [];
     root.replaceChildren();
     board.classList.remove("has-hint");
@@ -164,11 +168,12 @@ export const createOverlay = board => {
       if (group) node.append(el("span", { class: "group-badge", text: group }));
     }
 
-    for (const { cell, role, group } of visual.cells) {
+    for (const { cell, role, group, faint } of visual.cells) {
       if (role === "clue") {
         const clue = cells[cell];
         if (clue) {
           clue.classList.add("is-hint-clue");
+          clue.classList.toggle("is-hint-clue-past", Boolean(faint));
           clues.push(clue);
         }
         continue;

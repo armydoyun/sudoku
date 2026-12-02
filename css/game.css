@@ -926,24 +926,29 @@ body[data-pad="hide"] .key-guide {
 }
 
 :is(.hint-overlay, .hint-tags) [data-group="C"] {
-  --hint-ink: var(--hint-three);
-}
-
-:is(.hint-overlay, .hint-tags) [data-group="D"] {
   --hint-ink: var(--hint-four);
 }
 
-.hint-overlay :is(.house, .frame) {
+:is(.hint-overlay, .hint-tags) [data-group="D"] {
+  --hint-ink: var(--hint-result);
+}
+
+/* 음영은 칸 테두리와 첫(주) 단위에만 — 여러 단위가 겹쳐 칠해져 얼룩지지 않게. 다른 단위는 테두리로만 */
+.hint-overlay :is(.house.is-primary, .frame) {
   background-color: color-mix(in srgb, var(--hint-ink) 10%, transparent);
 }
 
-/* 강조선은 셀 안쪽 면에 붙이고 셀 오른쪽·아래쪽의 기존 격자선을 비운다. */
-.hint-overlay .house.is-primary::after {
+/* 강조선은 셀 안쪽 면에 붙이고 셀 오른쪽·아래쪽의 기존 격자선을 비운다. 덮개(지우는 쪽) 단위는 점선 */
+.hint-overlay .house::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 2;
   border: var(--board-border) solid var(--hint-ink);
+}
+
+.hint-overlay .house-cover::after {
+  border-style: dashed;
 }
 
 .hint-overlay .frame-pivot {
@@ -954,30 +959,33 @@ body[data-pad="hide"] .key-guide {
   background-color: color-mix(in srgb, var(--hint-ink) 18%, transparent);
 }
 
-/* 그룹 꼬리표: 칸 뒤 배경에 옅게 깔린 큰 글자. 그룹 칸 그림 안에서 맨 아래에 두어 후보 숫자를 가리지 않는다
-   (후보·숫자는 이 위에 그린다). 범례 꼬리표의 글자 견본과 같은 글자 */
+/* 그룹 꼬리표: 칸 오른쪽 아래 모서리의 작은 글자 배지(그룹 색 바탕). 후보 숫자는 칸 안 3×3 자리 가운데라
+   모서리 배지가 숫자를 가리지 않는다. 범례 꼬리표의 글자 견본과 같은 글자 */
 .hint-overlay .group-badge {
   position: absolute;
-  inset: 0;
-  z-index: 0;
+  inset: auto 1px 1px auto;
+  z-index: 3;
   display: grid;
   place-items: center;
-  color: var(--hint-ink);
-  font: 800 calc(var(--cell-size) * 0.62) / 1 var(--font-num);
-  opacity: 0.2;
+  min-width: calc(var(--cell-size) * 0.26);
+  height: calc(var(--cell-size) * 0.26);
+  padding-inline: 2px;
+  border-radius: var(--radius-s);
+  background: var(--hint-ink);
+  color: var(--surface);
+  font: 800 calc(var(--cell-size) * 0.19) / 1 var(--font-num);
   pointer-events: none;
 }
 
-/* 단위(행·열·상자)에 붙은 글자는 단위 가운데가 아니라 첫 칸 크기로 */
+/* 단위(행·열·상자)에 붙은 글자는 단위 끝이 아니라 첫 칸 모서리에 */
 .hint-overlay .house > .group-badge {
-  inset: 0 auto auto 0;
-  width: var(--cell-size);
-  height: var(--cell-size);
+  inset: calc(var(--cell-size) - var(--cell-size) * 0.26 - 1px) auto auto
+    calc(var(--cell-size) - var(--cell-size) * 0.26 - 1px);
 }
 
 /* 그룹 칸은 그룹 색 테두리로도 묶는다 */
 .hint-overlay .frame[data-group] {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hint-ink) 75%, transparent);
+  box-shadow: inset 0 0 0 2px var(--hint-ink);
 }
 
 .hint-overlay .frame-pivot[data-group] {
@@ -1003,11 +1011,14 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-overlay .mark {
-  background: color-mix(in srgb, var(--hint-ink) 22%, transparent);
+  background: color-mix(in srgb, var(--hint-ink) 34%, transparent);
+  box-shadow: inset 0 0 0 var(--border-w) color-mix(in srgb, var(--hint-ink) 70%, transparent);
   color: var(--text);
+  font-weight: 800;
 }
 
 .hint-overlay .mark-off {
+  --hint-ink: var(--hint-off);
   background: color-mix(in srgb, var(--hint-off) 24%, transparent);
   color: var(--hint-off);
   text-decoration: line-through;
@@ -1016,15 +1027,22 @@ body[data-pad="hide"] .key-guide {
 .hint-overlay .place {
   display: grid;
   place-items: center;
-  color: var(--hint-on);
+  color: var(--hint-result);
   font: 800 calc(var(--cell-size) * 0.5) / 1 var(--font-num);
 }
 
+/* 단서 칸(이미 놓인 근거 숫자): 칸 전체를 근거 색으로 옅게, 숫자는 근거 색 */
 .cell.is-hint-clue {
-  --hint-clue-fill: color-mix(in srgb, var(--hint-two) 17%, var(--surface));
-  background: linear-gradient(var(--hint-clue-fill), var(--hint-clue-fill)) center / 55% 70% no-repeat padding-box;
-  color: var(--hint-two);
+  background: color-mix(in srgb, var(--hint-on) 18%, var(--surface)) padding-box;
+  color: var(--hint-on);
   font-weight: 900;
+}
+
+/* 앞 장면에서 본 단서: 더 옅게, 숫자는 본래 색(지금 장면의 단서만 눈에 띄게) */
+.cell.is-hint-clue.is-hint-clue-past {
+  background: color-mix(in srgb, var(--hint-on) 7%, var(--surface)) padding-box;
+  color: var(--cell-given);
+  font-weight: 800;
 }
 
 /* 같은 자리에 원래 메모와 힌트 후보가 겹치지 않게 한다. */
@@ -1084,19 +1102,31 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-tag-in {
-  --hint-ink: var(--hint-on);
+  --hint-ink: var(--hint-result);
 }
 
-.hint-tag-out,
-.hint-tag-remove,
-.hint-tag-assumed-out {
+.hint-tag-remove {
   --hint-ink: var(--hint-off);
+}
+
+.hint-tag-out {
+  --hint-ink: var(--hint-blocked);
+}
+
+.hint-tag-assumed-in,
+.hint-tag-assumed-out {
+  --hint-ink: var(--hint-assume);
 }
 
 .hint-tag-out .tag-key,
 .hint-tag-assumed-out .tag-key {
   background: transparent;
   box-shadow: inset 0 0 0 var(--border-w) var(--hint-ink);
+}
+
+.hint-tag-assumed-in .tag-key {
+  background: color-mix(in srgb, var(--hint-ink) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--hint-ink);
 }
 
 .hint-tag-assumed-out .tag-key {
@@ -1111,7 +1141,7 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-tag-link-weak {
-  --hint-ink: var(--hint-two);
+  --hint-ink: var(--hint-on);
 }
 
 :is(.hint-tag-link-strong, .hint-tag-link-weak) .tag-key {
@@ -1221,27 +1251,42 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-links .link-weak {
-  stroke: var(--hint-two);
   stroke-dasharray: 4px 4px;
 }
 
+/* 맥락 링크(체인의 나머지)와 링크가 많은 장면은 가늘고 옅게 */
+.hint-links .link.is-faint {
+  stroke-width: 1px;
+  opacity: 0.35;
+}
+
+.hint-links.is-dense .link:not(.is-faint) {
+  stroke-width: 1.5px;
+  opacity: 0.75;
+}
+
+/* 이미 불가능: 회색 취소선(지울 후보의 빨강과 구분) */
 .hint-overlay .mark-blocked {
   background: none;
-  color: var(--hint-off);
+  box-shadow: none;
+  color: var(--hint-blocked);
+  font-weight: 700;
   text-decoration: line-through;
 }
 
+/* 가정: 색 없이 모양으로 — 들어감은 실선 테두리, 빠짐은 점선 테두리 */
 .hint-overlay .mark-assumed-in {
-  color: var(--hint-on);
-  background: color-mix(in srgb, var(--hint-on) 13%, transparent);
-  box-shadow: inset 0 0 0 var(--border-w) currentColor;
+  color: var(--hint-assume);
+  background: color-mix(in srgb, var(--hint-assume) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--hint-assume);
 }
 
 .hint-overlay .mark-assumed-out {
   background: none;
-  color: var(--hint-off);
-  outline: var(--border-w) dashed currentColor;
-  outline-offset: calc(-1 * var(--border-w));
+  box-shadow: none;
+  color: var(--hint-assume);
+  outline: 1.5px dashed var(--hint-assume);
+  outline-offset: -1.5px;
 }
 
 /* 숫자 현황(1~9): 판과 같은 폭의 아홉 칸. 남은 개수는 숫자 아래, 9개를 다 채운 숫자는 흐리게(체크) */
