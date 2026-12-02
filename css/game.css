@@ -240,7 +240,9 @@ body[data-screen="play"] .home {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: repeat(9, var(--cell-size));
+  /* 열은 남은 폭을 9등분: 브라우저 배율에 따라 테두리가 기기 픽셀로 내림되어 얇아져도(예: 90%에서 2px → 1.11px)
+     칸이 그만큼 채워 오른쪽에 빈틈이 남지 않는다. 행은 내용 높이라 늘 맞는다 */
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   grid-template-rows: repeat(9, var(--cell-size));
   border: var(--board-border) solid var(--grid-box);
   border-radius: var(--radius-l);

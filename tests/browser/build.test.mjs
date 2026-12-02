@@ -1745,6 +1745,21 @@ test("유니크 렉탱글: 두 가상 배치는 설명 카드에서만 보여 �
   await ctx.close();
 });
 
+test("브라우저 배율이 바뀌어 판 테두리가 얇아져도 칸이 판 안쪽을 가득 채운다(오른쪽 빈틈 없음)", async () => {
+  const { ctx, page } = await openApp();
+  await openPuzzle(page);
+  for (const zoom of [1, 0.9, 0.8, 0.67, 1.25]) {
+    // 브라우저 배율처럼 레이아웃 전체에 배율을 건다(테두리는 기기 픽셀로 내림된다)
+    await page.evaluate(z => (document.documentElement.style.zoom = String(z)), zoom);
+    const gap = await page.locator("#board").evaluate(board => {
+      const inner = board.getBoundingClientRect().right - parseFloat(getComputedStyle(board).borderRightWidth);
+      return inner - board.querySelectorAll(".cell")[8].getBoundingClientRect().right;
+    });
+    assert.ok(Math.abs(gap) < 0.75, `배율 ${zoom}: 오른쪽 빈틈 ${gap}px`);
+  }
+  await ctx.close();
+});
+
 test("넓은 화면: 설명 카드는 오른쪽 칸에 머물러 판을 가리지 않고, 페이지에 세로 스크롤을 만들지 않는다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 1280, height: 800 } });
   await openHintFixture(page, 523658, "aic");
