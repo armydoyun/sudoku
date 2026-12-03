@@ -256,11 +256,11 @@ export const createOverlay = board => {
             [1, 1],
           ])
             if (has(r + dr, k) && has(r, k + dc) && !has(r + dr, k + dc)) {
+              // 가로 팔은 세로 구분선만, 세로 팔은 가로 구분선만 건넌다(두 선이 만나는 칸은 선 색 그대로)
               const left = dc < 0 ? x0 : x1 - w;
-              const right = dc < 0 ? x0 + w : xs[k + 1];
               const top = dr < 0 ? y0 : y1 - w;
-              const bottom = dr < 0 ? y0 + w : ys[r + 1];
-              bands.push([left, top, right - left, bottom - top]);
+              bands.push([left, top, (dc < 0 ? x0 + w : xs[k + 1]) - left, w]);
+              bands.push([left, top, w, (dr < 0 ? y0 + w : ys[r + 1]) - top]);
             }
       }
       const path = document.createElementNS(SVG, "path");

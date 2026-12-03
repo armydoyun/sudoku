@@ -236,13 +236,12 @@ export const createBoardLines = (board, host) => {
             [1, -1],
             [1, 1],
           ])
-            if (has(r + dr, k) && has(r, k + dc) && !has(r + dr, k + dc))
-              bands.push([
-                dc < 0 ? x0 : x1 - w,
-                dr < 0 ? y0 : y1 - w,
-                dc < 0 ? x0 + w : g.X[k + 1],
-                dr < 0 ? y0 + w : g.Y[r + 1],
-              ]);
+            if (has(r + dr, k) && has(r, k + dc) && !has(r + dr, k + dc)) {
+              // 가로 팔은 세로 구분선만, 세로 팔은 가로 구분선만 건넌다(두 선이 만나는 칸은 선 색 그대로)
+              const [xa, ya] = [dc < 0 ? x0 : x1 - w, dr < 0 ? y0 : y1 - w];
+              bands.push([xa, ya, dc < 0 ? x0 + w : g.X[k + 1], ya + w]);
+              bands.push([xa, ya, xa + w, dr < 0 ? y0 + w : g.Y[r + 1]]);
+            }
       }
       pathOf(top, `area-line area-line-${kind}${role ? ` area-line-${role}` : ""}`, rectsPath(top, g, bands), group);
     }
