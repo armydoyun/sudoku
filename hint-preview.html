@@ -2,29 +2,48 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <title>힌트 그림 견본</title>
-    <!-- 개발용: 해법마다 실제 퍼즐의 설명 장면을 게임과 같은 그림으로 보인다(배포하지 않는다). npx serve . 후 /hint-preview.html -->
+    <title>힌트 견본</title>
+    <!-- 개발용: 해법 44가지의 설명 장면을 모두 펼쳐 게임과 같은 그림으로 보인다(배포하지 않는다). npx serve . 후 /hint-preview.html -->
     <link rel="stylesheet" href="./css/tokens.css">
     <link rel="stylesheet" href="./css/base.css">
     <link rel="stylesheet" href="./css/controls.css">
     <link rel="stylesheet" href="./css/components.css">
     <link rel="stylesheet" href="./css/game.css">
     <style>
-      .preview { width: min(1180px, 100%); margin: 0 auto; padding: var(--space-4); }
-      .preview h1 { margin: 0 0 var(--space-4); font-size: var(--text-2xl); }
-      .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-5); }
-      .preview-card { --cell-size: min(30px, calc((100vw - 2 * var(--space-4) - 4px) / 9)); display: grid; gap: var(--space-2); align-content: start; }
-      .preview-card .board-wrap { width: calc(var(--cell-size) * 9 + var(--board-border) * 2); }
-      .preview-card .hint-card { margin-block-start: var(--space-2); }
-
+      .preview { width: min(1280px, 100%); margin: 0 auto; padding-block: var(--space-4) var(--space-6); padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: var(--space-5); }
+      .preview-top { display: grid; gap: var(--space-3); }
+      .preview-top h1 { margin: 0; font-size: var(--text-2xl); }
+      .preview-top p { margin: 0; color: var(--text-dim); font-size: var(--text-m); max-width: 65ch; }
+      .preview-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+      .preview-index { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--text-s); }
+      .preview-index a { color: var(--text-dim); }
+      .preview-index a:hover { color: var(--text); }
+      .preview-technique { display: grid; gap: var(--space-3); padding-block-start: var(--space-4); border-top: var(--border-w) solid var(--border); scroll-margin-top: var(--space-4); }
+      .preview-technique-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+      .preview-technique-head h2 { margin: 0; font-size: var(--text-xl); }
+      .preview-board-no { color: var(--text-dim); font-size: var(--text-s); }
+      .preview-scenes { --cell-size: min(30px, calc((100vw - 2 * 16px - 4px) / 9)); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--space-5) var(--space-4); align-items: start; }
+      .preview-scene { display: grid; gap: var(--space-2); min-width: 0; scroll-margin-top: var(--space-4); }
+      .preview-code { margin: 0; color: var(--text-faint); font-size: var(--text-xs); user-select: all; }
+      .preview-scene .board-wrap { width: calc(var(--cell-size) * 9 + var(--board-border) * 2); }
+      .preview-scene .hint-card { width: auto; }
+      .preview-scene .hint-text { block-size: auto; }
+      .preview-note { margin: 0; color: var(--text-faint); font-size: var(--text-xs); }
+      .preview-empty { margin: 0; color: var(--text-dim); }
+      .preview-list { display: grid; gap: var(--space-5); }
     </style>
   </head>
   <body>
     <main class="preview">
-      <h1 class="section-title">힌트 그림 견본</h1>
-      <div id="preview" class="preview-grid"></div>
+      <header class="preview-top">
+        <h1 class="section-title">힌트 견본</h1>
+        <p>해법 44가지의 힌트 장면을 모두 펼쳤어요. 불편한 장면은 판 위의 번호(예: xy-wing · 판 1 · 장면 2/5)로 알려 주세요. "다른 판"은 그 해법의 연습 판 36가지 중 하나를 무작위로 골라요.</p>
+        <div id="preview-controls" class="preview-controls"></div>
+        <nav id="preview-index" class="preview-index" aria-label="해법 목록"></nav>
+      </header>
+      <div id="preview" class="preview-list"></div>
     </main>
     <script type="module" src="./js/hint-preview/main.js"></script>
   </body>
