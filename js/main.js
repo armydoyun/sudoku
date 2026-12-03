@@ -5,6 +5,8 @@ import { DIFFICULTY_INFO, DIFFICULTY_ORDER, mountHome } from "./ui/home.js";
 import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
 import { openCalendar } from "./ui/calendar.js";
+import { openTutorial, tutorialRow } from "./ui/tutorial.js";
+import { TUTORIAL, tutorialProgress } from "./core/tutorial.js";
 import { KEYS, load, save } from "./app/storage.js";
 import { requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
@@ -19,6 +21,8 @@ import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
 import { newAchievements } from "./core/achievements.js";
+import { readBackup } from "./core/backup.js";
+import { downloadBackup, restoreBackup } from "./app/backup.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
 /** @typedef {import("./core/game.js").Game} Game */
@@ -45,15 +49,20 @@ const notice = (/** @type {string} */ text) => {
 const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
 const practiceKey = (/** @type {string} */ id) => `${KEYS.practice}.${id}`;
 
-/** 한 번 이상 끝낸 해법 연습 수: 끝내면 다음 예제 번호(next)가 1 이상이 되고, 다음 예제를 푸는 중이면 그 번호가 seed다 */
-const practiceDone = () =>
-  ALL_TECHNIQUES.filter(({ id }) => {
-    const raw = load(practiceKey(id));
-    if (!raw || typeof raw !== "object") return false;
-    const r = /** @type {Record<string, unknown>} */ (raw);
-    const n = "next" in r ? r.next : r.seed;
-    return typeof n === "number" && n >= 1;
-  }).length;
+/** 그 해법 연습을 한 번 이상 끝냈는가: 끝내면 다음 예제 번호(next)가 1 이상이 되고, 다음 예제를 푸는 중이면 그 번호가 seed다 */
+const practiced = (/** @type {string} */ id) => {
+  const raw = load(practiceKey(id));
+  if (!raw || typeof raw !== "object") return false;
+  const r = /** @type {Record<string, unknown>} */ (raw);
+  const n = "next" in r ? r.next : r.seed;
+  return typeof n === "number" && n >= 1;
+};
+/** 한 번 이상 끝낸 해법 연습 수 */
+const practiceDone = () => ALL_TECHNIQUES.filter(({ id }) => practiced(id)).length;
+
+/** 따라 하며 배우기에서 지금 푸는 단계(없으면 null). 그 단계의 해법 연습 판을 푸는 동안만 */
+/** @type {number | null} */
+let lesson = null;
 
 /** 업적 계산에 쓰는 지금 상태 */
 const achievementContext = () => ({ records, practiceDone: practiceDone(), practiceTotal: ALL_TECHNIQUES.length });
@@ -73,7 +82,10 @@ const home = mountHome({
   onOpen: (seed, difficulty) => startNew(seed, difficulty),
   onContinue: () => saved && play(saved),
   onDaily: () => startDaily(),
-  onPractice: id => startPractice(id),
+  onPractice: id => {
+    lesson = null;
+    startPractice(id);
+  },
   onPaste: text => {
     const read = parsePuzzleText(text);
     if (!("board" in read)) {
@@ -127,7 +139,15 @@ const game = mountGame({
     return { ...result, daily, achievements: newAchievements(before, achievementContext()) };
   },
   onHome: () => showMenu(),
-  onNext: g => (g.practice ? startPractice(g.practice, (g.seed + 1) >>> 0) : startNew(randomSeed(), g.difficulty)),
+  onNext: g => {
+    // 따라 하며 배우기: 다음 단계로, 마지막 단계 다음은 입문 퍼즐
+    if (lesson !== null && g.practice === TUTORIAL[lesson].technique) {
+      if (lesson + 1 < TUTORIAL.length) return startLesson(lesson + 1);
+      lesson = null;
+      return startNew(randomSeed(), "intro");
+    }
+    return g.practice ? startPractice(g.practice, (g.seed + 1) >>> 0) : startNew(randomSeed(), g.difficulty);
+  },
   onCustom: check => startCustom(check),
   announce,
 });
@@ -137,6 +157,7 @@ const refreshHome = () => {
   const today = dailyPuzzle(key);
   const doneThisMonth = monthDays(key.slice(0, 7)).filter(k => records.daily.done[k]).length;
   $("calendar-meta").textContent = doneThisMonth ? `이번 달 ${doneThisMonth}일` : "";
+  $("tutorial-row").replaceChildren(tutorialRow(tutorialProgress(practiced), showTutorial));
   home.update({
     records,
     saved: saved && {
@@ -233,14 +254,18 @@ const play = g => {
   if (document.body.dataset.screen === "play" && game.current?.practice && game.current !== g) game.leave();
   persistGame(g);
   document.body.dataset.screen = "play";
-  if (g.practice) $("session-title").textContent = `해법 연습 · ${techniqueName(g.practice)}`;
+  // 따라 하며 배우기는 그 단계의 해법 연습 판을 푸는 동안만(다른 판을 열면 끝난다)
+  if (lesson !== null && g.practice !== TUTORIAL[lesson].technique) lesson = null;
+  const step = lesson === null ? null : TUTORIAL[lesson];
+  if (step) $("session-title").textContent = `따라 하며 배우기 ${(lesson ?? 0) + 1}/${TUTORIAL.length} · ${step.title}`;
+  else if (g.practice) $("session-title").textContent = `해법 연습 · ${techniqueName(g.practice)}`;
   else setTitle(g.difficulty, g.seed, g.daily, g.custom);
   announce(
     g.practice
       ? `${techniqueName(g.practice)} 연습을 시작합니다`
       : `${DIFFICULTY_INFO[g.difficulty].name} 퍼즐 ${g.seed}번을 시작합니다`
   );
-  game.start(g);
+  game.start(g, { guide: step?.guide });
 };
 
 /** @param {string} id @param {number} [sequence] 결과 카드에서 새 예제를 열 때 지정 */
@@ -411,11 +436,35 @@ const showSettings = () => settingsDialog.open();
 const showHelp = () =>
   openHelp(/** @type {HTMLDialogElement} */ ($("help")), settings.keymap, () => settingsDialog.open("keys"));
 const showRecords = () =>
-  openRecords(/** @type {HTMLDialogElement} */ ($("records")), achievementContext(), () => {
-    records = normalizeRecords(null, DIFFICULTY_ORDER);
-    save(KEYS.records, records);
-    refreshHome();
-    return achievementContext();
+  openRecords(
+    /** @type {HTMLDialogElement} */ ($("records")),
+    achievementContext(),
+    () => {
+      records = normalizeRecords(null, DIFFICULTY_ORDER);
+      save(KEYS.records, records);
+      refreshHome();
+      return achievementContext();
+    },
+    {
+      onExport: downloadBackup,
+      onCheck: text => readBackup(text, DIFFICULTY_ORDER),
+      // 백업으로 바꾼 뒤에는 처음부터 다시 읽는다(설정·기록·진행 중인 판·연습 진행이 모두 바뀐다)
+      onRestore: data => {
+        if (!restoreBackup(data)) return false;
+        location.reload();
+        return true;
+      },
+    }
+  );
+/** 따라 하며 배우기 한 단계: 그 해법 연습 판을 안내와 함께 연다 */
+const startLesson = (/** @type {number} */ index) => {
+  lesson = index;
+  startPractice(TUTORIAL[index].technique);
+};
+const showTutorial = () =>
+  openTutorial(/** @type {HTMLDialogElement} */ ($("tutorial")), {
+    progress: tutorialProgress(practiced),
+    onPick: startLesson,
   });
 // 오늘의 퍼즐 달력: 지난 날짜를 골라 그날 판을 푼다(기록은 그날 것으로 남는다)
 const showCalendar = () =>

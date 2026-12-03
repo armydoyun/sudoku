@@ -56,6 +56,7 @@
 | 쌓은 좁은 버튼 | `button({ label, meta, stack: true })` | `.btn.btn-stack` | 이름 아래 `.btn-meta`를 작게. 정보 줄은 글자든 아이콘이든 높이가 같다 (게임 화면 숫자 현황) |
 | 켜고 끄는 버튼 | `button({ label, class: "btn-toggle", "aria-pressed": "false" })` | `.btn.btn-toggle` | 모드를 켜고 끄는 버튼 하나(메모). 켜지면 강조색 테두리·옅은 강조 면·강조색 글자, 크기·글자 위치는 그대로 |
 | 두 번 눌러 확정 | `confirmButton({ label, confirmLabel, onConfirm })` | `.btn.btn-confirm` | 되돌릴 수 없는 일(지우기·초기화). 처음 누르면 짧은 확인 이름("정말 지우기")과 강조 테두리, 4초 안에 한 번 더 누르면 실행. 두 이름을 겹쳐 폭이 바뀌지 않는다. 브라우저 `window.confirm` 대신 |
+| 파일 고르기 | `fileButton({ label, icon, accept, onFile })` | `.btn` | 생김새는 `button()`과 같고, 누르면 파일 선택 창을 연다(파일 입력은 `.file-pick.sr-only`로 보이지 않게 잠깐 둔다). 고른 파일 하나를 `onFile`로 넘긴다. 백업 가져오기 |
 | 세그먼트 | `segmented({ label, options, value, onChange, wrap?, arrows? })` | `.segmented` / `.choice` | 움푹 들어간 홈 안의 칸. 고른 칸만 강조색 블록으로 솟는다 |
 | 탭 줄 | `tabBar({ tabs, active, onSelect })` | `.segmented` | 세그먼트 + ←→ Home End로 이동 |
 | 세그먼트 칸만 | `segmentButtons(options, value, onChange)` | — | HTML에 이미 있는 `.segmented` 틀을 채울 때 |
@@ -232,7 +233,7 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
 | 하지 말 것 | 대신 |
 | --- | --- |
 | `window.confirm(…)`·`alert`·`prompt`(브라우저 기본 창) | `confirmButton()`(두 번 눌러 확정) |
-| `document.createElement("button")`, `el("button", …)`, `el("input", …)` | `button()` `iconButton()` `segmented()` `dropdown()` `toggle()` `slider()` `textInput()` `menuRow()` |
+| `document.createElement("button")`, `el("button", …)`, `el("input", …)` | `button()` `iconButton()` `fileButton()` `segmented()` `dropdown()` `toggle()` `slider()` `textInput()` `menuRow()` |
 | `<button class="btn">편집</button>` (맨 글자) | `<button class="btn"><span class="btn-label">편집</span></button>` |
 | 아이콘만 있는 버튼에 글자 없이 `class="btn"` | `iconButton({ icon, label })` 또는 `.btn-icon-only` + `aria-label` |
 | `.foo .btn { padding: …; height: auto; line-height: … }` | `.foo .btn { --btn-py: …; --btn-size: auto; --btn-min: … }` |

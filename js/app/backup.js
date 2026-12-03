@@ -1,0 +1,40 @@
+// 백업 파일 내보내기·가져오기(이 브라우저의 저장소 ↔ JSON 파일). 파일 모양과 검사는 js/core/backup.js.
+import { backupFileName, isBackupKey, makeBackup } from "../core/backup.js";
+import { load, save } from "./storage.js";
+
+/** 저장소에서 백업에 담을 키들 */
+const storedKeys = () => {
+  try {
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "").filter(isBackupKey);
+  } catch {
+    return [];
+  }
+};
+
+/** 지금 저장된 것으로 백업 파일을 만들어 내려받는다 @returns {boolean} 내려받기를 시작했는가 */
+export const downloadBackup = () => {
+  const backup = makeBackup(Object.fromEntries(storedKeys().map(key => [key, load(key)])), new Date().toISOString());
+  try {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = backupFileName(backup.savedAt);
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * 백업으로 바꾼다: 지금 저장된 설정·기록·진행을 지우고 백업의 것을 넣는다(다른 게임·다른 키는 건드리지 않는다)
+ * @param {Record<string, unknown>} data
+ * @returns {boolean} 모두 저장했는가
+ */
+export const restoreBackup = data => {
+  for (const key of storedKeys()) save(key, null);
+  return Object.entries(data).every(([key, value]) => save(key, value));
+};

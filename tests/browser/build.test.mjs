@@ -12,7 +12,8 @@ import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { findHint } from "../../js/core/hint.js";
 import { dailySeed } from "../../js/core/daily.js";
-import { createPractice } from "../../js/core/practice.js";
+import { createPractice, practiceScene } from "../../js/core/practice.js";
+import { TUTORIAL } from "../../js/core/tutorial.js";
 import { launchOptions } from "../helpers/browser.mjs";
 
 const SEED = 4242;
@@ -134,6 +135,40 @@ test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아
   await page.locator("#result-next").click();
   assert.equal(await page.locator("#result-card").isVisible(), false);
   assert.notDeepEqual(await boardDigits(page), original);
+  await ctx.close();
+});
+
+test("따라 하며 배우기: 단계 목록에서 열고, 안내를 보며 풀면 결과 카드의 다음 퍼즐로 다음 단계가 열린다", async () => {
+  const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
+  const row = page.locator("#open-tutorial");
+  assert.match((await row.textContent()) ?? "", /따라 하며 배우기.*0\/4/);
+  await row.click();
+  const lessons = page.locator("#tutorial [data-lesson]");
+  assert.equal(await lessons.count(), TUTORIAL.length);
+  // 처음 열면 아직 안 한 첫 단계에 초점
+  assert.equal(await lessons.first().evaluate(node => node === document.activeElement), true);
+  await lessons.first().click();
+  await waitBoard(page);
+  assert.equal(await page.locator("#session-title").textContent(), `따라 하며 배우기 1/4 · ${TUTORIAL[0].title}`);
+  assert.equal(await page.locator("#hint-feedback").textContent(), TUTORIAL[0].guide);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  // 1단계(풀 하우스)를 풀면 결과 카드의 "다음 퍼즐"이 2단계를 연다
+  const [[cellIndex, digit]] = practiceScene(createPractice(TUTORIAL[0].technique, 0)).step.placements;
+  await cell(page, cellIndex).click();
+  await page.keyboard.press(String(digit));
+  await page.locator("#result-card").waitFor();
+  await page.locator("#result-next").click();
+  await waitBoard(page);
+  assert.equal(await page.locator("#session-title").textContent(), `따라 하며 배우기 2/4 · ${TUTORIAL[1].title}`);
+  assert.equal(await page.locator("#hint-feedback").textContent(), TUTORIAL[1].guide);
+  // 메뉴로 돌아가면 진행(1/4)이 보이고, 해법 연습으로 같은 판을 열면 배우기 안내는 없다
+  await page.keyboard.press("Escape");
+  assert.match((await page.locator("#open-tutorial").textContent()) ?? "", /1\/4/);
+  await page.locator("#practice-start").click();
+  await waitBoard(page);
+  assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
+  assert.notEqual(await page.locator("#hint-feedback").textContent(), TUTORIAL[1].guide);
+  assert.deepEqual(errors, []);
   await ctx.close();
 });
 
@@ -397,6 +432,57 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   assert.equal(await stat("streak-best"), "0판");
   await page.locator("#records-close").click();
   assert.equal(await page.locator('#mode-list .menu-row[data-difficulty="easy"] .mode-best').textContent(), "");
+  await ctx.close();
+});
+
+test("백업: 파일로 내보내고, 다른 기록 위에 가져오면 두 번 눌러 바꾼 뒤 다시 연다(다른 게임 저장은 그대로)", async () => {
+  const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 640 }, mobile: true });
+  const level = { best: 61_000, cleanBest: 61_000, wins: 3, cleanWins: 3, perfectWins: 0, totalMs: 183_000, timed: 3 };
+  await page.evaluate(l => {
+    localStorage.setItem("sudoku.records", JSON.stringify({ levels: { easy: l } }));
+    localStorage.setItem("sudoku.practice.x-wing", JSON.stringify({ next: 2 }));
+    localStorage.setItem("tetris.records", JSON.stringify({ best: 7 }));
+  }, level);
+  await page.reload();
+  await page.locator("#open-records").click();
+  // 가져올 백업을 고르기 전에는 바꾸기를 누를 수 없다(자리는 그대로)
+  assert.equal(await page.locator("#backup-restore").isDisabled(), true);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-export").click()]);
+  assert.match(download.suggestedFilename(), /^sudoku-backup-\d{4}-\d\d-\d\d\.json$/);
+  const file = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+  assert.equal(file.app, "sudoku");
+  assert.deepEqual(Object.keys(file.data).sort(), ["sudoku.practice.x-wing", "sudoku.records"]);
+  assert.match((await page.locator("#records .notice-slot").textContent()) ?? "", /내려받았어요/);
+  // 가로 넘침 없음
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+  // 기록을 지운 뒤, 다른 게임의 백업이면 이유를 알리고 바꾸기는 그대로 막힌다
+  await page.locator("#records-reset").click();
+  await page.locator("#records-reset").click();
+  const pick = async (name, text) => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
+    await chooser.setFiles({ name, mimeType: "application/json", buffer: Buffer.from(text) });
+  };
+  await pick("other.json", JSON.stringify({ app: "tetri-sharp", version: 1, data: {} }));
+  await page.locator("#records .notice-slot", { hasText: "이 게임의 백업 파일이 아니에요" }).waitFor();
+  assert.equal(await page.locator("#backup-restore").isDisabled(), true);
+  // 이 게임의 백업: 무엇이 들었는지 보이고, 두 번 눌러 바꾼다
+  await pick("sudoku-backup.json", JSON.stringify(file));
+  await page.locator("#records .notice-slot", { hasText: "완료 3판 · 해법 연습 1개" }).waitFor();
+  assert.equal(await page.locator("#backup-restore").isDisabled(), false);
+  await page.locator("#backup-restore").click();
+  assert.equal(await page.locator("#backup-restore").getAttribute("data-armed"), "1");
+  await Promise.all([page.waitForEvent("load"), page.locator("#backup-restore").click()]);
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  const stored = await page.evaluate(() => ({
+    records: JSON.parse(localStorage.getItem("sudoku.records") ?? "null"),
+    practice: localStorage.getItem("sudoku.practice.x-wing"),
+    tetris: localStorage.getItem("tetris.records"),
+  }));
+  assert.equal(stored.records.levels.easy.wins, 3);
+  assert.equal(stored.practice, JSON.stringify({ next: 2 }));
+  assert.equal(stored.tetris, JSON.stringify({ best: 7 }));
+  assert.deepEqual(errors, []);
   await ctx.close();
 });
 

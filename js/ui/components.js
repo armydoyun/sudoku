@@ -70,6 +70,34 @@ export const button = ({ label, icon, variant, size, wrap, kbd, meta, stack, onC
 };
 
 /**
+ * 파일 고르기 버튼: 누르면 파일 선택 창을 열고, 고른 파일 하나를 onFile로 넘긴다.
+ * 파일 입력은 보이지 않게 잠깐 두고(.file-pick.sr-only) 버튼만 보인다 — 버튼 구조·크기는 button()과 같다.
+ * @param {Parameters<typeof button>[0] & { accept?: string, onFile: (file: File) => void }} o
+ * @returns {HTMLButtonElement}
+ */
+export const fileButton = ({ accept = "", onFile, ...rest }) =>
+  button({
+    ...rest,
+    onClick: () => {
+      for (const old of document.querySelectorAll(".file-pick")) old.remove();
+      const input = /** @type {HTMLInputElement} */ (
+        el("input", { type: "file", accept, class: "file-pick sr-only", tabIndex: -1, "aria-hidden": "true" })
+      );
+      input.addEventListener(
+        "change",
+        () => {
+          const file = input.files?.[0];
+          input.remove();
+          if (file) onFile(file);
+        },
+        { once: true }
+      );
+      document.body.append(input);
+      input.click();
+    },
+  });
+
+/**
  * 두 번 눌러 확정하는 버튼(지우기·초기화처럼 되돌릴 수 없는 일). 브라우저 기본 확인창(window.confirm) 대신 쓴다.
  * 처음 누르면 이름이 confirmLabel("정말 지우기"처럼 짧게)로 바뀌고(4초 또는 포커스를 잃으면 돌아온다), 그때 한 번 더 누르면 onConfirm.
  * 버튼 폭은 두 이름 중 긴 쪽이므로 confirmLabel은 label과 비슷한 길이로 쓴다.
