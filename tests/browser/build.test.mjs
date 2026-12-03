@@ -1198,43 +1198,52 @@ test("설정 '숫자 패드'로 데스크톱에서도 패드를 보이게 할 �
   await ctx.close();
 });
 
-test("고른 칸 테두리: 마우스로 골라도 보이고, 칸 선·판 테두리를 덮지 않는다", async () => {
-  const { ctx, page } = await openApp();
+test("고른 칸 테두리: 마우스로 골라도 보이고, 칸 선·판 테두리를 덮지 않고 네 변의 간격이 같다", async () => {
+  // 판의 선과 같은 SVG(.board-lines)에 같은 기기 픽셀 좌표로 그린다 — 소수 배율(125%)에서도 번지거나 한쪽으로 쏠리지 않는다
+  const { ctx, page } = await openApp({ viewport: { width: 1024, height: 720 }, deviceScaleFactor: 1.25 });
   await openPuzzle(page);
+  /** 고른 칸 테두리의 바깥 상자와, 그 바깥 네 방향으로 가장 가까운 구분선·판 안쪽 끝까지의 간격(기기 픽셀) */
+  const measure = () =>
+    page.locator(".board-lines").evaluate(svg => {
+      const rects = (/** @type {Element | null} */ path) =>
+        [...(path?.getAttribute("d") ?? "").matchAll(/M(-?[\d.]+) (-?[\d.]+)H(-?[\d.]+)V(-?[\d.]+)/g)].map(m =>
+          m.slice(1, 5).map(Number)
+        );
+      const sel = rects(svg.querySelector(".selection-line"));
+      if (!sel.length) return null;
+      const lines = [...svg.querySelectorAll(".board-line")].flatMap(rects);
+      const [x0, y0] = [Math.min(...lines.map(r => r[0])), Math.min(...lines.map(r => r[1]))];
+      const [x1, y1] = [Math.max(...lines.map(r => r[2])), Math.max(...lines.map(r => r[3]))];
+      const box = [
+        Math.min(...sel.map(r => r[0])),
+        Math.min(...sel.map(r => r[1])),
+        Math.max(...sel.map(r => r[2])),
+        Math.max(...sel.map(r => r[3])),
+      ];
+      const xEnds = [x0, ...lines.filter(r => r[3] - r[1] > r[2] - r[0]).map(r => r[2])];
+      const xStarts = [x1, ...lines.filter(r => r[3] - r[1] > r[2] - r[0]).map(r => r[0])];
+      const yEnds = [y0, ...lines.filter(r => r[2] - r[0] > r[3] - r[1]).map(r => r[3])];
+      const yStarts = [y1, ...lines.filter(r => r[2] - r[0] > r[3] - r[1]).map(r => r[1])];
+      return [
+        box[0] - Math.max(...xEnds.filter(v => v <= box[0])),
+        box[1] - Math.max(...yEnds.filter(v => v <= box[1])),
+        Math.min(...xStarts.filter(v => v >= box[2])) - box[2],
+        Math.min(...yStarts.filter(v => v >= box[3])) - box[3],
+      ];
+    });
   // 0: 판 왼쪽 위 모서리, 2: 오른쪽이 굵은 상자 경계, 20: 오른쪽·아래가 굵은 경계, 80: 판 오른쪽 아래 모서리
   for (const i of [0, 2, 20, 80]) {
     await cell(page, i).click();
-    const frame = await cell(page, i).evaluate(c => {
-      const after = getComputedStyle(c, "::after");
-      const box = c.getBoundingClientRect();
-      const style = getComputedStyle(c);
-      return {
-        content: after.content,
-        position: after.position,
-        inset: [after.top, after.right, after.bottom, after.left],
-        border: after.borderTopWidth,
-        outline: style.outlineStyle,
-        // 칸의 안쪽(padding box) = 테두리 상자에서 칸 자신의 선을 뺀 곳. ::after(absolute)는 이 안에 놓인다
-        padding: [
-          c.clientLeft,
-          c.clientTop,
-          box.width - c.clientWidth - c.clientLeft,
-          box.height - c.clientHeight - c.clientTop,
-        ],
-      };
-    });
-    assert.equal(frame.content, '""', `${i}: 테두리가 있다`);
-    assert.equal(frame.position, "absolute");
-    assert.deepEqual(frame.inset, ["1px", "1px", "1px", "1px"], `${i}: 칸 안쪽에서 1px 띄운다`);
-    assert.equal(frame.border, "2px");
-    assert.equal(frame.outline, "none", `${i}: 칸 선을 덮던 윤곽선은 없다`);
+    assert.equal(await cell(page, i).evaluate(c => getComputedStyle(c).outlineStyle), "none", `${i}: 윤곽선 없음`);
+    const gaps = await measure();
+    assert.ok(gaps, `${i}: 테두리가 있다`);
+    assert.ok(gaps[0] >= 1, `${i}: 선·판 테두리를 덮지 않는다 ${gaps}`);
+    assert.deepEqual(gaps, [gaps[0], gaps[0], gaps[0], gaps[0]], `${i}: 네 변의 간격이 같다`);
   }
-  // 굵은 경계 칸도 자기 선은 그대로 보인다(테두리는 padding box 안에만 그려진다)
-  assert.equal(await cell(page, 2).evaluate(c => getComputedStyle(c).borderRightWidth), "2px");
-  // 키보드로 옮겨도 같은 테두리
+  // 키보드로 옮겨도 같은 테두리(고른 칸 하나)
   await page.keyboard.press("ArrowLeft");
-  assert.equal(await cell(page, 79).evaluate(c => getComputedStyle(c, "::after").content), '""');
-  assert.equal(await cell(page, 80).evaluate(c => getComputedStyle(c, "::after").content), "none");
+  assert.equal(await page.locator(".cell.is-selected").getAttribute("data-index"), "79");
+  assert.ok(await measure());
   await ctx.close();
 });
 

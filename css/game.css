@@ -246,7 +246,8 @@ body[data-screen="play"] .home {
   grid-template-rows: repeat(9, var(--cell-size));
   border: var(--board-border) solid transparent;
   border-radius: var(--radius-l);
-  background: var(--surface);
+  /* 바탕은 .board-fills .board-surface(판의 선과 같은 좌표) */
+  background: transparent;
   overflow: hidden;
   user-select: none;
 }
@@ -324,59 +325,74 @@ body[data-screen="play"] .home {
   font-weight: 800;
 }
 
-.cell.is-peer {
-  background: var(--cell-peer);
+/* 칸 바탕(같은 줄·같은 숫자·고른 칸·실수·단서·색칠)은 판 안 맨 아래 SVG(.board-fills)에 판의 선과 같은 기기 픽셀
+   좌표로 칠한다(js/ui/board-lines.js paintCells) — 칸 배경을 CSS로 칠하면 소수 배율에서 선과 바탕 사이에 다른 색
+   1px이 섞인다. 바탕 조각은 칸의 상태 class를 그대로 달고, 색은 여기서 정한다. 칸 자신은 늘 투명 */
+.board-fills {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  shape-rendering: crispEdges;
 }
 
-.cell.is-same {
-  background: var(--cell-same);
+.board-surface {
+  fill: var(--surface);
 }
 
-.cell.is-selected {
-  background: var(--cell-selected);
+.cell-fill {
+  fill: transparent;
 }
 
-.board.is-multi-selected .cell.is-selected:not(.is-head) {
-  background: var(--cell-multi);
+.cell-fill.is-peer {
+  fill: var(--cell-peer);
+}
+
+.cell-fill.is-same {
+  fill: var(--cell-same);
+}
+
+.cell-fill.is-selected {
+  fill: var(--cell-selected);
+}
+
+.board.is-multi-selected .cell-fill.is-selected:not(.is-head) {
+  fill: var(--cell-multi);
+}
+
+.cell-fill.is-error {
+  fill: var(--cell-error-bg);
+}
+
+/* 단서 칸(이미 놓인 근거 숫자): 칸 전체를 근거 색으로 옅게. 앞 장면에서 본 단서는 더 옅게 */
+.cell-fill.is-hint-clue {
+  fill: color-mix(in srgb, var(--hint-on) 18%, var(--surface));
+}
+
+.cell-fill.is-hint-clue.is-hint-clue-past {
+  fill: color-mix(in srgb, var(--hint-on) 7%, var(--surface));
 }
 
 .cell.is-error {
   color: var(--cell-error);
-  background: var(--cell-error-bg);
 }
 
-/* 고른 칸 테두리: 마우스·터치·키보드 어느 쪽으로 골라도 같다.
-   칸 자신의 오른쪽·아래 선(굵은 3×3 경계일 수 있다)과 판 테두리를 덮지 않도록
-   칸의 안쪽(padding box) 기준으로 1px 띄워 그린다 → 어느 칸이든 선과 테두리 사이 간격이 같다.
-   포커스는 늘 고른 칸에 있으므로 따로 윤곽선을 그리지 않는다. */
+/* 고른 칸 테두리: 마우스·터치·키보드 어느 쪽으로 골라도 같다. 판의 선과 같은 SVG(.board-lines)에 같은 기기 픽셀
+   좌표로 그린다(js/ui/board-lines.js paintSelection) — 칸 안쪽 면에서 1px 띄운 2px 띠라 어느 배율에서도 선·판 테두리를
+   덮지 않고 네 변의 간격이 같다. 포커스는 늘 고른 칸에 있으므로 따로 윤곽선을 그리지 않는다. */
 .cell:focus-visible {
   outline: none;
 }
 
-.cell.is-selected::after {
-  content: "";
-  position: absolute;
-  inset: 1px;
-  border: 2px solid var(--accent);
-  pointer-events: none;
+.board-lines :is(.selection-line, .selection-head) {
+  fill: var(--accent);
 }
 
-/* 다중 선택: 일반 선택 칸은 옅은 테두리, 기준 셀(.is-head)은 진한 테두리와 모서리 표식 */
-.board.is-multi-selected .cell.is-selected:not(.is-head)::after {
-  border-width: 1px;
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-}
-
-.board.is-multi-selected .cell.is-head::before {
-  content: "";
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 7px;
-  height: 7px;
-  background: var(--accent);
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
-  pointer-events: none;
+/* 다중 선택: 일반 선택 칸은 옅은 1px 테두리, 기준 칸(.is-head)은 진한 테두리와 오른쪽 위 삼각 표식 */
+.board-lines .selection-line.is-faint {
+  fill: color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .board.is-multi-mode {
@@ -670,11 +686,6 @@ body[data-pad="hide"] .key-guide {
 .note.is-same {
   color: var(--accent);
   font-weight: 800;
-}
-
-/* 메모 모드: 고른 칸 테두리가 점선 */
-.board.is-note-mode .cell.is-selected::after {
-  border-style: dashed;
 }
 
 /* 만드는 중 카드: 판 위에 뜬다. .board-wrap.is-loading일 때만 보인다 */
@@ -1027,16 +1038,14 @@ body[data-pad="hide"] .key-guide {
   font: 800 calc(var(--cell-size) * 0.5) / 1 var(--font-num);
 }
 
-/* 단서 칸(이미 놓인 근거 숫자): 칸 전체를 근거 색으로 옅게, 숫자는 근거 색 */
+/* 단서 칸(이미 놓인 근거 숫자): 숫자는 근거 색(바탕은 .board-fills .cell-fill.is-hint-clue) */
 .cell.is-hint-clue {
-  background: color-mix(in srgb, var(--hint-on) 18%, var(--surface)) padding-box;
   color: var(--hint-on);
   font-weight: 900;
 }
 
 /* 앞 장면에서 본 단서: 더 옅게, 숫자는 본래 색(지금 장면의 단서만 눈에 띄게) */
 .cell.is-hint-clue.is-hint-clue-past {
-  background: color-mix(in srgb, var(--hint-on) 7%, var(--surface)) padding-box;
   color: var(--cell-given);
   font-weight: 800;
 }
@@ -1460,14 +1469,10 @@ body[data-pad="hide"] .key-guide {
   --chip-mark: var(--mark-6);
 }
 
-/* 칠한 칸: 선택·강조 바탕 위에 색을 한 겹 더 얹는다(선택이 보이게) */
-.cell.has-mark {
-  background-image: linear-gradient(var(--mark), var(--mark));
-}
-
+/* 칠한 칸: 선택·강조 바탕 위에 색을 한 겹 더 얹는다(선택이 보이게). 색은 칸의 --mark(.board-fills .cell-mark) */
 /* 힌트를 보는 동안은 색을 잠시 감춘다(힌트 그림과 섞이지 않게) */
-.board.has-hint .cell.has-mark {
-  background-image: none;
+.board.has-hint .cell-mark {
+  display: none;
 }
 
 /* ---- 직접 입력(편집): 판·숫자 현황·패드만 쓰고, 힌트·계기판·키 안내 대신 [비우기 | 검사하고 시작] ---- */
