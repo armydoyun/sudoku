@@ -87,7 +87,7 @@ const strongReason = (/** @type {number[]} */ cands, /** @type {Mark} */ from, /
   );
   return unit === undefined
     ? `두 자리 중 하나에는 ${josa(from[1], "이")} 들어가야 해요.`
-    : `${unitName(unit)}에서 ${josa(from[1], "이")} 들어갈 수 있는 자리는 이 두 칸뿐이에요.`;
+    : `${unitName(unit)}에서 ${josa(from[1], "이")} 들어갈 수 있는 자리는 ${cellName(from[0])}, ${cellName(to[0])} 두 칸뿐이에요.`;
 };
 
 // ---- 결과 장면 ----
@@ -141,9 +141,7 @@ const resultText = step => {
     return `결론: ${cellName(cell)}에 숫자 ${josa(digit, "을")} 넣을 수 있어요.`;
   }
   const n = step.eliminations.length;
-  return n === 1
-    ? `결론: ${markList(step.eliminations)} 후보를 지울 수 있어요.`
-    : `결론: ${markList(step.eliminations)} 후보, 모두 ${n}개를 지울 수 있어요. 적용하면 메모에 반영해요.`;
+  return `결론: ${markList(step.eliminations)} 후보를 지울 수 있어요${n > 1 ? `(${n}개)` : ""}.`;
 };
 
 // ---- 싱글 ----
@@ -326,7 +324,7 @@ const explainSubset = step => {
         { units: [house(unit)], cands }
       ),
       frame(
-        `${count(n)} 숫자가 ${count(n)} 칸에만 들어갈 수 있으니, 이 칸들은 ${josa(digits, "이")} 하나씩 나눠 차지해요. 다른 숫자가 들어갈 자리가 없어요.`,
+        `${count(n)} 숫자가 ${count(n)} 칸에만 들어갈 수 있으니, 이 칸들은 ${josa(digits, "이")} 하나씩 나눠 차지해요. 그러니 이 칸들에는 ${digits} 말고 다른 숫자가 들어갈 수 없어요.`,
         { units: [house(unit)], cells: step.visual.cells, cands }
       ),
       frame(`그래서 이 칸들에 함께 적힌 다른 후보 ${josa(join(others), "은")} 들어갈 수 없어요.`, {
@@ -337,7 +335,7 @@ const explainSubset = step => {
   }
   return [
     frame(
-      `${unitName(unit)}의 ${josa(cells, "을")} 보세요. 이 ${count(n)} 칸에 남은 후보를 모두 모아도 ${digits}, ${count(n)} 개뿐이에요.`,
+      `${unitName(unit)}에서 ${cells}, ${count(n)} 칸을 보세요. 이 칸들에 남은 후보를 모두 모아도 ${digits}, ${count(n)} 개뿐이에요.`,
       { units: [house(unit)], cells: step.visual.cells, cands }
     ),
     frame(
@@ -673,7 +671,7 @@ const explainRectangleExtended = ({ step, cands }) => {
           }
         ),
         frame(
-          `${unitName(unit)}에서 이 가상의 칸과 ${cellList(extraCells)}의 후보를 합치면 ${join(all)}, ${count(k)} 개예요. ${count(k)} 칸에 ${count(k)} 숫자이므로 네이키드 서브셋처럼 이 숫자들이 이 칸들에 하나씩 들어가요. 그래서 ${unitName(unit)}의 다른 칸(${targets})에서는 ${josa(join(all), "을")} 지울 수 있어요.`,
+          `${unitName(unit)}에서 이 가상의 칸과 ${cellList(extraCells)}의 후보를 합치면 ${join(all)}, ${count(k)} 개예요. ${count(k)} 칸에 ${count(k)} 숫자이므로 네이키드 서브셋처럼 이 숫자들이 이 칸들에 하나씩 들어가요. 그래서 ${unitName(unit)}의 다른 칸에는 ${josa(join(all), "이")} 들어갈 수 없어요.`,
           {
             units: [house(unit)],
             cells: [...roof.map(focus), ...extraCells.map(pattern)],
@@ -848,7 +846,7 @@ const explainColors = ({ step, cands }) => {
       : step.detail;
   return [
     frame(
-      `후보 ${digit}만 볼게요. ${strongReason(cands, first.from, first.to)} 그래서 ${name(first.from)}와 ${name(first.to)} 중 정확히 하나에 ${josa(digit, "이")} 들어가요(강한 링크).`,
+      `후보 ${digit}만 볼게요. ${strongReason(cands, first.from, first.to)} 그래서 둘 중 정확히 한 곳에 ${josa(digit, "이")} 들어가요(강한 링크).`,
       { cands: groups.filter(mark => mark.cell === first.from[0] || mark.cell === first.to[0]) }
     ),
     frame(
@@ -1082,171 +1080,235 @@ const explainSueDeCoq = ({ step, cands }) => {
       { units: [line, box], cands: [...pick("on"), ...pick("a"), ...pick("b")] }
     ),
     frame(
-      `그래서 ${josa(join(lineDigits), "은")} ${lineName}의 다른 칸에, ${josa(join(boxDigits), "은")} ${boxName}의 다른 칸에 들어갈 수 없어요.${neutral.length ? ` 어느 묶음에도 없는 ${josa(join(neutral), "은")} 겹친 칸에 들어가므로 두 단위 모두에서 지울 수 있어요.` : ""}`,
+      `그래서 ${josa(join(lineDigits), "은")} ${lineName}의 다른 칸에, ${josa(join(boxDigits), "은")} ${boxName}의 다른 칸에 들어갈 수 없어요.${neutral.length ? ` 어느 묶음에도 없는 ${josa(join(neutral), "은")} 겹친 칸에 들어가므로 두 단위의 다른 칸 어디에도 들어갈 수 없어요.` : ""}`,
       { units: [line, box], cands: [...pick("on"), ...pick("a"), ...pick("b")] }
     ),
   ];
 };
 
 // ---- 체인 ----
+// 링크 하나에 장면 하나를 쓰면 길어진다 → 강한 링크와 이어지는 약한 링크를 한 장면에("A가 빠지면 B가 들어가고, 그러면 C가 빠져요").
+
+/** @typedef {{ cells: number[], digit: number }} ChainNode 체인의 노드(묶음이면 그중 한 칸에 숫자가 들어간다) */
+/** @typedef {{ from: ChainNode, to: ChainNode, strong: boolean }} ChainLink */
+
+const single = (/** @type {Mark} */ [cell, digit]) => /** @type {ChainNode} */ ({ cells: [cell], digit });
+const nodeName = (/** @type {ChainNode} */ node) =>
+  node.cells.length === 1 ? name([node.cells[0], node.digit]) : `${cellList(node.cells)} 중 한 곳의 ${node.digit} 후보`;
+/** 노드의 자리: 한 칸이면 칸 이름, 묶음이면 "…중 한 곳" */
+const placeOf = (/** @type {ChainNode} */ node) =>
+  node.cells.length === 1 ? cellName(node.cells[0]) : `${cellList(node.cells)} 중 한 곳`;
+const nodeMarks = (/** @type {ChainNode} */ node, /** @type {Visual["cands"][number]["role"]} */ role) =>
+  onCands(
+    node.cells.map(cell => /** @type {Mark} */ ([cell, node.digit])),
+    role
+  );
+const sameCell = (/** @type {ChainNode} */ a, /** @type {ChainNode} */ b) =>
+  a.cells.length === 1 && b.cells.length === 1 && a.cells[0] === b.cells[0];
+/** 두 노드를 함께 담는 단위(강한 링크면 그 숫자 자리가 두 노드뿐인 단위). 없으면 -1 */
+const linkUnit = (
+  /** @type {number[]} */ cands,
+  /** @type {ChainNode} */ a,
+  /** @type {ChainNode} */ b,
+  /** @type {boolean} */ strong
+) => {
+  const cells = [...a.cells, ...b.cells];
+  return UNITS.findIndex(
+    members =>
+      cells.every(cell => members.includes(cell)) &&
+      (!strong || holders(cands, members, a.digit).length === cells.length)
+  );
+};
+
+/** 강한 링크: from이 빠지면 to가 들어간다 */
+const strongText = (/** @type {number[]} */ cands, /** @type {ChainNode} */ from, /** @type {ChainNode} */ to) => {
+  if (sameCell(from, to))
+    return `${cellName(from.cells[0])}에는 ${join(sortNum([from.digit, to.digit]))} 두 후보만 남아 있어서, ${josa(from.digit, "이")} 빠지면 ${josa(to.digit, "이")} 들어가요.`;
+  const unit = linkUnit(cands, from, to, true);
+  return unit < 0
+    ? `${nodeName(from)}가 빠지면 ${nodeName(to)}가 들어가요.`
+    : `${unitName(unit)}에서 ${josa(from.digit, "이")} 들어갈 수 있는 자리는 ${josa(placeOf(from), "과")} ${placeOf(to)}뿐이라, ${placeOf(from)}에서 빠지면 ${placeOf(to)}에 들어가요.`;
+};
+
+/** 약한 링크: from이 들어가면 to가 빠진다 */
+const weakText = (/** @type {number[]} */ cands, /** @type {ChainNode} */ from, /** @type {ChainNode} */ to) => {
+  if (sameCell(from, to)) return `그러면 같은 칸의 ${josa(to.digit, "은")} 빠져요.`;
+  const unit = linkUnit(cands, from, to, false);
+  return unit < 0
+    ? `그러면 ${nodeName(to)}는 빠져요.`
+    : `그러면 같은 ${unitName(unit)}에 있는 ${placeOf(to)}에서는 ${josa(to.digit, "이")} 빠져요.`;
+};
+
+/** 후보가 노드와 만나는 자리: "같은 칸에" / "4열에" */
+const meetPlace = (/** @type {Mark} */ [cell], /** @type {ChainNode} */ node) => {
+  if (node.cells.length === 1 && node.cells[0] === cell) return "같은 칸에";
+  const unit = UNITS.findIndex(members => members.includes(cell) && node.cells.every(other => members.includes(other)));
+  return unit < 0 ? "서로 보는 자리에" : `${unitName(unit)}에`;
+};
+
+/** 양 끝 중 하나는 들어간다 → 두 끝과 모두 부딪히는 후보가 빠지는 이유(같은 이유끼리 묶어) */
+const bothEndsText = (
+  /** @type {Mark[]} */ targets,
+  /** @type {ChainNode} */ first,
+  /** @type {ChainNode} */ last,
+  /** @type {[string, string]} */ labels
+) => {
+  /** @type {Map<string, Mark[]>} */
+  const groups = new Map();
+  for (const target of targets) {
+    const key = `${josa(labels[0], "과")} ${meetPlace(target, first)}, ${josa(labels[1], "과")} ${meetPlace(target, last)}`;
+    groups.set(key, [...(groups.get(key) ?? []), target]);
+  }
+  return [...groups].map(([key, list]) => `${markList(list)} 후보는 ${key} 함께 있어요.`).join(" ");
+};
+
+/**
+ * 링크 장면들: 강한 링크와 뒤따르는 약한 링크를 한 장면에
+ * @param {number[]} cands @param {ChainLink[]} links @param {Visual["links"]} background
+ */
+const linkFrames = (cands, links, background) => {
+  const inRole = (/** @type {ChainNode} */ node) => (node.cells.length > 1 ? "b" : "assumed-in");
+  const line = (/** @type {ChainLink} */ { from, to, strong }) =>
+    from.cells.length === 1 && to.cells.length === 1
+      ? [
+          {
+            from: /** @type {Mark} */ ([from.cells[0], from.digit]),
+            to: /** @type {Mark} */ ([to.cells[0], to.digit]),
+            strong,
+          },
+        ]
+      : [];
+  /** @type {Explanation[]} */
+  const frames = [];
+  for (let i = 0; i < links.length; i += 2) {
+    const strong = links[i];
+    const weak = links[i + 1];
+    const start = i === 0 ? `처음 후보인 ${nodeName(strong.from)}가 빠진다고 가정하고 따라가 볼게요. ` : "";
+    frames.push(
+      frame(
+        `${start}${strongText(cands, strong.from, strong.to)}${weak ? ` ${weakText(cands, weak.from, weak.to)}` : ""}`,
+        {
+          cands: [
+            ...nodeMarks(strong.from, "assumed-out"),
+            ...nodeMarks(strong.to, inRole(strong.to)),
+            ...(weak ? nodeMarks(weak.to, "assumed-out") : []),
+          ],
+          // 지금 따라가는 링크만 진하게, 체인의 나머지는 옅게 깔아 어디쯤인지 보인다
+          links: [
+            ...background.map(other => ({ ...other, faint: true })),
+            ...line(strong),
+            ...(weak ? line(weak) : []),
+          ],
+        }
+      )
+    );
+  }
+  return frames;
+};
+
+/** 체인의 끝: 처음 후보가 들어가거나, 빠지면 연결을 따라 끝 후보가 들어간다 */
+const chainEnd = (/** @type {Step} */ step, /** @type {ChainNode} */ first, /** @type {ChainNode} */ last) =>
+  frame(
+    `정리하면 ${nodeName(first)}가 들어가거나, 빠진다면 연결을 따라 ${nodeName(last)}가 들어가요. 어느 쪽이든 둘 중 하나는 들어가요. ${bothEndsText(step.eliminations, first, last, ["처음 후보", "끝 후보"])} 그래서 어느 쪽이 들어가도 ${step.eliminations.length > 1 ? "이 후보들은" : "이 후보는"} 빠져요.`,
+    {
+      cands: [...nodeMarks(first, "on"), ...nodeMarks(last, "on"), ...onCands(step.eliminations, "assumed-out")],
+      links: step.visual.links,
+    }
+  );
 
 /** @param {Scene} scene @returns {Explanation[]} */
 const explainChain = ({ step, cands }) => {
   const chain = /** @type {NonNullable<typeof step.chain>} */ (step.chain);
-  const first = chain[0];
-  const last = chain[chain.length - 1];
-  /** @type {Explanation[]} */
-  const frames = step.visual.links.map((link, index) => {
-    const { from, to, strong } = link;
-    const unit = CELL_UNITS[from[0]].find(group => from[0] !== to[0] && CELL_UNITS[to[0]].includes(group));
-    const rule = strong
-      ? strongReason(cands, from, to)
-      : from[0] === to[0]
-        ? "한 칸에는 숫자가 하나만 들어가요."
-        : `둘 다 ${unitName(/** @type {number} */ (unit))}에 있어서 함께 들어갈 수 없어요.`;
-    const source = strong ? "빠져요" : "들어가요";
-    const destination = strong ? "들어가야 해요" : "빠져요";
-    return frame(
-      `출발 · ${name(from)}가 ${source}.${index === 0 ? " 이렇게 가정해 볼게요." : ""}\n근거 · ${rule}\n도착 · ${name(to)}는 ${destination}.`,
+  const links = step.visual.links.map(({ from, to, strong }) => ({ from: single(from), to: single(to), strong }));
+  return [
+    ...linkFrames(cands, links, step.visual.links),
+    chainEnd(step, single(chain[0]), single(chain[chain.length - 1])),
+  ];
+};
+
+/** 스카이스크래퍼·투스트링 카이트: 두 줄의 강한 링크가 한쪽 끝에서 만나는 모양 @param {Scene} scene */
+const explainKite = ({ step }) => {
+  const [[a1, digit], [a2], [b1], [b2]] = /** @type {NonNullable<typeof step.chain>} */ (step.chain);
+  const [ua, ub] = step.visual.units.map(mark => mark.unit);
+  const meet = /** @type {number} */ (commonHouse(a2, b1));
+  const kite = step.technique === "two-string-kite";
+  const all = onCands(
+    [a1, a2, b1, b2].map(cell => /** @type {Mark} */ ([cell, digit])),
+    "on"
+  );
+  const [strongA, weak, strongB] = step.visual.links;
+  const d = (/** @type {string} */ kind) => josa(digit, /** @type {"이"} */ (kind));
+  return [
+    frame(
+      `후보 ${digit}만 볼게요. ${unitName(ua)}에서 ${d("이")} 들어갈 수 있는 자리는 ${cellName(a1)}, ${cellName(a2)} 두 칸뿐이고, ${unitName(ub)}에서도 ${cellName(b1)}, ${cellName(b2)} 두 칸뿐이에요. 두 줄 모두 둘 중 한 칸에는 꼭 ${d("이")} 들어가요.`,
+      { units: [house(ua), house(ub)], cands: all, links: [strongA, strongB] }
+    ),
+    frame(
+      kite
+        ? `${unitName(ua)}의 한쪽 끝 ${josa(cellName(a2), "과")} ${unitName(ub)}의 한쪽 끝 ${josa(cellName(b1), "은")} 같은 ${unitName(meet)}에 있어요. 상자에서 만난 두 줄이 연줄처럼 뻗은 모양이에요. 두 칸에 함께 ${d("이")} 들어갈 수는 없으니 적어도 한 칸은 비고, 그 줄의 반대쪽 끝 ${josa(cellName(a1), "과")} ${cellName(b2)} 중 적어도 한 칸에는 ${d("이")} 들어가요.`
+        : `두 줄의 한쪽 끝 ${josa(cellName(a2), "과")} ${josa(cellName(b1), "은")} 같은 ${unitName(meet)}에 있어요. 이 둘을 바닥으로 두 줄이 건물처럼 서 있는 모양이에요. 바닥 두 칸에 함께 ${d("이")} 들어갈 수는 없으니 적어도 한 칸은 비고, 그 줄의 꼭대기 ${josa(cellName(a1), "과")} ${cellName(b2)} 중 적어도 한 칸에는 ${d("이")} 들어가요.`,
+      {
+        units: [house(meet)],
+        cands: all,
+        links: [{ ...strongA, faint: true }, weak, { ...strongB, faint: true }],
+      }
+    ),
+    frame(
+      `${bothEndsText(step.eliminations, single([a1, digit]), single([b2, digit]), [cellName(a1), cellName(b2)])} 두 끝 중 어느 쪽에 ${d("이")} 들어가도 부딪히므로 ${step.eliminations.length > 1 ? "이 후보들은" : "이 후보는"} 빠져요.`,
       {
         cands: [
-          ...onCands([from], strong ? "assumed-out" : "assumed-in"),
-          ...onCands([to], strong ? "assumed-in" : "assumed-out"),
+          ...onCands(
+            [a1, b2].map(cell => /** @type {Mark} */ ([cell, digit])),
+            "on"
+          ),
+          ...onCands(step.eliminations, "assumed-out"),
         ],
-        // 지금 따라가는 링크만 진하게, 체인의 나머지는 옅게 깔아 어디쯤인지 보인다
-        links: [...step.visual.links.filter(other => other !== link).map(other => ({ ...other, faint: true })), link],
       }
-    );
-  });
-  for (const [endpoint, condition] of /** @type {const} */ ([
-    [first, `처음 후보인 ${name(first)}가 들어가는 경우예요.`],
-    [last, `처음 후보가 빠지는 경우예요. 앞에서 따라간 연결에 의해 ${name(last)}가 들어가요.`],
-  ])) {
-    /** @type {Map<string, Mark[]>} */
-    const conflicts = new Map();
-    for (const target of step.eliminations) {
-      const reason =
-        endpoint[0] === target[0] ? "같은 칸" : unitName(/** @type {number} */ (commonHouse(endpoint[0], target[0])));
-      conflicts.set(reason, [...(conflicts.get(reason) ?? []), target]);
-    }
-    const deductions = [...conflicts]
-      .map(([reason, targets]) => `${reason}에 있으므로 ${targets.map(name).join(", ")}는 빠져요.`)
-      .join(" ");
-    frames.push(
-      frame(`${condition} ${deductions}`, {
-        cands: [...onCands([endpoint], "assumed-in"), ...onCands(step.eliminations, "assumed-out")],
-      })
-    );
-  }
-  return frames;
+    ),
+  ];
 };
 
 /** 묶음 노드가 섞인 체인(Grouped AIC)·연속 루프 @param {Scene} scene */
 const explainNodeChain = ({ step, cands }) => {
   const nodes = /** @type {NonNullable<typeof step.nodes>} */ (step.nodes);
   const loop = step.technique === "continuous-loop";
-  const nodeName = (/** @type {{ cells: number[], digit: number }} */ node) =>
-    node.cells.length === 1
-      ? name([node.cells[0], node.digit])
-      : `${cellList(node.cells)} 중 한 곳의 ${node.digit} 후보`;
-  const marksOf = (
-    /** @type {{ cells: number[], digit: number }} */ node,
-    /** @type {Visual["cands"][number]["role"]} */ role
-  ) =>
-    onCands(
-      node.cells.map(cell => /** @type {Mark} */ ([cell, node.digit])),
-      role
-    );
   const all = step.visual.cands.filter(mark => mark.role === "a" || mark.role === "b");
-  const pairs = nodes.slice(1).map((to, i) => ({ from: nodes[i], to, strong: i % 2 === 0 }));
-  if (loop) pairs.push({ from: nodes[nodes.length - 1], to: nodes[0], strong: false });
-  const rule = (
-    /** @type {{ cells: number[], digit: number }} */ a,
-    /** @type {{ cells: number[], digit: number }} */ b,
-    /** @type {boolean} */ strong
-  ) => {
-    if (a.cells.length === 1 && b.cells.length === 1 && a.cells[0] === b.cells[0])
-      return strong
-        ? `이 칸에 남은 후보는 ${join(sortNum([a.digit, b.digit]))} 두 개뿐이에요.`
-        : "한 칸에는 숫자가 하나만 들어가요.";
-    const cells = [...a.cells, ...b.cells];
-    const unit = UNITS.findIndex(
-      (members, u) =>
-        cells.every(cell => members.includes(cell)) &&
-        (!strong || holders(cands, UNITS[u], a.digit).length === cells.length)
-    );
-    if (unit < 0) return strong ? "둘 중 하나에는 반드시 들어가요." : "둘이 함께 들어갈 수 없어요.";
-    return strong
-      ? `${unitName(unit)}에서 ${josa(a.digit, "이")} 들어갈 수 있는 자리는 이 두 곳뿐이에요.`
-      : `둘 다 ${unitName(unit)}에 있어서 함께 들어갈 수 없어요.`;
-  };
+  /** @type {ChainLink[]} */
+  const links = nodes.slice(1).map((to, i) => ({ from: nodes[i], to, strong: i % 2 === 0 }));
+  if (loop) links.push({ from: nodes[nodes.length - 1], to: nodes[0], strong: false });
   /** @type {Explanation[]} */
   const frames = [
     frame(
       loop
-        ? "강한 링크(둘 중 하나는 꼭 들어감)와 약한 링크(둘이 함께 들어갈 수 없음)가 번갈아 이어져 처음 자리로 돌아오는 고리를 찾았어요. 링크를 하나씩 따라가 볼게요."
+        ? "강한 링크(둘 중 하나는 꼭 들어감)와 약한 링크(둘이 함께 들어갈 수 없음)가 번갈아 이어져 처음 자리로 돌아오는 고리를 찾았어요. 링크를 따라가 볼게요."
         : "줄과 상자가 겹치는 자리에 모인 같은 숫자 후보는 '그중 한 곳에 들어간다'를 후보 하나처럼 다룰 수 있어요. 이런 묶음을 섞어 강한 링크와 약한 링크를 번갈아 이어 볼게요.",
       { cands: all, links: step.visual.links }
     ),
-    ...pairs.map(({ from, to, strong }, index) =>
-      frame(
-        `출발 · ${nodeName(from)}가 ${strong ? "빠져요" : "들어가요"}.${index === 0 ? " 이렇게 가정해 볼게요." : ""}\n근거 · ${rule(from, to, strong)}\n도착 · ${nodeName(to)}는 ${strong ? "들어가야 해요" : "빠져요"}.`,
-        {
-          cands: [
-            ...marksOf(from, strong ? "assumed-out" : from.cells.length > 1 ? "b" : "assumed-in"),
-            ...marksOf(to, strong ? (to.cells.length > 1 ? "b" : "assumed-in") : "assumed-out"),
-          ],
-          // 묶음 노드는 자리가 여럿이라 선은 한 칸짜리 노드끼리만
-          links: [
-            ...step.visual.links.map(other => ({ ...other, faint: true })),
-            ...(from.cells.length === 1 && to.cells.length === 1
-              ? [
-                  {
-                    from: /** @type {Mark} */ ([from.cells[0], from.digit]),
-                    to: /** @type {Mark} */ ([to.cells[0], to.digit]),
-                    strong,
-                  },
-                ]
-              : []),
-          ],
-        }
-      )
-    ),
+    ...linkFrames(cands, links, step.visual.links),
   ];
-  const clash = (/** @type {Mark} */ [cell, digit], /** @type {{ cells: number[], digit: number }} */ node) =>
+  const clash = (/** @type {Mark} */ [cell, digit], /** @type {ChainNode} */ node) =>
     node.cells.length === 1 && node.cells[0] === cell
       ? digit !== node.digit
       : digit === node.digit && node.cells.every(other => other !== cell && sees(cell, other));
-  if (loop) {
-    frames.push(
-      frame(
-        "고리를 한 바퀴 돌면 처음 가정으로 그대로 돌아와요. 첫 후보가 들어간다고 해도 같은 식으로 맞물려요. 그래서 고리의 약한 링크로 이어진 두 후보는 둘 중 정확히 하나가 들어가요.",
-        { cands: all, links: step.visual.links }
-      )
-    );
-    const weak = pairs.filter(pair => !pair.strong);
-    for (const { from, to } of weak) {
-      const targets = step.eliminations.filter(target => clash(target, from) && clash(target, to));
-      if (!targets.length) continue;
-      frames.push(
-        frame(
-          `${nodeName(from)}와 ${nodeName(to)} 중 하나는 들어가요. 둘을 모두 보는 ${targets.map(name).join(", ")}는 빠져요.`,
-          {
-            cands: [...marksOf(from, "on"), ...marksOf(to, "on"), ...onCands(targets, "assumed-out")],
-          }
-        )
-      );
-    }
-    return frames;
-  }
-  const first = nodes[0];
-  const last = nodes[nodes.length - 1];
+  if (!loop) return [...frames, chainEnd(step, nodes[0], nodes[nodes.length - 1])];
   frames.push(
     frame(
-      `처음 후보가 들어가는 경우와, 처음 후보가 빠져서 연결을 따라 ${nodeName(last)}가 들어가는 경우가 있어요. 어느 쪽이든 ${nodeName(first)}와 ${nodeName(last)} 중 하나는 들어가요. 둘을 모두 보는 ${step.eliminations.map(name).join(", ")}는 빠져요.`,
-      { cands: [...marksOf(first, "on"), ...marksOf(last, "on"), ...onCands(step.eliminations, "assumed-out")] }
+      "고리를 한 바퀴 돌면 처음 가정으로 그대로 돌아와요. 첫 후보가 들어간다고 해도 같은 식으로 맞물려요. 그래서 고리의 약한 링크로 이어진 두 후보는 둘 중 정확히 하나가 들어가요.",
+      { cands: all, links: step.visual.links }
     )
   );
+  for (const { from, to } of links.filter(link => !link.strong)) {
+    const targets = step.eliminations.filter(target => clash(target, from) && clash(target, to));
+    if (!targets.length) continue;
+    frames.push(
+      frame(
+        `${nodeName(from)}와 ${nodeName(to)} 중 하나는 들어가요. 둘을 모두 보는 ${markList(targets)} 후보는 빠져요.`,
+        {
+          cands: [...nodeMarks(from, "on"), ...nodeMarks(to, "on"), ...onCands(targets, "assumed-out")],
+        }
+      )
+    );
+  }
   return frames;
 };
 
@@ -1255,6 +1317,7 @@ const explainNodeChain = ({ step, cands }) => {
 /** @param {Scene} scene @param {number[]} board @returns {Explanation[]} */
 const lessonOf = (scene, board) => {
   const { step } = scene;
+  if (step.technique === "skyscraper" || step.technique === "two-string-kite") return explainKite(scene);
   if (step.chain) return explainChain(scene);
   if (step.nodes) return explainNodeChain(scene);
   switch (step.technique) {
