@@ -1556,19 +1556,34 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.ok(bounds.x + bounds.width <= 320);
   const next = card.getByRole("button", { name: "다음 장면" });
   assert.match(await hintText(page), /빈칸을 살펴보면서/);
+  // 단위는 칸마다 하나씩 그리고 칸 집합의 바깥 변에만 테두리를 둔다(겹친 단위도 외곽선 하나)
   const house = page.locator(".hint-overlay div.house-focus");
-  assert.equal(await house.count(), 1);
-  const area = await house.boundingBox();
-  assert.ok(
-    Math.abs(board.x + board.width - area.x - area.width - 2) < 0.15,
-    "오른쪽 상자의 강조는 보드 테두리 안에서 끝난다"
-  );
+  assert.equal(await house.count(), 9);
+  const right = Math.max(...(await house.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().right))));
+  assert.ok(Math.abs(board.x + board.width - right - 2) < 0.15, "오른쪽 상자의 강조는 보드 테두리 안에서 끝난다");
   assert.deepEqual(await hintGridErrors(page), []);
-  const outline = await house.evaluate(element => {
-    const style = getComputedStyle(element, "::after");
-    return [style.top, style.right, style.bottom, style.left, style.borderTopWidth];
-  });
-  assert.deepEqual(outline, ["0px", "0px", "0px", "0px", "2px"], "테두리는 강조 항목의 안쪽 면에 붙는다");
+  const edge = (/** @type {import("playwright").Locator} */ node) =>
+    node.evaluate(element => {
+      const style = getComputedStyle(element, "::after");
+      return [
+        style.top,
+        style.left,
+        style.borderTopWidth,
+        style.borderLeftWidth,
+        style.borderRightWidth,
+        style.borderBottomWidth,
+      ];
+    });
+  assert.deepEqual(
+    await edge(house.first()),
+    ["0px", "0px", "2px", "2px", "0px", "0px"],
+    "왼쪽 위 칸: 바깥 변(위·왼쪽)에만 테두리, 안쪽 면에 붙는다"
+  );
+  assert.deepEqual(
+    await edge(house.last()),
+    ["0px", "0px", "0px", "0px", "2px", "2px"],
+    "오른쪽 아래 칸: 바깥 변(오른쪽·아래)에만 테두리"
+  );
   let sawExclusion = false;
   let sawPlacedClue = false;
   const blockedSeen = new Set();
@@ -1622,7 +1637,7 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   await page.locator("#hint-step").click();
   assert.deepEqual(await hintGridErrors(page), []);
   assert.deepEqual(
-    await house.evaluate(element => {
+    await house.last().evaluate(element => {
       const style = getComputedStyle(element);
       return [style.borderRightWidth, style.borderBottomWidth];
     }),
@@ -1686,6 +1701,19 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   assert.equal(await overlayCount(page, ".mark-on"), chainMarks);
   assert.equal(await card.locator(".hint-tag-link-strong").count(), 1);
   assert.equal(await card.locator(".hint-tag-link-weak").count(), 1);
+  // 링크 꼬리표를 짚으면 그 종류의 선만 굵고 진하게, 다른 종류는 흐리게
+  const linkStyle = selector =>
+    page
+      .locator(`.hint-overlay ${selector}`)
+      .first()
+      .evaluate(path => [getComputedStyle(path).strokeWidth, getComputedStyle(path).opacity]);
+  await card.locator(".hint-tag-link-strong").hover();
+  assert.deepEqual(await linkStyle(".link-strong"), ["3.5px", "1"]);
+  assert.equal((await linkStyle(".link-weak"))[1], "0.12");
+  await card.locator(".hint-tag-link-weak").hover();
+  assert.deepEqual(await linkStyle(".link-weak"), ["3.5px", "1"]);
+  assert.equal((await linkStyle(".link-strong"))[1], "0.12");
+  await page.mouse.move(0, 0);
   const result = card.getByRole("radio", { name: "결과만", exact: true });
   const evidence = card.getByRole("radio", { name: "근거와 결과", exact: true });
   assert.equal(await evidence.getAttribute("aria-checked"), "true");
@@ -1834,7 +1862,8 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
   }
   await page.keyboard.press("g");
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.waitForFunction(() => !document.querySelector("#hint-card").classList.contains("is-floating"));
+  // 좁아지면 카드는 숫자 패드 자리로 옮겨진다(화면 크기 변경 이벤트 뒤) — 옮겨진 다음에 잰다
+  await page.waitForFunction(() => document.querySelector("#hint-dock-pad > #hint-card") !== null);
   const rotated = await geometry([...board, ...controls]);
   await page.keyboard.press("g");
   assert.deepEqual(await geometry([...board, ...controls]), rotated);
