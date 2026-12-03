@@ -14,6 +14,7 @@ import { findHint } from "../../js/core/hint.js";
 import { dailySeed } from "../../js/core/daily.js";
 import { createPractice, practiceScene } from "../../js/core/practice.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
+import { COURSE } from "../../js/core/course.js";
 import { launchOptions } from "../helpers/browser.mjs";
 
 const SEED = 4242;
@@ -432,6 +433,41 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   assert.equal(await stat("streak-best"), "0판");
   await page.locator("#records-close").click();
   assert.equal(await page.locator('#mode-list .menu-row[data-difficulty="easy"] .mode-best').textContent(), "");
+  await ctx.close();
+});
+
+test("단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 적히고 결과 카드의 다음 퍼즐로 다음 단계가 열린다", async () => {
+  const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
+  const row = page.locator("#open-course");
+  assert.match((await row.textContent()) ?? "", /단계별 코스.*0\/50/);
+  await row.click();
+  const stages = page.locator("#course [data-stage]");
+  assert.equal(await stages.count(), COURSE.length);
+  assert.equal(await stages.nth(0).isDisabled(), false);
+  assert.equal(await stages.nth(1).isDisabled(), true);
+  assert.equal(await page.locator("#course .course-chapter").count(), 9);
+  assert.equal(await stages.nth(0).evaluate(node => node === document.activeElement), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await stages.nth(0).click();
+  await waitBoard(page);
+  const [first, second] = COURSE;
+  assert.equal(await page.locator("#session-title").textContent(), "단계별 코스 1/50 · 입문 퍼즐");
+  await solveAll(page, generate(first.seed, first.difficulty));
+  await page.locator("#result-next").click();
+  await waitBoard(page);
+  assert.equal(await page.locator("#session-title").textContent(), "단계별 코스 2/50 · 입문 퍼즐");
+  assert.deepEqual(await boardDigits(page), generate(second.seed, second.difficulty).puzzle);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.course") ?? "null")), {
+    done: [0],
+  });
+  // 메뉴: 1/50, 지도에서 두 번째 단계가 "다음"으로 열리고 세 번째는 잠겨 있다
+  await page.keyboard.press("Escape");
+  assert.match((await page.locator("#open-course").textContent()) ?? "", /1\/50/);
+  await page.locator("#open-course").click();
+  assert.match((await stages.nth(0).textContent()) ?? "", /완료/);
+  assert.match((await stages.nth(1).textContent()) ?? "", /다음/);
+  assert.equal(await stages.nth(2).isDisabled(), true);
+  assert.deepEqual(errors, []);
   await ctx.close();
 });
 

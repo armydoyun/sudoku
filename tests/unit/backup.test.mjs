@@ -13,7 +13,7 @@ const records = () => {
 };
 
 test("백업에는 이 게임의 설정·기록·진행 중인 판·해법 연습만 담는다", () => {
-  for (const key of ["sudoku.settings", "sudoku.records", "sudoku.current", "sudoku.practice.x-wing"])
+  for (const key of ["sudoku.settings", "sudoku.records", "sudoku.current", "sudoku.course", "sudoku.practice.x-wing"])
     assert.ok(isBackupKey(key), key);
   for (const key of ["sudoku.hint-preview.checked", "tetris.records", "sudoku.practice.", "sudoku.records.old"])
     assert.ok(!isBackupKey(key), key);

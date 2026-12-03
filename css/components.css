@@ -428,6 +428,13 @@
   margin-right: auto;
 }
 
+/* ---- 단계별 코스: 장 제목 옆 진행(n/m) ---- */
+.course-chapter-meta {
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
 /* ---- 기록: 백업 [내보내기][가져오기][바꾸기] — 좁으면 줄을 바꾼다 ---- */
 .backup-actions {
   display: flex;
