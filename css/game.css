@@ -1506,3 +1506,95 @@ body.is-editing .share-game {
 .stage.is-editing .hint-feedback {
   color: var(--text);
 }
+
+/* ---- 시험 중: 판의 선을 한 곳(SVG)에서 그린다 — js/ui/board-lines.js. 판에 .is-drawn-lines가 있을 때만(지금은 힌트 견본) ----
+   CSS 테두리 두께는 남겨 배치를 그대로 두고 색만 투명하게. 판 테두리·칸 구분선·강조 외곽선은 판 위 SVG(.board-lines),
+   강조 바탕은 판 안 SVG(.hint-fills) — 모두 같은 기기 픽셀 좌표라 서로 겹치거나 틈이 생기지 않는다 */
+.board.is-drawn-lines {
+  border-color: transparent;
+}
+
+.board.is-drawn-lines > .cell {
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+
+.board-lines {
+  position: absolute;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.board-lines .board-frame,
+.board-lines .board-line-box {
+  fill: var(--grid-box);
+}
+
+.board-lines .board-line {
+  fill: var(--grid-line);
+}
+
+/* 선·외곽선·바탕·판 테두리는 같은 SVG 안에서 crispEdges로 — 브라우저가 SVG를 놓는 자리가 반 픽셀 어긋나도 모두 같은 쪽으로 맞춰져
+   서로 겹치거나 틈이 생기지 않고 번지지 않는다 */
+.board-lines :is(.board-frame, .board-line, .area-line),
+.hint-fills path {
+  shape-rendering: crispEdges;
+}
+
+.board-lines .area-line {
+  --hint-ink: var(--hint-on);
+  fill: var(--hint-ink);
+}
+
+.board-lines :is(.area-line-cover, .area-line-b, [data-group="B"]) {
+  --hint-ink: var(--hint-two);
+}
+
+.board-lines [data-group="A"] {
+  --hint-ink: var(--hint-on);
+}
+
+.board-lines [data-group="C"] {
+  --hint-ink: var(--hint-four);
+}
+
+.board-lines [data-group="D"] {
+  --hint-ink: var(--hint-result);
+}
+
+.board-lines .area-line-pattern {
+  fill: none;
+}
+
+.hint-overlay > .hint-fills {
+  pointer-events: none;
+}
+
+.hint-fills > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hint-fills path {
+  fill: color-mix(in srgb, var(--hint-ink) 11%, transparent);
+}
+
+.hint-fills .area-cell {
+  fill: color-mix(in srgb, var(--hint-ink) 16%, transparent);
+}
+
+.hint-fills :is(.area-cell-a, .area-cell-b, .area-cell[data-group]) {
+  fill: color-mix(in srgb, var(--hint-ink) 20%, transparent);
+}
+
+.hint-fills .area-cell.is-inside {
+  fill: color-mix(in srgb, var(--hint-ink) 30%, transparent);
+}
+
+.hint-fills .area-cell-pattern.is-inside {
+  fill: color-mix(in srgb, var(--hint-ink) 20%, transparent);
+}

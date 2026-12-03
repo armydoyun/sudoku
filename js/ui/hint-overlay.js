@@ -1,6 +1,7 @@
 // 실제 보드 그리드에 하우스, 셀, 후보를 절대 위치 그리드 항목으로 올린다.
 import { UNITS, colOf, rowOf } from "../core/logic/grid.js";
 import { el } from "./dom.js";
+import { boardLinesOf } from "./board-lines.js";
 
 /** @typedef {import("../core/logic/step.js").Visual} Visual */
 
@@ -166,6 +167,7 @@ export const createOverlay = board => {
     clues = [];
     root.replaceChildren();
     drawn = null;
+    boardLinesOf(board)?.setHint(null);
     board.classList.remove("has-hint");
   };
 
@@ -335,7 +337,10 @@ export const createOverlay = board => {
       frames.set(cell, { role, group });
     }
     const inArea = (/** @type {number} */ c) => baseCells.has(c) || coverCells.has(c);
-    // 바탕
+    // 바탕(선 그리기가 붙은 판은 같은 좌표의 SVG로 — js/ui/board-lines.js)
+    const lines = boardLinesOf(board);
+    /** @type {Array<{ cell: number, cls: string, group?: string }>} */
+    const fills = [];
     for (const cell of new Set([...baseCells, ...coverCells, ...frames.keys()])) {
       const frame = frames.get(cell);
       const cls = [
@@ -347,7 +352,9 @@ export const createOverlay = board => {
       ]
         .filter(Boolean)
         .join(" ");
-      add(el("div", { class: cls, "data-group": frame?.group ?? baseGroup.get(cell) }), rowOf(cell), colOf(cell));
+      const group = frame?.group ?? baseGroup.get(cell);
+      if (lines) fills.push({ cell, cls, group });
+      else add(el("div", { class: cls, "data-group": group }), rowOf(cell), colOf(cell));
     }
     // 외곽선: 단위 영역 + 단위 밖 강조 칸 묶음
     /** @type {Outline[]} */
@@ -360,7 +367,14 @@ export const createOverlay = board => {
       const { role, group } = /** @type {{ role: string, group?: string }} */ (frames.get(part[0]));
       outlines.push({ cells: new Set(part), kind: role === "pivot" ? "pivot" : "cell", role, group });
     }
-    if (outlines.length) root.append(areaLayer(outlines));
+    if (lines) {
+      const fillHost = el("div", { class: "hint-fills" });
+      fillHost.style.gridArea = "1 / 1 / span 9 / span 9";
+      setGridEdges(fillHost, 8, 8);
+      fillHost.append(document.createElementNS(SVG, "svg"));
+      root.prepend(fillHost);
+      lines.setHint({ fills, outlines, fillHost });
+    } else if (outlines.length) root.append(areaLayer(outlines));
     // 그룹 글자: 그룹 칸이 붙어 있는 묶음마다 하나(단위에 붙은 그룹은 그 영역마다 하나)
     const ghostMarks = new Map(/** @type {Array<[number, Visual["cands"]]>} */ ([]));
     for (const mark of visual.cands) ghostMarks.set(mark.cell, [...(ghostMarks.get(mark.cell) ?? []), mark]);
