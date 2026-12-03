@@ -3,11 +3,9 @@
 // npm run build:pages → deploy-pages/ : 위 파일 + 설치형 앱(PWA) 매니페스트·아이콘. GitHub Pages가 이 폴더를 올린다.
 import { build as esbuild, transform } from "esbuild";
 import crypto from "node:crypto";
-import { gzipSync } from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { WORKER_SOURCE_GLOBAL } from "../js/app/generate-client.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ICON = "assets/brand/mark.svg";
@@ -33,22 +31,6 @@ const escapeClosing = (code, tag) => code.replace(new RegExp(`</${tag}`, "gi"), 
 /** index.html이 링크한 스타일시트 경로들(나온 순서대로) */
 export const cssHrefs = html => [...html.matchAll(STYLE_LINK)].map(m => m[1]);
 
-/** 퍼즐 생성 Worker(js/workers/generate.js)를 따로 묶은 소스 — 본 스크립트 맨 앞 전역 문자열로 넣는다(Blob Worker) */
-export const buildWorker = async () => {
-  const bundle = await esbuild({
-    entryPoints: [path.join(ROOT, "js", "workers", "generate.js")],
-    bundle: true,
-    format: "iife",
-    minify: true,
-    charset: "utf8",
-    legalComments: "none",
-    target: "es2020",
-    write: false,
-    logLevel: "silent",
-  });
-  return bundle.outputFiles[0].text;
-};
-
 export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") } = {}) => {
   // 소스의 주석 줄과 태그 앞 들여쓰기만 줄인다. 인라인 스타일·스크립트는 나중에 붙인다.
   let html = fs
@@ -57,14 +39,11 @@ export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") 
     .replace(/^[ \t]+(?=<)/gm, "");
   const sheets = cssHrefs(html);
   if (sheets.length === 0) throw new Error("index.html에 스타일시트 링크가 없습니다");
-  const worker = await buildWorker();
   const [bundle, styles] = await Promise.all([
+    // 진입점 js/bundle.js: 같은 스크립트가 페이지에서는 게임, Worker 안에서는 생성기(생성기를 두 벌 담지 않는다)
     esbuild({
-      banner: {
-        js: `var ${WORKER_SOURCE_GLOBAL} = ${JSON.stringify(gzipSync(worker, { level: 9 }).toString("base64"))};`,
-      },
       define: { "globalThis.__SUDOKU_BUNDLED__": "true" },
-      entryPoints: [path.join(ROOT, "js", "main.js")],
+      entryPoints: [path.join(ROOT, "js", "bundle.js")],
       bundle: true,
       format: "iife",
       minify: true,

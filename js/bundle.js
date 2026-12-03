@@ -1,0 +1,14 @@
+// 한 파일 배포본(tools/build.mjs)의 진입점. 같은 스크립트가 페이지에서는 게임(main.js)을, Worker 안에서는 퍼즐 생성기를 돈다.
+// 생성기 소스를 따로 한 벌 더 담지 않고, 이 스크립트 글을 그대로 Blob Worker로 다시 띄운다(js/app/generate-client.js) —
+// 배포본에 생성기·풀이기가 두 번 들어가지 않는다. 개발용(ES 모듈)은 js/main.js를 바로 열고 Worker는 js/workers/generate.js다.
+import { WORKER_SOURCE_GLOBAL } from "./app/generate-client.js";
+
+if (typeof document === "undefined") {
+  // Worker: 메시지를 받는 생성기만 켠다(화면 코드는 불러오지 않는다)
+  import("./workers/generate.js");
+} else {
+  // 페이지: 지금 실행 중인 인라인 스크립트의 글을 Worker 소스로 남겨 두고 게임을 시작한다
+  /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (globalThis))[WORKER_SOURCE_GLOBAL] =
+    document.currentScript?.textContent ?? "";
+  import("./main.js");
+}
