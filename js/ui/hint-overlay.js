@@ -181,26 +181,30 @@ export const createOverlay = board => {
     const scale = box.width / layer.offsetWidth;
     const width = box.width / scale;
     const height = box.height / scale;
-    // 칸의 테두리 상자(오른쪽·아래 구분선 포함)는 판을 빈틈없이 덮는다 → 열·행 경계 좌표.
+    // 칸의 테두리 상자(오른쪽·아래 구분선 포함)는 판을 빈틈없이 덮는다 → 열·행 시작 좌표(xs·ys).
     // 경계는 기기 픽셀에 직접 맞춘다(crispEdges가 따로 반올림하면 판 테두리와 1픽셀 어긋날 수 있다).
-    // 판 바깥 끝은 늘 안쪽으로(위·왼쪽은 올림, 아래·오른쪽은 내림) — 외곽선이 판 테두리 픽셀을 덮지 않게
+    // 칸 안쪽 면의 끝은 늘 안쪽으로(위·왼쪽은 올림, 아래·오른쪽은 내림) — 반 픽셀에 걸려도 판 테두리·칸 구분선을 덮지 않게
     const dpr = devicePixelRatio || 1;
     const originX = box.left;
     const originY = box.top;
     /** @param {number} at 화면 좌표 @param {number} origin 레이어 시작 @param {(n: number) => number} snap */
     const local = (at, origin, snap) => (snap(at * dpr) / dpr - origin) / scale;
     const xs = [
-      ...[...Array(9).keys()].map(c =>
-        local(cells[c].getBoundingClientRect().left, originX, c === 0 ? Math.ceil : Math.round)
-      ),
+      ...[...Array(9).keys()].map(c => local(cells[c].getBoundingClientRect().left, originX, Math.ceil)),
       local(box.right, originX, Math.floor),
     ];
     const ys = [
-      ...[...Array(9).keys()].map(r =>
-        local(cells[r * 9].getBoundingClientRect().top, originY, r === 0 ? Math.ceil : Math.round)
-      ),
+      ...[...Array(9).keys()].map(r => local(cells[r * 9].getBoundingClientRect().top, originY, Math.ceil)),
       local(box.bottom, originY, Math.floor),
     ];
+    // 칸 안쪽 면의 오른쪽·아래 끝(그 칸의 구분선 바로 앞). 외곽선은 이 안쪽 면에만 그려 칸 구분선을 덮지 않는다
+    const innerEdge = (/** @type {Element} */ cell, /** @type {"right" | "bottom"} */ side) => {
+      const r = cell.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(cell)[side === "right" ? "borderRightWidth" : "borderBottomWidth"]) || 0;
+      return r[side] - line * scale;
+    };
+    const xr = [...Array(9).keys()].map(c => local(innerEdge(cells[c], "right"), originX, Math.floor));
+    const yb = [...Array(9).keys()].map(r => local(innerEdge(cells[r * 9], "bottom"), originY, Math.floor));
     const boardBorder = parseFloat(getComputedStyle(board).getPropertyValue("--board-border")) || 2;
     const svg = document.createElementNS(SVG, "svg");
     svg.setAttribute("width", String(width));
@@ -233,12 +237,15 @@ export const createOverlay = board => {
       };
       for (const c of set) {
         const [r, k] = [rowOf(c), colOf(c)];
-        const [x0, x1, y0, y1] = [xs[k], xs[k + 1], ys[r], ys[r + 1]];
-        if (!has(r - 1, k)) band(x0, y0, x1 - x0, w);
-        if (!has(r + 1, k)) band(x0, y1 - w, x1 - x0, w);
-        if (!has(r, k - 1)) band(x0, y0, w, y1 - y0);
-        if (!has(r, k + 1)) band(x1 - w, y0, w, y1 - y0);
-        // 안쪽으로 꺾이는 모서리
+        // 칸 안쪽 면(x0~x1, y0~y1). 이웃도 집합 안이면 그쪽 구분선을 건너 이웃 칸 시작(xs·ys)까지 이어 그린다
+        const [x0, x1, y0, y1] = [xs[k], xr[k], ys[r], yb[r]];
+        const xEnd = has(r, k + 1) ? xs[k + 1] : x1;
+        const yEnd = has(r + 1, k) ? ys[r + 1] : y1;
+        if (!has(r - 1, k)) band(x0, y0, xEnd - x0, w);
+        if (!has(r + 1, k)) band(x0, y1 - w, xEnd - x0, w);
+        if (!has(r, k - 1)) band(x0, y0, w, yEnd - y0);
+        if (!has(r, k + 1)) band(x1 - w, y0, w, yEnd - y0);
+        // 안쪽으로 꺾이는 모서리(두 이웃은 집합 안, 대각선 칸은 밖): 모서리의 작은 정사각형 + 오른쪽·아래로 이어지는 구분선 구간
         if (!dashed)
           for (const [dr, dc] of [
             [-1, -1],
@@ -246,8 +253,13 @@ export const createOverlay = board => {
             [1, -1],
             [1, 1],
           ])
-            if (has(r + dr, k) && has(r, k + dc) && !has(r + dr, k + dc))
-              bands.push([dc < 0 ? x0 : x1 - w, dr < 0 ? y0 : y1 - w, w, w]);
+            if (has(r + dr, k) && has(r, k + dc) && !has(r + dr, k + dc)) {
+              const left = dc < 0 ? x0 : x1 - w;
+              const right = dc < 0 ? x0 + w : xs[k + 1];
+              const top = dr < 0 ? y0 : y1 - w;
+              const bottom = dr < 0 ? y0 + w : ys[r + 1];
+              bands.push([left, top, right - left, bottom - top]);
+            }
       }
       const path = document.createElementNS(SVG, "path");
       path.setAttribute("d", bands.map(([x, y, bw, bh]) => `M${x} ${y}h${bw}v${bh}h${-bw}Z`).join(""));
