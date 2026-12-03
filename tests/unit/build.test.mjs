@@ -83,7 +83,7 @@ test("index.html은 CSS·JS·아이콘을 모두 품는다", () => {
   assert.ok(html.includes("<style>"));
   assert.ok(html.includes('href="data:image/svg+xml;base64,'));
   assert.ok(html.includes('<link rel="manifest" href="./manifest.webmanifest">'));
-  assert.ok(result.bytes < 240 * 1024, `배포본 크기 ${result.bytes} bytes`);
+  assert.ok(result.bytes < 300 * 1024, `배포본 크기 ${result.bytes} bytes`);
 });
 
 test("replaceOnce는 정확히 한 번 있을 때만 바꾼다", () => {

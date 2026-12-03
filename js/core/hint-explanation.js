@@ -830,19 +830,33 @@ const explainColors = ({ step, cands }) => {
     .map(mark => ({ ...mark, role: mark.role === "off" ? opposite : mark.role }));
   const [first] = step.visual.links;
   const sides = groups.filter(mark => mark.role === opposite && removed.has(mark.cell));
-  const target = step.eliminations[0][0];
-  const witness = wrap
-    ? sides.find(left => sides.some(right => left !== right && sees(left.cell, right.cell)))
-    : groups.find(mark => mark.role === "a" && sees(mark.cell, target));
-  const second = wrap
-    ? sides.find(mark => witness && mark !== witness && sees(mark.cell, witness.cell))
-    : groups.find(mark => mark.role === "b" && sees(mark.cell, target));
   const label = (/** @type {string} */ role) => `${role.toUpperCase()} 그룹`;
-  const pairText =
-    witness && second
-      ? wrap
-        ? `${label(opposite)}의 ${josa(cellName(witness.cell), "과")} ${josa(cellName(second.cell), "은")} 같은 ${unitName(/** @type {number} */ (commonHouse(witness.cell, second.cell)))}에 있어요. 한 단위에 ${josa(digit, "이")} 두 번 들어갈 수 없으니 ${label(opposite)}이 맞을 수 없어요. 그래서 ${label(opposite)}의 후보는 모두 빠져요.`
-        : `${josa(cellName(target), "은")} ${label("a")}의 ${josa(cellName(witness.cell), "과")} ${label("b")}의 ${josa(cellName(second.cell), "을")} 동시에 봐요. 어느 그룹이 맞아도 둘 중 하나에는 ${josa(digit, "이")} 들어가므로 ${targetCells(step)}에는 ${josa(digit, "을")} 넣을 수 없어요.`
+  const meetIn = (/** @type {number} */ a, /** @type {number} */ b) =>
+    unitName(/** @type {number} */ (commonHouse(a, b)));
+  /** 같은 그룹 두 칸이 서로 본다 → 그 그룹이 거짓 */
+  const witness = sides.find(left => sides.some(right => left !== right && sees(left.cell, right.cell)));
+  const second = sides.find(mark => witness && mark !== witness && sees(mark.cell, witness.cell));
+  /** 지울 칸마다 그 칸을 보는 A·B 그룹 칸(보여 줄 만큼만) */
+  const SHOWN = 3;
+  const seen = step.eliminations.slice(0, SHOWN).map(([target]) => ({
+    target,
+    a: groups.find(mark => mark.role === "a" && sees(mark.cell, target)),
+    b: groups.find(mark => mark.role === "b" && sees(mark.cell, target)),
+  }));
+  const more = step.eliminations.length - SHOWN;
+  const pairText = wrap
+    ? witness && second
+      ? `${label(opposite)}인 ${josa(cellName(witness.cell), "과")} ${josa(cellName(second.cell), "은")} 같은 ${meetIn(witness.cell, second.cell)}에 있어요. 한 단위에 ${josa(digit, "이")} 두 번 들어갈 수 없으니 ${label(opposite)}이 맞을 수 없어요. 그래서 ${label(opposite)}의 후보는 모두 빠져요.`
+      : step.detail
+    : seen.every(({ a, b }) => a && b)
+      ? `${seen
+          .map(
+            ({ target, a, b }) =>
+              `${josa(cellName(target), "은")} ${label("a")}인 ${josa(cellName(/** @type {{ cell: number }} */ (a).cell), "과")} ${meetIn(target, /** @type {{ cell: number }} */ (a).cell)}에서, ${label("b")}인 ${josa(cellName(/** @type {{ cell: number }} */ (b).cell), "과")} ${meetIn(target, /** @type {{ cell: number }} */ (b).cell)}에서 만나요.`
+          )
+          .join(
+            " "
+          )} 어느 그룹이 맞아도 만나는 칸 중 하나에는 ${josa(digit, "이")} 들어가므로 ${step.eliminations.length > 1 ? "이 칸들에는" : "이 칸에는"} ${josa(digit, "을")} 넣을 수 없어요.${more > 0 ? ` 나머지 ${more}칸도 같은 방식으로 두 그룹을 모두 봐요.` : ""}`
       : step.detail;
   return [
     frame(
@@ -854,8 +868,13 @@ const explainColors = ({ step, cands }) => {
       { cands: groups, links: step.visual.links }
     ),
     frame(pairText, {
-      cells: wrap ? [] : [focus(target)],
-      cands: [witness, second].filter(mark => mark !== undefined),
+      cells: wrap ? [] : seen.map(({ target }) => focus(target)),
+      cands: uniqueBy(
+        /** @type {Visual["cands"]} */ (
+          (wrap ? [witness, second] : seen.flatMap(({ a, b }) => [a, b])).flatMap(mark => (mark ? [mark] : []))
+        ),
+        mark => keyOf(mark)
+      ),
     }),
   ];
 };
@@ -944,7 +963,7 @@ const explainMedusa = ({ step, cands }) => {
   });
   const lines = explained.map(({ target, witnessA, witnessB }) =>
     witnessA && witnessB
-      ? `${name(target)}는 ${label("a")}의 ${josa(name([witnessA.cell, witnessA.digit]), "과")} ${meet(target, witnessA.cell)}, ${label("b")}의 ${josa(name([witnessB.cell, witnessB.digit]), "과")} ${meet(target, witnessB.cell)} 부딪혀요.`
+      ? `${name(target)}는 ${label("a")}인 ${josa(name([witnessA.cell, witnessA.digit]), "과")} ${meet(target, witnessA.cell)}, ${label("b")}인 ${josa(name([witnessB.cell, witnessB.digit]), "과")} ${meet(target, witnessB.cell)} 부딪혀요.`
       : step.detail
   );
   const more = step.eliminations.length - SHOWN;
@@ -1122,8 +1141,11 @@ const explainSueDeCoq = ({ step, cands }) => {
 const single = (/** @type {Mark} */ [cell, digit]) => /** @type {ChainNode} */ ({ cells: [cell], digit });
 const nodeName = (/** @type {ChainNode} */ node) =>
   node.cells.length === 1 ? name([node.cells[0], node.digit]) : `${cellList(node.cells)} 중 한 곳의 ${node.digit} 후보`;
-/** 노드의 자리: 한 칸이면 칸 이름, 묶음이면 "…중 한 곳" */
+/** 노드의 자리: 한 칸이면 칸 이름, 묶음이면 "묶음(5행 7열, 6행 7열)" */
 const placeOf = (/** @type {ChainNode} */ node) =>
+  node.cells.length === 1 ? cellName(node.cells[0]) : `묶음(${cellList(node.cells)})`;
+/** 노드에 숫자가 들어가는 자리: 묶음이면 "5행 7열, 6행 7열 중 한 곳" */
+const placeIn = (/** @type {ChainNode} */ node) =>
   node.cells.length === 1 ? cellName(node.cells[0]) : `${cellList(node.cells)} 중 한 곳`;
 const nodeMarks = (/** @type {ChainNode} */ node, /** @type {Visual["cands"][number]["role"]} */ role) =>
   onCands(
@@ -1154,7 +1176,7 @@ const strongText = (/** @type {number[]} */ cands, /** @type {ChainNode} */ from
   const unit = linkUnit(cands, from, to, true);
   return unit < 0
     ? `${nodeName(from)}가 빠지면 ${nodeName(to)}가 들어가요.`
-    : `${unitName(unit)}에서 ${josa(from.digit, "이")} 들어갈 수 있는 자리는 ${josa(placeOf(from), "과")} ${placeOf(to)}뿐이라, ${placeOf(from)}에서 빠지면 ${placeOf(to)}에 들어가요.`;
+    : `${unitName(unit)}에서 ${josa(from.digit, "이")} 들어갈 수 있는 자리는 ${josa(placeOf(from), "과")} ${placeOf(to)}뿐이라, ${placeOf(from)}에서 빠지면 ${placeIn(to)}에 들어가요.`;
 };
 
 /** 약한 링크: from이 들어가면 to가 빠진다 */
