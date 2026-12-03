@@ -42,11 +42,12 @@ after(async () => {
 });
 
 /** 새 브라우저 프로필(저장소가 빈 상태)로 첫 화면을 연다. 오류와 바깥 요청을 모은다 */
-const openApp = async ({ viewport = { width: 1280, height: 800 }, mobile = false } = {}) => {
+const openApp = async ({ viewport = { width: 1280, height: 800 }, mobile = false, deviceScaleFactor = 1 } = {}) => {
   const ctx = await browser.newContext({
     viewport,
     locale: "ko-KR",
-    ...(mobile ? { hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : {}),
+    deviceScaleFactor,
+    ...(mobile ? { hasTouch: true, isMobile: true } : {}),
   });
   const page = await ctx.newPage();
   const errors = [];
@@ -1377,10 +1378,8 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
   assert.equal(await chip(page), "다음 숫자");
   assert.match(await hintText(page), /근거를 차례로 살펴볼게요/);
   assert.equal(await page.locator("#hint-apply").isDisabled(), true);
-  const target = await page.locator(".hint-overlay .area-cell-pivot").evaluate(mark => {
-    const [row, col] = mark.style.gridArea.split("/").map(Number);
-    return (row - 1) * 9 + col - 1;
-  });
+  const target = Number(await page.locator(".hint-fills .area-cell-pivot").getAttribute("data-cell"));
+  assert.equal(await page.locator(".board-lines .area-line-pivot").count(), 1);
   assert.equal(await overlayCount(page, ".area-cell-pivot"), 1);
   assert.equal(await overlayCount(page, ".area-cell"), 1);
 
@@ -1406,6 +1405,7 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
   assert.equal(await cell(page, target).textContent(), String(solution[target]));
   assert.match(await hintFeedback(page), /넣었어요/);
   assert.equal(await overlayCount(page, "*"), 0, "그림을 지운다");
+  assert.equal(await page.locator(".board-lines .area-line").count(), 0, "외곽선도 지운다");
   await page.keyboard.press("z");
   assert.equal(await cell(page, target).textContent(), "");
   assert.equal(await page.locator("#hint-card").isVisible(), false, "판이 바뀌면 힌트를 지운다");
@@ -1532,6 +1532,129 @@ const openHintFixture = async (page, seed, technique) => {
   return step;
 };
 
+// 이 세 색으로 스크린숏에서 가는 선, 굵은 선, 강조 외곽선을 구별한다.
+const gridThin = 0x0d25ad;
+const gridThick = 0x078311;
+const outlineInk = 0xee00ce;
+const gridInk = ink => ink === 1 || ink === 2;
+
+const boardPixels = async (page, style = "") => {
+  const png = await page.screenshot({ fullPage: true, animations: "disabled", style });
+  const { width, height, pixels } = await page.evaluate(
+    async ({ data, colors }) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.fromBase64(data)], { type: "image/png" }));
+      const { width, height } = bitmap;
+      const ctx = new OffscreenCanvas(width, height).getContext("2d");
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const rgba = ctx.getImageData(0, 0, width, height).data;
+      const ink = new Uint8Array(width * height);
+      for (let i = 0; i < ink.length; i++) {
+        const j = i * 4;
+        const rgb = (rgba[j] << 16) | (rgba[j + 1] << 8) | rgba[j + 2];
+        ink[i] = colors.indexOf(rgb) + 1;
+      }
+      return { width, height, pixels: ink.toBase64() };
+    },
+    { data: png.toString("base64"), colors: [gridThin, gridThick, outlineInk] }
+  );
+  return { width, height, ink: Buffer.from(pixels, "base64") };
+};
+
+// 화면 좌표나 SVG의 배치값 없이, 강조를 끈 이미지에서 실제로 보이는 격자선 띠를 찾는다.
+const gridBands = ({ width, height, ink }, vertical) => {
+  const counts = new Uint32Array(vertical ? width : height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) if (gridInk(ink[y * width + x])) counts[vertical ? x : y]++;
+  }
+  const cutoff = Math.max(...counts) / 2;
+  const bands = [];
+  for (let at = 0; at < counts.length; at++) {
+    if (counts[at] <= cutoff) continue;
+    const start = at;
+    while (counts[at + 1] > cutoff) at++;
+    bands.push({ start, end: at + 1 });
+  }
+  assert.equal(bands.length, 10, "판 테두리와 여덟 구분선이 보여야 한다");
+  return bands;
+};
+
+const noHighlight = ".board-lines .area-line, .hint-fills { visibility: hidden }";
+const onlyOutline = ".board-lines :is(.board-frame, .board-line), .hint-fills { visibility: hidden }";
+
+test("힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선을 덮거나 띄우지 않는다", async () => {
+  const setInks = page => {
+    const [thin, thick, outline] = [gridThin, gridThick, outlineInk].map(rgb => rgb.toString(16).padStart(6, "0"));
+    return page.addStyleTag({
+      content: `.board-wrap { --grid-line: #${thin}; --grid-box: #${thick}; --hint-on: #${outline} }`,
+    });
+  };
+  const compare = async (page, zoom) => {
+    const on = await boardPixels(page);
+    const off = await boardPixels(page, noHighlight);
+    assert.deepEqual([on.width, on.height], [off.width, off.height]);
+    assert.ok(on.ink.includes(3), `${zoom}: 강조 외곽선이 보인다`);
+    const changed = off.ink.findIndex((value, i) => gridInk(value) && on.ink[i] !== value);
+    assert.equal(changed, -1, `${zoom}: 강조를 켜도 판 테두리와 두 종류 구분선의 색이 유지된다`);
+    return { on, xs: gridBands(off, true), ys: gridBands(off, false) };
+  };
+  const zooms = [0.9, 1, 1.1, 1.25, 1.5, 2];
+
+  for (const zoom of zooms) {
+    // 브라우저 배율처럼 CSS 뷰포트 크기와 기기 픽셀 비율을 함께 바꾼다.
+    const { ctx, page } = await openApp({
+      viewport: { width: Math.round(1280 / zoom), height: Math.round(1000 / zoom) },
+      deviceScaleFactor: zoom,
+    });
+    try {
+      await openHintFixture(page, 523658, "hidden-single");
+      await setInks(page);
+      await page.keyboard.press("g");
+      assert.equal(await page.locator(".board-lines .area-line-base").count(), 1);
+      const { on, xs, ys } = await compare(page, zoom);
+      // 오른쪽 위 상자의 각 변이 테두리 또는 구분선과 맞닿는지 실제로 그려진 띠에서 잰다.
+      for (const [bands, across, vertical] of [
+        [xs, ys, true],
+        [ys, xs, false],
+      ]) {
+        const [first, last] = vertical ? [6, 9] : [0, 3];
+        const [from, to] = vertical ? [0, 3] : [6, 9];
+        for (let i = from; i < to; i++) {
+          for (let at = across[i].end; at < across[i + 1].start; at++) {
+            for (const edge of [bands[first].end, bands[last].start - 1]) {
+              const index = vertical ? at * on.width + edge : edge * on.width + at;
+              if (gridInk(on.ink[index])) continue; // 둥근 판 테두리가 명목상 안쪽 면에 들어온 자리
+              assert.equal(on.ink[index], 3, `${zoom}: 상자 외곽선의 ${vertical ? "세로" : "가로"} 변에 틈이 없다`);
+            }
+          }
+        }
+      }
+
+      await page.goto(`${origin}/index.html`);
+      await page.locator("#practice-technique").click();
+      await page.getByRole("option", { name: "네이키드 싱글" }).click();
+      await page.locator("#practice-start").click();
+      await waitBoard(page);
+      await setInks(page);
+      await page.keyboard.press("g");
+      assert.equal(await page.locator(".board-lines .area-line-base").count(), 1);
+      const corner = await compare(page, zoom);
+      const { width, ink } = await boardPixels(page, onlyOutline);
+      // 판 1 장면 1에서 3행과 2열을 지나 아래·오른쪽으로 갈라지는 두 팔과 교차점.
+      const [x, y] = [corner.xs[2], corner.ys[3]];
+      for (let col = x.start; col < x.end; col++) {
+        assert.equal(ink[(y.start - 1) * width + col], 3, `${zoom}: 가로 팔이 세로 구분선까지 이어진다`);
+        for (let row = y.start; row < y.end; row++)
+          assert.notEqual(ink[row * width + col], 3, `${zoom}: 두 구분선의 교차점을 칠하지 않는다`);
+      }
+      for (let row = y.start; row < y.end; row++)
+        assert.equal(ink[row * width + x.start - 1], 3, `${zoom}: 세로 팔이 가로 구분선까지 이어진다`);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거를 보고 마지막에만 숫자를 넣는다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 320, height: 740 }, mobile: true });
   const step = await openHintFixture(page, 523658, "hidden-single");
@@ -1556,55 +1679,15 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.ok(bounds.x + bounds.width <= 320);
   const next = card.getByRole("button", { name: "다음 장면" });
   assert.match(await hintText(page), /빈칸을 살펴보면서/);
-  // 단위 바탕은 칸마다 하나(HTML), 외곽선은 실제 칸 픽셀 위치로 그린 SVG 경로 하나(안티에일리어싱 없이)
-  const house = page.locator(".hint-overlay div.area-base");
-  assert.equal(await house.count(), 9);
-  const right = Math.max(...(await house.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().right))));
-  assert.ok(Math.abs(board.x + board.width - right - 2) < 0.15, "오른쪽 상자의 강조는 보드 테두리 안에서 끝난다");
-  assert.deepEqual(await hintGridErrors(page), []);
-  const outline = await page.locator("#board").evaluate(board => {
-    const line = board.querySelector(".hint-areas .area-line-base");
-    const svg = line?.closest("svg");
-    if (!line || !svg) return null;
-    // 칸 안쪽 면(오른쪽·아래 구분선 제외): 외곽선은 칸 구분선도 덮지 않는다
-    const cells = [...board.querySelectorAll(".hint-overlay div.area-base")].map(n => {
-      const r = n.getBoundingClientRect();
-      const st = getComputedStyle(n);
-      return {
-        left: r.left,
-        top: r.top,
-        right: r.right - parseFloat(st.borderRightWidth),
-        bottom: r.bottom - parseFloat(st.borderBottomWidth),
-      };
-    });
-    const union = {
-      left: Math.min(...cells.map(r => r.left)),
-      top: Math.min(...cells.map(r => r.top)),
-      right: Math.max(...cells.map(r => r.right)),
-      bottom: Math.max(...cells.map(r => r.bottom)),
-    };
-    const path = line.getBoundingClientRect();
-    // 판 테두리 안쪽(안쪽 면)
-    const b = board.getBoundingClientRect();
-    const bw = parseFloat(getComputedStyle(board).borderTopWidth);
-    const inner = { left: b.left + bw, top: b.top + bw, right: b.right - bw, bottom: b.bottom - bw };
-    return {
-      crisp: svg.getAttribute("shape-rendering"),
-      // 띠는 기기 픽셀에 맞추므로 단위 칸들의 안쪽 면과 1픽셀 안에서 맞는다
-      fits: ["left", "top", "right", "bottom"].every(k => Math.abs(path[k] - union[k]) < 1),
-      // 판 테두리를 덮지 않는다
-      inside:
-        path.left >= inner.left - 0.01 &&
-        path.top >= inner.top - 0.01 &&
-        path.right <= inner.right + 0.01 &&
-        path.bottom <= inner.bottom + 0.01,
-    };
-  });
+  const house = page.locator(".hint-fills .area-base");
   assert.deepEqual(
-    outline,
-    { crisp: "crispEdges", fits: true, inside: true },
-    "외곽선은 단위 칸들의 안쪽 면을 따라 그리고, 판 테두리·칸 구분선을 덮지 않는다"
+    await house.evaluateAll(nodes => nodes.map(node => Number(node.dataset.cell))),
+    [6, 7, 8, 15, 16, 17, 24, 25, 26]
   );
+  assert.deepEqual(await hintGridErrors(page), []);
+  const outline = page.locator(".board-lines .area-line-base");
+  assert.equal(await outline.count(), 1);
+  assert.equal(await outline.evaluate(path => getComputedStyle(path).shapeRendering), "crispedges");
   let sawExclusion = false;
   let sawPlacedClue = false;
   const blockedSeen = new Set();
@@ -1658,13 +1741,11 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   await page.locator("#hint-step").click();
   assert.deepEqual(await hintGridErrors(page), []);
   assert.deepEqual(
-    await house.last().evaluate(element => {
-      const style = getComputedStyle(element);
-      return [style.borderRightWidth, style.borderBottomWidth];
-    }),
-    ["2px", "2px"],
-    "보드 안쪽 상자는 오른쪽과 아래의 구분선 두께를 실제 셀과 공유한다"
+    await house.evaluateAll(nodes => nodes.map(node => Number(node.dataset.cell))),
+    [3, 4, 5, 12, 13, 14, 21, 22, 23],
+    "판 안쪽 단위도 아홉 칸을 강조한다"
   );
+  assert.equal(await outline.count(), 1);
   const beforeClose = await page.locator(".cell[tabindex='0']").count();
   assert.equal(beforeClose, 0);
   await page.keyboard.press("h");
@@ -1789,8 +1870,8 @@ test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽�
       []
     );
     const colors = await page
-      .locator(".hint-overlay .area-cell")
-      .evaluateAll(frames => frames.map(frame => getComputedStyle(frame).backgroundColor));
+      .locator(".hint-fills .area-cell")
+      .evaluateAll(frames => frames.map(frame => getComputedStyle(frame).fill));
     assert.equal(new Set(colors).size, 3);
     assert.deepEqual(await hintGridErrors(page), []);
     assert.notDeepEqual(colors, previous);

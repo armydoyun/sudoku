@@ -86,10 +86,9 @@ const renderScenes = () => {
   scenesEl.replaceChildren(
     ...frames.map((frame, index) => {
       const { board, cells } = makeBoard(game.board, game.notes);
-      // 시험 중인 선 그리기(판 테두리·칸 구분선·강조를 같은 좌표의 SVG로) — js/ui/board-lines.js
       const wrap = el("div", { class: "board-wrap" }, board);
-      createBoardLines(board, wrap);
-      const overlay = createOverlay(board);
+      const boardLines = createBoardLines(board, wrap);
+      const overlay = createOverlay(board, boardLines);
       const plain = resultOnly(frame.visual);
       const shown = !view.evidence && plain ? plain : frame.visual;
       const ghosted = overlay.draw({ visual: shown, cands: scene.cands, notes: game.notes, level: "full" });

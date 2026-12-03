@@ -40,6 +40,7 @@ import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hi
 import { practiceProgress, practiceScene } from "../core/practice.js";
 import { explainStep } from "../core/hint-explanation.js";
 import { createOverlay } from "./hint-overlay.js";
+import { createBoardLines } from "./board-lines.js";
 import { bindLocationPeek } from "./hint-peek.js";
 import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.js";
 import { createTimeline } from "./hint-timeline.js";
@@ -69,6 +70,7 @@ const sameSet = (/** @type {Set<number>} */ set, /** @type {number[]} */ list) =
  */
 export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCustom, announce }) => {
   const boardEl = $("board");
+  const boardWrap = /** @type {HTMLElement} */ (boardEl.parentElement);
   const padEl = $("pad");
   const pauseCard = $("pause-card");
   const resultCard = $("result-card");
@@ -328,7 +330,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     boardEl.append(cell);
     return cell;
   });
-  const overlay = createOverlay(boardEl);
+  const boardLines = createBoardLines(boardEl, boardWrap);
+  const overlay = createOverlay(boardEl, boardLines);
   // 힌트 글의 위치 이름·범례 꼬리표를 짚으면 판의 그 자리를 보인다(js/ui/hint-peek.js)
   const { reset: resetPeek } = bindLocationPeek(boardEl, hintText);
 
@@ -1348,7 +1351,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   };
   document.addEventListener("keydown", onKey);
 
-  const boardWrap = /** @type {HTMLElement} */ (boardEl.parentElement);
   const stageEl = $("stage");
 
   // ---- 직접 입력(편집) ----
