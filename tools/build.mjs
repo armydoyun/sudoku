@@ -92,8 +92,17 @@ export const MANIFEST = Object.freeze({
   icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
 });
 
+/**
+ * 설치 아이콘 PNG(안드로이드 Chrome은 SVG 아이콘만으로는 앱(WebAPK)을 제대로 만들지 못한다).
+ * tools/app-icons.mjs가 buildAppIcon()을 그려 assets/brand/에 넣고, 그때의 SVG 표식을 APP_ICONS_SOURCE에 남긴다.
+ * 테스트가 표식을 비교해 아이콘을 바꾸고 PNG를 다시 만들지 않으면 알린다.
+ */
+export const APP_ICON_PNGS = Object.freeze([192, 512]);
+export const appIconPng = (/** @type {number} */ size) => `assets/brand/app-icon-${size}.png`;
+export const APP_ICONS_SOURCE = "assets/brand/app-icons.json";
+
 /** 설치 아이콘: 탭 표식을 어두운 바탕과 안전 영역(가운데 75%)에 놓는다 */
-const buildAppIcon = () => {
+export const buildAppIcon = () => {
   const mark = fs
     .readFileSync(path.join(ROOT, ICON), "utf8")
     .replace(/<style>[\s\S]*?<\/style>/, "")
@@ -106,7 +115,7 @@ const buildAppIcon = () => {
 };
 
 /** 내용이 바뀌면 바뀌는 짧은 표식(캐시 이름·아이콘 주소) */
-const shortHash = (/** @type {string} */ content) =>
+export const shortHash = (/** @type {string | Buffer} */ content) =>
   crypto.createHash("sha256").update(content).digest("hex").slice(0, 12);
 
 /**
@@ -127,11 +136,23 @@ export const buildPages = async ({ outDir = path.join(ROOT, "deploy-pages") } = 
   // 아이콘이 바뀌면 설치된 앱도 새로 받게 주소에 내용 표식을 붙인다
   const icon = buildAppIcon();
   const iconUrl = `icon.svg?v=${shortHash(icon)}`;
-  const manifest =
-    JSON.stringify({ ...MANIFEST, icons: MANIFEST.icons.map(i => ({ ...i, src: iconUrl })) }, null, 2) + "\n";
-  const version = shortHash(html + manifest + icon);
+  // PNG 192·512: 안드로이드 Chrome의 설치(WebAPK)용. 512는 가장자리를 잘라 쓰는 마스크 아이콘으로도(표식은 가운데 75% 안)
+  const pngs = APP_ICON_PNGS.map(size => {
+    const bytes = fs.readFileSync(path.join(ROOT, appIconPng(size)));
+    return { size, bytes, file: `icon-${size}.png`, src: `icon-${size}.png?v=${shortHash(bytes)}` };
+  });
+  const icons = [
+    ...MANIFEST.icons.map(i => ({ ...i, src: iconUrl })),
+    ...pngs.map(p => ({ src: p.src, sizes: `${p.size}x${p.size}`, type: "image/png", purpose: "any" })),
+    ...pngs
+      .filter(p => p.size === 512)
+      .map(p => ({ src: p.src, sizes: `${p.size}x${p.size}`, type: "image/png", purpose: "maskable" })),
+  ];
+  const manifest = JSON.stringify({ ...MANIFEST, icons }, null, 2) + "\n";
+  const version = shortHash(html + manifest + icon + pngs.map(p => p.src).join(""));
   fs.writeFileSync(path.join(outDir, "manifest.webmanifest"), manifest, "utf8");
   fs.writeFileSync(path.join(outDir, "icon.svg"), icon, "utf8");
+  for (const p of pngs) fs.writeFileSync(path.join(outDir, p.file), p.bytes);
   const sw = fs
     .readFileSync(path.join(ROOT, "tools", "sw-template.js"), "utf8")
     .replace("__VERSION__", version)
