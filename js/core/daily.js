@@ -30,6 +30,34 @@ const utcDay = key => {
 const keyOfDay = day => new Date(day * 86_400_000).toISOString().slice(0, 10);
 
 /**
+ * 요일(일요일 0 ~ 토요일 6)
+ * @param {string} key
+ */
+export const weekdayOf = key => (((utcDay(key) + 4) % 7) + 7) % 7;
+
+/**
+ * 그달의 날짜들("YYYY-MM" → ["YYYY-MM-01", …])
+ * @param {string} month
+ */
+export const monthDays = month => {
+  /** @type {string[]} */
+  const out = [];
+  for (let key = `${month}-01`; key.startsWith(month); key = shiftDay(key, 1)) out.push(key);
+  return out;
+};
+
+/**
+ * 달을 n달 옮긴다("YYYY-MM")
+ * @param {string} month
+ * @param {number} n
+ */
+export const shiftMonth = (month, n) => {
+  const [y, m] = month.split("-").map(Number);
+  const total = y * 12 + (m - 1) + n;
+  return `${String(Math.floor(total / 12)).padStart(4, "0")}-${String((total % 12) + 1).padStart(2, "0")}`;
+};
+
+/**
  * 날짜를 n일 옮긴다(달력 기준)
  * @param {string} key
  * @param {number} n
@@ -56,7 +84,7 @@ export const dailySeed = key => {
  */
 export const dailyLevel = key => {
   const day = utcDay(key) + 4;
-  const weekday = ((day % 7) + 7) % 7;
+  const weekday = weekdayOf(key);
   if (weekday === 6 && Math.floor(day / 7) % 2 !== 0) return "expert-plus";
   return DAILY_LEVELS[weekday];
 };

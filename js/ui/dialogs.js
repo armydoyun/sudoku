@@ -5,10 +5,13 @@ import { ACTIONS, DEFAULT_KEYMAP, SLOTS, assignKey, clearKey, keyLabel } from ".
 import { keycap, keyGuideRows } from "./keycap.js";
 import { formatTime } from "../core/time.js";
 import { averageTime } from "../core/records.js";
+import { achievementProgress } from "../core/achievements.js";
+import { icon } from "./icons.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER } from "./home.js";
 
 /** @typedef {import("../app/settings.js").Settings} Settings */
 /** @typedef {import("../core/records.js").Records} Records */
+/** @typedef {import("../core/achievements.js").AchievementContext} AchievementContext */
 /** @typedef {import("../input/keymap.js").ActionId} ActionId */
 
 /**
@@ -73,6 +76,21 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       value: current.mistakes,
       onChange: v => set({ mistakes: v }),
     });
+    const limit = segmented({
+      id: "set-mistake-limit",
+      label: "실수 제한",
+      wrap: true,
+      options: [
+        ["0", "없음"],
+        ["3", "3번"],
+        ["5", "5번"],
+      ],
+      value: String(current.mistakeLimit),
+      onChange: v => {
+        setSegmented(limit, v);
+        set({ mistakeLimit: /** @type {Settings["mistakeLimit"]} */ (Number(v)) });
+      },
+    });
     const same = toggle({
       id: "set-same",
       checked: current.highlightSame,
@@ -121,6 +139,12 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       { class: "field-section" },
       fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설정을 따른다", control: scheme }),
       fieldRow({ id: "set-mistakes", label: "실수 표시", hint: "틀린 칸을 붉게 표시하는 기준", control: mistakes }),
+      fieldRow({
+        id: "set-mistake-limit",
+        label: "실수 제한",
+        hint: "정답과 다른 숫자를 이만큼 넣으면 그 판을 처음부터 다시 푼다(해법 연습 제외)",
+        control: limit,
+      }),
       fieldRow({ id: "set-same", label: "같은 숫자 강조", hint: "고른 칸과 같은 숫자를 옅게 칠한다", control: same }),
       fieldRow({ id: "set-timer", label: "시간 표시", hint: "꺼도 기록은 남는다", control: timer }),
       fieldRow({
@@ -296,11 +320,31 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
 };
 
 /**
- * 기록: 연속 완료 요약 + 난이도마다 카드 [이름 · 완료 n회 / 최고 | 힌트 없이 | 평균]. 없는 값은 "-".
- * 좁은 화면에서도 넘치지 않게 표 대신 카드(세 칸 격자)로 쌓는다.
- * @param {Records} records
+ * 업적 목록: 줄마다 [아이콘(얻음 체크 · 아직 자물쇠) | 이름·설명 | 진행 n/m]
+ * @param {AchievementContext} ctx
  */
-const recordsBody = records => {
+const achievementList = ctx =>
+  el(
+    "ul",
+    { class: "achievement-list", "aria-label": "업적" },
+    ...achievementProgress(ctx).map(a =>
+      el(
+        "li",
+        { class: `achievement${a.done ? " is-done" : ""}`, "data-achievement": a.id },
+        icon(a.done ? "check" : "lock"),
+        el("span", { class: "achievement-text" }, el("strong", { text: a.name }), el("small", { text: a.desc })),
+        el("span", { class: "achievement-progress num", text: a.done ? "완료" : `${a.value}/${a.goal}` })
+      )
+    )
+  );
+
+/**
+ * 기록: 요약(연속 완료·힌트 없이·완벽한 판·오늘의 퍼즐·업적) + 난이도마다 카드 [이름 · 완료 n회 / 최고 | 힌트 없이 | 평균] + 업적 목록.
+ * 없는 값은 "-". 좁은 화면에서도 넘치지 않게 표 대신 카드(세 칸 격자)로 쌓는다.
+ * @param {AchievementContext} ctx
+ */
+const recordsBody = ctx => {
+  const { records } = ctx;
   const time = (/** @type {number | null} */ ms) => (ms ? formatTime(ms) : "-");
   /** @param {Array<[string, string, string]>} stats [이름, 값, data-stat] */
   const statGrid = (cls, stats) =>
@@ -312,10 +356,15 @@ const recordsBody = records => {
       )
     );
   const clean = Object.values(records.levels).reduce((n, r) => n + r.cleanWins, 0);
+  const perfect = Object.values(records.levels).reduce((n, r) => n + r.perfectWins, 0);
+  const progress = achievementProgress(ctx);
   const summary = statGrid("record-summary", [
     ["연속 완료", `${records.streak.current}판`, "streak"],
     ["최고 연속", `${records.streak.best}판`, "streak-best"],
     ["힌트 없이", `${clean}회`, "clean"],
+    ["완벽한 판", `${perfect}회`, "perfect"],
+    ["매일 최고", `${records.daily.best}일`, "daily-best"],
+    ["업적", `${progress.filter(a => a.done).length}/${progress.length}`, "achievements"],
   ]);
   const levels = DIFFICULTY_ORDER.map(d => {
     const r = records.levels[d];
@@ -335,16 +384,23 @@ const recordsBody = records => {
       ])
     );
   });
-  return el("section", { class: "field-section records" }, summary, el("div", { class: "record-levels" }, ...levels));
+  return el(
+    "section",
+    { class: "field-section records" },
+    summary,
+    el("div", { class: "record-levels" }, ...levels),
+    el("h3", { class: "records-subtitle", text: "업적" }),
+    achievementList(ctx)
+  );
 };
 
 /**
  * @param {HTMLDialogElement} dialog
- * @param {Records} records
- * @param {() => Records} onReset 지운 뒤의 기록을 돌려준다
+ * @param {AchievementContext} ctx 기록과 해법 연습 진행
+ * @param {() => AchievementContext} onReset 지운 뒤의 상태를 돌려준다
  */
-export const openRecords = (dialog, records, onReset) => {
-  const body = el("div", {}, recordsBody(records));
+export const openRecords = (dialog, ctx, onReset) => {
+  const body = el("div", {}, recordsBody(ctx));
   const status = notice();
   const reset = confirmButton({
     id: "records-reset",

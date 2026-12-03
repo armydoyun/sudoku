@@ -4,11 +4,12 @@ import { el } from "./ui/dom.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER, mountHome } from "./ui/home.js";
 import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
+import { openCalendar } from "./ui/calendar.js";
 import { KEYS, load, save } from "./app/storage.js";
 import { requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
 import { breakStreak, dailyStreakOn, normalizeRecords, recordDaily, recordWin } from "./core/records.js";
-import { dailyLabel, dailyPuzzle } from "./core/daily.js";
+import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
 import { todayKey } from "./app/daily-date.js";
 import { linkHash, linkUrl, shareLink, takeLink } from "./app/links.js";
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
@@ -16,6 +17,8 @@ import { formatTime } from "./core/time.js";
 import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
 import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName } from "./core/hint.js";
+import { ALL_TECHNIQUES } from "./core/logic/extended.js";
+import { newAchievements } from "./core/achievements.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
 /** @typedef {import("./core/game.js").Game} Game */
@@ -41,6 +44,19 @@ const notice = (/** @type {string} */ text) => {
 /** 새 판 번호: 화면 쪽에서만 난수를 쓴다(코어는 시드만 받는다) */
 const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
 const practiceKey = (/** @type {string} */ id) => `${KEYS.practice}.${id}`;
+
+/** 한 번 이상 끝낸 해법 연습 수: 끝내면 다음 예제 번호(next)가 1 이상이 되고, 다음 예제를 푸는 중이면 그 번호가 seed다 */
+const practiceDone = () =>
+  ALL_TECHNIQUES.filter(({ id }) => {
+    const raw = load(practiceKey(id));
+    if (!raw || typeof raw !== "object") return false;
+    const r = /** @type {Record<string, unknown>} */ (raw);
+    const n = "next" in r ? r.next : r.seed;
+    return typeof n === "number" && n >= 1;
+  }).length;
+
+/** 업적 계산에 쓰는 지금 상태 */
+const achievementContext = () => ({ records, practiceDone: practiceDone(), practiceTotal: ALL_TECHNIQUES.length });
 
 /** @param {Game} g */
 const persistGame = g => {
@@ -76,6 +92,7 @@ const game = mountGame({
   onChange: persistGame,
   onWin: g => {
     lastWin = g;
+    const before = achievementContext();
     // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
     if (g.custom || g.practice) {
       if (g.practice) save(practiceKey(g.practice), { next: (g.seed + 1) >>> 0 });
@@ -87,13 +104,15 @@ const game = mountGame({
         isBest: false,
         previous: null,
         clean: g.hints === 0,
+        perfect: g.hints === 0 && g.mistakes === 0,
         isCleanBest: false,
         cleanPrevious: null,
         streak: 0,
         daily: null,
+        achievements: newAchievements(before, achievementContext()),
       };
     }
-    const result = recordWin(records, g.difficulty, g.elapsed, g.hints);
+    const result = recordWin(records, g.difficulty, g.elapsed, g.hints, g.mistakes);
     records = result.records;
     /** @type {null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number }} */
     let daily = null;
@@ -105,7 +124,7 @@ const game = mountGame({
     save(KEYS.records, records);
     saved = null;
     save(KEYS.current, null);
-    return { ...result, daily };
+    return { ...result, daily, achievements: newAchievements(before, achievementContext()) };
   },
   onHome: () => showMenu(),
   onNext: g => (g.practice ? startPractice(g.practice, (g.seed + 1) >>> 0) : startNew(randomSeed(), g.difficulty)),
@@ -116,6 +135,8 @@ const game = mountGame({
 const refreshHome = () => {
   const key = todayKey();
   const today = dailyPuzzle(key);
+  const doneThisMonth = monthDays(key.slice(0, 7)).filter(k => records.daily.done[k]).length;
+  $("calendar-meta").textContent = doneThisMonth ? `이번 달 ${doneThisMonth}일` : "";
   home.update({
     records,
     saved: saved && {
@@ -194,6 +215,7 @@ const startNew = async (seed, difficulty, daily = null) => {
           score: made.rating.score,
           hardest: made.rating.hardest,
           hardCount: made.rating.hardCount,
+          counts: made.rating.counts,
         },
         daily,
       })
@@ -389,11 +411,19 @@ const showSettings = () => settingsDialog.open();
 const showHelp = () =>
   openHelp(/** @type {HTMLDialogElement} */ ($("help")), settings.keymap, () => settingsDialog.open("keys"));
 const showRecords = () =>
-  openRecords(/** @type {HTMLDialogElement} */ ($("records")), records, () => {
+  openRecords(/** @type {HTMLDialogElement} */ ($("records")), achievementContext(), () => {
     records = normalizeRecords(null, DIFFICULTY_ORDER);
     save(KEYS.records, records);
     refreshHome();
-    return records;
+    return achievementContext();
+  });
+// 오늘의 퍼즐 달력: 지난 날짜를 골라 그날 판을 푼다(기록은 그날 것으로 남는다)
+const showCalendar = () =>
+  openCalendar(/** @type {HTMLDialogElement} */ ($("calendar")), {
+    today: todayKey(),
+    records,
+    playing: saved?.daily ?? null,
+    onPick: key => startDaily(key),
   });
 
 $("go-home").addEventListener("click", showMenu);
@@ -402,6 +432,7 @@ $("open-settings-row").addEventListener("click", showSettings);
 $("open-help").addEventListener("click", showHelp);
 $("open-help-row").addEventListener("click", showHelp);
 $("open-records").addEventListener("click", showRecords);
+$("open-calendar").addEventListener("click", showCalendar);
 
 // 창을 닫거나 다른 곳으로 가기 전에 진행 중인 판(흐른 시간 포함)을 저장한다
 window.addEventListener("pagehide", () => {
