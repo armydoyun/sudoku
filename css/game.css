@@ -943,22 +943,35 @@ body[data-pad="hide"] .key-guide {
   border-style: dashed;
 }
 
-/* 그룹 꼬리표: 칸 오른쪽 아래 모서리의 작은 글자 배지(그룹 색 바탕). 후보 숫자는 칸 안 3×3 자리 가운데라
-   모서리 배지가 숫자를 가리지 않는다. 범례 꼬리표의 글자 견본과 같은 글자 */
+/* 그룹 꼬리표: 그룹 칸의 비어 있는 후보 자리(3×3 중 숫자가 보이지 않는 칸 하나)에 그룹 색 작은 글자 칸.
+   자리는 js가 고른다(js/ui/hint-overlay.js badgeSpot) — 후보·메모·채운 숫자와 겹치지 않는다. 후보 격자와 같은 안쪽 여백.
+   빈 자리가 하나도 없으면(.is-watermark) 칸 뒤에 큰 옅은 글자로 깐다(후보·숫자는 그 위에). 범례 꼬리표의 글자 견본과 같은 글자 */
 .hint-overlay .group-badge {
+  --slot: calc((100% - 2 * var(--hint-note-inset)) / 3);
   position: absolute;
-  inset: auto 1px 1px auto;
+  top: calc(var(--hint-note-inset) + var(--slot-y, 2) * var(--slot) + 1px);
+  left: calc(var(--hint-note-inset) + var(--slot-x, 2) * var(--slot) + 1px);
   z-index: 3;
   display: grid;
   place-items: center;
-  min-width: calc(var(--cell-size) * 0.26);
-  height: calc(var(--cell-size) * 0.26);
-  padding-inline: 2px;
+  width: calc(var(--slot) - 2px);
+  height: calc(var(--slot) - 2px);
   border-radius: var(--radius-s);
   background: var(--hint-ink);
   color: var(--surface);
   font: 800 calc(var(--cell-size) * 0.19) / 1 var(--font-num);
   pointer-events: none;
+}
+
+.hint-overlay .group-badge.is-watermark {
+  inset: 0;
+  z-index: 0;
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--hint-ink);
+  font-size: calc(var(--cell-size) * 0.62);
+  opacity: 0.2;
 }
 
 .hint-overlay .hint-candidates {

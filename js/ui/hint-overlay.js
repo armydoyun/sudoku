@@ -156,7 +156,7 @@ export const createOverlay = board => {
     // 단위와 강조 칸은 같은 역할·같은 그룹끼리 칸 집합으로 합쳐, 집합의 바깥 변에만 테두리를 그린다
     // (행·열·상자가 겹치거나 강조 칸이 이어져도 안쪽 선이 여러 겹 생기지 않는다). 칸마다 하나씩 그리고
     // 이웃이 집합 밖인 변만 --edge-*를 1로 둔다(css/game.css .hint-overlay .house·.frame ::after)
-    /** @type {Map<string, { cls: string, group?: string, cells: Set<number>, badge?: number }>} */
+    /** @type {Map<string, { cls: string, group?: string, cells: Set<number> }>} */
     const regions = new Map();
     const regionOf = (
       /** @type {string} */ key,
@@ -176,8 +176,6 @@ export const createOverlay = board => {
         group
       );
       for (const c of UNITS[unit]) r.cells.add(c);
-      // 단위 글자는 그 단위 첫 칸 모서리에
-      if (group && r.badge === undefined) r.badge = UNITS[unit][0];
     }
     for (const { cell, role, group, faint } of visual.cells) {
       if (role === "clue") {
@@ -191,10 +189,37 @@ export const createOverlay = board => {
       }
       const r = regionOf(`frame:${role}:${group ?? ""}`, `frame frame-${role}`, group);
       r.cells.add(cell);
-      // 그룹 글자는 그 그룹 칸들 중 오른쪽 아래 칸 하나에
-      if (group) r.badge = Math.max(r.badge ?? -1, cell);
     }
-    for (const { cls, group, cells: set, badge } of regions.values()) {
+    // 그룹 글자 자리: 그 그룹 칸 중 지금 숫자가 보이지 않는 후보 자리(3×3) 하나 — 후보·메모·채운 숫자를 가리지 않게.
+    // 빈 자리가 하나도 없을 때만 칸 뒤의 큰 옅은 글자로(후보 밑에 깔린다)
+    const ghostMarks = new Map(/** @type {Array<[number, Visual["cands"]]>} */ ([]));
+    for (const mark of visual.cands) ghostMarks.set(mark.cell, [...(ghostMarks.get(mark.cell) ?? []), mark]);
+    /** 칸에 지금 보이는 숫자 자리(비트 0~8). 채운 칸은 가운데 큰 숫자가 십자 자리(2·4·5·6·8)를 덮는다 */
+    const occupied = (/** @type {number} */ cell) => {
+      const gone = removed?.get(cell) ?? 0;
+      const marks = level === "full" ? ghostMarks.get(cell) : undefined;
+      if (marks) {
+        if (marks.some(mark => mark.role === "place")) return 0b111111111;
+        const base =
+          marks.some(mark => mark.role === "blocked") && playerNotes?.[cell] ? playerNotes[cell] : cands[cell];
+        return marks.reduce((m, mark) => m | (1 << (mark.digit - 1)), base | gone);
+      }
+      const filled = !cells[cell]?.querySelector(".cell-notes") && Boolean(cells[cell]?.textContent?.trim());
+      return filled ? 0b010111010 : (playerNotes?.[cell] ?? 0) | gone;
+    };
+    const SLOT_ORDER = [9, 7, 3, 1, 8, 6, 4, 2, 5];
+    /** @param {Set<number>} set @returns {{ cell: number, digit?: number }} digit 없으면 큰 옅은 글자 */
+    const badgeSpot = set => {
+      const order = [...set].sort((a, b) => b - a);
+      for (const cell of order) {
+        const busy = occupied(cell);
+        const digit = SLOT_ORDER.find(d => !(busy & (1 << (d - 1))));
+        if (digit) return { cell, digit };
+      }
+      return { cell: order[0] };
+    };
+    for (const { cls, group, cells: set } of regions.values()) {
+      const badge = group ? badgeSpot(set) : undefined;
       const outside = (/** @type {number} */ r, /** @type {number} */ c) =>
         r < 0 || r > 8 || c < 0 || c > 8 || !set.has(r * 9 + c);
       for (const cell of set) {
@@ -206,7 +231,14 @@ export const createOverlay = board => {
         node.style.setProperty("--edge-b", outside(row + 1, col) ? "1" : "0");
         node.style.setProperty("--edge-l", outside(row, col - 1) ? "1" : "0");
         add(node, row, col);
-        if (cell === badge && group) node.append(el("span", { class: "group-badge", text: group }));
+        if (badge && cell === badge.cell) {
+          const tag = el("span", { class: badge.digit ? "group-badge" : "group-badge is-watermark", text: group });
+          if (badge.digit) {
+            tag.style.setProperty("--slot-x", String((badge.digit - 1) % 3));
+            tag.style.setProperty("--slot-y", String(Math.floor((badge.digit - 1) / 3)));
+          }
+          node.append(tag);
+        }
       }
     }
     if (level === "region") return new Set();
