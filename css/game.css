@@ -1470,8 +1470,8 @@ body[data-pad="hide"] .key-guide {
 }
 
 /* 칠한 칸: 선택·강조 바탕 위에 색을 한 겹 더 얹는다(선택이 보이게). 색은 칸의 --mark(.board-fills .cell-mark) */
-/* 힌트를 보는 동안은 색을 잠시 감춘다(힌트 그림과 섞이지 않게) */
-.board.has-hint .cell-mark {
+/* 힌트를 보는 동안과 다 푼 뒤(결과 카드 뒤)는 색을 감춘다(힌트 그림·결과와 섞이지 않게) */
+.board:is(.has-hint, .is-finished) .cell-mark {
   display: none;
 }
 

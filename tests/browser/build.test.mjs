@@ -336,7 +336,16 @@ const solveAll = async (page, { puzzle, solution }) => {
 
 test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", async () => {
   const { ctx, page } = await openApp();
-  await solveAll(page, await openPuzzle(page, SEED, "easy"));
+  const puzzle = await openPuzzle(page, SEED, "easy");
+  // 칠한 칸이 있어도 결과 카드 뒤에는 색이 남아 보이지 않는다
+  const blank = puzzle.puzzle.findIndex(v => !v);
+  await page.keyboard.press("k");
+  await cell(page, blank).click();
+  await page.keyboard.press("2");
+  await page.keyboard.press("k");
+  assert.equal(await page.locator(".board-fills .cell-mark").evaluate(m => getComputedStyle(m).display), "inline");
+  await solveAll(page, puzzle);
+  assert.equal(await page.locator(".board-fills .cell-mark").evaluate(m => getComputedStyle(m).display), "none");
   assert.equal(await page.locator("#result-title").textContent(), "완성");
   assert.match((await page.locator("#result-summary").textContent()) ?? "", /^\d\d:\d\d · 실수 0$/);
   assert.equal(await page.locator("#result-note").textContent(), "첫 기록 · 힌트 없이");
@@ -1500,6 +1509,28 @@ test("틀린 숫자: 힌트가 먼저 알리고 지운다. 결과 카드에 힌�
   }
   await page.locator("#result-card").waitFor();
   assert.match((await page.locator("#result-summary").textContent()) ?? "", / · 힌트 1$/);
+  await ctx.close();
+});
+
+test("좁은 화면 대화상자: 빈 알림 줄을 비워 두지 않고, 알림이 떠도 발·버튼이 그대로다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 360, height: 740 }, mobile: true });
+  await page.locator("#open-settings").click();
+  const foot = page.locator("#settings .dialog-foot");
+  const notice = page.locator("#settings .notice-slot");
+  const before = await foot.boundingBox();
+  const close = await page.locator("#settings-close").boundingBox();
+  // 발은 버튼 한 줄 높이(빈 알림 두 줄 자리를 남기지 않는다)
+  assert.ok(before.height < close.height * 2.2, `발 높이 ${before.height}`);
+  assert.equal(await notice.evaluate(n => getComputedStyle(n).visibility), "hidden");
+  await page.locator('#dialog-tab button[data-value="keys"]').click();
+  await page.locator('.key-slot[data-action="PAUSE"][data-slot="0"]').click();
+  await page.keyboard.press("5");
+  assert.match((await notice.textContent()) ?? "", /고정 키/);
+  assert.equal(await notice.evaluate(n => getComputedStyle(n).visibility), "visible");
+  const after = await foot.boundingBox();
+  assert.deepEqual([after.y, after.height], [before.y, before.height], "알림이 떠도 발이 움직이지 않는다");
+  const shown = await notice.boundingBox();
+  assert.ok(shown.y + shown.height <= after.y + 1, "알림은 발 바로 위");
   await ctx.close();
 });
 
