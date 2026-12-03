@@ -6,6 +6,8 @@ import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
 import { openCalendar } from "./ui/calendar.js";
 import { openTutorial, tutorialRow } from "./ui/tutorial.js";
+import { glossaryRow, openGlossary } from "./ui/glossary.js";
+import { openQuiz, quizRow } from "./ui/quiz.js";
 import { courseRow, openCourse, stageTitle } from "./ui/course.js";
 import { COURSE, courseProgress, coursePuzzleIndex, markCourse, normalizeCourse } from "./core/course.js";
 import { TUTORIAL, tutorialProgress } from "./core/tutorial.js";
@@ -91,11 +93,7 @@ const home = mountHome({
   onOpen: (seed, difficulty) => startNew(seed, difficulty),
   onContinue: () => saved && play(saved),
   onDaily: () => startDaily(),
-  onPractice: id => {
-    lesson = null;
-    courseStep = null;
-    startPractice(id);
-  },
+  onPractice: id => openPractice(id),
   onPaste: text => {
     const read = parsePuzzleText(text);
     if (!("board" in read)) {
@@ -181,6 +179,8 @@ const refreshHome = () => {
   $("calendar-meta").textContent = doneThisMonth ? `이번 달 ${doneThisMonth}일` : "";
   $("tutorial-row").replaceChildren(tutorialRow(tutorialProgress(practiced), showTutorial));
   $("course-row").replaceChildren(courseRow(courseNow(), showCourse));
+  $("glossary-row").replaceChildren(glossaryRow(practiceDone(), showGlossary));
+  $("quiz-row").replaceChildren(quizRow(showQuiz));
   home.update({
     records,
     saved: saved && {
@@ -511,6 +511,15 @@ const startCourse = (/** @type {number} */ index) => {
 };
 const showCourse = () =>
   openCourse(/** @type {HTMLDialogElement} */ ($("course")), { progress: courseNow(), onPick: startCourse });
+/** 해법 연습을 따로 연다(배우기·코스 밖에서) */
+const openPractice = (/** @type {string} */ id) => {
+  lesson = null;
+  courseStep = null;
+  startPractice(id);
+};
+const showGlossary = () =>
+  openGlossary(/** @type {HTMLDialogElement} */ ($("glossary")), { practiced, onPractice: openPractice });
+const showQuiz = () => openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), { onPractice: openPractice });
 const showTutorial = () =>
   openTutorial(/** @type {HTMLDialogElement} */ ($("tutorial")), {
     progress: tutorialProgress(practiced),

@@ -9,12 +9,10 @@ import { PRACTICE_BOARDS } from "../core/practice-boards.js";
 import { explainStep } from "../core/hint-explanation.js";
 import { button, dropdown, iconButton, segmented, setSegmented, toggle } from "../ui/components.js";
 import { el } from "../ui/dom.js";
-import { createOverlay } from "../ui/hint-overlay.js";
-import { createBoardLines } from "../ui/board-lines.js";
+import { staticBoard } from "../ui/static-board.js";
 import { bindLocationPeek } from "../ui/hint-peek.js";
 import { renderExplanation, resultOnly } from "../ui/hint-scene.js";
 
-const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const CHECKED_KEY = "sudoku.hint-preview.checked";
 const variants = (/** @type {string} */ id) => (PRACTICE_BOARDS[id]?.length ?? 1) * 9;
 const titleOf = (/** @type {(typeof ALL_TECHNIQUES)[number]} */ t) => `${t.name} · ${TIER_NAMES[t.tier]}`;
@@ -43,28 +41,6 @@ const view = {
   evidence: true,
 };
 
-/**
- * 판 하나: 실제 게임과 같은 칸 구조(.cell, 메모는 .cell-notes)에 힌트 그림을 올린다
- * @param {number[]} values @param {number[]} notes
- */
-const makeBoard = (values, notes) => {
-  const cells = values.map((v, i) =>
-    el(
-      "div",
-      { class: `cell${v ? " is-given" : ""}`, "data-index": String(i) },
-      v
-        ? String(v)
-        : el(
-            "span",
-            { class: "cell-notes", "aria-hidden": "true" },
-            ...DIGITS.map(d => el("span", { class: "note", text: notes[i] & (1 << (d - 1)) ? String(d) : "" }))
-          )
-    )
-  );
-  const board = el("div", { class: "board", "aria-hidden": "true" }, ...cells);
-  return { board, cells };
-};
-
 const scenesEl = /** @type {HTMLElement} */ (document.getElementById("preview"));
 const titleEl = /** @type {HTMLElement} */ (document.getElementById("preview-title"));
 const boardNo = /** @type {HTMLElement} */ (document.getElementById("preview-board-no"));
@@ -85,14 +61,10 @@ const renderScenes = () => {
   const frames = explainStep(scene, game.board);
   scenesEl.replaceChildren(
     ...frames.map((frame, index) => {
-      const { board, cells } = makeBoard(game.board, game.notes);
-      const wrap = el("div", { class: "board-wrap" }, board);
-      const boardLines = createBoardLines(board, wrap);
-      const overlay = createOverlay(board, boardLines);
+      const { wrap, board, draw } = staticBoard(game.board, game.notes);
       const plain = resultOnly(frame.visual);
       const shown = !view.evidence && plain ? plain : frame.visual;
-      const ghosted = overlay.draw({ visual: shown, cands: scene.cands, notes: game.notes, level: "full" });
-      cells.forEach((cell, i) => cell.classList.toggle("is-ghosted", ghosted.has(i)));
+      draw(shown, scene.cands);
       const text = el("div", { class: "hint-text" });
       renderExplanation(text, frame.text, shown, frame.examples);
       // 게임처럼: 위치 이름·꼬리표를 짚으면 이 장면의 판에서 그 자리를(링크 꼬리표는 그 종류의 선을) 보인다
