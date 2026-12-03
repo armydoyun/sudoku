@@ -10,7 +10,7 @@ const SVG = "http://www.w3.org/2000/svg";
 /** 줄무늬 무늬 id(한 문서에 판이 여럿이어도 겹치지 않게) */
 let stripeSeq = 0;
 
-/** @typedef {{ fills: Fill[], outlines: Outline[], fillSvg?: SVGSVGElement }} Hint */
+/** @typedef {{ fills: Fill[], outlines: Outline[], fillSvg?: SVGSVGElement, links?: SVGSVGElement }} Hint */
 
 /**
  * 판의 기하(기기 픽셀 정수): 판 바깥(x0~x1·y0~y1), 테두리 두께, 칸 경계 X[0..9]·Y[0..9],
@@ -105,16 +105,16 @@ export const createBoardLines = (board, host) => {
     const g = geometry(board);
     place(g);
     top.replaceChildren();
-    if (hint) paintHint(g, hint);
-
-    // 강조가 이어지는 곳에서도 구분선의 색을 유지한다.
+    // 그리는 순서: 칸 구분선 → 강조 외곽선(같은 영역의 칸 사이 구분선을 건너 끊기지 않게) → 판 테두리(둥근 안쪽 모서리가
+    // 칸 안쪽 면에 1px 들어와도 외곽선이 덮지 않게) → 링크 선(판 테두리·구분선 위)
     const { x0: ax, x1: bx, y0: ay, y1: by, radius: R, X, Y } = g;
     const [ix, jx, iy, jy] = [X[0], X[9], Y[0], Y[9]];
     const r2 = Math.max(0, R - g.BW);
     const ring =
       `M${ax + R} ${ay}H${bx - R}A${R} ${R} 0 0 1 ${bx} ${ay + R}V${by - R}A${R} ${R} 0 0 1 ${bx - R} ${by}H${ax + R}A${R} ${R} 0 0 1 ${ax} ${by - R}V${ay + R}A${R} ${R} 0 0 1 ${ax + R} ${ay}Z` +
       `M${ix + r2} ${iy}A${r2} ${r2} 0 0 0 ${ix} ${iy + r2}V${jy - r2}A${r2} ${r2} 0 0 0 ${ix + r2} ${jy}H${jx - r2}A${r2} ${r2} 0 0 0 ${jx} ${jy - r2}V${iy + r2}A${r2} ${r2} 0 0 0 ${jx - r2} ${iy}Z`;
-    pathOf(top, "board-frame", ring).setAttribute("fill-rule", "evenodd");
+    const frame = pathOf(top, "board-frame", ring);
+    frame.setAttribute("fill-rule", "evenodd");
     // 칸 구분선: 경계 i 바로 앞 [X[i]-lw, X[i]), 굵은 선(상자 경계)과 가는 선을 따로
     /** @type {Array<[number, number, number, number]>} */
     const thin = [];
@@ -127,6 +127,8 @@ export const createBoardLines = (board, host) => {
     }
     pathOf(top, "board-line", rectsPath(thin));
     pathOf(top, "board-line board-line-box", rectsPath(thick));
+    if (hint) paintHint(g, hint);
+    top.insertBefore(frame, top.querySelector(":scope > .hint-links"));
   };
 
   /**
@@ -134,7 +136,7 @@ export const createBoardLines = (board, host) => {
    * @param {ReturnType<typeof geometry>} g
    * @param {Hint} hint
    */
-  const paintHint = (g, { fills, outlines, fillSvg: under }) => {
+  const paintHint = (g, { fills, outlines, fillSvg: under, links }) => {
     // 구분선은 바탕 위에 그리므로 바탕은 다음 칸의 시작점까지 채운다.
     if (under) {
       const { left, right, top, bottom } = under.getBoundingClientRect();
@@ -174,7 +176,8 @@ export const createBoardLines = (board, host) => {
     }
     // 외곽선은 칸 안쪽 면에 띠로 그려 같은 영역의 이웃 칸과 잇는다.
     for (const { cells: set, kind, role, group } of outlines) {
-      if (role === "pattern") continue;
+      // 무늬 칸은 바탕만. 그룹(A·B…)에 속한 칸은 그룹 색 외곽선으로 묶음을 보인다
+      if (role === "pattern" && !group) continue;
       const w = kind === "cell" ? g.OW : g.BW;
       const dashed = kind === "cover";
       const [dash, gap] = [6, 4].map(n => Math.max(1, Math.round(n * g.scale * g.dpr)));
@@ -219,6 +222,17 @@ export const createBoardLines = (board, host) => {
             }
       }
       pathOf(top, `area-line area-line-${kind}${role ? ` area-line-${role}` : ""}`, rectsPath(bands), group);
+    }
+    // 링크 선(칸 한 변 = 1인 좌표): 판 테두리·구분선 위에 오도록 이 SVG의 맨 위, 칸 영역 X[0]~X[9]·Y[0]~Y[9]에 맞춘다
+    if (links) {
+      for (const [name, value] of [
+        ["x", g.X[0]],
+        ["y", g.Y[0]],
+        ["width", g.X[9] - g.X[0]],
+        ["height", g.Y[9] - g.Y[0]],
+      ])
+        links.setAttribute(String(name), String(value));
+      top.append(links);
     }
   };
 

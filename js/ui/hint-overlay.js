@@ -83,16 +83,14 @@ const candPoint = (/** @type {[number, number]} */ [cell, digit]) => [
  * @param {Visual["links"]} links
  */
 const linkLayer = links => {
-  // 격자 항목은 다른 그림처럼 div(SVG는 크기가 1/64px 단위로 반올림되어 칸 경계와 어긋난다), SVG는 그 안을 채운다
-  const layer = el("div", { class: "hint-links" });
-  layer.style.gridArea = "1 / 1 / span 9 / span 9";
-  setGridEdges(layer, 8, 8);
+  // 판 위 선 그리기 SVG(js/ui/board-lines.js) 안에 칸 영역에 맞춰 넣는다 — 판 테두리·칸 구분선 위에 그려진다
   const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "hint-links");
   svg.setAttribute("viewBox", "0 0 9 9");
   svg.setAttribute("preserveAspectRatio", "none");
-  layer.append(svg);
+  svg.setAttribute("overflow", "visible");
   // 진한 링크가 많으면(6개 넘게) 선을 가늘고 옅게 — 판이 선으로 뒤덮이지 않게
-  layer.classList.toggle("is-dense", links.filter(link => !link.faint).length > 6);
+  svg.classList.toggle("is-dense", links.filter(link => !link.faint).length > 6);
   // 옅은 맥락 링크를 먼저(밑에) 그린다
   const ordered = [...links.filter(link => link.faint), ...links.filter(link => !link.faint)];
   ordered.forEach(({ from, to, strong, faint }, i) => {
@@ -120,7 +118,7 @@ const linkLayer = links => {
     path.setAttribute("class", `link ${strong ? "link-strong" : "link-weak"}${faint ? " is-faint" : ""}`);
     svg.append(path);
   });
-  return layer;
+  return svg;
 };
 
 /** @typedef {import("./board-lines.js").Outline} Outline */
@@ -256,7 +254,7 @@ export const createOverlay = (board, lines) => {
     }
     const fillSvg = fills.length ? document.createElementNS(SVG, "svg") : undefined;
     if (fillSvg) add(el("div", { class: "hint-fills" }, fillSvg), 0, 0, 9, 9);
-    lines.setHint({ fills, outlines, fillSvg });
+    lines.setHint({ fills, outlines, fillSvg, links: visual.links.length ? linkLayer(visual.links) : undefined });
     // 그룹 글자: 그룹 칸이 붙어 있는 묶음마다 하나(단위에 붙은 그룹은 그 영역마다 하나)
     const ghostMarks = new Map(/** @type {Array<[number, Visual["cands"]]>} */ ([]));
     for (const mark of visual.cands) ghostMarks.set(mark.cell, [...(ghostMarks.get(mark.cell) ?? []), mark]);
@@ -301,7 +299,6 @@ export const createOverlay = (board, lines) => {
     }
     if (level === "region") return new Set();
     // 링크 선은 후보 숫자 밑(먼저 붙인다)
-    if (visual.links.length) root.append(linkLayer(visual.links));
 
     const ghosted = new Set(visual.cands.map(mark => mark.cell));
     const cellGroups = new Map(visual.cells.map(mark => [mark.cell, mark.group]));

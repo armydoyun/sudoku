@@ -1594,9 +1594,33 @@ test("힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선�
     const off = await boardPixels(page, noHighlight);
     assert.deepEqual([on.width, on.height], [off.width, off.height]);
     assert.ok(on.ink.includes(3), `${zoom}: 강조 외곽선이 보인다`);
-    const changed = off.ink.findIndex((value, i) => gridInk(value) && on.ink[i] !== value);
-    assert.equal(changed, -1, `${zoom}: 강조를 켜도 판 테두리와 두 종류 구분선의 색이 유지된다`);
-    return { on, xs: gridBands(off, true), ys: gridBands(off, false) };
+    const [xs, ys] = [gridBands(off, true), gridBands(off, false)];
+    // 강조가 바꿔도 되는 선 픽셀은 하나뿐: 같은 영역의 두 칸 사이 안쪽 구분선을 외곽선이 건너 이어지는 자리
+    // (선 양옆이 모두 외곽선). 판 테두리(첫·마지막 띠)는 언제나 그대로
+    const bandOf = (/** @type {{ start: number, end: number }[]} */ bands, /** @type {number} */ at) =>
+      bands.findIndex(b => at >= b.start && at < b.end);
+    const bridge = (/** @type {number} */ i) => {
+      if (on.ink[i] !== 3) return false;
+      const [x, y] = [i % on.width, Math.floor(i / on.width)];
+      const [bx, by] = [bandOf(xs, x), bandOf(ys, y)];
+      if ([0, 9].includes(bx) || [0, 9].includes(by)) return false;
+      const across = (/** @type {number} */ a, /** @type {number} */ b) => on.ink[a] === 3 && on.ink[b] === 3;
+      return (
+        (bx > 0 && across(y * on.width + xs[bx].start - 1, y * on.width + xs[bx].end)) ||
+        (by > 0 && across((ys[by].start - 1) * on.width + x, ys[by].end * on.width + x))
+      );
+    };
+    const changed = off.ink.findIndex((value, i) => gridInk(value) && on.ink[i] !== value && !bridge(i));
+    const at =
+      changed < 0
+        ? ""
+        : ` (${changed % on.width}, ${Math.floor(changed / on.width)}: ${off.ink[changed]} → ${on.ink[changed]}, 띠 ${bandOf(xs, changed % on.width)}·${bandOf(ys, Math.floor(changed / on.width))})`;
+    assert.equal(
+      changed,
+      -1,
+      `${zoom}${at}: 강조를 켜도 판 테두리와 구분선의 색이 유지된다(외곽선이 건너 잇는 자리만 빼고)`
+    );
+    return { on, xs, ys };
   };
   const zooms = [0.9, 1, 1.1, 1.25, 1.5, 2];
 
@@ -1786,9 +1810,12 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
     assert.match(await hintText(page), link.strong ? /들어가야 해요/ : /빠져요/);
     // 지금 따라가는 링크 하나를 선으로: 강한 링크는 실선, 약한 링크는 점선
     // 체인의 나머지 링크는 옅게(맥락) 깔린다
-    assert.equal(await overlayCount(page, ".hint-links .link:not(.is-faint)"), 1);
-    assert.equal(await overlayCount(page, `${link.strong ? ".link-strong" : ".link-weak"}:not(.is-faint)`), 1);
-    assert.equal(await overlayCount(page, ".hint-links .link.is-faint"), step.visual.links.length - 1);
+    assert.equal(await page.locator(".board-lines .hint-links .link:not(.is-faint)").count(), 1);
+    assert.equal(
+      await page.locator(`.board-lines ${link.strong ? ".link-strong" : ".link-weak"}:not(.is-faint)`).count(),
+      1
+    );
+    assert.equal(await page.locator(".board-lines .hint-links .link.is-faint").count(), step.visual.links.length - 1);
   }
   await next.click();
   assert.match(await hintText(page), /처음 후보인 .* 들어가는 경우/);
@@ -1798,7 +1825,12 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   // 근거와 결과: 양 끝만이 아니라 체인의 모든 후보를 근거로 보인다
   const chainMarks = step.visual.cands.filter(mark => mark.role === "on").length;
   assert.ok(chainMarks > 2);
-  assert.equal(await overlayCount(page, ".hint-links .link"), step.visual.links.length);
+  assert.equal(await page.locator(".board-lines .hint-links .link").count(), step.visual.links.length);
+  // 링크 선은 판 테두리·구분선보다 위(같은 SVG에서 뒤에 그린다)
+  assert.equal(
+    await page.locator(".board-lines").evaluate(svg => svg.lastElementChild?.classList.contains("hint-links")),
+    true
+  );
   assert.equal(await overlayCount(page, ".mark-off"), step.eliminations.length);
   assert.equal(await overlayCount(page, ".mark-on"), chainMarks);
   assert.equal(await card.locator(".hint-tag-link-strong").count(), 1);
@@ -1806,7 +1838,7 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   // 링크 꼬리표를 짚으면 그 종류의 선만 굵고 진하게, 다른 종류는 흐리게
   const linkStyle = selector =>
     page
-      .locator(`.hint-overlay ${selector}`)
+      .locator(`.board-lines ${selector}`)
       .first()
       .evaluate(path => [getComputedStyle(path).strokeWidth, getComputedStyle(path).opacity]);
   await card.locator(".hint-tag-link-strong").hover();
@@ -1873,6 +1905,11 @@ test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽�
       .locator(".hint-fills .area-cell")
       .evaluateAll(frames => frames.map(frame => getComputedStyle(frame).fill));
     assert.equal(new Set(colors).size, 3);
+    // 그룹 칸은 그룹 색 외곽선으로도 묶인다(무늬 칸이어도)
+    const lineColors = await page
+      .locator(".board-lines .area-line[data-group]")
+      .evaluateAll(lines => lines.map(line => getComputedStyle(line).fill));
+    assert.equal(new Set(lineColors).size, 3);
     assert.deepEqual(await hintGridErrors(page), []);
     assert.notDeepEqual(colors, previous);
     previous = colors;
