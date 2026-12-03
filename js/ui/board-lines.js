@@ -63,6 +63,22 @@ const rectsPath = rects =>
     .join("");
 
 /**
+ * 판 안의 SVG를 기기 픽셀 좌표계로: viewBox를 자신이 화면에 놓인 자리(기기 픽셀로 반올림)로 맞춘다 → 판의 X·Y를 그대로 쓴다
+ * @param {SVGSVGElement} svg @param {{ dpr: number }} g
+ * @returns {[number, number]} 왼쪽 위(기기 픽셀)
+ */
+const fitViewBox = (svg, { dpr }) => {
+  const { left, right, top, bottom } = svg.getBoundingClientRect();
+  const [x0, x1, y0, y1] = [left, right, top, bottom].map(v => Math.round(v * dpr));
+  svg.setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  return [x0, y0];
+};
+
+/** 칸 바탕 조각에 옮겨 다는 칸의 상태 class(색은 css/game.css .cell-fill) */
+const FILL_STATES = ["is-peer", "is-same", "is-selected", "is-head", "is-error", "is-hint-clue", "is-hint-clue-past"];
+
+/**
  * 사각형 테두리 띠 네 개(바깥 [a,b]~[c,d], 두께 w). 점선이면 띠마다 dash·gap으로 자른다
  * @param {[number, number, number, number]} box @param {number} w @param {[number, number] | null} dashed
  * @returns {Array<[number, number, number, number]>}
@@ -131,7 +147,7 @@ export const createBoardLines = (board, host) => {
     const g = geometry(board);
     place(g);
     top.replaceChildren();
-    // 그리는 순서: 칸 구분선 → 강조 외곽선(같은 영역의 칸 사이 구분선을 건너 끊기지 않게) → 판 테두리(둥근 안쪽 모서리가
+    // 그리는 순서: 칸 구분선 → 강조 외곽선(같은 영역의 칸 사이 구분선을 건너 끊기지 않게) → 고른 칸 테두리 → 판 테두리(둥근 안쪽 모서리가
     // 칸 안쪽 면에 1px 들어와도 외곽선이 덮지 않게) → 링크 선(판 테두리·구분선 위)
     const { x0: ax, x1: bx, y0: ay, y1: by, radius: R, X, Y } = g;
     const [ix, jx, iy, jy] = [X[0], X[9], Y[0], Y[9]];
@@ -155,9 +171,35 @@ export const createBoardLines = (board, host) => {
     pathOf(top, "board-line board-line-box", rectsPath(thick));
     if (hint) paintHint(g, hint);
     last = g;
-    top.append(selection);
+    // 고른 칸 테두리와 판 테두리는 링크 선 아래(링크가 늘 맨 위)
+    const links = top.querySelector(":scope > .hint-links");
+    top.insertBefore(selection, links);
+    top.insertBefore(frame, links);
     paintSelection();
-    top.insertBefore(frame, top.querySelector(":scope > .hint-links"));
+    paintCells();
+  };
+
+  // 칸 바탕: 판 안 맨 아래 SVG. 칸(.cell)마다 상태 class를 단 사각형 하나, 색칠한 칸은 그 위에 색 한 겹
+  const fillsSvg = document.createElementNS(SVG, "svg");
+  fillsSvg.setAttribute("class", "board-fills");
+  fillsSvg.setAttribute("aria-hidden", "true");
+  board.prepend(fillsSvg);
+  const paintCells = () => {
+    fillsSvg.replaceChildren();
+    const g = last;
+    if (!g) return;
+    fitViewBox(fillsSvg, g);
+    // 판 바탕도 여기서(판 테두리 안쪽까지만) — CSS 배경은 소수 배율에서 테두리 밖으로 1px 비친다
+    pathOf(fillsSvg, "board-surface", rectsPath([[g.X[0], g.Y[0], g.X[9], g.Y[9]]]));
+    board.querySelectorAll(":scope > .cell").forEach((node, index) => {
+      const cell = /** @type {HTMLElement} */ (node);
+      const states = FILL_STATES.filter(name => cell.classList.contains(name));
+      const [k, r] = [colOf(index), rowOf(index)];
+      const d = rectsPath([[g.X[k], g.Y[r], g.X[k + 1], g.Y[r + 1]]]);
+      if (states.length) pathOf(fillsSvg, ["cell-fill", ...states].join(" "), d);
+      const mark = cell.classList.contains("has-mark") && cell.style.getPropertyValue("--mark");
+      if (mark) pathOf(fillsSvg, "cell-mark", d).style.fill = mark;
+    });
   };
 
   // 고른 칸 테두리(.cell.is-selected): 칸 안쪽 면에서 1px 띄운 2px 띠. 판의 선과 같은 좌표라 배율에 상관없이
@@ -197,11 +239,13 @@ export const createBoardLines = (board, host) => {
     if (faint.length) pathOf(selection, "selection-line is-faint", rectsPath(faint));
   };
   new MutationObserver(records => {
-    if (records.some(({ target }) => target === board || target.parentElement === board)) paintSelection();
+    if (!records.some(({ target }) => target === board || target.parentElement === board)) return;
+    paintSelection();
+    paintCells();
   }).observe(board, {
     subtree: true,
     attributes: true,
-    attributeFilter: ["class"],
+    attributeFilter: ["class", "style"],
   });
 
   /**
@@ -212,10 +256,7 @@ export const createBoardLines = (board, host) => {
   const paintHint = (g, { fills, outlines, fillSvg: under, links }) => {
     // 구분선은 바탕 위에 그리므로 바탕은 다음 칸의 시작점까지 채운다.
     if (under) {
-      const { left, right, top, bottom } = under.getBoundingClientRect();
-      const [x0, x1, y0, y1] = [left, right, top, bottom].map(v => Math.round(v * g.dpr));
-      under.setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
-      under.setAttribute("preserveAspectRatio", "none");
+      const [x0, y0] = fitViewBox(under, g);
       under.replaceChildren();
       // 근거 단위와 덮개 단위가 겹치는 칸: 두 색 사선 줄무늬
       const id = `hint-stripes-${++stripeSeq}`;
