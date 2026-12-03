@@ -1,11 +1,12 @@
 // 대화상자: 설정(일반 · 키 설정) · 기록 · 조작법. 모양은 fillDialog(머리·몸통·발) 하나로 같다.
-import { button, confirmButton, dropdown, segmented, setSegmented, tabBar, toggle } from "./components.js";
+import { button, confirmButton, dropdown, fileButton, segmented, setSegmented, tabBar, toggle } from "./components.js";
 import { el, fieldRow, fillDialog, focusKey, restoreFocus } from "./dom.js";
 import { ACTIONS, DEFAULT_KEYMAP, SLOTS, assignKey, clearKey, keyLabel } from "../input/keymap.js";
 import { keycap, keyGuideRows } from "./keycap.js";
 import { formatTime } from "../core/time.js";
 import { averageTime } from "../core/records.js";
 import { achievementProgress } from "../core/achievements.js";
+import { backupProblem } from "../core/backup.js";
 import { icon } from "./icons.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER } from "./home.js";
 
@@ -395,19 +396,86 @@ const recordsBody = ctx => {
 };
 
 /**
+ * @typedef {{
+ *   onExport: () => boolean,
+ *   onCheck: (text: string) => import("../core/backup.js").BackupCheck,
+ *   onRestore: (data: Record<string, unknown>) => boolean,
+ * }} BackupActions
+ *   onExport: 백업 파일을 내려받는다 · onCheck: 고른 파일을 읽어 본다 · onRestore: 그 백업으로 바꾼다(성공하면 다시 연다)
+ */
+
+/**
+ * 백업 칸: 파일로 내보내기 · 파일에서 가져오기 → 무엇이 들었는지 보이고 → 두 번 눌러 바꾸기
+ * @param {BackupActions} actions @param {HTMLElement} status
+ */
+const backupSection = (actions, status) => {
+  /** @type {Record<string, unknown> | null} */
+  let picked = null;
+  const restore = confirmButton({
+    id: "backup-restore",
+    label: "이 백업으로 바꾸기",
+    confirmLabel: "정말 바꾸기",
+    disabled: true,
+    onConfirm: () => {
+      if (picked && !actions.onRestore(picked))
+        status.textContent = "백업을 저장하지 못했어요. 저장 공간을 확인해 주세요.";
+    },
+  });
+  const exportButton = button({
+    id: "backup-export",
+    label: "파일로 내보내기",
+    icon: "download",
+    onClick: () => {
+      status.textContent = actions.onExport()
+        ? "백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요."
+        : "백업 파일을 만들지 못했어요.";
+    },
+  });
+  const importButton = fileButton({
+    id: "backup-import",
+    label: "파일에서 가져오기",
+    icon: "upload",
+    accept: ".json,application/json",
+    onFile: async file => {
+      const check = actions.onCheck(await file.text().catch(() => ""));
+      if (check.ok === false) {
+        picked = null;
+        restore.disabled = true;
+        status.textContent = backupProblem(check.reason);
+        return;
+      }
+      picked = check.data;
+      restore.disabled = false;
+      status.textContent = `${check.savedAt ? `${check.savedAt.slice(0, 10)}에 만든 ` : ""}백업이에요(완료 ${check.wins}판 · 해법 연습 ${check.practice}개). 지금 기록을 이 백업으로 바꾸려면 "이 백업으로 바꾸기"를 두 번 누르세요.`;
+    },
+  });
+  return el(
+    "section",
+    { class: "backup", "aria-label": "백업" },
+    el("h3", { class: "records-subtitle", text: "백업" }),
+    el("p", {
+      class: "field-help",
+      text: "설정·기록·진행 중인 판·해법 연습 진행을 파일 하나로 내보내요. 브라우저 데이터를 지우거나 기기를 바꿀 때 이 파일로 되살릴 수 있어요. 가져오면 지금 기록은 백업의 것으로 바뀌어요.",
+    }),
+    el("div", { class: "backup-actions" }, exportButton, importButton, restore)
+  );
+};
+
+/**
  * @param {HTMLDialogElement} dialog
  * @param {AchievementContext} ctx 기록과 해법 연습 진행
  * @param {() => AchievementContext} onReset 지운 뒤의 상태를 돌려준다
+ * @param {BackupActions} backup
  */
-export const openRecords = (dialog, ctx, onReset) => {
-  const body = el("div", {}, recordsBody(ctx));
+export const openRecords = (dialog, ctx, onReset, backup) => {
   const status = notice();
+  const body = el("div", {}, recordsBody(ctx), backupSection(backup, status));
   const reset = confirmButton({
     id: "records-reset",
     label: "기록 지우기",
     confirmLabel: "정말 지우기",
     onConfirm: () => {
-      body.replaceChildren(recordsBody(onReset()));
+      body.firstElementChild?.replaceWith(recordsBody(onReset()));
       status.textContent = "기록을 지웠어요.";
     },
   });

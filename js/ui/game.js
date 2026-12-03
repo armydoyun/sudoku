@@ -115,6 +115,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   let editing = false;
   /** @type {ReturnType<typeof practiceScene>} */
   let exercise = null;
+  /** 따라 하며 배우기: 이 판에서 힌트 칸에 늘 보일 안내(없으면 해법 연습의 기본 안내) */
+  let guide = "";
   const eliminates = () => Boolean(exercise?.step.eliminations.length);
   /** 바뀐 판을 저장한다(편집 중에는 하지 않는다) @param {Game} g */
   const saveGame = g => {
@@ -961,6 +963,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     hintCard.setAttribute("hidden", "");
     hintFeedback.textContent =
       text ||
+      guide ||
       (exercise
         ? eliminates()
           ? "지울 후보를 모두 찾아요. 칸을 고르고 후보 숫자를 눌러 지워요."
@@ -1569,7 +1572,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     get editing() {
       return editing;
     },
-    start(next) {
+    /**
+     * @param {Game} next
+     * @param {{ guide?: string }} [options] guide: 힌트 칸에 늘 보일 안내(따라 하며 배우기)
+     */
+    start(next, { guide: text = "" } = {}) {
+      guide = text;
       editing = false;
       stageEl.classList.remove("is-editing");
       document.body.classList.remove("is-editing");
