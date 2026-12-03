@@ -168,6 +168,29 @@ test("모든 해법의 힌트 설명: 전용 장면을 쓰고, 마지막 장면�
   }
 });
 
+test("모든 해법의 힌트 설명: 글이 실제 결과와 맞고, 사슬은 링크 둘을 한 장면에 담는다", () => {
+  for (const { id } of ALL_TECHNIQUES) {
+    for (let sequence = 0; sequence < PRACTICE_BOARDS[id].length; sequence++) {
+      const game = createPractice(id, sequence);
+      const scene = practiceScene(game);
+      const frames = explainStep(scene, game.board);
+      const label = `${id} #${sequence}`;
+      const removed = new Set(scene.step.eliminations.map(([, digit]) => digit));
+      for (const { text } of frames) {
+        // "1·2·7을 지울 수 있어요"처럼 숫자를 들어 지운다고 말하면, 그 숫자는 실제로 지워져야 한다
+        for (const [, digits] of text.matchAll(/([1-9](?:·[1-9])*)[을를] 지울 수 있어요/g))
+          for (const digit of digits.split("·"))
+            assert.ok(removed.has(Number(digit)), `${label}: ${digit}은 지우지 않는다 — ${text}`);
+        assert.ok(!/출발 ·|도착 ·|적용하면 메모에 반영|이 두 칸뿐/.test(text), `${label}: ${text}`);
+      }
+      if (scene.step.chain) {
+        const links = scene.step.visual.links.length;
+        assert.ok(frames.length <= Math.ceil(links / 2) + 2, `${label}: ${frames.length}장면`);
+      }
+    }
+  }
+});
+
 test("네이키드 싱글: 마지막 장면에 행·열·상자에서 본 단서 칸이 모두 남는다", () => {
   const game = createPractice("naked-single");
   const scene = practiceScene(game);
