@@ -22,6 +22,7 @@ export const DIFFICULTY_INFO = Object.freeze({
   "hard-plus": { name: "어려움+", desc: "고급 해법 2번 이상" },
   expert: { name: "전문가", desc: "전문가 해법 1~2번" },
   "expert-plus": { name: "전문가+", desc: "전문가 해법 3번 이상" },
+  master: { name: "마스터", desc: "확장 해법(지느러미 피시·3D Medusa·ALS 체인 등) 필요" },
 });
 
 export const DIFFICULTY_ORDER = LEVELS;

@@ -3,6 +3,7 @@
 import { createRng, shuffle } from "./rng.js";
 import { CELLS, solve } from "./sudoku.js";
 import { solveLogically } from "./logic/index.js";
+import { ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS, solveWithHints } from "./logic/extended.js";
 
 import { INTRO_CLUES, LEVEL_TIER, difficultyFor, stepLimit } from "./difficulty.js";
 
@@ -41,13 +42,67 @@ const removeClues = (/** @type {() => number} */ rng, minClues = 0) => {
 export const samplePuzzle = (/** @type {number} */ seed, /** @type {number} */ clues) =>
   removeClues(createRng(seed), clues);
 
+/** @typedef {{ tier: number, score: number, hardest: string | null, hardCount: number, counts: Record<string, number> }} GeneratedRating */
+
+/**
+ * 힌트용 확장 해법까지 써서 푼 결과가 마스터인가: 끝까지 풀리고, 확장 해법을 한 번 이상 썼다.
+ * 확장 해법은 생성용 해법이 모두 막힐 때만 쓰므로(nextHintStep), 하나라도 썼으면 생성용 해법만으로는 풀리지 않는다.
+ * @param {ReturnType<typeof solveWithHints>} h
+ */
+export const isMasterSolve = h => h.solved && Object.keys(h.counts).some(id => HINT_ONLY_IDS.has(id));
+
+/**
+ * 마스터 판의 난이도: 등급 5, 가장 어려운 해법은 쓴 확장 해법 중 점수가 가장 높은 것, 횟수는 확장 해법을 쓴 횟수
+ * @param {ReturnType<typeof solveWithHints>} h
+ * @returns {GeneratedRating}
+ */
+export const masterRating = h => {
+  const extras = Object.keys(h.counts).filter(id => HINT_ONLY_IDS.has(id));
+  const hardest = extras.reduce(
+    (best, id) => (best === null || ALL_TECHNIQUE_BY_ID[id].score > ALL_TECHNIQUE_BY_ID[best].score ? id : best),
+    /** @type {string | null} */ (null)
+  );
+  return {
+    tier: 5,
+    score: h.score,
+    hardest,
+    hardCount: extras.reduce((n, id) => n + h.counts[id], 0),
+    counts: { ...h.counts },
+  };
+};
+
+/** 마스터: 최소 퍼즐을 확장 해법까지 써서 풀어 보고, 막히면 뺀 힌트를 조금(MASTER_ADD_BACK개까지) 되돌린다 */
+const MASTER_ADD_BACK = 6;
+/** @param {number} seed */
+const generateMaster = seed => {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const { puzzle, solution, order } = removeClues(createRng(mix(seed >>> 0, attempt)));
+    let h = solveWithHints(puzzle);
+    if (h.solved && !isMasterSolve(h)) continue; // 생성용 해법만으로 풀린다 → 다음 시도
+    if (!h.solved) {
+      let added = 0;
+      for (const i of [...order].reverse()) {
+        if (puzzle[i]) continue;
+        puzzle[i] = solution[i];
+        added++;
+        h = solveWithHints(puzzle);
+        if (h.solved || added >= MASTER_ADD_BACK) break;
+      }
+    }
+    if (!isMasterSolve(h)) continue;
+    return { puzzle, solution, rating: masterRating(h), attempts: attempt + 1 };
+  }
+  throw new Error(`퍼즐을 만들지 못했습니다(master, ${seed})`);
+};
+
 /**
  * @param {number} seed
  * @param {Level} level
- * @returns {{ puzzle: number[], solution: number[], rating: { tier: number, score: number, hardest: string | null, hardCount: number, counts: Record<string, number> }, attempts: number }}
+ * @returns {{ puzzle: number[], solution: number[], rating: GeneratedRating, attempts: number }}
  */
 export const generatePuzzle = (seed, level) => {
   if (!Object.hasOwn(LEVEL_TIER, level)) throw new RangeError(level);
+  if (level === "master") return generateMaster(seed);
   const target = LEVEL_TIER[level];
   const limit = stepLimit(level);
   const minClues = level === "intro" ? INTRO_CLUES : level === "easy" ? 34 : target === 2 ? 28 : 0;

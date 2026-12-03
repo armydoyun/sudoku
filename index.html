@@ -77,6 +77,7 @@
             </div>
             <div class="tool-list">
               <button id="open-records" class="tool-row" type="button"><span class="tool-label">기록</span><small id="records-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
+              <button id="open-calendar" class="tool-row" type="button"><span class="tool-label">오늘의 퍼즐 달력</span><small id="calendar-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
               <button id="open-settings-row" class="tool-row" type="button"><span class="tool-label">설정</span><span data-icon="chevron-right"></span></button>
               <button id="open-help-row" class="tool-row" type="button"><span class="tool-label">조작법</span><span data-icon="chevron-right"></span></button>
             </div>
@@ -93,6 +94,8 @@
               <div><dt>난이도</dt><dd id="hud-difficulty"></dd></div>
               <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd></div>
               <div><dt id="hud-left-label">남은 칸</dt><dd id="hud-left" class="num"></dd></div>
+              <!-- 실수: 정답과 다른 숫자를 넣은 횟수. 실수 제한을 켜면 "1/3"처럼 남은 여유도 보인다 -->
+              <div class="hud-mistakes"><dt>실수</dt><dd id="hud-mistakes" class="num">0</dd></div>
             </dl>
             <!-- 힌트: 다음 숫자(확정까지의 근거를 장면으로) · 다음 한 수(지금 쓸 수 있는 해법 하나). 설명은 판 위 그림 -->
             <section id="hint-panel" class="hint-panel" aria-label="힌트">
@@ -129,6 +132,9 @@
               <p id="result-summary" class="result-summary num"></p>
               <p id="result-note" class="result-note"></p>
               <p id="result-rating" class="result-rating"></p>
+              <!-- 이 판에 쓴 중급 이상 해법과 횟수, 이번에 새로 얻은 업적 -->
+              <p id="result-techniques" class="result-rating"></p>
+              <p id="result-achievements" class="result-note"></p>
               <div class="actions-row">
                 <button id="result-home" class="btn" type="button"><span class="btn-label">목록으로</span></button>
                 <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
@@ -160,6 +166,7 @@
 
     <dialog id="settings" class="dialog"></dialog>
     <dialog id="records" class="dialog"></dialog>
+    <dialog id="calendar" class="dialog"></dialog>
     <dialog id="help" class="dialog"></dialog>
 
     <script type="module" src="./js/main.js"></script>

@@ -50,6 +50,9 @@ const EXTRA = [
   { id: "als-chain", name: "ALS 체인", en: "ALS Chain", tier: 4, score: 340, find: alsChain },
 ];
 
+/** 힌트에만 쓰는 확장 해법 id(마스터 난이도는 이 가운데 하나가 꼭 필요한 판이다) */
+export const HINT_ONLY_IDS = Object.freeze(new Set(EXTRA.map(t => t.id)));
+
 export const ALL_TECHNIQUES = Object.freeze([...TECHNIQUES, ...EXTRA].sort((a, b) => a.tier - b.tier));
 export const ALL_TECHNIQUE_BY_ID = Object.freeze(Object.fromEntries(ALL_TECHNIQUES.map(t => [t.id, t])));
 

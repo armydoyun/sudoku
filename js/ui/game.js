@@ -21,8 +21,10 @@ import {
   createGame,
   isComplete,
   noteDigits,
+  outOfMistakes,
   paintCells,
   place,
+  restartGame,
   resetNotes,
   toggleNote,
   redo,
@@ -56,11 +58,28 @@ const sameSet = (/** @type {Set<number>} */ set, /** @type {number[]} */ list) =
   list.length > 0 && set.size === list.length && list.every(i => set.has(i));
 
 /**
+ * 결과 카드의 풀이 요약: 이 판에 쓴 중급 이상 해법과 횟수(어려운 것부터 다섯 가지까지). 기초 해법만 썼으면 그렇게 말한다
+ * @param {Record<string, number> | null | undefined} counts
+ */
+const techniqueSummary = counts => {
+  if (!counts) return "";
+  const used = Object.entries(counts)
+    .map(([id, n]) => ({ t: ALL_TECHNIQUE_BY_ID[id], n }))
+    .filter(({ t }) => t);
+  if (!used.length) return "";
+  const hard = used.filter(({ t }) => t.tier >= 2).sort((a, b) => b.t.tier - a.t.tier || b.t.score - a.t.score);
+  if (!hard.length) return "쓴 해법: 기초 해법만";
+  const shown = hard.slice(0, 5).map(({ t, n }) => `${t.name} ${n}번`);
+  return `쓴 해법: ${shown.join(" · ")}${hard.length > 5 ? ` 외 ${hard.length - 5}가지` : ""}`;
+};
+
+/**
  * @param {{
  *   getSettings: () => Settings,
  *   onChange: (game: Game) => void,
  *   onWin: (game: Game) => Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
  *     daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
+ *     achievements: string[],
  *   },
  *   onHome: () => void,
  *   onNext: (game: Game) => void,
@@ -83,6 +102,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   let selection = new Set();
   let paused = false;
   let finished = false;
+  /** 실수 제한에 걸려 끝났다(결과 카드의 다음 버튼이 "다시 풀기"). 판은 이미 처음으로 되돌려 저장해 두었다 */
+  let failed = false;
   /** 메모 모드: 숫자를 넣는 대신 후보 메모를 켜고 끈다 */
   let noteMode = false;
   /** 터치 다중 선택 모드: 켜면 칸을 탭하거나 끌어 여러 칸을 고른다 */
@@ -124,6 +145,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   const headerShare = /** @type {HTMLButtonElement} */ ($("share-game"));
   const resultShare = /** @type {HTMLButtonElement} */ ($("result-share"));
   const resultNext = $("result-next");
+  /** 결과 카드 다음 버튼 이름(다음 퍼즐 · 다음 연습 · 다시 풀기) */
+  const setNextLabel = (/** @type {string} */ text) => {
+    /** @type {HTMLElement} */ (resultNext.querySelector(".btn-label")).textContent = text;
+  };
 
   const prevBtn = iconButton({ icon: "arrow-left", label: "이전 장면", variant: "default", onClick: () => hintBack() });
   const nextBtn = iconButton({
@@ -583,6 +608,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     $("hud-difficulty").textContent = DIFFICULTY_INFO[g.difficulty].name;
     $("hud-left-label").textContent = exercise ? "목표" : "남은 칸";
     $("hud-left").textContent = exercise ? "한 수" : String(emptyCount(g));
+    const limit = exercise ? 0 : settings.mistakeLimit;
+    $("hud-mistakes").textContent = limit ? `${g.mistakes}/${limit}` : String(g.mistakes);
     $("hud-time").closest("div")?.classList.toggle("is-invisible", !settings.showTimer);
     renderTime();
     noteBtn.setAttribute("aria-pressed", String(noteMode));
@@ -791,24 +818,28 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     multiSelectMode = false;
     drag = null;
     setSingleSelection(-1);
-    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily } = onWin(game);
+    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements } = onWin(game);
     $("result-title").textContent = exercise ? "해법 적용 완료" : "완성";
-    $("result-next").querySelector(".btn-label").textContent = exercise ? "다음 연습" : "다음 퍼즐";
+    setNextLabel(exercise ? "다음 연습" : "다음 퍼즐");
     resultShare.disabled = Boolean(exercise);
     $("result-summary").textContent =
       `${formatTime(game.elapsed)} · 실수 ${game.mistakes}` + (game.hints ? ` · 힌트 ${game.hints}` : "");
     const hardest = game.rating?.hardest ? ALL_TECHNIQUE_BY_ID[game.rating.hardest] : null;
+    // 마스터: 가장 어려운 해법은 힌트용 확장 해법이고, 횟수는 확장 해법을 쓴 횟수
+    const hardGroup = game.difficulty === "master" ? "확장" : hardest ? TIER_NAMES[hardest.tier] : "";
     $("result-rating").textContent =
       hardest && game.rating
         ? [
             `가장 어려운 해법: ${hardest.name}(${TIER_NAMES[hardest.tier]})`,
             // 같은 등급 안의 체감 차이: 그 등급의 해법이 몇 번 필요했나(기초 등급은 늘 많아서 뺀다)
             ...(hardest.tier >= 2 && game.rating.hardCount
-              ? [`${TIER_NAMES[hardest.tier]} 해법 ${game.rating.hardCount}번 필요`]
+              ? [`${hardGroup} 해법 ${game.rating.hardCount}번 필요`]
               : []),
             `난이도 점수 ${game.rating.score}`,
           ].join(" · ")
         : "";
+    $("result-techniques").textContent = exercise ? "" : techniqueSummary(game.rating?.counts);
+    $("result-achievements").textContent = achievements.length ? `새 업적: ${achievements.join(" · ")}` : "";
     const note = [];
     // 직접 입력한 퍼즐: 기록에는 넣지 않는다
     if (game.custom) note.push("직접 입력한 퍼즐 · 기록에는 넣지 않아요");
@@ -834,6 +865,35 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     resultCard.hidden = false;
     render();
     announce(`${$("result-title").textContent}. ${formatTime(game.elapsed)}`);
+    resultNext.focus();
+  };
+
+  /**
+   * 실수 제한에 걸렸다: 판을 처음으로 되돌려 저장하고(메뉴의 이어서 하기도 처음부터) 결과 카드에 "다시 풀기"
+   */
+  const fail = () => {
+    if (!game) return;
+    stopClock();
+    const spent = game.elapsed;
+    const count = game.mistakes;
+    finished = true;
+    failed = true;
+    multiSelectMode = false;
+    drag = null;
+    setSingleSelection(-1);
+    restartGame(game);
+    saveGame(game);
+    $("result-title").textContent = `실수 ${count}번`;
+    setNextLabel("다시 풀기");
+    resultShare.disabled = true;
+    $("result-summary").textContent = `${formatTime(spent)} · 실수 ${count}`;
+    $("result-note").textContent = "실수 제한에 걸렸어요 · 같은 판을 처음부터 다시 풀어요";
+    $("result-rating").textContent = "";
+    $("result-techniques").textContent = "";
+    $("result-achievements").textContent = "";
+    resultCard.hidden = false;
+    render();
+    announce(`실수 ${count}번. 같은 판을 처음부터 다시 풀 수 있어요`);
     resultNext.focus();
   };
 
@@ -877,6 +937,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     if (feedback) announce(feedback);
     if (!editing && (progress?.complete ?? isComplete(game))) {
       finish();
+      return;
+    }
+    // 실수 제한(해법 연습은 빼고): 정답과 다른 숫자를 정한 만큼 넣으면 이 판은 끝
+    if (!editing && !exercise && outOfMistakes(game, getSettings().mistakeLimit)) {
+      fail();
       return;
     }
     saveGame(game);
@@ -1272,7 +1337,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
 
   $("resume").addEventListener("click", resume);
   $("result-home").addEventListener("click", () => onHome());
-  $("result-next").addEventListener("click", () => game && onNext(game));
+  $("result-next").addEventListener("click", () => {
+    if (!game) return;
+    if (failed) api.start(game);
+    else onNext(game);
+  });
 
   // 다른 탭·앱으로 가면 시간을 멈춘다(돌아오면 일시정지 카드)
   document.addEventListener("visibilitychange", () => {
@@ -1401,7 +1470,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     onCustom(/** @type {Extract<typeof check, { ok: true }>} */ (check));
   };
 
-  return {
+  const api = {
     /**
      * 퍼즐을 만드는 동안: 판을 비우고 "만드는 중" 카드. 입력은 막힌다(game이 없다)
      * @param {import("../core/generator.js").Level} difficulty
@@ -1415,6 +1484,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       setSingleSelection(-1);
       paused = false;
       finished = false;
+      failed = false;
       noteMode = false;
       colorMode = false;
       multiSelectMode = false;
@@ -1430,6 +1500,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       $("hud-difficulty").textContent = DIFFICULTY_INFO[difficulty].name;
       $("hud-left-label").textContent = "남은 칸";
       $("hud-left").textContent = "–";
+      $("hud-mistakes").textContent = "0";
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
       renderKeys(getSettings().keymap);
@@ -1481,6 +1552,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       document.body.classList.add("is-editing");
       paused = false;
       finished = false;
+      failed = false;
       noteMode = false;
       colorMode = false;
       multiSelectMode = false;
@@ -1508,6 +1580,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       headerShare.disabled = Boolean(exercise);
       paused = false;
       finished = false;
+      failed = false;
       noteMode = eliminates();
       colorMode = false;
       multiSelectMode = false;
@@ -1570,4 +1643,5 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     },
     elapsed,
   };
+  return api;
 };

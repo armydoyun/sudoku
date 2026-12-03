@@ -4,7 +4,10 @@ import { generatePuzzle } from "./generator.js";
 import { isDailyKey } from "./daily.js";
 
 /** @typedef {import("./generator.js").Level} Difficulty */
-/** @typedef {{ tier: number, score: number, hardest: string | null, hardCount?: number | null }} Rating hardCount: 가장 어려운 등급의 해법이 필요한 횟수(예전 저장본에는 없다) */
+/**
+ * @typedef {{ tier: number, score: number, hardest: string | null, hardCount?: number | null, counts?: Record<string, number> | null }} Rating
+ *   hardCount: 가장 어려운 등급의 해법이 필요한 횟수 · counts: 해법 id마다 쓴 횟수(결과 카드의 풀이 요약). 예전 저장본에는 없다
+ */
 /** @typedef {"conflicts" | "wrong" | "off"} MistakeMode 실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 표시 안 함 */
 /** @typedef {[number, number, number]} Change [칸, 바꾸기 전 값, 바꾸기 전 메모] */
 
@@ -78,7 +81,13 @@ export const createGame = (seed, difficulty, made = {}) => {
   if (!puzzle || !solution) {
     const r = generatePuzzle(seed >>> 0, difficulty);
     ({ puzzle, solution } = r);
-    rating = { tier: r.rating.tier, score: r.rating.score, hardest: r.rating.hardest, hardCount: r.rating.hardCount };
+    rating = {
+      tier: r.rating.tier,
+      score: r.rating.score,
+      hardest: r.rating.hardest,
+      hardCount: r.rating.hardCount,
+      counts: r.rating.counts,
+    };
   }
   return {
     seed: seed >>> 0,
@@ -462,6 +471,41 @@ const isDigit = n => Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /*
 const isMask = n => Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /** @type {number} */ (n) <= ALL_NOTES;
 
 /**
+ * 저장된 해법 횟수: { id: 양의 정수 }만 남긴다. 없거나 모양이 틀리면 null
+ * @param {unknown} raw
+ * @returns {Record<string, number> | null}
+ */
+const techniqueCounts = raw => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entries = Object.entries(raw).filter(
+    ([id, n]) => /^[a-z0-9-]{1,40}$/.test(id) && Number.isInteger(n) && n > 0 && n < 1000
+  );
+  return entries.length ? Object.fromEntries(entries) : null;
+};
+
+/**
+ * 같은 판을 처음부터 다시 푼다(실수 제한에 걸렸을 때): 판·메모·색·되돌리기 기록·시간·실수·힌트 수를 처음으로
+ * @param {Game} game
+ */
+export const restartGame = game => {
+  game.board = game.puzzle.slice();
+  game.notes = Array(CELLS).fill(0);
+  game.colors = Array(CELLS).fill(0);
+  game.history = [];
+  game.future = [];
+  game.elapsed = 0;
+  game.mistakes = 0;
+  game.hints = 0;
+};
+
+/**
+ * 실수 제한에 걸렸는가(limit 0은 제한 없음)
+ * @param {Game} game
+ * @param {number} limit
+ */
+export const outOfMistakes = (game, limit) => limit > 0 && game.mistakes >= limit;
+
+/**
  * 저장한 판을 복원한다. 모양이 맞지 않거나, 퍼즐의 해가 하나가 아니거나, 판이 퍼즐과 어긋나면 null.
  * @param {unknown} raw
  * @param {ReadonlyArray<string>} difficulties
@@ -496,6 +540,7 @@ export const restoreGame = (raw, difficulties) => {
           score: r.rating.score,
           hardest: typeof r.rating.hardest === "string" ? r.rating.hardest : null,
           hardCount: Number.isInteger(r.rating.hardCount) && r.rating.hardCount > 0 ? r.rating.hardCount : null,
+          counts: techniqueCounts(r.rating.counts),
         }
       : null;
   const game = createGame(r.seed, r.difficulty, {

@@ -96,6 +96,7 @@ test("첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다"
     "어려움+",
     "전문가",
     "전문가+",
+    "마스터",
   ]);
   assert.equal(await page.locator("#continue-game").isVisible(), false, "저장된 판이 없으면 이어서 하기가 없다");
   assert.deepEqual(errors, []);
@@ -433,6 +434,8 @@ test("결과 카드: 중급 이상이면 가장 어려운 등급의 해법이 �
     (await page.locator("#result-rating").textContent()) ?? "",
     /^가장 어려운 해법: .+\(중급\) · 중급 해법 \d+번 필요 · 난이도 점수 \d+$/
   );
+  // 풀이 요약: 이 판에 쓴 중급 이상 해법과 횟수
+  assert.match((await page.locator("#result-techniques").textContent()) ?? "", /^쓴 해법: .+ \d+번/);
   await ctx.close();
 });
 
@@ -2186,5 +2189,90 @@ test("다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메
   assert.equal(await page.locator("#multi-select").getAttribute("aria-pressed"), "false");
   assert.equal(await page.locator(".cell.is-selected").count(), 1);
   assert.equal(await page.locator(".cell.is-selected").getAttribute("data-index"), String(b));
+  await ctx.close();
+});
+
+test("실수 제한: 정한 만큼 틀리면 판이 끝나고, 다시 풀기는 같은 판을 처음부터", async () => {
+  const { ctx, page, errors } = await openApp();
+  await page.locator("#open-settings").click();
+  await page.locator('#set-mistake-limit button[data-value="3"]').click();
+  await page.locator("#settings-close").click();
+  const made = await openPuzzle(page, SEED, "medium");
+  assert.equal(await page.locator("#hud-mistakes").textContent(), "0/3");
+  const empties = made.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 3);
+  // 앞의 두 칸은 정답을 넣고 지운다(실수가 아니다) → 실수는 정답과 다른 숫자만 센다
+  await cell(page, empties[0]).click();
+  await page.keyboard.press(String(made.solution[empties[0]]));
+  for (const [k, i] of empties.entries()) {
+    await cell(page, i).click();
+    await page.keyboard.press(String((made.solution[i] % 9) + 1));
+    if (k < 2) assert.equal(await page.locator("#hud-mistakes").textContent(), `${k + 1}/3`);
+  }
+  await page.locator("#result-card").waitFor();
+  assert.equal(await page.locator("#result-title").textContent(), "실수 3번");
+  assert.equal(await page.locator("#result-next .btn-label").textContent(), "다시 풀기");
+  assert.equal(await page.locator("#result-share").isDisabled(), true);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "null"));
+  assert.equal(stored?.board, made.puzzle.join(""), "저장된 판은 처음으로 돌아가 있다");
+  assert.equal(stored?.mistakes, 0);
+
+  await page.locator("#result-next").click();
+  assert.equal(await page.locator("#result-card").isVisible(), false);
+  assert.deepEqual(await boardDigits(page), made.puzzle);
+  assert.equal(await page.locator("#hud-mistakes").textContent(), "0/3");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("오늘의 퍼즐 달력: 푼 날 표시, 앞으로 올 날은 막고, 지난 날짜를 누르면 그날 판", async () => {
+  // 2026-12-06(일)에 연다. 12-03을 푼 기록이 있다
+  const { ctx, page, errors } = await openOn("2026-12-06T12:00:00");
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "sudoku.records",
+      JSON.stringify({ daily: { done: { "2026-12-03": 65_000 }, current: 1, best: 1, last: "2026-12-03" } })
+    )
+  );
+  await page.reload();
+  await page.locator("#mode-list .menu-row").first().waitFor({ state: "attached" });
+  assert.equal(await page.locator("#calendar-meta").textContent(), "이번 달 1일");
+  await page.locator("#open-calendar").click();
+  const dialog = page.locator("#calendar");
+  await dialog.waitFor();
+  assert.equal(await dialog.locator(".calendar-month").textContent(), "2026년 12월");
+  assert.equal(await dialog.locator(".cal-day").count(), 31);
+  assert.equal(await dialog.locator(".calendar-blank").count(), 2, "12월 1일은 화요일");
+  assert.equal(await dialog.locator('.cal-day[data-date="2026-12-03"]').getAttribute("data-done"), "1");
+  assert.match(
+    (await dialog.locator('.cal-day[data-date="2026-12-03"]').getAttribute("aria-label")) ?? "",
+    /완료 01:05/
+  );
+  assert.equal(await dialog.locator('.cal-day[data-date="2026-12-07"]').isDisabled(), true, "내일은 아직");
+  assert.equal(await dialog.locator("#calendar-next").isDisabled(), true, "다음 달은 아직");
+  await dialog.locator("#calendar-prev").click();
+  assert.equal(await dialog.locator(".calendar-month").textContent(), "2026년 11월");
+  await dialog.locator("#calendar-next").click();
+
+  await dialog.locator('.cal-day[data-date="2026-12-01"]').click();
+  await waitBoard(page);
+  assert.match((await page.locator("#session-title").textContent()) ?? "", /^오늘의 퍼즐 12월 1일 · /);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("업적: 첫 판을 끝내면 결과 카드에 새 업적, 기록 창에 진행이 보인다", async () => {
+  const { ctx, page } = await openApp();
+  await solveAll(page, await openPuzzle(page, SEED, "easy"));
+  assert.match(
+    (await page.locator("#result-achievements").textContent()) ?? "",
+    /^새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판/
+  );
+  await page.locator("#result-home").click();
+  await page.locator("#open-records").click();
+  const records = page.locator("#records");
+  await records.waitFor();
+  assert.equal(await records.locator('[data-achievement="first-win"]').getAttribute("class"), "achievement is-done");
+  assert.equal(await records.locator('[data-achievement="wins-10"] .achievement-progress').textContent(), "1/10");
+  assert.equal(await records.locator('[data-stat="perfect"] dd').textContent(), "1회");
   await ctx.close();
 });

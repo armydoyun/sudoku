@@ -8,7 +8,10 @@ import {
   dailyPuzzle,
   dailySeed,
   isDailyKey,
+  monthDays,
   shiftDay,
+  shiftMonth,
+  weekdayOf,
 } from "../../js/core/daily.js";
 import { DAILY_KEEP, dailyStreakOn, normalizeRecords, recordDaily } from "../../js/core/records.js";
 import { MAX_SEED, createGame, restoreGame, serializeGame } from "../../js/core/game.js";
@@ -112,4 +115,17 @@ test("공유 링크: 판 ↔ 해시, 모양이 틀리면 버린다", async () =>
     const back = parseLink(linkHash(g));
     assert.ok(back);
   }
+});
+
+test("달력: 요일 · 그달의 날짜 · 달 옮기기", () => {
+  assert.equal(weekdayOf("2026-12-06"), 0, "일요일");
+  assert.equal(weekdayOf("2026-12-12"), 6, "토요일");
+  assert.equal(weekdayOf("1969-12-31"), 3, "1970년 전도 수요일");
+  assert.equal(monthDays("2026-12").length, 31);
+  assert.equal(monthDays("2024-02").length, 29);
+  assert.equal(monthDays("2026-02").at(-1), "2026-02-28");
+  assert.equal(monthDays("2026-12")[0], "2026-12-01");
+  assert.equal(shiftMonth("2026-12", 1), "2027-01");
+  assert.equal(shiftMonth("2026-01", -1), "2025-12");
+  assert.equal(shiftMonth("2026-12", -12), "2025-12");
 });

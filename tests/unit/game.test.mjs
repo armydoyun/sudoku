@@ -12,8 +12,10 @@ import {
   emptyCount,
   errorCells,
   isComplete,
+  outOfMistakes,
   place,
   redo,
+  restartGame,
   restoreGame,
   serializeGame,
   undo,
@@ -218,6 +220,12 @@ test("저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린�
   assert.deepEqual(back.history, g.history);
   assert.deepEqual(back.future, g.future);
   assert.deepEqual(back.rating, g.rating, "난이도(가장 어려운 등급의 횟수 포함)도 남는다");
+  assert.ok(back.rating?.counts && Object.keys(back.rating.counts).length > 0, "해법마다 쓴 횟수도 남는다");
+  assert.equal(
+    restoreGame({ ...raw, rating: { ...raw.rating, counts: { "x-wing": -1, "<b>": 2 } } }, DIFFS)?.rating?.counts,
+    null,
+    "모양이 틀린 횟수는 버린다"
+  );
   assert.ok(Number.isInteger(g.rating?.hardCount));
   assert.equal(
     restoreGame({ ...raw, rating: { tier: 2, score: 9, hardest: "pointing" } }, DIFFS)?.rating?.hardCount,
@@ -269,7 +277,7 @@ test("기록: 힌트 없이 끝낸 판은 따로 최고 기록과 횟수를 남�
   assert.equal(r.cleanPrevious, 70_000);
   assert.deepEqual(
     { ...r.records.levels.hard },
-    { best: 60_000, cleanBest: 65_000, wins: 3, cleanWins: 2, totalMs: 195_000, timed: 3 }
+    { best: 60_000, cleanBest: 65_000, wins: 3, cleanWins: 2, perfectWins: 2, totalMs: 195_000, timed: 3 }
   );
 });
 
@@ -287,9 +295,25 @@ test("기록: 연속 완료는 끝낼 때마다 늘고, 손댄 판을 버리면 
 
 test("기록: 예전 저장본({ 난이도: { best, wins } })과 잘못된 값도 읽는다", () => {
   const old = normalizeRecords({ easy: { best: 90_000, wins: 3 }, hard: { best: -1, wins: "x" }, junk: {} }, DIFFS);
-  assert.deepEqual(old.levels.easy, { best: 90_000, cleanBest: null, wins: 3, cleanWins: 0, totalMs: 0, timed: 0 });
+  assert.deepEqual(old.levels.easy, {
+    best: 90_000,
+    cleanBest: null,
+    wins: 3,
+    cleanWins: 0,
+    perfectWins: 0,
+    totalMs: 0,
+    timed: 0,
+  });
   assert.equal(averageTime(old.levels.easy), null, "시간을 모르는 예전 완료는 평균에 넣지 않는다");
-  assert.deepEqual(old.levels.hard, { best: null, cleanBest: null, wins: 0, cleanWins: 0, totalMs: 0, timed: 0 });
+  assert.deepEqual(old.levels.hard, {
+    best: null,
+    cleanBest: null,
+    wins: 0,
+    cleanWins: 0,
+    perfectWins: 0,
+    totalMs: 0,
+    timed: 0,
+  });
   assert.ok(!("junk" in old.levels));
   assert.deepEqual(old.streak, { current: 0, best: 0 });
   // 예전 완료 3회 위에 새 완료: 평균은 새 완료만으로
@@ -300,10 +324,13 @@ test("기록: 예전 저장본({ 난이도: { best, wins } })과 잘못된 값�
   assert.deepEqual(normalizeRecords(JSON.parse(JSON.stringify(next)), DIFFS), next);
   assert.deepEqual(
     normalizeRecords(
-      { levels: { easy: { wins: 1, cleanWins: 5, timed: 9, totalMs: 5 } }, streak: { current: 4, best: 2 } },
+      {
+        levels: { easy: { wins: 1, cleanWins: 5, perfectWins: 7, timed: 9, totalMs: 5 } },
+        streak: { current: 4, best: 2 },
+      },
       DIFFS
     ).levels.easy,
-    { best: null, cleanBest: null, wins: 1, cleanWins: 1, totalMs: 5, timed: 1 },
+    { best: null, cleanBest: null, wins: 1, cleanWins: 1, perfectWins: 1, totalMs: 5, timed: 1 },
     "횟수는 완료 수를 넘지 않는다"
   );
 });
@@ -439,4 +466,37 @@ test("다중 선택 지우기: 숫자가 있으면 숫자를, 없으면 메모�
   assert.equal(g.board[a], g.solution[a]);
   assert.deepEqual(noteDigits(g.notes[b]), [2, 7]);
   assert.equal(clearCells(g, [c, given], c), false, "바뀌는 칸이 없으면 기록하지 않는다");
+});
+
+test("기록: 힌트도 실수도 없이 끝낸 판은 완벽한 판으로 센다", () => {
+  let r = recordWin(normalizeRecords(null, DIFFS), "medium", 60_000, 0, 2);
+  assert.equal(r.clean, true);
+  assert.equal(r.perfect, false, "실수가 있으면 완벽한 판이 아니다");
+  r = recordWin(r.records, "medium", 60_000, 1, 0);
+  assert.equal(r.perfect, false, "힌트를 봤으면 완벽한 판이 아니다");
+  r = recordWin(r.records, "medium", 60_000, 0, 0);
+  assert.equal(r.perfect, true);
+  assert.equal(r.records.levels.medium.perfectWins, 1);
+  assert.equal(r.records.levels.medium.cleanWins, 2);
+});
+
+test("실수 제한: 정한 횟수에 닿으면 끝나고, 다시 풀면 처음 판으로 돌아간다", () => {
+  const g = createGame(5, "medium");
+  const empty = g.puzzle.indexOf(0);
+  const wrong = g.solution[empty] === 9 ? 1 : g.solution[empty] + 1;
+  assert.equal(outOfMistakes(g, 3), false);
+  for (const d of [wrong, 0, wrong, 0, wrong]) place(g, empty, d);
+  assert.equal(g.mistakes, 3);
+  assert.equal(outOfMistakes(g, 0), false, "0은 제한 없음");
+  assert.equal(outOfMistakes(g, 5), false);
+  assert.equal(outOfMistakes(g, 3), true);
+  g.elapsed = 5000;
+  g.hints = 2;
+  g.colors[empty] = 3;
+  toggleNote(g, g.puzzle.indexOf(0, empty + 1), 4);
+  restartGame(g);
+  assert.deepEqual(g.board, g.puzzle);
+  assert.deepEqual(g.notes, Array(81).fill(0));
+  assert.deepEqual(g.colors, Array(81).fill(0));
+  assert.deepEqual([g.history, g.future, g.elapsed, g.mistakes, g.hints], [[], [], 0, 0, 0]);
 });

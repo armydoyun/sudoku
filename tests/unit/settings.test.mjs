@@ -20,6 +20,7 @@ test("설정: 모르는 값은 기본값으로", () => {
     {
       scheme: "dark",
       mistakes: "wrong",
+      mistakeLimit: 0,
       highlightSame: false,
       showTimer: true,
       pad: "hide",
@@ -31,4 +32,7 @@ test("설정: 모르는 값은 기본값으로", () => {
   assert.equal(normalizeSettings({ pad: "sometimes" }).pad, "auto");
   assert.equal(normalizeSettings({ hintDetail: "brief" }).hintDetail, "brief");
   assert.equal(normalizeSettings({ hintDetail: "short" }).hintDetail, "full");
+  assert.equal(normalizeSettings({ mistakeLimit: 3 }).mistakeLimit, 3);
+  assert.equal(normalizeSettings({ mistakeLimit: 4 }).mistakeLimit, 0, "정해진 횟수만");
+  assert.equal(normalizeSettings({ mistakeLimit: "3" }).mistakeLimit, 0);
 });

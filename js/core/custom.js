@@ -1,9 +1,11 @@
 // 직접 입력한 퍼즐: 붙여 넣은 글이나 판에 넣은 숫자를 읽고, 풀 수 있는 퍼즐인지 검사하고, 난이도를 잰다. 순수 JS.
-// 해가 하나여야 받는다(겹침·해 없음·여러 해는 이유를 알려 고치게 한다). 논리 해법만으로 안 풀리는 퍼즐도 받되 "전문가"로 둔다.
+// 해가 하나여야 받는다(겹침·해 없음·여러 해는 이유를 알려 고치게 한다). 힌트용 확장 해법이 있어야 풀리면 "마스터",
+// 그래도 안 풀리는 퍼즐도 받되 "전문가+"로 둔다.
 import { CELLS, conflicts, solve } from "./sudoku.js";
 import { solveWithHints } from "./logic/extended.js";
 import { difficultyFor } from "./difficulty.js";
 import { MAX_SEED } from "./game.js";
+import { isMasterSolve, masterRating } from "./generator.js";
 
 /** @typedef {import("./generator.js").Level} Level */
 
@@ -48,12 +50,12 @@ export const customSeed = board => {
  *       seed: number,
  *       difficulty: Level,
  *       logical: boolean,
- *       rating: { tier: number, score: number, hardest: string | null, hardCount: number },
+ *       rating: { tier: number, score: number, hardest: string | null, hardCount: number, counts: Record<string, number> },
  *     }
  * )} CustomCheck
  *   conflict: 같은 줄·칸·상자에 같은 숫자(cells) · few: 힌트가 너무 적다 · full: 빈칸이 없다
  *   none: 해가 없다 · many: 해가 여러 개다(힌트를 더 넣어야 한다)
- *   logical: 논리 해법만으로 끝까지 풀리는가(아니면 난이도는 "전문가", 힌트가 막히면 답을 알려 준다)
+ *   logical: 논리 해법(힌트용 확장 해법 포함)으로 끝까지 풀리는가(아니면 난이도는 "전문가+", 힌트가 막히면 답을 알려 준다)
  */
 
 /**
@@ -72,6 +74,16 @@ export const checkCustom = board => {
   if (found.count === 0 || !found.solution) return { ok: false, reason: "none" };
   if (found.count > 1) return { ok: false, reason: "many" };
   const r = solveWithHints(puzzle);
+  if (isMasterSolve(r))
+    return {
+      ok: true,
+      puzzle,
+      solution: found.solution,
+      seed: customSeed(puzzle),
+      difficulty: "master",
+      logical: true,
+      rating: masterRating(r),
+    };
   const tier = r.solved ? r.tier : 4;
   return {
     ok: true,
@@ -85,6 +97,7 @@ export const checkCustom = board => {
       score: r.score,
       hardest: r.solved ? r.hardest : null,
       hardCount: r.solved ? r.hardCount : 0,
+      counts: { ...r.counts },
     },
   };
 };

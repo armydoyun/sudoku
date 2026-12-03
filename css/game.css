@@ -464,7 +464,7 @@ body[data-screen="play"] .home {
   }
 
   .hud {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: calc(var(--cell-size) * 9 + 4px);
     border-top: var(--border-w) solid var(--border);
   }
@@ -479,7 +479,7 @@ body[data-screen="play"] .home {
   }
 
   .hud dd {
-    font-size: var(--text-xl);
+    font-size: var(--text-l);
   }
 }
 
@@ -535,7 +535,9 @@ body[data-screen="play"] .home {
   position: absolute;
   inset: 0;
   display: grid;
-  place-content: center;
+  /* 줄이 많아 판보다 길어지면 위가 잘리지 않게(safe) 위부터 쌓고 카드 안에서 스크롤한다 */
+  place-content: safe center;
+  overflow-y: auto;
   justify-items: center;
   gap: var(--space-3);
   padding: var(--space-4);
@@ -708,6 +710,11 @@ body[data-pad="hide"] .key-guide {
   min-height: 1.45em;
   color: var(--text-dim);
   font-size: var(--text-s);
+}
+
+/* 풀이 요약·새 업적은 없으면 자리를 차지하지 않는다(완성 카드에서 한 번 쓰고 끝나는 글) */
+.result-card > p:empty:is(#result-techniques, #result-achievements) {
+  display: none;
 }
 
 /* 힌트 도구와 보드의 설명 카드 */
