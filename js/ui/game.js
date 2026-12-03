@@ -39,7 +39,8 @@ import { cellName, createGrid } from "../core/logic/grid.js";
 import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
 import { explainStep } from "../core/hint-explanation.js";
-import { createOverlay, createPeek } from "./hint-overlay.js";
+import { createOverlay } from "./hint-overlay.js";
+import { bindLocationPeek } from "./hint-peek.js";
 import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.js";
 import { createTimeline } from "./hint-timeline.js";
 
@@ -328,94 +329,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     return cell;
   });
   const overlay = createOverlay(boardEl);
-  const peek = createPeek(boardEl);
-
-  // ---- 힌트 글의 위치 짚기 ----
-  // 위치 이름(.loc-ref)에 마우스를 올리거나 키보드로 옮기면 그동안, 누르면(터치 포함) 다시 누를 때까지 판의 그 자리를 보인다.
-  // 떠 있는 힌트 카드가 그 자리를 가리면 카드를 잠시 비쳐 보이게 한다.
-  /** @type {HTMLElement | null} 누른 조각 */
-  let pinnedRef = null;
-  /** @type {HTMLElement | null} 마우스·포커스가 있는 조각 */
-  let hoverRef = null;
-  const refOf = (/** @type {EventTarget | null} */ t) =>
-    t instanceof Element ? /** @type {HTMLElement | null} */ (t.closest(".loc-ref")) : null;
-  const renderPeek = () => {
-    const ref = hoverRef ?? pinnedRef;
-    // 링크 꼬리표: 그 종류의 선만 굵고 진하게(css: .hint-overlay[data-link-focus])
-    boardEl.querySelector(".hint-overlay")?.setAttribute("data-link-focus", ref?.dataset.links ?? "");
-    for (const r of hintText.querySelectorAll(".loc-ref")) r.setAttribute("aria-pressed", String(r === pinnedRef));
-    if (!ref) {
-      peek.hide();
-      return;
-    }
-    // 위치 이름은 data-cell·data-unit 하나, 범례 꼬리표는 data-cells·data-units 여럿
-    const list = (/** @type {string | undefined} */ v) => (v ? v.split(",").map(Number) : []);
-    const { cell, unit, cells: many, units: manyUnits, cands } = ref.dataset;
-    peek.show({
-      cells: cell !== undefined ? [Number(cell)] : list(many),
-      units: unit !== undefined ? [Number(unit)] : list(manyUnits),
-      cands: (cands ? cands.split(",") : []).map(
-        p => /** @type {[number, number]} */ (/** @type {unknown} */ (p.split(":").map(Number)))
-      ),
-      // 꼬리표는 제 색(그룹 색·지울 후보 색)으로 짚는다. 위치 이름은 강조색
-      ink: ref.classList.contains("hint-tag") ? getComputedStyle(ref).getPropertyValue("--hint-ink").trim() : "",
-    });
-  };
-  /** 장면이 바뀌거나 힌트를 닫을 때 */
-  const resetPeek = () => {
-    pinnedRef = null;
-    hoverRef = null;
-    renderPeek();
-  };
-  const togglePin = (/** @type {HTMLElement} */ ref) => {
-    pinnedRef = pinnedRef === ref ? null : ref;
-    renderPeek();
-    // 누른 자리가 화면 밖이면(휴대폰에서 판이 위로 밀려났을 때) 그 자리만 보이게 조금 굴린다
-    const node = boardEl.querySelector(".loc-peek");
-    if (!pinnedRef || !node) return;
-    const r = node.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight)
-      node.scrollIntoView({
-        block: "nearest",
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
-  };
-  hintText.addEventListener("pointerover", e => {
-    const ref = refOf(e.target);
-    if (e.pointerType !== "mouse" || !ref || ref === hoverRef) return;
-    hoverRef = ref;
-    renderPeek();
-  });
-  hintText.addEventListener("pointerout", e => {
-    const ref = refOf(e.target);
-    if (e.pointerType !== "mouse" || !ref || ref !== hoverRef || ref.contains(/** @type {Node} */ (e.relatedTarget)))
-      return;
-    hoverRef = ref.matches(":focus-visible") ? ref : null;
-    renderPeek();
-  });
-  hintText.addEventListener("focusin", e => {
-    const ref = refOf(e.target);
-    if (!ref || !ref.matches(":focus-visible")) return;
-    hoverRef = ref;
-    renderPeek();
-  });
-  hintText.addEventListener("focusout", e => {
-    if (refOf(e.target) !== hoverRef) return;
-    hoverRef = null;
-    renderPeek();
-  });
-  hintText.addEventListener("click", e => {
-    const ref = refOf(e.target);
-    if (ref) togglePin(ref);
-  });
-  hintText.addEventListener("keydown", e => {
-    const ref = refOf(e.target);
-    if (!ref || (e.key !== "Enter" && e.key !== " ")) return;
-    // Space는 게임 키(메모 모드)이기도 하다 → 여기서 끝낸다
-    e.preventDefault();
-    e.stopPropagation();
-    togglePin(ref);
-  });
+  // 힌트 글의 위치 이름·범례 꼬리표를 짚으면 판의 그 자리를 보인다(js/ui/hint-peek.js)
+  const { reset: resetPeek } = bindLocationPeek(boardEl, hintText);
 
   // 숫자 현황: 누르면 그 숫자가 놓인 칸을 모두 선택(다시 누르면 해제). 남은 개수는 이름 아래 작게, 다 채우면 체크
   const digitChips = DIGITS.map(n =>

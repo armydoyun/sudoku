@@ -9,6 +9,7 @@ import { explainStep } from "../core/hint-explanation.js";
 import { button, segmented, setSegmented } from "../ui/components.js";
 import { el } from "../ui/dom.js";
 import { createOverlay } from "../ui/hint-overlay.js";
+import { bindLocationPeek } from "../ui/hint-peek.js";
 import { renderExplanation, resultOnly } from "../ui/hint-scene.js";
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -65,6 +66,8 @@ const renderTechnique = (id, sequence) => {
       cells.forEach((cell, i) => cell.classList.toggle("is-ghosted", ghosted.has(i)));
       const text = el("div", { class: "hint-text" });
       renderExplanation(text, frame.text, shown, frame.examples);
+      // 게임처럼: 위치 이름·꼬리표를 짚으면 이 장면의 판에서 그 자리를(링크 꼬리표는 그 종류의 선을) 보인다
+      bindLocationPeek(board, text);
       const code = `${id} · 판 ${sequence + 1} · 장면 ${index + 1}/${frames.length}`;
       return el(
         "article",
