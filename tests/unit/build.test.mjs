@@ -4,7 +4,22 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildPages, replaceOnce } from "../../tools/build.mjs";
+import {
+  APP_ICONS_SOURCE,
+  APP_ICON_PNGS,
+  appIconPng,
+  buildAppIcon,
+  buildPages,
+  replaceOnce,
+  shortHash,
+} from "../../tools/build.mjs";
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
+/** PNG 머리(IHDR)의 가로·세로 */
+const pngSize = (/** @type {Buffer} */ b) => {
+  assert.equal(b.subarray(1, 4).toString("latin1"), "PNG");
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+};
 
 let dir, result, html;
 
@@ -17,13 +32,37 @@ before(async () => {
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 test("Pages 폴더에 필요한 파일이 모두 있다", () => {
-  assert.deepEqual(result.files, [".nojekyll", "icon.svg", "index.html", "manifest.webmanifest", "sw.js"]);
+  assert.deepEqual(result.files, [
+    ".nojekyll",
+    "icon-192.png",
+    "icon-512.png",
+    "icon.svg",
+    "index.html",
+    "manifest.webmanifest",
+    "sw.js",
+  ]);
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.webmanifest"), "utf8"));
   assert.equal(manifest.start_url, "./");
   for (const icon of manifest.icons) {
-    assert.match(icon.src, /^icon\.svg\?v=[0-9a-f]{12}$/);
+    assert.match(icon.src, /^icon(-\d+\.png|\.svg)\?v=[0-9a-f]{12}$/);
     assert.ok(fs.existsSync(path.join(dir, icon.src.split("?")[0])), icon.src);
   }
+  // 안드로이드 Chrome은 SVG만으로는 앱(WebAPK)을 만들지 못한다 → PNG 192·512, 마스크 아이콘 512
+  const png = (/** @type {string} */ purpose, /** @type {number} */ size) =>
+    manifest.icons.find(i => i.type === "image/png" && i.purpose === purpose && i.sizes === `${size}x${size}`);
+  for (const size of [192, 512]) {
+    const icon = png("any", size);
+    assert.ok(icon, `PNG ${size}`);
+    assert.deepEqual(pngSize(fs.readFileSync(path.join(dir, icon.src.split("?")[0]))), [size, size]);
+  }
+  assert.ok(png("maskable", 512), "마스크 아이콘 512");
+});
+
+test("설치 아이콘 PNG는 지금 SVG 아이콘으로 만든 것이다(아이콘을 바꿨으면 npm run icons)", () => {
+  const source = JSON.parse(fs.readFileSync(path.join(ROOT, APP_ICONS_SOURCE), "utf8"));
+  assert.equal(source.svg, shortHash(buildAppIcon()));
+  for (const size of APP_ICON_PNGS)
+    assert.deepEqual(pngSize(fs.readFileSync(path.join(ROOT, appIconPng(size)))), [size, size]);
 });
 
 test("서비스 워커: 버전과 저장할 파일이 채워진다", () => {
