@@ -1746,6 +1746,27 @@ test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽�
   for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme });
     assert.deepEqual(await page.locator(".hint-overlay .group-badge").allTextContents(), ["A", "B", "C"]);
+    // 그룹 글자는 그 칸의 빈 후보 자리에: 보이는 후보 숫자와 겹치지 않는다
+    assert.deepEqual(
+      await page.locator("#board").evaluate(board => {
+        const hits = [];
+        const texts = [...board.querySelectorAll(".hint-overlay .hint-candidate, .cell-notes .note")].filter(n =>
+          n.textContent.trim()
+        );
+        for (const badge of board.querySelectorAll(".hint-overlay .group-badge")) {
+          const b = badge.getBoundingClientRect();
+          for (const n of texts) {
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const t = range.getBoundingClientRect();
+            if (b.left < t.right && t.left < b.right && b.top < t.bottom && t.top < b.bottom)
+              hits.push(`${badge.textContent} × ${n.textContent}`);
+          }
+        }
+        return hits;
+      }),
+      []
+    );
     const colors = await page
       .locator(".hint-overlay .frame")
       .evaluateAll(frames => frames.map(frame => getComputedStyle(frame).backgroundColor));
