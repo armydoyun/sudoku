@@ -123,7 +123,7 @@ const linkLayer = links => {
   return layer;
 };
 
-/** @typedef {{ cells: Set<number>, kind: "base" | "cover" | "cell" | "pivot", role?: string, group?: string }} Outline */
+/** @typedef {import("./board-lines.js").Outline} Outline */
 
 /**
  * 칸들을 상하좌우로 붙어 있는 묶음으로 나눈다(same: 같은 묶음이 될 수 있는 두 칸인가)
@@ -152,8 +152,11 @@ const components = (list, same) => {
   return parts;
 };
 
-/** @param {HTMLElement} board 셀을 모두 만든 뒤 호출한다. */
-export const createOverlay = board => {
+/**
+ * @param {HTMLElement} board 셀을 모두 만든 뒤 호출한다.
+ * @param {ReturnType<typeof import("./board-lines.js").createBoardLines>} lines
+ */
+export const createOverlay = (board, lines) => {
   const cells = [...board.querySelectorAll(":scope > .cell")];
   cells.forEach((cell, index) => setGridEdges(cell, rowOf(index), colOf(index)));
   const root = el("div", { class: "hint-overlay", "aria-hidden": "true" });
@@ -161,124 +164,15 @@ export const createOverlay = board => {
 
   /** @type {Element[]} */
   let clues = [];
-  const clear = () => {
+  const clearMarks = () => {
     for (const cell of clues) cell.classList.remove("is-hint-clue", "is-hint-clue-past");
     clues = [];
     root.replaceChildren();
-    drawn = null;
+  };
+  const clear = () => {
+    clearMarks();
+    lines.setHint(null);
     board.classList.remove("has-hint");
-  };
-
-  /** @type {{ layer: HTMLElement, outlines: Outline[] } | null} 지금 그린 외곽선(판 크기가 바뀌면 다시 잰다) */
-  let drawn = null;
-  /** 외곽선을 실제 칸 픽셀 위치로 그린다 */
-  const paintOutlines = () => {
-    if (!drawn || !drawn.layer.isConnected) return;
-    const { layer, outlines } = drawn;
-    const box = layer.getBoundingClientRect();
-    if (!box.width || !layer.offsetWidth) return;
-    // 화면 좌표 → 이 레이어 안의 좌표(CSS zoom이 걸려 있어도 맞게: 화면 크기 ÷ 배치 크기로 나눈다)
-    const scale = box.width / layer.offsetWidth;
-    const width = box.width / scale;
-    const height = box.height / scale;
-    // 칸의 테두리 상자(오른쪽·아래 구분선 포함)는 판을 빈틈없이 덮는다 → 열·행 시작 좌표(xs·ys).
-    // 경계는 기기 픽셀에 직접 맞춘다(crispEdges가 따로 반올림하면 판 테두리와 1픽셀 어긋날 수 있다).
-    // 칸 안쪽 면의 끝은 늘 안쪽으로(위·왼쪽은 올림, 아래·오른쪽은 내림) — 반 픽셀에 걸려도 판 테두리·칸 구분선을 덮지 않게
-    const dpr = devicePixelRatio || 1;
-    const originX = box.left;
-    const originY = box.top;
-    /** @param {number} at 화면 좌표 @param {number} origin 레이어 시작 @param {(n: number) => number} snap */
-    const local = (at, origin, snap) => (snap(at * dpr) / dpr - origin) / scale;
-    const xs = [
-      ...[...Array(9).keys()].map(c => local(cells[c].getBoundingClientRect().left, originX, Math.ceil)),
-      local(box.right, originX, Math.floor),
-    ];
-    const ys = [
-      ...[...Array(9).keys()].map(r => local(cells[r * 9].getBoundingClientRect().top, originY, Math.ceil)),
-      local(box.bottom, originY, Math.floor),
-    ];
-    // 칸 안쪽 면의 오른쪽·아래 끝(그 칸의 구분선 바로 앞). 외곽선은 이 안쪽 면에만 그려 칸 구분선을 덮지 않는다
-    const innerEdge = (/** @type {Element} */ cell, /** @type {"right" | "bottom"} */ side) => {
-      const r = cell.getBoundingClientRect();
-      const line = parseFloat(getComputedStyle(cell)[side === "right" ? "borderRightWidth" : "borderBottomWidth"]) || 0;
-      return r[side] - line * scale;
-    };
-    const xr = [...Array(9).keys()].map(c => local(innerEdge(cells[c], "right"), originX, Math.floor));
-    const yb = [...Array(9).keys()].map(r => local(innerEdge(cells[r * 9], "bottom"), originY, Math.floor));
-    const boardBorder = parseFloat(getComputedStyle(board).getPropertyValue("--board-border")) || 2;
-    const svg = document.createElementNS(SVG, "svg");
-    svg.setAttribute("width", String(width));
-    svg.setAttribute("height", String(height));
-    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    svg.setAttribute("shape-rendering", "crispEdges");
-    // 테두리는 선이 아니라 기기 픽셀에 맞춘 사각형 띠로 칠한다(선을 영역 모양으로 잘라내면 잘린 가장자리가
-    // 부드럽게 처리되어 판 테두리로 1픽셀 번질 수 있다). 칸마다 이웃이 집합 밖인 변의 안쪽에 띠,
-    // 안쪽으로 꺾이는 모서리(두 이웃은 집합 안, 대각선 칸은 밖)에는 작은 정사각형. 점선은 띠를 잘라 만든다
-    const px = 1 / dpr / scale;
-    const snapLen = (/** @type {number} */ n) => Math.max(1, Math.round(n * dpr * scale)) * px;
-    for (const { cells: set, kind, role, group } of outlines) {
-      if (role === "pattern") continue;
-      const w = snapLen(kind === "cell" ? 2 : boardBorder);
-      const dashed = kind === "cover";
-      const [dash, gap] = [snapLen(6), snapLen(4)];
-      const has = (/** @type {number} */ r, /** @type {number} */ c) =>
-        r >= 0 && r <= 8 && c >= 0 && c <= 8 && set.has(r * 9 + c);
-      /** @type {Array<[number, number, number, number]>} */
-      const bands = [];
-      /** 가로·세로 띠(점선이면 잘라서) @param {number} x @param {number} y @param {number} bw @param {number} bh */
-      const band = (x, y, bw, bh) => {
-        if (!dashed) return void bands.push([x, y, bw, bh]);
-        const along = bw >= bh;
-        const length = along ? bw : bh;
-        for (let at = 0; at < length; at += dash + gap) {
-          const seg = Math.min(dash, length - at);
-          bands.push(along ? [x + at, y, seg, bh] : [x, y + at, bw, seg]);
-        }
-      };
-      for (const c of set) {
-        const [r, k] = [rowOf(c), colOf(c)];
-        // 칸 안쪽 면(x0~x1, y0~y1). 이웃도 집합 안이면 그쪽 구분선을 건너 이웃 칸 시작(xs·ys)까지 이어 그린다
-        const [x0, x1, y0, y1] = [xs[k], xr[k], ys[r], yb[r]];
-        const xEnd = has(r, k + 1) ? xs[k + 1] : x1;
-        const yEnd = has(r + 1, k) ? ys[r + 1] : y1;
-        if (!has(r - 1, k)) band(x0, y0, xEnd - x0, w);
-        if (!has(r + 1, k)) band(x0, y1 - w, xEnd - x0, w);
-        if (!has(r, k - 1)) band(x0, y0, w, yEnd - y0);
-        if (!has(r, k + 1)) band(x1 - w, y0, w, yEnd - y0);
-        // 안쪽으로 꺾이는 모서리(두 이웃은 집합 안, 대각선 칸은 밖): 모서리의 작은 정사각형 + 오른쪽·아래로 이어지는 구분선 구간
-        if (!dashed)
-          for (const [dr, dc] of [
-            [-1, -1],
-            [-1, 1],
-            [1, -1],
-            [1, 1],
-          ])
-            if (has(r + dr, k) && has(r, k + dc) && !has(r + dr, k + dc)) {
-              const left = dc < 0 ? x0 : x1 - w;
-              const right = dc < 0 ? x0 + w : xs[k + 1];
-              const top = dr < 0 ? y0 : y1 - w;
-              const bottom = dr < 0 ? y0 + w : ys[r + 1];
-              bands.push([left, top, right - left, bottom - top]);
-            }
-      }
-      const path = document.createElementNS(SVG, "path");
-      path.setAttribute("d", bands.map(([x, y, bw, bh]) => `M${x} ${y}h${bw}v${bh}h${-bw}Z`).join(""));
-      path.setAttribute("class", `area-line area-line-${kind}${role ? ` area-line-${role}` : ""}`);
-      if (group) path.setAttribute("data-group", group);
-      svg.append(path);
-    }
-    layer.replaceChildren(svg);
-  };
-  new ResizeObserver(() => paintOutlines()).observe(board);
-  /** @param {Outline[]} outlines */
-  const areaLayer = outlines => {
-    const layer = el("div", { class: "hint-areas" });
-    layer.style.gridArea = "1 / 1 / span 9 / span 9";
-    setGridEdges(layer, 8, 8);
-    drawn = { layer, outlines };
-    // 붙인 다음 프레임이 아니라 바로 잰다(판은 이미 그려져 있다)
-    queueMicrotask(paintOutlines);
-    return layer;
   };
 
   /** @param {HTMLElement} node @param {number} row @param {number} col @param {number} [rows] @param {number} [cols] */
@@ -293,16 +187,15 @@ export const createOverlay = board => {
    *   removed: 앞 단계에서 지운 후보(칸 → 숫자 비트). 그림 칸에서 취소선으로 남긴다
    */
   const draw = ({ visual, cands, notes: playerNotes, level, removed }) => {
-    clear();
+    clearMarks();
     board.classList.add("has-hint");
     // ---- 단위·강조 칸 ----
-    // 바탕은 칸마다 HTML 요소(칸 배경과 같은 렌더링), 외곽선은 실제 칸 픽셀 위치로 그린 SVG 하나(가로·세로 선뿐이라
-    // 안티에일리어싱 없이 crispEdges — CSS 테두리처럼 기기 픽셀에 맞는다).
+    // 바탕과 외곽선은 판의 선과 같은 기기 픽셀 좌표를 쓴다.
     // 규칙: 테두리는 한 겹만 — 단위(영역)만 외곽선을 갖고, 그 안의 강조 칸은 테두리 없이 진한 바탕.
     //   단위는 같은 역할·같은 그룹끼리, 서로 겹치는 것만 합친다(행+열+상자 → 외곽선 하나, 나란한 두 행은 따로).
     //   근거 단위와 덮개(지우는 쪽) 단위가 겹치는 칸은 두 색 사선 줄무늬. 덮개는 점선 외곽선.
     //   단위 밖의 강조 칸은 같은 역할·같은 그룹끼리 붙어 있는 칸을 묶어 외곽선 하나.
-    /** @type {Array<{ cells: Set<number>, cover: boolean, group?: string, unitKind?: number }>} */
+    /** @type {Array<{ cells: Set<number>, cover: boolean, group?: string }>} */
     const unitAreas = [];
     for (const { unit, role, group } of visual.units) {
       const cover = role === "cover";
@@ -335,11 +228,11 @@ export const createOverlay = board => {
       frames.set(cell, { role, group });
     }
     const inArea = (/** @type {number} */ c) => baseCells.has(c) || coverCells.has(c);
-    // 바탕
+    /** @type {import("./board-lines.js").Fill[]} */
+    const fills = [];
     for (const cell of new Set([...baseCells, ...coverCells, ...frames.keys()])) {
       const frame = frames.get(cell);
       const cls = [
-        "area",
         baseCells.has(cell) ? "area-base" : "",
         coverCells.has(cell) ? "area-cover" : "",
         frame ? `area-cell area-cell-${frame.role}` : "",
@@ -347,7 +240,8 @@ export const createOverlay = board => {
       ]
         .filter(Boolean)
         .join(" ");
-      add(el("div", { class: cls, "data-group": frame?.group ?? baseGroup.get(cell) }), rowOf(cell), colOf(cell));
+      const group = frame?.group ?? baseGroup.get(cell);
+      fills.push({ cell, cls, group });
     }
     // 외곽선: 단위 영역 + 단위 밖 강조 칸 묶음
     /** @type {Outline[]} */
@@ -360,7 +254,9 @@ export const createOverlay = board => {
       const { role, group } = /** @type {{ role: string, group?: string }} */ (frames.get(part[0]));
       outlines.push({ cells: new Set(part), kind: role === "pivot" ? "pivot" : "cell", role, group });
     }
-    if (outlines.length) root.append(areaLayer(outlines));
+    const fillSvg = fills.length ? document.createElementNS(SVG, "svg") : undefined;
+    if (fillSvg) add(el("div", { class: "hint-fills" }, fillSvg), 0, 0, 9, 9);
+    lines.setHint({ fills, outlines, fillSvg });
     // 그룹 글자: 그룹 칸이 붙어 있는 묶음마다 하나(단위에 붙은 그룹은 그 영역마다 하나)
     const ghostMarks = new Map(/** @type {Array<[number, Visual["cands"]]>} */ ([]));
     for (const mark of visual.cands) ghostMarks.set(mark.cell, [...(ghostMarks.get(mark.cell) ?? []), mark]);

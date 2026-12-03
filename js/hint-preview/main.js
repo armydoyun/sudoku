@@ -10,6 +10,7 @@ import { explainStep } from "../core/hint-explanation.js";
 import { button, dropdown, iconButton, segmented, setSegmented, toggle } from "../ui/components.js";
 import { el } from "../ui/dom.js";
 import { createOverlay } from "../ui/hint-overlay.js";
+import { createBoardLines } from "../ui/board-lines.js";
 import { bindLocationPeek } from "../ui/hint-peek.js";
 import { renderExplanation, resultOnly } from "../ui/hint-scene.js";
 
@@ -85,7 +86,9 @@ const renderScenes = () => {
   scenesEl.replaceChildren(
     ...frames.map((frame, index) => {
       const { board, cells } = makeBoard(game.board, game.notes);
-      const overlay = createOverlay(board);
+      const wrap = el("div", { class: "board-wrap" }, board);
+      const boardLines = createBoardLines(board, wrap);
+      const overlay = createOverlay(board, boardLines);
       const plain = resultOnly(frame.visual);
       const shown = !view.evidence && plain ? plain : frame.visual;
       const ghosted = overlay.draw({ visual: shown, cands: scene.cands, notes: game.notes, level: "full" });
@@ -101,7 +104,7 @@ const renderScenes = () => {
           class: "preview-code num",
           text: `${t.id} · 판 ${view.sequence + 1} · 장면 ${index + 1}/${frames.length}`,
         }),
-        el("div", { class: "board-wrap" }, board),
+        wrap,
         el(
           "section",
           { class: "hint-card" },
