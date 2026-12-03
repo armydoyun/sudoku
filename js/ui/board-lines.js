@@ -63,6 +63,32 @@ const rectsPath = rects =>
     .join("");
 
 /**
+ * 사각형 테두리 띠 네 개(바깥 [a,b]~[c,d], 두께 w). 점선이면 띠마다 dash·gap으로 자른다
+ * @param {[number, number, number, number]} box @param {number} w @param {[number, number] | null} dashed
+ * @returns {Array<[number, number, number, number]>}
+ */
+const ringRects = ([a, b, c, d], w, dashed) => {
+  /** @type {Array<[number, number, number, number]>} */
+  const sides = [
+    [a, b, c, b + w],
+    [a, d - w, c, d],
+    [a, b + w, a + w, d - w],
+    [c - w, b + w, c, d - w],
+  ];
+  if (!dashed) return sides;
+  const [dash, gap] = dashed;
+  return sides.flatMap(([x0, y0, x1, y1]) => {
+    const along = x1 - x0 >= y1 - y0;
+    const [from, to] = along ? [x0, x1] : [y0, y1];
+    /** @type {Array<[number, number, number, number]>} */
+    const out = [];
+    for (let at = from; at < to; at += dash + gap)
+      out.push(along ? [at, y0, Math.min(at + dash, to), y1] : [x0, at, x1, Math.min(at + dash, to)]);
+    return out;
+  });
+};
+
+/**
  * @param {HTMLElement} board 판(.board)
  * @param {HTMLElement} host 판을 감싼 .board-wrap
  */
@@ -76,7 +102,7 @@ export const createBoardLines = (board, host) => {
   /** @type {Hint | null} */
   let hint = null;
 
-  /** @param {SVGSVGElement} svg @param {string} cls @param {string} d @param {string} [group] */
+  /** @param {SVGElement} svg @param {string} cls @param {string} d @param {string} [group] */
   const pathOf = (svg, cls, d, group) => {
     const p = document.createElementNS(SVG, "path");
     p.setAttribute("class", cls);
@@ -128,8 +154,55 @@ export const createBoardLines = (board, host) => {
     pathOf(top, "board-line", rectsPath(thin));
     pathOf(top, "board-line board-line-box", rectsPath(thick));
     if (hint) paintHint(g, hint);
+    last = g;
+    top.append(selection);
+    paintSelection();
     top.insertBefore(frame, top.querySelector(":scope > .hint-links"));
   };
+
+  // 고른 칸 테두리(.cell.is-selected): 칸 안쪽 면에서 1px 띄운 2px 띠. 판의 선과 같은 좌표라 배율에 상관없이
+  // 선과의 간격이 네 변 모두 같다. 다중 선택은 기준 칸(.is-head)만 진하게 + 오른쪽 위 삼각 표식, 메모 모드는 점선
+  const selection = document.createElementNS(SVG, "g");
+  selection.setAttribute("class", "board-selection");
+  /** @type {ReturnType<typeof geometry> | null} 마지막으로 그린 기하(고른 칸만 바뀌면 다시 재지 않는다) */
+  let last = null;
+  const paintSelection = () => {
+    selection.replaceChildren();
+    const g = last;
+    if (!g) return;
+    const inset = Math.max(1, Math.round(g.scale * g.dpr));
+    const multi = board.classList.contains("is-multi-selected");
+    const dashed = board.classList.contains("is-note-mode")
+      ? /** @type {[number, number]} */ ([4, 3].map(n => Math.max(1, Math.round(n * g.scale * g.dpr))))
+      : null;
+    /** @type {Array<[number, number, number, number]>} */
+    const strong = [];
+    /** @type {Array<[number, number, number, number]>} */
+    const faint = [];
+    for (const cell of board.querySelectorAll(":scope > .cell.is-selected")) {
+      const index = Number(/** @type {HTMLElement} */ (cell).dataset.index);
+      const [k, r] = [colOf(index), rowOf(index)];
+      const [x0, x1] = inner(g.X, g.lw, k);
+      const [y0, y1] = inner(g.Y, g.lw, r);
+      const box = /** @type {[number, number, number, number]} */ ([x0 + inset, y0 + inset, x1 - inset, y1 - inset]);
+      const head = !multi || cell.classList.contains("is-head");
+      (head ? strong : faint).push(...ringRects(box, head ? g.OW : inset, dashed));
+      if (multi && head) {
+        const size = Math.round(7 * g.scale * g.dpr);
+        const p = pathOf(selection, "selection-head", `M${box[2] - size} ${box[1]}H${box[2]}V${box[1] + size}Z`);
+        p.setAttribute("data-cell", String(index));
+      }
+    }
+    if (strong.length) pathOf(selection, "selection-line", rectsPath(strong));
+    if (faint.length) pathOf(selection, "selection-line is-faint", rectsPath(faint));
+  };
+  new MutationObserver(records => {
+    if (records.some(({ target }) => target === board || target.parentElement === board)) paintSelection();
+  }).observe(board, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class"],
+  });
 
   /**
    * 강조 외곽선(판 위)과 바탕(판 안)

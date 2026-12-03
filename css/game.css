@@ -345,38 +345,20 @@ body[data-screen="play"] .home {
   background: var(--cell-error-bg);
 }
 
-/* 고른 칸 테두리: 마우스·터치·키보드 어느 쪽으로 골라도 같다.
-   칸 자신의 오른쪽·아래 선(굵은 3×3 경계일 수 있다)과 판 테두리를 덮지 않도록
-   칸의 안쪽(padding box) 기준으로 1px 띄워 그린다 → 어느 칸이든 선과 테두리 사이 간격이 같다.
-   포커스는 늘 고른 칸에 있으므로 따로 윤곽선을 그리지 않는다. */
+/* 고른 칸 테두리: 마우스·터치·키보드 어느 쪽으로 골라도 같다. 판의 선과 같은 SVG(.board-lines)에 같은 기기 픽셀
+   좌표로 그린다(js/ui/board-lines.js paintSelection) — 칸 안쪽 면에서 1px 띄운 2px 띠라 어느 배율에서도 선·판 테두리를
+   덮지 않고 네 변의 간격이 같다. 포커스는 늘 고른 칸에 있으므로 따로 윤곽선을 그리지 않는다. */
 .cell:focus-visible {
   outline: none;
 }
 
-.cell.is-selected::after {
-  content: "";
-  position: absolute;
-  inset: 1px;
-  border: 2px solid var(--accent);
-  pointer-events: none;
+.board-lines :is(.selection-line, .selection-head) {
+  fill: var(--accent);
 }
 
-/* 다중 선택: 일반 선택 칸은 옅은 테두리, 기준 셀(.is-head)은 진한 테두리와 모서리 표식 */
-.board.is-multi-selected .cell.is-selected:not(.is-head)::after {
-  border-width: 1px;
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-}
-
-.board.is-multi-selected .cell.is-head::before {
-  content: "";
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 7px;
-  height: 7px;
-  background: var(--accent);
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
-  pointer-events: none;
+/* 다중 선택: 일반 선택 칸은 옅은 1px 테두리, 기준 칸(.is-head)은 진한 테두리와 오른쪽 위 삼각 표식 */
+.board-lines .selection-line.is-faint {
+  fill: color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .board.is-multi-mode {
@@ -670,11 +652,6 @@ body[data-pad="hide"] .key-guide {
 .note.is-same {
   color: var(--accent);
   font-weight: 800;
-}
-
-/* 메모 모드: 고른 칸 테두리가 점선 */
-.board.is-note-mode .cell.is-selected::after {
-  border-style: dashed;
 }
 
 /* 만드는 중 카드: 판 위에 뜬다. .board-wrap.is-loading일 때만 보인다 */
