@@ -125,9 +125,6 @@ const linkLayer = links => {
 
 /** @typedef {{ cells: Set<number>, kind: "base" | "cover" | "cell" | "pivot", role?: string, group?: string }} Outline */
 
-/** 외곽선 clipPath id(한 문서에 판이 여럿이어도 겹치지 않게) */
-let clipSeq = 0;
-
 /**
  * 칸들을 상하좌우로 붙어 있는 묶음으로 나눈다(same: 같은 묶음이 될 수 있는 두 칸인가)
  * @param {number[]} list @param {(a: number, b: number) => boolean} same
@@ -184,53 +181,79 @@ export const createOverlay = board => {
     const scale = box.width / layer.offsetWidth;
     const width = box.width / scale;
     const height = box.height / scale;
-    // 칸의 테두리 상자(오른쪽·아래 구분선 포함)는 판을 빈틈없이 덮는다 → 열·행 경계 좌표
-    const xs = [...Array(9).keys()].map(c => (cells[c].getBoundingClientRect().left - box.left) / scale);
-    const ys = [...Array(9).keys()].map(r => (cells[r * 9].getBoundingClientRect().top - box.top) / scale);
-    xs.push(width);
-    ys.push(height);
+    // 칸의 테두리 상자(오른쪽·아래 구분선 포함)는 판을 빈틈없이 덮는다 → 열·행 경계 좌표.
+    // 경계는 기기 픽셀에 직접 맞춘다(crispEdges가 따로 반올림하면 판 테두리와 1픽셀 어긋날 수 있다).
+    // 판 바깥 끝은 늘 안쪽으로(위·왼쪽은 올림, 아래·오른쪽은 내림) — 외곽선이 판 테두리 픽셀을 덮지 않게
+    const dpr = devicePixelRatio || 1;
+    const originX = box.left;
+    const originY = box.top;
+    /** @param {number} at 화면 좌표 @param {number} origin 레이어 시작 @param {(n: number) => number} snap */
+    const local = (at, origin, snap) => (snap(at * dpr) / dpr - origin) / scale;
+    const xs = [
+      ...[...Array(9).keys()].map(c =>
+        local(cells[c].getBoundingClientRect().left, originX, c === 0 ? Math.ceil : Math.round)
+      ),
+      local(box.right, originX, Math.floor),
+    ];
+    const ys = [
+      ...[...Array(9).keys()].map(r =>
+        local(cells[r * 9].getBoundingClientRect().top, originY, r === 0 ? Math.ceil : Math.round)
+      ),
+      local(box.bottom, originY, Math.floor),
+    ];
     const boardBorder = parseFloat(getComputedStyle(board).getPropertyValue("--board-border")) || 2;
     const svg = document.createElementNS(SVG, "svg");
     svg.setAttribute("width", String(width));
     svg.setAttribute("height", String(height));
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("shape-rendering", "crispEdges");
-    const defs = document.createElementNS(SVG, "defs");
-    svg.append(defs);
+    // 테두리는 선이 아니라 기기 픽셀에 맞춘 사각형 띠로 칠한다(선을 영역 모양으로 잘라내면 잘린 가장자리가
+    // 부드럽게 처리되어 판 테두리로 1픽셀 번질 수 있다). 칸마다 이웃이 집합 밖인 변의 안쪽에 띠,
+    // 안쪽으로 꺾이는 모서리(두 이웃은 집합 안, 대각선 칸은 밖)에는 작은 정사각형. 점선은 띠를 잘라 만든다
+    const px = 1 / dpr / scale;
+    const snapLen = (/** @type {number} */ n) => Math.max(1, Math.round(n * dpr * scale)) * px;
     for (const { cells: set, kind, role, group } of outlines) {
-      const id = `hint-area-${++clipSeq}`;
-      const rects = [...set]
-        .map(c => {
-          const [x0, x1, y0, y1] = [xs[colOf(c)], xs[colOf(c) + 1], ys[rowOf(c)], ys[rowOf(c) + 1]];
-          return `M${x0} ${y0}H${x1}V${y1}H${x0}Z`;
-        })
-        .join("");
-      const clip = document.createElementNS(SVG, "clipPath");
-      clip.setAttribute("id", id);
-      const clipShape = document.createElementNS(SVG, "path");
-      clipShape.setAttribute("d", rects);
-      clip.append(clipShape);
-      defs.append(clip);
-      // 집합의 바깥 변(이웃이 집합 밖인 변)만, 두 배 굵기로 그려 안쪽 절반만 남긴다(자른 선 = 안쪽 테두리)
-      const out = (/** @type {number} */ r, /** @type {number} */ c) =>
-        r < 0 || r > 8 || c < 0 || c > 8 || !set.has(r * 9 + c);
-      let d = "";
+      if (role === "pattern") continue;
+      const w = snapLen(kind === "cell" ? 2 : boardBorder);
+      const dashed = kind === "cover";
+      const [dash, gap] = [snapLen(6), snapLen(4)];
+      const has = (/** @type {number} */ r, /** @type {number} */ c) =>
+        r >= 0 && r <= 8 && c >= 0 && c <= 8 && set.has(r * 9 + c);
+      /** @type {Array<[number, number, number, number]>} */
+      const bands = [];
+      /** 가로·세로 띠(점선이면 잘라서) @param {number} x @param {number} y @param {number} bw @param {number} bh */
+      const band = (x, y, bw, bh) => {
+        if (!dashed) return void bands.push([x, y, bw, bh]);
+        const along = bw >= bh;
+        const length = along ? bw : bh;
+        for (let at = 0; at < length; at += dash + gap) {
+          const seg = Math.min(dash, length - at);
+          bands.push(along ? [x + at, y, seg, bh] : [x, y + at, bw, seg]);
+        }
+      };
       for (const c of set) {
         const [r, k] = [rowOf(c), colOf(c)];
         const [x0, x1, y0, y1] = [xs[k], xs[k + 1], ys[r], ys[r + 1]];
-        if (out(r - 1, k)) d += `M${x0} ${y0}H${x1}`;
-        if (out(r + 1, k)) d += `M${x0} ${y1}H${x1}`;
-        if (out(r, k - 1)) d += `M${x0} ${y0}V${y1}`;
-        if (out(r, k + 1)) d += `M${x1} ${y0}V${y1}`;
+        if (!has(r - 1, k)) band(x0, y0, x1 - x0, w);
+        if (!has(r + 1, k)) band(x0, y1 - w, x1 - x0, w);
+        if (!has(r, k - 1)) band(x0, y0, w, y1 - y0);
+        if (!has(r, k + 1)) band(x1 - w, y0, w, y1 - y0);
+        // 안쪽으로 꺾이는 모서리
+        if (!dashed)
+          for (const [dr, dc] of [
+            [-1, -1],
+            [-1, 1],
+            [1, -1],
+            [1, 1],
+          ])
+            if (has(r + dr, k) && has(r, k + dc) && !has(r + dr, k + dc))
+              bands.push([dc < 0 ? x0 : x1 - w, dr < 0 ? y0 : y1 - w, w, w]);
       }
-      const line = document.createElementNS(SVG, "path");
-      line.setAttribute("d", d);
-      line.setAttribute("class", `area-line area-line-${kind}${role ? ` area-line-${role}` : ""}`);
-      if (group) line.setAttribute("data-group", group);
-      line.setAttribute("clip-path", `url(#${id})`);
-      const stroke = kind === "cell" ? 2 : boardBorder;
-      line.style.strokeWidth = `${stroke * 2}px`;
-      svg.append(line);
+      const path = document.createElementNS(SVG, "path");
+      path.setAttribute("d", bands.map(([x, y, bw, bh]) => `M${x} ${y}h${bw}v${bh}h${-bw}Z`).join(""));
+      path.setAttribute("class", `area-line area-line-${kind}${role ? ` area-line-${role}` : ""}`);
+      if (group) path.setAttribute("data-group", group);
+      svg.append(path);
     }
     layer.replaceChildren(svg);
   };

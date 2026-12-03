@@ -1574,17 +1574,26 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
       bottom: Math.max(...cells.map(r => r.bottom)),
     };
     const path = line.getBoundingClientRect();
+    // 판 테두리 안쪽(안쪽 면)
+    const b = board.getBoundingClientRect();
+    const bw = parseFloat(getComputedStyle(board).borderTopWidth);
+    const inner = { left: b.left + bw, top: b.top + bw, right: b.right - bw, bottom: b.bottom - bw };
     return {
       crisp: svg.getAttribute("shape-rendering"),
-      width: line.style.strokeWidth,
-      clipped: Boolean(line.getAttribute("clip-path")),
-      fits: ["left", "top", "right", "bottom"].every(k => Math.abs(path[k] - union[k]) < 0.5),
+      // 띠는 기기 픽셀에 맞추므로 단위 경계와 1픽셀 안에서 맞는다
+      fits: ["left", "top", "right", "bottom"].every(k => Math.abs(path[k] - union[k]) < 1),
+      // 판 테두리를 덮지 않는다
+      inside:
+        path.left >= inner.left - 0.01 &&
+        path.top >= inner.top - 0.01 &&
+        path.right <= inner.right + 0.01 &&
+        path.bottom <= inner.bottom + 0.01,
     };
   });
   assert.deepEqual(
     outline,
-    { crisp: "crispEdges", width: "4px", clipped: true, fits: true },
-    "외곽선은 단위 칸들의 바깥 경계를 따라 안쪽으로 2px"
+    { crisp: "crispEdges", fits: true, inside: true },
+    "외곽선은 단위 칸들의 바깥 경계를 따라 안쪽에 그리고, 판 테두리를 덮지 않는다"
   );
   let sawExclusion = false;
   let sawPlacedClue = false;
