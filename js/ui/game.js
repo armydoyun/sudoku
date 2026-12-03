@@ -601,6 +601,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     colorStrip.inert = !colorMode;
     renderKeys(settings.keymap);
     const locked = finished || paused;
+    // 다 푼 판: 결과 카드 뒤에 색칠이 남아 보이지 않게(css: .board.is-finished .cell-mark)
+    boardEl.classList.toggle("is-finished", finished);
     renderDigits(g, locked);
     undoBtn.disabled = finished || g.history.length === 0;
     redoBtn.disabled = finished || g.future.length === 0;

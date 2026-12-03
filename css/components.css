@@ -195,15 +195,29 @@
   background: var(--surface);
 }
 
-/* 좁은 화면: 알림은 버튼 위 한 줄 전체(좁은 칸에서 두 줄을 넘겨 잘리지 않게), 버튼은 그 아래 오른쪽 */
+/* 좁은 화면: 알림을 버튼 줄에 두면 좁은 칸에서 두 줄을 넘겨 잘린다. 그렇다고 늘 두 줄 자리를 비워 두면 빈 띠가
+   남는다 → 알림은 발 바로 위(몸통의 아랫부분)에 겹쳐 띄우고, 글이 있을 때만 보인다. 발의 크기·버튼 위치는 그대로 */
 @media (max-width: 560px) {
   .dialog-foot {
+    position: relative;
     grid-template-columns: minmax(0, 1fr) auto auto;
     padding-inline: var(--space-4);
   }
 
   .dialog-foot > .notice-slot {
-    grid-column: 1 / -1;
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    min-height: 0;
+    max-height: none;
+    padding: var(--space-2) var(--space-4);
+    border-top: var(--border-w) solid var(--border);
+    background: var(--surface);
+    box-sizing: border-box;
+  }
+
+  .dialog-foot > .notice-slot:empty {
+    visibility: hidden;
   }
 
   .dialog-foot > :not(.notice-slot):first-of-type {
