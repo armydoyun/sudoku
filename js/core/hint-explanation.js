@@ -582,7 +582,7 @@ const rectangleIntro = (corners, pair, floor, marks, cands) => {
     ),
     {
       ...frame(
-        `만약 네 칸이 ${josa(p, "과")} ${ro(q)}만 채워진다면, 아래 두 배치를 서로 바꿔도 행·열·상자 규칙이 그대로 지켜져요. 그러면 해가 둘이 되는데, 이 퍼즐의 해는 하나뿐이에요. 그러니 네 칸이 ${ro(join(pair))}만 채워지는 일은 없어요.`,
+        `네 칸이 ${josa(p, "과")} ${ro(q)}만 채워지면, 아래 배치 1과 배치 2처럼 두 숫자를 맞바꿔도 규칙이 그대로 지켜져 해가 둘이 돼요. 해가 하나뿐인 퍼즐이니 이런 일은 없어요.`,
         { cells: marks, cands: pairMarks }
       ),
       examples: [
@@ -621,7 +621,7 @@ const explainRectangle = ({ step, cands }) => {
       { cells: roof.map(focus), cands: onCands(roof.flatMap(extra)) }
     ),
     frame(
-      `그래서 ${josa(cellList(roof), "을")} 모두 보는 ${step.eliminations.length > 1 ? "칸" : targetCells(step)}에는 ${josa(x, "이")} 들어갈 수 없어요.`,
+      `그래서 ${josa(cellList(roof), "을")} 모두 보는 ${targetCells(step)}에는 ${josa(x, "이")} 들어갈 수 없어요.`,
       {
         cells: roof.map(focus),
         cands: onCands(roof.flatMap(extra)),
@@ -878,10 +878,20 @@ const explainMedusa = ({ step, cands }) => {
   const label = (/** @type {string} */ role) => `${role.toUpperCase()} 그룹`;
   const clash = (/** @type {Mark} */ [c, d], /** @type {Mark} */ [nc, nd]) =>
     c === nc ? d !== nd : d === nd && sees(c, nc);
-  const intro = frame(
-    `여러 숫자의 강한 링크를 따라 후보를 A·B 두 그룹으로 칠했어요. 강한 링크는 한 칸에 후보가 둘뿐이거나, 한 단위에서 같은 숫자의 자리가 두 곳뿐인 경우예요. 링크 양쪽은 늘 다른 그룹이라, 한 그룹이 맞으면 다른 그룹은 모두 빠져요.`,
-    { cands: all, links: step.visual.links }
-  );
+  const [link] = step.visual.links;
+  const intro = [
+    frame(
+      `먼저 강한 링크 하나를 볼게요. ${strongReason(cands, link.from, link.to)} 그래서 ${name(link.from)}와 ${name(link.to)} 중 정확히 하나가 들어가요. 하나가 빠지면 다른 하나가 들어가니, 둘을 서로 다른 색으로 칠해요.`,
+      {
+        cands: [link.from, link.to].map(([cell, digit]) => ({ cell, digit, role: roleOf([cell, digit]) })),
+        links: [link],
+      }
+    ),
+    frame(
+      `이렇게 강한 링크를 따라 여러 숫자의 후보를 A·B 두 그룹으로 번갈아 칠했어요. 링크 양쪽은 늘 다른 그룹이라, 한 그룹이 모두 맞으면 다른 그룹은 모두 빠져요. 어느 그룹이 맞는지는 아직 몰라요.`,
+      { cands: all, links: step.visual.links }
+    ),
+  ];
   if (contradiction) {
     const side = all.filter(mark => mark.role === falseRole).map(mark => /** @type {Mark} */ ([mark.cell, mark.digit]));
     /** @type {[Mark, Mark] | undefined} */
@@ -916,26 +926,35 @@ const explainMedusa = ({ step, cands }) => {
       }
     }
     return [
-      intro,
+      ...intro,
       frame(`${reason} 모순이므로 ${label(falseRole)}은 맞을 수 없고, ${label(falseRole)}의 후보는 모두 빠져요.`, {
         cells,
         cands: [...onCands(side, "assumed-in").filter(mark => !shown.some(s => keyOf(s) === keyOf(mark))), ...shown],
       }),
     ];
   }
-  const [target] = step.eliminations;
-  const witnessA = all.find(mark => mark.role === "a" && clash(target, [mark.cell, mark.digit]));
-  const witnessB = all.find(mark => mark.role === "b" && clash(target, [mark.cell, mark.digit]));
-  const more = step.eliminations.length - 1;
+  /** 지울 후보가 그룹 후보와 만나는 자리: "같은 칸에서" / "1행에서" */
+  const meet = (/** @type {Mark} */ [cell], /** @type {number} */ other) =>
+    cell === other ? "같은 칸에서" : `${unitName(/** @type {number} */ (commonHouse(cell, other)))}에서`;
+  const SHOWN = 3;
+  const explained = step.eliminations.slice(0, SHOWN).map(target => {
+    const witnessA = all.find(mark => mark.role === "a" && clash(target, [mark.cell, mark.digit]));
+    const witnessB = all.find(mark => mark.role === "b" && clash(target, [mark.cell, mark.digit]));
+    return { target, witnessA, witnessB };
+  });
+  const lines = explained.map(({ target, witnessA, witnessB }) =>
+    witnessA && witnessB
+      ? `${name(target)}는 ${label("a")}의 ${josa(name([witnessA.cell, witnessA.digit]), "과")} ${meet(target, witnessA.cell)}, ${label("b")}의 ${josa(name([witnessB.cell, witnessB.digit]), "과")} ${meet(target, witnessB.cell)} 부딪혀요.`
+      : step.detail
+  );
+  const more = step.eliminations.length - SHOWN;
   return [
-    intro,
+    ...intro,
     frame(
-      witnessA && witnessB
-        ? `${name(target)}는 ${label("a")}의 ${name([witnessA.cell, witnessA.digit])}, ${label("b")}의 ${name([witnessB.cell, witnessB.digit])}와 각각 같은 칸에 있거나 같은 숫자로 같은 단위에 있어요. 어느 그룹이 맞아도 이 후보는 빠져요.${more ? ` 나머지 ${more}개 후보도 같은 이유로 빠져요.` : ""}`
-        : step.detail,
+      `${lines.join(" ")} 어느 그룹이 맞아도 부딪히는 후보가 들어가므로 ${step.eliminations.length > 1 ? "이 후보들은" : "이 후보는"} 빠져요.${more > 0 ? ` 나머지 ${more}개 후보도 같은 방식으로 양쪽 그룹과 부딪혀요.` : ""}`,
       {
-        cells: [focus(target[0])],
-        cands: [witnessA, witnessB].filter(mark => mark !== undefined),
+        cells: explained.map(({ target }) => focus(target[0])),
+        cands: explained.flatMap(({ witnessA, witnessB }) => [witnessA, witnessB].filter(mark => mark !== undefined)),
       }
     ),
   ];
@@ -943,8 +962,11 @@ const explainMedusa = ({ step, cands }) => {
 
 // ---- 묶음(ALS) ----
 
-/** @param {number[]} cells @param {number[]} cands @param {string} label */
-const alsFrame = (cells, cands, label) => {
+/**
+ * 묶음 하나의 소개. 처음 묶음에서만 "칸보다 숫자가 하나 많다"의 뜻을 풀고, 다음 묶음은 짧게
+ * @param {number[]} cells @param {number[]} cands @param {string} label @param {boolean} first
+ */
+const alsFrame = (cells, cands, label, first) => {
   const digits = digitsOf(cells.reduce((mask, cell) => mask | cands[cell], 0));
   const unit = houseOf(cells);
   const where =
@@ -953,7 +975,11 @@ const alsFrame = (cells, cands, label) => {
       : `${unit === undefined ? "" : `${unitName(unit)} 안의 `}${count(cells.length)} 칸(${cellList(cells)})`;
   return {
     digits,
-    text: `묶음 ${josa(label, "은")} ${where}이고, 후보를 모으면 ${ro(join(digits))} ${count(digits.length)} 개예요. 칸보다 숫자가 하나 많아서, 숫자 하나만 빠지면 나머지 숫자는 모두 이 칸들에 들어가야 해요.`,
+    text: `묶음 ${josa(label, "은")} ${where}이고, 후보를 모으면 ${ro(join(digits))} ${count(digits.length)} 개예요. ${
+      first
+        ? `칸보다 숫자가 하나 많아서, 숫자 하나만 빠지면 나머지 숫자는 모두 ${cells.length === 1 ? "이 칸" : "이 칸들"}에 들어가야 해요.`
+        : "이 묶음도 칸보다 숫자가 하나 많아요."
+    }`,
   };
 };
 
@@ -973,7 +999,8 @@ const explainAls = ({ step, cands }) => {
         alsFrame(
           cells.map(mark => mark.cell),
           cands,
-          role.toUpperCase()
+          role.toUpperCase(),
+          role === "a"
         ).text,
         {
           cells,
@@ -1025,7 +1052,7 @@ const explainAlsChain = ({ step, cands }) => {
     )
   );
   return [
-    ...sets.map((cells, i) => frame(alsFrame(cells, cands, labels[i]).text, visual(i))),
+    ...sets.map((cells, i) => frame(alsFrame(cells, cands, labels[i], i === 0).text, visual(i))),
     frame(
       `이웃한 묶음은 ${links.map((digit, i) => `${labels[i]}–${labels[i + 1]}가 ${ro(digit)}`).join(", ")} 이어져요. 이어진 두 묶음에서 그 숫자의 자리는 모두 서로를 봐서, 그 숫자는 두 묶음 중 한쪽에만 들어갈 수 있어요.`,
       {
