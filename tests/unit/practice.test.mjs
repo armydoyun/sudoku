@@ -153,7 +153,12 @@ test("모든 해법의 힌트 설명: 전용 장면을 쓰고, 마지막 장면�
               label
             );
       }
-      const on = scene.step.visual.cands.filter(mark => ["on", "a", "b"].includes(mark.role));
+      // 히든 렉탱글은 해법 그림 전체 대신 장면들에서 보인 근거만 모은다(한 장면에 다 켜면 구조가 안 읽힌다)
+      const evidence = mark => ["on", "a", "b"].includes(mark.role);
+      const on =
+        id === "hidden-rectangle"
+          ? lesson.flatMap(({ visual }) => visual.cands.filter(evidence))
+          : scene.step.visual.cands.filter(evidence);
       for (const { cell, digit } of on)
         assert.ok(
           result.cands.some(mark => mark.cell === cell && mark.digit === digit),

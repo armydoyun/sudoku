@@ -123,6 +123,38 @@ const linkLayer = links => {
   return layer;
 };
 
+/** @typedef {{ cells: Set<number>, kind: "base" | "cover" | "cell" | "pivot", role?: string, group?: string }} Outline */
+
+/** 외곽선 clipPath id(한 문서에 판이 여럿이어도 겹치지 않게) */
+let clipSeq = 0;
+
+/**
+ * 칸들을 상하좌우로 붙어 있는 묶음으로 나눈다(same: 같은 묶음이 될 수 있는 두 칸인가)
+ * @param {number[]} list @param {(a: number, b: number) => boolean} same
+ * @returns {number[][]}
+ */
+const components = (list, same) => {
+  const left = new Set(list);
+  /** @type {number[][]} */
+  const parts = [];
+  for (const start of list) {
+    if (!left.has(start)) continue;
+    left.delete(start);
+    const part = [start];
+    for (let i = 0; i < part.length; i++) {
+      const c = part[i];
+      const near = [c - 9, c + 9, colOf(c) > 0 ? c - 1 : -1, colOf(c) < 8 ? c + 1 : -1];
+      for (const n of near)
+        if (left.has(n) && same(c, n)) {
+          left.delete(n);
+          part.push(n);
+        }
+    }
+    parts.push(part);
+  }
+  return parts;
+};
+
 /** @param {HTMLElement} board 셀을 모두 만든 뒤 호출한다. */
 export const createOverlay = board => {
   const cells = [...board.querySelectorAll(":scope > .cell")];
@@ -136,7 +168,82 @@ export const createOverlay = board => {
     for (const cell of clues) cell.classList.remove("is-hint-clue", "is-hint-clue-past");
     clues = [];
     root.replaceChildren();
+    drawn = null;
     board.classList.remove("has-hint");
+  };
+
+  /** @type {{ layer: HTMLElement, outlines: Outline[] } | null} 지금 그린 외곽선(판 크기가 바뀌면 다시 잰다) */
+  let drawn = null;
+  /** 외곽선을 실제 칸 픽셀 위치로 그린다 */
+  const paintOutlines = () => {
+    if (!drawn || !drawn.layer.isConnected) return;
+    const { layer, outlines } = drawn;
+    const box = layer.getBoundingClientRect();
+    if (!box.width || !layer.offsetWidth) return;
+    // 화면 좌표 → 이 레이어 안의 좌표(CSS zoom이 걸려 있어도 맞게: 화면 크기 ÷ 배치 크기로 나눈다)
+    const scale = box.width / layer.offsetWidth;
+    const width = box.width / scale;
+    const height = box.height / scale;
+    // 칸의 테두리 상자(오른쪽·아래 구분선 포함)는 판을 빈틈없이 덮는다 → 열·행 경계 좌표
+    const xs = [...Array(9).keys()].map(c => (cells[c].getBoundingClientRect().left - box.left) / scale);
+    const ys = [...Array(9).keys()].map(r => (cells[r * 9].getBoundingClientRect().top - box.top) / scale);
+    xs.push(width);
+    ys.push(height);
+    const boardBorder = parseFloat(getComputedStyle(board).getPropertyValue("--board-border")) || 2;
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("width", String(width));
+    svg.setAttribute("height", String(height));
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("shape-rendering", "crispEdges");
+    const defs = document.createElementNS(SVG, "defs");
+    svg.append(defs);
+    for (const { cells: set, kind, role, group } of outlines) {
+      const id = `hint-area-${++clipSeq}`;
+      const rects = [...set]
+        .map(c => {
+          const [x0, x1, y0, y1] = [xs[colOf(c)], xs[colOf(c) + 1], ys[rowOf(c)], ys[rowOf(c) + 1]];
+          return `M${x0} ${y0}H${x1}V${y1}H${x0}Z`;
+        })
+        .join("");
+      const clip = document.createElementNS(SVG, "clipPath");
+      clip.setAttribute("id", id);
+      const clipShape = document.createElementNS(SVG, "path");
+      clipShape.setAttribute("d", rects);
+      clip.append(clipShape);
+      defs.append(clip);
+      // 집합의 바깥 변(이웃이 집합 밖인 변)만, 두 배 굵기로 그려 안쪽 절반만 남긴다(자른 선 = 안쪽 테두리)
+      const out = (/** @type {number} */ r, /** @type {number} */ c) =>
+        r < 0 || r > 8 || c < 0 || c > 8 || !set.has(r * 9 + c);
+      let d = "";
+      for (const c of set) {
+        const [r, k] = [rowOf(c), colOf(c)];
+        const [x0, x1, y0, y1] = [xs[k], xs[k + 1], ys[r], ys[r + 1]];
+        if (out(r - 1, k)) d += `M${x0} ${y0}H${x1}`;
+        if (out(r + 1, k)) d += `M${x0} ${y1}H${x1}`;
+        if (out(r, k - 1)) d += `M${x0} ${y0}V${y1}`;
+        if (out(r, k + 1)) d += `M${x1} ${y0}V${y1}`;
+      }
+      const line = document.createElementNS(SVG, "path");
+      line.setAttribute("d", d);
+      line.setAttribute("class", `area-line area-line-${kind}${role ? ` area-line-${role}` : ""}`);
+      if (group) line.setAttribute("data-group", group);
+      line.setAttribute("clip-path", `url(#${id})`);
+      const stroke = kind === "cell" ? 2 : boardBorder;
+      line.style.strokeWidth = `${stroke * 2}px`;
+      svg.append(line);
+    }
+    layer.replaceChildren(svg);
+  };
+  new ResizeObserver(() => paintOutlines()).observe(board);
+  /** @param {Outline[]} outlines */
+  const areaLayer = outlines => {
+    const layer = el("div", { class: "hint-areas" });
+    layer.style.gridArea = "1 / 1 / span 9 / span 9";
+    setGridEdges(layer, 8, 8);
+    drawn = { layer, outlines };
+    // 붙인 다음 프레임이 아니라 바로 잰다(판은 이미 그려져 있다)
+    queueMicrotask(paintOutlines);
+    return layer;
   };
 
   /** @param {HTMLElement} node @param {number} row @param {number} col @param {number} [rows] @param {number} [cols] */
@@ -153,30 +260,33 @@ export const createOverlay = board => {
   const draw = ({ visual, cands, notes: playerNotes, level, removed }) => {
     clear();
     board.classList.add("has-hint");
-    // 단위와 강조 칸은 같은 역할·같은 그룹끼리 칸 집합으로 합쳐, 집합의 바깥 변에만 테두리를 그린다
-    // (행·열·상자가 겹치거나 강조 칸이 이어져도 안쪽 선이 여러 겹 생기지 않는다). 칸마다 하나씩 그리고
-    // 이웃이 집합 밖인 변만 --edge-*를 1로 둔다(css/game.css .hint-overlay .house·.frame ::after)
-    /** @type {Map<string, { cls: string, group?: string, cells: Set<number> }>} */
-    const regions = new Map();
-    const regionOf = (
-      /** @type {string} */ key,
-      /** @type {string} */ cls,
-      /** @type {string | undefined} */ group
-    ) => {
-      const r = regions.get(key) ?? { cls, group, cells: new Set() };
-      regions.set(key, r);
-      return r;
-    };
-    const primary = visual.units.find(unit => unit.role !== "cover");
+    // ---- 단위·강조 칸 ----
+    // 바탕은 칸마다 HTML 요소(칸 배경과 같은 렌더링), 외곽선은 실제 칸 픽셀 위치로 그린 SVG 하나(가로·세로 선뿐이라
+    // 안티에일리어싱 없이 crispEdges — CSS 테두리처럼 기기 픽셀에 맞는다).
+    // 규칙: 테두리는 한 겹만 — 단위(영역)만 외곽선을 갖고, 그 안의 강조 칸은 테두리 없이 진한 바탕.
+    //   단위는 같은 역할·같은 그룹끼리, 서로 겹치는 것만 합친다(행+열+상자 → 외곽선 하나, 나란한 두 행은 따로).
+    //   근거 단위와 덮개(지우는 쪽) 단위가 겹치는 칸은 두 색 사선 줄무늬. 덮개는 점선 외곽선.
+    //   단위 밖의 강조 칸은 같은 역할·같은 그룹끼리 붙어 있는 칸을 묶어 외곽선 하나.
+    /** @type {Array<{ cells: Set<number>, cover: boolean, group?: string, unitKind?: number }>} */
+    const unitAreas = [];
     for (const { unit, role, group } of visual.units) {
-      const kind = role === "cover" ? "cover" : "base";
-      const r = regionOf(
-        `house:${kind}:${group ?? ""}`,
-        `house house-${role}${primary && primary.role === role && primary.group === group ? " is-primary" : ""}`,
-        group
+      const cover = role === "cover";
+      const set = new Set(UNITS[unit]);
+      // 같은 역할·그룹이면서 이 단위와 겹치는 영역들을 하나로
+      const touching = unitAreas.filter(
+        a => a.cover === cover && a.group === group && [...set].some(c => a.cells.has(c))
       );
-      for (const c of UNITS[unit]) r.cells.add(c);
+      for (const a of touching) {
+        for (const c of a.cells) set.add(c);
+        unitAreas.splice(unitAreas.indexOf(a), 1);
+      }
+      unitAreas.push({ cells: set, cover, group });
     }
+    const baseCells = new Set(unitAreas.filter(a => !a.cover).flatMap(a => [...a.cells]));
+    const coverCells = new Set(unitAreas.filter(a => a.cover).flatMap(a => [...a.cells]));
+    const baseGroup = new Map(unitAreas.filter(a => !a.cover).flatMap(a => [...a.cells].map(c => [c, a.group])));
+    /** @type {Map<number, { role: string, group?: string }>} */
+    const frames = new Map();
     for (const { cell, role, group, faint } of visual.cells) {
       if (role === "clue") {
         const clue = cells[cell];
@@ -187,11 +297,36 @@ export const createOverlay = board => {
         }
         continue;
       }
-      const r = regionOf(`frame:${role}:${group ?? ""}`, `frame frame-${role}`, group);
-      r.cells.add(cell);
+      frames.set(cell, { role, group });
     }
-    // 그룹 글자 자리: 그 그룹 칸 중 지금 숫자가 보이지 않는 후보 자리(3×3) 하나 — 후보·메모·채운 숫자를 가리지 않게.
-    // 빈 자리가 하나도 없을 때만 칸 뒤의 큰 옅은 글자로(후보 밑에 깔린다)
+    const inArea = (/** @type {number} */ c) => baseCells.has(c) || coverCells.has(c);
+    // 바탕
+    for (const cell of new Set([...baseCells, ...coverCells, ...frames.keys()])) {
+      const frame = frames.get(cell);
+      const cls = [
+        "area",
+        baseCells.has(cell) ? "area-base" : "",
+        coverCells.has(cell) ? "area-cover" : "",
+        frame ? `area-cell area-cell-${frame.role}` : "",
+        frame && inArea(cell) ? "is-inside" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      add(el("div", { class: cls, "data-group": frame?.group ?? baseGroup.get(cell) }), rowOf(cell), colOf(cell));
+    }
+    // 외곽선: 단위 영역 + 단위 밖 강조 칸 묶음
+    /** @type {Outline[]} */
+    const outlines = unitAreas.map(a => ({ cells: a.cells, kind: a.cover ? "cover" : "base", group: a.group }));
+    const loose = [...frames].filter(([c]) => !inArea(c));
+    for (const part of components(
+      loose.map(([c]) => c),
+      (a, b) => frames.get(a)?.role === frames.get(b)?.role && frames.get(a)?.group === frames.get(b)?.group
+    )) {
+      const { role, group } = /** @type {{ role: string, group?: string }} */ (frames.get(part[0]));
+      outlines.push({ cells: new Set(part), kind: role === "pivot" ? "pivot" : "cell", role, group });
+    }
+    if (outlines.length) root.append(areaLayer(outlines));
+    // 그룹 글자: 그룹 칸이 붙어 있는 묶음마다 하나(단위에 붙은 그룹은 그 영역마다 하나)
     const ghostMarks = new Map(/** @type {Array<[number, Visual["cands"]]>} */ ([]));
     for (const mark of visual.cands) ghostMarks.set(mark.cell, [...(ghostMarks.get(mark.cell) ?? []), mark]);
     /** 칸에 지금 보이는 숫자 자리(비트 0~8). 채운 칸은 가운데 큰 숫자가 십자 자리(2·4·5·6·8)를 덮는다 */
@@ -208,9 +343,9 @@ export const createOverlay = board => {
       return filled ? 0b010111010 : (playerNotes?.[cell] ?? 0) | gone;
     };
     const SLOT_ORDER = [9, 7, 3, 1, 8, 6, 4, 2, 5];
-    /** @param {Set<number>} set @returns {{ cell: number, digit?: number }} digit 없으면 큰 옅은 글자 */
-    const badgeSpot = set => {
-      const order = [...set].sort((a, b) => b - a);
+    /** @param {number[]} part @returns {{ cell: number, digit?: number }} digit 없으면 큰 옅은 글자 */
+    const badgeSpot = part => {
+      const order = [...part].sort((a, b) => b - a);
       for (const cell of order) {
         const busy = occupied(cell);
         const digit = SLOT_ORDER.find(d => !(busy & (1 << (d - 1))));
@@ -218,28 +353,20 @@ export const createOverlay = board => {
       }
       return { cell: order[0] };
     };
-    for (const { cls, group, cells: set } of regions.values()) {
-      const badge = group ? badgeSpot(set) : undefined;
-      const outside = (/** @type {number} */ r, /** @type {number} */ c) =>
-        r < 0 || r > 8 || c < 0 || c > 8 || !set.has(r * 9 + c);
-      for (const cell of set) {
-        const row = rowOf(cell);
-        const col = colOf(cell);
-        const node = el("div", { class: cls, "data-group": group });
-        node.style.setProperty("--edge-t", outside(row - 1, col) ? "1" : "0");
-        node.style.setProperty("--edge-r", outside(row, col + 1) ? "1" : "0");
-        node.style.setProperty("--edge-b", outside(row + 1, col) ? "1" : "0");
-        node.style.setProperty("--edge-l", outside(row, col - 1) ? "1" : "0");
-        add(node, row, col);
-        if (badge && cell === badge.cell) {
-          const tag = el("span", { class: badge.digit ? "group-badge" : "group-badge is-watermark", text: group });
-          if (badge.digit) {
-            tag.style.setProperty("--slot-x", String((badge.digit - 1) % 3));
-            tag.style.setProperty("--slot-y", String(Math.floor((badge.digit - 1) / 3)));
-          }
-          node.append(tag);
-        }
+    /** @type {Array<{ group: string, part: number[] }>} */
+    const badges = [];
+    const grouped = [...frames].filter(([, f]) => f.group).map(([c]) => c);
+    for (const part of components(grouped, (a, b) => frames.get(a)?.group === frames.get(b)?.group))
+      badges.push({ group: /** @type {string} */ (frames.get(part[0])?.group), part });
+    for (const a of unitAreas) if (a.group) badges.push({ group: a.group, part: [...a.cells] });
+    for (const { group, part } of badges) {
+      const spot = badgeSpot(part);
+      const tag = el("span", { class: spot.digit ? "group-badge" : "group-badge is-watermark", text: group });
+      if (spot.digit) {
+        tag.style.setProperty("--slot-x", String((spot.digit - 1) % 3));
+        tag.style.setProperty("--slot-y", String(Math.floor((spot.digit - 1) / 3)));
       }
+      add(el("div", { class: "badge-slot", "data-group": group }, tag), rowOf(spot.cell), colOf(spot.cell));
     }
     if (level === "region") return new Set();
     // 링크 선은 후보 숫자 밑(먼저 붙인다)

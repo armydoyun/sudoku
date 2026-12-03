@@ -1377,12 +1377,12 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
   assert.equal(await chip(page), "다음 숫자");
   assert.match(await hintText(page), /근거를 차례로 살펴볼게요/);
   assert.equal(await page.locator("#hint-apply").isDisabled(), true);
-  const target = await page.locator(".hint-overlay .frame-pivot").evaluate(mark => {
+  const target = await page.locator(".hint-overlay .area-cell-pivot").evaluate(mark => {
     const [row, col] = mark.style.gridArea.split("/").map(Number);
     return (row - 1) * 9 + col - 1;
   });
-  assert.equal(await overlayCount(page, ".frame-pivot"), 1);
-  assert.equal(await overlayCount(page, ".frame"), 1);
+  assert.equal(await overlayCount(page, ".area-cell-pivot"), 1);
+  assert.equal(await overlayCount(page, ".area-cell"), 1);
 
   // 2단계: 장면 — 해법 칩·장면 점·한 줄 설명, 판 위에 확정할 숫자까지 그린다
   await page.keyboard.press("h");
@@ -1556,33 +1556,35 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.ok(bounds.x + bounds.width <= 320);
   const next = card.getByRole("button", { name: "다음 장면" });
   assert.match(await hintText(page), /빈칸을 살펴보면서/);
-  // 단위는 칸마다 하나씩 그리고 칸 집합의 바깥 변에만 테두리를 둔다(겹친 단위도 외곽선 하나)
-  const house = page.locator(".hint-overlay div.house-focus");
+  // 단위 바탕은 칸마다 하나(HTML), 외곽선은 실제 칸 픽셀 위치로 그린 SVG 경로 하나(안티에일리어싱 없이)
+  const house = page.locator(".hint-overlay div.area-base");
   assert.equal(await house.count(), 9);
   const right = Math.max(...(await house.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().right))));
   assert.ok(Math.abs(board.x + board.width - right - 2) < 0.15, "오른쪽 상자의 강조는 보드 테두리 안에서 끝난다");
   assert.deepEqual(await hintGridErrors(page), []);
-  const edge = (/** @type {import("playwright").Locator} */ node) =>
-    node.evaluate(element => {
-      const style = getComputedStyle(element, "::after");
-      return [
-        style.top,
-        style.left,
-        style.borderTopWidth,
-        style.borderLeftWidth,
-        style.borderRightWidth,
-        style.borderBottomWidth,
-      ];
-    });
+  const outline = await page.locator("#board").evaluate(board => {
+    const line = board.querySelector(".hint-areas .area-line-base");
+    const svg = line?.closest("svg");
+    if (!line || !svg) return null;
+    const cells = [...board.querySelectorAll(".hint-overlay div.area-base")].map(n => n.getBoundingClientRect());
+    const union = {
+      left: Math.min(...cells.map(r => r.left)),
+      top: Math.min(...cells.map(r => r.top)),
+      right: Math.max(...cells.map(r => r.right)),
+      bottom: Math.max(...cells.map(r => r.bottom)),
+    };
+    const path = line.getBoundingClientRect();
+    return {
+      crisp: svg.getAttribute("shape-rendering"),
+      width: line.style.strokeWidth,
+      clipped: Boolean(line.getAttribute("clip-path")),
+      fits: ["left", "top", "right", "bottom"].every(k => Math.abs(path[k] - union[k]) < 0.5),
+    };
+  });
   assert.deepEqual(
-    await edge(house.first()),
-    ["0px", "0px", "2px", "2px", "0px", "0px"],
-    "왼쪽 위 칸: 바깥 변(위·왼쪽)에만 테두리, 안쪽 면에 붙는다"
-  );
-  assert.deepEqual(
-    await edge(house.last()),
-    ["0px", "0px", "0px", "0px", "2px", "2px"],
-    "오른쪽 아래 칸: 바깥 변(오른쪽·아래)에만 테두리"
+    outline,
+    { crisp: "crispEdges", width: "4px", clipped: true, fits: true },
+    "외곽선은 단위 칸들의 바깥 경계를 따라 안쪽으로 2px"
   );
   let sawExclusion = false;
   let sawPlacedClue = false;
@@ -1768,7 +1770,7 @@ test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽�
       []
     );
     const colors = await page
-      .locator(".hint-overlay .frame")
+      .locator(".hint-overlay .area-cell")
       .evaluateAll(frames => frames.map(frame => getComputedStyle(frame).backgroundColor));
     assert.equal(new Set(colors).size, 3);
     assert.deepEqual(await hintGridErrors(page), []);
