@@ -1189,6 +1189,10 @@ const bothEndsText = (
   return [...groups].map(([key, list]) => `${markList(list)} 후보는 ${key} 함께 있어요.`).join(" ");
 };
 
+/** 같은 링크인가(양 끝 칸·숫자가 같다) */
+const sameLink = (/** @type {Visual["links"][number]} */ a, /** @type {Visual["links"][number]} */ b) =>
+  a.from[0] === b.from[0] && a.from[1] === b.from[1] && a.to[0] === b.to[0] && a.to[1] === b.to[1];
+
 /**
  * 링크 장면들: 강한 링크와 뒤따르는 약한 링크를 한 장면에
  * @param {number[]} cands @param {ChainLink[]} links @param {Visual["links"]} background
@@ -1210,6 +1214,7 @@ const linkFrames = (cands, links, background) => {
   for (let i = 0; i < links.length; i += 2) {
     const strong = links[i];
     const weak = links[i + 1];
+    const current = [...line(strong), ...(weak ? line(weak) : [])];
     const start = i === 0 ? `처음 후보인 ${nodeName(strong.from)}가 빠진다고 가정하고 따라가 볼게요. ` : "";
     frames.push(
       frame(
@@ -1222,9 +1227,10 @@ const linkFrames = (cands, links, background) => {
           ],
           // 지금 따라가는 링크만 진하게, 체인의 나머지는 옅게 깔아 어디쯤인지 보인다
           links: [
-            ...background.map(other => ({ ...other, faint: true })),
-            ...line(strong),
-            ...(weak ? line(weak) : []),
+            ...background
+              .filter(other => !current.some(link => sameLink(link, other)))
+              .map(other => ({ ...other, faint: true })),
+            ...current,
           ],
         }
       )

@@ -1832,38 +1832,34 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   const card = page.locator("#hint-card");
   const next = card.getByRole("button", { name: "다음 장면" });
   const prev = card.getByRole("button", { name: "이전 장면" });
-  assert.match(await hintText(page), /가정해 볼게요/);
-  assert.equal(await overlayCount(page, ".mark"), 2);
-  const destination = await page
-    .locator(".hint-overlay .mark-assumed-in")
-    .evaluate(node => [node.parentElement.dataset.cell, node.dataset.digit]);
+  // 사슬은 강한 링크와 뒤따르는 약한 링크를 한 장면에: "A가 빠지면 B가 들어가고, 그러면 C가 빠져요"
+  assert.match(await hintText(page), /빠진다고 가정하고 따라가 볼게요/);
+  assert.equal(await overlayCount(page, ".mark"), 3);
+  const assumedOut = () =>
+    page
+      .locator(".hint-overlay .mark-assumed-out")
+      .evaluateAll(nodes => nodes.map(node => `${node.parentElement.dataset.cell}:${node.dataset.digit}`));
+  // 앞 장면 끝에서 빠진 후보가 다음 장면의 출발이다
+  const [, carried] = await assumedOut();
   await next.click();
-  assert.deepEqual(
-    await page
-      .locator(".hint-overlay .mark-assumed-in")
-      .evaluate(node => [node.parentElement.dataset.cell, node.dataset.digit]),
-    destination
-  );
+  assert.ok((await assumedOut()).includes(carried));
   await prev.click();
-  assert.match(await hintText(page), /가정해 볼게요/);
-  for (const link of step.visual.links.slice(1)) {
+  assert.match(await hintText(page), /빠진다고 가정하고 따라가 볼게요/);
+  const links = step.visual.links.length;
+  for (let i = 0; i < links; i += 2) {
+    const pair = step.visual.links.slice(i, i + 2);
+    if (i > 0) await next.click();
     assert.equal(await page.locator("#hint-apply").isDisabled(), true);
-    await next.click();
-    assert.equal(await overlayCount(page, ".mark"), 2);
-    assert.match(await hintText(page), link.strong ? /들어가야 해요/ : /빠져요/);
-    // 지금 따라가는 링크 하나를 선으로: 강한 링크는 실선, 약한 링크는 점선
-    // 체인의 나머지 링크는 옅게(맥락) 깔린다
-    assert.equal(await page.locator(".board-lines .hint-links .link:not(.is-faint)").count(), 1);
-    assert.equal(
-      await page.locator(`.board-lines ${link.strong ? ".link-strong" : ".link-weak"}:not(.is-faint)`).count(),
-      1
-    );
-    assert.equal(await page.locator(".board-lines .hint-links .link.is-faint").count(), step.visual.links.length - 1);
+    assert.equal(await overlayCount(page, ".mark"), pair.length + 1);
+    assert.match(await hintText(page), pair.length > 1 ? /들어가요\..*빠져요/ : /들어가요/);
+    // 지금 따라가는 링크(강한 실선, 약한 점선)만 진하게, 체인의 나머지 링크는 옅게(맥락) 깔린다
+    assert.equal(await page.locator(".board-lines .hint-links .link:not(.is-faint)").count(), pair.length);
+    assert.equal(await page.locator(".board-lines .link-strong:not(.is-faint)").count(), 1);
+    assert.equal(await page.locator(".board-lines .link-weak:not(.is-faint)").count(), pair.length - 1);
+    assert.equal(await page.locator(".board-lines .hint-links .link.is-faint").count(), links - pair.length);
   }
   await next.click();
-  assert.match(await hintText(page), /처음 후보인 .* 들어가는 경우/);
-  await next.click();
-  assert.match(await hintText(page), /처음 후보가 빠지는 경우/);
+  assert.match(await hintText(page), /정리하면 .* 들어가거나, 빠진다면 연결을 따라 .* 들어가요/);
   await next.click();
   // 근거와 결과: 양 끝만이 아니라 체인의 모든 후보를 근거로 보인다
   const chainMarks = step.visual.cands.filter(mark => mark.role === "on").length;
@@ -2048,7 +2044,7 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
     const scrollBefore = await page.evaluate(() => scrollY);
     const start = await geometry(controls);
     const stages = Number((await page.locator("#hint-dots").textContent()).split("/")[1]);
-    assert.ok(stages >= 10);
+    assert.ok(stages >= 6);
     for (let i = 1; i < stages; i++) {
       await page.keyboard.press("g");
       assert.deepEqual(await geometry(board), before);
