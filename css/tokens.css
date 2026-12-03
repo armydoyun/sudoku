@@ -65,6 +65,7 @@
   --accent-2: #8fb6d8;
   --hint-three: #e9bd7f;
   --hint-four: #c9a7df;
+  --hint-five: #63cfc3;
   --ledge-color: rgb(0 0 0 / 0.45);
   --scrim: rgb(14 16 14 / 0.86);
   --scrim-soft: rgb(14 16 14 / 0.55);
@@ -96,6 +97,7 @@
     --accent-2: #2f5f86;
     --hint-three: #83551f;
     --hint-four: #6e4d89;
+    --hint-five: #12766d;
     --ledge-color: rgb(29 34 27 / 0.16);
     --scrim: rgb(236 238 230 / 0.9);
     --scrim-soft: rgb(236 238 230 / 0.6);
@@ -124,6 +126,7 @@
   --accent-2: #2f5f86;
   --hint-three: #83551f;
   --hint-four: #6e4d89;
+  --hint-five: #12766d;
   --ledge-color: rgb(29 34 27 / 0.16);
   --scrim: rgb(236 238 230 / 0.9);
   --scrim-soft: rgb(236 238 230 / 0.6);
@@ -157,13 +160,13 @@
   --cell-selected: color-mix(in srgb, var(--accent) 30%, var(--surface));
   --cell-multi: color-mix(in srgb, var(--accent) 18%, var(--surface));
   /* 힌트 그림의 역할 색(겹치지 않게): 근거·A 그룹 파랑 · 둘째 그룹·덮개 주황 · 결과(확정) 초록 · 지울 후보 빨강 ·
-     이미 불가능 회색 · 가정은 무채색(실선 = 들어감, 점선 = 빠짐) */
+     이미 불가능 회색 · 가정은 청록(실선 = 들어감, 점선 = 빠짐) */
   --hint-on: var(--accent-2);
   --hint-two: var(--hint-three);
   --hint-result: var(--accent);
   --hint-off: var(--cell-error);
   --hint-blocked: var(--text-faint);
-  --hint-assume: var(--text);
+  --hint-assume: var(--hint-five);
   --cell-error: #ff8f7a;
   --cell-error-bg: rgb(255 143 122 / 0.14);
   /* 칸 색칠(색칠 모드 1~6): 역할 색에서 옅게 */

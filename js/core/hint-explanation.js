@@ -95,19 +95,20 @@ const strongReason = (/** @type {number[]} */ cands, /** @type {Mark} */ from, /
 /**
  * 결과 장면: 확정·제거와 함께, 앞 장면들에서 보인 근거를 모두 모은다.
  *   단서 칸(이미 놓인 숫자)·막힌 후보는 모든 장면에서, 근거 후보·그룹은 마지막 설명 장면과 해법 그림에서, 단위·링크는 해법 그림에서.
- * @param {Step} step @param {Explanation[]} lesson @param {string} [text]
+ * basis: 근거로 모을 해법 그림(기본은 해법이 낸 그림 전체). 장면을 나눠 보인 해법은 장면들의 근거만 모은다(lessonBasis)
+ * @param {Step} step @param {Explanation[]} lesson @param {string} [text] @param {Visual} [basis]
  * @returns {Explanation}
  */
-const resultFrame = (step, lesson, text) => {
+const resultFrame = (step, lesson, text, basis = step.visual) => {
   const results = step.visual.cands.filter(mark => mark.role === "place" || mark.role === "off");
   const taken = new Set(results.map(keyOf));
   const last = lesson.at(-1)?.visual ?? frame("").visual;
   const groupOf = (/** @type {number} */ cell) =>
-    last.cells.find(mark => mark.cell === cell)?.group ?? step.visual.cells.find(mark => mark.cell === cell)?.group;
+    last.cells.find(mark => mark.cell === cell)?.group ?? basis.cells.find(mark => mark.cell === cell)?.group;
   const evidence = (/** @type {Visual["cands"][number]} */ mark) => ["on", "a", "b"].includes(mark.role);
   const support = [
     ...last.cands.filter(evidence),
-    ...step.visual.cands.filter(evidence),
+    ...basis.cands.filter(evidence),
     ...lesson.flatMap(({ visual }) => visual.cands.filter(mark => mark.role === "blocked")),
   ]
     .filter(mark => !taken.has(keyOf(mark)))
@@ -119,17 +120,17 @@ const resultFrame = (step, lesson, text) => {
     [
       ...step.placements.map(([cell]) => focus(cell)),
       ...last.cells.filter(mark => mark.role !== "clue"),
-      ...step.visual.cells,
+      ...basis.cells,
       ...clues,
     ],
     mark => mark.cell
   );
-  const units = step.visual.units.length ? step.visual.units : last.units;
+  const units = basis.units.length ? basis.units : last.units;
   return frame(text ?? resultText(step), {
     units: uniqueBy(units, mark => mark.unit),
     cells,
     cands: uniqueBy([...results, ...support], mark => keyOf(mark)),
-    links: step.visual.links,
+    links: basis.links,
   });
 };
 
@@ -756,14 +757,19 @@ const explainRectangleExtended = ({ step, cands }) => {
       const inCol = /** @type {number} */ (corners.find(cell => cell !== opposite && UNITS[col].includes(cell)));
       return [
         ...intro,
+        // 한 장면에 하나씩: 행·열과 그 숫자 자리, 맞은편 칸만(사각형 네 칸·다른 후보는 끈다)
         frame(
           `${cellName(opposite)}의 행과 열을 보세요. ${josa(unitName(row), "과")} ${unitName(col)}에서 ${josa(keep, "은")} 사각형의 칸에만 들어갈 수 있어요.`,
-          { units: [house(row), house(col)], cells: rect, cands: posOf([...UNITS[row], ...UNITS[col]], keep) }
+          {
+            units: [house(row), house(col)],
+            cells: [focus(opposite)],
+            cands: posOf([...UNITS[row], ...UNITS[col]], keep),
+          }
         ),
         frame(
           `${cellName(opposite)}에 ${josa(gone, "이")} 들어간다고 해 볼게요. 그러면 ${unitName(row)}의 ${josa(keep, "은")} ${cellName(inRow)}, ${unitName(col)}의 ${josa(keep, "은")} ${cellName(inCol)}에 들어가야 하고, 두 칸을 모두 보는 ${josa(cellName(corner), "은")} ${josa(gone, "이")} 돼요. 네 칸이 ${ro(join(pair))}만 채워져 해가 둘이 되므로 ${cellName(opposite)}에서 ${josa(gone, "을")} 지울 수 있어요.`,
           {
-            cells: rect,
+            cells: corners.map(pattern),
             cands: onCands(
               [
                 [opposite, gone],
@@ -1321,6 +1327,26 @@ const lessonOf = (scene, board) => {
   }
 };
 
+/** 장면들에서 보인 근거만(가정 표시는 빼고) — 해법 그림 전체가 한 장면에 다 켜지면 구조가 안 읽히는 해법용 */
+const lessonBasis = (/** @type {Explanation[]} */ lesson) =>
+  frame("", {
+    units: uniqueBy(
+      lesson.flatMap(({ visual }) => visual.units),
+      mark => mark.unit
+    ),
+    cells: uniqueBy(
+      lesson.flatMap(({ visual }) => visual.cells.filter(mark => mark.role !== "clue")),
+      mark => mark.cell
+    ),
+    cands: uniqueBy(
+      lesson.flatMap(({ visual }) => visual.cands.filter(mark => ["on", "a", "b"].includes(mark.role))),
+      mark => keyOf(mark)
+    ),
+    links: [],
+  }).visual;
+/** 결과 장면에서 해법 그림 전체 대신 장면들의 근거만 모으는 해법 */
+const FOCUSED_RESULT = new Set(["hidden-rectangle"]);
+
 /** @param {Scene} scene @param {number[]} board @returns {Explanation[]} */
 export const explainStep = (scene, board) => {
   const { step } = scene;
@@ -1338,5 +1364,8 @@ export const explainStep = (scene, board) => {
       ),
     ];
   }
-  return [...lesson, resultFrame(step, lesson)];
+  return [
+    ...lesson,
+    resultFrame(step, lesson, undefined, FOCUSED_RESULT.has(step.technique) ? lessonBasis(lesson) : undefined),
+  ];
 };
