@@ -1566,7 +1566,17 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
     const line = board.querySelector(".hint-areas .area-line-base");
     const svg = line?.closest("svg");
     if (!line || !svg) return null;
-    const cells = [...board.querySelectorAll(".hint-overlay div.area-base")].map(n => n.getBoundingClientRect());
+    // 칸 안쪽 면(오른쪽·아래 구분선 제외): 외곽선은 칸 구분선도 덮지 않는다
+    const cells = [...board.querySelectorAll(".hint-overlay div.area-base")].map(n => {
+      const r = n.getBoundingClientRect();
+      const st = getComputedStyle(n);
+      return {
+        left: r.left,
+        top: r.top,
+        right: r.right - parseFloat(st.borderRightWidth),
+        bottom: r.bottom - parseFloat(st.borderBottomWidth),
+      };
+    });
     const union = {
       left: Math.min(...cells.map(r => r.left)),
       top: Math.min(...cells.map(r => r.top)),
@@ -1580,7 +1590,7 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
     const inner = { left: b.left + bw, top: b.top + bw, right: b.right - bw, bottom: b.bottom - bw };
     return {
       crisp: svg.getAttribute("shape-rendering"),
-      // 띠는 기기 픽셀에 맞추므로 단위 경계와 1픽셀 안에서 맞는다
+      // 띠는 기기 픽셀에 맞추므로 단위 칸들의 안쪽 면과 1픽셀 안에서 맞는다
       fits: ["left", "top", "right", "bottom"].every(k => Math.abs(path[k] - union[k]) < 1),
       // 판 테두리를 덮지 않는다
       inside:
@@ -1593,7 +1603,7 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.deepEqual(
     outline,
     { crisp: "crispEdges", fits: true, inside: true },
-    "외곽선은 단위 칸들의 바깥 경계를 따라 안쪽에 그리고, 판 테두리를 덮지 않는다"
+    "외곽선은 단위 칸들의 안쪽 면을 따라 그리고, 판 테두리·칸 구분선을 덮지 않는다"
   );
   let sawExclusion = false;
   let sawPlacedClue = false;
