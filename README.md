@@ -36,7 +36,7 @@ npx serve .        # 또는 아무 정적 서버. ES 모듈이라 file://로는 
 | `npm run build` | `deploy/index.html` 한 파일 생성 (file://로 더블클릭해도 동작) |
 | `npm run build:pages` | `deploy-pages/` — 위 파일 + 매니페스트·아이콘·서비스 워커(`tools/sw-template.js`). GitHub Pages용 |
 | `npm test` | 단위 테스트(`tests/unit`) + 실제 Chromium 테스트(`tests/browser`) |
-| `npx serve .` → `/hint-preview.html` | 해법 44가지의 힌트 장면을 모두 펼친 견본(개발용, 배포하지 않음). 장면마다 번호, 해법마다 "다른 판"(연습 판 36가지 중 무작위), 화면 색·결과 장면 전환 |
+| `npx serve .` → `/hint-preview.html` | 힌트 견본(개발용, 배포하지 않음): 해법을 드롭다운으로 골라 그 해법의 장면을 모두 본다. 장면마다 번호, "다른 판"(연습 판 36가지 중 무작위), 해법마다 "확인 완료"(이 브라우저에 저장), 화면 색·결과 장면 전환 |
 | `npm run lint` · `npm run typecheck` · `npm run format:check` | ESLint · JSDoc 타입 검사 · Prettier |
 
 UI를 고칠 때는 [AGENTS.md](AGENTS.md)와 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)의 컴포넌트 약속을 따릅니다.

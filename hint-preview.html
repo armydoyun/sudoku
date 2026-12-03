@@ -5,45 +5,55 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <title>힌트 견본</title>
-    <!-- 개발용: 해법 44가지의 설명 장면을 모두 펼쳐 게임과 같은 그림으로 보인다(배포하지 않는다). npx serve . 후 /hint-preview.html -->
+    <!-- 개발용: 해법을 골라 그 해법의 설명 장면을 게임과 같은 그림으로 보인다(배포하지 않는다). npx serve . 후 /hint-preview.html -->
     <link rel="stylesheet" href="./css/tokens.css">
     <link rel="stylesheet" href="./css/base.css">
     <link rel="stylesheet" href="./css/controls.css">
     <link rel="stylesheet" href="./css/components.css">
     <link rel="stylesheet" href="./css/game.css">
     <style>
-      .preview { width: min(1280px, 100%); margin: 0 auto; padding-block: var(--space-4) var(--space-6); padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: var(--space-5); }
+      .preview { width: min(1280px, 100%); margin: 0 auto; padding-block: var(--space-4) var(--space-6); padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: var(--space-4); }
       .preview-top { display: grid; gap: var(--space-3); }
       .preview-top h1 { margin: 0; font-size: var(--text-2xl); }
-      .preview-top p { margin: 0; color: var(--text-dim); font-size: var(--text-m); max-width: 65ch; }
-      .preview-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-      .preview-index { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--text-s); }
-      .preview-index a { color: var(--text-dim); }
-      .preview-index a:hover { color: var(--text); }
-      .preview-technique { display: grid; gap: var(--space-3); padding-block-start: var(--space-4); border-top: var(--border-w) solid var(--border); scroll-margin-top: var(--space-4); }
-      .preview-technique-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-      .preview-technique-head h2 { margin: 0; font-size: var(--text-xl); }
+      .preview-top > p { margin: 0; color: var(--text-dim); font-size: var(--text-m); max-width: 65ch; }
+      .preview-controls, .preview-actions, .preview-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+      .preview-nav { flex: 1 1 18rem; flex-wrap: nowrap; min-width: 0; max-width: 28rem; }
+      .preview-nav > #preview-picker { flex: 1 1 auto; min-width: 0; }
+      .preview-nav > #preview-picker > * { width: 100%; }
+      .preview-progress { color: var(--text-dim); font-size: var(--text-s); }
+      .preview-head { display: grid; gap: var(--space-2); padding-block: var(--space-3); border-block: var(--border-w) solid var(--border); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); }
+      .preview-head-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; justify-content: space-between; }
+      .preview-head h2 { margin: 0; font-size: var(--text-xl); }
       .preview-board-no { color: var(--text-dim); font-size: var(--text-s); }
+      .preview-check { display: inline-flex; gap: var(--space-2); align-items: center; font-size: var(--text-m); font-weight: 700; cursor: pointer; }
       .preview-scenes { --cell-size: min(30px, calc((100vw - 2 * 16px - 4px) / 9)); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--space-5) var(--space-4); align-items: start; }
-      .preview-scene { display: grid; gap: var(--space-2); min-width: 0; scroll-margin-top: var(--space-4); }
+      .preview-scene { display: grid; gap: var(--space-2); min-width: 0; }
       .preview-code { margin: 0; color: var(--text-faint); font-size: var(--text-xs); user-select: all; }
       .preview-scene .board-wrap { width: calc(var(--cell-size) * 9 + var(--board-border) * 2); }
       .preview-scene .hint-card { width: auto; }
       .preview-scene .hint-text { block-size: auto; }
       .preview-note { margin: 0; color: var(--text-faint); font-size: var(--text-xs); }
       .preview-empty { margin: 0; color: var(--text-dim); }
-      .preview-list { display: grid; gap: var(--space-5); }
     </style>
   </head>
   <body>
     <main class="preview">
       <header class="preview-top">
         <h1 class="section-title">힌트 견본</h1>
-        <p>해법 44가지의 힌트 장면을 모두 펼쳤어요. 불편한 장면은 판 위의 번호(예: xy-wing · 판 1 · 장면 2/5)로 알려 주세요. "다른 판"은 그 해법의 연습 판 36가지 중 하나를 무작위로 골라요.</p>
+        <p>해법을 골라 그 해법의 힌트 장면을 모두 봐요. 불편한 장면은 판 위의 번호(예: xy-wing · 판 1 · 장면 2/5)로 알려 주세요. 다 본 해법은 "확인 완료"를 켜 두세요(이 브라우저에 저장돼요).</p>
         <div id="preview-controls" class="preview-controls"></div>
-        <nav id="preview-index" class="preview-index" aria-label="해법 목록"></nav>
       </header>
-      <div id="preview" class="preview-list"></div>
+      <section class="preview-head" aria-label="해법 고르기">
+        <div class="preview-head-row">
+          <div id="preview-nav" class="preview-nav"><div id="preview-picker"></div></div>
+          <span id="preview-progress" class="preview-progress num"></span>
+        </div>
+        <div class="preview-head-row">
+          <div class="preview-title-row"><h2 id="preview-title"></h2> <span id="preview-board-no" class="preview-board-no num"></span></div>
+          <div id="preview-actions" class="preview-actions"></div>
+        </div>
+      </section>
+      <div id="preview" class="preview-scenes"></div>
     </main>
     <script type="module" src="./js/hint-preview/main.js"></script>
   </body>
