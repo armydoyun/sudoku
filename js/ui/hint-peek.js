@@ -18,8 +18,8 @@ export const bindLocationPeek = (board, text) => {
     t instanceof Element ? /** @type {HTMLElement | null} */ (t.closest(".loc-ref")) : null;
   const render = () => {
     const ref = hoverRef ?? pinnedRef;
-    // 링크 꼬리표: 그 종류의 선만 굵고 진하게(css: .hint-overlay[data-link-focus])
-    board.querySelector(".hint-overlay")?.setAttribute("data-link-focus", ref?.dataset.links ?? "");
+    // 링크 꼬리표: 그 종류의 선만 굵고 진하게(css: .board[data-link-focus] ~ .board-lines .hint-links)
+    board.setAttribute("data-link-focus", ref?.dataset.links ?? "");
     for (const r of text.querySelectorAll(".loc-ref")) r.setAttribute("aria-pressed", String(r === pinnedRef));
     if (!ref) {
       peek.hide();
