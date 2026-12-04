@@ -240,8 +240,14 @@ export const createBoardLines = (board, host) => {
   };
   new MutationObserver(records => {
     if (!records.some(({ target }) => target === board || target.parentElement === board)) return;
-    paintSelection();
-    paintCells();
+    // 기하는 화면(뷰포트) 좌표다. 마지막으로 그린 뒤 페이지가 스크롤됐으면(모바일) 옛 좌표로 바탕을 그리면
+    // 스크롤한 만큼 밀리므로 모두 다시 잰다. 그대로면 고른 칸·바탕만 다시 그린다
+    const g = last && geometry(board);
+    if (!g || !last || g.x0 !== last.x0 || g.y0 !== last.y0 || g.x1 !== last.x1 || g.y1 !== last.y1) paint();
+    else {
+      paintSelection();
+      paintCells();
+    }
   }).observe(board, {
     subtree: true,
     attributes: true,
