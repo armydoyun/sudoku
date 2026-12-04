@@ -487,14 +487,20 @@ test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴�
   assert.equal(await options.count(), 4);
   assert.equal(await page.locator("#quiz-next").isDisabled(), true);
   assert.match((await page.locator("#quiz .quiz-progress").textContent()) ?? "", /1\/10/);
-  const before = await options.evaluateAll(list => list.map(b => b.getBoundingClientRect().top));
-  const boardTop = await page.locator("#quiz .board").evaluate(b => b.getBoundingClientRect().top);
+  // 위치는 퀴즈 칸 안에서 잰다(좁은 화면에서는 누르기 전에 대화상자 몸통이 굴러갈 수 있다)
+  const offsets = () =>
+    page.locator("#quiz .quiz-stage").evaluate(stage => {
+      const top = stage.getBoundingClientRect().top;
+      return [stage.querySelector(".board"), ...stage.querySelectorAll(".quiz-option")].map(
+        node => node.getBoundingClientRect().top - top
+      );
+    });
+  const before = await offsets();
   await options.first().click();
   assert.equal(await page.locator("#quiz .quiz-option.is-correct").count(), 1);
   assert.match((await page.locator("#quiz .quiz-verdict").textContent()) ?? "", /맞았어요|정답은/);
   assert.ok(((await page.locator("#quiz .quiz-summary").textContent()) ?? "").length > 10);
-  assert.deepEqual(await options.evaluateAll(list => list.map(b => b.getBoundingClientRect().top)), before);
-  assert.equal(await page.locator("#quiz .board").evaluate(b => b.getBoundingClientRect().top), boardTop);
+  assert.deepEqual(await offsets(), before);
   assert.equal(await page.locator("#quiz .board").evaluate(b => b.classList.contains("has-hint")), true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   // 열 문제를 끝내면 점수와 한 판 더
