@@ -201,6 +201,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   const boardColumn = /** @type {HTMLElement} */ (hintCard.parentElement);
   const hintDocks = { wide: $("hint-dock"), narrow: $("hint-dock-pad") };
   const narrow = matchMedia("(max-width: 680px)");
+  const shortLandscape = matchMedia("(pointer: coarse) and (min-width: 681px) and (max-height: 500px)");
+  const touch = matchMedia("(pointer: coarse)");
   const DOCK_MARGIN = 16;
   const DOCK_WIDE_EXTRA = 80;
   /** 잰 결과: 어느 힌트(장면 목록)를 어느 폭에서 */
@@ -224,7 +226,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     return Math.ceil(height);
   };
   const layoutHint = () => {
-    const dock = narrow.matches ? hintDocks.narrow : hintDocks.wide;
+    const dock = narrow.matches || shortLandscape.matches ? hintDocks.narrow : hintDocks.wide;
     if (hintCard.parentElement !== dock) {
       const focused = hintCard.contains(document.activeElement)
         ? /** @type {HTMLElement} */ (document.activeElement)
@@ -245,13 +247,17 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     const line = parseFloat(getComputedStyle(hintText).lineHeight) || 20;
     hintText.style.blockSize = `${Math.max(line * 2, measured.height)}px`;
     // 문서 좌표: (스크롤 0일 때) 화면 아래와 판 열 아래 중 더 아래까지. 넘치면 설명 칸만 줄인다(최소 세 줄)
-    const limit = Math.max(innerHeight - DOCK_MARGIN, boardColumn.getBoundingClientRect().bottom + scrollY);
+    const limit =
+      dock === hintDocks.narrow && touch.matches
+        ? innerHeight + scrollY - DOCK_MARGIN
+        : Math.max(innerHeight - DOCK_MARGIN, boardColumn.getBoundingClientRect().bottom + scrollY);
     const over = hintCard.getBoundingClientRect().bottom + scrollY - limit;
     if (over > 0) hintText.style.blockSize = `${Math.max(line * 3, measured.height - over)}px`;
   };
   new ResizeObserver(layoutHint).observe(boardEl);
   new ResizeObserver(layoutHint).observe(hintCard);
   narrow.addEventListener("change", layoutHint);
+  shortLandscape.addEventListener("change", layoutHint);
   addEventListener("resize", layoutHint);
   layoutHint();
 
@@ -675,6 +681,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     $("key-guide-mode").textContent = multi ? `${mode} · ${selection.size}칸` : mode;
     // 색칠 모드: 숫자 현황 자리에 색 견본(자리는 그대로)
     colorBtn.setAttribute("aria-pressed", String(colorMode));
+    $("strip-caption").textContent = colorMode ? "색 견본" : "숫자 위치 보기";
     boardEl.classList.toggle("is-color-mode", colorMode);
     digitStrip.classList.toggle("is-invisible", colorMode);
     digitStrip.inert = colorMode;

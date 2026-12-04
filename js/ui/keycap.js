@@ -50,7 +50,7 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
     return [
       ["숫자 · 메모", [textcap("1–9"), ...caps("NOTE")]],
       ["지우기", caps("ERASE")],
-      ["숫자판", [iconcap("mouse-right", "마우스 오른쪽 클릭")]],
+      ["숫자판", [iconcap("mouse-right", "마우스 오른쪽 클릭"), textcap("두 번 클릭")]],
       ["다중 선택", [textcap("Shift"), plus(), iconcap("mouse-left", "마우스 왼쪽 클릭")]],
       ["범위 선택", [...unitCaps(), textcap("Ctrl+A")]],
       ["이동", moveCaps()],

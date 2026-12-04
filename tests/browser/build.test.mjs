@@ -1472,6 +1472,40 @@ test("메모: N으로 메모 모드, Shift+숫자는 이번만 반대 모드, �
   await ctx.close();
 });
 
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 844, height: 390 },
+]) {
+  test(`${viewport.width}×${viewport.height} 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다`, async () => {
+    const { ctx, page } = await openApp({ viewport, mobile: true });
+    const { puzzle, solution } = await openPuzzle(page, SEED, "intro");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (const selector of ["#board", "#pad [data-value='1']", "#pad [data-value='0']"]) {
+      const bounds = await page.locator(selector).boundingBox();
+      assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height, JSON.stringify({ selector, bounds }));
+    }
+    const at = puzzle.indexOf(0);
+    await cell(page, at).tap();
+    await page.locator(`#pad [data-value="${solution[at]}"]`).tap();
+    assert.equal(await cell(page, at).textContent(), String(solution[at]));
+    assert.equal(await page.evaluate(() => window.scrollY), 0);
+    await ctx.close();
+  });
+}
+
+test("390×844 터치: 힌트 장면을 열어도 보드가 고정되고 조작이 화면에 들어온다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  await openPuzzle(page, SEED, "intro");
+  const before = await page.locator("#board").boundingBox();
+  await page.locator("#hint-step").tap();
+  const nav = await page.locator("#hint-nav").boundingBox();
+  assert.ok(nav.y >= 0 && nav.y + nav.height <= 844, JSON.stringify(nav));
+  assert.deepEqual(await page.locator("#board").boundingBox(), before);
+  await page.getByRole("button", { name: "결과로 건너뛰기" }).tap();
+  assert.deepEqual(await page.locator("#board").boundingBox(), before);
+  await ctx.close();
+});
+
 test("터치 휴대폰: 숫자 패드와 메모 버튼으로 플레이한다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
   const { puzzle, solution } = await openPuzzle(page);
