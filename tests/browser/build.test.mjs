@@ -1579,6 +1579,14 @@ for (const viewport of [
     await page.locator(`#pad [data-value="${solution[at]}"]`).tap();
     assert.equal(await cell(page, at).textContent(), String(solution[at]));
     assert.equal(await page.evaluate(() => window.scrollY), 0);
+    if (viewport.width > viewport.height) {
+      const hint = page.locator("#hint-step");
+      const bounds = await hint.boundingBox();
+      assert.ok(bounds.y + bounds.height <= viewport.height, JSON.stringify(bounds));
+      await hint.tap();
+      const nav = await page.locator("#hint-nav").boundingBox();
+      assert.ok(nav.y >= 0 && nav.y + nav.height <= viewport.height, JSON.stringify(nav));
+    }
     await ctx.close();
   });
 }

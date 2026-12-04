@@ -200,6 +200,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   // 설명 칸 높이는 이 힌트의 장면 중 가장 긴 설명에 맞추고(빈 공간 없이), 화면 아래를 넘으면 설명만 스크롤한다.
   const boardColumn = /** @type {HTMLElement} */ (hintCard.parentElement);
   const hintDocks = { wide: $("hint-dock"), narrow: $("hint-dock-pad") };
+  const hintPanel = $("hint-panel");
+  const stageInfo = /** @type {HTMLElement} */ (hintPanel.parentElement);
   const narrow = matchMedia("(max-width: 680px)");
   const shortLandscape = matchMedia(
     "(pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape)"
@@ -227,7 +229,17 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     probe.remove();
     return Math.ceil(height);
   };
+  const placeHintPanel = () => {
+    const target = shortLandscape.matches && getSettings().pad !== "hide" ? padEl : stageInfo;
+    if (hintPanel.parentElement === target) return;
+    const focused = hintPanel.contains(document.activeElement)
+      ? /** @type {HTMLElement} */ (document.activeElement)
+      : null;
+    target.insertBefore(hintPanel, target === padEl ? padEl.querySelector(".pad-tools") : null);
+    focused?.focus({ preventScroll: true });
+  };
   const layoutHint = () => {
+    placeHintPanel();
     const dock = narrow.matches || shortLandscape.matches ? hintDocks.narrow : hintDocks.wide;
     if (hintCard.parentElement !== dock) {
       const focused = hintCard.contains(document.activeElement)
@@ -561,6 +573,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     el("div", { class: "pad-tools" }, noteBtn, multiBtn, undoBtn, redoBtn, pauseBtn),
     el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn, allBtn)
   );
+  if (hintPanel.parentElement === padEl) padEl.insertBefore(hintPanel, padEl.querySelector(".pad-tools"));
 
   const elapsed = () => (game ? game.elapsed + (runningSince === null ? 0 : performance.now() - runningSince) : 0);
 
@@ -625,6 +638,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       else picker.refresh();
     }
     if (!game) return;
+    placeHintPanel();
     const g = game;
     const settings = getSettings();
     // 편집 중에는 늘 겹치는 숫자를 보인다(정답을 모르므로 "정답과 다른 숫자"는 없다)
@@ -1211,7 +1225,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     hintText.scrollTop = 0;
     if ((focused === nextBtn || focused === skipBtn) && nextBtn.disabled) applyBtn.focus({ preventScroll: true });
     if (focused === prevBtn && prevBtn.disabled) nextBtn.focus({ preventScroll: true });
-    if (boardEl.contains(focused) || focused === $("resume"))
+    if (
+      boardEl.contains(focused) ||
+      focused === $("resume") ||
+      (padEl.contains(focused) && hintPanel.contains(focused))
+    )
       (nextBtn.disabled ? applyBtn : nextBtn).focus({ preventScroll: true });
     announce(`${title}. ${text}`);
   };
