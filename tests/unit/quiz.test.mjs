@@ -12,7 +12,6 @@ import {
   quizRound,
   quizVerdict,
 } from "../../js/core/quiz.js";
-import { PRACTICE_BOARDS } from "../../js/core/practice-boards.js";
 
 test("도감: 모든 해법에 한 줄 요약이 있고, 묶음마다 한 번씩만 나온다", () => {
   const ids = ALL_TECHNIQUES.map(t => t.id);
@@ -27,9 +26,9 @@ test("퀴즈 한 판: 같은 시드면 같은 문제, 범위 안의 해법만, �
     const round = quizRound(42, value);
     assert.equal(round.length, QUIZ_LENGTH);
     assert.deepEqual(round, quizRound(42, value));
-    for (const { technique, sequence } of round) {
+    for (const { technique, seed } of round) {
       assert.ok(ids.includes(technique), technique);
-      assert.ok(sequence >= 0 && sequence < PRACTICE_BOARDS[technique].length * 9);
+      assert.ok(Number.isInteger(seed) && seed > 0);
     }
   }
   // 범위가 문제 수보다 작으면 한 바퀴 안에서는 겹치지 않는다
@@ -39,18 +38,24 @@ test("퀴즈 한 판: 같은 시드면 같은 문제, 범위 안의 해법만, �
   assert.equal(quizLevel("expert"), "expert");
 });
 
-test("퀴즈 문제: 모든 해법의 첫 판에서 보기 넷 중 정답만 그 판에서 쓸 수 있다", () => {
+test("퀴즈 문제: 해법마다 새로 만든 판 여러 개에서, 보기 넷 중 그 판에 쓸 수 있는 해법은 정답 하나뿐이다", () => {
   for (const { id } of ALL_TECHNIQUES) {
-    const q = quizQuestion({ technique: id, sequence: 0 }, 11);
-    assert.ok(q, id);
-    assert.equal(q.options.length, QUIZ_OPTIONS);
-    assert.equal(new Set(q.options).size, QUIZ_OPTIONS);
-    assert.ok(q.options.includes(id));
-    for (const option of q.options) {
-      const found = ALL_TECHNIQUE_BY_ID[option].find({ values: q.board.slice(), cands: q.cands.slice() });
-      assert.equal(Boolean(found), option === id, `${id}: ${option}`);
+    const boards = new Set();
+    for (const seed of [11, 2024, 99_991]) {
+      const q = quizQuestion({ technique: id, seed }, seed);
+      assert.ok(q, `${id} #${seed}`);
+      boards.add(q.board.join(""));
+      assert.equal(q.options.length, QUIZ_OPTIONS);
+      assert.equal(new Set(q.options).size, QUIZ_OPTIONS);
+      assert.ok(q.options.includes(id));
+      // 복수 정답이 없다: 보이는 판·후보 그대로 보기마다 대어 보면 찾는 것은 정답뿐
+      for (const option of q.options) {
+        const found = ALL_TECHNIQUE_BY_ID[option].find({ values: q.board.slice(), cands: q.cands.slice() });
+        assert.equal(Boolean(found), option === id, `${id} #${seed}: ${option}`);
+      }
+      assert.deepEqual(q, quizQuestion({ technique: id, seed }, seed), "같은 번호면 같은 문제");
     }
-    assert.deepEqual(q, quizQuestion({ technique: id, sequence: 0 }, 11));
+    assert.equal(boards.size, 3, `${id}: 문제마다 다른 판`);
   }
 });
 

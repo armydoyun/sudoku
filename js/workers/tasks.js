@@ -1,0 +1,21 @@
+// 화면 밖에서 하는 무거운 일: 퍼즐 생성(난이도 재기), 새 해법 연습 판, 해법 퀴즈 문제.
+// Worker(js/workers/generate.js)와, Worker를 쓸 수 없을 때의 이 자리 생성(js/app/generate-client.js)이 같이 쓴다.
+import { generatePuzzle } from "../core/generator.js";
+import { generatePractice } from "../core/practice.js";
+import { quizQuestion } from "../core/quiz.js";
+
+export const TASKS = Object.freeze({
+  puzzle: generatePuzzle,
+  practice: generatePractice,
+  quiz: quizQuestion,
+});
+
+/** @typedef {typeof TASKS} Tasks */
+/** @typedef {keyof Tasks} TaskName */
+
+/**
+ * @template {TaskName} K
+ * @param {K} task @param {Parameters<Tasks[K]>} args
+ * @returns {ReturnType<Tasks[K]>}
+ */
+export const runTask = (task, args) => /** @type {any} */ (TASKS[task])(...args);

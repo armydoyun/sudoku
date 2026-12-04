@@ -1,9 +1,8 @@
-// 해법 퀴즈: 해법 연습 판(후보까지 적힌 판)을 보이고 "지금 쓸 수 있는 해법"을 네 개 중에서 고른다. 순수 JS.
+// 해법 퀴즈: 문제마다 새로 만든 연습 판(후보까지 적힌 판)을 보이고 "지금 쓸 수 있는 해법"을 네 개 중에서 고른다. 순수 JS.
 // 보기는 정답 하나와, 그 판에서 실제로 아무것도 찾지 못하는 비슷한 등급의 해법 셋 — 그래서 맞는 보기는 늘 하나다.
 // 난수는 밖에서 시드로 받는다(같은 시드면 같은 문제).
 import { ALL_TECHNIQUES, ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "./logic/extended.js";
-import { createPractice, practiceScene } from "./practice.js";
-import { PRACTICE_BOARDS } from "./practice-boards.js";
+import { generatePractice, practiceScene } from "./practice.js";
 import { createRng, shuffle } from "./rng.js";
 
 /** 한 판의 문제 수 */
@@ -35,13 +34,10 @@ export const QUIZ_LEVELS = Object.freeze(
 export const quizLevel = value =>
   /** @type {QuizLevel} */ (QUIZ_LEVELS.some(level => level.value === value) ? value : "basic");
 
-/** 해법 하나의 연습 판 가짓수(원본 × 숫자 바꾸기 9가지) */
-const variants = (/** @type {string} */ id) => (PRACTICE_BOARDS[id]?.length ?? 1) * 9;
-
 /**
- * 한 판의 문제 목록: 범위의 해법을 섞어 차례로(범위가 문제 수보다 작으면 한 바퀴 더), 판은 그 해법의 연습 판 중 하나
+ * 한 판의 문제 목록: 범위의 해법을 섞어 차례로(범위가 문제 수보다 작으면 한 바퀴 더). 판은 문제마다 새로 만든다(번호)
  * @param {number} seed @param {QuizLevel} level
- * @returns {Array<{ technique: string, sequence: number }>}
+ * @returns {Array<{ technique: string, seed: number }>}
  */
 export const quizRound = (seed, level) => {
   const rng = createRng(seed);
@@ -49,23 +45,24 @@ export const quizRound = (seed, level) => {
   /** @type {string[]} */
   const order = [];
   while (order.length < QUIZ_LENGTH) order.push(...shuffle(ids, rng));
-  return order
-    .slice(0, QUIZ_LENGTH)
-    .map(technique => ({ technique, sequence: Math.floor(rng() * variants(technique)) }));
+  return order.slice(0, QUIZ_LENGTH).map(technique => ({ technique, seed: Math.floor(rng() * 0x7fffffff) + 1 }));
 };
 
 /**
- * 문제 하나: 판(숫자·후보), 정답 해법의 한 수, 보기 네 개(섞음)
- * 오답 보기는 이 판에서 아무것도 찾지 못하는 해법만, 등급이 가까운 것부터(±1 안을 먼저) 쓴다.
- * @param {{ technique: string, sequence: number }} pick
+ * 문제 하나: 새로 만든 판(숫자·후보), 정답 해법의 한 수, 보기 네 개(섞음)
+ * 정답이 하나뿐이어야 한다: 오답 보기는 이 판(보이는 후보 그대로)에서 아무것도 찾지 못하는 해법만, 등급이 가까운 것부터 쓴다.
+ * 끝으로 보기 넷을 모두 이 판에 다시 대어 보아, 찾는 것이 정답 하나뿐일 때만 문제로 낸다.
+ * @param {{ technique: string, seed: number }} pick
  * @param {number} seed 보기 고르기·섞기에 쓰는 시드
  */
-export const quizQuestion = ({ technique, sequence }, seed) => {
-  const game = createPractice(technique, sequence);
+export const quizQuestion = ({ technique, seed: boardSeed }, seed) => {
+  const game = generatePractice(technique, boardSeed);
   const scene = game && practiceScene(game);
   if (!game || !scene) return null;
   const rng = createRng(seed);
   const tier = ALL_TECHNIQUE_BY_ID[technique].tier;
+  const applies = (/** @type {string} */ id) =>
+    Boolean(ALL_TECHNIQUE_BY_ID[id].find({ values: game.puzzle.slice(), cands: scene.cands.slice() }));
   // 등급이 가까운 것부터(같은 거리끼리는 섞어서). 기초 판은 다른 기초 해법도 대개 쓸 수 있어 더 먼 등급까지 본다
   const distance = (/** @type {number} */ t) => Math.max(1, Math.abs(t - tier));
   const near = shuffle(
@@ -76,16 +73,12 @@ export const quizQuestion = ({ technique, sequence }, seed) => {
   const wrong = [];
   for (const t of near) {
     if (wrong.length === QUIZ_OPTIONS - 1) break;
-    if (!t.find({ values: game.puzzle.slice(), cands: scene.cands.slice() })) wrong.push(t.id);
+    if (!applies(t.id)) wrong.push(t.id);
   }
   if (wrong.length < QUIZ_OPTIONS - 1) return null;
-  return {
-    technique,
-    board: game.puzzle,
-    cands: scene.cands,
-    scene,
-    options: shuffle([technique, ...wrong], rng),
-  };
+  const options = shuffle([technique, ...wrong], rng);
+  if (options.filter(applies).join() !== technique) return null;
+  return { technique, board: game.puzzle, cands: scene.cands, scene, options };
 };
 
 /** @typedef {NonNullable<ReturnType<typeof quizQuestion>>} QuizQuestion */

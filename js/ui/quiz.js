@@ -5,7 +5,8 @@ import { el, fillDialog } from "./dom.js";
 import { staticBoard } from "./static-board.js";
 import { bindLocationPeek } from "./hint-peek.js";
 import { renderExplanation } from "./hint-scene.js";
-import { QUIZ_LENGTH, QUIZ_LEVELS, quizLevel, quizQuestion, quizRound, quizVerdict } from "../core/quiz.js";
+import { QUIZ_LENGTH, QUIZ_LEVELS, quizLevel, quizRound, quizVerdict } from "../core/quiz.js";
+import { requestQuiz } from "../app/generate-client.js";
 import { SUMMARY } from "../core/glossary.js";
 import { explainStep } from "../core/hint-explanation.js";
 import { techniqueName } from "../core/hint.js";
@@ -79,25 +80,52 @@ export const openQuiz = (dialog, { onPractice }) => {
     },
   });
 
+  /** 판을 새로 시작할 때마다 바뀐다(범위를 바꾸면 만들던 문제는 버린다) */
+  let roundToken = 0;
+  /** @type {Map<number, Promise<import("../core/quiz.js").QuizQuestion | null>>} 문제 번호 → 만드는 중인 문제 */
+  let made = new Map();
+  /** 문제 i를 만든다(Worker). 만들 수 없는 판이면 같은 해법의 다른 판으로 몇 번 더 @param {number} i */
+  const fetchQuestion = i => {
+    const known = made.get(i);
+    if (known) return known;
+    const pick = round[i];
+    const promise = (async () => {
+      for (let k = 0; k < 5; k++) {
+        const q = await requestQuiz({ technique: pick.technique, seed: pick.seed + k * 7919 }, seed + i * 101 + k);
+        if (q) return q;
+      }
+      return null;
+    })();
+    made.set(i, promise);
+    return promise;
+  };
+
   const start = () => {
     seed = 1 + Math.floor(Math.random() * 0x7fffffff);
     round = quizRound(seed, level);
+    roundToken += 1;
+    made = new Map();
     index = 0;
     correct = 0;
     missed = [];
     ask();
   };
 
-  const ask = () => {
-    // 만들 수 없는 판(보기가 모자라는 판)은 없지만, 혹시 그렇다면 같은 해법의 다음 판으로
-    const pick = round[index];
+  const ask = async () => {
+    const token = roundToken;
+    const at = index;
     question = null;
-    for (let k = 0; k < 9 && !question; k++)
-      question = quizQuestion({ ...pick, sequence: pick.sequence + k }, seed + index * 101 + k);
     answered = false;
     practice.disabled = true;
     next.disabled = true;
     progress.textContent = `${index + 1}/${round.length} · 맞힘 ${correct}`;
+    // 판을 만드는 동안: 판 자리를 그대로 비워 둔다(보기·해설 자리가 흔들리지 않게)
+    stage.replaceChildren(el("div", { class: "quiz-loading", text: "문제를 만드는 중…" }));
+    const ready = await fetchQuestion(at).catch(() => null);
+    if (token !== roundToken || at !== index) return;
+    question = ready;
+    // 다음 문제는 지금 문제를 푸는 동안 미리 만든다
+    if (at + 1 < round.length) fetchQuestion(at + 1).catch(() => null);
     if (!question) {
       stage.replaceChildren(el("p", { class: "field-help", text: "이 문제를 만들지 못했어요. 다음 문제로 넘어가요." }));
       answered = true;

@@ -1,10 +1,10 @@
-// 퍼즐 생성 요청: Worker에서 만들고(화면이 멈추지 않게), Worker를 쓸 수 없으면 이 자리에서 만든다.
+// 생성 요청(퍼즐 · 새 해법 연습 판 · 해법 퀴즈 문제): Worker에서 만들고(화면이 멈추지 않게), Worker를 쓸 수 없으면 이 자리에서 만든다.
 // 한 파일 배포본은 자기 스크립트 글을 그대로 Worker 소스로 쓴다(js/bundle.js · tools/build.mjs).
 // 개발용(ES 모듈)은 js/workers/generate.js를 모듈 Worker로 띄운다.
-import { generatePuzzle } from "../core/generator.js";
+import { runTask } from "../workers/tasks.js";
 
 /** @typedef {import("../core/generator.js").Level} Level */
-/** @typedef {ReturnType<typeof generatePuzzle>} Generated */
+/** @typedef {import("../workers/tasks.js").TaskName} TaskName */
 
 export const WORKER_SOURCE_GLOBAL = "__SUDOKU_GENERATOR__";
 
@@ -13,15 +13,15 @@ let worker = null;
 /** @type {Promise<void> | undefined} */
 let workerStartup;
 let nextId = 1;
-/** @type {Map<number, { resolve: (r: Generated) => void, reject: (e: Error) => void, seed: number, level: Level }>} */
+/** @type {Map<number, { resolve: (r: any) => void, reject: (e: Error) => void, task: TaskName, args: any[] }>} */
 const pending = new Map();
 
-/** 이 자리에서 만든다(Worker가 없을 때). 화면이 한 번 그려진 뒤에 시작한다 */
-const generateHere = (/** @type {number} */ seed, /** @type {Level} */ level) =>
+/** 이 자리에서 만든다(Worker가 없을 때). 화면이 한 번 그려진 뒤에 시작한다 @param {TaskName} task @param {any[]} args */
+const generateHere = (task, args) =>
   new Promise((resolve, reject) =>
     setTimeout(() => {
       try {
-        resolve(generatePuzzle(seed, level));
+        resolve(runTask(task, /** @type {any} */ (args)));
       } catch (err) {
         reject(err);
       }
@@ -34,7 +34,7 @@ const failAll = () => {
   worker = null;
   for (const [id, p] of pending) {
     pending.delete(id);
-    generateHere(p.seed, p.level).then(p.resolve, p.reject);
+    generateHere(p.task, p.args).then(p.resolve, p.reject);
   }
 };
 
@@ -63,17 +63,24 @@ const startWorker = async () => {
 };
 
 /**
- * @param {number} seed
- * @param {Level} level
- * @returns {Promise<Generated>}
+ * @template {TaskName} K
+ * @param {K} task @param {Parameters<import("../workers/tasks.js").Tasks[K]>} args
+ * @returns {Promise<ReturnType<import("../workers/tasks.js").Tasks[K]>>}
  */
-export const requestPuzzle = async (seed, level) => {
+const request = async (task, args) => {
   await (workerStartup ??= startWorker());
   const w = worker;
-  if (!w) return generateHere(seed, level);
+  if (!w) return generateHere(task, args);
   const id = nextId++;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, seed, level });
-    w.postMessage({ id, seed, level });
+    pending.set(id, { resolve, reject, task, args });
+    w.postMessage({ id, task, args });
   });
 };
+
+/** 퍼즐 @param {number} seed @param {Level} level */
+export const requestPuzzle = (seed, level) => request("puzzle", [seed, level]);
+/** 새 해법 연습 판(번호마다 다른 판) @param {string} technique @param {number} seed */
+export const requestPractice = (technique, seed) => request("practice", [technique, seed]);
+/** 해법 퀴즈 문제 하나 @param {{ technique: string, seed: number }} pick @param {number} seed */
+export const requestQuiz = (pick, seed) => request("quiz", [pick, seed]);

@@ -584,8 +584,23 @@
   margin-top: var(--space-3);
 }
 
-.quiz-stage > .board-wrap {
+.quiz-stage {
   --cell-size: min(34px, calc((100vw - 24px - 2 * var(--space-4) - 4px) / 9));
+}
+
+/* 문제를 만드는 동안: 판 자리만큼 비워 둔다 */
+.quiz-loading {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+  height: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+  border: var(--border-w) dashed var(--border);
+  border-radius: var(--radius-l);
+  color: var(--text-dim);
+}
+
+.quiz-stage > .board-wrap {
   justify-self: center;
   width: calc(var(--cell-size) * 9 + var(--board-border) * 2);
 }
