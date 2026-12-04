@@ -1,6 +1,7 @@
 // 시작점: 저장된 설정·기록·진행 중인 판을 읽고, 첫 화면과 게임 화면을 오간다.
 import { hydrateIcons } from "./ui/icons.js";
-import { el } from "./ui/dom.js";
+import { el, fillDialog } from "./ui/dom.js";
+import { confirmButton } from "./ui/components.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER, mountHome } from "./ui/home.js";
 import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
@@ -17,7 +18,7 @@ import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
 import { breakStreak, dailyStreakOn, normalizeRecords, recordDaily, recordWin } from "./core/records.js";
 import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
 import { todayKey } from "./app/daily-date.js";
-import { linkHash, linkUrl, shareLink, takeLink } from "./app/links.js";
+import { linkHash, linkUrl, parseLink, shareLink, takeLink } from "./app/links.js";
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
 import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
@@ -95,20 +96,18 @@ const persistGame = g => {
 const home = mountHome({
   onStart: difficulty => startNew(randomSeed(), difficulty),
   onOpen: (seed, difficulty) => startNew(seed, difficulty),
-  onContinue: () => saved && play(saved),
+  onContinue: () => saved && resumeSaved(saved),
   onDaily: () => startDaily(),
   onPractice: id => openPractice(id),
   onPaste: text => {
     const read = parsePuzzleText(text);
     if (!("board" in read)) {
-      notice(`81칸을 읽지 못했어요(${read.count}칸). 숫자 1–9와 빈칸(0 또는 .)으로 81칸을 넣어 주세요.`);
-      return false;
+      return `81칸 중 ${read.count}칸을 읽었어요. 숫자 1–9와 빈칸(0 또는 .)으로 81칸을 넣어 주세요.`;
     }
     openCustomBoard(read.board);
-    return true;
+    return "";
   },
   onEditor: () => startEditor(),
-  notice,
 });
 
 const game = mountGame({
@@ -146,7 +145,7 @@ const game = mountGame({
     records = result.records;
     /** @type {null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number }} */
     let daily = null;
-    if (g.daily) {
+    if (g.daily && g.daily <= todayKey()) {
       const d = recordDaily(records, g.daily, g.elapsed);
       records = d.records;
       daily = { key: g.daily, first: d.first, isBest: d.isBest, previous: d.previous, streak: d.streak };
@@ -234,17 +233,14 @@ let generation = 0;
  * @param {Difficulty} difficulty
  * @param {string | null} [daily] 오늘의 퍼즐이면 그 날짜
  */
-const startNew = async (seed, difficulty, daily = null) => {
+const startNew = (seed, difficulty, daily = null) => {
+  if (saved && linkHash(saved) === linkHash({ seed, difficulty, daily })) return resumeSaved(saved);
+  confirmReplacement(() => generateNew(seed, difficulty, daily));
+};
+
+/** @param {number} seed @param {Difficulty} difficulty @param {string | null} daily */
+const generateNew = async (seed, difficulty, daily) => {
   const token = ++generation;
-  // 손댄 판을 끝내지 않고 다른 판을 시작하면 그 판은 사라진다 → 연속 완료가 끊긴다(같은 판을 다시 여는 것은 아니다)
-  if (
-    saved &&
-    saved.history.length + saved.future.length > 0 &&
-    !(saved.seed === seed && saved.difficulty === difficulty)
-  ) {
-    records = breakStreak(records);
-    save(KEYS.records, records);
-  }
   notice("");
   if (document.body.dataset.screen === "play") game.leave();
   document.body.dataset.screen = "play";
@@ -254,7 +250,7 @@ const startNew = async (seed, difficulty, daily = null) => {
   try {
     const made = await requestPuzzle(seed, difficulty);
     if (token !== generation) return;
-    play(
+    replaceSaved(
       createGame(seed, difficulty, {
         puzzle: made.puzzle,
         solution: made.solution,
@@ -279,6 +275,7 @@ const startNew = async (seed, difficulty, daily = null) => {
 const play = g => {
   notice("");
   if (document.body.dataset.screen === "play" && game.current?.practice && game.current !== g) game.leave();
+  if (!g.practice && incoming && sharedHash(incoming) === linkHash(g)) setIncoming(null);
   persistGame(g);
   document.body.dataset.screen = "play";
   // 따라 하며 배우기는 그 단계의 해법 연습 판을 푸는 동안만(다른 판을 열면 끝난다)
@@ -355,12 +352,20 @@ const startPractice = async (id, { fresh = false, fixed = false } = {}) => {
  * @param {string} [key] 날짜(공유 링크로 연 지난 날짜). 없으면 오늘
  */
 const startDaily = (key = todayKey()) => {
-  if (saved && saved.daily === key) return play(saved);
+  if (isFutureDaily(key)) return reportFutureDaily();
   const p = dailyPuzzle(key);
   startNew(p.seed, p.difficulty, key);
 };
 
 const showMenu = () => {
+  if (game.editorChanged) {
+    confirmChange("입력한 판 버리기", "메뉴로 가면 편집 중인 숫자가 사라져요.", "판 버리기", "정말 버리기", exitToMenu);
+    return;
+  }
+  exitToMenu();
+};
+
+const exitToMenu = () => {
   generation++;
   if (document.body.dataset.screen === "play") game.leave();
   document.body.dataset.screen = "menu";
@@ -407,65 +412,149 @@ game.onShareResult(() => {
   shareGame(g, `Sudoku ${puzzleName(g)} 완성 · ${parts.join(" · ")}`);
 });
 
-/**
- * 공유 링크로 받은 퍼즐을 연다. 손댄 판이 있으면 잃지 않게 바로 열지 않고 메뉴 맨 위에 "받은 퍼즐" 줄로 둔다.
- * @param {import("./app/links.js").SharedPuzzle | null} link
- */
-const openLink = link => {
-  if (!link) return;
-  const open = () =>
-    link.kind === "daily"
-      ? startDaily(link.key)
-      : link.kind === "grid"
-        ? openCustomBoard(link.board)
-        : startNew(link.seed, link.difficulty);
-  const same =
-    saved &&
-    (link.kind === "daily"
-      ? saved.daily === link.key
-      : link.kind === "grid"
-        ? saved.custom && saved.puzzle.join("") === link.board.join("")
-        : !saved.daily && !saved.custom && saved.seed === link.seed && saved.difficulty === link.difficulty);
-  if (same && saved) return play(saved);
-  const touched = saved && saved.history.length + saved.future.length > 0;
-  if (!touched) return open();
-  if (document.body.dataset.screen !== "menu") showMenu();
-  home.setIncoming({
-    title:
-      link.kind === "daily"
-        ? `오늘의 퍼즐 ${dailyLabel(link.key)}`
-        : link.kind === "grid"
-          ? "직접 입력한 퍼즐"
-          : `${DIFFICULTY_INFO[link.difficulty].name} No. ${link.seed}`,
-    desc: "진행 중인 판이 있어 바로 열지 않았어요. 누르면 열어요.",
-    onOpen: open,
-  });
-  notice("공유 링크로 받은 퍼즐이 있어요.");
-};
+/** @typedef {import("./app/links.js").SharedPuzzle} SharedPuzzle */
+const INCOMING_KEY = "sudoku.incoming";
 
-// ---- 직접 입력 ----
-/** 손댄 판을 끝내지 않고 다른 판으로 가면 연속 완료가 끊긴다(startNew와 같은 규칙) */
-const abandonSaved = () => {
-  if (saved && saved.history.length + saved.future.length > 0) {
-    records = breakStreak(records);
-    save(KEYS.records, records);
+/** @param {SharedPuzzle} link */
+const sharedHash = link =>
+  link.kind === "daily" ? `#daily=${link.key}` : link.kind === "grid" ? `#grid=${link.board.join("")}` : linkHash(link);
+
+const storedIncoming = () => {
+  try {
+    return parseLink(sessionStorage.getItem(INCOMING_KEY) ?? "");
+  } catch {
+    return null;
   }
 };
 
-/** 검사를 통과한 직접 입력 퍼즐로 새 판(같은 퍼즐을 푸는 중이면 이어서) @param {Extract<import("./core/custom.js").CustomCheck, { ok: true }>} check */
-const startCustom = check => {
-  if (saved?.custom && saved.puzzle.join("") === check.puzzle.join("")) return play(saved);
-  abandonSaved();
-  generation++;
-  play(
-    createGame(check.seed, check.difficulty, {
-      puzzle: check.puzzle,
-      solution: check.solution,
-      rating: check.rating,
-      custom: true,
-    })
+/** @type {SharedPuzzle | null} */
+let incoming = null;
+
+/** @param {SharedPuzzle} link */
+const playLink = link => {
+  if (link.kind === "daily") startDaily(link.key);
+  else if (link.kind === "grid") openCustomBoard(link.board);
+  else startNew(link.seed, link.difficulty);
+};
+
+/** @param {SharedPuzzle | null} link */
+const setIncoming = link => {
+  incoming = link;
+  try {
+    if (link) sessionStorage.setItem(INCOMING_KEY, sharedHash(link));
+    else sessionStorage.removeItem(INCOMING_KEY);
+  } catch {
+    // 저장을 막은 브라우저에서도 현재 페이지에서는 받을 수 있다.
+  }
+  home.setIncoming(
+    link && {
+      title:
+        link.kind === "daily"
+          ? `오늘의 퍼즐 ${dailyLabel(link.key)}`
+          : link.kind === "grid"
+            ? "직접 입력한 퍼즐"
+            : `${DIFFICULTY_INFO[link.difficulty].name} No. ${link.seed}`,
+      desc: "받은 판을 열 수 있어요.",
+      onOpen: () => playLink(link),
+    }
   );
-  if (!check.logical) game.notify("논리 해법만으로는 끝까지 풀리지 않는 퍼즐이에요. 힌트가 막히면 답을 알려 줘요.");
+};
+
+const isFutureDaily = (/** @type {string} */ key) => key > todayKey();
+const reportFutureDaily = () => {
+  const text = "아직 열 수 없는 날짜예요.";
+  if (document.body.dataset.screen === "play") game.notify(text);
+  else notice(text);
+};
+
+/** @param {Game} g */
+const resumeSaved = g => {
+  if (g.daily && isFutureDaily(g.daily)) return reportFutureDaily();
+  if (document.body.dataset.screen === "play" && game.current === g) return;
+  generation++;
+  play(g);
+};
+
+const hasMoves = (/** @type {Game} */ g) => g.history.length > 0 || g.future.length > 0;
+const hasProgress = (/** @type {Game} */ g) => hasMoves(g) || g.colors.some(Boolean);
+
+/** @param {SharedPuzzle | null} link */
+const openLink = link => {
+  if (!link) return;
+  if (link.kind === "daily" && isFutureDaily(link.key)) return reportFutureDaily();
+  if (game.editing || document.querySelector("dialog[open]")) {
+    setIncoming(link);
+    if (game.editing) game.notify("받은 퍼즐이 있어요. 목록에서 열 수 있어요.");
+    return;
+  }
+  if (saved && sharedHash(link) === linkHash(saved)) {
+    setIncoming(null);
+    return resumeSaved(saved);
+  }
+  if (!saved || !hasProgress(saved)) return playLink(link);
+  if (document.body.dataset.screen !== "menu") exitToMenu();
+  setIncoming(link);
+  notice("공유 링크로 받은 퍼즐이 있어요.");
+};
+
+/** @param {string} title @param {string} text @param {string} label @param {string} confirmLabel @param {() => void} onConfirm */
+const confirmChange = (title, text, label, confirmLabel, onConfirm) => {
+  const dialog = /** @type {HTMLDialogElement} */ ($("puzzle-confirm"));
+  if (dialog.open) return;
+  const confirm = confirmButton({
+    id: "puzzle-confirm-action",
+    label,
+    confirmLabel,
+    variant: "primary",
+    onConfirm: () => {
+      dialog.close();
+      onConfirm();
+    },
+  });
+  fillDialog(dialog, {
+    title,
+    body: el("div", {}, el("p", { class: "field-help", text })),
+    notice: el("p", { class: "notice-slot", role: "status" }),
+    actions: [confirm],
+    closeId: "puzzle-confirm-cancel",
+    closeLabel: "취소",
+  });
+  dialog.showModal();
+  $("puzzle-confirm-cancel").focus();
+};
+
+/** @param {() => void} open */
+const confirmReplacement = open => {
+  if (!saved || !hasProgress(saved)) return open();
+  const streak = hasMoves(saved) && records.streak.current > 0 ? " 연속 완료 기록도 끊겨요." : "";
+  confirmChange("진행 중인 판 교체", `${puzzleName(saved)}의 진행이 사라져요.${streak}`, "판 교체", "정말 교체", open);
+};
+
+/** 준비가 끝난 판으로 실제 교체할 때만 연속 완료를 끊는다. @param {Game} g */
+const replaceSaved = g => {
+  if (saved && hasMoves(saved)) {
+    records = breakStreak(records);
+    save(KEYS.records, records);
+  }
+  play(g);
+};
+
+// ---- 직접 입력 ----
+/** @param {Extract<import("./core/custom.js").CustomCheck, { ok: true }>} check */
+const startCustom = check => {
+  if (saved?.custom && saved.puzzle.join("") === check.puzzle.join("")) return resumeSaved(saved);
+  confirmReplacement(() => {
+    generation++;
+    replaceSaved(
+      createGame(check.seed, check.difficulty, {
+        puzzle: check.puzzle,
+        solution: check.solution,
+        rating: check.rating,
+        custom: true,
+      })
+    );
+    if (!check.logical) game.notify("논리 해법만으로 끝까지 풀리지 않아 막히면 힌트가 답을 알려 줘요.");
+  });
 };
 
 /** 편집 화면: 빈 판(또는 고칠 판)에 힌트를 넣는다. 진행 중인 판은 그대로 남는다 @param {number[]} [board] @param {string} [message] */
@@ -482,7 +571,10 @@ const startEditor = (board, message = "") => {
 const openCustomBoard = board => {
   const check = checkCustom(board);
   if (check.ok) startCustom(check);
-  else startEditor(board, customProblem(check));
+  else {
+    if (incoming?.kind === "grid" && incoming.board.join("") === board.join("")) setIncoming(null);
+    startEditor(board, customProblem(check));
+  }
 };
 
 const settingsDialog = mountSettings(/** @type {HTMLDialogElement} */ ($("settings")), {
@@ -538,7 +630,6 @@ const startCourse = (/** @type {number} */ index) => {
   lesson = null;
   courseStep = index;
   if (stage.kind === "practice") return startPractice(stage.technique);
-  if (saved && isCourseGame(index, saved)) return play(saved);
   return startNew(stage.seed, stage.difficulty);
 };
 const showCourse = () =>
@@ -633,7 +724,10 @@ window.addEventListener("popstate", () => {
 
 refreshHome();
 syncBackGuard();
-openLink(takeLink());
+const initialLink = takeLink();
+const previousLink = storedIncoming();
+if (previousLink && (previousLink.kind !== "daily" || !isFutureDaily(previousLink.key))) setIncoming(previousLink);
+openLink(initialLink);
 // 이미 열려 있는 앱에서 공유 링크를 열면 해시만 바뀐다
 window.addEventListener("hashchange", () => openLink(takeLink()));
 

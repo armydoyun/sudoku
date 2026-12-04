@@ -91,6 +91,11 @@ const savePractice = (page, id, sequence = 0) =>
 
 const boardDigits = page => page.locator(".cell").evaluateAll(cells => cells.map(c => Number(c.textContent || 0)));
 const cell = (page, i) => page.locator(`.cell[data-index="${i}"]`);
+const confirmPuzzleChange = async page => {
+  const confirm = page.locator("#puzzle-confirm-action");
+  await confirm.click();
+  await confirm.click();
+};
 
 test("첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다", async () => {
   const { ctx, page, errors, requests } = await openApp();
@@ -282,13 +287,32 @@ test("번호로 열기는 코어가 만든 퍼즐과 같은 판을 연다. 잘�
   const { ctx, page } = await openApp();
   await page.locator("#open-seed").fill("abc");
   await page.locator("#open-seed").press("Enter");
-  assert.match((await page.locator("#menu-notice").textContent()) ?? "", /퍼즐 번호는/);
+  assert.match((await page.locator("#open-seed-error").textContent()) ?? "", /퍼즐 번호는/);
   assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
 
   const { puzzle } = await openPuzzle(page, SEED, "hard-plus");
   assert.deepEqual(await boardDigits(page), puzzle);
   assert.equal(await page.locator(".cell.is-given").count(), puzzle.filter(d => d).length);
   assert.equal(await page.locator("#session-title").textContent(), `어려움+ · No. ${SEED}`);
+  await ctx.close();
+});
+
+test("같은 번호로 이어서 풀고 색칠만 한 판도 교체 전에 보호한다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle } = await openPuzzle(page, SEED, "intro");
+  const at = puzzle.indexOf(0);
+  await cell(page, at).click();
+  await page.keyboard.press("k");
+  await page.keyboard.press("2");
+  await page.keyboard.press("k");
+  await page.keyboard.press("Escape");
+  await openPuzzle(page, SEED, "intro");
+  assert.ok(await cell(page, at).evaluate(c => c.classList.contains("has-mark")));
+  await page.evaluate(() => (location.hash = "#puzzle=easy-17"));
+  await page.locator("#incoming-puzzle").click();
+  await page.locator("#puzzle-confirm-cancel").click();
+  await page.locator("#continue-game").click();
+  assert.ok(await cell(page, at).evaluate(c => c.classList.contains("has-mark")));
   await ctx.close();
 });
 
@@ -1007,6 +1031,14 @@ test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속
   await ctx.close();
 });
 
+test("아직 오지 않은 일일 퍼즐의 공유 링크는 열리지 않는다", async () => {
+  const { ctx, page } = await openOn("2026-12-06T12:00:00", { hash: "#daily=2026-12-07" });
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
+  assert.match(await page.locator("#menu-notice").innerText(), /아직 열 수 없는 날짜/);
+  assert.equal(await page.locator("#incoming-puzzle").count(), 0);
+  await ctx.close();
+});
+
 test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 퍼즐 줄로, 공유 버튼은 링크를 복사한다", async () => {
   const { ctx, page, errors } = await openOn("2026-12-06T12:00:00", {
     hash: `#puzzle=hard-plus-${SEED}`,
@@ -1035,8 +1067,13 @@ test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 �
   assert.equal(await page.evaluate(() => document.body.dataset.screen), "menu");
   assert.match(await incoming.innerText(), /오늘의 퍼즐 12월 3일/);
   assert.ok(await page.locator("#continue-game").isVisible(), "진행 중인 판은 그대로");
+  await page.reload();
   await incoming.click();
+  await page.locator("#puzzle-confirm-cancel").click();
+  await incoming.click();
+  await confirmPuzzleChange(page);
   await waitBoard(page);
+  assert.equal(await incoming.count(), 0);
   assert.match((await page.locator("#session-title").textContent()) ?? "", /^오늘의 퍼즐 12월 3일 · /);
   assert.equal(await page.locator("#share-game").isVisible(), true);
   await page.keyboard.press("Escape");
@@ -1160,7 +1197,8 @@ test("직접 입력: 붙여넣기로 열고, 기록에는 넣지 않으며, #gri
   // 81칸이 아니면 알린다
   await page.locator("#paste-puzzle").fill("123");
   await page.locator("#paste-puzzle-go").click();
-  assert.match((await page.locator("#menu-notice").textContent()) ?? "", /81칸을 읽지 못했어요\(3칸\)/);
+  assert.match((await page.locator("#paste-puzzle-error").textContent()) ?? "", /81칸 중 3칸을 읽었어요/);
+  assert.equal(await page.locator("#paste-puzzle").getAttribute("aria-invalid"), "true");
   // 빈칸은 . 으로, 9칸마다 띄어 붙여 넣는다
   const text = made.puzzle
     .map(d => (d ? String(d) : "."))
@@ -1232,6 +1270,11 @@ test("직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 �
   await cell(page, clues[0]).click();
   await page.keyboard.press(String(made.puzzle[clues[0]]));
   await page.locator("#edit-check").click();
+  await page.locator("#puzzle-confirm-cancel").click();
+  assert.equal(await page.locator("#edit-check").isVisible(), true);
+  assert.deepEqual(await boardDigits(page), made.puzzle);
+  await page.locator("#edit-check").click();
+  await confirmPuzzleChange(page);
   await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 보통");
   assert.deepEqual(await boardDigits(page), made.puzzle);
@@ -1252,6 +1295,10 @@ test("직접 입력: 편집을 그만두면 진행 중인 판은 그대로 남�
   await cell(page, 0).click();
   await page.keyboard.press("7");
   await page.keyboard.press("Escape");
+  await page.locator("#puzzle-confirm-cancel").click();
+  assert.equal(await cell(page, 0).textContent(), "7");
+  await page.keyboard.press("Escape");
+  await confirmPuzzleChange(page);
   assert.equal(await page.evaluate(() => document.body.dataset.screen), "menu");
   await page.locator("#continue-game").click();
   await waitBoard(page);

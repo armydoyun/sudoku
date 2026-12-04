@@ -115,6 +115,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
    * 편집 중인 판은 저장하지 않는다(진행 중인 판을 덮어쓰지 않게) — "검사하고 시작"으로 통과해야 새 판이 된다
    */
   let editing = false;
+  let originalGrid = "";
   /** @type {ReturnType<typeof practiceScene>} */
   let exercise = null;
   /** 따라 하며 배우기: 이 판에서 힌트 칸에 늘 보일 안내(없으면 해법 연습의 기본 안내) */
@@ -1542,9 +1543,6 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       }
       return;
     }
-    editing = false;
-    stageEl.classList.remove("is-editing");
-    document.body.classList.remove("is-editing");
     onCustom(/** @type {Extract<typeof check, { ok: true }>} */ (check));
   };
 
@@ -1625,6 +1623,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       game = createGame(0, "easy", { puzzle: blank, solution: blank.slice(), custom: true });
       headerShare.disabled = false;
       game.board = board.map(d => (Number.isInteger(d) && d >= 1 && d <= 9 ? d : 0));
+      originalGrid = game.board.join("");
       editing = true;
       stageEl.classList.add("is-editing");
       document.body.classList.add("is-editing");
@@ -1646,6 +1645,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     /** 편집 중인가 */
     get editing() {
       return editing;
+    },
+    get editorChanged() {
+      return editing && game?.board.join("") !== originalGrid;
     },
     /**
      * @param {Game} next

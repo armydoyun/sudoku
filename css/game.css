@@ -197,6 +197,16 @@ body[data-screen="play"] .home {
   font-size: var(--text-s);
 }
 
+.input-error {
+  margin: 0;
+  color: var(--cell-error);
+  font-size: var(--text-s);
+}
+
+.input-error:empty {
+  display: none;
+}
+
 /* ================= 게임 화면 =================
    넓은 화면: [판 | 정보 칸], 판 아래 숫자 패드. 좁으면 정보 칸이 판 위 한 줄.
    숫자 패드는 설정 "숫자 패드"(body[data-pad])를 따른다. 자동이면 마우스·키보드 기기(hover + 가는 포인터)에서 숨기고
