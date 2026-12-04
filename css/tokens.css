@@ -169,23 +169,45 @@
   --hint-assume: var(--hint-five);
   --cell-error: #ff8f7a;
   --cell-error-bg: rgb(255 143 122 / 0.14);
-  /* 칸 색칠(색칠 모드 1~6): 역할 색에서 옅게 */
-  --mark-1: color-mix(in srgb, var(--cell-error) 28%, transparent);
-  --mark-2: color-mix(in srgb, var(--hint-three) 30%, transparent);
-  --mark-3: color-mix(in srgb, var(--accent) 30%, transparent);
-  --mark-4: color-mix(in srgb, var(--accent-2) 32%, transparent);
-  --mark-5: color-mix(in srgb, var(--hint-four) 32%, transparent);
-  --mark-6: color-mix(in srgb, var(--text-faint) 30%, transparent);
+  /* 칸 색칠(색칠 모드 1~6): 판의 다른 표시와 겹치지 않는 색만 — 초록(선택·같은 숫자)·회색(같은 줄)·빨강(실수)은 쓰지 않는다.
+     파랑 · 주황 · 보라 · 청록 · 분홍 · 노랑. 진하기는 화면 색마다(--mark-strength) */
+  --mark-hue-1: #5b9bea;
+  --mark-hue-2: #f0a04b;
+  --mark-hue-3: #b07ce8;
+  --mark-hue-4: #3fc1b0;
+  --mark-hue-5: #ec6fa8;
+  --mark-hue-6: #e5d04a;
+  --mark-strength: 34%;
+  --mark-1: color-mix(in srgb, var(--mark-hue-1) var(--mark-strength), transparent);
+  --mark-2: color-mix(in srgb, var(--mark-hue-2) var(--mark-strength), transparent);
+  --mark-3: color-mix(in srgb, var(--mark-hue-3) var(--mark-strength), transparent);
+  --mark-4: color-mix(in srgb, var(--mark-hue-4) var(--mark-strength), transparent);
+  --mark-5: color-mix(in srgb, var(--mark-hue-5) var(--mark-strength), transparent);
+  --mark-6: color-mix(in srgb, var(--mark-hue-6) var(--mark-strength), transparent);
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-scheme="dark"]) {
     --cell-error: #a8321f;
     --cell-error-bg: rgb(168 50 31 / 0.1);
+    --mark-hue-1: #2f74c8;
+    --mark-hue-2: #d9822b;
+    --mark-hue-3: #8a55c9;
+    --mark-hue-4: #16968a;
+    --mark-hue-5: #d14b8a;
+    --mark-hue-6: #d6b400;
+    --mark-strength: 30%;
   }
 }
 
 :root[data-scheme="light"] {
   --cell-error: #a8321f;
   --cell-error-bg: rgb(168 50 31 / 0.1);
+  --mark-hue-1: #2f74c8;
+  --mark-hue-2: #d9822b;
+  --mark-hue-3: #8a55c9;
+  --mark-hue-4: #16968a;
+  --mark-hue-5: #d14b8a;
+  --mark-hue-6: #d6b400;
+  --mark-strength: 30%;
 }

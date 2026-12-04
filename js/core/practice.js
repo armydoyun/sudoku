@@ -1,10 +1,11 @@
-import { ALL_TECHNIQUE_BY_ID } from "./logic/extended.js";
+import { ALL_TECHNIQUE_BY_ID, nextHintStep } from "./logic/extended.js";
 import { createGame } from "./game.js";
 import { samplePuzzle } from "./generator.js";
 import { ALL, bit, createGrid, popcount } from "./logic/grid.js";
 import { applyStep, nextStep } from "./logic/index.js";
 import { PRACTICE_BOARDS } from "./practice-boards.js";
-import { solve } from "./sudoku.js";
+import { createRng, shuffle } from "./rng.js";
+import { CELLS, solve } from "./sudoku.js";
 
 const TIER_DIFFICULTY = /** @type {const} */ (["easy", "medium", "hard", "expert"]);
 
@@ -53,16 +54,122 @@ export const createPractice = (id, sequence = 0) => {
   const offset = Math.floor(sequence / examples.length) % 9;
   const rotate = (/** @type {number} */ digit) => (digit ? ((digit - 1 + offset) % 9) + 1 : 0);
   const candidates = start.candidates?.map(mask => ((mask << offset) | (mask >>> (9 - offset))) & ALL) ?? null;
-  const game = createGame(sequence, TIER_DIFFICULTY[ALL_TECHNIQUE_BY_ID[id].tier - 1], {
+  return practiceGame(id, sequence, {
     puzzle: start.puzzle.map(rotate),
     solution: start.solution.map(rotate),
+    candidates,
+  });
+};
+
+/**
+ * 연습 판 한 판: 시작 판(숫자·정답·후보)에서 목표 해법을 찾을 수 있을 때만
+ * @param {string} id @param {number} seed
+ * @param {{ puzzle: number[], solution: number[], candidates: number[] | null }} start
+ */
+const practiceGame = (id, seed, start) => {
+  const game = createGame(seed, TIER_DIFFICULTY[ALL_TECHNIQUE_BY_ID[id].tier - 1], {
+    puzzle: start.puzzle,
+    solution: start.solution,
     practice: id,
-    practiceCandidates: candidates,
+    practiceCandidates: start.candidates,
   });
   const scene = practiceScene(game);
   if (!scene) return null;
-  if (scene.step.eliminations.length || candidates) game.notes = scene.cands.slice();
+  if (scene.step.eliminations.length || start.candidates) game.notes = scene.cands.slice();
   return game;
+};
+
+// ---- 새 연습 판: 번호(시드)마다 다른 판 ----
+// 무작위 퍼즐을 논리 풀이기로 쉬운 해법부터 차례로 풀어 가다가, 목표 해법을 쓸 수 있는 순간에서 멈춘다.
+//   싱글(등급 1): 풀이기가 바로 그 해법을 고르는 순간(더 쉬운 싱글이 없다). 너무 비어 있지 않게 몇 수 지난 뒤부터
+//   그 밖(등급 2~4·확장): 싱글로는 더 풀 수 없고 목표 해법을 쓸 수 있는 순간
+// 시작 후보는 그때까지 풀이기가 지운 후보 그대로다(틀린 제거 없음). 퍼즐은 해가 하나다.
+// 무작위 퍼즐에서 잘 나오지 않는 해법은 정해 둔 예제 판을 숫자 바꾸기·행열 섞기·뒤집기로 바꿔 쓴다(풀이 구조는 그대로).
+
+/** 무작위 퍼즐에서 드물게 나와 예제 판을 바꿔 쓰는 해법 */
+export const RARE_PRACTICE = Object.freeze(
+  new Set(["unique-rectangle-2", "unique-rectangle-5", "unique-rectangle-6", "bug-plus-one"])
+);
+/** 한 번에 살펴볼 무작위 퍼즐 수(넘으면 예제 판을 바꿔 쓴다) */
+const SEARCH_PUZZLES = 60;
+
+/**
+ * 이 퍼즐을 풀어 가며 목표 해법을 쓸 순간을 찾는다
+ * @param {(typeof ALL_TECHNIQUE_BY_ID)[string]} technique @param {number[]} puzzle @param {number} skip 싱글은 이만큼 푼 뒤부터
+ */
+const practiceMoment = (technique, puzzle, skip) => {
+  const grid = createGrid(puzzle);
+  for (let move = 0; move < CELLS; move++) {
+    const next = nextHintStep(grid);
+    if (!next) return null;
+    if (
+      technique.tier === 1
+        ? move >= skip && next.technique.id === technique.id
+        : next.technique.tier >= 2 && technique.find(grid)
+    )
+      return grid;
+    applyStep(grid, next.step);
+  }
+  return null;
+};
+
+/**
+ * 스도쿠의 대칭으로 판을 바꾼다: 숫자 바꾸기, 띠·줄 안의 행(열) 섞기, 뒤집기(행↔열). 해와 해법 구조는 그대로다
+ * @param {() => number} rng
+ */
+const symmetry = rng => {
+  const three = () => shuffle([0, 1, 2], rng);
+  const rows = three().flatMap(band => three().map(r => band * 3 + r));
+  const cols = three().flatMap(stack => three().map(c => stack * 3 + c));
+  const flip = rng() < 0.5;
+  const digits = [0, ...shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], rng)];
+  /** 새 칸 i ← 원래 칸 from[i] */
+  const from = Array.from({ length: CELLS }, (_, i) => {
+    const [r, c] = [Math.floor(i / 9), i % 9];
+    return flip ? cols[c] * 9 + rows[r] : rows[r] * 9 + cols[c];
+  });
+  const mask = (/** @type {number} */ m) => {
+    let out = 0;
+    for (let d = 1; d <= 9; d++) if (m & bit(d)) out |= bit(digits[d]);
+    return out;
+  };
+  return {
+    values: (/** @type {number[]} */ list) => from.map(k => digits[list[k]]),
+    masks: (/** @type {number[]} */ list) => from.map(k => mask(list[k])),
+  };
+};
+
+/**
+ * 새 연습 판: 같은 번호면 같은 판, 번호가 다르면 (거의) 늘 다른 판
+ * @param {string} id 해법
+ * @param {number} seed
+ */
+export const generatePractice = (id, seed) => {
+  if (!Object.hasOwn(ALL_TECHNIQUE_BY_ID, id)) return null;
+  const technique = ALL_TECHNIQUE_BY_ID[id];
+  const rng = createRng(seed);
+  if (!RARE_PRACTICE.has(id))
+    for (let k = 0; k < SEARCH_PUZZLES; k++) {
+      const sample = Math.floor(rng() * 0x7fffffff) + 1;
+      const { puzzle, solution } = samplePuzzle(sample, 24 + (sample % 5));
+      const grid = practiceMoment(technique, puzzle, Math.floor(rng() * 25));
+      const game = grid && practiceGame(id, seed, { puzzle: grid.values, solution, candidates: grid.cands });
+      if (game) return game;
+    }
+  // 예제 판을 대칭으로 바꿔 쓴다(못 찾은 경우와 드문 해법)
+  const examples = PRACTICE_BOARDS[id];
+  for (let k = 0; k < examples.length; k++) {
+    const start = checkpoint(examples[Math.floor(rng() * examples.length)]);
+    if (!start) continue;
+    const t = symmetry(rng);
+    const game = practiceGame(id, seed, {
+      puzzle: t.values(start.puzzle),
+      solution: t.values(start.solution),
+      candidates: start.candidates ? t.masks(start.candidates) : null,
+    });
+    if (game) return game;
+  }
+  return createPractice(id, seed % (examples.length * 9));
 };
 
 /**

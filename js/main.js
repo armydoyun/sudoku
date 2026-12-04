@@ -12,7 +12,7 @@ import { courseRow, openCourse, stageTitle } from "./ui/course.js";
 import { COURSE, courseProgress, coursePuzzleIndex, markCourse, normalizeCourse } from "./core/course.js";
 import { TUTORIAL, tutorialProgress } from "./core/tutorial.js";
 import { KEYS, load, save } from "./app/storage.js";
-import { requestPuzzle } from "./app/generate-client.js";
+import { requestPractice, requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
 import { breakStreak, dailyStreakOn, normalizeRecords, recordDaily, recordWin } from "./core/records.js";
 import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
@@ -22,7 +22,7 @@ import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
 import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
 import { createPractice, practiceScene } from "./core/practice.js";
-import { techniqueName } from "./core/hint.js";
+import { techniqueName, techniqueTier } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
 import { newAchievements } from "./core/achievements.js";
 import { readBackup } from "./core/backup.js";
@@ -53,11 +53,15 @@ const notice = (/** @type {string} */ text) => {
 const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
 const practiceKey = (/** @type {string} */ id) => `${KEYS.practice}.${id}`;
 
-/** 그 해법 연습을 한 번 이상 끝냈는가: 끝내면 다음 예제 번호(next)가 1 이상이 되고, 다음 예제를 푸는 중이면 그 번호가 seed다 */
+/**
+ * 그 해법 연습을 한 번 이상 끝냈는가: 끝내면 practiced: true를 적고, 푸는 중인 판을 저장할 때도 그 표시를 이어 적는다.
+ * (예전 저장: 판 번호가 차례였을 때는 끝내면 next가, 다음 예제를 푸는 중이면 seed가 1 이상이었다)
+ */
 const practiced = (/** @type {string} */ id) => {
   const raw = load(practiceKey(id));
   if (!raw || typeof raw !== "object") return false;
   const r = /** @type {Record<string, unknown>} */ (raw);
+  if ("practiced" in r) return r.practiced === true;
   const n = "next" in r ? r.next : r.seed;
   return typeof n === "number" && n >= 1;
 };
@@ -81,7 +85,7 @@ const achievementContext = () => ({ records, practiceDone: practiceDone(), pract
 /** @param {Game} g */
 const persistGame = g => {
   if (g.practice) {
-    save(practiceKey(g.practice), serializeGame(g));
+    save(practiceKey(g.practice), { ...serializeGame(g), practiced: practiced(g.practice) });
   } else {
     saved = g;
     save(KEYS.current, serializeGame(g));
@@ -115,7 +119,7 @@ const game = mountGame({
     const before = achievementContext();
     // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
     if (g.custom || g.practice) {
-      if (g.practice) save(practiceKey(g.practice), { next: (g.seed + 1) >>> 0 });
+      if (g.practice) save(practiceKey(g.practice), { next: (g.seed + 1) >>> 0, practiced: true });
       else {
         saved = null;
         save(KEYS.current, null);
@@ -166,7 +170,7 @@ const game = mountGame({
       lesson = null;
       return startNew(randomSeed(), "intro");
     }
-    return g.practice ? startPractice(g.practice, (g.seed + 1) >>> 0) : startNew(randomSeed(), g.difficulty);
+    return g.practice ? startPractice(g.practice, { fresh: true }) : startNew(randomSeed(), g.difficulty);
   },
   onCustom: check => startCustom(check),
   announce,
@@ -299,23 +303,51 @@ const play = g => {
   game.start(g, { guide: step?.guide });
 };
 
-/** @param {string} id @param {number} [sequence] 결과 카드에서 새 예제를 열 때 지정 */
-const startPractice = (id, sequence) => {
+/** 해법 연습 판의 난이도 이름(계기판): 해법 등급 1~4 → 쉬움·보통·어려움·전문가 */
+const PRACTICE_LEVEL = /** @type {const} */ (["easy", "medium", "hard", "expert"]);
+
+/**
+ * 해법 연습을 연다: 그 해법을 푸는 중이면 이어서, 아니면 새 판(번호마다 다른 판 — Worker에서 만든다).
+ * 따라 하며 배우기는 정해 둔 예제 판을 차례로 쓴다(fixed — 안내 글과 맞춘 판)
+ * @param {string} id
+ * @param {{ fresh?: boolean, fixed?: boolean }} [o] fresh: 이어 하지 않고 새 판(결과 카드의 다음 판)
+ */
+const startPractice = async (id, { fresh = false, fixed = false } = {}) => {
   const raw = load(practiceKey(id));
-  if (sequence === undefined) {
+  if (!fresh) {
     const previous = restoreGame(raw, DIFFICULTY_ORDER);
     if (previous?.practice === id && practiceScene(previous)) {
       generation++;
       play(previous);
       return;
     }
-    const next = raw && typeof raw === "object" && "next" in raw ? raw.next : 0;
-    sequence = typeof next === "number" && Number.isInteger(next) && next >= 0 && next <= MAX_SEED ? next : 0;
   }
-  const exercise = createPractice(id, sequence);
-  if (!exercise) return;
-  generation++;
-  play(exercise);
+  if (fixed) {
+    const next = raw && typeof raw === "object" && "next" in raw ? raw.next : 0;
+    const sequence = typeof next === "number" && Number.isInteger(next) && next >= 0 && next <= MAX_SEED ? next : 0;
+    const exercise = createPractice(id, sequence);
+    if (!exercise) return;
+    generation++;
+    play(exercise);
+    return;
+  }
+  const token = ++generation;
+  notice("");
+  if (document.body.dataset.screen === "play") game.leave();
+  document.body.dataset.screen = "play";
+  $("session-title").textContent = `해법 연습 · ${techniqueName(id)}`;
+  game.prepare(PRACTICE_LEVEL[techniqueTier(id) - 1]);
+  announce(`${techniqueName(id)} 연습 판을 만드는 중`);
+  try {
+    const made = await requestPractice(id, randomSeed());
+    if (token !== generation) return;
+    if (!made) throw new Error("no practice");
+    play(made);
+  } catch {
+    if (token !== generation) return;
+    showMenu();
+    notice("연습 판을 만들지 못했어요. 다시 시도해 주세요.");
+  }
 };
 
 /**
@@ -491,7 +523,7 @@ const showRecords = () =>
 const startLesson = (/** @type {number} */ index) => {
   lesson = index;
   courseStep = null;
-  startPractice(TUTORIAL[index].technique);
+  startPractice(TUTORIAL[index].technique, { fixed: true });
 };
 /** 이 판이 그 코스 단계인가 @param {number} index @param {Game} g */
 const isCourseGame = (index, g) => {

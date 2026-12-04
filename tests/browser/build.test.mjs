@@ -82,6 +82,13 @@ const waitBoard = async page => {
   await page.locator(".board-wrap:not(.is-loading) .cell.is-given").first().waitFor();
 };
 
+/** 해법 연습은 열 때마다 새 판이다 → 정해진 판이 필요한 테스트는 예제 판을 "푸는 중"으로 저장해 두고 이어서 연다 */
+const savePractice = (page, id, sequence = 0) =>
+  page.evaluate(
+    ([key, raw]) => localStorage.setItem(key, raw),
+    [`sudoku.practice.${id}`, JSON.stringify(serializeGame(createPractice(id, sequence)))]
+  );
+
 const boardDigits = page => page.locator(".cell").evaluateAll(cells => cells.map(c => Number(c.textContent || 0)));
 const cell = (page, i) => page.locator(`.cell[data-index="${i}"]`);
 
@@ -123,6 +130,7 @@ test("목록에서 난이도를 고르면 그 난이도의 새 판이 시작된�
 
 test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아도 끝난다", async () => {
   const { ctx, page } = await openApp();
+  await savePractice(page, "hidden-single");
   await page.locator("#practice-start").click();
   await waitBoard(page);
   const original = await boardDigits(page);
@@ -134,9 +142,12 @@ test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아
   await page.locator("#result-card").waitFor();
   assert.equal(await page.locator("#result-title").textContent(), "해법 적용 완료");
   assert.ok((await boardDigits(page)).includes(0));
+  // 다음 판은 새로 만든 판(Worker)
   await page.locator("#result-next").click();
+  await waitBoard(page);
   assert.equal(await page.locator("#result-card").isVisible(), false);
   assert.notDeepEqual(await boardDigits(page), original);
+  assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
   await ctx.close();
 });
 
@@ -176,6 +187,7 @@ test("따라 하며 배우기: 단계 목록에서 열고, 안내를 보며 풀�
 
 test("네이키드 싱글의 두 번째 정답을 넣거나 저장된 판에서 이어서 열면 완료된다", async () => {
   const { ctx, page } = await openApp();
+  await savePractice(page, "naked-single");
   await page.locator("#practice-technique").click();
   await page.getByRole("option", { name: "네이키드 싱글" }).click();
   await page.locator("#practice-start").click();
@@ -219,6 +231,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await cell(page, target).click();
   await page.locator(`#pad button[data-value="${solution[target]}"]`).click();
   await page.locator("#go-home").click();
+  await savePractice(page, "x-wing");
   await page.locator("#practice-technique").click();
   await page.getByRole("option", { name: /^X-Wing\b/ }).click();
   await page.locator("#practice-start").click();
@@ -250,7 +263,9 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.reload();
   await page.locator("#practice-technique").click();
   await page.getByRole("option", { name: /^X-Wing\b/ }).click();
+  // 끝낸 연습을 다시 열면 새로 만든 판
   await page.locator("#practice-start").click();
+  await waitBoard(page);
   assert.notDeepEqual(
     await page.locator(".cell").evaluateAll(cells => cells.map(cell => cell.getAttribute("aria-label"))),
     original
@@ -481,9 +496,13 @@ test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴�
   await waitBoard(page);
   assert.match((await page.locator("#session-title").textContent()) ?? "", /X-Wing/);
   await page.keyboard.press("Escape");
+  // 새 판은 번호가 무작위다 — 열기만 하고 끝내지 않은 연습은 "연습함"으로 세지 않는다
+  assert.match((await page.locator("#open-glossary").textContent()) ?? "", /0\/44/);
 
   await page.locator("#open-quiz").click();
   const options = page.locator("#quiz .quiz-option");
+  // 문제는 Worker에서 새 판으로 만든다: 만드는 동안은 판 자리를 비워 두고, 다 되면 보기 넷
+  await options.first().waitFor();
   assert.equal(await options.count(), 4);
   assert.equal(await page.locator("#quiz-next").isDisabled(), true);
   assert.match((await page.locator("#quiz .quiz-progress").textContent()) ?? "", /1\/10/);
@@ -1017,6 +1036,63 @@ test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 �
   assert.equal(await page.locator("#share-game").isVisible(), true);
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#share-game").isVisible(), false, "메뉴에서는 공유 버튼이 숨는다");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("칸 옆 숫자판: 오른쪽 클릭·더블클릭으로 칸 옆에 뜨고, 숫자는 넣고 닫히며 메모는 열린 채, 색칠 모드는 색", async () => {
+  const { ctx, page, errors } = await openApp();
+  const { puzzle } = await openPuzzle(page);
+  const [a, b, c] = puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 3);
+  const given = puzzle.findIndex(d => d);
+  const picker = page.locator(".cell-picker");
+  const isOpen = () => picker.evaluate(n => n.classList.contains("is-open"));
+  assert.equal(await isOpen(), false, "평소에는 보이지 않는다");
+  const boardBox = await page.locator("#board").boundingBox();
+
+  // 오른쪽 클릭 → 그 칸이 골라지고 옆에 뜬다(판 안). 숫자를 누르면 넣고 닫힌다
+  await cell(page, a).click({ button: "right" });
+  assert.equal(await isOpen(), true);
+  assert.equal(await cell(page, a).getAttribute("aria-selected"), "true");
+  const box = await picker.boundingBox();
+  assert.ok(box && boardBox && box.x >= boardBox.x - 1 && box.x + box.width <= boardBox.x + boardBox.width + 1);
+  await picker.locator('[data-value="4"]').click();
+  assert.equal(await cell(page, a).textContent(), "4");
+  assert.equal(await isOpen(), false);
+
+  // 더블클릭 → 메모: 숫자를 눌러도 열린 채, 켜진 후보는 눌린 모양
+  await cell(page, b).dblclick();
+  assert.equal(await isOpen(), true);
+  await picker.locator(".picker-note").click();
+  await picker.locator('[data-value="2"]').click();
+  await picker.locator('[data-value="7"]').click();
+  assert.equal(await isOpen(), true);
+  assert.equal(await picker.locator('[data-value="2"]').getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await cell(page, b)
+      .locator(".note")
+      .evaluateAll(n => n.map(x => x.textContent).join("")),
+    "27"
+  );
+  // Esc는 숫자판만 닫는다(게임 화면 그대로)
+  await page.keyboard.press("Escape");
+  assert.equal(await isOpen(), false);
+  assert.equal(await page.evaluate(() => document.body.dataset.screen), "play");
+  await page.keyboard.press("n");
+
+  // 주어진 칸에는 뜨지 않는다. 바깥을 누르면 닫힌다
+  await cell(page, given).click({ button: "right" });
+  assert.equal(await isOpen(), false);
+  await cell(page, c).click({ button: "right" });
+  await page.locator("#hud-time").click();
+  assert.equal(await isOpen(), false);
+
+  // 색칠 모드: 색 견본이 뜨고 고르면 칠한다(주어진 칸도)
+  await page.keyboard.press("k");
+  await cell(page, given).click({ button: "right" });
+  assert.equal(await isOpen(), true);
+  await picker.locator('[data-color="3"]').click();
+  assert.equal(await cell(page, given).evaluate(n => n.style.getPropertyValue("--mark")), "var(--mark-3)");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1864,6 +1940,7 @@ test("힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선�
       }
 
       await page.goto(`${origin}/index.html`);
+      await savePractice(page, "naked-single");
       await page.locator("#practice-technique").click();
       await page.getByRole("option", { name: "네이키드 싱글" }).click();
       await page.locator("#practice-start").click();

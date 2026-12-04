@@ -46,6 +46,7 @@ import { createBoardLines } from "./board-lines.js";
 import { bindLocationPeek } from "./hint-peek.js";
 import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.js";
 import { createTimeline } from "./hint-timeline.js";
+import { createCellPicker } from "./cell-picker.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../app/settings.js").Settings} Settings */
@@ -125,6 +126,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   /** @type {null | { pointerId: number, start: number, moved: boolean, toggleOff: boolean }} */
   let drag = null;
   let suppressClick = false;
+  /** 마지막으로 판을 누른 포인터 종류(mouse·pen·touch): 칸 옆 숫자판은 마우스에서만 */
+  let lastPointer = "";
   /** 시간이 흐르기 시작한 시각(performance.now). 멈춰 있으면 null */
   let runningSince = /** @type {number | null} */ (null);
   /** @type {ReturnType<typeof setInterval> | undefined} */
@@ -319,6 +322,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   const cells = Array.from({ length: CELLS }, (_, i) => {
     const cell = el("button", { type: "button", class: "cell", role: "gridcell", "data-index": String(i) });
     cell.addEventListener("pointerdown", e => {
+      lastPointer = e.pointerType;
       if (e.button !== 0 || !game || paused || finished || hs) return;
       const additive = e.shiftKey || multiSelectMode;
       const canDrag = e.pointerType !== "touch" || multiSelectMode;
@@ -354,10 +358,53 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       }
       select(i, e.shiftKey || multiSelectMode);
     });
+    // 칸 옆 숫자판: 마우스 오른쪽 클릭·더블클릭(터치의 길게 누르기·두 번 탭은 그대로 둔다)
+    cell.addEventListener("contextmenu", e => {
+      if (lastPointer === "touch") return;
+      e.preventDefault();
+      openPicker(i);
+    });
+    cell.addEventListener("dblclick", () => {
+      if (lastPointer === "mouse") openPicker(i);
+    });
     boardEl.append(cell);
     return cell;
   });
   const boardLines = createBoardLines(boardEl, boardWrap);
+
+  // ---- 칸 옆 숫자판(js/ui/cell-picker.js) ----
+  // 숫자 패드를 숨긴 데스크톱에서도 마우스만으로 넣을 수 있게. 평소에는 보이지 않는다
+  const refocus = () => selected >= 0 && cells[selected].focus({ preventScroll: true });
+  const picker = createCellPicker(boardWrap, {
+    colors: COLORS,
+    onDigit: n => {
+      input(n);
+      refocus();
+    },
+    onErase: () => {
+      input(0);
+      refocus();
+    },
+    onNoteMode: () => setNoteMode(!noteMode),
+    onColor: c => {
+      paint(c);
+      refocus();
+    },
+    state: () => ({
+      mode: colorMode ? "color" : !editing && (noteMode || eliminates()) ? "note" : "digit",
+      notes: game && selected >= 0 ? game.notes[selected] : 0,
+      noteLocked: editing || eliminates(),
+    }),
+  });
+  /** 그 칸 옆에 연다. 고른 칸들 안이면 고른 그대로(여러 칸 메모), 아니면 그 칸만 고른다 @param {number} i */
+  const openPicker = i => {
+    if (!game || paused || finished || hs) return;
+    if (!colorMode && !editing && game.puzzle[i]) return; // 주어진 숫자 칸에는 넣을 것이 없다
+    if (selection.has(i)) selected = i;
+    else setSingleSelection(i);
+    render();
+    picker.show(cells[i]);
+  };
   const overlay = createOverlay(boardEl, boardLines);
   // 힌트 글의 위치 이름·범례 꼬리표를 짚으면 판의 그 자리를 보인다(js/ui/hint-peek.js)
   const { reset: resetPeek } = bindLocationPeek(boardEl, hintText);
@@ -564,6 +611,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   };
 
   const render = () => {
+    if (picker.isOpen()) {
+      if (!game || paused || finished || hs) picker.close();
+      else picker.refresh();
+    }
     if (!game) return;
     const g = game;
     const settings = getSettings();
@@ -1377,6 +1428,21 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   /** @param {KeyboardEvent} e */
   const onKey = e => {
     if (e.defaultPrevented) return;
+    // 칸 옆 숫자판: 그 안의 키(Tab·Enter)는 판 조작이 아니다. 판에서 키를 누르면 닫고, Esc는 닫기만
+    if (picker.isOpen()) {
+      if (picker.contains(e.target)) {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        picker.close();
+        refocus();
+        return;
+      }
+      picker.close();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        return;
+      }
+    }
     if (e.target === hintText && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) return;
     if (document.body.dataset.screen !== "play" || document.querySelector("dialog[open]")) return;
     if (e.altKey || e.metaKey) return;
