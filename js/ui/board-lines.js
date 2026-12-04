@@ -41,7 +41,6 @@ const geometry = board => {
     y0,
     y1,
     BW,
-    LW,
     OW: px(2),
     X,
     Y,
@@ -118,7 +117,7 @@ export const createBoardLines = (board, host) => {
   board.after(top);
   /** @type {Hint | null} */
   let hint = null;
-  /** @type {{ cells: Set<number>, layer: SVGGElement } | null} */
+  /** @type {{ cells: Set<number>, focusCells: Set<number>, layer: SVGGElement } | null} */
   let peek = null;
 
   /** @param {SVGElement} svg @param {string} cls @param {string} d @param {string} [group] */
@@ -213,22 +212,23 @@ export const createBoardLines = (board, host) => {
   /** @type {ReturnType<typeof geometry> | null} 마지막으로 그린 기하(고른 칸만 바뀌면 다시 재지 않는다) */
   let last = null;
   /** @param {ReturnType<typeof geometry>} g */
-  const paintPeek = ({ X, Y, lw, LW, OW }) => {
-    if (!peek) return;
-    const { cells, layer } = peek;
+  const paintPeek = ({ X, Y, lw, OW }) => {
+    if (!peek) return null;
+    const { cells, focusCells, layer } = peek;
+    /** @type {Array<[number, number, number, number]>} */
+    const dimmed = [];
     /** @type {Array<[number, number, number, number]>} */
     const fills = [];
-    /** @type {Array<{ cls: string, width: number, bands: Array<[number, number, number, number]> }>} */
-    const outlines = [
-      { cls: "loc-peek-keyline", width: OW + LW, bands: [] },
-      { cls: "loc-peek-outline", width: OW, bands: [] },
-    ];
+    /** @type {Array<[number, number, number, number]>} */
+    const borders = [];
     const has = (/** @type {number} */ row, /** @type {number} */ col) =>
       col >= 0 && col < 9 && cells.has(row * 9 + col);
-    for (const cell of cells) {
+    for (let cell = 0; cell < 81; cell++) {
       const [col, row] = [colOf(cell), rowOf(cell)];
       const [left, right] = inner(X, lw, col);
       const [top, bottom] = inner(Y, lw, row);
+      if (!focusCells.has(cell)) dimmed.push([left, top, right, bottom]);
+      if (!cells.has(cell)) continue;
       const above = has(row - 1, col);
       const below = has(row + 1, col);
       const before = has(row, col - 1);
@@ -236,22 +236,22 @@ export const createBoardLines = (board, host) => {
       // 바탕은 묶음 내부의 구분선까지 채운다. 테두리는 칸의 안쪽 면에서만 그린다.
       fills.push([left, top, after ? X[col + 1] : right, bottom]);
       if (below) fills.push([left, bottom, after && has(row + 1, col + 1) ? X[col + 1] : right, Y[row + 1]]);
-      // 넓은 대비선을 먼저 깔고 강조색을 덧그려 대비선이 안쪽에만 보이게 한다.
-      for (const { width, bands } of outlines) {
-        if (!above) bands.push([left, top, right, top + width]);
-        if (!below) bands.push([left, bottom - width, right, bottom]);
-        if (!before) bands.push([left, top, left + width, bottom]);
-        if (!after) bands.push([right - width, top, right, bottom]);
-        if (above && before && !has(row - 1, col - 1)) bands.push([left, top, left + width, top + width]);
-        if (above && after && !has(row - 1, col + 1)) bands.push([right - width, top, right, top + width]);
-        if (below && before && !has(row + 1, col - 1)) bands.push([left, bottom - width, left + width, bottom]);
-        if (below && after && !has(row + 1, col + 1)) bands.push([right - width, bottom - width, right, bottom]);
-      }
+      if (!above) borders.push([left, top, right, top + OW]);
+      if (!below) borders.push([left, bottom - OW, right, bottom]);
+      if (!before) borders.push([left, top, left + OW, bottom]);
+      if (!after) borders.push([right - OW, top, right, bottom]);
+      if (above && before && !has(row - 1, col - 1)) borders.push([left, top, left + OW, top + OW]);
+      if (above && after && !has(row - 1, col + 1)) borders.push([right - OW, top, right, top + OW]);
+      if (below && before && !has(row + 1, col - 1)) borders.push([left, bottom - OW, left + OW, bottom]);
+      if (below && after && !has(row + 1, col + 1)) borders.push([right - OW, bottom - OW, right, bottom]);
     }
     layer.replaceChildren();
-    pathOf(layer, "loc-peek-fill", rectsPath(fills));
-    for (const { cls, bands } of outlines) pathOf(layer, cls, rectsPath(bands));
+    if (dimmed.length) pathOf(layer, "loc-peek-dim", rectsPath(dimmed));
     selection.after(layer);
+    if (!fills.length) return null;
+    const area = pathOf(layer, "loc-peek-fill", rectsPath(fills));
+    pathOf(layer, "loc-peek-outline", rectsPath(borders));
+    return area;
   };
   const paintSelection = () => {
     selection.replaceChildren();
@@ -411,17 +411,17 @@ export const createBoardLines = (board, host) => {
   addEventListener("resize", paint);
   queueMicrotask(paint);
   return {
-    /** @param {Set<number>} cells @param {string} ink */
-    setPeek(cells, ink) {
+    /** @param {Set<number>} cells @param {string} ink @param {Iterable<number>} [candidateCells] */
+    setPeek(cells, ink, candidateCells = []) {
       peek?.layer.remove();
       peek = null;
-      if (!cells.size) return null;
+      const focusCells = new Set([...cells, ...candidateCells]);
+      if (!focusCells.size) return null;
       const layer = document.createElementNS(SVG, "g");
       layer.setAttribute("class", "loc-peek");
       if (ink) layer.style.setProperty("--peek-ink", ink);
-      peek = { cells, layer };
-      if (last) paintPeek(last);
-      return layer;
+      peek = { cells, focusCells, layer };
+      return last ? paintPeek(last) : null;
     },
     /** @param {Hint | null} next */
     setHint(next) {
