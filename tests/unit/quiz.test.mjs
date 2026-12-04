@@ -1,7 +1,7 @@
 // 해법 도감·해법 퀴즈: 요약은 모든 해법에, 퀴즈 보기는 맞는 것이 늘 하나
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GLOSSARY_GROUPS, SUMMARY } from "../../js/core/glossary.js";
+import { GLOSSARY_GROUPS, NAME_NOTE, SUMMARY } from "../../js/core/glossary.js";
 import { ALL_TECHNIQUES, ALL_TECHNIQUE_BY_ID } from "../../js/core/logic/extended.js";
 import {
   QUIZ_LENGTH,
@@ -19,6 +19,12 @@ test("도감: 모든 해법에 한 줄 요약이 있고, 묶음마다 한 번씩
   for (const id of ids) assert.ok(SUMMARY[id].length > 20 && SUMMARY[id].length < 90, id);
   const grouped = GLOSSARY_GROUPS.flatMap(group => group.ids);
   assert.deepEqual([...grouped].sort(), [...ids].sort());
+});
+
+test("도감: 모든 해법에 이름의 뜻이 있다", () => {
+  const ids = ALL_TECHNIQUES.map(t => t.id);
+  assert.deepEqual(Object.keys(NAME_NOTE).sort(), [...ids].sort());
+  for (const id of ids) assert.ok(NAME_NOTE[id].length > 20 && NAME_NOTE[id].length < 90, id);
 });
 
 test("퀴즈 한 판: 같은 시드면 같은 문제, 범위 안의 해법만, 열 문제", () => {

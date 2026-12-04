@@ -7,7 +7,7 @@ import { bindLocationPeek } from "./hint-peek.js";
 import { renderExplanation } from "./hint-scene.js";
 import { QUIZ_LENGTH, QUIZ_LEVELS, quizLevel, quizRound, quizVerdict } from "../core/quiz.js";
 import { requestQuiz } from "../app/generate-client.js";
-import { SUMMARY } from "../core/glossary.js";
+import { NAME_NOTE, SUMMARY } from "../core/glossary.js";
 import { explainStep } from "../core/hint-explanation.js";
 import { techniqueName } from "../core/hint.js";
 
@@ -137,6 +137,7 @@ export const openQuiz = (dialog, { onPractice }) => {
     const text = el("div", { class: "hint-text quiz-explain" });
     const verdict = el("p", { class: "quiz-verdict", role: "status" });
     const summary = el("p", { class: "field-help quiz-summary" });
+    const named = el("p", { class: "field-help quiz-name-note" });
     const peek = bindLocationPeek(view.board, text);
     const options = q.options.map(id =>
       button({
@@ -167,6 +168,7 @@ export const openQuiz = (dialog, { onPractice }) => {
         ? `맞았어요! ${techniqueName(q.technique)}예요.`
         : `아쉬워요. 정답은 ${techniqueName(q.technique)}예요.`;
       summary.textContent = SUMMARY[q.technique] ?? "";
+      named.textContent = NAME_NOTE[q.technique] ? `이름 · ${NAME_NOTE[q.technique]}` : "";
       renderExplanation(text, last.text, last.visual);
       progress.textContent = `${index + 1}/${round.length} · 맞힘 ${correct}`;
       practice.disabled = false;
@@ -180,7 +182,7 @@ export const openQuiz = (dialog, { onPractice }) => {
       view.wrap,
       el("p", { class: "quiz-question", text: "후보까지 적힌 이 판에서 지금 쓸 수 있는 해법은 무엇일까요?" }),
       el("div", { class: "quiz-options", role: "group", "aria-label": "보기" }, ...options),
-      el("div", { class: "quiz-feedback" }, verdict, summary, text)
+      el("div", { class: "quiz-feedback" }, verdict, summary, named, text)
     );
     status.textContent = "";
     options[0]?.focus({ preventScroll: true });

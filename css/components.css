@@ -656,6 +656,17 @@
   margin: 0;
 }
 
+/* 이름의 뜻: 요약 아래 옅게 */
+.quiz-name-note {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--text-s);
+}
+
+.quiz-name-note:empty {
+  display: none;
+}
+
 .quiz-result {
   display: grid;
   gap: var(--space-2);

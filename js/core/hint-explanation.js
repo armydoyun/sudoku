@@ -372,7 +372,11 @@ const explainFish = step => {
       );
     }),
     frame(
-      `${count(n)} ${baseKind}(${baseNames})의 ${digit} 자리는 모두 ${coverNames} 안에 있어요. ${baseKind}마다 ${josa(digit, "이")} 하나씩 들어가야 하는데 같은 ${coverKind}에는 두 번 들어갈 수 없으니, ${count(n)} ${baseKind}의 ${josa(digit, "은")} ${josa(coverNames, "을")} 하나씩 나눠 차지해요.`,
+      `${count(n)} ${baseKind}(${baseNames})의 ${digit} 자리는 모두 ${coverNames} 안에 있어요. ${baseKind}마다 ${josa(digit, "이")} 하나씩 들어가야 하는데 같은 ${coverKind}에는 두 번 들어갈 수 없으니, ${count(n)} ${baseKind}의 ${josa(digit, "은")} ${josa(coverNames, "을")} 하나씩 나눠 차지해요.${
+        bases.some(({ unit }) => candidates.filter(mark => UNITS[unit].includes(mark.cell)).length < n)
+          ? ` ${baseKind}마다 ${coverKind} ${count(n)} 곳에 모두 자리가 있을 필요는 없어요. 합쳐서 ${count(n)} ${coverKind} 안에만 있으면 돼요.`
+          : ""
+      }`,
       { units: [...bases, ...covers], cands: candidates }
     ),
     frame(
@@ -582,7 +586,7 @@ const rectangleIntro = (corners, pair, floor, marks, cands) => {
     ),
     {
       ...frame(
-        `네 칸이 ${josa(p, "과")} ${ro(q)}만 채워지면, 아래 배치 1과 배치 2처럼 두 숫자를 맞바꿔도 규칙이 그대로 지켜져 해가 둘이 돼요. 해가 하나뿐인 퍼즐이니 이런 일은 없어요.`,
+        `네 칸이 ${josa(p, "과")} ${ro(q)}만 채워지면, 아래 배치 1과 배치 2처럼 두 숫자를 맞바꿔도 규칙이 그대로 지켜져 해가 둘이 돼요. 상자마다 사각형의 두 칸이 들어 있어 맞바꿔도 상자 안 숫자가 그대로이기 때문이에요(네 상자에 걸친 사각형은 맞바꾸면 상자가 깨져서 이 해법을 쓸 수 없어요). 해가 하나뿐인 퍼즐이니 이런 일은 없어요.`,
         { cells: marks, cands: pairMarks }
       ),
       examples: [

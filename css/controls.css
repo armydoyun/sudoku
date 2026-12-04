@@ -674,6 +674,12 @@
   line-height: 1.4;
 }
 
+/* 설명 아래 덧붙이는 옅은 한 줄(해법 도감의 이름 뜻) */
+.menu-text small.menu-note {
+  color: var(--text-dim);
+  font-size: var(--text-s);
+}
+
 .menu-row > .icon {
   color: var(--text-faint);
 }
