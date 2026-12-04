@@ -170,6 +170,10 @@ body[data-screen="play"] .home {
   min-height: var(--control-h-s);
 }
 
+#tutorial-quick:empty {
+  display: none;
+}
+
 #continue-game {
   width: 100%;
 }

@@ -156,6 +156,17 @@ test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아
   await ctx.close();
 });
 
+test("좁은 홈에서는 따라 하며 배우기가 입문 위에 한 번만 나온다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  const tutorial = page.locator("#open-tutorial");
+  const intro = page.locator('[data-difficulty="intro"]');
+  assert.equal(await tutorial.count(), 1);
+  assert.ok((await tutorial.boundingBox()).y < (await intro.boundingBox()).y);
+  await tutorial.tap();
+  assert.ok(await page.locator("#tutorial").isVisible());
+  await ctx.close();
+});
+
 test("따라 하며 배우기: 단계 목록에서 열고, 안내를 보며 풀면 결과 카드의 다음 퍼즐로 다음 단계가 열린다", async () => {
   const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
   const row = page.locator("#open-tutorial");
@@ -649,7 +660,7 @@ test("결과 카드: 중급 이상이면 가장 어려운 등급의 해법이 �
     /^가장 어려운 해법: .+\(중급\) · 중급 해법 \d+번 필요 · 난이도 점수 \d+$/
   );
   // 풀이 요약: 이 판에 쓴 중급 이상 해법과 횟수
-  assert.match((await page.locator("#result-techniques").textContent()) ?? "", /^쓴 해법: .+ \d+번/);
+  assert.match((await page.locator("#result-techniques").textContent()) ?? "", /^풀이기가 사용한 해법: .+ \d+번/);
   await ctx.close();
 });
 

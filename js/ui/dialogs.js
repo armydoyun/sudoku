@@ -72,7 +72,7 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       options: [
         { value: "conflicts", label: "겹치는 숫자", hint: "같은 줄·칸·상자에 같은 숫자가 있으면" },
         { value: "wrong", label: "정답과 다른 숫자", hint: "정답과 다르면 바로" },
-        { value: "off", label: "표시 안 함", hint: "다 채울 때까지 알려 주지 않는다" },
+        { value: "off", label: "표시 안 함", hint: "칸을 붉게 표시하지 않아요" },
       ],
       value: current.mistakes,
       onChange: v => set({ mistakes: v }),
@@ -139,11 +139,16 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       "section",
       { class: "field-section" },
       fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설정을 따른다", control: scheme }),
-      fieldRow({ id: "set-mistakes", label: "실수 표시", hint: "틀린 칸을 붉게 표시하는 기준", control: mistakes }),
+      fieldRow({
+        id: "set-mistakes",
+        label: "실수 표시",
+        hint: "칸을 붉게 표시하는 기준이에요. 오답 횟수는 되돌려도 남아요.",
+        control: mistakes,
+      }),
       fieldRow({
         id: "set-mistake-limit",
         label: "실수 제한",
-        hint: "정답과 다른 숫자를 이만큼 넣으면 그 판을 처음부터 다시 푼다(해법 연습 제외)",
+        hint: "정답과 다른 숫자를 넣은 횟수로 세요. 제한에 닿으면 같은 판을 처음부터 풀어요(해법 연습 제외).",
         control: limit,
       }),
       fieldRow({ id: "set-same", label: "같은 숫자 강조", hint: "고른 칸과 같은 숫자를 옅게 칠한다", control: same }),
@@ -504,7 +509,7 @@ export const openHelp = (dialog, keymap, onEditKeys) => {
       { class: "field-section" },
       el("p", {
         class: "field-help",
-        text: "가로줄·세로줄·굵은 선으로 나뉜 상자마다 1부터 9까지 한 번씩 들어가도록 빈칸을 채웁니다. 칸을 고르고 키보드나 숫자 패드로 넣으세요. 후보는 메모 모드로 칸 안에 작게 적어 둘 수 있습니다. 메모 모드에서는 숫자 키가 메모를 켜고 끄고, Shift+숫자는 이번 한 번만 반대 모드로 넣습니다. Shift+클릭·드래그, 행·열·상자·전체 선택(R·C·B·Ctrl+A), 또는 터치 다중 선택 모드로 여러 칸을 고르면 기준 셀의 후보 상태에 맞춰 후보 메모와 지우기를 한 번에 적용합니다. 막히면 힌트를 누르세요: 누를 때마다 어느 칸인지, 근거가 되는 해법, 답 넣기 순서로 알려 줍니다.",
+        text: "가로줄·세로줄·굵은 선으로 나뉜 상자마다 1부터 9까지 한 번씩 들어가도록 빈칸을 채웁니다. 칸을 고르고 키보드나 숫자 패드로 넣으세요. 후보는 메모 모드로 칸 안에 작게 적어 둘 수 있습니다. 메모 모드에서는 숫자 키가 메모를 켜고 끄고, Shift+숫자는 이번 한 번만 반대 모드로 넣습니다. Shift+클릭·드래그, 행·열·상자·전체 선택(R·C·B·Ctrl+A), 또는 터치 다중 선택 모드로 여러 칸을 고르면 기준 셀의 후보 상태에 맞춰 후보 메모와 지우기를 한 번에 적용합니다. 다음 숫자는 확정할 칸을, 다음 한 수는 지금 쓸 해법을 알려 줍니다. 힌트는 열면 사용 횟수에 들어가고, 적용하면 판이 바뀝니다.",
       }),
       el(
         "div",

@@ -175,6 +175,15 @@ const game = mountGame({
   announce,
 });
 
+const compactHome = matchMedia("(max-width: 680px)");
+const placeTutorial = () => {
+  const row = $("tutorial-row");
+  if (compactHome.matches) $("tutorial-quick").append(row);
+  else $("course-row").before(row);
+};
+compactHome.addEventListener("change", placeTutorial);
+placeTutorial();
+
 const refreshHome = () => {
   const key = todayKey();
   const today = dailyPuzzle(key);

@@ -69,9 +69,9 @@ const techniqueSummary = counts => {
     .filter(({ t }) => t);
   if (!used.length) return "";
   const hard = used.filter(({ t }) => t.tier >= 2).sort((a, b) => b.t.tier - a.t.tier || b.t.score - a.t.score);
-  if (!hard.length) return "쓴 해법: 기초 해법만";
+  if (!hard.length) return "풀이기가 사용한 해법: 기초 해법만";
   const shown = hard.slice(0, 5).map(({ t, n }) => `${t.name} ${n}번`);
-  return `쓴 해법: ${shown.join(" · ")}${hard.length > 5 ? ` 외 ${hard.length - 5}가지` : ""}`;
+  return `풀이기가 사용한 해법: ${shown.join(" · ")}${hard.length > 5 ? ` 외 ${hard.length - 5}가지` : ""}`;
 };
 
 /**
