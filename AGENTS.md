@@ -2,6 +2,7 @@
 
 브라우저에서 바로 도는 스도쿠. 런타임 의존성 없는 바닐라 HTML/CSS/JS(ES 모듈)이고, `npm run build`가 파일 하나(`deploy/index.html`)로 묶는다.
 오프라인이 원칙이다: 서버·계정·외부 요청을 더하지 않는다. 디자인 시스템은 [tetri-sharp](https://github.com/armydoyun/tetri-sharp)와 같다.
+UI·UX 검수 후속 작업의 순서와 완료 기준은 [개선 로드맵](docs/UX_ROADMAP.md)에 있다.
 
 ## UI를 만들거나 고칠 때 — 먼저 `docs/DESIGN_SYSTEM.md` "컴포넌트"를 읽는다
 
@@ -37,5 +38,6 @@ PR을 올리면 CI(`.github/workflows/ci.yml`)가 위 다섯 가지를 모두 �
 
 ## 작업을 마치면 — PR까지 올린다
 
-위 확인을 모두 통과하면 묻지 않고 커밋·푸시한 뒤 `main`으로 PR을 올린다. 본문은 `.github/pull_request_template.md`의 제목을 따라 채운다.
+커밋은 작업 단위로 나누고, 각 커밋에 관련 변경과 검증을 함께 담는다.
+위 확인을 모두 통과하면 묻지 않고 브랜치를 푸시한 뒤 `main`으로 PR을 올린다. 본문은 `.github/pull_request_template.md`의 제목을 따라 채운다.
 앞 PR이 이미 머지됐으면 같은 브랜치를 최신 `main`에서 다시 시작해 새 PR로 올린다.
