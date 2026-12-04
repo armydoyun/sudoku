@@ -1,7 +1,7 @@
-// 해법 도감: 해법 44가지를 등급별로 한 줄 요약과 함께. 누르면 그 해법 연습을 연다. 요약 글은 js/core/glossary.js.
+// 해법 도감: 해법 44가지를 등급별로 한 줄 요약·이름의 뜻과 함께. 누르면 그 해법 연습을 연다. 요약 글은 js/core/glossary.js.
 import { menuRow } from "./components.js";
 import { el, fillDialog } from "./dom.js";
-import { GLOSSARY_GROUPS, SUMMARY } from "../core/glossary.js";
+import { GLOSSARY_GROUPS, NAME_NOTE, SUMMARY } from "../core/glossary.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 
 /** 이름(영어 이름이 다르면 함께): "히든 싱글 · Hidden Single" */
@@ -50,6 +50,7 @@ export const openGlossary = (dialog, { practiced, onPractice }) => {
           menuRow({
             title: nameOf(id),
             desc: SUMMARY[id] ?? "",
+            note: NAME_NOTE[id] ? `이름 · ${NAME_NOTE[id]}` : "",
             meta: practiced(id) ? "연습함" : "",
             "data-technique": id,
             onClick: () => {
@@ -69,7 +70,7 @@ export const openGlossary = (dialog, { practiced, onPractice }) => {
       { class: "field-section glossary" },
       el("p", {
         class: "field-help",
-        text: "해법마다 무엇을 보고 무엇을 하는지 한 줄로 적었어요. 누르면 그 해법만 쓰는 연습 판이 열리고, 연습 판의 ‘다음 한 수’로 장면별 설명을 볼 수 있어요. ‘확장’은 힌트와 마스터 판에서 쓰는 해법이에요.",
+        text: "해법마다 무엇을 보고 무엇을 하는지 한 줄로, 그 아래에 이름의 뜻을 적었어요. 누르면 그 해법만 쓰는 연습 판이 열리고, 연습 판의 ‘다음 한 수’로 장면별 설명을 볼 수 있어요. ‘확장’은 힌트와 마스터 판에서 쓰는 해법이에요.",
       }),
       ...sections
     )

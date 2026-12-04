@@ -492,6 +492,9 @@ test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴�
   await page.locator("#open-glossary").click();
   assert.equal(await page.locator("#glossary [data-technique]").count(), ALL_TECHNIQUES.length);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  // 해법마다 이름의 뜻이 한 줄 붙는다
+  assert.equal(await page.locator("#glossary .menu-note").count(), ALL_TECHNIQUES.length);
+  assert.match((await page.locator('#glossary [data-technique="x-wing"] .menu-note').textContent()) ?? "", /X자/);
   await page.locator('#glossary [data-technique="x-wing"]').click();
   await waitBoard(page);
   assert.match((await page.locator("#session-title").textContent()) ?? "", /X-Wing/);

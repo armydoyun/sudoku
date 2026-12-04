@@ -252,15 +252,22 @@ export const segmentButtons = (options, value, onChange) =>
 /**
  * 목록 줄. 번호가 있으면 [번호 | 이름·설명 | 정보 | >](연습·CPU 난이도),
  * 없으면 [이름·설명 / 정보 | >](첫 화면 모드 목록, .menu-row-stacked). 정보 칸은 비어 있어도 자리를 차지한다.
- * @param {{ index?: number, title: string, desc: string, meta?: string, onClick: () => void, [attr: string]: any }} o
+ * note: 설명 아래 덧붙이는 옅은 한 줄(해법 도감의 "이름의 뜻")
+ * @param {{ index?: number, title: string, desc: string, note?: string, meta?: string, onClick: () => void, [attr: string]: any }} o
  * @returns {HTMLButtonElement}
  */
-export const menuRow = ({ index, title, desc, meta, onClick, ...attrs }) => {
+export const menuRow = ({ index, title, desc, note, meta, onClick, ...attrs }) => {
   const b = el(
     "button",
     { type: "button", ...attrs, class: index === undefined ? "menu-row menu-row-stacked" : "menu-row" },
     ...(index === undefined ? [] : [el("span", { class: "menu-index num", text: String(index).padStart(2, "0") })]),
-    el("span", { class: "menu-text" }, el("strong", { text: title }), el("small", { text: desc })),
+    el(
+      "span",
+      { class: "menu-text" },
+      el("strong", { text: title }),
+      el("small", { text: desc }),
+      ...(note ? [el("small", { class: "menu-note", text: note })] : [])
+    ),
     ...(meta === undefined ? [] : [el("span", { class: "mode-best num", text: meta })]),
     iconSvg(attrs.disabled ? "lock" : "chevron-right")
   );
