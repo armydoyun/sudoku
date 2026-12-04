@@ -501,6 +501,8 @@ test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴�
 
   await page.locator("#open-quiz").click();
   const options = page.locator("#quiz .quiz-option");
+  // 문제는 Worker에서 새 판으로 만든다: 만드는 동안은 판 자리를 비워 두고, 다 되면 보기 넷
+  await options.first().waitFor();
   assert.equal(await options.count(), 4);
   assert.equal(await page.locator("#quiz-next").isDisabled(), true);
   assert.match((await page.locator("#quiz .quiz-progress").textContent()) ?? "", /1\/10/);
