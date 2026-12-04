@@ -91,6 +91,11 @@ const savePractice = (page, id, sequence = 0) =>
 
 const boardDigits = page => page.locator(".cell").evaluateAll(cells => cells.map(c => Number(c.textContent || 0)));
 const cell = (page, i) => page.locator(`.cell[data-index="${i}"]`);
+const confirmPuzzleChange = async page => {
+  const confirm = page.locator("#puzzle-confirm-action");
+  await confirm.click();
+  await confirm.click();
+};
 
 test("첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다", async () => {
   const { ctx, page, errors, requests } = await openApp();
@@ -148,6 +153,17 @@ test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아
   assert.equal(await page.locator("#result-card").isVisible(), false);
   assert.notDeepEqual(await boardDigits(page), original);
   assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
+  await ctx.close();
+});
+
+test("좁은 홈에서는 따라 하며 배우기가 입문 위에 한 번만 나온다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  const tutorial = page.locator("#open-tutorial");
+  const intro = page.locator('[data-difficulty="intro"]');
+  assert.equal(await tutorial.count(), 1);
+  assert.ok((await tutorial.boundingBox()).y < (await intro.boundingBox()).y);
+  await tutorial.tap();
+  assert.ok(await page.locator("#tutorial").isVisible());
   await ctx.close();
 });
 
@@ -282,13 +298,76 @@ test("번호로 열기는 코어가 만든 퍼즐과 같은 판을 연다. 잘�
   const { ctx, page } = await openApp();
   await page.locator("#open-seed").fill("abc");
   await page.locator("#open-seed").press("Enter");
-  assert.match((await page.locator("#menu-notice").textContent()) ?? "", /퍼즐 번호는/);
+  assert.match((await page.locator("#open-seed-error").textContent()) ?? "", /퍼즐 번호는/);
   assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
 
   const { puzzle } = await openPuzzle(page, SEED, "hard-plus");
   assert.deepEqual(await boardDigits(page), puzzle);
   assert.equal(await page.locator(".cell.is-given").count(), puzzle.filter(d => d).length);
   assert.equal(await page.locator("#session-title").textContent(), `어려움+ · No. ${SEED}`);
+  await ctx.close();
+});
+
+test("같은 번호로 이어서 풀고 색칠만 한 판도 교체 전에 보호한다", async () => {
+  const { ctx, page } = await openApp();
+  const { puzzle } = await openPuzzle(page, SEED, "intro");
+  const at = puzzle.indexOf(0);
+  await cell(page, at).click();
+  await page.keyboard.press("k");
+  await page.keyboard.press("2");
+  await page.keyboard.press("k");
+  await page.keyboard.press("Escape");
+  await openPuzzle(page, SEED, "intro");
+  assert.ok(await cell(page, at).evaluate(c => c.classList.contains("has-mark")));
+  await page.evaluate(() => (location.hash = "#puzzle=easy-17"));
+  await page.locator("#incoming-puzzle").click();
+  await page.locator("#puzzle-confirm-cancel").click();
+  await page.locator("#continue-game").click();
+  assert.ok(await cell(page, at).evaluate(c => c.classList.contains("has-mark")));
+  await ctx.close();
+});
+
+test("판 교체를 확정해도 생성에 실패하거나 취소하면 이전 진행과 연속 기록을 보존한다", async () => {
+  const { ctx, page } = await openApp();
+  const g = createGame(SEED, "easy");
+  const at = g.puzzle.indexOf(0);
+  place(g, at, g.solution[at]);
+  const saved = serializeGame(g);
+  await page.evaluate(saved => {
+    localStorage.setItem("sudoku.current", JSON.stringify(saved));
+    localStorage.setItem("sudoku.records", JSON.stringify({ streak: { current: 4, best: 4 } }));
+  }, saved);
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message.task !== "puzzle" || ![17, 18].includes(message.args[0])) return post.call(this, message, ...args);
+      const fail = () => this.dispatchEvent(new MessageEvent("message", { data: { id: message.id, error: "test" } }));
+      if (message.args[0] === 17) queueMicrotask(fail);
+      else window.addEventListener("test-worker-answer", fail, { once: true });
+    };
+  });
+  await page.reload();
+  await chooseDifficulty(page, "easy");
+  const submit = async seed => {
+    await page.locator("#open-seed").fill(String(seed));
+    await page.locator("#open-seed-go").click();
+    await confirmPuzzleChange(page);
+  };
+  await submit(17);
+  await page.locator("#menu-notice").filter({ hasText: "퍼즐을 만들지 못했어요" }).waitFor();
+  await submit(18);
+  await page.locator("#loading-card").waitFor();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.dispatchEvent(new Event("test-worker-answer")));
+  const retained = await page.evaluate(() => ({
+    game: JSON.parse(localStorage.getItem("sudoku.current")),
+    streak: JSON.parse(localStorage.getItem("sudoku.records")).streak.current,
+  }));
+  assert.deepEqual(retained.game, saved);
+  assert.equal(retained.streak, 4);
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  assert.equal(await cell(page, at).textContent(), String(g.solution[at]));
   await ctx.close();
 });
 
@@ -429,7 +508,10 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   await cell(page, third.puzzle.indexOf(0)).click();
   await page.keyboard.press("1");
   await page.keyboard.press("Escape");
-  await openPuzzle(page, SEED + 3, "easy");
+  await page.locator("#open-seed").fill(String(SEED + 3));
+  await page.locator("#open-seed-go").click();
+  await confirmPuzzleChange(page);
+  await waitBoard(page);
   await page.keyboard.press("Escape");
 
   // 기록 대화상자: 요약과 난이도별 [최고 | 힌트 없이 | 평균 | 완료]
@@ -625,7 +707,7 @@ test("결과 카드: 중급 이상이면 가장 어려운 등급의 해법이 �
     /^가장 어려운 해법: .+\(중급\) · 중급 해법 \d+번 필요 · 난이도 점수 \d+$/
   );
   // 풀이 요약: 이 판에 쓴 중급 이상 해법과 횟수
-  assert.match((await page.locator("#result-techniques").textContent()) ?? "", /^쓴 해법: .+ \d+번/);
+  assert.match((await page.locator("#result-techniques").textContent()) ?? "", /^풀이기가 사용한 해법: .+ \d+번/);
   await ctx.close();
 });
 
@@ -831,7 +913,7 @@ test("힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장�
   await ctx.close();
 });
 
-test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보를 메모에서 지우고, 판에는 옅은 취소선으로 남긴다", async () => {
+test("다음 숫자의 중간 단계: 취소선으로 미리 보고 마지막에 적용하며 한 번에 되돌린다", async () => {
   const { saved } = multiStepGame();
   const { ctx, page, errors } = await openApp();
   await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
@@ -859,22 +941,24 @@ test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보�
   await page.keyboard.press("ArrowDown");
   assert.equal(await gone.count(), 0);
   const label = await apply.innerText();
-  assert.match(label, /^\d 넣기$/);
+  assert.equal(label, "적용");
 
-  // 둘째 단계로 넘어가면 첫 단계가 지운 후보를 메모에서 지우고, 자리에는 옅은 취소선
+  // 둘째 단계로 넘어가면 첫 단계가 지운 후보를 그 자리에 옅은 취소선으로 표시한다
   await page.keyboard.press("ArrowDown");
-  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /메모에서도 지웠어요/);
   const left = await goneList();
   assert.ok(left.length > 0);
-  for (const at of left) assert.equal(await savedNote(at), false, `${at} 메모에서 지워짐`);
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 저장된 메모는 그대로`);
   assert.equal(await page.locator("#hint-text .hint-tag-carried").textContent(), "앞 단계에서 지워진 후보");
   assert.equal(await apply.innerText(), label, "따로 누를 버튼은 없다");
   assert.equal(await apply.isDisabled(), true);
 
-  // 되돌리기 한 번이면 메모가 돌아온다(힌트는 닫힌다)
+  await page.keyboard.press("Home");
+  assert.equal(await gone.count(), 0, "앞 장면으로 돌아가면 취소선이 사라진다");
+  await page.keyboard.press("End");
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 결론까지 건너뛰어도 저장된 메모는 그대로`);
   await page.keyboard.press("Escape");
-  await page.keyboard.press("z");
-  for (const at of left) assert.equal(await savedNote(at), true, `${at} 되돌림`);
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 닫은 뒤 메모는 그대로`);
+  const before = await boardDigits(page);
 
   // 다음 장면 버튼으로 끝까지 가도 같다. 마지막 넣기 뒤에는 지운 후보가 메모에 없다
   await page.locator("#hint").click();
@@ -883,6 +967,9 @@ test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보�
   await apply.click();
   for (const at of left) assert.equal(await savedNote(at), false);
   assert.equal(await gone.count(), 0, "힌트를 닫으면 취소선도 없다");
+  await page.keyboard.press("z");
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 숫자와 함께 되돌림`);
+  assert.deepEqual(await boardDigits(page), before);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1007,6 +1094,14 @@ test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속
   await ctx.close();
 });
 
+test("아직 오지 않은 일일 퍼즐의 공유 링크는 열리지 않는다", async () => {
+  const { ctx, page } = await openOn("2026-12-06T12:00:00", { hash: "#daily=2026-12-07" });
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
+  assert.match(await page.locator("#menu-notice").innerText(), /아직 열 수 없는 날짜/);
+  assert.equal(await page.locator("#incoming-puzzle").count(), 0);
+  await ctx.close();
+});
+
 test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 퍼즐 줄로, 공유 버튼은 링크를 복사한다", async () => {
   const { ctx, page, errors } = await openOn("2026-12-06T12:00:00", {
     hash: `#puzzle=hard-plus-${SEED}`,
@@ -1035,8 +1130,13 @@ test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 �
   assert.equal(await page.evaluate(() => document.body.dataset.screen), "menu");
   assert.match(await incoming.innerText(), /오늘의 퍼즐 12월 3일/);
   assert.ok(await page.locator("#continue-game").isVisible(), "진행 중인 판은 그대로");
+  await page.reload();
   await incoming.click();
+  await page.locator("#puzzle-confirm-cancel").click();
+  await incoming.click();
+  await confirmPuzzleChange(page);
   await waitBoard(page);
+  assert.equal(await incoming.count(), 0);
   assert.match((await page.locator("#session-title").textContent()) ?? "", /^오늘의 퍼즐 12월 3일 · /);
   assert.equal(await page.locator("#share-game").isVisible(), true);
   await page.keyboard.press("Escape");
@@ -1160,7 +1260,8 @@ test("직접 입력: 붙여넣기로 열고, 기록에는 넣지 않으며, #gri
   // 81칸이 아니면 알린다
   await page.locator("#paste-puzzle").fill("123");
   await page.locator("#paste-puzzle-go").click();
-  assert.match((await page.locator("#menu-notice").textContent()) ?? "", /81칸을 읽지 못했어요\(3칸\)/);
+  assert.match((await page.locator("#paste-puzzle-error").textContent()) ?? "", /81칸 중 3칸을 읽었어요/);
+  assert.equal(await page.locator("#paste-puzzle").getAttribute("aria-invalid"), "true");
   // 빈칸은 . 으로, 9칸마다 띄어 붙여 넣는다
   const text = made.puzzle
     .map(d => (d ? String(d) : "."))
@@ -1232,6 +1333,11 @@ test("직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 �
   await cell(page, clues[0]).click();
   await page.keyboard.press(String(made.puzzle[clues[0]]));
   await page.locator("#edit-check").click();
+  await page.locator("#puzzle-confirm-cancel").click();
+  assert.equal(await page.locator("#edit-check").isVisible(), true);
+  assert.deepEqual(await boardDigits(page), made.puzzle);
+  await page.locator("#edit-check").click();
+  await confirmPuzzleChange(page);
   await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 보통");
   assert.deepEqual(await boardDigits(page), made.puzzle);
@@ -1252,6 +1358,10 @@ test("직접 입력: 편집을 그만두면 진행 중인 판은 그대로 남�
   await cell(page, 0).click();
   await page.keyboard.press("7");
   await page.keyboard.press("Escape");
+  await page.locator("#puzzle-confirm-cancel").click();
+  assert.equal(await cell(page, 0).textContent(), "7");
+  await page.keyboard.press("Escape");
+  await confirmPuzzleChange(page);
   assert.equal(await page.evaluate(() => document.body.dataset.screen), "menu");
   await page.locator("#continue-game").click();
   await waitBoard(page);
@@ -1262,17 +1372,44 @@ test("직접 입력: 편집을 그만두면 진행 중인 판은 그대로 남�
   await ctx.close();
 });
 
+test("해법 퀴즈의 읽기 전용 판은 행·열과 숫자·후보를 읽고 이동할 수 있다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  await page.locator("#open-quiz").click();
+  const grid = page.getByRole("grid", { name: "퀴즈 스도쿠 판" });
+  const rows = grid.getByRole("row");
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 9);
+  const snapshot = await grid.ariaSnapshot();
+  assert.match(snapshot, /row "1행":\n\s+- gridcell "1행 1열/);
+  assert.match(snapshot, /빈칸, 후보/);
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.locator(":focus").getAttribute("data-index"), "1");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.locator(":focus").getAttribute("data-index"), "10");
+  await page.locator(".quiz-option").first().tap();
+  const verdict = page.locator(".quiz-verdict");
+  assert.match(await verdict.innerText(), /맞았어요|정답은/);
+  const verdictBox = await verdict.boundingBox();
+  const bodyBox = await page.locator("#quiz .dialog-body").boundingBox();
+  assert.ok(verdictBox.y >= bodyBox.y && verdictBox.y + verdictBox.height <= bodyBox.y + bodyBox.height);
+  await ctx.close();
+});
+
 test("일시정지는 판을 가리고 입력을 막는다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle } = await openPuzzle(page);
   const empty = puzzle.indexOf(0);
   await cell(page, empty).click();
+  const focusedCell = await page.locator("#board .cell:focus").getAttribute("data-index");
   await page.keyboard.press("p");
   assert.ok(await page.locator("#pause-card").isVisible());
+  assert.equal(await page.getByRole("grid", { name: "스도쿠 판" }).count(), 0);
+  assert.equal(await page.locator("#board").evaluate(board => board.inert), true);
   await page.keyboard.press("1");
   await page.locator("#resume").click();
   assert.equal(await cell(page, empty).textContent(), "");
   assert.equal(await page.locator("#pause-card").isVisible(), false);
+  assert.equal(await page.locator("#board .cell:focus").getAttribute("data-index"), focusedCell);
   await ctx.close();
 });
 
@@ -1417,6 +1554,53 @@ test("메모: N으로 메모 모드, Shift+숫자는 이번만 반대 모드, �
   await page.reload();
   await page.locator("#continue-game").click();
   assert.ok((await cell(page, b).locator(".note").allTextContents()).includes(String(v)));
+  await ctx.close();
+});
+
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 568, height: 320 },
+  { width: 681, height: 500 },
+  { width: 844, height: 390 },
+]) {
+  test(`${viewport.width}×${viewport.height} 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다`, async () => {
+    const { ctx, page } = await openApp({ viewport, mobile: true });
+    const { puzzle, solution } = await openPuzzle(page, SEED, "intro");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= viewport.width);
+    for (const selector of ["#board", "#pad [data-value='1']", "#pad [data-value='0']"]) {
+      const bounds = await page.locator(selector).boundingBox();
+      assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height, JSON.stringify({ selector, bounds }));
+      if (selector === "#board") assert.ok(Math.abs(bounds.width - bounds.height) < 1, JSON.stringify(bounds));
+      else assert.ok(bounds.width >= 44 && bounds.height >= 44, JSON.stringify(bounds));
+    }
+    const at = puzzle.indexOf(0);
+    await cell(page, at).tap();
+    await page.locator(`#pad [data-value="${solution[at]}"]`).tap();
+    assert.equal(await cell(page, at).textContent(), String(solution[at]));
+    assert.equal(await page.evaluate(() => window.scrollY), 0);
+    if (viewport.width > viewport.height) {
+      const hint = page.locator("#hint-step");
+      const bounds = await hint.boundingBox();
+      assert.ok(bounds.y + bounds.height <= viewport.height, JSON.stringify(bounds));
+      await hint.tap();
+      const nav = await page.locator("#hint-nav").boundingBox();
+      assert.ok(nav.y >= 0 && nav.y + nav.height <= viewport.height, JSON.stringify(nav));
+    }
+    await ctx.close();
+  });
+}
+
+test("390×844 터치: 힌트 장면을 열어도 보드가 고정되고 조작이 화면에 들어온다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  await openPuzzle(page, SEED, "intro");
+  const before = await page.locator("#board").boundingBox();
+  await page.locator("#hint-step").tap();
+  const nav = await page.locator("#hint-nav").boundingBox();
+  assert.ok(nav.y >= 0 && nav.y + nav.height <= 844, JSON.stringify(nav));
+  assert.deepEqual(await page.locator("#board").boundingBox(), before);
+  await page.getByRole("button", { name: "결과로 건너뛰기" }).tap();
+  assert.deepEqual(await page.locator("#board").boundingBox(), before);
   await ctx.close();
 });
 
@@ -1656,6 +1840,22 @@ const hintGridErrors = page =>
         : [mark.className + " " + mark.style.gridArea];
     });
   });
+
+test("힌트 적용 버튼과 장면 바는 결론을 열기 전에 답을 표시하지 않는다", async () => {
+  const { ctx, page } = await openApp();
+  await openPuzzle(page, SEED, "intro");
+  for (const trigger of ["#hint-step", "#hint"]) {
+    await page.locator(trigger).click();
+    const apply = page.locator("#hint-apply");
+    assert.equal(await apply.innerText(), "적용");
+    assert.equal(await apply.isDisabled(), true);
+    await page.getByRole("button", { name: "결과로 건너뛰기" }).click();
+    assert.match(await apply.innerText(), /^\d 넣기$/);
+    assert.equal(await apply.isEnabled(), true);
+    await page.getByRole("button", { name: "힌트 닫기" }).click();
+  }
+  await ctx.close();
+});
 
 test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하나씩 → 넣기, Shift+H는 이전 장면", async () => {
   const { ctx, page } = await openApp();

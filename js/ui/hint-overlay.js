@@ -155,7 +155,7 @@ const components = (list, same) => {
  * @param {ReturnType<typeof import("./board-lines.js").createBoardLines>} lines
  */
 export const createOverlay = (board, lines) => {
-  const cells = [...board.querySelectorAll(":scope > .cell")];
+  const cells = [...board.querySelectorAll(":scope > .cell, :scope > .quiz-board-row > .cell")];
   cells.forEach((cell, index) => setGridEdges(cell, rowOf(index), colOf(index)));
   const root = el("div", { class: "hint-overlay", "aria-hidden": "true" });
   board.append(root);

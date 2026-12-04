@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyHintStep,
   clearCells,
   createGame,
   digitCells,
-  eraseNotes,
   noteDigits,
   paintCells,
   toggleNote,
@@ -37,6 +37,20 @@ test("주어진 칸은 바꿀 수 없고, 빈칸은 넣고 지울 수 있다", (
   assert.equal(place(g, empty, 0), true);
   assert.equal(g.board[empty], 0);
   assert.equal(g.history.length, 2);
+});
+
+test("힌트로 넣는 숫자도 메모 자동 정리 설정을 따른다", () => {
+  const g = createGame(7, "easy");
+  const target = g.puzzle.indexOf(0);
+  const peer = PEERS[target].find(i => !g.puzzle[i]);
+  const digit = g.solution[target];
+  toggleNote(g, peer, digit);
+  const step = { placements: [[target, digit]], eliminations: [] };
+  assert.ok(applyHintStep(g, step, [], { autoClear: false }));
+  assert.deepEqual(noteDigits(g.notes[peer]), [digit]);
+  undo(g);
+  assert.ok(applyHintStep(g, step, []));
+  assert.deepEqual(noteDigits(g.notes[peer]), []);
 });
 
 test("되돌리기는 넣은 순서의 반대로 돌아간다", () => {
@@ -134,29 +148,6 @@ test("숫자를 넣으면서 함께 지울 후보(erase): 메모에 있는 것�
   undo(g);
   assert.deepEqual(g.notes, before);
   assert.equal(g.board[a], 0);
-});
-
-test("메모 후보 지우기(eraseNotes): 메모에 있는 것만 지우고 실제로 지운 것을 돌려주며, 되돌리기 한 번", () => {
-  const g = createGame(7, "easy");
-  const [a, b] = g.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 2);
-  const given = g.puzzle.findIndex(d => d);
-  toggleNote(g, a, 2);
-  toggleNote(g, a, 5);
-  const before = g.notes.slice();
-  assert.deepEqual(
-    eraseNotes(g, [
-      [a, 2],
-      [a, 9],
-      [b, 3],
-      [given, 1],
-    ]),
-    [[a, 2]]
-  );
-  assert.deepEqual(noteDigits(g.notes[a]), [5]);
-  assert.equal(g.notes[b], 0, "빈 메모는 채우지 않는다");
-  assert.deepEqual(eraseNotes(g, [[b, 3]]), [], "지울 것이 없으면 기록하지 않는다");
-  undo(g);
-  assert.deepEqual(g.notes, before);
 });
 
 test("칸 색칠: 여러 칸·주어진 칸도 칠하고 0으로 지운다. 저장·복원되고 되돌리기 기록에는 넣지 않는다", () => {

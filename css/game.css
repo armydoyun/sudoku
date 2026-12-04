@@ -170,6 +170,10 @@ body[data-screen="play"] .home {
   min-height: var(--control-h-s);
 }
 
+#tutorial-quick:empty {
+  display: none;
+}
+
 #continue-game {
   width: 100%;
 }
@@ -195,6 +199,16 @@ body[data-screen="play"] .home {
   margin: 0;
   color: var(--text-dim);
   font-size: var(--text-s);
+}
+
+.input-error {
+  margin: 0;
+  color: var(--cell-error);
+  font-size: var(--text-s);
+}
+
+.input-error:empty {
+  display: none;
 }
 
 /* ================= 게임 화면 =================
@@ -1516,6 +1530,171 @@ body.is-editing .share-game {
 
 .stage.is-editing .hint-feedback {
   color: var(--text);
+}
+
+/* 터치 화면에서는 보드와 입력부를 먼저 배치하고 기존 보드 좌표를 그대로 사용한다. */
+.strip-caption {
+  display: none;
+}
+
+@media (pointer: coarse) and (max-width: 680px),
+  (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  body[data-screen="play"] .app {
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+  }
+
+  body[data-screen="play"] .app-header {
+    height: var(--control-h-touch);
+  }
+
+  .board-column {
+    gap: var(--space-2);
+  }
+
+  .pad {
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .pad .pad-key {
+    --btn-size: var(--control-h-touch);
+  }
+
+  .hint-dock-pad :is(.hint-card, .timeline-tip) {
+    box-shadow: none;
+  }
+
+  .strip-slot > .strip-caption {
+    display: block;
+    grid-area: 1 / 1;
+    margin: 0 0 var(--space-1);
+    color: var(--text-dim);
+    font-size: var(--text-s);
+  }
+
+  .strip-slot > :is(.digit-strip, .color-strip) {
+    grid-area: 2 / 1;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 680px) {
+  .stage {
+    gap: var(--space-2);
+  }
+
+  .stage-info {
+    gap: var(--space-1);
+  }
+
+  .hint-buttons {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.7fr);
+  }
+
+  .hint-buttons > .btn {
+    --btn-px: var(--space-1);
+    --btn-font: var(--text-s);
+  }
+
+  .hint-buttons .btn > .btn-icon {
+    display: none;
+  }
+
+  .board-column > .board-wrap {
+    order: -3;
+  }
+
+  .board-column > .edit-bar {
+    order: -2;
+  }
+
+  .board-column > :is(.hint-dock-pad, .pad) {
+    order: -1;
+  }
+
+  .hint-dock-pad {
+    margin-block-end: calc(-1 * var(--space-2));
+  }
+}
+
+@media (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  .stage:not(.is-editing) {
+    --side-width: clamp(calc(5 * var(--control-h-touch) + 4 * var(--space-2)), 38vw, 20rem);
+    --landscape-cell-height: calc((100dvh - var(--space-5) - var(--control-h-touch) - 2 * var(--board-border)) / 9);
+    --landscape-cell-width: calc((100vw - 3 * var(--space-4) - var(--side-width) - 2 * var(--board-border)) / 9);
+    --cell-size: clamp(var(--space-5), min(var(--landscape-cell-height), var(--landscape-cell-width)), 52px);
+    --board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+    grid-template-columns: var(--board-size) var(--side-width);
+    grid-template-areas: "board board" "hud hud";
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .stage:not(.is-editing) :is(.board-column, .stage-side) {
+    grid-template-columns: var(--board-size) var(--side-width);
+    column-gap: var(--space-4);
+  }
+
+  .stage:not(.is-editing) .stage-side {
+    display: grid;
+  }
+
+  .stage:not(.is-editing) .stage-info {
+    display: contents;
+  }
+
+  .stage:not(.is-editing) .hint-panel {
+    width: auto;
+    grid-column: 1 / -1;
+  }
+
+  .stage:not(.is-editing) .hint-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stage:not(.is-editing) .hud {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stage:not(.is-editing) .hud > div {
+    padding: var(--space-1);
+  }
+
+  .stage:not(.is-editing) .hud dd {
+    font-size: var(--text-l);
+  }
+
+  .stage:not(.is-editing) .hint-buttons > :is(.hint-fill, #color-mode) {
+    grid-column: auto;
+  }
+
+  .stage:not(.is-editing) .key-guide {
+    grid-column: 2;
+  }
+
+  .stage:not(.is-editing) .board-wrap {
+    grid-area: 1 / 1;
+  }
+
+  .stage:not(.is-editing) .strip-slot {
+    grid-area: 2 / 1;
+  }
+
+  .stage:not(.is-editing) :is(.hint-dock-pad, .pad) {
+    grid-area: 1 / 2;
+    align-self: start;
+  }
+
+  .stage:not(.is-editing) .pad {
+    width: 100%;
+  }
+
+  .stage:not(.is-editing) .hint-dock-pad {
+    display: block;
+    margin: 0;
+  }
+
+  .stage:not(.is-editing) .hint-dock-side {
+    display: none;
+  }
 }
 
 /* ---- 칸 옆 숫자판(js/ui/cell-picker.js): 마우스로 칸을 오른쪽 클릭·더블클릭하면 그 칸 옆에 겹쳐 뜬다 ----

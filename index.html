@@ -43,6 +43,7 @@
             <!-- 오늘의 퍼즐: 날짜로 정한 판(요일마다 난이도). 완료 기록과 연속 일수 -->
             <div id="daily-row" class="menu-list"></div>
             <button id="continue-game" class="btn btn-primary btn-split btn-wrap" type="button" hidden><span class="btn-label">이어서 하기</span><small id="continue-info" class="btn-meta"></small></button>
+            <div id="tutorial-quick"></div>
             <div id="mode-list" class="menu-list"></div>
           </section>
 
@@ -102,7 +103,7 @@
               <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd></div>
               <div><dt id="hud-left-label">남은 칸</dt><dd id="hud-left" class="num"></dd></div>
               <!-- 실수: 정답과 다른 숫자를 넣은 횟수. 실수 제한을 켜면 "1/3"처럼 남은 여유도 보인다 -->
-              <div class="hud-mistakes"><dt>실수</dt><dd id="hud-mistakes" class="num">0</dd></div>
+              <div class="hud-mistakes"><dt>오답 횟수</dt><dd id="hud-mistakes" class="num">0</dd></div>
             </dl>
             <!-- 힌트: 다음 숫자(확정까지의 근거를 장면으로) · 다음 한 수(지금 쓸 수 있는 해법 하나). 설명은 판 위 그림 -->
             <section id="hint-panel" class="hint-panel" aria-label="힌트">
@@ -152,6 +153,7 @@
           <!-- 숫자 현황: 1~9마다 남은 개수, 9개를 다 채운 숫자는 흐리게. 누르면 그 숫자가 놓인 칸을 모두 선택 -->
           <!-- 숫자 현황과 색 견본은 같은 자리(색칠 모드일 때만 색 견본) -->
           <div class="strip-slot">
+            <p id="strip-caption" class="strip-caption" aria-hidden="true">숫자 위치 보기</p>
             <div id="digit-strip" class="digit-strip" role="group" aria-label="숫자 현황"></div>
             <div id="color-strip" class="color-strip is-invisible" role="group" aria-label="색 견본"></div>
           </div>
@@ -171,6 +173,7 @@
       <p id="sr-status" class="sr-only" role="status" aria-live="polite"></p>
     </main>
 
+    <dialog id="puzzle-confirm" class="dialog"></dialog>
     <dialog id="settings" class="dialog"></dialog>
     <dialog id="records" class="dialog"></dialog>
     <dialog id="calendar" class="dialog"></dialog>

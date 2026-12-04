@@ -185,7 +185,7 @@ export const place = (game, index, value, { autoClear = true, erase = [] } = {})
         }
       }
     for (const [c, d] of erase) {
-      if (!editable(game, c) || game.board[c] !== 0 || !(game.notes[c] & bit(d))) continue;
+      if (!editable(game, c) || (c !== index && game.board[c] !== 0) || !(game.notes[c] & bit(d))) continue;
       touch(c);
       game.notes[c] &= ~bit(d);
     }
@@ -279,13 +279,14 @@ export const clearCells = (game, cells, head = -1) => {
 /**
  * 힌트의 한 단계를 판에 적용한다(되돌리기 한 번으로 통째로 되돌린다).
  * 후보 제거는 메모에서 지운다 — 메모가 없던 칸은 힌트가 본 후보(cands)로 메모를 채운 뒤 지운다.
- * 확정은 숫자를 넣고 이웃 메모에서 그 숫자를 지운다.
+ * 확정은 숫자를 넣고 자동 정리가 켜져 있을 때 이웃 메모도 정리한다.
  * @param {Game} game
  * @param {{ placements: Array<[number, number]>, eliminations: Array<[number, number]> }} step
  * @param {number[]} cands 힌트가 본 후보(칸마다 비트)
+ * @param {{ autoClear?: boolean }} [options]
  * @returns {boolean} 바뀌었는가
  */
-export const applyHintStep = (game, step, cands) => {
+export const applyHintStep = (game, step, cands, { autoClear = true } = {}) => {
   const { changes, touch } = recorder(game);
   for (const [c, d] of step.eliminations) {
     if (!editable(game, c) || game.board[c]) continue;
@@ -299,36 +300,17 @@ export const applyHintStep = (game, step, cands) => {
     if (!editable(game, c) || game.board[c] === d) continue;
     touch(c);
     game.board[c] = d;
-    for (const p of PEERS[c])
-      if (game.board[p] === 0 && game.notes[p] & bit(d)) {
-        touch(p);
-        game.notes[p] &= ~bit(d);
+    if (autoClear)
+      for (const p of PEERS[c]) {
+        if (game.board[p] === 0 && game.notes[p] & bit(d)) {
+          touch(p);
+          game.notes[p] &= ~bit(d);
+        }
       }
   }
   if (!changes.length) return false;
   commit(game, changes);
   return true;
-};
-
-/**
- * 메모에서 후보를 지운다(메모에 있는 것만, 빈 메모는 채우지 않는다). 한 조작으로 기록한다(되돌리기 한 번).
- * 다음 숫자 힌트가 중간 단계를 지나갈 때 그 단계가 지운 후보를 내 메모에도 반영하는 데 쓴다.
- * @param {Game} game
- * @param {Array<[number, number]>} list [칸, 숫자]
- * @returns {Array<[number, number]>} 실제로 지운 것
- */
-export const eraseNotes = (game, list) => {
-  const { changes, touch } = recorder(game);
-  /** @type {Array<[number, number]>} */
-  const erased = [];
-  for (const [c, d] of list) {
-    if (!editable(game, c) || game.board[c] !== 0 || !(game.notes[c] & bit(d))) continue;
-    touch(c);
-    game.notes[c] &= ~bit(d);
-    erased.push([c, d]);
-  }
-  if (changes.length) commit(game, changes);
-  return erased;
 };
 
 /**

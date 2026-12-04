@@ -888,10 +888,10 @@
 /* ---- 터치 화면: 누르는 것은 모두 44px 이상(각 컨트롤이 --touch-min을 최소 높이로 쓴다) ---- */
 @media (pointer: coarse) {
   :is(.btn, .choice > button, .segmented > button, .select, .text-input, .tool-row, .key-slot, .select-option) {
-    --touch-min: 44px;
+    --touch-min: var(--control-h-touch);
   }
 }
 
 body.touch-on :is(.btn, .choice > button, .segmented > button, .select, .text-input, .tool-row, .key-slot) {
-  --touch-min: 44px;
+  --touch-min: var(--control-h-touch);
 }

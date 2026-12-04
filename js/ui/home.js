@@ -37,12 +37,11 @@ const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} *
  *   onContinue: () => void,
  *   onDaily: () => void,
  *   onPractice: (id: string) => void,
- *   onPaste: (text: string) => boolean,
+ *   onPaste: (text: string, accepted: () => void) => string,
  *   onEditor: () => void,
- *   notice: (text: string) => void,
  * }} handlers
  */
-export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, onPaste, onEditor, notice }) => {
+export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, onPaste, onEditor }) => {
   const dailyRow = /** @type {HTMLElement} */ (document.getElementById("daily-row"));
   const linkRow = /** @type {HTMLElement} */ (document.getElementById("link-row"));
 
@@ -59,10 +58,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
               title: incoming.title,
               desc: incoming.desc,
               meta: "받은 퍼즐",
-              onClick: () => {
-                setIncoming(null);
-                incoming.onOpen();
-              },
+              onClick: incoming.onOpen,
             }),
           ]
         : [])
@@ -106,16 +102,20 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
     autocomplete: "off",
     placeholder: "퍼즐 번호",
     "aria-label": "퍼즐 번호",
+    "aria-describedby": "open-seed-error",
   });
+  const seedError = el("p", { id: "open-seed-error", class: "input-error", role: "status" });
   const open = () => {
     const text = seedInput.value.trim();
     const seed = Number(text);
     if (!/^\d{1,10}$/.test(text) || seed < 1 || seed > MAX_SEED) {
-      notice(`퍼즐 번호는 1부터 ${MAX_SEED}까지의 숫자예요.`);
+      seedInput.setAttribute("aria-invalid", "true");
+      seedError.textContent = `퍼즐 번호는 1부터 ${MAX_SEED}까지의 숫자예요.`;
       seedInput.focus();
       return;
     }
-    notice("");
+    seedInput.removeAttribute("aria-invalid");
+    seedError.textContent = "";
     onOpen(seed, /** @type {Difficulty} */ (difficultySelect.dataset.value));
   };
   seedInput.addEventListener("keydown", e => {
@@ -123,7 +123,8 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
   });
   openBox.append(
     difficultySelect,
-    el("div", { class: "inline-control" }, seedInput, button({ id: "open-seed-go", label: "열기", onClick: open }))
+    el("div", { class: "inline-control" }, seedInput, button({ id: "open-seed-go", label: "열기", onClick: open })),
+    seedError
   );
 
   // 직접 입력: [81칸 붙여넣기 | 열기] + [판에 입력하기]
@@ -134,9 +135,18 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
     spellcheck: false,
     placeholder: "81칸 붙여넣기",
     "aria-label": "퍼즐 81칸(빈칸은 0이나 .)",
+    "aria-describedby": "paste-puzzle-error",
   });
+  const pasteError = el("p", { id: "paste-puzzle-error", class: "input-error", role: "status" });
   const openPaste = () => {
-    if (onPaste(pasteInput.value)) pasteInput.value = "";
+    const error = onPaste(pasteInput.value, () => {
+      pasteInput.value = "";
+    });
+    if (error) {
+      pasteInput.setAttribute("aria-invalid", "true");
+      pasteInput.focus();
+    } else pasteInput.removeAttribute("aria-invalid");
+    pasteError.textContent = error;
   };
   pasteInput.addEventListener("keydown", e => {
     if (e.key === "Enter") openPaste();
@@ -148,6 +158,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
       pasteInput,
       button({ id: "paste-puzzle-go", label: "열기", onClick: openPaste })
     ),
+    pasteError,
     button({ id: "open-editor", label: "판에 입력하기", icon: "edit", onClick: onEditor })
   );
 
