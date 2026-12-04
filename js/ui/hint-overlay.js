@@ -34,10 +34,10 @@ export const createPeek = (board, lines) => {
      */
     show({ cells = [], units = [], cands = [], ink = "" }) {
       clearCandidates();
-      const area = lines.setPeek(new Set([...cells, ...units.flatMap(unit => UNITS[unit])]), ink);
       /** @type {Map<number, number[]>} */
       const byCell = new Map();
       for (const [c, d] of cands) byCell.set(c, [...(byCell.get(c) ?? []), d]);
+      const area = lines.setPeek(new Set([...cells, ...units.flatMap(unit => UNITS[unit])]), ink, byCell.keys());
       for (const [c, digits] of byCell) {
         const [row, col] = [rowOf(c), colOf(c)];
         const node = el("div", { class: "loc-peek-cands", "aria-hidden": "true" });
