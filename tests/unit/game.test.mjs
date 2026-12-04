@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyHintStep,
   clearCells,
   createGame,
   digitCells,
@@ -37,6 +38,20 @@ test("주어진 칸은 바꿀 수 없고, 빈칸은 넣고 지울 수 있다", (
   assert.equal(place(g, empty, 0), true);
   assert.equal(g.board[empty], 0);
   assert.equal(g.history.length, 2);
+});
+
+test("힌트로 넣는 숫자도 메모 자동 정리 설정을 따른다", () => {
+  const g = createGame(7, "easy");
+  const target = g.puzzle.indexOf(0);
+  const peer = PEERS[target].find(i => !g.puzzle[i]);
+  const digit = g.solution[target];
+  toggleNote(g, peer, digit);
+  const step = { placements: [[target, digit]], eliminations: [] };
+  assert.ok(applyHintStep(g, step, [], { autoClear: false }));
+  assert.deepEqual(noteDigits(g.notes[peer]), [digit]);
+  undo(g);
+  assert.ok(applyHintStep(g, step, []));
+  assert.deepEqual(noteDigits(g.notes[peer]), []);
 });
 
 test("되돌리기는 넣은 순서의 반대로 돌아간다", () => {

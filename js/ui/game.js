@@ -1058,7 +1058,17 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     const placement = h?.kind === "next" ? h.scene.step.placements[0] : undefined;
     const digit = h?.kind === "step" || h?.kind === "reveal" ? h.digit : placement?.[1];
     const label =
-      h?.kind === "mistake" ? "지우기" : h?.kind === "notes" ? "고치기" : digit ? `${digit} 넣기` : "후보 지우기";
+      h?.kind === "mistake"
+        ? "지우기"
+        : h?.kind === "notes"
+          ? "고치기"
+          : h?.kind === "reveal"
+            ? "답 넣기"
+            : !atLastHintFrame()
+              ? "적용"
+              : digit
+                ? `${digit} 넣기`
+                : "후보 지우기";
     /** @type {HTMLElement} */ (applyBtn.querySelector(".btn-label")).textContent = label;
   };
 
@@ -1092,7 +1102,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       groups.push({
         title: chipOf(technique),
         detail: placements.length
-          ? placements.map(([c, d]) => `${cellName(c)}에 ${d} 확정`).join(", ")
+          ? placements.map(([c]) => `${cellName(c)}에 넣을 숫자`).join(", ")
           : `후보 ${eliminations.length}개 지우기`,
         start,
         count,
@@ -1305,7 +1315,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     } else {
       const { step, cands } = h.scene;
       const filled = step.eliminations.some(([c]) => !g.notes[c]);
-      applyHintStep(g, step, cands);
+      applyHintStep(g, step, cands, { autoClear: getSettings().autoClearNotes });
       done = step.placements.length
         ? `넣었어요: ${step.placements.map(([c, d]) => `${cellName(c)} = ${d}`).join(", ")}`
         : `후보 ${step.eliminations.length}개를 지웠어요${filled ? "(메모가 없던 칸은 후보를 채운 뒤 지웠어요)" : ""}.`;

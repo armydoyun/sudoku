@@ -883,7 +883,7 @@ test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보�
   await page.keyboard.press("ArrowDown");
   assert.equal(await gone.count(), 0);
   const label = await apply.innerText();
-  assert.match(label, /^\d 넣기$/);
+  assert.equal(label, "적용");
 
   // 둘째 단계로 넘어가면 첫 단계가 지운 후보를 메모에서 지우고, 자리에는 옅은 취소선
   await page.keyboard.press("ArrowDown");
@@ -1703,6 +1703,22 @@ const hintGridErrors = page =>
         : [mark.className + " " + mark.style.gridArea];
     });
   });
+
+test("힌트 적용 버튼과 장면 바는 결론을 열기 전에 답을 표시하지 않는다", async () => {
+  const { ctx, page } = await openApp();
+  await openPuzzle(page, SEED, "intro");
+  for (const trigger of ["#hint-step", "#hint"]) {
+    await page.locator(trigger).click();
+    const apply = page.locator("#hint-apply");
+    assert.equal(await apply.innerText(), "적용");
+    assert.equal(await apply.isDisabled(), true);
+    await page.getByRole("button", { name: "결과로 건너뛰기" }).click();
+    assert.match(await apply.innerText(), /^\d 넣기$/);
+    assert.equal(await apply.isEnabled(), true);
+    await page.getByRole("button", { name: "힌트 닫기" }).click();
+  }
+  await ctx.close();
+});
 
 test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하나씩 → 넣기, Shift+H는 이전 장면", async () => {
   const { ctx, page } = await openApp();

@@ -279,13 +279,14 @@ export const clearCells = (game, cells, head = -1) => {
 /**
  * 힌트의 한 단계를 판에 적용한다(되돌리기 한 번으로 통째로 되돌린다).
  * 후보 제거는 메모에서 지운다 — 메모가 없던 칸은 힌트가 본 후보(cands)로 메모를 채운 뒤 지운다.
- * 확정은 숫자를 넣고 이웃 메모에서 그 숫자를 지운다.
+ * 확정은 숫자를 넣고 자동 정리가 켜져 있을 때 이웃 메모도 정리한다.
  * @param {Game} game
  * @param {{ placements: Array<[number, number]>, eliminations: Array<[number, number]> }} step
  * @param {number[]} cands 힌트가 본 후보(칸마다 비트)
+ * @param {{ autoClear?: boolean }} [options]
  * @returns {boolean} 바뀌었는가
  */
-export const applyHintStep = (game, step, cands) => {
+export const applyHintStep = (game, step, cands, { autoClear = true } = {}) => {
   const { changes, touch } = recorder(game);
   for (const [c, d] of step.eliminations) {
     if (!editable(game, c) || game.board[c]) continue;
@@ -299,10 +300,12 @@ export const applyHintStep = (game, step, cands) => {
     if (!editable(game, c) || game.board[c] === d) continue;
     touch(c);
     game.board[c] = d;
-    for (const p of PEERS[c])
-      if (game.board[p] === 0 && game.notes[p] & bit(d)) {
-        touch(p);
-        game.notes[p] &= ~bit(d);
+    if (autoClear)
+      for (const p of PEERS[c]) {
+        if (game.board[p] === 0 && game.notes[p] & bit(d)) {
+          touch(p);
+          game.notes[p] &= ~bit(d);
+        }
       }
   }
   if (!changes.length) return false;
