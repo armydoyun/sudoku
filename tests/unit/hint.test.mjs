@@ -269,5 +269,6 @@ test("힌트 설명 레퍼런스: 그룹(A·B·C), 중심·날개, 링크, 지�
     ],
     links: [],
   });
-  assert.equal(acronymParts.filter(p => p.group).map(p => p.text).join(","), "A 그룹,B 그룹");
+  const found = acronymParts.filter(p => p.group).map(p => p.text);
+  assert.deepEqual(found, ["A 그룹", "B 그룹"]);
 });

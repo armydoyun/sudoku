@@ -1592,7 +1592,7 @@ export const parseHintRefs = (text, visual) => {
   const hasStrong = visual.links.some(link => link.strong && !link.faint);
   const hasWeak = visual.links.some(link => !link.strong && !link.faint);
   const pivotEntry = [...groups.entries()].find(([, g]) => g.pivot);
-  const wingEntries = pivotEntry ? [...groups.entries()].filter(([, g]) => !g.pivot) : [];
+  const wings = pivotEntry ? [...groups.values()].filter(g => !g.pivot) : [];
 
   /** @param {string} letter @param {string} whole @returns {HintTextPart | null} */
   const groupPart = (letter, whole) => {
@@ -1617,7 +1617,7 @@ export const parseHintRefs = (text, visual) => {
     if (whole === "강한 링크") return hasStrong ? { text: whole, links: "strong" } : null;
     if (whole === "약한 링크") return hasWeak ? { text: whole, links: "weak" } : null;
     if (whole === "중심") return pivotEntry ? groupPart(pivotEntry[0], whole) : null;
-    if (whole === "두 날개") return mergedPart(wingEntries.map(([, g]) => g), whole);
+    if (whole === "두 날개") return mergedPart(wings, whole);
     if (whole === "두 그룹") return groups.size >= 2 ? mergedPart([...groups.values()], whole) : null;
     const letter = /[A-D]/.exec(whole)?.[0];
     if (letter) return groupPart(letter, whole);
