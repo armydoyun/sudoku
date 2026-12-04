@@ -212,7 +212,7 @@ export const createBoardLines = (board, host) => {
   /** @type {ReturnType<typeof geometry> | null} 마지막으로 그린 기하(고른 칸만 바뀌면 다시 재지 않는다) */
   let last = null;
   /** @param {ReturnType<typeof geometry>} g */
-  const paintPeek = ({ X, Y, OW }) => {
+  const paintPeek = ({ X, Y, lw, OW }) => {
     if (!peek) return;
     const { cells, layer } = peek;
     /** @type {Array<[number, number, number, number]>} */
@@ -223,18 +223,20 @@ export const createBoardLines = (board, host) => {
       col >= 0 && col < 9 && cells.has(row * 9 + col);
     for (const cell of cells) {
       const [col, row] = [colOf(cell), rowOf(cell)];
-      const [left, right] = [X[col], X[col + 1]];
-      const [top, bottom] = [Y[row], Y[row + 1]];
+      const [left, right] = inner(X, lw, col);
+      const [top, bottom] = inner(Y, lw, row);
       const above = has(row - 1, col);
       const below = has(row + 1, col);
       const before = has(row, col - 1);
       const after = has(row, col + 1);
-      fills.push([left, top, right, bottom]);
+      // 바탕은 묶음 내부의 구분선까지 채운다. 테두리는 칸의 안쪽 면에서만 그린다.
+      fills.push([left, top, after ? X[col + 1] : right, bottom]);
+      if (below) fills.push([left, bottom, after && has(row + 1, col + 1) ? X[col + 1] : right, Y[row + 1]]);
       if (!above) borders.push([left, top, right, top + OW]);
       if (!below) borders.push([left, bottom - OW, right, bottom]);
       if (!before) borders.push([left, top, left + OW, bottom]);
       if (!after) borders.push([right - OW, top, right, bottom]);
-      // 오목한 모서리에서 이웃 두 칸의 테두리를 잇는다.
+      // 오목한 모서리에도 칸 안쪽에 테두리를 그린다.
       if (above && before && !has(row - 1, col - 1)) borders.push([left, top, left + OW, top + OW]);
       if (above && after && !has(row - 1, col + 1)) borders.push([right - OW, top, right, top + OW]);
       if (below && before && !has(row + 1, col - 1)) borders.push([left, bottom - OW, left + OW, bottom]);
