@@ -2302,6 +2302,9 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   const card = page.locator("#hint-card");
   const next = card.getByRole("button", { name: "다음 장면" });
   const prev = card.getByRole("button", { name: "이전 장면" });
+  // 전문가 해법 자세히 모드: 첫 장면에 원리 개요를 먼저 보이고, 다음 장면부터 사슬을 따라간다
+  assert.match(await hintText(page), /핵심 자리부터 차례로 따라가 볼게요/);
+  await next.click();
   // 사슬은 강한 링크와 뒤따르는 약한 링크를 한 장면에: "A가 빠지면 B가 들어가고, 그러면 C가 빠져요"
   assert.match(await hintText(page), /빠진다고 가정하고 따라가 볼게요/);
   assert.equal(await overlayCount(page, ".mark"), 3);

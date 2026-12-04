@@ -978,8 +978,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   };
 
   /** @param {Game} g */
-  const checkPractice = g =>
-    exercise ? practiceProgress(g, exercise, { allowOtherTechnique: Boolean(guide) }) : null;
+  const checkPractice = g => (exercise ? practiceProgress(g, exercise, { allowOtherTechnique: Boolean(guide) }) : null);
   /** @param {Game} g */
   const goalReached = g => (exercise ? Boolean(checkPractice(g)?.complete) : isComplete(g));
 
@@ -1013,11 +1012,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     }
     if (!changed) return;
     const progress = checkPractice(game);
-    const feedback = progress?.otherTechnique
-      ? `맞는 숫자지만 ${techniqueName(progress.otherTechnique)}로 찾은 수예요. 이번 연습은 ${techniqueName(exercise.step.technique)}로 찾아봐요.`
-      : progress?.correction
-        ? "이 해법으로 바꿀 칸과 후보를 다시 살펴봐요. 되돌리거나 ‘다음 한 수’로 확인할 수 있어요."
-        : "";
+    let feedback = "";
+    if (progress?.otherTechnique)
+      feedback = `맞는 숫자지만 ${techniqueName(progress.otherTechnique)}로 찾은 수예요. 이번 연습은 ${techniqueName(exercise.step.technique)}로 찾아봐요.`;
+    else if (progress?.correction)
+      feedback = "이 해법으로 바꿀 칸과 후보를 다시 살펴봐요. 되돌리거나 ‘다음 한 수’로 확인할 수 있어요.";
     clearHint(feedback);
     if (feedback) announce(feedback);
     if (!editing && (progress?.complete ?? isComplete(game))) {

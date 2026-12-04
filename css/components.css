@@ -597,21 +597,10 @@
   height: calc(var(--cell-size) * 9 + var(--board-border) * 2);
   border: var(--board-border) solid var(--border);
   border-radius: var(--radius-m);
+  --skel-line: var(--border) calc(var(--cell-size) * 3 - 1px), var(--border) calc(var(--cell-size) * 3);
   background:
-    repeating-linear-gradient(
-      to right,
-      transparent 0,
-      transparent calc(var(--cell-size) * 3 - 1px),
-      var(--border) calc(var(--cell-size) * 3 - 1px),
-      var(--border) calc(var(--cell-size) * 3)
-    ),
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent calc(var(--cell-size) * 3 - 1px),
-      var(--border) calc(var(--cell-size) * 3 - 1px),
-      var(--border) calc(var(--cell-size) * 3)
-    ),
+    repeating-linear-gradient(to right, transparent 0 calc(var(--cell-size) * 3 - 1px), var(--skel-line)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--cell-size) * 3 - 1px), var(--skel-line)),
     var(--surface-2);
   color: var(--text-dim);
   font-weight: 700;
