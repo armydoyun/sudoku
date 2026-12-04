@@ -71,6 +71,11 @@
             </div>
             <!-- 따라 하며 배우기: 처음 하는 사람이 규칙과 조작을 네 단계로(단계마다 해법 연습 판 하나) -->
             <div id="tutorial-row" class="menu-list"></div>
+            <!-- 단계별 코스: 입문에서 마스터까지 50단계(해법 연습 → 그 난이도 퍼즐), 앞 단계를 끝내야 다음이 열린다 -->
+            <div id="course-row" class="menu-list"></div>
+            <!-- 해법 도감(해법마다 한 줄 요약 → 누르면 연습)과 해법 퀴즈(판을 보고 쓸 수 있는 해법 고르기) -->
+            <div id="glossary-row" class="menu-list"></div>
+            <div id="quiz-row" class="menu-list"></div>
             <div id="practice-controls" class="inline-control"></div>
           </section>
           <section class="home-block" aria-labelledby="tools-title">
@@ -170,6 +175,9 @@
     <dialog id="records" class="dialog"></dialog>
     <dialog id="calendar" class="dialog"></dialog>
     <dialog id="tutorial" class="dialog"></dialog>
+    <dialog id="course" class="dialog"></dialog>
+    <dialog id="glossary" class="dialog"></dialog>
+    <dialog id="quiz" class="dialog dialog-wide"></dialog>
     <dialog id="help" class="dialog"></dialog>
 
     <script type="module" src="./js/main.js"></script>

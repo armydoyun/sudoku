@@ -6,6 +6,10 @@ import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
 import { openCalendar } from "./ui/calendar.js";
 import { openTutorial, tutorialRow } from "./ui/tutorial.js";
+import { glossaryRow, openGlossary } from "./ui/glossary.js";
+import { openQuiz, quizRow } from "./ui/quiz.js";
+import { courseRow, openCourse, stageTitle } from "./ui/course.js";
+import { COURSE, courseProgress, coursePuzzleIndex, markCourse, normalizeCourse } from "./core/course.js";
 import { TUTORIAL, tutorialProgress } from "./core/tutorial.js";
 import { KEYS, load, save } from "./app/storage.js";
 import { requestPuzzle } from "./app/generate-client.js";
@@ -64,6 +68,13 @@ const practiceDone = () => ALL_TECHNIQUES.filter(({ id }) => practiced(id)).leng
 /** @type {number | null} */
 let lesson = null;
 
+/** 단계별 코스: 끝낸 퍼즐 단계(해법 연습 단계는 연습 진행으로 센다) */
+let course = normalizeCourse(load(KEYS.course));
+/** 지금 푸는 코스 단계(없으면 null). 퍼즐 단계는 번호·난이도로 알아보고, 해법 연습 단계는 코스에서 열었을 때만 */
+/** @type {number | null} */
+let courseStep = null;
+const courseNow = () => courseProgress(course, practiced);
+
 /** 업적 계산에 쓰는 지금 상태 */
 const achievementContext = () => ({ records, practiceDone: practiceDone(), practiceTotal: ALL_TECHNIQUES.length });
 
@@ -82,10 +93,7 @@ const home = mountHome({
   onOpen: (seed, difficulty) => startNew(seed, difficulty),
   onContinue: () => saved && play(saved),
   onDaily: () => startDaily(),
-  onPractice: id => {
-    lesson = null;
-    startPractice(id);
-  },
+  onPractice: id => openPractice(id),
   onPaste: text => {
     const read = parsePuzzleText(text);
     if (!("board" in read)) {
@@ -124,6 +132,12 @@ const game = mountGame({
         achievements: newAchievements(before, achievementContext()),
       };
     }
+    // 코스 퍼즐 단계를 끝냈으면 적는다(번호·난이도로 알아본다 — 이어서 하기로 끝내도 된다)
+    const stage = g.daily ? null : coursePuzzleIndex(g);
+    if (stage !== null) {
+      course = markCourse(course, stage);
+      save(KEYS.course, course);
+    }
     const result = recordWin(records, g.difficulty, g.elapsed, g.hints, g.mistakes);
     records = result.records;
     /** @type {null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number }} */
@@ -140,6 +154,12 @@ const game = mountGame({
   },
   onHome: () => showMenu(),
   onNext: g => {
+    // 단계별 코스: 다음 단계로, 마지막 단계 다음은 메뉴
+    if (courseStep !== null && isCourseGame(courseStep, g)) {
+      if (courseStep + 1 < COURSE.length) return startCourse(courseStep + 1);
+      courseStep = null;
+      return showMenu();
+    }
     // 따라 하며 배우기: 다음 단계로, 마지막 단계 다음은 입문 퍼즐
     if (lesson !== null && g.practice === TUTORIAL[lesson].technique) {
       if (lesson + 1 < TUTORIAL.length) return startLesson(lesson + 1);
@@ -158,6 +178,9 @@ const refreshHome = () => {
   const doneThisMonth = monthDays(key.slice(0, 7)).filter(k => records.daily.done[k]).length;
   $("calendar-meta").textContent = doneThisMonth ? `이번 달 ${doneThisMonth}일` : "";
   $("tutorial-row").replaceChildren(tutorialRow(tutorialProgress(practiced), showTutorial));
+  $("course-row").replaceChildren(courseRow(courseNow(), showCourse));
+  $("glossary-row").replaceChildren(glossaryRow(practiceDone(), showGlossary));
+  $("quiz-row").replaceChildren(quizRow(showQuiz));
   home.update({
     records,
     saved: saved && {
@@ -257,7 +280,15 @@ const play = g => {
   // 따라 하며 배우기는 그 단계의 해법 연습 판을 푸는 동안만(다른 판을 열면 끝난다)
   if (lesson !== null && g.practice !== TUTORIAL[lesson].technique) lesson = null;
   const step = lesson === null ? null : TUTORIAL[lesson];
-  if (step) $("session-title").textContent = `따라 하며 배우기 ${(lesson ?? 0) + 1}/${TUTORIAL.length} · ${step.title}`;
+  // 코스: 퍼즐 단계는 번호·난이도로 알아보고, 해법 연습 단계는 코스에서 연 그 해법일 때만
+  if (g.practice) {
+    if (courseStep !== null && !isCourseGame(courseStep, g)) courseStep = null;
+  } else courseStep = g.daily || g.custom ? null : coursePuzzleIndex(g);
+  if (courseStep !== null)
+    $("session-title").textContent =
+      `단계별 코스 ${courseStep + 1}/${COURSE.length} · ${stageTitle(COURSE[courseStep])}`;
+  else if (step)
+    $("session-title").textContent = `따라 하며 배우기 ${(lesson ?? 0) + 1}/${TUTORIAL.length} · ${step.title}`;
   else if (g.practice) $("session-title").textContent = `해법 연습 · ${techniqueName(g.practice)}`;
   else setTitle(g.difficulty, g.seed, g.daily, g.custom);
   announce(
@@ -459,8 +490,36 @@ const showRecords = () =>
 /** 따라 하며 배우기 한 단계: 그 해법 연습 판을 안내와 함께 연다 */
 const startLesson = (/** @type {number} */ index) => {
   lesson = index;
+  courseStep = null;
   startPractice(TUTORIAL[index].technique);
 };
+/** 이 판이 그 코스 단계인가 @param {number} index @param {Game} g */
+const isCourseGame = (index, g) => {
+  const stage = COURSE[index];
+  return stage.kind === "practice"
+    ? g.practice === stage.technique
+    : !g.practice && !g.daily && !g.custom && g.difficulty === stage.difficulty && g.seed === stage.seed;
+};
+/** 코스 한 단계: 해법 연습 판 또는 정해진 번호의 퍼즐(손댄 그 판이 있으면 이어서) */
+const startCourse = (/** @type {number} */ index) => {
+  const stage = COURSE[index];
+  lesson = null;
+  courseStep = index;
+  if (stage.kind === "practice") return startPractice(stage.technique);
+  if (saved && isCourseGame(index, saved)) return play(saved);
+  return startNew(stage.seed, stage.difficulty);
+};
+const showCourse = () =>
+  openCourse(/** @type {HTMLDialogElement} */ ($("course")), { progress: courseNow(), onPick: startCourse });
+/** 해법 연습을 따로 연다(배우기·코스 밖에서) */
+const openPractice = (/** @type {string} */ id) => {
+  lesson = null;
+  courseStep = null;
+  startPractice(id);
+};
+const showGlossary = () =>
+  openGlossary(/** @type {HTMLDialogElement} */ ($("glossary")), { practiced, onPractice: openPractice });
+const showQuiz = () => openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), { onPractice: openPractice });
 const showTutorial = () =>
   openTutorial(/** @type {HTMLDialogElement} */ ($("tutorial")), {
     progress: tutorialProgress(practiced),

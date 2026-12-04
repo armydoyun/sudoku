@@ -210,14 +210,23 @@
     bottom: 100%;
     min-height: 0;
     max-height: none;
-    padding: var(--space-2) var(--space-4);
+    /* 세 줄까지. 아래 여백은 테두리로 둔다 → 넘친 넷째 줄이 여백에 비치지 않는다 */
+    -webkit-line-clamp: 3;
+    padding: var(--space-2) var(--space-4) 0;
     border-top: var(--border-w) solid var(--border);
+    border-bottom: var(--space-2) solid var(--surface);
     background: var(--surface);
     box-sizing: border-box;
   }
 
   .dialog-foot > .notice-slot:empty {
     visibility: hidden;
+  }
+
+  /* 알림이 떠 있는 동안은 몸통 끝에 알림만큼 자리를 더 둔다 → 맨 아래 버튼도 알림 위로 올려 누를 수 있다 */
+  .dialog:has(> .dialog-foot > .notice-slot:not(:empty)) > .dialog-body {
+    padding-bottom: calc(3 * 1.45 * var(--text-s) + 2 * var(--space-2) + var(--border-w) + var(--space-4));
+    scroll-padding-bottom: calc(3 * 1.45 * var(--text-s) + 2 * var(--space-2) + var(--border-w));
   }
 
   .dialog-foot > :not(.notice-slot):first-of-type {
@@ -428,6 +437,13 @@
   margin-right: auto;
 }
 
+/* ---- 단계별 코스: 장 제목 옆 진행(n/m) ---- */
+.course-chapter-meta {
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
 /* ---- 기록: 백업 [내보내기][가져오기][바꾸기] — 좁으면 줄을 바꾼다 ---- */
 .backup-actions {
   display: flex;
@@ -544,4 +560,98 @@
 .cal-day[data-playing]:not([data-done]) {
   border-style: dashed;
   border-color: var(--accent);
+}
+
+/* ---- 해법 퀴즈: [범위 | 진행] / 판 / 질문 / 보기 2×2 / 해설. 답하면 정답 보기는 강조색, 고른 오답은 오류색 ---- */
+.quiz-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.quiz-progress {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--text-m);
+  font-weight: 700;
+}
+
+.quiz-stage {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.quiz-stage > .board-wrap {
+  --cell-size: min(34px, calc((100vw - 24px - 2 * var(--space-4) - 4px) / 9));
+  justify-self: center;
+  width: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+}
+
+.quiz-question {
+  margin: 0;
+  font-weight: 700;
+}
+
+.quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 420px) {
+  .quiz-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.quiz-option:disabled {
+  opacity: 0.55;
+}
+
+.quiz-option.is-correct,
+.quiz-option.is-correct:disabled {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  opacity: 1;
+}
+
+.quiz-option.is-wrong,
+.quiz-option.is-wrong:disabled {
+  border-color: var(--cell-error);
+  color: var(--cell-error);
+  opacity: 1;
+}
+
+/* 해설 자리는 답하기 전에도 비워 둔다 → 답해도 보기와 판이 움직이지 않는다 */
+.quiz-feedback {
+  display: grid;
+  gap: var(--space-1);
+  min-height: 7.5em;
+}
+
+.quiz-verdict {
+  margin: 0;
+  font-weight: 700;
+}
+
+.quiz-summary {
+  margin: 0;
+}
+
+.quiz-result {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.quiz-score {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: 800;
+}
+
+.quiz-again {
+  margin-top: var(--space-2);
 }
