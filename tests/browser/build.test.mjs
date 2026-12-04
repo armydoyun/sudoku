@@ -871,7 +871,7 @@ test("위치 짚기는 떨어진 칸·하우스·연결된 묶음에 같은 바�
         const pixel = new DOMPoint(x + width * horizontal, y + height * vertical).matrixTransform(
           layer.getScreenCTM().inverse()
         );
-        return [...layer.children].map(path => path.isPointInFill(pixel));
+        return [...layer.querySelectorAll(".loc-peek-fill, .loc-peek-outline")].map(path => path.isPointInFill(pixel));
       },
       [index, horizontal, vertical]
     );
@@ -1089,6 +1089,18 @@ test("힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸�
     .first()
     .evaluate(n => n.style.getPropertyValue("--peek-ink"));
   assert.notEqual(ink, "");
+  const ring = page.locator("#board .loc-peek-cands > span").first();
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const { shadow, opacity, animations } = await ring.evaluate(node => ({
+      shadow: getComputedStyle(node).boxShadow,
+      opacity: getComputedStyle(node.parentElement).opacity,
+      animations: node.parentElement.getAnimations().length,
+    }));
+    assert.equal(new Set(shadow.match(/rgba?\([^)]*\)/g)).size, 2, "후보 고리에 두 대비색을 쓴다");
+    assert.equal(opacity, "1");
+    assert.equal(animations, 0);
+  }
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -2096,6 +2108,7 @@ const openHintFixture = async (page, seed, technique) => {
 const gridThin = 0x0d25ad;
 const gridThick = 0x078311;
 const outlineInk = 0xee00ce;
+const keylineInk = 0xffc901;
 const gridInk = ink => ink === 1 || ink === 2;
 
 const boardPixels = async (page, style = "", boardOnly = false) => {
@@ -2119,7 +2132,7 @@ const boardPixels = async (page, style = "", boardOnly = false) => {
       }
       return { width, height, pixels: ink.toBase64() };
     },
-    { data: png.toString("base64"), colors: [gridThin, gridThick, outlineInk] }
+    { data: png.toString("base64"), colors: [gridThin, gridThick, outlineInk, keylineInk] }
   );
   return { width, height, ink: Buffer.from(pixels, "base64") };
 };
@@ -2157,10 +2170,12 @@ test("위치 짚기 외곽선은 일반 구분선·상자 경계·판 테두리 
       await openPuzzle(page, SEED, "hard-plus");
       await page.locator("#hint").click();
       const ref = page.locator("#hint-text .loc-ref").first();
-      const [thin, thick, outline] = [gridThin, gridThick, outlineInk].map(rgb => rgb.toString(16).padStart(6, "0"));
+      const [thin, thick, outline, keyline] = [gridThin, gridThick, outlineInk, keylineInk].map(rgb =>
+        rgb.toString(16).padStart(6, "0")
+      );
       await page.addStyleTag({
         content: `.board-wrap { --grid-line: #${thin}; --grid-box: #${thick} }
-          .loc-peek { --peek-ink: #${outline} !important; animation: none }
+          .loc-peek { --peek-ink: #${outline} !important; --surface: #${keyline} }
           .board-lines .board-selection { visibility: hidden }
           ${noHighlight}`,
       });
@@ -2178,6 +2193,7 @@ test("위치 짚기 외곽선은 일반 구분선·상자 경계·판 테두리 
         const where = `${width}px DPR ${deviceScaleFactor} ${JSON.stringify(target)}`;
         assert.deepEqual([on.width, on.height], [off.width, off.height], where);
         assert.ok(on.ink.includes(3), `${where}: 외곽선이 보인다`);
+        assert.ok(on.ink.includes(4), `${where}: 안쪽 대비선이 보인다`);
         const changed = off.ink.findIndex((ink, pixel) => gridInk(ink) && on.ink[pixel] !== ink);
         assert.equal(changed, -1, `${where}: 격자선이나 판 테두리를 덮었다`);
         await ref.evaluate(node =>

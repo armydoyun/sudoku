@@ -27,7 +27,7 @@ export const createPeek = (board, lines) => {
   };
   return {
     /**
-     * 칸·단위·후보를 짚는다(범례 꼬리표는 여러 개). 다시 붙여 깜박임을 처음부터.
+     * 칸·단위·후보를 짚는다(범례 꼬리표는 여러 개).
      * 후보는 칸 안 3×3 메모 자리(1은 왼쪽 위, 9는 오른쪽 아래)에 고리를 그린다.
      * @param {{ cells?: number[], units?: number[], cands?: Array<[number, number]>, ink?: string }} target
      *   ink: 짚는 색(그룹 색·지울 후보 색). 없으면 강조색

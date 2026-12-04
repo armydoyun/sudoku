@@ -41,6 +41,7 @@ const geometry = board => {
     y0,
     y1,
     BW,
+    LW,
     OW: px(2),
     X,
     Y,
@@ -212,13 +213,16 @@ export const createBoardLines = (board, host) => {
   /** @type {ReturnType<typeof geometry> | null} 마지막으로 그린 기하(고른 칸만 바뀌면 다시 재지 않는다) */
   let last = null;
   /** @param {ReturnType<typeof geometry>} g */
-  const paintPeek = ({ X, Y, lw, OW }) => {
+  const paintPeek = ({ X, Y, lw, LW, OW }) => {
     if (!peek) return;
     const { cells, layer } = peek;
     /** @type {Array<[number, number, number, number]>} */
     const fills = [];
-    /** @type {Array<[number, number, number, number]>} */
-    const borders = [];
+    /** @type {Array<{ cls: string, width: number, bands: Array<[number, number, number, number]> }>} */
+    const outlines = [
+      { cls: "loc-peek-keyline", width: OW + LW, bands: [] },
+      { cls: "loc-peek-outline", width: OW, bands: [] },
+    ];
     const has = (/** @type {number} */ row, /** @type {number} */ col) =>
       col >= 0 && col < 9 && cells.has(row * 9 + col);
     for (const cell of cells) {
@@ -232,19 +236,21 @@ export const createBoardLines = (board, host) => {
       // 바탕은 묶음 내부의 구분선까지 채운다. 테두리는 칸의 안쪽 면에서만 그린다.
       fills.push([left, top, after ? X[col + 1] : right, bottom]);
       if (below) fills.push([left, bottom, after && has(row + 1, col + 1) ? X[col + 1] : right, Y[row + 1]]);
-      if (!above) borders.push([left, top, right, top + OW]);
-      if (!below) borders.push([left, bottom - OW, right, bottom]);
-      if (!before) borders.push([left, top, left + OW, bottom]);
-      if (!after) borders.push([right - OW, top, right, bottom]);
-      // 오목한 모서리에도 칸 안쪽에 테두리를 그린다.
-      if (above && before && !has(row - 1, col - 1)) borders.push([left, top, left + OW, top + OW]);
-      if (above && after && !has(row - 1, col + 1)) borders.push([right - OW, top, right, top + OW]);
-      if (below && before && !has(row + 1, col - 1)) borders.push([left, bottom - OW, left + OW, bottom]);
-      if (below && after && !has(row + 1, col + 1)) borders.push([right - OW, bottom - OW, right, bottom]);
+      // 넓은 대비선을 먼저 깔고 강조색을 덧그려 대비선이 안쪽에만 보이게 한다.
+      for (const { width, bands } of outlines) {
+        if (!above) bands.push([left, top, right, top + width]);
+        if (!below) bands.push([left, bottom - width, right, bottom]);
+        if (!before) bands.push([left, top, left + width, bottom]);
+        if (!after) bands.push([right - width, top, right, bottom]);
+        if (above && before && !has(row - 1, col - 1)) bands.push([left, top, left + width, top + width]);
+        if (above && after && !has(row - 1, col + 1)) bands.push([right - width, top, right, top + width]);
+        if (below && before && !has(row + 1, col - 1)) bands.push([left, bottom - width, left + width, bottom]);
+        if (below && after && !has(row + 1, col + 1)) bands.push([right - width, bottom - width, right, bottom]);
+      }
     }
     layer.replaceChildren();
     pathOf(layer, "loc-peek-fill", rectsPath(fills));
-    pathOf(layer, "loc-peek-outline", rectsPath(borders));
+    for (const { cls, bands } of outlines) pathOf(layer, cls, rectsPath(bands));
     selection.after(layer);
   };
   const paintSelection = () => {
