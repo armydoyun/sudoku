@@ -228,3 +228,46 @@ test("위치 짚기: 힌트 글에서 칸·행·열·상자 이름을 찾고, �
   assert.deepEqual(parseLocations("위치 없음"), [{ text: "위치 없음" }]);
   assert.deepEqual(parseLocations(""), []);
 });
+
+test("힌트 설명 레퍼런스: 그룹(A·B·C), 중심·날개, 링크, 지시어(이 칸·이 칸들)를 보드 대상에 연결한다", async () => {
+  const { parseHintRefs } = await import("../../js/core/hint-explanation.js");
+  const wingVisual = {
+    units: [],
+    cells: [
+      { cell: 0, role: "pivot", group: "A" },
+      { cell: 1, role: "pattern", group: "B" },
+      { cell: 9, role: "pattern", group: "C" },
+    ],
+    cands: [
+      { cell: 10, digit: 5, role: "off" },
+      { cell: 11, digit: 5, role: "off" },
+    ],
+    links: [{ from: [0, 1], to: [1, 1], strong: true }],
+  };
+  const wingParts = parseHintRefs(
+    "중심 A와 날개 B와 C를 보고, 두 날개를 모두 보는 이 칸들에는 5가 들어갈 수 없어요. 강한 링크도 확인해요.",
+    wingVisual
+  );
+  const byText = t => wingParts.find(p => p.text === t);
+  assert.equal(byText("중심 A")?.group, "A");
+  assert.deepEqual(byText("중심 A")?.cells, [0]);
+  assert.equal(byText("날개 B")?.group, "B");
+  assert.deepEqual(byText("날개 B")?.cells, [1]);
+  assert.equal(byText("C")?.group, "C");
+  assert.deepEqual(byText("C")?.cells, [9]);
+  assert.deepEqual(byText("두 날개")?.cells, [1, 9]);
+  assert.deepEqual(byText("이 칸들")?.cells, [10, 11]);
+  assert.equal(byText("강한 링크")?.links, "strong");
+
+  // 영문 약어(AIC·ALS·BUG·3D) 안의 A·B·C·D는 그룹으로 잘못 잡지 않는다
+  const acronymParts = parseHintRefs("AIC와 ALS, BUG, 3D Medusa의 A 그룹과 B 그룹", {
+    units: [],
+    cells: [],
+    cands: [
+      { cell: 2, digit: 4, role: "a" },
+      { cell: 3, digit: 4, role: "b" },
+    ],
+    links: [],
+  });
+  assert.equal(acronymParts.filter(p => p.group).map(p => p.text).join(","), "A 그룹,B 그룹");
+});

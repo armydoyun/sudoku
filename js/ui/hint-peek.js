@@ -34,8 +34,11 @@ export const bindLocationPeek = (board, text) => {
       cands: (cands ? cands.split(",") : []).map(
         p => /** @type {[number, number]} */ (/** @type {unknown} */ (p.split(":").map(Number)))
       ),
-      // 꼬리표는 제 색(그룹 색·지울 후보 색)으로 짚는다. 위치 이름은 강조색
-      ink: ref.classList.contains("hint-tag") ? getComputedStyle(ref).getPropertyValue("--hint-ink").trim() : "",
+      // 꼬리표와 본문 그룹 이름은 제 색(그룹 색·지울 후보 색)으로 짚는다. 위치 이름은 강조색
+      ink:
+        ref.classList.contains("hint-tag") || ref.dataset.group
+          ? getComputedStyle(ref).getPropertyValue("--hint-ink").trim()
+          : "",
     });
   };
   const reset = () => {

@@ -948,19 +948,19 @@ body[data-pad="hide"] .key-guide {
 
 :is(.hint-overlay, .board-lines)
   :is(.area-cover, .area-line-cover, .area-cell-b, .area-line-b, .mark-b, [data-group="B"]),
-.hint-tags [data-group="B"] {
+:is(.hint-tags, .hint-text) [data-group="B"] {
   --hint-ink: var(--hint-two);
 }
 
-:is(.hint-overlay, .hint-tags, .board-lines) [data-group="A"] {
+:is(.hint-overlay, .hint-tags, .hint-text, .board-lines) [data-group="A"] {
   --hint-ink: var(--hint-on);
 }
 
-:is(.hint-overlay, .hint-tags, .board-lines) [data-group="C"] {
+:is(.hint-overlay, .hint-tags, .hint-text, .board-lines) [data-group="C"] {
   --hint-ink: var(--hint-four);
 }
 
-:is(.hint-overlay, .hint-tags, .board-lines) [data-group="D"] {
+:is(.hint-overlay, .hint-tags, .hint-text, .board-lines) [data-group="D"] {
   --hint-ink: var(--hint-result);
 }
 
@@ -1380,8 +1380,16 @@ body[data-pad="hide"] .key-guide {
   background: var(--surface-2);
 }
 
+.loc-ref[data-group]:not(.hint-tag) {
+  text-decoration-color: color-mix(in srgb, var(--hint-ink) 70%, transparent);
+}
+
 .loc-ref:not(.hint-tag):is(:hover, [aria-pressed="true"]) {
   text-decoration: underline solid var(--text);
+}
+
+.loc-ref[data-group]:not(.hint-tag):is(:hover, [aria-pressed="true"]) {
+  text-decoration-color: var(--hint-ink);
 }
 
 .loc-ref:focus-visible {

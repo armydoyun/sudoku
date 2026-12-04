@@ -1,6 +1,6 @@
 import { segmented, setSegmented } from "./components.js";
 import { el } from "./dom.js";
-import { parseLocations } from "../core/logic/grid.js";
+import { collectGroups, parseHintRefs } from "../core/hint-explanation.js";
 
 /** @typedef {import("../core/logic/step.js").Visual} Visual */
 
@@ -13,25 +13,37 @@ export const resultOnly = visual => {
 };
 
 /**
- * 설명 글. 위치 이름(칸·행·열·상자)은 짚을 수 있는 조각(.loc-ref)으로: 마우스를 올리거나 누르면 판에서 그 자리를 보인다
- * (js/ui/game.js가 이 조각들의 이벤트를 한곳에서 받는다).
+ * 설명 글. 위치 이름·그룹·링크·지시어는 짚을 수 있는 조각(.loc-ref)으로: 마우스를 올리거나 누르면 판에서 그 자리를 보인다
+ * (js/ui/hint-peek.js가 이 조각들의 이벤트를 한곳에서 받는다).
  * @param {string} text
+ * @param {Visual} [visual]
  */
-export const locationText = text =>
-  parseLocations(text).map(({ text, cell, unit }) =>
-    cell === undefined && unit === undefined
-      ? text
-      : el("span", {
-          class: "loc-ref",
-          role: "button",
-          tabIndex: 0,
-          title: "판에서 위치 보기",
-          "aria-pressed": "false",
-          "data-cell": cell === undefined ? undefined : String(cell),
-          "data-unit": unit === undefined ? undefined : String(unit),
-          text,
-        })
-  );
+export const locationText = (text, visual) =>
+  parseHintRefs(text, visual).map(part => {
+    const hasTarget =
+      part.cell !== undefined ||
+      part.unit !== undefined ||
+      Boolean(part.cells?.length) ||
+      Boolean(part.units?.length) ||
+      Boolean(part.cands?.length) ||
+      Boolean(part.links);
+    if (!hasTarget) return part.text;
+    return el("span", {
+      class: "loc-ref",
+      role: "button",
+      tabIndex: 0,
+      title: "판에서 위치 보기",
+      "aria-pressed": "false",
+      "data-cell": part.cell === undefined ? undefined : String(part.cell),
+      "data-unit": part.unit === undefined ? undefined : String(part.unit),
+      "data-cells": part.cells?.length ? [...new Set(part.cells)].join(",") : undefined,
+      "data-units": part.units?.length ? [...new Set(part.units)].join(",") : undefined,
+      "data-cands": part.cands?.length ? [...new Set(part.cands.map(([c, d]) => `${c}:${d}`))].join(",") : undefined,
+      "data-group": part.group,
+      "data-links": part.links,
+      text: part.text,
+    });
+  });
 
 /**
  * 범례 꼬리표 하나: [색 견본(그룹이면 글자)] [이름]. 위치 이름처럼 짚을 수 있다(.loc-ref) —
@@ -64,7 +76,7 @@ const legendTag = ({ label, kind, cells = [], units = [], cands = [], group, lin
  * @param {Map<number, number>} [carried] 앞 단계에서 지워진 후보(칸 → 숫자 비트)를 판에 옅게 보이는 중
  */
 export const renderExplanation = (container, text, visual, examples, carried = new Map()) => {
-  container.replaceChildren(el("p", {}, ...locationText(text)));
+  container.replaceChildren(el("p", {}, ...locationText(text, visual)));
   const tags = el("div", { class: "hint-tags", role: "group", "aria-label": "표시 안내" });
   const marksOf = (/** @type {string} */ role) => visual.cands.filter(m => m.role === role);
   /** @type {Array<[string, string, string]>} [역할, 이름, 모양] */
@@ -76,24 +88,7 @@ export const renderExplanation = (container, text, visual, examples, carried = n
     ["assumed-out", "가정에서 빠짐", "assumed-out"],
   ];
   // 그룹: 칸 테두리·후보·단위에 붙은 같은 글자(중심이 있으면 "중심")
-  /** @type {Map<string, { pivot: boolean, cells: number[], units: number[], cands: Array<[number, number]> }>} */
-  const groups = new Map();
-  const groupOf = (/** @type {string} */ name) => {
-    const g = groups.get(name) ?? { pivot: false, cells: [], units: [], cands: [] };
-    groups.set(name, g);
-    return g;
-  };
-  for (const { cell, group, role } of visual.cells)
-    if (group) {
-      const g = groupOf(group);
-      g.cells.push(cell);
-      if (role === "pivot") g.pivot = true;
-    }
-  for (const { cell, digit, group, role } of visual.cands) {
-    const name = group ?? (role === "a" || role === "b" ? role.toUpperCase() : undefined);
-    if (name) groupOf(name).cands.push([cell, digit]);
-  }
-  for (const { unit, group } of visual.units) if (group) groupOf(group).units.push(unit);
+  const groups = collectGroups(visual);
   // 이름: 중심이 있으면 나머지는 날개(XY-Wing류), 칸 묶음이면 묶음(ALS·체인), 후보만 칠한 색이면 그룹(색칠)
   const hasPivot = [...groups.values()].some(g => g.pivot);
   const labelOf = (/** @type {{ pivot: boolean, cells: number[] }} */ g) =>
