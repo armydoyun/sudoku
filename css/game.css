@@ -1453,7 +1453,7 @@ body[data-pad="hide"] .key-guide {
 }
 
 /* 견본: 칠할 색 위에 번호(숫자 키 1–6과 같다) */
-.color-strip .color-chip[data-color]:not([data-color="0"]) {
+:is(.color-strip, .cell-picker) .color-chip[data-color]:not([data-color="0"]) {
   background-image: linear-gradient(var(--chip-mark), var(--chip-mark));
 }
 
@@ -1511,4 +1511,60 @@ body.is-editing .share-game {
 
 .stage.is-editing .hint-feedback {
   color: var(--text);
+}
+
+/* ---- 칸 옆 숫자판(js/ui/cell-picker.js): 마우스로 칸을 오른쪽 클릭·더블클릭하면 그 칸 옆에 겹쳐 뜬다 ----
+   [1 2 3 / 4 5 6 / 7 8 9 / 메모 · 지우기], 색칠 모드는 [색 1–6 / 지우기]. 판 위에 떠서 판·버튼 자리는 그대로 */
+.cell-picker {
+  --picker-key: 36px;
+  position: absolute;
+  z-index: 5;
+  display: none;
+  padding: var(--space-2);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.cell-picker.is-open {
+  display: block;
+}
+
+.picker-digits,
+.picker-colors {
+  display: grid;
+  grid-template-columns: repeat(3, var(--picker-key));
+  gap: var(--space-1);
+}
+
+.cell-picker[data-mode="color"] .picker-digits,
+.cell-picker:not([data-mode="color"]) .picker-colors {
+  display: none;
+}
+
+.picker-foot {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--picker-key);
+  gap: var(--space-1);
+}
+
+.cell-picker .picker-key,
+.cell-picker .picker-erase {
+  --btn-size: var(--picker-key);
+  --btn-px: 0px;
+  --btn-font: var(--text-xl);
+  font-family: var(--font-num);
+}
+
+.cell-picker .picker-note {
+  --btn-size: var(--picker-key);
+  --btn-px: var(--space-2);
+  --btn-font: var(--text-m);
+}
+
+.picker-colors > .picker-erase {
+  grid-column: 1 / -1;
+  width: 100%;
 }

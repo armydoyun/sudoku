@@ -1021,6 +1021,63 @@ test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 �
   await ctx.close();
 });
 
+test("칸 옆 숫자판: 오른쪽 클릭·더블클릭으로 칸 옆에 뜨고, 숫자는 넣고 닫히며 메모는 열린 채, 색칠 모드는 색", async () => {
+  const { ctx, page, errors } = await openApp();
+  const { puzzle } = await openPuzzle(page);
+  const [a, b, c] = puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 3);
+  const given = puzzle.findIndex(d => d);
+  const picker = page.locator(".cell-picker");
+  const isOpen = () => picker.evaluate(n => n.classList.contains("is-open"));
+  assert.equal(await isOpen(), false, "평소에는 보이지 않는다");
+  const boardBox = await page.locator("#board").boundingBox();
+
+  // 오른쪽 클릭 → 그 칸이 골라지고 옆에 뜬다(판 안). 숫자를 누르면 넣고 닫힌다
+  await cell(page, a).click({ button: "right" });
+  assert.equal(await isOpen(), true);
+  assert.equal(await cell(page, a).getAttribute("aria-selected"), "true");
+  const box = await picker.boundingBox();
+  assert.ok(box && boardBox && box.x >= boardBox.x - 1 && box.x + box.width <= boardBox.x + boardBox.width + 1);
+  await picker.locator('[data-value="4"]').click();
+  assert.equal(await cell(page, a).textContent(), "4");
+  assert.equal(await isOpen(), false);
+
+  // 더블클릭 → 메모: 숫자를 눌러도 열린 채, 켜진 후보는 눌린 모양
+  await cell(page, b).dblclick();
+  assert.equal(await isOpen(), true);
+  await picker.locator(".picker-note").click();
+  await picker.locator('[data-value="2"]').click();
+  await picker.locator('[data-value="7"]').click();
+  assert.equal(await isOpen(), true);
+  assert.equal(await picker.locator('[data-value="2"]').getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await cell(page, b)
+      .locator(".note")
+      .evaluateAll(n => n.map(x => x.textContent).join("")),
+    "27"
+  );
+  // Esc는 숫자판만 닫는다(게임 화면 그대로)
+  await page.keyboard.press("Escape");
+  assert.equal(await isOpen(), false);
+  assert.equal(await page.evaluate(() => document.body.dataset.screen), "play");
+  await page.keyboard.press("n");
+
+  // 주어진 칸에는 뜨지 않는다. 바깥을 누르면 닫힌다
+  await cell(page, given).click({ button: "right" });
+  assert.equal(await isOpen(), false);
+  await cell(page, c).click({ button: "right" });
+  await page.locator("#hud-time").click();
+  assert.equal(await isOpen(), false);
+
+  // 색칠 모드: 색 견본이 뜨고 고르면 칠한다(주어진 칸도)
+  await page.keyboard.press("k");
+  await cell(page, given).click({ button: "right" });
+  assert.equal(await isOpen(), true);
+  await picker.locator('[data-color="3"]').click();
+  assert.equal(await cell(page, given).evaluate(n => n.style.getPropertyValue("--mark")), "var(--mark-3)");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("칸 색칠: 색칠 모드에서 1–6은 고른 칸에 색, 0은 지우기. 숫자 현황 자리에 색 견본, 저장된다", async () => {
   const { ctx, page, errors } = await openApp();
   const { puzzle } = await openPuzzle(page);
