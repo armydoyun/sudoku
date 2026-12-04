@@ -54,21 +54,24 @@ export const quizRound = (seed, level) => {
  * 끝으로 보기 넷을 모두 이 판에 다시 대어 보아, 찾는 것이 정답 하나뿐일 때만 문제로 낸다.
  * @param {{ technique: string, seed: number }} pick
  * @param {number} seed 보기 고르기·섞기에 쓰는 시드
+ * @param {QuizLevel} [level] 선택한 문제 범위(오답 보기도 같은 범위에서 먼저 고른다)
  */
-export const quizQuestion = ({ technique, seed: boardSeed }, seed) => {
+export const quizQuestion = ({ technique, seed: boardSeed }, seed, level) => {
   const game = generatePractice(technique, boardSeed);
   const scene = game && practiceScene(game);
   if (!game || !scene) return null;
   const rng = createRng(seed);
   const tier = ALL_TECHNIQUE_BY_ID[technique].tier;
+  const scopeIds = level ? new Set(QUIZ_LEVELS.find(l => l.value === level)?.ids ?? []) : null;
   const applies = (/** @type {string} */ id) =>
     Boolean(ALL_TECHNIQUE_BY_ID[id].find({ values: game.puzzle.slice(), cands: scene.cands.slice() }));
-  // 등급이 가까운 것부터(같은 거리끼리는 섞어서). 기초 판은 다른 기초 해법도 대개 쓸 수 있어 더 먼 등급까지 본다
-  const distance = (/** @type {number} */ t) => Math.max(1, Math.abs(t - tier));
+  // 선택한 범위 안과 같은 등급을 먼저 두고, 부족할 때만 인접 등급으로 넓힌다
+  const rank = (/** @type {(typeof ALL_TECHNIQUES)[number]} */ t) =>
+    (scopeIds && !scopeIds.has(t.id) ? 10 : 0) + Math.abs(t.tier - tier);
   const near = shuffle(
     ALL_TECHNIQUES.filter(t => t.id !== technique),
     rng
-  ).sort((a, b) => distance(a.tier) - distance(b.tier));
+  ).sort((a, b) => rank(a) - rank(b));
   /** @type {string[]} */
   const wrong = [];
   for (const t of near) {

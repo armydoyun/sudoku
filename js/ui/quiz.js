@@ -88,10 +88,19 @@ export const openQuiz = (dialog, { onPractice }) => {
   const fetchQuestion = i => {
     const known = made.get(i);
     if (known) return known;
+    const token = roundToken;
+    const roundSeed = seed;
+    const roundLevel = level;
     const pick = round[i];
     const promise = (async () => {
       for (let k = 0; k < 5; k++) {
-        const q = await requestQuiz({ technique: pick.technique, seed: pick.seed + k * 7919 }, seed + i * 101 + k);
+        if (token !== roundToken) return null;
+        const q = await requestQuiz(
+          { technique: pick.technique, seed: pick.seed + k * 7919 },
+          roundSeed + i * 101 + k,
+          roundLevel
+        );
+        if (token !== roundToken) return null;
         if (q) return q;
       }
       return null;
@@ -119,8 +128,18 @@ export const openQuiz = (dialog, { onPractice }) => {
     practice.disabled = true;
     next.disabled = true;
     progress.textContent = `${index + 1}/${round.length} · 맞힘 ${correct}`;
-    // 판을 만드는 동안: 판 자리를 그대로 비워 둔다(보기·해설 자리가 흔들리지 않게)
-    stage.replaceChildren(el("div", { class: "quiz-loading", text: "문제를 만드는 중…" }));
+    // 판을 만드는 동안: 실제 문제 화면과 같은 스켈레톤 구조로 창 크기를 유지한다
+    stage.replaceChildren(
+      el("div", { class: "quiz-loading", "aria-busy": "true", text: "문제를 만드는 중…" }),
+      el("p", { class: "quiz-question", text: "후보까지 적힌 이 판에서 지금 쓸 수 있는 해법은 무엇일까요?" }),
+      el("p", { class: "quiz-verdict", "aria-hidden": "true" }),
+      el(
+        "div",
+        { class: "quiz-options", "aria-hidden": "true" },
+        ...Array.from({ length: 4 }, () => el("div", { class: "quiz-option-skeleton" }))
+      ),
+      el("div", { class: "quiz-feedback", "aria-hidden": "true" })
+    );
     const ready = await fetchQuestion(at).catch(() => null);
     if (token !== roundToken || at !== index) return;
     question = ready;

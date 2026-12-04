@@ -1,4 +1,4 @@
-import { ALL_TECHNIQUE_BY_ID, nextHintStep } from "./logic/extended.js";
+import { ALL_TECHNIQUES, ALL_TECHNIQUE_BY_ID, nextHintStep } from "./logic/extended.js";
 import { createGame } from "./game.js";
 import { samplePuzzle } from "./generator.js";
 import { ALL, bit, createGrid, popcount } from "./logic/grid.js";
@@ -175,23 +175,32 @@ export const generatePractice = (id, seed) => {
 /**
  * 시작 판에서 선택한 해법으로 가능한 한 수와 비교한다.
  * 일부 후보만 지웠으면 그 제거를 포함하는 한 수로 힌트를 이어 간다.
+ * allowOtherTechnique가 true(따라 하며 배우기)이면 다른 유효한 해법으로 찾은 수도 완료로 인정한다.
  * @param {Game} game
  * @param {Scene} scene
- * @returns {{ complete: boolean, correction: Hint | null, alternative?: Scene }}
+ * @param {{ allowOtherTechnique?: boolean }} [options]
+ * @returns {{ complete: boolean, correction: Hint | null, alternative?: Scene, otherTechnique?: string }}
  */
-export const practiceProgress = (game, { step, cands }) => {
+export const practiceProgress = (game, { step, cands }, { allowOtherTechnique = false } = {}) => {
   const technique = ALL_TECHNIQUE_BY_ID[step.technique];
   const grid = { values: game.puzzle, cands };
   /** @param {import("./logic/step.js").StepFilter} accept */
   const find = accept => (accept(step) ? step : technique.find(grid, accept));
   const entries = game.board.flatMap((value, cell) => (value && !game.puzzle[cell] ? [cell] : []));
   if (entries.length) {
-    if (
-      entries.length === 1 &&
-      step.placements.length &&
-      find(({ placements }) => placements.some(([cell, digit]) => cell === entries[0] && game.board[cell] === digit))
-    )
-      return { complete: true, correction: null };
+    if (entries.length === 1 && step.placements.length) {
+      /** @type {import("./logic/step.js").StepFilter} */
+      const matchesPlacement = ({ placements }) =>
+        placements.some(([cell, digit]) => cell === entries[0] && game.board[cell] === digit);
+      if (find(matchesPlacement)) return { complete: true, correction: null };
+      if (game.board[entries[0]] === game.solution[entries[0]]) {
+        const other = ALL_TECHNIQUES.find(t => t.id !== step.technique && t.find(grid, matchesPlacement));
+        if (other) {
+          if (allowOtherTechnique) return { complete: true, correction: null };
+          return { complete: false, correction: { kind: "mistake", cells: entries }, otherTechnique: other.id };
+        }
+      }
+    }
     return { complete: false, correction: { kind: "mistake", cells: entries } };
   }
   if (step.placements.length) return { complete: false, correction: null };
@@ -203,10 +212,18 @@ export const practiceProgress = (game, { step, cands }) => {
     /** @type {import("./logic/step.js").StepFilter} */
     const includesRemoved = ({ eliminations }) =>
       eliminations.filter(([cell, digit]) => removed[cell] & bit(digit)).length === count;
-    if (find(effect => effect.eliminations.length === count && includesRemoved(effect)))
-      return { complete: true, correction: null };
+    /** @type {import("./logic/step.js").StepFilter} */
+    const exactRemoved = effect => effect.eliminations.length === count && includesRemoved(effect);
+    if (find(exactRemoved)) return { complete: true, correction: null };
     const partial = find(includesRemoved);
     if (partial) return { complete: false, correction: null, alternative: { step: partial, cands } };
+    if (allowOtherTechnique) {
+      const removedSolution = removed.some((mask, cell) => mask & bit(game.solution[cell]));
+      if (!removedSolution) {
+        const other = ALL_TECHNIQUES.find(t => t.id !== step.technique && t.find(grid, exactRemoved));
+        if (other) return { complete: true, correction: null };
+      }
+    }
   }
 
   const expected = cands.slice();

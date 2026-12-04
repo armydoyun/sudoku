@@ -40,7 +40,7 @@ import { cellName, createGrid } from "../core/logic/grid.js";
 import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
-import { explainStep } from "../core/hint-explanation.js";
+import { explainStepForDetail } from "../core/hint-explanation.js";
 import { createOverlay } from "./hint-overlay.js";
 import { createBoardLines } from "./board-lines.js";
 import { bindLocationPeek } from "./hint-peek.js";
@@ -978,7 +978,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   };
 
   /** @param {Game} g */
-  const goalReached = g => (exercise ? practiceProgress(g, exercise).complete : isComplete(g));
+  const checkPractice = g =>
+    exercise ? practiceProgress(g, exercise, { allowOtherTechnique: Boolean(guide) }) : null;
+  /** @param {Game} g */
+  const goalReached = g => (exercise ? Boolean(checkPractice(g)?.complete) : isComplete(g));
 
   /**
    * 숫자 하나를 넣거나(숫자 모드) 메모를 켜고 끈다(메모 모드). 0은 지우기.
@@ -1009,10 +1012,12 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
         : place(game, selected, value, { autoClear: getSettings().autoClearNotes });
     }
     if (!changed) return;
-    const progress = exercise && practiceProgress(game, exercise);
-    const feedback = progress?.correction
-      ? "이 해법으로 바꿀 칸과 후보를 다시 살펴봐요. 되돌리거나 ‘다음 한 수’로 확인할 수 있어요."
-      : "";
+    const progress = checkPractice(game);
+    const feedback = progress?.otherTechnique
+      ? `맞는 숫자지만 ${techniqueName(progress.otherTechnique)}로 찾은 수예요. 이번 연습은 ${techniqueName(exercise.step.technique)}로 찾아봐요.`
+      : progress?.correction
+        ? "이 해법으로 바꿀 칸과 후보를 다시 살펴봐요. 되돌리거나 ‘다음 한 수’로 확인할 수 있어요."
+        : "";
     clearHint(feedback);
     if (feedback) announce(feedback);
     if (!editing && (progress?.complete ?? isComplete(game))) {
@@ -1181,10 +1186,10 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
             },
           ]
         : [];
-    // 요약 설정이면 해법마다 마지막 설명 장면과 결론만
-    const brief = getSettings().hintDetail === "brief";
+    // 자세히면 전문가·확장 해법 원리부터 단계별로, 요약이면 해법마다 마지막 설명 장면과 결론만
+    const detail = getSettings().hintDetail;
     const perScene = scenes.map(scene =>
-      (brief ? explainStep(scene, board).slice(-2) : explainStep(scene, board)).map(frame => ({
+      explainStepForDetail(scene, board, detail).map(frame => ({
         ...frame,
         title: chipOf(scene.step.technique),
         cands: scene.cands,
@@ -1242,7 +1247,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     if (!game || paused || finished || editing) return;
     if (type === "digit" && eliminates()) return;
     if (type && (!hs || hs.type !== type)) {
-      const progress = exercise && practiceProgress(game, exercise);
+      const progress = checkPractice(game);
       /** @type {import("../core/hint.js").Hint | null} */
       const hint = progress
         ? (progress.correction ?? { kind: "next", scene: progress.alternative ?? exercise })

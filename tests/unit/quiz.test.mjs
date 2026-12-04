@@ -65,6 +65,15 @@ test("퀴즈 문제: 해법마다 새로 만든 판 여러 개에서, 보기 넷
   }
 });
 
+test("퀴즈 문제: 기초·중급 범위를 넘기면 오답 보기도 같은 범위 안에서 먼저 고른다", () => {
+  const basicIds = new Set(QUIZ_LEVELS.find(l => l.value === "basic").ids);
+  for (const technique of ["pointing", "claiming", "naked-pair", "hidden-pair"]) {
+    const q = quizQuestion({ technique, seed: 101 }, 101, "basic");
+    assert.ok(q, technique);
+    for (const option of q.options) assert.ok(basicIds.has(option), `${technique}: 범위 밖 보기 ${option}`);
+  }
+});
+
 test("점수 한 줄", () => {
   assert.match(quizVerdict(10, 10), /10문제 중 10개.*모두/);
   assert.match(quizVerdict(3, 10), /10문제 중 3개/);

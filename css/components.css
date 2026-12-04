@@ -588,16 +588,40 @@
   --cell-size: min(34px, calc((100vw - 24px - 2 * var(--space-4) - 4px) / 9));
 }
 
-/* 문제를 만드는 동안: 판 자리만큼 비워 둔다 */
+/* 문제를 만드는 동안: 보드 크기와 3×3 격자 윤곽을 유지한 스켈레톤 */
 .quiz-loading {
   display: grid;
   place-items: center;
   justify-self: center;
   width: calc(var(--cell-size) * 9 + var(--board-border) * 2);
   height: calc(var(--cell-size) * 9 + var(--board-border) * 2);
-  border: var(--border-w) dashed var(--border);
-  border-radius: var(--radius-l);
+  border: var(--board-border) solid var(--border);
+  border-radius: var(--radius-m);
+  background:
+    repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(var(--cell-size) * 3 - 1px),
+      var(--border) calc(var(--cell-size) * 3 - 1px),
+      var(--border) calc(var(--cell-size) * 3)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--cell-size) * 3 - 1px),
+      var(--border) calc(var(--cell-size) * 3 - 1px),
+      var(--border) calc(var(--cell-size) * 3)
+    ),
+    var(--surface-2);
   color: var(--text-dim);
+  font-weight: 700;
+}
+
+.quiz-option-skeleton {
+  height: var(--control-h);
+  border: var(--border-w) dashed var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
 }
 
 .quiz-stage > .board-wrap {

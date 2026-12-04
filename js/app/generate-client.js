@@ -82,5 +82,5 @@ const request = async (task, args) => {
 export const requestPuzzle = (seed, level) => request("puzzle", [seed, level]);
 /** 새 해법 연습 판(번호마다 다른 판) @param {string} technique @param {number} seed */
 export const requestPractice = (technique, seed) => request("practice", [technique, seed]);
-/** 해법 퀴즈 문제 하나 @param {{ technique: string, seed: number }} pick @param {number} seed */
-export const requestQuiz = (pick, seed) => request("quiz", [pick, seed]);
+/** 해법 퀴즈 문제 하나 @param {{ technique: string, seed: number }} pick @param {number} seed @param {import("../core/quiz.js").QuizLevel} [level] */
+export const requestQuiz = (pick, seed, level) => request("quiz", level ? [pick, seed, level] : [pick, seed]);

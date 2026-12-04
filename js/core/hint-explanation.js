@@ -2,6 +2,8 @@
 // 장면 = 관찰 → 이유 → 결론. 마지막 장면(결과)은 앞 장면들에서 보인 근거(단서 칸·막힌 후보·근거 후보·링크)를
 // 모두 모아 "근거와 결과"로 함께 보인다 — 마지막에 본 단위의 근거만 남지 않게.
 import { CELL_UNITS, UNITS, bit, boxOf, cellName, digitsOf, josa, sees, unitName } from "./logic/grid.js";
+import { ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "./logic/extended.js";
+import { NAME_NOTE, SUMMARY } from "./glossary.js";
 import { onCands } from "./logic/step.js";
 
 /** @typedef {import("./hint.js").Scene} Scene */
@@ -1490,4 +1492,31 @@ export const explainStep = (scene, board) => {
     ...lesson,
     resultFrame(step, lesson, undefined, FOCUSED_RESULT.has(step.technique) ? lessonBasis(lesson) : undefined),
   ];
+};
+
+/** 전문가·확장 해법 여부(자세히 모드에서 원리 개요 장면을 앞에 둔다) @param {string} id */
+export const isExpertTechnique = id => ALL_TECHNIQUE_BY_ID[id]?.tier === 4 || HINT_ONLY_IDS.has(id);
+
+/**
+ * 힌트 설명 설정("full" | "brief")에 맞춰 장면을 고른다.
+ * - full(자세히): 전문가·확장 해법은 원리(큰 그림) 장면을 맨 앞에 두어 처음 보는 사람도 구조를 잡고 따라가게 한다.
+ * - brief(요약): 해법마다 마지막 설명 장면과 결론만 남겨 숙련자가 빠르게 확인한다.
+ * @param {Scene} scene @param {number[]} board @param {"full" | "brief"} [detail]
+ * @returns {Explanation[]}
+ */
+export const explainStepForDetail = (scene, board, detail = "full") => {
+  const frames = explainStep(scene, board);
+  if (detail === "brief") return frames.slice(-2);
+  const id = scene.step.technique;
+  if (!isExpertTechnique(id)) return frames;
+  const summary = SUMMARY[id];
+  if (!summary) return frames;
+  const note = NAME_NOTE[id] ? ` ${NAME_NOTE[id]}` : "";
+  const introVisual = {
+    units: scene.step.visual.units,
+    cells: scene.step.visual.cells.filter(mark => mark.role !== "clue"),
+    cands: [],
+    links: [],
+  };
+  return [frame(`${summary}${note} 이제 판에서 핵심 자리부터 차례로 따라가 볼게요.`, introVisual), ...frames];
 };

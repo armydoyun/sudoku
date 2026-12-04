@@ -191,6 +191,39 @@ test("모든 해법의 힌트 설명: 글이 실제 결과와 맞고, 사슬은 
   }
 });
 
+test("따라 하며 배우기(allowOtherTechnique)는 다른 유효 해법으로 찾은 수도 완료로 인정한다", () => {
+  const game = createPractice("full-house", 0);
+  const scene = practiceScene(game);
+  // 1단계(full-house) 판에서 naked-single 칸 [20, 3]을 넣었을 때
+  place(game, 20, 3);
+  const strict = practiceProgress(game, scene);
+  assert.equal(strict.complete, false);
+  assert.equal(strict.otherTechnique, "naked-single");
+  const tutorial = practiceProgress(game, scene, { allowOtherTechnique: true });
+  assert.deepEqual(tutorial, { complete: true, correction: null });
+});
+
+test("전문가·확장 해법은 자세히 모드에서 원리 장면을 앞에 두고 요약 모드에서는 핵심 2장면만 남긴다", async () => {
+  const { explainStepForDetail, isExpertTechnique } = await import("../../js/core/hint-explanation.js");
+  const expertGame = createPractice("aic", 0);
+  const expertScene = practiceScene(expertGame);
+  const base = explainStep(expertScene, expertGame.board);
+  const full = explainStepForDetail(expertScene, expertGame.board, "full");
+  const brief = explainStepForDetail(expertScene, expertGame.board, "brief");
+  assert.equal(isExpertTechnique("aic"), true);
+  assert.equal(full.length, base.length + 1);
+  assert.ok(!full[0].visual.cands.some(m => m.role === "off" || m.role === "place"));
+  assert.equal(brief.length, 2);
+
+  const basicGame = createPractice("pointing", 0);
+  const basicScene = practiceScene(basicGame);
+  assert.equal(isExpertTechnique("pointing"), false);
+  assert.equal(
+    explainStepForDetail(basicScene, basicGame.board, "full").length,
+    explainStep(basicScene, basicGame.board).length
+  );
+});
+
 test("네이키드 싱글: 마지막 장면에 행·열·상자에서 본 단서 칸이 모두 남는다", () => {
   const game = createPractice("naked-single");
   const scene = practiceScene(game);
