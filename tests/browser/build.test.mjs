@@ -1559,15 +1559,20 @@ test("메모: N으로 메모 모드, Shift+숫자는 이번만 반대 모드, �
 
 for (const viewport of [
   { width: 320, height: 568 },
+  { width: 568, height: 320 },
+  { width: 681, height: 500 },
   { width: 844, height: 390 },
 ]) {
   test(`${viewport.width}×${viewport.height} 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다`, async () => {
     const { ctx, page } = await openApp({ viewport, mobile: true });
     const { puzzle, solution } = await openPuzzle(page, SEED, "intro");
     await page.evaluate(() => window.scrollTo(0, 0));
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= viewport.width);
     for (const selector of ["#board", "#pad [data-value='1']", "#pad [data-value='0']"]) {
       const bounds = await page.locator(selector).boundingBox();
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height, JSON.stringify({ selector, bounds }));
+      if (selector === "#board") assert.ok(Math.abs(bounds.width - bounds.height) < 1, JSON.stringify(bounds));
+      else assert.ok(bounds.width >= 44 && bounds.height >= 44, JSON.stringify(bounds));
     }
     const at = puzzle.indexOf(0);
     await cell(page, at).tap();

@@ -201,7 +201,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   const boardColumn = /** @type {HTMLElement} */ (hintCard.parentElement);
   const hintDocks = { wide: $("hint-dock"), narrow: $("hint-dock-pad") };
   const narrow = matchMedia("(max-width: 680px)");
-  const shortLandscape = matchMedia("(pointer: coarse) and (min-width: 681px) and (max-height: 500px)");
+  const shortLandscape = matchMedia(
+    "(pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape)"
+  );
   const touch = matchMedia("(pointer: coarse)");
   const DOCK_MARGIN = 16;
   const DOCK_WIDE_EXTRA = 80;

@@ -1537,7 +1537,8 @@ body.is-editing .share-game {
   display: none;
 }
 
-@media (pointer: coarse) and (max-width: 680px), (pointer: coarse) and (min-width: 681px) and (max-height: 500px) {
+@media (pointer: coarse) and (max-width: 680px),
+  (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
   body[data-screen="play"] .app {
     gap: var(--space-2);
     padding-block: var(--space-2);
@@ -1615,10 +1616,13 @@ body.is-editing .share-game {
   }
 }
 
-@media (pointer: coarse) and (min-width: 681px) and (max-height: 500px) {
+@media (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
   .stage:not(.is-editing) {
-    --cell-size: min(52px, calc((100dvh - var(--space-5) - var(--control-h-touch) - 4px) / 9));
-    --side-width: min(38vw, 20rem);
+    --side-width: clamp(calc(5 * var(--control-h-touch) + 4 * var(--space-2)), 38vw, 20rem);
+    --landscape-cell-height: calc((100dvh - var(--space-5) - var(--control-h-touch) - 2 * var(--board-border)) / 9);
+    --landscape-cell-width: calc((100vw - 3 * var(--space-4) - var(--side-width) - 2 * var(--board-border)) / 9);
+    --cell-size: clamp(var(--space-5), min(var(--landscape-cell-height), var(--landscape-cell-width)), 52px);
+    --board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
     grid-template-columns: var(--board-size) var(--side-width);
     grid-template-areas: "board board" "hud hud";
     gap: var(--space-2) var(--space-4);
@@ -1629,8 +1633,20 @@ body.is-editing .share-game {
     column-gap: var(--space-4);
   }
 
+  .stage:not(.is-editing) .stage-side {
+    display: grid;
+  }
+
   .stage:not(.is-editing) .stage-info {
     display: contents;
+  }
+
+  .stage:not(.is-editing) .hint-panel {
+    width: auto;
+  }
+
+  .stage:not(.is-editing) .hint-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .stage:not(.is-editing) .hud {
