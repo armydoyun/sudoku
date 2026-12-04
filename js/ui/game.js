@@ -14,7 +14,6 @@ import {
   applyHintStep,
   clearCells,
   digitCells,
-  eraseNotes,
   emptyCount,
   errorCells,
   fillNotes,
@@ -137,7 +136,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   /** @typedef {import("../core/logic/step.js").Visual} Visual */
   /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][] }} HintFrame */
   /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
-  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene | undefined>, applied: Set<number>, erased: Map<number, number>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
+  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene | undefined>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
   let hs = null;
   /** 흐린 후보를 그린 칸(내 메모를 잠시 가린다) */
   let ghosted = new Set();
@@ -164,7 +163,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     variant: "default",
     onClick: () => hintForward(),
   });
-  // 결과로 건너뛰기: 중간 장면을 건너 마지막(결과) 장면으로. 지나간 단계의 후보 지우기는 그대로 반영된다(goToFrame)
+  // 결과로 건너뛰기: 중간 장면을 건너 마지막(결과) 장면을 보여 준다.
   const skipBtn = iconButton({
     icon: "skip-end",
     label: "결과로 건너뛰기",
@@ -598,7 +597,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
 
   /**
    * 다음 숫자 힌트에서 지금 장면보다 앞 단계들이 지운 후보: 칸 → 숫자 비트.
-   * 뒤 단계는 이 후보가 없다고 보고 푼다(넘어갈 때 메모에서도 지운다 — goToFrame). 판에는 옅은 취소선으로 남긴다.
+   * 뒤 단계는 이 후보가 없다고 보고 푼다. 판에 옅은 취소선으로 표시하고 메모는 마지막 적용 때 바꾼다.
    * @returns {Map<number, number>}
    */
   const carriedEliminations = () => {
@@ -629,11 +628,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     cells.forEach((cell, i) => {
       const d = g.board[i];
       const given = g.puzzle[i] !== 0;
-      const notes = d ? [] : noteDigits(g.notes[i]);
       const isSelected = selection.has(i);
       const isHead = i === selected;
-      // 앞 단계에서 지워진 후보: 지금 메모에 있거나 힌트가 메모에서 지운 것만(메모를 안 쓴 칸에는 없다)
-      const gone = d ? 0 : (carried.get(i) ?? 0) & (g.notes[i] | (hs?.erased.get(i) ?? 0));
+      // 메모에 있던 후보만 옅은 취소선으로 미리 보여 준다.
+      const gone = d ? 0 : (carried.get(i) ?? 0) & g.notes[i];
+      const notes = d ? [] : noteDigits(g.notes[i] & ~gone);
       const mark = g.colors[i];
       if (mark) cell.style.setProperty("--mark", `var(--mark-${mark})`);
       else cell.style.removeProperty("--mark");
@@ -1177,12 +1176,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     hintChip.textContent = title;
     resetPeek();
     const carried = carriedEliminations();
-    // 꼬리표는 판에 실제로 보이는 칸만 짚는다: 메모에 있거나 힌트가 메모에서 지운 칸, 또는 힌트 그림 칸
+    // 꼬리표는 후보가 메모에 있거나 힌트 그림에 보이는 칸을 짚는다.
     const visibleCarried = new Map(
-      [...carried].filter(
-        ([c, mask]) =>
-          (((game?.notes[c] ?? 0) | (hs?.erased.get(c) ?? 0)) & mask) !== 0 || visual.cands.some(m => m.cell === c)
-      )
+      [...carried].filter(([c, mask]) => ((game?.notes[c] ?? 0) & mask) !== 0 || visual.cands.some(m => m.cell === c))
     );
     renderExplanation(hintText, text, shown, examples, visibleCarried);
     comparison.render(Boolean(plain), hs.showEvidence);
@@ -1230,10 +1226,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
         hint,
         frames,
         groups: hintGroups(hint, frames),
-        // 장면 바의 칸마다 그 단계의 해법(시작 칸은 없음). 중간 단계는 지나갈 때 메모에도 반영한다(goToFrame)
+        // 장면 바의 칸마다 그 단계의 해법(시작 칸은 없음)
         scenes: hint.kind === "step" ? [undefined, ...hint.scenes] : hint.kind === "next" ? [hint.scene] : [undefined],
-        applied: new Set(),
-        erased: new Map(),
         scene: 0,
         selection: hs?.selection ?? { head: selected, cells: [...selection] },
         showEvidence: true,
@@ -1252,32 +1246,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     goToFrame(hs.scene + 1);
   };
 
-  /**
-   * 장면을 옮긴다. 다음 숫자 힌트에서 앞으로 가며 중간 단계(후보를 지우는 해법)를 지나면 그 단계가 지운 후보를
-   * 내 메모에서도 지운다(메모에 있는 것만, 빈 메모는 채우지 않는다. 지나간 단계들을 한 조작으로 → 되돌리기 한 번).
-   * 지워진 후보는 판에 옅은 취소선으로 남는다.
-   * @param {number} frame
-   */
+  /** @param {number} frame */
   const goToFrame = frame => {
     if (!hs || !game) return;
     hs.scene = Math.max(0, Math.min(hs.frames.length - 1, frame));
-    const at = groupIndex();
-    /** @type {Array<[number, number]>} */
-    const list = [];
-    hs.scenes.forEach((scene, k) => {
-      if (!scene || k >= at || hs?.applied.has(k) || hs?.hint.kind !== "step") return;
-      hs.applied.add(k);
-      list.push(...scene.step.eliminations);
-    });
-    const erased = list.length ? eraseNotes(game, list) : [];
-    for (const [c, d] of erased) hs.erased.set(c, (hs.erased.get(c) ?? 0) | (1 << (d - 1)));
-    if (erased.length) saveGame(game);
     showHint();
-    if (erased.length) {
-      const done = `앞 단계에서 지운 후보 ${erased.length}개를 메모에서도 지웠어요.`;
-      hintFeedback.textContent = done;
-      announce(done);
-    }
   };
 
   /** 이전 장면(Shift+힌트 키) */
@@ -1302,12 +1275,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       resetNotes(g, h.cells, exercise?.cands ?? createGrid(g.board).cands);
       done = `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
     } else if (h.kind === "step" || h.kind === "reveal") {
-      // 다음 숫자: 앞 단계들이 지운 후보 중 아직 메모에 남은 것도 함께 지운다(보통은 지나가며 이미 지웠다)
-      /** @type {Array<[number, number]>} */
-      const erase = [];
-      hs.scenes.forEach((scene, k) => {
-        if (scene && !hs?.applied.has(k)) erase.push(...scene.step.eliminations);
-      });
+      // 숫자 확정과 앞 단계의 후보 제거를 한 조작으로 기록한다.
+      const erase = h.kind === "step" ? h.scenes.flatMap(scene => scene.step.eliminations) : [];
       const left = erase.filter(([c, d]) => g.board[c] === 0 && g.notes[c] & (1 << (d - 1))).length;
       place(g, h.cell, h.digit, { autoClear: getSettings().autoClearNotes, erase });
       done =

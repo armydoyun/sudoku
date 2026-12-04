@@ -855,7 +855,7 @@ test("힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장�
   await ctx.close();
 });
 
-test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보를 메모에서 지우고, 판에는 옅은 취소선으로 남긴다", async () => {
+test("다음 숫자의 중간 단계: 취소선으로 미리 보고 마지막에 적용하며 한 번에 되돌린다", async () => {
   const { saved } = multiStepGame();
   const { ctx, page, errors } = await openApp();
   await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
@@ -885,20 +885,22 @@ test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보�
   const label = await apply.innerText();
   assert.equal(label, "적용");
 
-  // 둘째 단계로 넘어가면 첫 단계가 지운 후보를 메모에서 지우고, 자리에는 옅은 취소선
+  // 둘째 단계로 넘어가면 첫 단계가 지운 후보를 그 자리에 옅은 취소선으로 표시한다
   await page.keyboard.press("ArrowDown");
-  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /메모에서도 지웠어요/);
   const left = await goneList();
   assert.ok(left.length > 0);
-  for (const at of left) assert.equal(await savedNote(at), false, `${at} 메모에서 지워짐`);
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 저장된 메모는 그대로`);
   assert.equal(await page.locator("#hint-text .hint-tag-carried").textContent(), "앞 단계에서 지워진 후보");
   assert.equal(await apply.innerText(), label, "따로 누를 버튼은 없다");
   assert.equal(await apply.isDisabled(), true);
 
-  // 되돌리기 한 번이면 메모가 돌아온다(힌트는 닫힌다)
+  await page.keyboard.press("Home");
+  assert.equal(await gone.count(), 0, "앞 장면으로 돌아가면 취소선이 사라진다");
+  await page.keyboard.press("End");
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 결론까지 건너뛰어도 저장된 메모는 그대로`);
   await page.keyboard.press("Escape");
-  await page.keyboard.press("z");
-  for (const at of left) assert.equal(await savedNote(at), true, `${at} 되돌림`);
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 닫은 뒤 메모는 그대로`);
+  const before = await boardDigits(page);
 
   // 다음 장면 버튼으로 끝까지 가도 같다. 마지막 넣기 뒤에는 지운 후보가 메모에 없다
   await page.locator("#hint").click();
@@ -907,6 +909,9 @@ test("다음 숫자의 중간 단계: 넘어가면 그 단계가 지운 후보�
   await apply.click();
   for (const at of left) assert.equal(await savedNote(at), false);
   assert.equal(await gone.count(), 0, "힌트를 닫으면 취소선도 없다");
+  await page.keyboard.press("z");
+  for (const at of left) assert.equal(await savedNote(at), true, `${at} 숫자와 함께 되돌림`);
+  assert.deepEqual(await boardDigits(page), before);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -5,7 +5,6 @@ import {
   clearCells,
   createGame,
   digitCells,
-  eraseNotes,
   noteDigits,
   paintCells,
   toggleNote,
@@ -149,29 +148,6 @@ test("숫자를 넣으면서 함께 지울 후보(erase): 메모에 있는 것�
   undo(g);
   assert.deepEqual(g.notes, before);
   assert.equal(g.board[a], 0);
-});
-
-test("메모 후보 지우기(eraseNotes): 메모에 있는 것만 지우고 실제로 지운 것을 돌려주며, 되돌리기 한 번", () => {
-  const g = createGame(7, "easy");
-  const [a, b] = g.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 2);
-  const given = g.puzzle.findIndex(d => d);
-  toggleNote(g, a, 2);
-  toggleNote(g, a, 5);
-  const before = g.notes.slice();
-  assert.deepEqual(
-    eraseNotes(g, [
-      [a, 2],
-      [a, 9],
-      [b, 3],
-      [given, 1],
-    ]),
-    [[a, 2]]
-  );
-  assert.deepEqual(noteDigits(g.notes[a]), [5]);
-  assert.equal(g.notes[b], 0, "빈 메모는 채우지 않는다");
-  assert.deepEqual(eraseNotes(g, [[b, 3]]), [], "지울 것이 없으면 기록하지 않는다");
-  undo(g);
-  assert.deepEqual(g.notes, before);
 });
 
 test("칸 색칠: 여러 칸·주어진 칸도 칠하고 0으로 지운다. 저장·복원되고 되돌리기 기록에는 넣지 않는다", () => {
