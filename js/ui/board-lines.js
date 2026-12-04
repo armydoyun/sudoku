@@ -117,6 +117,8 @@ export const createBoardLines = (board, host) => {
   board.after(top);
   /** @type {Hint | null} */
   let hint = null;
+  /** @type {{ cells: Set<number>, layer: SVGGElement } | null} */
+  let peek = null;
 
   /** @param {SVGElement} svg @param {string} cls @param {string} d @param {string} [group] */
   const pathOf = (svg, cls, d, group) => {
@@ -174,6 +176,7 @@ export const createBoardLines = (board, host) => {
     // 고른 칸 테두리와 판 테두리는 링크 선 아래(링크가 늘 맨 위)
     const links = top.querySelector(":scope > .hint-links");
     top.insertBefore(selection, links);
+    paintPeek(g);
     top.insertBefore(frame, links);
     paintSelection();
     paintCells();
@@ -208,6 +211,40 @@ export const createBoardLines = (board, host) => {
   selection.setAttribute("class", "board-selection");
   /** @type {ReturnType<typeof geometry> | null} 마지막으로 그린 기하(고른 칸만 바뀌면 다시 재지 않는다) */
   let last = null;
+  /** @param {ReturnType<typeof geometry>} g */
+  const paintPeek = ({ X, Y, OW }) => {
+    if (!peek) return;
+    const { cells, layer } = peek;
+    /** @type {Array<[number, number, number, number]>} */
+    const fills = [];
+    /** @type {Array<[number, number, number, number]>} */
+    const borders = [];
+    const has = (/** @type {number} */ row, /** @type {number} */ col) =>
+      col >= 0 && col < 9 && cells.has(row * 9 + col);
+    for (const cell of cells) {
+      const [col, row] = [colOf(cell), rowOf(cell)];
+      const [left, right] = [X[col], X[col + 1]];
+      const [top, bottom] = [Y[row], Y[row + 1]];
+      const above = has(row - 1, col);
+      const below = has(row + 1, col);
+      const before = has(row, col - 1);
+      const after = has(row, col + 1);
+      fills.push([left, top, right, bottom]);
+      if (!above) borders.push([left, top, right, top + OW]);
+      if (!below) borders.push([left, bottom - OW, right, bottom]);
+      if (!before) borders.push([left, top, left + OW, bottom]);
+      if (!after) borders.push([right - OW, top, right, bottom]);
+      // 오목한 모서리에서 이웃 두 칸의 테두리를 잇는다.
+      if (above && before && !has(row - 1, col - 1)) borders.push([left, top, left + OW, top + OW]);
+      if (above && after && !has(row - 1, col + 1)) borders.push([right - OW, top, right, top + OW]);
+      if (below && before && !has(row + 1, col - 1)) borders.push([left, bottom - OW, left + OW, bottom]);
+      if (below && after && !has(row + 1, col + 1)) borders.push([right - OW, bottom - OW, right, bottom]);
+    }
+    layer.replaceChildren();
+    pathOf(layer, "loc-peek-fill", rectsPath(fills));
+    pathOf(layer, "loc-peek-outline", rectsPath(borders));
+    selection.after(layer);
+  };
   const paintSelection = () => {
     selection.replaceChildren();
     const g = last;
@@ -366,6 +403,18 @@ export const createBoardLines = (board, host) => {
   addEventListener("resize", paint);
   queueMicrotask(paint);
   return {
+    /** @param {Set<number>} cells @param {string} ink */
+    setPeek(cells, ink) {
+      peek?.layer.remove();
+      peek = null;
+      if (!cells.size) return null;
+      const layer = document.createElementNS(SVG, "g");
+      layer.setAttribute("class", "loc-peek");
+      if (ink) layer.style.setProperty("--peek-ink", ink);
+      peek = { cells, layer };
+      if (last) paintPeek(last);
+      return layer;
+    },
     /** @param {Hint | null} next */
     setHint(next) {
       hint = next;

@@ -428,7 +428,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   };
   const overlay = createOverlay(boardEl, boardLines);
   // 힌트 글의 위치 이름·범례 꼬리표를 짚으면 판의 그 자리를 보인다(js/ui/hint-peek.js)
-  const { reset: resetPeek } = bindLocationPeek(boardEl, hintText);
+  const { reset: resetPeek } = bindLocationPeek(boardEl, hintText, boardLines);
 
   // 숫자 현황: 누르면 그 숫자가 놓인 칸을 모두 선택(다시 누르면 해제). 남은 개수는 이름 아래 작게, 다 채우면 체크
   const digitChips = DIGITS.map(n =>

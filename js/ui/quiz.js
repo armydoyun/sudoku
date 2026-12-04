@@ -157,7 +157,7 @@ export const openQuiz = (dialog, { onPractice }) => {
     const verdict = el("p", { class: "quiz-verdict", role: "status" });
     const summary = el("p", { class: "field-help quiz-summary" });
     const named = el("p", { class: "field-help quiz-name-note" });
-    const peek = bindLocationPeek(view.board, text);
+    const peek = bindLocationPeek(view.board, text, view.lines);
     const options = q.options.map(id =>
       button({
         label: techniqueName(id),

@@ -61,14 +61,14 @@ const renderScenes = () => {
   const frames = explainStep(scene, game.board);
   scenesEl.replaceChildren(
     ...frames.map((frame, index) => {
-      const { wrap, board, draw } = staticBoard(game.board, game.notes);
+      const { wrap, board, lines, draw } = staticBoard(game.board, game.notes);
       const plain = resultOnly(frame.visual);
       const shown = !view.evidence && plain ? plain : frame.visual;
       draw(shown, scene.cands);
       const text = el("div", { class: "hint-text" });
       renderExplanation(text, frame.text, shown, frame.examples);
       // 게임처럼: 위치 이름·꼬리표를 짚으면 이 장면의 판에서 그 자리를(링크 꼬리표는 그 종류의 선을) 보인다
-      bindLocationPeek(board, text);
+      bindLocationPeek(board, text, lines);
       return el(
         "article",
         { class: "preview-scene" },
