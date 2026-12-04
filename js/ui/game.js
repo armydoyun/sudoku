@@ -1249,6 +1249,13 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       saveGame(game);
       showHint();
       layoutHint();
+      if (touch.matches && hintCard.parentElement === hintDocks.narrow) {
+        const nav = $("hint-nav");
+        const bounds = nav.getBoundingClientRect();
+        if (bounds.top < 0 || bounds.bottom > innerHeight) {
+          (hintCard.offsetHeight <= innerHeight ? hintCard : nav).scrollIntoView({ block: "nearest" });
+        }
+      }
       return;
     }
     if (!hs) return;

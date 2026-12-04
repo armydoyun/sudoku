@@ -1559,6 +1559,10 @@ body.is-editing .share-game {
     --btn-size: var(--control-h-touch);
   }
 
+  .hint-dock-pad :is(.hint-card, .timeline-tip) {
+    box-shadow: none;
+  }
+
   .strip-slot > .strip-caption {
     display: block;
     grid-area: 1 / 1;
