@@ -51,7 +51,16 @@ export const createPeek = board => {
     show({ cells = [], units = [], cands = [], ink = "" }) {
       hide();
       for (const u of units) place("loc-peek", UNITS[u], ink);
-      for (const c of cells) place("loc-peek", [c], ink);
+      const cellSet = new Set(cells);
+      for (const c of cellSet) {
+        const node = place("loc-peek", [c], ink);
+        const r = rowOf(c);
+        const col = colOf(c);
+        if (r > 0 && cellSet.has(c - 9)) node.style.setProperty("--peek-t", "0px");
+        if (col < 8 && cellSet.has(c + 1)) node.style.setProperty("--peek-r", "0px");
+        if (r < 8 && cellSet.has(c + 9)) node.style.setProperty("--peek-b", "0px");
+        if (col > 0 && cellSet.has(c - 1)) node.style.setProperty("--peek-l", "0px");
+      }
       /** @type {Map<number, number[]>} */
       const byCell = new Map();
       for (const [c, d] of cands) byCell.set(c, [...(byCell.get(c) ?? []), d]);

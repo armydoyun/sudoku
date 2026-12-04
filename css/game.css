@@ -1409,8 +1409,16 @@ body[data-pad="hide"] .key-guide {
   border-right-width: var(--grid-right-width);
   border-bottom-width: var(--grid-bottom-width);
   background-clip: padding-box;
+  --peek-t: 2px;
+  --peek-r: 2px;
+  --peek-b: 2px;
+  --peek-l: 2px;
   background-color: color-mix(in srgb, var(--peek) 12%, transparent);
-  box-shadow: inset 0 0 0 2px var(--peek);
+  box-shadow:
+    inset 0 var(--peek-t) 0 0 var(--peek),
+    inset calc(var(--peek-r) * -1) 0 0 0 var(--peek),
+    inset 0 calc(var(--peek-b) * -1) 0 0 var(--peek),
+    inset var(--peek-l) 0 0 0 var(--peek);
   pointer-events: none;
   animation: loc-peek-in 0.45s ease-in-out 4 alternate;
 }
