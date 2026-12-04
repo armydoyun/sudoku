@@ -39,6 +39,7 @@ import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 import { cellName, createGrid } from "../core/logic/grid.js";
 import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
+import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
 import { explainStep } from "../core/hint-explanation.js";
 import { createOverlay } from "./hint-overlay.js";
@@ -1012,14 +1013,22 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     ghosted = new Set();
     overlay.clear();
     hintCard.setAttribute("hidden", "");
+    // 따라 하며 배우기(guide)는 안내만. 해법 연습은 이름의 뜻을 함께
+    const note = exercise && !guide && game?.practice ? NAME_NOTE[game.practice] : "";
     hintFeedback.textContent =
       text ||
-      guide ||
-      (exercise
-        ? eliminates()
-          ? "지울 후보를 모두 찾아요. 칸을 고르고 후보 숫자를 눌러 지워요."
-          : "숫자를 확정할 칸을 찾아 그 숫자를 넣어요."
-        : "");
+      [
+        guide ||
+          (exercise
+            ? eliminates()
+              ? "지울 후보를 모두 찾아요. 칸을 고르고 후보 숫자를 눌러 지워요."
+              : "숫자를 확정할 칸을 찾아 그 숫자를 넣어요."
+            : ""),
+        // 해법 연습: 이름의 뜻(왜 그런 이름인지)을 안내 아래 한 줄로
+        note ? `이름 · ${note}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
   };
 
   const closeHint = () => {

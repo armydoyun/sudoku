@@ -181,6 +181,8 @@ test("따라 하며 배우기: 단계 목록에서 열고, 안내를 보며 풀�
   await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
   assert.notEqual(await page.locator("#hint-feedback").textContent(), TUTORIAL[1].guide);
+  // 해법 연습은 안내 아래 이름의 뜻을 보인다
+  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /이름 · .*숨어\(hidden\)/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
