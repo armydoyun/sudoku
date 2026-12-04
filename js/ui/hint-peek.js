@@ -6,10 +6,11 @@ import { createPeek } from "./hint-overlay.js";
 /**
  * @param {HTMLElement} board 판(.board — 힌트 그림 .hint-overlay를 품는다)
  * @param {HTMLElement} text 설명 글(위치 이름·꼬리표를 품는다)
+ * @param {ReturnType<typeof import("./board-lines.js").createBoardLines>} lines
  * @returns {{ reset: () => void }} reset: 장면이 바뀌거나 힌트를 닫을 때
  */
-export const bindLocationPeek = (board, text) => {
-  const peek = createPeek(board);
+export const bindLocationPeek = (board, text, lines) => {
+  const peek = createPeek(board, lines);
   /** @type {HTMLElement | null} 누른 조각 */
   let pinnedRef = null;
   /** @type {HTMLElement | null} 마우스·포커스가 있는 조각 */
@@ -28,7 +29,7 @@ export const bindLocationPeek = (board, text) => {
     // 위치 이름은 data-cell·data-unit 하나, 범례 꼬리표는 data-cells·data-units 여럿
     const list = (/** @type {string | undefined} */ v) => (v ? v.split(",").map(Number) : []);
     const { cell, unit, cells: many, units: manyUnits, cands } = ref.dataset;
-    peek.show({
+    return peek.show({
       cells: cell !== undefined ? [Number(cell)] : list(many),
       units: unit !== undefined ? [Number(unit)] : list(manyUnits),
       cands: (cands ? cands.split(",") : []).map(
@@ -48,9 +49,8 @@ export const bindLocationPeek = (board, text) => {
   };
   const togglePin = (/** @type {HTMLElement} */ ref) => {
     pinnedRef = pinnedRef === ref ? null : ref;
-    render();
+    const node = render();
     // 누른 자리가 화면 밖이면(휴대폰에서 판이 위로 밀려났을 때) 그 자리만 보이게 조금 굴린다
-    const node = board.querySelector(".loc-peek");
     if (!pinnedRef || !node) return;
     const r = node.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight)

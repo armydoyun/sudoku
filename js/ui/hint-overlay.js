@@ -16,29 +16,14 @@ const setGridEdges = (node, row, col) => {
  * 위치 짚기: 힌트 글의 위치 이름(칸·행·열·상자)에 마우스를 올리거나 누르면 판의 그 자리를 굵은 테두리로 보인다.
  * 힌트 그림과 겹쳐도 보이도록 그 위에 그리고, 판을 누르는 데는 끼어들지 않는다.
  * @param {HTMLElement} board
+ * @param {ReturnType<typeof import("./board-lines.js").createBoardLines>} lines
  */
-export const createPeek = board => {
+export const createPeek = (board, lines) => {
   /** @type {HTMLElement[]} */
   let nodes = [];
-  const hide = () => {
+  const clearCandidates = () => {
     for (const n of nodes) n.remove();
     nodes = [];
-  };
-  /** @param {string} cls @param {number[]} area @param {string} ink */
-  const place = (cls, area, ink) => {
-    const first = area[0];
-    const last = area[area.length - 1];
-    const row = rowOf(first);
-    const col = colOf(first);
-    const rows = rowOf(last) - row + 1;
-    const cols = colOf(last) - col + 1;
-    const node = el("div", { class: cls, "aria-hidden": "true" });
-    node.style.gridArea = `${row + 1} / ${col + 1} / span ${rows} / span ${cols}`;
-    if (ink) node.style.setProperty("--peek-ink", ink);
-    setGridEdges(node, row + rows - 1, col + cols - 1);
-    board.append(node);
-    nodes.push(node);
-    return node;
   };
   return {
     /**
@@ -46,35 +31,33 @@ export const createPeek = board => {
      * 후보는 칸 안 3×3 메모 자리(1은 왼쪽 위, 9는 오른쪽 아래)에 고리를 그린다.
      * @param {{ cells?: number[], units?: number[], cands?: Array<[number, number]>, ink?: string }} target
      *   ink: 짚는 색(그룹 색·지울 후보 색). 없으면 강조색
-     * @returns {HTMLElement[]}
      */
     show({ cells = [], units = [], cands = [], ink = "" }) {
-      hide();
-      for (const u of units) place("loc-peek", UNITS[u], ink);
-      const cellSet = new Set(cells);
-      for (const c of cellSet) {
-        const node = place("loc-peek", [c], ink);
-        const r = rowOf(c);
-        const col = colOf(c);
-        if (r > 0 && cellSet.has(c - 9)) node.style.setProperty("--peek-t", "0px");
-        if (col < 8 && cellSet.has(c + 1)) node.style.setProperty("--peek-r", "0px");
-        if (r < 8 && cellSet.has(c + 9)) node.style.setProperty("--peek-b", "0px");
-        if (col > 0 && cellSet.has(c - 1)) node.style.setProperty("--peek-l", "0px");
-      }
+      clearCandidates();
+      const area = lines.setPeek(new Set([...cells, ...units.flatMap(unit => UNITS[unit])]), ink);
       /** @type {Map<number, number[]>} */
       const byCell = new Map();
       for (const [c, d] of cands) byCell.set(c, [...(byCell.get(c) ?? []), d]);
       for (const [c, digits] of byCell) {
-        const node = place("loc-peek loc-peek-cands", [c], ink);
+        const [row, col] = [rowOf(c), colOf(c)];
+        const node = el("div", { class: "loc-peek-cands", "aria-hidden": "true" });
+        node.style.gridArea = `${row + 1} / ${col + 1} / span 1 / span 1`;
+        if (ink) node.style.setProperty("--peek-ink", ink);
+        setGridEdges(node, row, col);
         for (const d of new Set(digits)) {
           const ring = el("span", {});
           ring.style.gridArea = `${Math.floor((d - 1) / 3) + 1} / ${((d - 1) % 3) + 1}`;
           node.append(ring);
         }
+        board.append(node);
+        nodes.push(node);
       }
-      return nodes;
+      return area ?? nodes[0];
     },
-    hide,
+    hide() {
+      clearCandidates();
+      lines.setPeek(new Set(), "");
+    },
   };
 };
 

@@ -14,7 +14,7 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
  * 판 하나와 그 위 힌트 그림
  * @param {number[]} values @param {number[]} notes
  * @param {{ label?: string }} [options] 이름을 주면 읽기 전용 탐색을 제공한다.
- * @returns {{ wrap: HTMLElement, board: HTMLElement, firstCell: HTMLElement, draw: (visual: Visual, cands: number[]) => void, clear: () => void }}
+ * @returns {{ wrap: HTMLElement, board: HTMLElement, lines: ReturnType<typeof createBoardLines>, firstCell: HTMLElement, draw: (visual: Visual, cands: number[]) => void, clear: () => void }}
  */
 export const staticBoard = (values, notes, { label } = {}) => {
   const cells = values.map((v, i) =>
@@ -81,10 +81,12 @@ export const staticBoard = (values, notes, { label } = {}) => {
     });
   }
   const wrap = el("div", { class: "board-wrap" }, board);
-  const overlay = createOverlay(board, createBoardLines(board, wrap));
+  const lines = createBoardLines(board, wrap);
+  const overlay = createOverlay(board, lines);
   return {
     wrap,
     board,
+    lines,
     firstCell: cells[0],
     draw: (visual, cands) => {
       const ghosted = overlay.draw({ visual, cands, notes, level: "full" });
