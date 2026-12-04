@@ -878,6 +878,7 @@ test("위치 짚기는 떨어진 칸·하우스·연결된 묶음에 같은 바�
 
   await show({ cells: "0,80" }, [0, 80]);
   assert.deepEqual(await point(0, 0.5, 0.02), [true, true], "떨어진 칸도 외곽선을 갖는다");
+  assert.deepEqual(await point(0, 0.99, 0.5), [false, false], "강조 영역 바깥의 구분선은 바탕과 테두리가 덮지 않는다");
   assert.deepEqual(await point(1, 0.5, 0.5), [false, false], "두 칸 사이에는 강조가 없다");
   await ref.evaluate(node => node.click());
 
@@ -889,7 +890,7 @@ test("위치 짚기는 떨어진 칸·하우스·연결된 묶음에 같은 바�
   await show({ cells: group.join(",") }, group);
   assert.deepEqual(await point(2, 0.98, 0.5), [true, false], "묶음 안의 굵은 구분선까지 바탕이 이어진다");
   assert.deepEqual(await point(1, 0.98, 0.98), [true, false], "내부 가로·세로 구분선 교차점도 채운다");
-  assert.deepEqual(await point(10, 0.98, 0.98), [true, true], "오목한 모서리에서도 외곽선이 이어진다");
+  assert.deepEqual(await point(10, 0.96, 0.96), [true, true], "오목한 모서리 안쪽에도 외곽선을 그린다");
   assert.deepEqual(await point(20, 0.5, 0.5), [false, false], "묶음이 꺾이는 곳의 바깥 칸은 비어 있다");
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -2097,8 +2098,11 @@ const gridThick = 0x078311;
 const outlineInk = 0xee00ce;
 const gridInk = ink => ink === 1 || ink === 2;
 
-const boardPixels = async (page, style = "") => {
-  const png = await page.screenshot({ fullPage: true, animations: "disabled", style });
+const boardPixels = async (page, style = "", boardOnly = false) => {
+  const options = { animations: "disabled", style };
+  const png = boardOnly
+    ? await page.locator(".board-lines").screenshot(options)
+    : await page.screenshot({ fullPage: true, ...options });
   const { width, height, pixels } = await page.evaluate(
     async ({ data, colors }) => {
       const bitmap = await createImageBitmap(new Blob([Uint8Array.fromBase64(data)], { type: "image/png" }));
@@ -2140,6 +2144,51 @@ const gridBands = ({ width, height, ink }, vertical) => {
 
 const noHighlight = ".board-lines .area-line, .hint-fills { visibility: hidden }";
 const onlyOutline = ".board-lines :is(.board-frame, .board-line), .hint-fills { visibility: hidden }";
+
+test("위치 짚기 외곽선은 일반 구분선·상자 경계·판 테두리 픽셀을 덮지 않는다", async () => {
+  for (const [width, height, deviceScaleFactor] of [
+    [1422, 1000, 0.9],
+    [1280, 900, 1],
+    [1024, 800, 1.25],
+    [390, 844, 3],
+  ]) {
+    const { ctx, page } = await openApp({ viewport: { width, height }, deviceScaleFactor, mobile: width < 600 });
+    try {
+      await openPuzzle(page, SEED, "hard-plus");
+      await page.locator("#hint").click();
+      const ref = page.locator("#hint-text .loc-ref").first();
+      const [thin, thick, outline] = [gridThin, gridThick, outlineInk].map(rgb => rgb.toString(16).padStart(6, "0"));
+      await page.addStyleTag({
+        content: `.board-wrap { --grid-line: #${thin}; --grid-box: #${thick} }
+          .loc-peek { --peek-ink: #${outline} !important; animation: none }
+          .board-lines .board-selection { visibility: hidden }
+          ${noHighlight}`,
+      });
+      for (const target of [{ cells: "0,20" }, { unit: "2" }, { cells: "0,1,2,3,9,10,11,12,18,19" }]) {
+        await ref.evaluate((node, data) => {
+          for (const key of ["cell", "unit", "cells", "units", "cands"]) delete node.dataset[key];
+          Object.assign(node.dataset, data);
+          node.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+        }, target);
+        // 반투명 바탕과 구별해 불투명 외곽선 자체가 기존 격자 픽셀을 덮는지 확인한다.
+        const on = await boardPixels(page, ".loc-peek-fill { visibility: hidden }", true);
+        const off = await boardPixels(page, ".loc-peek { visibility: hidden }", true);
+        gridBands(off, true);
+        gridBands(off, false);
+        const where = `${width}px DPR ${deviceScaleFactor} ${JSON.stringify(target)}`;
+        assert.deepEqual([on.width, on.height], [off.width, off.height], where);
+        assert.ok(on.ink.includes(3), `${where}: 외곽선이 보인다`);
+        const changed = off.ink.findIndex((ink, pixel) => gridInk(ink) && on.ink[pixel] !== ink);
+        assert.equal(changed, -1, `${where}: 격자선이나 판 테두리를 덮었다`);
+        await ref.evaluate(node =>
+          node.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse" }))
+        );
+      }
+    } finally {
+      await ctx.close();
+    }
+  }
+});
 
 test("힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선을 덮거나 띄우지 않는다", async () => {
   const setInks = page => {
