@@ -886,6 +886,11 @@ body[data-pad="hide"] .key-guide {
   scrollbar-gutter: stable;
 }
 
+.hint-feedback {
+  /* 해법 연습: 안내 한 줄 + 이름의 뜻 한 줄 */
+  white-space: pre-line;
+}
+
 .hint-feedback:empty {
   display: none;
 }
