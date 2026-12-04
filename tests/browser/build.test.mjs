@@ -1440,6 +1440,28 @@ test("터치 휴대폰: 숫자 패드와 메모 버튼으로 플레이한다", a
   await ctx.close();
 });
 
+test("터치 휴대폰: 페이지를 스크롤한 뒤 칸을 골라도 칸 바탕이 칸 자리에 그려진다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true, deviceScaleFactor: 3 });
+  const { puzzle } = await openPuzzle(page);
+  // 화면보다 긴 페이지로 만들어 스크롤한다(판이 다시 재어지지 않은 채 칸만 바뀌는 경우)
+  await page.evaluate(() => (document.body.style.paddingBottom = "2000px"));
+  const empties = puzzle.flatMap((v, i) => (v ? [] : [i]));
+  for (const [k, y] of [0, 121, 47.5].entries()) {
+    await page.evaluate(top => scrollTo(0, top), y);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await cell(page, empties[k]).tap();
+    const [dy, dx] = await page.evaluate(() => {
+      const a = /** @type {Element} */ (document.querySelector(".board .cell.is-selected")).getBoundingClientRect();
+      const f = /** @type {Element} */ (
+        document.querySelector(".board-fills .cell-fill.is-selected")
+      ).getBoundingClientRect();
+      return [a.top - f.top, a.left - f.left];
+    });
+    assert.ok(Math.abs(dy) <= 1 && Math.abs(dx) <= 1, `스크롤 ${y}px: 바탕이 칸에서 (${dx}, ${dy}) 밀림`);
+  }
+  await ctx.close();
+});
+
 test("설정 '숫자 패드'로 데스크톱에서도 패드를 보이게 할 수 있다", async () => {
   const { ctx, page } = await openApp();
   await page.locator("#open-settings").click();
