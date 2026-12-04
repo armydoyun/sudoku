@@ -37,7 +37,7 @@ const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} *
  *   onContinue: () => void,
  *   onDaily: () => void,
  *   onPractice: (id: string) => void,
- *   onPaste: (text: string) => string,
+ *   onPaste: (text: string, accepted: () => void) => string,
  *   onEditor: () => void,
  * }} handlers
  */
@@ -139,7 +139,9 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
   });
   const pasteError = el("p", { id: "paste-puzzle-error", class: "input-error", role: "status" });
   const openPaste = () => {
-    const error = onPaste(pasteInput.value);
+    const error = onPaste(pasteInput.value, () => {
+      pasteInput.value = "";
+    });
     if (error) {
       pasteInput.setAttribute("aria-invalid", "true");
       pasteInput.focus();

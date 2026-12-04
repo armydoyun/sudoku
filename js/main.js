@@ -99,12 +99,12 @@ const home = mountHome({
   onContinue: () => saved && resumeSaved(saved),
   onDaily: () => startDaily(),
   onPractice: id => openPractice(id),
-  onPaste: text => {
+  onPaste: (text, accepted) => {
     const read = parsePuzzleText(text);
     if (!("board" in read)) {
       return `81칸 중 ${read.count}칸을 읽었어요. 숫자 1–9와 빈칸(0 또는 .)으로 81칸을 넣어 주세요.`;
     }
-    openCustomBoard(read.board);
+    openCustomBoard(read.board, accepted);
     return "";
   },
   onEditor: () => startEditor(),
@@ -522,12 +522,13 @@ const confirmChange = (title, text, label, confirmLabel, onConfirm) => {
   });
   fillDialog(dialog, {
     title,
-    body: el("div", {}, el("p", { class: "field-help", text })),
+    body: el("div", {}, el("p", { id: "puzzle-confirm-details", class: "field-help", text })),
     notice: el("p", { class: "notice-slot", role: "status" }),
     actions: [confirm],
     closeId: "puzzle-confirm-cancel",
     closeLabel: "취소",
   });
+  dialog.setAttribute("aria-describedby", "puzzle-confirm-details");
   dialog.showModal();
   $("puzzle-confirm-cancel").focus();
 };
@@ -549,9 +550,12 @@ const replaceSaved = g => {
 };
 
 // ---- 직접 입력 ----
-/** @param {Extract<import("./core/custom.js").CustomCheck, { ok: true }>} check */
-const startCustom = check => {
-  if (saved?.custom && saved.puzzle.join("") === check.puzzle.join("")) return resumeSaved(saved);
+/** @param {Extract<import("./core/custom.js").CustomCheck, { ok: true }>} check @param {() => void} [accepted] */
+const startCustom = (check, accepted) => {
+  if (saved?.custom && saved.puzzle.join("") === check.puzzle.join("")) {
+    accepted?.();
+    return resumeSaved(saved);
+  }
   confirmReplacement(() => {
     generation++;
     replaceSaved(
@@ -562,6 +566,7 @@ const startCustom = check => {
         custom: true,
       })
     );
+    accepted?.();
     if (!check.logical) game.notify("논리 해법만으로 끝까지 풀리지 않아 막히면 힌트가 답을 알려 줘요.");
   });
 };
@@ -576,13 +581,14 @@ const startEditor = (board, message = "") => {
   game.edit(board, message || "힌트를 넣고 검사하고 시작을 누르세요. 빈칸은 비워 두면 돼요.");
 };
 
-/** 붙여 넣은 판·링크의 판: 통과하면 바로 시작, 아니면 편집 화면에서 고치게 한다 @param {number[]} board */
-const openCustomBoard = board => {
+/** 붙여 넣은 판·링크의 판: 통과하면 시작, 아니면 편집 화면에서 고친다. @param {number[]} board @param {() => void} [accepted] */
+const openCustomBoard = (board, accepted) => {
   const check = checkCustom(board);
-  if (check.ok) startCustom(check);
+  if (check.ok) startCustom(check, accepted);
   else {
     if (incoming?.kind === "grid" && incoming.board.join("") === board.join("")) setIncoming(null);
     startEditor(board, customProblem(check));
+    accepted?.();
   }
 };
 

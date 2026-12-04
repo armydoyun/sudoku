@@ -327,6 +327,50 @@ test("같은 번호로 이어서 풀고 색칠만 한 판도 교체 전에 보�
   await ctx.close();
 });
 
+test("판 교체를 확정해도 생성에 실패하거나 취소하면 이전 진행과 연속 기록을 보존한다", async () => {
+  const { ctx, page } = await openApp();
+  const g = createGame(SEED, "easy");
+  const at = g.puzzle.indexOf(0);
+  place(g, at, g.solution[at]);
+  const saved = serializeGame(g);
+  await page.evaluate(saved => {
+    localStorage.setItem("sudoku.current", JSON.stringify(saved));
+    localStorage.setItem("sudoku.records", JSON.stringify({ streak: { current: 4, best: 4 } }));
+  }, saved);
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message.task !== "puzzle" || ![17, 18].includes(message.args[0])) return post.call(this, message, ...args);
+      const fail = () => this.dispatchEvent(new MessageEvent("message", { data: { id: message.id, error: "test" } }));
+      if (message.args[0] === 17) queueMicrotask(fail);
+      else window.addEventListener("test-worker-answer", fail, { once: true });
+    };
+  });
+  await page.reload();
+  await chooseDifficulty(page, "easy");
+  const submit = async seed => {
+    await page.locator("#open-seed").fill(String(seed));
+    await page.locator("#open-seed-go").click();
+    await confirmPuzzleChange(page);
+  };
+  await submit(17);
+  await page.locator("#menu-notice").filter({ hasText: "퍼즐을 만들지 못했어요" }).waitFor();
+  await submit(18);
+  await page.locator("#loading-card").waitFor();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.dispatchEvent(new Event("test-worker-answer")));
+  const retained = await page.evaluate(() => ({
+    game: JSON.parse(localStorage.getItem("sudoku.current")),
+    streak: JSON.parse(localStorage.getItem("sudoku.records")).streak.current,
+  }));
+  assert.deepEqual(retained.game, saved);
+  assert.equal(retained.streak, 4);
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  assert.equal(await cell(page, at).textContent(), String(g.solution[at]));
+  await ctx.close();
+});
+
 test("숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, 누르면 그 숫자 칸을 모두 선택하고 다시 누르면 해제", async () => {
   const { ctx, page } = await openApp();
   const { puzzle, solution } = await openPuzzle(page);
@@ -464,7 +508,10 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   await cell(page, third.puzzle.indexOf(0)).click();
   await page.keyboard.press("1");
   await page.keyboard.press("Escape");
-  await openPuzzle(page, SEED + 3, "easy");
+  await page.locator("#open-seed").fill(String(SEED + 3));
+  await page.locator("#open-seed-go").click();
+  await confirmPuzzleChange(page);
+  await waitBoard(page);
   await page.keyboard.press("Escape");
 
   // 기록 대화상자: 요약과 난이도별 [최고 | 힌트 없이 | 평균 | 완료]
