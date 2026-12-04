@@ -1314,17 +1314,44 @@ test("직접 입력: 편집을 그만두면 진행 중인 판은 그대로 남�
   await ctx.close();
 });
 
+test("해법 퀴즈의 읽기 전용 판은 행·열과 숫자·후보를 읽고 이동할 수 있다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  await page.locator("#open-quiz").click();
+  const grid = page.getByRole("grid", { name: "퀴즈 스도쿠 판" });
+  const rows = grid.getByRole("row");
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 9);
+  const snapshot = await grid.ariaSnapshot();
+  assert.match(snapshot, /row "1행":\n\s+- gridcell "1행 1열/);
+  assert.match(snapshot, /빈칸, 후보/);
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.locator(":focus").getAttribute("data-index"), "1");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.locator(":focus").getAttribute("data-index"), "10");
+  await page.locator(".quiz-option").first().tap();
+  const verdict = page.locator(".quiz-verdict");
+  assert.match(await verdict.innerText(), /맞았어요|정답은/);
+  const verdictBox = await verdict.boundingBox();
+  const bodyBox = await page.locator("#quiz .dialog-body").boundingBox();
+  assert.ok(verdictBox.y >= bodyBox.y && verdictBox.y + verdictBox.height <= bodyBox.y + bodyBox.height);
+  await ctx.close();
+});
+
 test("일시정지는 판을 가리고 입력을 막는다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle } = await openPuzzle(page);
   const empty = puzzle.indexOf(0);
   await cell(page, empty).click();
+  const focusedCell = await page.locator("#board .cell:focus").getAttribute("data-index");
   await page.keyboard.press("p");
   assert.ok(await page.locator("#pause-card").isVisible());
+  assert.equal(await page.getByRole("grid", { name: "스도쿠 판" }).count(), 0);
+  assert.equal(await page.locator("#board").evaluate(board => board.inert), true);
   await page.keyboard.press("1");
   await page.locator("#resume").click();
   assert.equal(await cell(page, empty).textContent(), "");
   assert.equal(await page.locator("#pause-card").isVisible(), false);
+  assert.equal(await page.locator("#board .cell:focus").getAttribute("data-index"), focusedCell);
   await ctx.close();
 });
 

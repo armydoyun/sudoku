@@ -191,7 +191,7 @@ export const createBoardLines = (board, host) => {
     fitViewBox(fillsSvg, g);
     // 판 바탕도 여기서(판 테두리 안쪽까지만) — CSS 배경은 소수 배율에서 테두리 밖으로 1px 비친다
     pathOf(fillsSvg, "board-surface", rectsPath([[g.X[0], g.Y[0], g.X[9], g.Y[9]]]));
-    board.querySelectorAll(":scope > .cell").forEach((node, index) => {
+    board.querySelectorAll(":scope > .cell, :scope > .quiz-board-row > .cell").forEach((node, index) => {
       const cell = /** @type {HTMLElement} */ (node);
       const states = FILL_STATES.filter(name => cell.classList.contains(name));
       const [k, r] = [colOf(index), rowOf(index)];

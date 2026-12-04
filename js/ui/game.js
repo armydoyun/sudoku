@@ -689,6 +689,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     colorStrip.inert = !colorMode;
     renderKeys(settings.keymap);
     const locked = finished || paused;
+    boardEl.inert = locked;
+    if (locked) boardEl.setAttribute("aria-hidden", "true");
+    else boardEl.removeAttribute("aria-hidden");
     // 다 푼 판: 결과 카드 뒤에 색칠이 남아 보이지 않게(css: .board.is-finished .cell-mark)
     boardEl.classList.toggle("is-finished", finished);
     renderDigits(g, locked);
@@ -1356,8 +1359,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     paused = true;
     pauseCard.hidden = false;
     saveGame(game);
-    render();
     $("resume").focus();
+    render();
   };
 
   const resume = () => {
@@ -1553,6 +1556,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       drag = null;
       pauseCard.hidden = true;
       resultCard.hidden = true;
+      boardEl.inert = true;
+      boardEl.setAttribute("aria-hidden", "true");
       boardWrap.classList.add("is-loading");
       for (const cell of cells) {
         cell.textContent = "";

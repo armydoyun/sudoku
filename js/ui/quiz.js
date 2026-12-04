@@ -133,7 +133,7 @@ export const openQuiz = (dialog, { onPractice }) => {
       return;
     }
     const q = question;
-    const view = staticBoard(q.board, q.cands);
+    const view = staticBoard(q.board, q.cands, { label: "퀴즈 스도쿠 판" });
     const text = el("div", { class: "hint-text quiz-explain" });
     const verdict = el("p", { class: "quiz-verdict", role: "status" });
     const summary = el("p", { class: "field-help quiz-summary" });
@@ -176,16 +176,18 @@ export const openQuiz = (dialog, { onPractice }) => {
       /** @type {HTMLElement} */ (next.querySelector(".btn-label")).textContent =
         index + 1 < round.length ? "다음 문제" : "결과 보기";
       next.focus({ preventScroll: true });
+      verdict.scrollIntoView({ block: "nearest" });
     };
     /** @type {HTMLElement} */ (next.querySelector(".btn-label")).textContent = "다음 문제";
     stage.replaceChildren(
       view.wrap,
       el("p", { class: "quiz-question", text: "후보까지 적힌 이 판에서 지금 쓸 수 있는 해법은 무엇일까요?" }),
+      verdict,
       el("div", { class: "quiz-options", role: "group", "aria-label": "보기" }, ...options),
-      el("div", { class: "quiz-feedback" }, verdict, summary, named, text)
+      el("div", { class: "quiz-feedback" }, summary, named, text)
     );
     status.textContent = "";
-    options[0]?.focus({ preventScroll: true });
+    view.firstCell.focus({ preventScroll: true });
   };
 
   const showResult = () => {

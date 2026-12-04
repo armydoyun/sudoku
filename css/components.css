@@ -605,6 +605,15 @@
   width: calc(var(--cell-size) * 9 + var(--board-border) * 2);
 }
 
+.quiz-board-row {
+  display: contents;
+}
+
+.quiz-stage .cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
 .quiz-question {
   margin: 0;
   font-weight: 700;
@@ -648,6 +657,7 @@
 }
 
 .quiz-verdict {
+  min-block-size: 2lh;
   margin: 0;
   font-weight: 700;
 }
