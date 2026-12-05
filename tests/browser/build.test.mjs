@@ -138,6 +138,111 @@ test("목록에서 난이도를 고르면 그 난이도의 새 판이 시작된�
   await ctx.close();
 });
 
+test("퍼즐 인쇄: 320px에서 원본과 풀던 판을 구분하고 정답을 A4 별도 페이지에 담는다", async () => {
+  const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 740 }, mobile: true });
+  try {
+    const { puzzle, solution } = await openPuzzle(page, SEED, "intro");
+    const [first, second] = puzzle.flatMap((digit, i) => (digit ? [] : [i]));
+    await cell(page, first).click();
+    await page.keyboard.press(String(solution[first]));
+    await cell(page, second).click();
+    await page.keyboard.press("N");
+    await page.keyboard.press(String(solution[second]));
+    await page.keyboard.press("K");
+    await page.keyboard.press("3");
+    const opener = page.locator("#print-game");
+    assert.ok(await opener.isEnabled());
+    assert.ok(
+      await page.evaluate(() => document.querySelector(".header-actions").getBoundingClientRect().right <= innerWidth)
+    );
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: "퍼즐 인쇄" });
+    const grid = dialog.locator(".print-grid").first();
+    assert.deepEqual(await grid.locator("text").allTextContents(), puzzle.filter(Boolean).map(String));
+    await dialog.getByRole("button", { name: "풀던 상태" }).click();
+    assert.deepEqual(await grid.locator(".print-digit").allTextContents(), [String(solution[first])]);
+    assert.deepEqual(await grid.locator(".print-note").allTextContents(), [String(solution[second])]);
+    assert.deepEqual(await grid.locator(".print-mark").allTextContents(), ["C"]);
+    await dialog.getByRole("switch", { name: "정답지 포함" }).check();
+    assert.deepEqual(
+      await dialog.locator(".print-grid").last().locator("text").allTextContents(),
+      solution.map(String)
+    );
+
+    await page.evaluate(() => {
+      window.print = () => document.body.setAttribute("data-print-called", "true");
+    });
+    await dialog.locator("#print-submit").click();
+    assert.equal(await page.locator("body").getAttribute("data-print-called"), "true");
+    await page.emulateMedia({ media: "print" });
+    assert.equal(await page.locator("#app").isVisible(), false);
+    assert.equal(await dialog.isVisible(), false);
+    assert.ok(await page.locator("#print-output").isVisible());
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+    assert.equal(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length, 2);
+    await page.emulateMedia({ media: "screen" });
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(await cell(page, first).textContent(), String(solution[first]));
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("학습지 인쇄: 난이도와 문제 수로 다른 퍼즐을 만들고 문제 번호에 맞는 정답지를 출력한다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    await page.locator("#open-worksheet").click();
+    const dialog = page.getByRole("dialog", { name: "학습지 인쇄" });
+    const print = dialog.locator("#print-submit");
+    assert.ok(await print.isDisabled());
+    await dialog.locator("#print-difficulty").click();
+    await dialog.locator('#print-difficulty-list [data-value="intro"]').click();
+    await dialog.locator("#print-quantity").click();
+    await dialog.locator('#print-quantity-list [data-value="6"]').click();
+    await dialog.locator("#print-generate").click();
+    await dialog.getByText("6문제를 만들었어요.").waitFor();
+    const problems = dialog.locator(".print-worksheet .print-puzzle");
+    assert.equal(await problems.count(), 6);
+    assert.equal(await dialog.locator(".print-worksheet").count(), 3);
+    assert.equal(await dialog.locator(".print-answer-sheet").count(), 0);
+    const captions = await problems.locator("figcaption").allTextContents();
+    const seeds = captions.map(caption => Number(/No\. (\d+)$/.exec(caption)?.[1]));
+    assert.equal(new Set(seeds).size, 6);
+
+    await dialog.getByRole("switch", { name: "정답지 포함" }).check();
+    const answers = dialog.locator(".print-answer-sheet .print-puzzle");
+    assert.deepEqual(await answers.locator("figcaption").allTextContents(), captions);
+    const boards = await problems.evaluateAll(nodes =>
+      nodes.map(node => [...node.querySelectorAll(".print-given")].map(digit => Number(digit.textContent)))
+    );
+    const solutions = await answers.evaluateAll(nodes =>
+      nodes.map(node => [...node.querySelectorAll(".print-grid text")].map(digit => Number(digit.textContent)))
+    );
+    for (const [i, seed] of seeds.entries()) {
+      const expected = generate(seed, "intro");
+      assert.deepEqual(boards[i], expected.puzzle.filter(Boolean));
+      assert.deepEqual(solutions[i], expected.solution);
+    }
+
+    await page.evaluate(() => {
+      window.print = () => {};
+    });
+    await print.click();
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+    assert.equal(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length, 5);
+    await dialog.locator("#print-quantity").click();
+    await dialog.locator('#print-quantity-list [data-value="2"]').click();
+    assert.ok(await print.isDisabled());
+    assert.equal(await problems.count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem("sudoku.current")), null);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아도 끝난다", async () => {
   const { ctx, page } = await openApp();
   await savePractice(page, "hidden-single");

@@ -9,6 +9,7 @@ import { openCalendar } from "./ui/calendar.js";
 import { openTutorial, tutorialRow } from "./ui/tutorial.js";
 import { glossaryRow, openGlossary } from "./ui/glossary.js";
 import { openQuiz, quizRow } from "./ui/quiz.js";
+import { openPrint } from "./ui/print.js";
 import { courseRow, openCourse, stageTitle } from "./ui/course.js";
 import { COURSE, courseProgress, coursePuzzleIndex, markCourse, normalizeCourse } from "./core/course.js";
 import { TUTORIAL, tutorialProgress } from "./core/tutorial.js";
@@ -412,6 +413,16 @@ $("share-game").addEventListener("click", () => {
   const g = game.current ?? lastWin;
   if (g) shareGame(g, `Sudoku ${puzzleName(g)} — 같은 판을 풀어 보세요.`);
 });
+const printDialog = /** @type {HTMLDialogElement} */ ($("print-dialog"));
+$("print-game").addEventListener("click", () => {
+  const g = game.printable;
+  if (!g) return;
+  openPrint(printDialog, {
+    nextSeed: randomSeed,
+    source: { game: g, name: g.practice ? `해법 연습 · ${techniqueName(g.practice)}` : puzzleName(g) },
+  });
+});
+$("open-worksheet").addEventListener("click", () => openPrint(printDialog, { nextSeed: randomSeed }));
 // 결과 카드 공유: 기록과 링크
 game.onShareResult(() => {
   if (!lastWin) return;

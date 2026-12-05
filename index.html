@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="./css/controls.css">
     <link rel="stylesheet" href="./css/components.css">
     <link rel="stylesheet" href="./css/game.css">
+    <link rel="stylesheet" href="./css/print.css">
   </head>
   <body data-screen="menu">
     <main id="app" class="app">
@@ -26,6 +27,7 @@
         <div class="header-actions">
           <!-- 게임 중에만 보인다(자리는 늘 남는다): 이 판의 링크를 공유·복사 -->
           <button id="share-game" class="btn btn-ghost share-game" type="button" aria-label="이 퍼즐 공유"><span data-icon="share"></span><span class="btn-label header-label">공유</span></button>
+          <button id="print-game" class="btn btn-ghost print-game" type="button" aria-label="이 퍼즐 인쇄" title="이 퍼즐 인쇄" disabled><span data-icon="print"></span><span class="btn-label header-label">인쇄</span></button>
           <button id="open-help" class="btn btn-ghost" type="button" aria-label="도움말"><span data-icon="help"></span><span class="btn-label header-label">도움말</span></button>
           <button id="open-settings" class="btn btn-ghost" type="button" aria-label="설정"><span data-icon="sliders"></span><span class="btn-label header-label">설정</span></button>
         </div>
@@ -85,6 +87,7 @@
             <div class="tool-list">
               <button id="open-records" class="tool-row" type="button"><span class="tool-label">기록</span><small id="records-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
               <button id="open-calendar" class="tool-row" type="button"><span class="tool-label">오늘의 퍼즐 달력</span><small id="calendar-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
+              <button id="open-worksheet" class="tool-row" type="button"><span class="tool-label">학습지 인쇄</span><span data-icon="chevron-right"></span></button>
               <button id="open-settings-row" class="tool-row" type="button"><span class="tool-label">설정</span><span data-icon="chevron-right"></span></button>
               <button id="open-help-row" class="tool-row" type="button"><span class="tool-label">조작법</span><span data-icon="chevron-right"></span></button>
             </div>
@@ -181,6 +184,8 @@
     <dialog id="glossary" class="dialog"></dialog>
     <dialog id="quiz" class="dialog dialog-wide"></dialog>
     <dialog id="help" class="dialog"></dialog>
+    <dialog id="print-dialog" class="dialog"></dialog>
+    <div id="print-output" aria-hidden="true"></div>
 
     <script type="module" src="./js/main.js"></script>
   </body>
