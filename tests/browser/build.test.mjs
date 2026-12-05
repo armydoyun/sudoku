@@ -1922,6 +1922,35 @@ test("힌트 적용 버튼과 장면 바는 결론을 열기 전에 답을 표�
   await ctx.close();
 });
 
+test("힌트 설명 설정: 요약은 핵심 규칙과 결론을, 자세히는 중간 추론을 보여 준다", async () => {
+  const { ctx, page } = await openApp();
+  await savePractice(page, "pointing");
+  await page.locator("#practice-technique").click();
+  await page.getByRole("option", { name: "포인팅" }).click();
+  await page.locator("#practice-start").click();
+  await waitBoard(page);
+  const trigger = page.locator("#hint-step");
+  const close = page.getByRole("button", { name: "힌트 닫기" });
+  const dots = page.locator("#hint-dots");
+  await trigger.click();
+  assert.equal(await dots.textContent(), "1/4");
+  await close.click();
+
+  await page.locator("#open-settings").click();
+  await page.locator('#set-hint-detail button[data-value="brief"]').click();
+  await page.locator("#settings-close").click();
+  await trigger.click();
+  assert.equal(await dots.textContent(), "1/2");
+  assert.match(await hintText(page), /상자에서.*자리는 모두 .*행 안에 있어요/);
+  assert.equal(await page.locator("#hint-apply").isDisabled(), true);
+  assert.equal(await page.locator("#board .mark-off").count(), 0);
+  await page.locator('#hint-nav [aria-label="다음 장면"]').click();
+  assert.equal(await dots.textContent(), "2/2");
+  assert.equal(await page.locator("#hint-apply").isEnabled(), true);
+  assert.ok(await page.locator("#board .mark-off").count());
+  await ctx.close();
+});
+
 test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하나씩 → 넣기, Shift+H는 이전 장면", async () => {
   const { ctx, page } = await openApp();
   const { solution } = await openPuzzle(page, SEED, "medium");
@@ -2416,7 +2445,7 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   const next = card.getByRole("button", { name: "다음 장면" });
   const prev = card.getByRole("button", { name: "이전 장면" });
   // 전문가 해법 자세히 모드: 첫 장면에 원리 개요를 먼저 보이고, 다음 장면부터 사슬을 따라간다
-  assert.match(await hintText(page), /핵심 자리부터 차례로 따라가 볼게요/);
+  assert.match(await hintText(page), /강한 링크.*약한 링크.*번갈아/);
   await next.click();
   // 사슬은 강한 링크와 뒤따르는 약한 링크를 한 장면에: "A가 빠지면 B가 들어가고, 그러면 C가 빠져요"
   assert.match(await hintText(page), /빠진다고 가정하고 따라가 볼게요/);
@@ -2500,7 +2529,7 @@ test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽�
   const { ctx, page } = await openApp();
   await openHintFixture(page, 733116, "xy-wing");
   await page.keyboard.press("g");
-  assert.match(await hintText(page), /중심 A.*날개 B와 C/);
+  assert.match(await hintText(page), /중심 A.*날개 B.*날개 C/);
   let previous;
   for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme });

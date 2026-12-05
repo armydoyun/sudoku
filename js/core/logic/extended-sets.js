@@ -97,6 +97,7 @@ export const alsChain = (g, accept) => {
         const step = makeStep("als-chain", {
           cells,
           digits: [...digits, z],
+          alsLinks: [...digits],
           eliminations,
           detail: `후보 묶음 ${path.length}개가 ${digits.join("·")}로 이어져요. 첫 묶음에 ${z}가 없다면 마지막 묶음에 반드시 있어요. 두 끝의 자리를 모두 보는 후보를 지워요.`,
           visual: {

@@ -5,7 +5,7 @@ import { DEFAULT_KEYMAP, sanitizeKeymap } from "../input/keymap.js";
 /** @typedef {import("../core/game.js").MistakeMode} MistakeMode */
 /** @typedef {"auto" | "show" | "hide"} PadMode 숫자 패드: 자동(마우스·키보드 기기에서 숨김) · 보이기 · 숨기기 */
 /** @typedef {0 | 3 | 5} MistakeLimit 실수 제한: 0은 없음, 아니면 그 횟수가 되면 판이 끝나고 처음부터 다시 푼다 */
-/** @typedef {"full" | "brief"} HintDetail 힌트 설명: 자세히(장면 전부) · 요약(해법마다 마지막 설명과 결론만) */
+/** @typedef {"full" | "brief"} HintDetail 힌트 설명: 자세히(단계별 근거) · 요약(핵심 규칙과 결론) */
 /**
  * @typedef {{
  *   scheme: Scheme,
