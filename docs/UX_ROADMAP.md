@@ -48,6 +48,6 @@
 
 - 버튼·입력은 공용 컴포넌트를 사용한다. 크기와 여백은 `css/controls.css`와 공개된 변수로 맞춘다. 버튼의 턱을 뺀 면 기준 정렬, 상태 변경 때의 자리 유지, 키보드 포커스 복귀를 확인한다. [작업 규칙](../AGENTS.md) · [디자인 시스템](./DESIGN_SYSTEM.md)
 - 보드 격자·선택·힌트 외곽선은 같은 기기 픽셀 좌표를 사용한다. 선택선의 1px 여백과 힌트 외곽선의 0px 여백을 각각 확인한다. 후보 글자나 터치 배치를 바꾸면 확대와 스크롤 뒤에도 후보와 강조가 각 칸에 맞는지 확인한다. [공용 보드 좌표 #44](https://github.com/armydoyun/sudoku/pull/44) · [스크롤 뒤 위치 #52](https://github.com/armydoyun/sudoku/pull/52)
-- 색칠은 저장하고 숫자·메모의 되돌리기 기록과 분리한다. 힌트 횟수, 실수 제한, 연속 완료, 타이머의 집계 정책을 바꾸려면 기존 기록에 미치는 영향을 먼저 검토한다. [힌트 횟수 #6](https://github.com/armydoyun/sudoku/pull/6) · [색칠 #23](https://github.com/armydoyun/sudoku/pull/23) · [실수·업적 #46](https://github.com/armydoyun/sudoku/pull/46)
+- 색칠은 숫자·메모와 함께 작업한 순서대로 되돌리거나 다시 할 수 있게 저장한다. 색칠만 한 판도 교체 전에 보호하고, 연속 완료 기록은 숫자나 메모를 바꾼 판을 버릴 때 끊는다. 힌트 횟수, 실수 제한, 연속 완료, 타이머의 집계 정책을 바꾸려면 기존 기록에 미치는 영향을 먼저 검토한다. [힌트 횟수 #6](https://github.com/armydoyun/sudoku/pull/6) · [색칠 #23](https://github.com/armydoyun/sudoku/pull/23) · [실수·업적 #46](https://github.com/armydoyun/sudoku/pull/46)
 - 각 단계에서 해당 회귀를 검사한다. 라이트·다크, 키보드·마우스·터치, 기존 저장본·백업, 오프라인 실행 중 변경과 관련된 경로를 확인한다. 모바일 Safari와 실제 화면 읽기의 확인 범위는 Chromium 모의 검증과 구분해 적는다.
 - 변경한 동작과 검증을 작업 단위로 묶어 커밋한다. 작업을 마치면 저장소 검사를 실행하고 브랜치를 푸시한 뒤 `main` 대상 PR을 올린다. PR에는 변경 이유와 검증 범위를 남긴다. [작업 규칙](../AGENTS.md) · [PR 양식](../.github/pull_request_template.md)
