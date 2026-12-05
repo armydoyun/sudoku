@@ -92,7 +92,7 @@ const savePractice = (page, id, sequence = 0) =>
 const boardDigits = page => page.locator(".cell").evaluateAll(cells => cells.map(c => Number(c.textContent || 0)));
 const cell = (page, i) => page.locator(`.cell[data-index="${i}"]`);
 const chooseTechnique = async (page, id) => {
-  await page.locator("#practice-technique").click();
+  await page.locator("#open-glossary").click();
   await page.locator("#technique-search").fill(id);
   await page.locator(`#glossary [data-technique="${id}"]`).click();
 };
@@ -141,7 +141,7 @@ test("목록에서 난이도를 고르면 그 난이도의 새 판이 시작된�
 test("해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아도 끝난다", async () => {
   const { ctx, page } = await openApp();
   await savePractice(page, "hidden-single");
-  await page.locator("#practice-start").click();
+  await chooseTechnique(page, "hidden-single");
   await waitBoard(page);
   const original = await boardDigits(page);
   assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
@@ -198,7 +198,7 @@ test("따라 하며 배우기: 단계 목록에서 열고, 안내를 보며 풀�
   // 메뉴로 돌아가면 진행(1/4)이 보이고, 해법 연습으로 같은 판을 열면 배우기 안내는 없다
   await page.keyboard.press("Escape");
   assert.match((await page.locator("#open-tutorial").textContent()) ?? "", /1\/4/);
-  await page.locator("#practice-start").click();
+  await chooseTechnique(page, "hidden-single");
   await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
   assert.notEqual(await page.locator("#hint-feedback").textContent(), TUTORIAL[1].guide);
@@ -212,7 +212,6 @@ test("네이키드 싱글의 두 번째 정답을 넣거나 저장된 판에서 
   const { ctx, page } = await openApp();
   await savePractice(page, "naked-single");
   await chooseTechnique(page, "naked-single");
-  await page.locator("#practice-start").click();
   await waitBoard(page);
   await cell(page, 67).click();
   await page.keyboard.press("8");
@@ -226,29 +225,18 @@ test("네이키드 싱글의 두 번째 정답을 넣거나 저장된 판에서 
     raw => localStorage.setItem("sudoku.practice.naked-single", raw),
     JSON.stringify(serializeGame(previouslySaved))
   );
-  await page.locator("#practice-start").click();
+  await chooseTechnique(page, "naked-single");
   await page.locator("#result-card").waitFor();
   assert.equal(await page.locator("#result-title").textContent(), "해법 적용 완료");
   await ctx.close();
 });
 
-test("해법 선택: 등급과 전체 검색으로 고르고, 좁은 화면에서도 선택과 오른쪽 화살표를 유지한다", async () => {
+test("해법 도감: 좁은 화면에서 등급과 전체 검색으로 해법을 찾아 연습한다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
-  const trigger = page.locator("#practice-technique");
-  const checkTrigger = () =>
-    trigger.evaluate(button => {
-      const label = button.querySelector(".select-value");
-      const arrow = button.querySelector(".icon");
-      const bounds = button.getBoundingClientRect();
-      const icon = arrow.getBoundingClientRect();
-      return (
-        label.nextElementSibling === arrow && icon.left > bounds.left + bounds.width / 2 && icon.right <= bounds.right
-      );
-    });
-  assert.ok(await checkTrigger());
+  const trigger = page.locator("#open-glossary");
+  assert.equal(await page.locator("#practice-controls").count(), 0);
   await trigger.click();
-  const picker = page.getByRole("dialog", { name: "연습할 해법" });
-  assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+  const picker = page.getByRole("dialog", { name: "해법 도감" });
   const rows = picker.locator("[data-technique]");
   assert.equal(await rows.count(), 3);
   const seen = new Set();
@@ -258,6 +246,14 @@ test("해법 선택: 등급과 전체 검색으로 고르고, 좁은 화면에�
     for (const id of await rows.evaluateAll(nodes => nodes.map(node => node.dataset.technique))) seen.add(id);
   }
   assert.deepEqual([...seen].sort(), ALL_TECHNIQUES.map(({ id }) => id).sort());
+  await page.keyboard.press("Escape");
+  await picker.waitFor({ state: "hidden" });
+  assert.ok(await trigger.evaluate(node => node === document.activeElement));
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
+  await page.reload();
+  await trigger.click();
+  assert.equal(await picker.getByRole("button", { name: "확장", exact: true }).getAttribute("aria-pressed"), "true");
+
   const search = picker.getByRole("searchbox", { name: "전체 등급 검색" });
   await search.fill("윙");
   assert.ok(await picker.locator('[data-technique="x-wing"]').isVisible());
@@ -269,17 +265,6 @@ test("해법 선택: 등급과 전체 검색으로 고르고, 좁은 화면에�
   assert.ok(await rows.first().evaluate(node => node === document.activeElement));
   await page.keyboard.press("Enter");
   await picker.waitFor({ state: "hidden" });
-  assert.equal(await trigger.getAttribute("aria-expanded"), "false");
-  assert.ok(await trigger.evaluate(node => node === document.activeElement));
-  await page.waitForFunction(() => history.state?.sudokuBack !== true);
-  await page.reload();
-  assert.equal(await trigger.innerText(), "ALS 체인");
-  assert.ok(await checkTrigger());
-  await trigger.click();
-  assert.equal(await picker.getByRole("button", { name: "확장", exact: true }).getAttribute("aria-pressed"), "true");
-  await page.keyboard.press("Escape");
-  await picker.waitFor({ state: "hidden" });
-  await page.locator("#practice-start").click();
   await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · ALS 체인");
   await page.locator("#hint-step").click();
@@ -296,7 +281,6 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.locator("#go-home").click();
   await savePractice(page, "x-wing");
   await chooseTechnique(page, "x-wing");
-  await page.locator("#practice-start").click();
   await waitBoard(page);
   const original = await page.locator(".cell").evaluateAll(cells => cells.map(cell => cell.getAttribute("aria-label")));
   const remove = async index => {
@@ -308,8 +292,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.locator("#go-home").click();
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
-  assert.equal(await page.locator("#practice-technique").innerText(), "X-Wing");
-  await page.locator("#practice-start").click();
+  await chooseTechnique(page, "x-wing");
   assert.doesNotMatch((await cell(page, 32).getAttribute("aria-label")) ?? "", /메모[^,]*\b7\b/);
   await page.locator("#hint-step").click();
   assert.match((await page.locator("#hint-chip").textContent()) ?? "", /X-Wing/);
@@ -322,9 +305,8 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.locator("#result-home").click();
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
-  assert.equal(await page.locator("#practice-technique").innerText(), "X-Wing");
   // 끝낸 연습을 다시 열면 새로 만든 판
-  await page.locator("#practice-start").click();
+  await chooseTechnique(page, "x-wing");
   await waitBoard(page);
   assert.notDeepEqual(
     await page.locator(".cell").evaluateAll(cells => cells.map(cell => cell.getAttribute("aria-label"))),
@@ -613,6 +595,56 @@ test("단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 
   await ctx.close();
 });
 
+test("해법 퀴즈: 스켈레톤에서 문제로 바뀌어도 창, 보드, 보기 크기를 유지한다", async () => {
+  for (const [width, height, mobile] of [
+    [1280, 900, false],
+    [820, 960, true],
+    [390, 844, true],
+  ]) {
+    const { ctx, page } = await openApp({ viewport: { width, height }, mobile });
+    try {
+      await page.addInitScript(() => {
+        const post = Worker.prototype.postMessage;
+        const held = [];
+        Worker.prototype.postMessage = function (message, ...args) {
+          if (message?.task === "quiz") held.push(() => post.call(this, message, ...args));
+          else post.call(this, message, ...args);
+        };
+        addEventListener("release-quiz", () => held.splice(0).forEach(send => send()));
+      });
+      await page.reload();
+      await page.locator("#open-quiz").click();
+      const dialog = page.locator("#quiz");
+      const geometry = () =>
+        dialog.evaluate(node => {
+          const measure = element => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return [x, y, width, height];
+          };
+          return Object.fromEntries([
+            ["dialog", measure(node)],
+            ["board", measure(node.querySelector(".quiz-loading, .quiz-stage .board-wrap"))],
+            ["options", measure(node.querySelector(".quiz-options"))],
+            ["footer", measure(node.querySelector(".dialog-foot"))],
+          ]);
+        });
+      await dialog.locator(".quiz-loading").waitFor();
+      const before = await geometry();
+      await page.evaluate(() => dispatchEvent(new Event("release-quiz")));
+      await dialog.locator(".quiz-option[data-technique]").first().waitFor();
+      const after = await geometry();
+      for (const [part, bounds] of Object.entries(before)) {
+        assert.ok(
+          bounds.every((value, i) => Math.abs(value - after[part][i]) <= 1),
+          `${width}px ${part}: ${bounds.join(", ")} → ${after[part].join(", ")}`
+        );
+      }
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴즈는 답하면 해설이 나오고 보기·판은 제자리", async () => {
   const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
   await page.locator("#open-glossary").click();
@@ -628,7 +660,6 @@ test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴�
   await page.keyboard.press("Escape");
   // 새 판은 번호가 무작위다 — 열기만 하고 끝내지 않은 연습은 "연습함"으로 세지 않는다
   assert.match((await page.locator("#open-glossary").textContent()) ?? "", /0\/44/);
-  assert.equal(await page.locator("#practice-technique").innerText(), "X-Wing");
 
   await page.locator("#open-quiz").click();
   const options = page.locator("#quiz .quiz-option");
@@ -1970,7 +2001,6 @@ test("힌트 설명 설정: 요약은 핵심 규칙과 결론을, 자세히는 �
   const { ctx, page } = await openApp();
   await savePractice(page, "pointing");
   await chooseTechnique(page, "pointing");
-  await page.locator("#practice-start").click();
   await waitBoard(page);
   const trigger = page.locator("#hint-step");
   const close = page.getByRole("button", { name: "힌트 닫기" });
@@ -2354,7 +2384,6 @@ test("힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선�
       await page.goto(`${origin}/index.html`);
       await savePractice(page, "naked-single");
       await chooseTechnique(page, "naked-single");
-      await page.locator("#practice-start").click();
       await waitBoard(page);
       await setInks(page);
       await page.keyboard.press("g");
