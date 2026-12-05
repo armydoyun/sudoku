@@ -273,6 +273,7 @@ body[data-screen="play"] .home {
   pointer-events: none;
   shape-rendering: crispEdges;
   --hint-ink: var(--hint-on);
+  --peek-dim: 36%;
 }
 
 .board-lines .board-line {
@@ -285,6 +286,10 @@ body[data-screen="play"] .home {
 
 .board-lines .area-line {
   fill: var(--hint-ink);
+}
+
+.board-lines .area-line-bridge-dim {
+  fill: color-mix(in srgb, var(--hint-ink), var(--surface) var(--peek-dim));
 }
 
 /* 판 칸(특수 버튼 — docs/DESIGN_SYSTEM.md "특수 버튼"): 턱 없는 평평한 칸, 상태는 색으로만 */
@@ -1411,7 +1416,7 @@ body[data-pad="hide"] .key-guide {
 
 .loc-peek-dim {
   fill: var(--surface);
-  fill-opacity: 0.36;
+  fill-opacity: var(--peek-dim);
 }
 
 /* 후보 짚기: 후보 표시와 같은 사각형 자리(칸 안 3×3 메모 자리)에 얇은 테두리. */
