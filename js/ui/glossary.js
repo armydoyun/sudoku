@@ -1,4 +1,4 @@
-// 해법 연습과 도감이 등급·검색 목록을 공유한다. 도감에서는 이름의 뜻과 연습 진행도도 보여 준다.
+// 해법 도감에서 등급별로 둘러보거나 이름으로 검색하고, 원하는 해법 연습을 연다.
 import { menuRow, segmented, setSegmented, textInput } from "./components.js";
 import { el, fillDialog } from "./dom.js";
 import { KEYS, load, save } from "../app/storage.js";
@@ -45,14 +45,7 @@ export const glossaryRow = (done, onOpen) =>
  * @param {HTMLDialogElement} dialog
  * @param {{ practiced: (id: string) => boolean, onPractice: (id: string) => void }} o
  */
-export const openGlossary = (dialog, { practiced, onPractice }) =>
-  openTechniquePicker(dialog, { practiced, onPick: onPractice });
-
-/**
- * @param {HTMLDialogElement} dialog
- * @param {{ selected?: string, practiced?: (id: string) => boolean, onPick: (id: string) => void }} options
- */
-export const openTechniquePicker = (dialog, { selected, practiced, onPick }) => {
+export const openGlossary = (dialog, { practiced, onPractice }) => {
   const search = textInput({
     id: "technique-search",
     type: "search",
@@ -82,15 +75,12 @@ export const openTechniquePicker = (dialog, { selected, practiced, onPick }) => 
           menuRow({
             title: nameOf(id),
             desc: SUMMARY[id],
-            note: practiced ? `이름 · ${NAME_NOTE[id]}` : undefined,
-            meta: [query ? groupName(group) : "", id === selected ? "선택됨" : "", practiced?.(id) ? "연습함" : ""]
-              .filter(Boolean)
-              .join(" · "),
-            "aria-current": id === selected ? "true" : undefined,
+            note: `이름 · ${NAME_NOTE[id]}`,
+            meta: [query ? groupName(group) : "", practiced(id) ? "연습함" : ""].filter(Boolean).join(" · "),
             "data-technique": id,
             onClick: () => {
               dialog.close();
-              onPick(id);
+              onPractice(id);
             },
           })
         )
@@ -122,12 +112,10 @@ export const openTechniquePicker = (dialog, { selected, practiced, onPick }) => 
     tabs
   );
   const notice = el("p", { class: "notice-slot", role: "status" });
-  if (practiced) {
-    const done = GLOSSARY_GROUPS.flatMap(group => group.ids).filter(practiced).length;
-    notice.textContent = `${done}/${TOTAL}가지 연습함`;
-  }
+  const done = GLOSSARY_GROUPS.flatMap(group => group.ids).filter(practiced).length;
+  notice.textContent = `${done}/${TOTAL}가지 연습함`;
   fillDialog(dialog, {
-    title: practiced ? "해법 도감" : "연습할 해법",
+    title: "해법 도감",
     body,
     tabs: filters,
     notice,
@@ -135,12 +123,9 @@ export const openTechniquePicker = (dialog, { selected, practiced, onPick }) => 
     closeId: "glossary-close",
   });
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const trigger = opener?.getAttribute("aria-controls") === dialog.id ? opener : null;
-  trigger?.setAttribute("aria-expanded", "true");
   dialog.addEventListener(
     "close",
     () => {
-      trigger?.setAttribute("aria-expanded", "false");
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     },
     { once: true }

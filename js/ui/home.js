@@ -1,14 +1,11 @@
 // 첫 화면: 오늘의 퍼즐, 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
 import { totalWins } from "../core/records.js";
 import { dailyLabel } from "../core/daily.js";
-import { button, dropdown, menuRow, selectButton, textInput } from "./components.js";
+import { button, dropdown, menuRow, textInput } from "./components.js";
 import { el } from "./dom.js";
 import { MAX_SEED } from "../core/game.js";
 import { formatTime } from "../core/time.js";
-import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 import { LEVELS } from "../core/difficulty.js";
-import { KEYS, load, save } from "../app/storage.js";
-import { openTechniquePicker } from "./glossary.js";
 
 /** @typedef {import("../core/generator.js").Level} Difficulty */
 /** @typedef {import("../core/records.js").Records} Records */
@@ -37,12 +34,11 @@ const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} *
  *   onOpen: (seed: number, difficulty: Difficulty) => void,
  *   onContinue: () => void,
  *   onDaily: () => void,
- *   onPractice: (id: string) => void,
  *   onPaste: (text: string, accepted: () => void) => string,
  *   onEditor: () => void,
  * }} handlers
  */
-export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, onPaste, onEditor }) => {
+export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEditor }) => {
   const dailyRow = /** @type {HTMLElement} */ (document.getElementById("daily-row"));
   const linkRow = /** @type {HTMLElement} */ (document.getElementById("link-row"));
 
@@ -72,37 +68,6 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
   const openBox = /** @type {HTMLElement} */ (document.getElementById("open-by-number"));
 
   cont.addEventListener("click", onContinue);
-
-  const savedTechnique = load(KEYS.practiceChoice);
-  let practice =
-    typeof savedTechnique === "string" && Object.hasOwn(ALL_TECHNIQUE_BY_ID, savedTechnique)
-      ? savedTechnique
-      : "hidden-single";
-  const practiceDialog = /** @type {HTMLDialogElement} */ (document.getElementById("glossary"));
-  const practiceSelect = selectButton({
-    id: "practice-technique",
-    label: ALL_TECHNIQUE_BY_ID[practice].name,
-    "aria-haspopup": "dialog",
-    "aria-expanded": "false",
-    "aria-controls": practiceDialog.id,
-  });
-  const practiceLabel = /** @type {HTMLElement} */ (practiceSelect.querySelector(".select-value"));
-  const setPractice = (/** @type {string} */ id) => {
-    if (practice === id || !Object.hasOwn(ALL_TECHNIQUE_BY_ID, id)) return;
-    practice = id;
-    practiceLabel.textContent = ALL_TECHNIQUE_BY_ID[id].name;
-    save(KEYS.practiceChoice, id);
-  };
-  practiceSelect.addEventListener("click", () => {
-    openTechniquePicker(practiceDialog, {
-      selected: practice,
-      onPick: setPractice,
-    });
-  });
-  /** @type {HTMLElement} */ (document.getElementById("practice-controls")).append(
-    practiceSelect,
-    button({ id: "practice-start", label: "연습하기", onClick: () => onPractice(practice) })
-  );
 
   const difficultySelect = dropdown({
     id: "open-difficulty",
@@ -237,5 +202,5 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
     recordsMeta.textContent = wins ? `완료 ${wins}회` + (streak > 1 ? ` · 연속 ${streak}판` : "") : "";
   };
 
-  return { update, setIncoming, setPractice };
+  return { update, setIncoming };
 };

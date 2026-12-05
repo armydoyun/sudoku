@@ -146,10 +146,6 @@
   margin: var(--space-2) 0;
 }
 
-.technique-results .menu-row[aria-current="true"] {
-  background: var(--surface-2);
-}
-
 .dialog-tabs .segmented {
   display: grid;
   width: 100%;
@@ -597,22 +593,23 @@
 }
 
 .quiz-stage {
+  --cell-size: min(34px, calc((100vw - 24px - 2 * var(--space-4) - 4px) / 9));
+  --quiz-board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
   display: grid;
   gap: var(--space-3);
   margin-top: var(--space-3);
 }
 
-.quiz-stage {
-  --cell-size: min(34px, calc((100vw - 24px - 2 * var(--space-4) - 4px) / 9));
+.quiz-stage > :is(.quiz-loading, .board-wrap) {
+  justify-self: center;
+  width: var(--quiz-board-size);
+  height: var(--quiz-board-size);
 }
 
 /* 문제를 만드는 동안: 보드 크기와 3×3 격자 윤곽을 유지한 스켈레톤 */
 .quiz-loading {
   display: grid;
   place-items: center;
-  justify-self: center;
-  width: calc(var(--cell-size) * 9 + var(--board-border) * 2);
-  height: calc(var(--cell-size) * 9 + var(--board-border) * 2);
   border: var(--board-border) solid var(--border);
   border-radius: var(--radius-m);
   --g: calc(var(--cell-size) * 3);
@@ -624,16 +621,12 @@
   font-weight: 700;
 }
 
-.quiz-option-skeleton {
-  height: var(--control-h);
-  border: var(--border-w) dashed var(--border);
-  border-radius: var(--radius-m);
+.btn.quiz-option-skeleton:disabled {
+  --ledge-color: transparent;
+  border-color: var(--border);
+  border-style: dashed;
   background: var(--surface-2);
-}
-
-.quiz-stage > .board-wrap {
-  justify-self: center;
-  width: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+  opacity: 1;
 }
 
 .quiz-board-row {

@@ -136,7 +136,7 @@ export const openQuiz = (dialog, { onPractice }) => {
       el(
         "div",
         { class: "quiz-options", "aria-hidden": "true" },
-        ...Array.from({ length: 4 }, () => el("div", { class: "quiz-option-skeleton" }))
+        ...Array.from({ length: 4 }, () => button({ label: "", class: "quiz-option-skeleton", disabled: true }))
       ),
       el("div", { class: "quiz-feedback", "aria-hidden": "true" })
     );
