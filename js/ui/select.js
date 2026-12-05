@@ -4,6 +4,15 @@
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 
+/** 선택창을 여는 버튼. 목록과 대화상자 모두 같은 이름·아이콘 자리를 쓴다. */
+export const selectButton = (/** @type {{ label: string, [attr: string]: any }} */ { label, ...attrs }) =>
+  el(
+    "button",
+    { type: "button", class: "select", ...attrs },
+    el("span", { class: "select-value", text: label }),
+    icon("chevron-down")
+  );
+
 /** 지금 열린 목록 하나(다른 목록을 열면 닫는다) */
 let current = /** @type {null | { close: (focus?: boolean) => void }} */ (null);
 
@@ -44,23 +53,15 @@ export const dropdown = ({ id, label, options, value, onChange, disabled = false
     options.findIndex(o => o.value === value)
   );
   const listId = `${id}-list`;
-  const trigger = /** @type {HTMLButtonElement} */ (
-    el(
-      "button",
-      {
-        type: "button",
-        id,
-        class: "select",
-        disabled,
-        "aria-haspopup": "listbox",
-        "aria-expanded": "false",
-        "aria-controls": listId,
-        "data-value": String(options[selectedIndex]?.value ?? ""),
-      },
-      el("span", { class: "select-value", text: options[selectedIndex]?.label ?? "" }),
-      icon("chevron-down")
-    )
-  );
+  const trigger = selectButton({
+    id,
+    disabled,
+    label: options[selectedIndex]?.label ?? "",
+    "aria-haspopup": "listbox",
+    "aria-expanded": "false",
+    "aria-controls": listId,
+    "data-value": String(options[selectedIndex]?.value ?? ""),
+  });
 
   let list = /** @type {HTMLElement | null} */ (null);
   let active = selectedIndex;
