@@ -2129,6 +2129,44 @@ test("힌트 설명 설정: 요약은 핵심 규칙과 결론을, 자세히는 �
   await ctx.close();
 });
 
+test("수드콕 자세히: 좁은 화면에서 자리 부족 가정을 보이고 결론에서만 후보를 지운다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  try {
+    await savePractice(page, "sue-de-coq");
+    await chooseTechnique(page, "sue-de-coq");
+    await waitBoard(page);
+    const trigger = page.locator("#hint-step");
+    const card = page.locator("#hint-card");
+    const next = card.getByRole("button", { name: "다음 장면" });
+    await trigger.click();
+    assert.match(await hintText(page), /겹치는 .*후보를 모두 모으면/);
+    await next.click();
+    await next.click();
+    assert.match(await hintText(page), /같은 3행.*같은 3번 상자.*서로 다른 숫자가 5개/);
+    await next.click();
+    assert.match(await hintText(page), /4개로 5칸을 채워야 해서 한 칸이 비거나/);
+    assert.ok(await overlayCount(page, ".mark-assumed-out"));
+    assert.equal(await overlayCount(page, ".mark-off"), 0);
+    assert.ok(await page.locator("#hint-apply").isDisabled());
+    assert.ok(await card.evaluate(node => node.getBoundingClientRect().right <= innerWidth));
+    while (await next.isEnabled()) await next.click();
+    const result = await hintText(page);
+    assert.match(result, /^결론:/);
+    assert.ok(await overlayCount(page, ".mark-off"));
+    await card.getByRole("button", { name: "힌트 닫기" }).click();
+
+    await page.locator("#open-settings").click();
+    await page.locator('#set-hint-detail button[data-value="brief"]').click();
+    await page.locator("#settings-close").click();
+    await trigger.click();
+    assert.equal(await page.locator("#hint-dots").textContent(), "1/2");
+    await next.click();
+    assert.equal(await hintText(page), result);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하나씩 → 넣기, Shift+H는 이전 장면", async () => {
   const { ctx, page } = await openApp();
   const { solution } = await openPuzzle(page, SEED, "medium");
