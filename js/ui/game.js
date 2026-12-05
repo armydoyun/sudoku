@@ -149,6 +149,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   const hintChip = $("hint-chip");
   const hintDots = $("hint-dots");
   const headerShare = /** @type {HTMLButtonElement} */ ($("share-game"));
+  const headerPrint = /** @type {HTMLButtonElement} */ ($("print-game"));
   const resultShare = /** @type {HTMLButtonElement} */ ($("result-share"));
   const resultNext = $("result-next");
   /** 결과 카드 다음 버튼 이름(다음 퍼즐 · 다음 연습 · 다시 풀기) */
@@ -1577,6 +1578,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       clearHint();
       game = null;
       headerShare.disabled = false;
+      headerPrint.disabled = true;
       setSingleSelection(-1);
       paused = false;
       finished = false;
@@ -1685,6 +1687,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       game = next;
       exercise = practiceScene(next);
       headerShare.disabled = Boolean(exercise);
+      headerPrint.disabled = false;
       paused = false;
       finished = false;
       failed = false;
@@ -1747,6 +1750,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     },
     get current() {
       return finished ? null : game;
+    },
+    get printable() {
+      return editing ? null : game;
     },
     elapsed,
   };
