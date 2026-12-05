@@ -6,7 +6,7 @@ import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUES } from "../core/logic/extended.js";
 import { createPractice, practiceScene } from "../core/practice.js";
 import { PRACTICE_BOARDS } from "../core/practice-boards.js";
-import { explainStep } from "../core/hint-explanation.js";
+import { explainStepForDetail } from "../core/hint-explanation.js";
 import { button, dropdown, iconButton, segmented, setSegmented, toggle } from "../ui/components.js";
 import { el } from "../ui/dom.js";
 import { staticBoard } from "../ui/static-board.js";
@@ -58,7 +58,7 @@ const renderScenes = () => {
     scenesEl.replaceChildren(el("p", { class: "preview-empty", text: "이 판에서는 장면을 만들지 못했어요." }));
     return;
   }
-  const frames = explainStep(scene, game.board);
+  const frames = explainStepForDetail(scene, game.board);
   scenesEl.replaceChildren(
     ...frames.map((frame, index) => {
       const { wrap, board, lines, draw } = staticBoard(game.board, game.notes);

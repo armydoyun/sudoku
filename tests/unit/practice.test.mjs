@@ -141,7 +141,7 @@ test("모든 해법의 힌트 설명: 전용 장면을 쓰고, 마지막 장면�
     for (let sequence = 0; sequence < PRACTICE_BOARDS[id].length; sequence++) {
       const game = createPractice(id, sequence);
       const scene = practiceScene(game);
-      const frames = explainStep(scene, game.board);
+      const frames = explainStepForDetail(scene, game.board);
       const label = `${id} #${sequence}`;
       assert.ok(frames.length >= 3, label);
       for (const { text, visual } of frames) {
@@ -153,6 +153,13 @@ test("모든 해법의 힌트 설명: 전용 장면을 쓰고, 마지막 장면�
       }
       const lesson = frames.slice(0, -1);
       const result = frames.at(-1).visual;
+      const brief = explainStepForDetail(scene, game.board, "brief");
+      assert.equal(brief.length, 2, label);
+      assert.deepEqual(brief.at(-1), frames.at(-1), label);
+      assert.ok(
+        brief[0].visual.cands.every(mark => mark.role !== "off" && mark.role !== "place"),
+        label
+      );
       for (const { visual } of lesson) {
         assert.ok(!visual.cands.some(mark => mark.role === "off" || mark.role === "place"), label);
         for (const { cell, role } of visual.cells)
@@ -236,6 +243,22 @@ test("전문가·확장 해법은 자세히 모드에서 원리 장면을 앞에
     explainStepForDetail(basicScene, basicGame.board, "full").length,
     explainStep(basicScene, basicGame.board).length
   );
+});
+
+test("수드콕 자세히: 후보를 반복할 수 없는 이유와 숫자 하나를 빼 본 경우를 차례로 설명한다", () => {
+  const game = createPractice("sue-de-coq", 0);
+  const scene = practiceScene(game);
+  const frames = explainStepForDetail(scene, game.board);
+  const distinct = frames.findIndex(frame => frame.text.includes("서로 다른 숫자가"));
+  const shortage = frames.findIndex(frame => frame.text.includes("한 칸이 비거나"));
+  assert.ok(distinct > 0 && shortage > distinct);
+  assert.match(frames[distinct].text, /같은 3행.*같은 3번 상자.*서로 다른 숫자가 5개/);
+  assert.match(frames[shortage].text, /1을 어디에도 넣지.*4개로 5칸/);
+  assert.deepEqual(
+    frames[shortage].visual.cands.filter(mark => mark.role === "assumed-out").map(({ cell, digit }) => [cell, digit]),
+    scene.step.visual.cands.filter(mark => mark.digit === 1).map(({ cell, digit }) => [cell, digit])
+  );
+  assert.ok(frames.slice(shortage + 1).some(frame => /6은 A에도 B에도 없어요.*교차 칸/.test(frame.text)));
 });
 
 test("ALS 체인 자세히는 풀이기가 택한 연결 숫자마다 추론을 한 장면씩 보여 준다", () => {
