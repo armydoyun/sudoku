@@ -1,12 +1,12 @@
 // 첫 화면: 오늘의 퍼즐, 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
 import { totalWins } from "../core/records.js";
 import { dailyLabel } from "../core/daily.js";
-import { button, dropdown, menuRow, segmented, setSegmented, textInput } from "./components.js";
+import { button, dropdown, menuRow, textInput } from "./components.js";
 import { el } from "./dom.js";
 import { MAX_SEED } from "../core/game.js";
 import { formatTime } from "../core/time.js";
-import { GLOSSARY_GROUPS } from "../core/glossary.js";
-import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
+import { TIER_NAMES } from "../core/logic/index.js";
+import { ALL_TECHNIQUES } from "../core/logic/extended.js";
 import { LEVELS } from "../core/difficulty.js";
 
 /** @typedef {import("../core/generator.js").Level} Difficulty */
@@ -26,11 +26,6 @@ export const DIFFICULTY_INFO = Object.freeze({
 });
 
 export const DIFFICULTY_ORDER = LEVELS;
-
-const PRACTICE_TIERS = GLOSSARY_GROUPS.map(group => ({
-  value: group.key,
-  label: group.key === "extra" ? "확장" : group.name,
-}));
 
 /** @param {import("../core/records.js").RecordEntry | undefined} r */
 const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} */ (r.best))} · 완료 ${r.wins}회` : "");
@@ -77,47 +72,16 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPractice, on
 
   cont.addEventListener("click", onContinue);
 
-  /** @param {string} tierKey @param {string} [initial] */
-  const buildPracticeSelect = (tierKey, initial = "") => {
-    const group = GLOSSARY_GROUPS.find(g => g.key === tierKey) ?? GLOSSARY_GROUPS[0];
-    const options = group.ids.map(id => {
-      const { name, en } = ALL_TECHNIQUE_BY_ID[id];
-      return { value: id, label: name, hint: en && en !== name ? en : "" };
-    });
-    const value = group.ids.includes(initial) ? initial : group.ids[0];
-    return dropdown({
-      id: "practice-technique",
-      label: "연습할 해법",
-      options,
-      value,
-      onChange: () => {},
-    });
-  };
-
-  let activeTier = GLOSSARY_GROUPS[0].key;
-  let practiceSelect = buildPracticeSelect(activeTier, "hidden-single");
-  const practiceTier = segmented({
-    id: "practice-tier",
-    label: "해법 등급",
-    options: PRACTICE_TIERS,
-    value: activeTier,
-    onChange: next => {
-      if (next === activeTier) return;
-      activeTier = next;
-      setSegmented(practiceTier, next);
-      const nextSelect = buildPracticeSelect(next);
-      practiceSelect.replaceWith(nextSelect);
-      practiceSelect = nextSelect;
-    },
+  const practiceSelect = dropdown({
+    id: "practice-technique",
+    label: "연습할 해법",
+    options: ALL_TECHNIQUES.map(({ id, name, tier }) => ({ value: id, label: name, hint: TIER_NAMES[tier] })),
+    value: "hidden-single",
+    onChange: () => {},
   });
   /** @type {HTMLElement} */ (document.getElementById("practice-controls")).append(
-    practiceTier,
-    el(
-      "div",
-      { class: "inline-control" },
-      practiceSelect,
-      button({ id: "practice-start", label: "연습하기", onClick: () => onPractice(practiceSelect.dataset.value ?? "") })
-    )
+    practiceSelect,
+    button({ id: "practice-start", label: "연습하기", onClick: () => onPractice(practiceSelect.dataset.value ?? "") })
   );
 
   const difficultySelect = dropdown({

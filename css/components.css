@@ -704,22 +704,3 @@
 .quiz-again {
   margin-top: var(--space-2);
 }
-
-/* ---- 해법 도감 검색·필터 ---- */
-.glossary-tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.glossary-tools .text-input {
-  --input-size: var(--control-h);
-}
-
-.glossary-empty {
-  margin: var(--space-4) 0;
-  color: var(--text-dim);
-  text-align: center;
-}
