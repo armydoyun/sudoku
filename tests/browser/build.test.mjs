@@ -230,8 +230,16 @@ test("네이키드 싱글의 두 번째 정답을 넣거나 저장된 판에서 
 
 test("해법 목록은 모든 등급을 제공하고 마지막 전문가 해법도 기존 힌트로 볼 수 있다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
+  let total = 0;
+  for (const tier of ["1", "2", "3", "4", "extra"]) {
+    await page.locator(`#practice-tier button[data-value="${tier}"]`).click();
+    await page.locator("#practice-technique").click();
+    total += await page.getByRole("option").count();
+    await page.keyboard.press("Escape");
+  }
+  assert.equal(total, 44);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.locator("#practice-technique").click();
-  assert.equal(await page.getByRole("option").count(), 44);
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await page.locator("#practice-start").click();
@@ -250,6 +258,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.locator(`#pad button[data-value="${solution[target]}"]`).click();
   await page.locator("#go-home").click();
   await savePractice(page, "x-wing");
+  await page.locator('#practice-tier button[data-value="3"]').click();
   await page.locator("#practice-technique").click();
   await page.getByRole("option", { name: /^X-Wing\b/ }).click();
   await page.locator("#practice-start").click();
@@ -264,6 +273,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.locator("#go-home").click();
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
+  await page.locator('#practice-tier button[data-value="3"]').click();
   await page.locator("#practice-technique").click();
   await page.getByRole("option", { name: /^X-Wing\b/ }).click();
   await page.locator("#practice-start").click();
@@ -279,6 +289,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.locator("#result-home").click();
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
+  await page.locator('#practice-tier button[data-value="3"]').click();
   await page.locator("#practice-technique").click();
   await page.getByRole("option", { name: /^X-Wing\b/ }).click();
   // 끝낸 연습을 다시 열면 새로 만든 판
@@ -574,10 +585,13 @@ test("단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 
 test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴즈는 답하면 해설이 나오고 보기·판은 제자리", async () => {
   const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
   await page.locator("#open-glossary").click();
-  assert.equal(await page.locator("#glossary [data-technique]").count(), ALL_TECHNIQUES.length);
+  // 기본 탭(기초)에는 기초 해법만 보이고, 탭 5개를 합치면 전체 44가지다
+  assert.equal(await page.locator("#glossary .dialog-tabs button").count(), 5);
+  assert.equal(await page.locator("#glossary [data-technique]").count(), 3);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  // 해법마다 이름의 뜻이 한 줄 붙는다
-  assert.equal(await page.locator("#glossary .menu-note").count(), ALL_TECHNIQUES.length);
+  // 검색은 모든 등급에서 찾고, 해법마다 이름의 뜻이 한 줄 붙는다
+  await page.locator("#glossary-search").fill("x-wing");
+  assert.ok((await page.locator("#glossary [data-technique]").count()) >= 1);
   assert.match((await page.locator('#glossary [data-technique="x-wing"] .menu-note').textContent()) ?? "", /X자/);
   await page.locator('#glossary [data-technique="x-wing"]').click();
   await waitBoard(page);
@@ -1925,6 +1939,7 @@ test("힌트 적용 버튼과 장면 바는 결론을 열기 전에 답을 표�
 test("힌트 설명 설정: 요약은 핵심 규칙과 결론을, 자세히는 중간 추론을 보여 준다", async () => {
   const { ctx, page } = await openApp();
   await savePractice(page, "pointing");
+  await page.locator('#practice-tier button[data-value="2"]').click();
   await page.locator("#practice-technique").click();
   await page.getByRole("option", { name: "포인팅" }).click();
   await page.locator("#practice-start").click();

@@ -195,6 +195,16 @@ body[data-screen="play"] .home {
   --input-size: var(--control-h);
 }
 
+/* 해법 연습 등급 선택: 5개 칸이 320px에서도 한 줄에 들어가도록 여백·글자 크기만 변수로 조절 */
+#practice-tier {
+  width: 100%;
+}
+
+#practice-tier > button {
+  --seg-px: var(--space-1);
+  --seg-font: var(--text-s);
+}
+
 .home-hint {
   margin: 0;
   color: var(--text-dim);
