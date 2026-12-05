@@ -150,21 +150,57 @@ test("숫자를 넣으면서 함께 지울 후보(erase): 메모에 있는 것�
   assert.equal(g.board[a], 0);
 });
 
-test("칸 색칠: 여러 칸·주어진 칸도 칠하고 0으로 지운다. 저장·복원되고 되돌리기 기록에는 넣지 않는다", () => {
+test("칸 색칠: 주어진 칸을 포함한 여러 칸을 한 번에 되돌리고 저장 후 다시 한다", () => {
   const g = createGame(7, "easy");
-  const given = g.puzzle.findIndex(d => d);
+  const given = g.puzzle.findIndex(Boolean);
   const empty = g.puzzle.indexOf(0);
-  assert.equal(paintCells(g, [given, empty], 3), true);
+  const value = g.solution[empty];
+  toggleNote(g, empty, 3);
+  place(g, empty, value);
+  assert.equal(paintCells(g, [given, empty, given], 3, empty), true);
   assert.deepEqual([g.colors[given], g.colors[empty]], [3, 3]);
+  assert.equal(g.history.length, 3);
   assert.equal(paintCells(g, [given], 3), false, "같은 색이면 바뀌지 않는다");
   assert.equal(paintCells(g, [empty], 7), false, "없는 색");
   assert.equal(paintCells(g, [99, -1], 2), false, "없는 칸");
-  assert.equal(g.history.length, 0);
-  const back = restoreGame(JSON.parse(JSON.stringify(serializeGame(g))), DIFFS);
-  assert.deepEqual(back?.colors, g.colors);
   assert.equal(paintCells(g, [given], 0), true);
-  assert.equal(g.colors[given], 0);
+  assert.equal(undo(g), given);
+  assert.equal(g.colors[given], 3);
+  assert.equal(undo(g), empty);
+  assert.deepEqual([g.colors[given], g.colors[empty]], [0, 0]);
+  assert.equal(g.board[empty], value);
+  assert.deepEqual(noteDigits(g.notes[empty]), [3]);
+
+  const back = restoreGame(JSON.parse(JSON.stringify(serializeGame(g))), DIFFS);
+  assert.ok(back);
+  assert.equal(redo(back), empty);
+  assert.deepEqual([back.colors[given], back.colors[empty]], [3, 3]);
+  assert.equal(redo(back), given);
+  assert.deepEqual([back.colors[given], back.colors[empty]], [0, 3]);
+  assert.equal(undo(back), given);
+  assert.equal(undo(back), empty);
+  assert.equal(undo(back), empty, "색칠과 숫자 입력은 같은 시간순으로 기록한다");
+  assert.equal(back.board[empty], 0);
+  assert.equal(paintCells(back, [empty], 2), true);
+  assert.equal(redo(back), -1, "새로 칠하면 다시 하기 기록을 비운다");
   assert.deepEqual(restoreGame({ ...serializeGame(g), colors: "9".repeat(81) }, DIFFS)?.colors, Array(81).fill(0));
+});
+
+test("메모 전용 지우기: 선택한 빈칸의 후보만 한 번에 지우고 숫자와 숨은 메모는 보존한다", () => {
+  const g = createGame(7, "easy");
+  const [filled, first, second] = g.puzzle.flatMap((digit, i) => (digit ? [] : [i]));
+  const given = g.puzzle.findIndex(Boolean);
+  toggleNote(g, filled, 3);
+  place(g, filled, g.solution[filled], { autoClear: false });
+  toggleNote(g, first, 4);
+  toggleNote(g, second, 6);
+  assert.equal(clearCells(g, [filled, given], filled, { notesOnly: true }), false);
+  assert.equal(clearCells(g, [filled, first, second, given], second, { notesOnly: true }), true);
+  assert.equal(g.board[filled], g.solution[filled]);
+  assert.deepEqual(noteDigits(g.notes[filled]), [3]);
+  assert.deepEqual([g.notes[first], g.notes[second]], [0, 0]);
+  assert.equal(undo(g), second);
+  assert.deepEqual([noteDigits(g.notes[first]), noteDigits(g.notes[second])], [[4], [6]]);
 });
 
 test("실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 끔", () => {

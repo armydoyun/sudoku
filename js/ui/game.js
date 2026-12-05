@@ -448,7 +448,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
 
   // ---- 칸 색칠 ----
   // 색칠 모드(K, "색칠" 버튼)에서는 숫자 현황 자리에 색 견본 줄이 오고, 숫자 1–6은 고른 칸(여러 칸 가능)에 그 색을,
-  // 0·지우기는 색을 지운다. 주어진 칸도 칠할 수 있다. 풀이 도구라 되돌리기 기록에는 넣지 않는다(저장은 된다).
+  // 0·지우기는 색을 지운다. 주어진 칸도 칠할 수 있고, 여러 칸의 색도 한 번에 되돌린다.
   let colorMode = false;
   const colorBtn = /** @type {HTMLButtonElement} */ ($("color-mode"));
   const digitStrip = $("digit-strip");
@@ -476,7 +476,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
   /** @param {number} color 0은 지우기 */
   const paint = color => {
     if (!game || paused || finished || hs || selected < 0) return;
-    if (paintCells(game, selection, color)) saveGame(game);
+    if (paintCells(game, selection, color, selected)) saveGame(game);
     render();
     const n = selection.size;
     announce(color ? `${n}칸에 색 ${color}` : `${n}칸의 색을 지웠어요`);
@@ -714,6 +714,9 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     renderDigits(g, locked);
     undoBtn.disabled = finished || g.history.length === 0;
     redoBtn.disabled = finished || g.future.length === 0;
+    const eraseLabel = colorMode ? "색 지우기" : noteMode ? "후보 메모 지우기" : "지우기";
+    eraseKey.setAttribute("aria-label", eraseLabel);
+    eraseKey.title = eraseLabel;
     for (const b of padKeys) {
       const n = Number(b.dataset.value);
       b.setAttribute("aria-label", colorMode ? `색 ${n} 칠하기` : `${n} ${noteMode ? "메모" : "넣기"}`);
@@ -997,11 +1000,11 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       return;
     }
     const multi = selection.size > 1;
-    const asNote = !editing && value !== 0 && (eliminates() || noteMode !== invert);
+    const asNote = !editing && (eliminates() || (value === 0 ? noteMode : noteMode !== invert));
     let changed = false;
-    if (multi) {
-      if (value === 0) changed = clearCells(game, selection, selected);
-      else if (asNote) changed = toggleNotes(game, selection, value, selected);
+    if (value === 0) changed = clearCells(game, selection, selected, { notesOnly: asNote });
+    else if (multi) {
+      if (asNote) changed = toggleNotes(game, selection, value, selected);
       else {
         announce("여러 칸을 고른 상태에서는 메모나 지우기만 할 수 있어요");
         return;

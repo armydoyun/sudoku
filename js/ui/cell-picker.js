@@ -89,6 +89,9 @@ export const createCellPicker = (host, { colors, onDigit, onErase, onNoteMode, o
   const refresh = () => {
     const { mode, notes, noteLocked } = state();
     root.dataset.mode = mode;
+    const eraseLabel = mode === "note" ? "후보 메모 지우기" : "지우기";
+    eraseKey.setAttribute("aria-label", eraseLabel);
+    eraseKey.title = eraseLabel;
     noteKey.setAttribute("aria-pressed", String(mode === "note"));
     noteKey.disabled = noteLocked;
     digitKeys.forEach((key, k) =>
