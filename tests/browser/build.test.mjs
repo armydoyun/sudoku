@@ -1813,6 +1813,13 @@ for (const viewport of [
     const { puzzle, solution } = await openPuzzle(page, SEED, "intro");
     await page.evaluate(() => window.scrollTo(0, 0));
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= viewport.width);
+    // 머리글 버튼은 머리글 안에 들어간다(글꼴이 조금 넓은 환경에서도 화면 밖으로 밀리지 않게 여유를 둔다)
+    const header = await page.locator(".app-header").boundingBox();
+    const last = await page.locator(".header-actions > :last-child").boundingBox();
+    assert.ok(last.x + last.width <= header.x + header.width, JSON.stringify({ header, last }));
+    const first = await page.locator(".header-actions > :first-child").boundingBox();
+    const title = await page.locator(".session-title").boundingBox();
+    assert.ok(title.x + title.width + 8 <= first.x, JSON.stringify({ title, first }));
     for (const selector of ["#board", "#pad [data-value='1']", "#pad [data-value='0']"]) {
       const bounds = await page.locator(selector).boundingBox();
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height, JSON.stringify({ selector, bounds }));
