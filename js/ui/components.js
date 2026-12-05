@@ -5,7 +5,7 @@
 import { el } from "./dom.js";
 import { icon as iconSvg } from "./icons.js";
 
-export { dropdown } from "./select.js";
+export { dropdown, selectButton } from "./select.js";
 
 /** @typedef {import("./icons.js").IconName} IconName */
 /** @typedef {"default" | "primary" | "ghost"} ButtonVariant */

@@ -651,6 +651,7 @@ const showCourse = () =>
   openCourse(/** @type {HTMLDialogElement} */ ($("course")), { progress: courseNow(), onPick: startCourse });
 /** 해법 연습을 따로 연다(배우기·코스 밖에서) */
 const openPractice = (/** @type {string} */ id) => {
+  home.setPractice(id);
   lesson = null;
   courseStep = null;
   startPractice(id);
