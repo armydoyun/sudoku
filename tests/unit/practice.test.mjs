@@ -5,7 +5,8 @@ import { createPractice, practiceProgress, practiceScene } from "../../js/core/p
 import { PRACTICE_BOARDS } from "../../js/core/practice-boards.js";
 import { bit, createGrid, digitsOf } from "../../js/core/logic/grid.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
-import { explainStep } from "../../js/core/hint-explanation.js";
+import { makeStep } from "../../js/core/logic/step.js";
+import { explainStep, explainStepForDetail, isExpertTechnique } from "../../js/core/hint-explanation.js";
 
 for (const { id, find } of ALL_TECHNIQUES) {
   test(`해법 연습 ${id}: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다`, () => {
@@ -29,6 +30,20 @@ for (const { id, find } of ALL_TECHNIQUES) {
       for (const [cell, digit] of scene.step.eliminations) assert.notEqual(game.solution[cell], digit);
       if (sequence < originals.length) {
         assert.ok(explainStep(scene, game.board).length >= 3);
+        const [rule, conclusion] = explainStepForDetail(scene, game.board, "brief");
+        const detailed = explainStepForDetail(scene, game.board, "full");
+        assert.ok(
+          rule.text && !/^(그래서|따라서|반대로|이때|두 경우 모두)/.test(rule.text),
+          `${id}: 앞 장면 없이 읽히는 규칙`
+        );
+        assert.deepEqual(rule.visual.units, conclusion.visual.units);
+        assert.deepEqual(rule.visual.cells, conclusion.visual.cells);
+        assert.deepEqual(rule.visual.links, conclusion.visual.links);
+        assert.deepEqual(
+          rule.visual.cands,
+          conclusion.visual.cands.filter(mark => !["off", "place"].includes(mark.role))
+        );
+        assert.deepEqual(conclusion, detailed.at(-1), `${id}: 두 모드에서 같은 결론과 그림`);
         // 첫 결과 이후에도 찾는 확정·제거가 정답과 일치하는지 표본을 확인한다.
         let checked = 0;
         find({ values: game.puzzle, cands: scene.cands }, ({ placements, eliminations }) => {
@@ -203,8 +218,7 @@ test("따라 하며 배우기(allowOtherTechnique)는 다른 유효 해법으로
   assert.deepEqual(tutorial, { complete: true, correction: null });
 });
 
-test("전문가·확장 해법은 자세히 모드에서 원리 장면을 앞에 두고 요약 모드에서는 핵심 2장면만 남긴다", async () => {
-  const { explainStepForDetail, isExpertTechnique } = await import("../../js/core/hint-explanation.js");
+test("전문가·확장 해법은 자세히 모드에서 원리 장면을 앞에 두고 요약 모드에서는 핵심 2장면만 남긴다", () => {
   const expertGame = createPractice("aic", 0);
   const expertScene = practiceScene(expertGame);
   const base = explainStep(expertScene, expertGame.board);
@@ -222,6 +236,45 @@ test("전문가·확장 해법은 자세히 모드에서 원리 장면을 앞에
     explainStepForDetail(basicScene, basicGame.board, "full").length,
     explainStep(basicScene, basicGame.board).length
   );
+});
+
+test("ALS 체인 자세히는 풀이기가 택한 연결 숫자마다 추론을 한 장면씩 보여 준다", () => {
+  const game = createPractice("als-chain", 0);
+  const scene = practiceScene(game);
+  const proof = explainStepForDetail(scene, game.board).filter(frame =>
+    frame.visual.cands.some(mark => mark.role === "assumed-out")
+  );
+  assert.equal(proof.length, scene.step.alsLinks.length);
+  for (const [i, digit] of scene.step.alsLinks.entries()) {
+    const next = "BCD"[i];
+    const cells = scene.step.visual.cells.filter(mark => mark.group === next).map(mark => mark.cell);
+    assert.ok(
+      proof[i].visual.cands.some(
+        mark => mark.digit === digit && mark.role === "assumed-out" && cells.includes(mark.cell)
+      )
+    );
+  }
+});
+
+test("W-Wing은 후보가 실제로 두 자리뿐인 단위를 강한 링크 근거로 설명한다", () => {
+  const cands = Array(81).fill(0);
+  // 1행에는 3 후보가 셋이고, 1번 상자에는 둘뿐이다.
+  for (const cell of [0, 1, 4, 27, 64]) cands[cell] = bit(3);
+  for (const cell of [27, 28, 64]) cands[cell] |= bit(7);
+  const step = makeStep("w-wing", {
+    cells: [27, 64, 0, 1],
+    eliminations: [[28, 7]],
+    visual: {
+      links: [
+        { from: [27, 3], to: [0, 3], strong: false },
+        { from: [0, 3], to: [1, 3], strong: true },
+        { from: [1, 3], to: [64, 3], strong: false },
+      ],
+    },
+  });
+  const link = explainStep({ step, cands }, Array(81).fill(0))[1];
+  assert.equal(link.visual.units[0].unit, 18);
+  assert.match(link.text, /^1번 상자에서.*두 곳뿐/);
 });
 
 test("네이키드 싱글: 마지막 장면에 행·열·상자에서 본 단서 칸이 모두 남는다", () => {

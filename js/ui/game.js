@@ -1185,7 +1185,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
             },
           ]
         : [];
-    // 자세히면 전문가·확장 해법 원리부터 단계별로, 요약이면 해법마다 마지막 설명 장면과 결론만
+    // 자세히는 추론을 따라가고, 요약은 핵심 규칙과 현재 판의 근거를 먼저 보여 준다.
     const detail = getSettings().hintDetail;
     const perScene = scenes.map(scene =>
       explainStepForDetail(scene, board, detail).map(frame => ({

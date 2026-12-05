@@ -168,7 +168,7 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       fieldRow({
         id: "set-hint-detail",
         label: "힌트 설명",
-        hint: "자세히는 전문가 해법 원리부터 단계별로, 요약은 마지막 설명과 결론만 보여 줘요",
+        hint: "자세히는 근거를 단계별로, 요약은 핵심 규칙과 결론을 보여 줘요",
         control: hintDetail,
       })
     );
