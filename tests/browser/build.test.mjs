@@ -2414,6 +2414,54 @@ test("위치 짚기 외곽선은 일반 구분선·상자 경계·판 테두리 
   }
 });
 
+test("위치 짚기: 힌트 모서리를 잇는 픽셀도 주변 외곽선과 함께 흐려진다", async () => {
+  for (const mobile of [false, true]) {
+    const { ctx, page } = await openApp({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      deviceScaleFactor: mobile ? 3 : 1,
+      mobile,
+    });
+    try {
+      await savePractice(page, "naked-single");
+      await chooseTechnique(page, "naked-single");
+      await waitBoard(page);
+      await page.locator("#hint-step").click();
+      const ref = page.locator("#hint-text p .loc-ref[data-cell]").first();
+      const [thin, thick, outline] = [gridThin, gridThick, outlineInk].map(rgb => rgb.toString(16).padStart(6, "0"));
+      await page.addStyleTag({
+        content: `.board-wrap { --grid-line: #${thin}; --grid-box: #${thick}; --hint-on: #${outline} }
+          .board-lines :is(.board-selection, .loc-peek-fill, .loc-peek-outline) { visibility: hidden }`,
+      });
+      const base = await boardPixels(page, noHighlight, true);
+      const before = await boardPixels(page, "", true);
+      const [xs, ys] = [gridBands(base, true), gridBands(base, false)];
+      const [x, y] = [xs[2], ys[3]];
+      const arms = [(y.start - 1) * before.width + x.start, y.start * before.width + x.start - 1];
+      for (const pixel of arms) {
+        assert.ok(gridInk(base.ink[pixel]), "모서리 팔이 구분선을 건너는 자리");
+        assert.equal(before.ink[pixel], 3, "짚기 전에는 두 팔 모두 강조색이다");
+      }
+
+      if (mobile) await ref.tap();
+      else await ref.hover();
+      assert.equal(await page.locator(".board-lines .loc-peek").count(), 1);
+      const during = await boardPixels(page, "", true);
+      for (const pixel of arms) {
+        assert.equal(during.ink[pixel], 0, "구분선을 건너는 팔도 흐려지며 구분선 색으로 지워지지 않는다");
+      }
+      const changed = before.ink.findIndex((ink, pixel) => gridInk(ink) && during.ink[pixel] !== ink);
+      assert.equal(changed, -1, "일반 구분선과 판 테두리의 색은 유지한다");
+
+      if (mobile) await ref.tap();
+      else await page.mouse.move(1, 1);
+      const restored = await boardPixels(page, "", true);
+      for (const pixel of arms) assert.equal(restored.ink[pixel], 3, "짚기를 풀면 강조색이 돌아온다");
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선을 덮거나 띄우지 않는다", async () => {
   const setInks = page => {
     const [thin, thick, outline] = [gridThin, gridThick, outlineInk].map(rgb => rgb.toString(16).padStart(6, "0"));

@@ -11,6 +11,7 @@ const SVG = "http://www.w3.org/2000/svg";
 let stripeSeq = 0;
 
 /** @typedef {{ fills: Fill[], outlines: Outline[], fillSvg?: SVGSVGElement, links?: SVGSVGElement }} Hint */
+/** @typedef {{ cells: [number, number], rect: [number, number, number, number] }} OutlineBridge */
 
 /**
  * 판의 기하(기기 픽셀 정수): 판 바깥(x0~x1·y0~y1), 테두리 두께, 칸 경계 X[0..9]·Y[0..9],
@@ -119,6 +120,8 @@ export const createBoardLines = (board, host) => {
   let hint = null;
   /** @type {{ cells: Set<number>, focusCells: Set<number>, layer: SVGGElement } | null} */
   let peek = null;
+  /** @type {{ dim: SVGPathElement, bridges: OutlineBridge[] }[]} */
+  const outlineBridges = [];
 
   /** @param {SVGElement} svg @param {string} cls @param {string} d @param {string} [group] */
   const pathOf = (svg, cls, d, group) => {
@@ -149,6 +152,7 @@ export const createBoardLines = (board, host) => {
     const g = geometry(board);
     place(g);
     top.replaceChildren();
+    outlineBridges.length = 0;
     // 그리는 순서: 칸 구분선 → 강조 외곽선(같은 영역의 칸 사이 구분선을 건너 끊기지 않게) → 고른 칸 테두리 → 판 테두리(둥근 안쪽 모서리가
     // 칸 안쪽 면에 1px 들어와도 외곽선이 덮지 않게) → 링크 선(판 테두리·구분선 위)
     const { x0: ax, x1: bx, y0: ay, y1: by, radius: R, X, Y } = g;
@@ -213,6 +217,16 @@ export const createBoardLines = (board, host) => {
   let last = null;
   /** @param {ReturnType<typeof geometry>} g */
   const paintPeek = ({ X, Y, lw, OW }) => {
+    const focused = peek?.focusCells;
+    for (const { dim, bridges } of outlineBridges) {
+      // 칸 안쪽의 흐림은 격자선을 피해 그린다. 구분선을 건넌 외곽선 조각만 같은 농도로 칠한다.
+      dim.setAttribute(
+        "d",
+        focused
+          ? rectsPath(bridges.filter(({ cells }) => cells.some(cell => !focused.has(cell))).map(({ rect }) => rect))
+          : ""
+      );
+    }
     if (!peek) return null;
     const { cells, focusCells, layer } = peek;
     /** @type {Array<[number, number, number, number]>} */
@@ -350,6 +364,8 @@ export const createBoardLines = (board, host) => {
         r >= 0 && r <= 8 && c >= 0 && c <= 8 && set.has(r * 9 + c);
       /** @type {Array<[number, number, number, number]>} */
       const bands = [];
+      /** @type {OutlineBridge[]} */
+      const bridges = [];
       const band = (
         /** @type {number} */ a,
         /** @type {number} */ b,
@@ -363,6 +379,7 @@ export const createBoardLines = (board, host) => {
           bands.push(along ? [at, b, Math.min(at + dash, to), d] : [a, at, c, Math.min(at + dash, to)]);
       };
       for (const c of set) {
+        const start = bands.length;
         const [r, k] = [rowOf(c), colOf(c)];
         const [x0, x1] = inner(g.X, g.lw, k);
         const [y0, y1] = inner(g.Y, g.lw, r);
@@ -385,8 +402,17 @@ export const createBoardLines = (board, host) => {
               bands.push([xa, ya, dc < 0 ? x0 + w : g.X[k + 1], ya + w]);
               bands.push([xa, ya, xa + w, dr < 0 ? y0 + w : g.Y[r + 1]]);
             }
+        for (const [left, top, right, bottom] of bands.slice(start)) {
+          if (right > x1) bridges.push({ cells: [c, c + 1], rect: [Math.max(left, x1), top, right, bottom] });
+          if (bottom > y1) bridges.push({ cells: [c, c + 9], rect: [left, Math.max(top, y1), right, bottom] });
+        }
       }
-      pathOf(top, `area-line area-line-${kind}${role ? ` area-line-${role}` : ""}`, rectsPath(bands), group);
+      const outline = document.createElementNS(SVG, "g");
+      outline.setAttribute("class", `area-line area-line-${kind}${role ? ` area-line-${role}` : ""}`);
+      if (group) outline.setAttribute("data-group", group);
+      top.append(outline);
+      pathOf(outline, "area-line-shape", rectsPath(bands));
+      if (bridges.length) outlineBridges.push({ dim: pathOf(outline, "area-line-bridge-dim", ""), bridges });
     }
     // 링크 선(칸 한 변 = 1인 좌표): 판 테두리·구분선 위에 오도록 이 SVG의 맨 위, 칸 영역 X[0]~X[9]·Y[0]~Y[9]에 맞춘다
     if (links) {
@@ -416,11 +442,12 @@ export const createBoardLines = (board, host) => {
       peek?.layer.remove();
       peek = null;
       const focusCells = new Set([...cells, ...candidateCells]);
-      if (!focusCells.size) return null;
-      const layer = document.createElementNS(SVG, "g");
-      layer.setAttribute("class", "loc-peek");
-      if (ink) layer.style.setProperty("--peek-ink", ink);
-      peek = { cells, focusCells, layer };
+      if (focusCells.size) {
+        const layer = document.createElementNS(SVG, "g");
+        layer.setAttribute("class", "loc-peek");
+        if (ink) layer.style.setProperty("--peek-ink", ink);
+        peek = { cells, focusCells, layer };
+      }
       return last ? paintPeek(last) : null;
     },
     /** @param {Hint | null} next */
