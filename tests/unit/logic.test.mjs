@@ -2,13 +2,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
-import { randomPuzzle } from "../helpers/puzzles.mjs";
-import { UNITS, createGrid, isBroken, isFilled, bit, popcount } from "../../js/core/logic/grid.js";
+import { EASTER_MONSTER, randomPuzzle } from "../helpers/puzzles.mjs";
+import {
+  UNITS,
+  bit,
+  cloneGrid,
+  createGrid,
+  digitsOf,
+  isBroken,
+  isFilled,
+  placeDigit,
+  popcount,
+} from "../../js/core/logic/grid.js";
 import { explainStep } from "../../js/core/hint-explanation.js";
-import { hiddenSubset } from "../../js/core/logic/basic.js";
+import { hiddenSingle, hiddenSubset, nakedSingle } from "../../js/core/logic/basic.js";
 import { nextHintStep, nextTeachingStep } from "../../js/core/logic/extended.js";
 import { TECHNIQUES, TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
 import { createPractice } from "../../js/core/practice.js";
+import { frankenSwordfish } from "../../js/core/logic/fish.js";
+import { samplePuzzle } from "../../js/core/generator.js";
 import { createRng } from "../../js/core/rng.js";
 
 /** 한 퍼즐을 한 수씩 풀며 모든 확정·제거를 정답과 대조한다 */
@@ -67,21 +79,22 @@ test("무작위 퍼즐 150개: 논리로 끝까지 풀면 답이 정답과 같�
 });
 
 test("새 해법: 고급 힌트에서 찾아도 생성과 난이도용 기존 수는 유지한다", () => {
-  for (const [id, old, eliminations] of [
+  for (const [id, old, teaching, eliminations] of [
     [
       "remote-pairs",
       "skyscraper",
+      "remote-pairs",
       [
         [5, 5],
         [5, 8],
       ],
     ],
-    ["franken-swordfish", "x-wing", [[61, 7]]],
+    ["franken-swordfish", "x-wing", "x-wing", [[61, 7]]],
   ]) {
     const game = createPractice(id);
     const grid = { values: game.puzzle, cands: game.practiceCandidates };
     const { step } = nextTeachingStep(grid);
-    assert.equal(step.technique, id);
+    assert.equal(step.technique, teaching);
     assert.deepEqual(step.eliminations, eliminations);
     for (const [cell, digit] of step.eliminations) {
       assert.ok(grid.cands[cell] & bit(digit));
@@ -89,6 +102,65 @@ test("새 해법: 고급 힌트에서 찾아도 생성과 난이도용 기존 �
     }
     assert.equal(nextHintStep(grid).technique.id, old);
     assertLesson(grid, step);
+  }
+});
+
+test("프랑켄 소드피시: 상자가 덮개에 있는 변형을 찾고 정답 후보를 보존한다", () => {
+  const { puzzle, solution } = samplePuzzle(25, 22);
+  const grid = createGrid(puzzle);
+  for (let move = 0; move < 31; move++) applyStep(grid, nextHintStep(grid).step);
+  const step = frankenSwordfish(grid, effect =>
+    effect.eliminations.some(([cell, digit]) => cell === 75 && digit === 6)
+  );
+  assert.ok(step);
+  assert.deepEqual(
+    step.visual.units.filter(mark => mark.role === "cover").map(mark => mark.unit),
+    [10, 17, 25]
+  );
+  assert.deepEqual(step.eliminations, [
+    [19, 6],
+    [35, 6],
+    [75, 6],
+  ]);
+  for (const [cell, digit] of step.eliminations) assert.notEqual(solution[cell], digit);
+  assertLesson(grid, step);
+});
+
+test("논리 힌트가 막힌 판: 데스 블로섬과 니시오의 제거 결과가 정답과 맞는다", () => {
+  for (const [seed, moves, id, target] of [
+    [561, 10, "death-blossom", [49, 3]],
+    [101, 18, "forcing-chain", [39, 8]],
+  ]) {
+    const { puzzle, solution } = samplePuzzle(seed, 22 + (seed % 5));
+    const grid = createGrid(puzzle);
+    for (let move = 0; move < moves; move++) applyStep(grid, nextHintStep(grid).step);
+    assert.equal(nextHintStep(grid), null);
+    const { step } = nextTeachingStep(grid);
+    assert.equal(step.technique, id);
+    assert.deepEqual(step.eliminations, [target]);
+    assert.ok(grid.cands[target[0]] & bit(target[1]));
+    assert.notEqual(solution[target[0]], target[1]);
+    assertLesson(grid, step);
+    if (!step.forcing) continue;
+    const replay = { values: [...grid.values], cands: [...grid.cands] };
+    const { placements, units, contradiction } = step.forcing;
+    assert.deepEqual(placements[0], target);
+    for (const [i, pair] of placements.entries()) {
+      if (i > 0) {
+        const matches = effect => effect.placements.some(([cell, digit]) => cell === pair[0] && digit === pair[1]);
+        assert.ok(units[i] === null ? nakedSingle(replay, matches) : hiddenSingle(replay, matches));
+      }
+      applyStep(replay, { placements: [pair], eliminations: [] });
+    }
+    if ("cell" in contradiction) {
+      assert.equal(replay.values[contradiction.cell], 0);
+      assert.equal(replay.cands[contradiction.cell], 0);
+    } else {
+      for (const cell of UNITS[contradiction.unit]) {
+        assert.notEqual(replay.values[cell], contradiction.digit);
+        assert.equal(replay.cands[cell] & bit(contradiction.digit), 0);
+      }
+    }
   }
 });
 
@@ -203,13 +275,97 @@ test("같은 등급 안의 세분화: hardCount는 가장 높은 등급의 해�
   assert.ok(seen > 5, "중급 이상 퍼즐로 확인했다");
 });
 
-test("논리로 풀 수 없는 퍼즐(Easter Monster)은 막혔다고 알리고 틀린 수를 두지 않는다", () => {
-  const board = parseBoard("100000002090400050006000700050903000000070000000850040700000600030009080002000001");
+test("Easter Monster: 기본 생성·난이도용 풀이기는 막혔을 때 틀린 수를 두지 않는다", () => {
+  const board = parseBoard(EASTER_MONSTER);
   const { solution } = solve(board);
   const r = solveLogically(board);
   assert.equal(r.solved, false);
   const { g } = checkSound(board, /** @type {number[]} */ (solution));
   assert.equal(isFilled(g), false);
+});
+
+test("Easter Monster: SK 루프와 강제 네트의 증명을 따라가며 정답 없이 완주한다", () => {
+  const board = parseBoard(EASTER_MONSTER);
+  const { solution, count } = solve(board, { limit: 2 });
+  assert.equal(count, 1);
+  const result = solveLogically(board, { find: nextTeachingStep });
+  assert.ok(result.solved);
+  assert.deepEqual(result.grid.values, solution);
+  assert.equal(result.steps[0].technique, "sk-loop");
+  assert.equal(result.steps[0].eliminations.length, 13);
+  assert.ok(result.steps.some(step => step.forcingNet && "split" in step.forcingNet));
+  const grid = createGrid(board);
+  const replay = (start, trace) => {
+    const working = cloneGrid(start);
+    for (const [i, [cell, digit]] of trace.placements.entries()) {
+      assert.ok(working.cands[cell] & bit(digit));
+      if (i > 0) {
+        const unit = trace.units[i];
+        if (unit === null) assert.equal(working.cands[cell], bit(digit));
+        else
+          assert.deepEqual(
+            UNITS[unit].filter(other => working.cands[other] & bit(digit)),
+            [cell]
+          );
+      }
+      placeDigit(working, cell, digit);
+    }
+    if ("contradiction" in trace) {
+      const reason = trace.contradiction;
+      if ("cell" in reason) {
+        assert.equal(working.values[reason.cell], 0);
+        assert.equal(working.cands[reason.cell], 0);
+      } else {
+        assert.ok(
+          UNITS[reason.unit].every(
+            cell => working.values[cell] !== reason.digit && !(working.cands[cell] & bit(reason.digit))
+          )
+        );
+      }
+    }
+    return working;
+  };
+  for (const step of result.steps) {
+    for (const [cell, digit] of step.placements) assert.equal(solution[cell], digit);
+    for (const [cell, digit] of step.eliminations) {
+      assert.ok(grid.cands[cell] & bit(digit));
+      assert.notEqual(solution[cell], digit);
+    }
+    if (step.skLoop) {
+      const { locks } = step.skLoop;
+      assert.equal(locks.length, step.cells.length);
+      for (const cell of step.cells) {
+        for (const digit of digitsOf(grid.cands[cell])) {
+          assert.ok(locks.some(lock => lock.digit === digit && UNITS[lock.unit].includes(cell)));
+        }
+      }
+      for (const [cell, digit] of step.eliminations) {
+        assert.ok(
+          !step.cells.includes(cell) && locks.some(lock => lock.digit === digit && UNITS[lock.unit].includes(cell))
+        );
+      }
+      assertLesson(grid, step);
+    }
+    if (step.forcingNet) {
+      const proof = step.forcingNet;
+      assert.deepEqual(step.eliminations, [proof.placements[0]]);
+      const root = replay(grid, proof);
+      if ("split" in proof) {
+        const { unit, branches } = proof.split;
+        const choices = branches.map(branch => branch.placements[0]);
+        const [[cell, digit]] = choices;
+        assert.deepEqual(
+          choices,
+          unit === null
+            ? digitsOf(root.cands[cell]).map(d => [cell, d])
+            : UNITS[unit].filter(other => root.cands[other] & bit(digit)).map(other => [other, digit])
+        );
+        for (const branch of branches) replay(root, branch);
+      }
+      assertLesson(grid, step);
+    }
+    applyStep(grid, step);
+  }
 });
 
 test("그림 정보: 모든 해법이 그릴 것을 채우고, 그림이 판과 맞는다(후보가 실제로 있고, 실선은 정말 강한 링크)", () => {

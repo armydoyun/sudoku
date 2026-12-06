@@ -2,9 +2,11 @@ import { TECHNIQUES, TECHNIQUE_BY_ID, nextStep, solveLogically } from "./index.j
 import { finnedFish } from "./finned.js";
 import { bugPlusOne, uniqueExtended } from "./unique-extended.js";
 import { inferencePattern, medusa } from "./grouped-chains.js";
-import { alsChain, sueDeCoq } from "./extended-sets.js";
+import { alsChain, deathBlossom, sueDeCoq } from "./extended-sets.js";
 import { frankenSwordfish } from "./fish.js";
 import { remotePairs } from "./remote-pairs.js";
+import { forcingChain, forcingNet } from "./forcing.js";
+import { skLoop } from "./sk-loop.js";
 
 /** @type {import("./index.js").Technique[]} */
 const SHORT_PATTERNS = [
@@ -65,11 +67,26 @@ const EXTRA = [
   { id: "als-chain", name: "ALS 체인", en: "ALS Chain", tier: 4, score: 340, find: alsChain },
 ];
 
+/** 정답을 보여 주기 전 게임 힌트에서만 찾는 해법. @type {import("./index.js").Technique[]} */
+const LAST_RESORT = [
+  { id: "death-blossom", name: "데스 블로섬", en: "Death Blossom", tier: 4, score: 360, find: deathBlossom },
+  {
+    id: "forcing-chain",
+    name: "강제 체인 (니시오)",
+    en: "Nishio Forcing Chain",
+    tier: 4,
+    score: 400,
+    find: forcingChain,
+  },
+  { id: "sk-loop", name: "SK 루프", en: "SK Loop", tier: 4, score: 420, find: skLoop },
+  { id: "forcing-net", name: "강제 네트", en: "Forcing Net", tier: 4, score: 460, find: forcingNet },
+];
+
 /** 기본 생성 목록에 없는 확장 해법 id */
-export const HINT_ONLY_IDS = Object.freeze(new Set([...EXTRA, ...SHORT_PATTERNS].map(t => t.id)));
+export const HINT_ONLY_IDS = Object.freeze(new Set([...EXTRA, ...SHORT_PATTERNS, ...LAST_RESORT].map(t => t.id)));
 
 export const ALL_TECHNIQUES = Object.freeze(
-  [...TECHNIQUES, ...EXTRA, ...SHORT_PATTERNS].sort((a, b) => a.tier - b.tier)
+  [...TECHNIQUES, ...EXTRA, ...SHORT_PATTERNS, ...LAST_RESORT].sort((a, b) => a.tier - b.tier)
 );
 export const ALL_TECHNIQUE_BY_ID = Object.freeze(Object.fromEntries(ALL_TECHNIQUES.map(t => [t.id, t])));
 
@@ -90,9 +107,25 @@ export const nextTeachingStep = (/** @type {import("./grid.js").Grid} */ grid) =
   if (found && found.technique.tier < 3) return found;
   for (const technique of SHORT_PATTERNS) {
     const step = technique.find(grid);
+    if (!step) continue;
+    for (const simpler of [...TECHNIQUES, ...EXTRA]) {
+      if (simpler.tier > technique.tier || (simpler.tier === technique.tier && simpler.score >= technique.score))
+        continue;
+      const equivalent = simpler.find(grid, effect =>
+        step.eliminations.every(([cell, digit]) =>
+          effect.eliminations.some(([otherCell, otherDigit]) => otherCell === cell && otherDigit === digit)
+        )
+      );
+      if (equivalent) return { step: equivalent, technique: simpler };
+    }
+    return { step, technique };
+  }
+  if (found) return found;
+  for (const technique of LAST_RESORT) {
+    const step = technique.find(grid);
     if (step) return { step, technique };
   }
-  return found;
+  return null;
 };
 
 export const solveWithHints = (/** @type {number[]} */ board) => solveLogically(board, { find: nextHintStep });

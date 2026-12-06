@@ -114,6 +114,9 @@ export const findHint = game => {
     }
     applyStep(g, found.step);
   }
+  if (steps.some(step => step.forcing || step.petals || step.skLoop || step.forcingNet)) {
+    return { kind: "next", scene: { step: steps[0], cands: start.cands } };
+  }
   return reveal(game, g);
 };
 
@@ -145,14 +148,16 @@ export const relevantSteps = steps => {
   const pairs = new Set();
   /** @type {Set<number>} 후보 전부가 근거인 칸 */
   const wholeCells = new Set();
+  let keepEarlier = false;
   const addSupport = (/** @type {Step} */ st) => {
+    if (st.forcing || st.forcingNet || st.skLoop) keepEarlier = true;
     for (const c of st.cells) {
       wholeCells.add(c);
       for (const u of CELL_UNITS[c]) for (const x of UNITS[u]) for (const d of st.digits) pairs.add(x * 10 + d);
     }
   };
   const touches = (/** @type {Step} */ st) =>
-    st.eliminations.some(([c, d]) => wholeCells.has(c) || pairs.has(c * 10 + d));
+    keepEarlier || st.eliminations.some(([c, d]) => wholeCells.has(c) || pairs.has(c * 10 + d));
   const last = steps[steps.length - 1];
   addSupport(last);
   const kept = [last];

@@ -128,3 +128,53 @@ export const alsChain = (g, accept) => {
   }
   return null;
 };
+
+// Death Blossom: 중심 칸의 후보마다 그 숫자를 잃으면 잠기는 ALS를 하나 연결한다.
+/** @param {Grid} g @param {StepFilter} [accept] */
+export const deathBlossom = (g, accept) => {
+  const sets = findAls(g);
+  for (const [stem, mask] of g.cands.entries()) {
+    const digits = digitsOf(mask);
+    if (digits.length < 2) continue;
+    const linked = digits.map(digit =>
+      sets.filter(
+        ({ cells, mask }) =>
+          mask & bit(digit) &&
+          !cells.includes(stem) &&
+          cells.every(cell => !(g.cands[cell] & bit(digit)) || sees(cell, stem))
+      )
+    );
+    if (linked.some(sets => !sets.length)) continue;
+    for (const [target, available] of g.cands.entries()) {
+      if (target === stem || !available) continue;
+      for (const z of digitsOf(available & ~mask)) {
+        const petals = linked.map(options =>
+          options.find(
+            ({ cells, mask }) =>
+              mask & bit(z) &&
+              !cells.includes(target) &&
+              cells.every(cell => !(g.cands[cell] & bit(z)) || sees(cell, target))
+          )
+        );
+        if (petals.some(petal => !petal)) continue;
+        const branches = petals.map((petal, i) => ({ digit: digits[i], cells: petal.cells }));
+        const cells = [...new Set(branches.flatMap(branch => branch.cells))];
+        const step = makeStep("death-blossom", {
+          cells: [stem, ...cells],
+          digits: [...digits, z],
+          eliminations: [[target, z]],
+          petals: branches,
+          visual: {
+            cells: [
+              { cell: stem, role: "pivot" },
+              ...cells.map(cell => ({ cell, role: /** @type {const} */ ("pattern") })),
+            ],
+            cands: onCands(marksOf(g, [stem, ...cells])),
+          },
+        });
+        if (!accept || accept(step)) return step;
+      }
+    }
+  }
+  return null;
+};

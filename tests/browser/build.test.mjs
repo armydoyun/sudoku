@@ -16,6 +16,7 @@ import { createPractice, practiceScene } from "../../js/core/practice.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { COURSE } from "../../js/core/course.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
+import { EASTER_MONSTER } from "../helpers/puzzles.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
 
 const SEED = 4242;
@@ -502,6 +503,43 @@ test("리모트 페어와 프랑켄 소드피시를 도감에서 열고 힌트�
       assert.ok((await page.locator("#hint-chip").textContent()).includes(label));
       const next = page.getByRole("button", { name: "다음 장면", exact: true });
       for (let i = 0; i < 8 && (await next.isEnabled()); i++) await next.click();
+      await page.locator("#hint-apply").click();
+      await page.getByText("해법 적용 완료", { exact: true }).waitFor();
+      await page.locator("#result-home").click();
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("데스 블로섬과 니시오 강제 체인의 자세한 근거와 요약을 보고 적용한다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    for (const [id, name, evidence] of [
+      ["death-blossom", "데스 블로섬", /후보 묶음/],
+      ["forcing-chain", "강제 체인 (니시오)", /가정해 봐요/],
+    ]) {
+      await savePractice(page, id);
+      await chooseTechnique(page, id);
+      await waitBoard(page);
+      await page.locator("#hint-step").click();
+      assert.ok((await page.locator("#hint-chip").textContent()).includes(name));
+      assert.match(await hintText(page), evidence);
+      assert.equal(await page.locator("#hint-apply").isDisabled(), true);
+      if (id === "forcing-chain") {
+        await page.keyboard.press("ArrowRight");
+        assert.match(await hintText(page), /같은 8열에 있는 3행 8열의 7.*빠져요/);
+        assert.equal(await page.locator('.hint-candidates[data-cell="25"] .mark-assumed-out').textContent(), "7");
+        assert.equal(await page.locator('.hint-candidates[data-cell="25"] .mark-assumed-in').textContent(), "3");
+        await page.keyboard.press("Home");
+      }
+      const detail = page.locator("#hint-detail-toggle");
+      await detail.click();
+      assert.equal(await page.locator("#hint-dots").textContent(), "1/2");
+      await detail.click();
+      await page.keyboard.press("End");
+      assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "후보 지우기");
       await page.locator("#hint-apply").click();
       await page.getByText("해법 적용 완료", { exact: true }).waitFor();
       await page.locator("#result-home").click();
@@ -1841,6 +1879,38 @@ test("직접 입력: 붙여넣기로 열고, 기록에는 넣지 않으며, #gri
   assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 어려움");
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거를 표시하고 적용한다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    await openCustomTab(page);
+    await page.locator("#paste-puzzle").fill(EASTER_MONSTER);
+    await page.locator("#paste-puzzle-go").click();
+    await waitBoard(page);
+    const hint = page.locator("#hint-step");
+    await hint.click();
+    assert.match(await page.locator("#hint-chip").textContent(), /SK 루프/);
+    assert.match(await hintText(page), /16칸/);
+    await page.keyboard.press("End");
+    assert.equal(await page.locator(".hint-overlay .mark-off").count(), 13);
+    await page.locator("#hint-apply").click();
+    for (let move = 0; move < 3; move++) {
+      await hint.click();
+      await page.keyboard.press("End");
+      await page.locator("#hint-apply").click();
+    }
+    await hint.click();
+    assert.match(await page.locator("#hint-chip").textContent(), /강제 네트/);
+    await page.locator("#hint-detail-toggle").click();
+    assert.match(await hintText(page), /두 경우 모두 모순/);
+    await page.keyboard.press("End");
+    assert.equal(await page.locator(".hint-overlay .mark-off").count(), 1);
+    await page.locator("#hint-apply").click();
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
 });
 
 test("직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 알리고, 고치면 시작한다. 진행 중인 판은 그대로", async () => {
