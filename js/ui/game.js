@@ -150,10 +150,13 @@ export const mountGame = ({
   /** @typedef {import("../core/logic/step.js").Visual} Visual */
   /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][], part?: { title: string, detail: string } }} HintFrame */
   /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
-  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
+  /** @typedef {{ game: Game, board: string, notes: string, generation: number }} ForcingHintSnapshot */
+  /** @type {null | { forcingSnapshot?: ForcingHintSnapshot, type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
   let hs = null;
   /** 진행 중인 힌트 탐색 요청 번호(취소·상태 변경 시 증가해 늦은 결과를 버린다) */
   let hintTicket = 0;
+  let forcingOptionGeneration = 0;
+  const ordinaryStep = () => !exercise && !guide && !game?.practice;
   /** @type {"digit" | "step" | null} 현재 탐색 중인 힌트 종류 */
   let findingHintType = null;
   /** 마지막으로 힌트 횟수를 센 판 상태(같은 판에서 다시 열거나 전환할 때 중복 증가 방지) */
@@ -1424,13 +1427,15 @@ export const mountGame = ({
    * 찾은 힌트를 화면 상태(hs)와 판에 반영한다(연습 판 동기 경로·Worker 비동기 경로 공용)
    * @param {"digit" | "step"} type
    * @param {import("../core/hint.js").Hint | null} hint
+   * @param {ForcingHintSnapshot} [forcingSnapshot]
    */
-  const applyFoundHint = (type, hint) => {
+  const applyFoundHint = (type, hint, forcingSnapshot) => {
     if (!game || !hint) return;
     const frames = hintFrames(hint, game.board);
     hs = {
       type,
       hint,
+      forcingSnapshot,
       frames,
       groups: hintGroups(hint, frames),
       // 해법 단계들(장면 바의 칸은 group.scene으로 이 목록을 가리킨다. 시작 칸은 없음)
@@ -1480,12 +1485,16 @@ export const mountGame = ({
       const targetGame = game;
       const boardSnap = targetGame.board.join("");
       const notesSnap = targetGame.notes.join(",");
+      const simplifyForcingHints = type === "step" && ordinaryStep() && getSettings().simplifyForcingHints;
+      const forcingSnapshot = simplifyForcingHints
+        ? { game: targetGame, board: boardSnap, notes: notesSnap, generation: forcingOptionGeneration }
+        : undefined;
       const ticket = ++hintTicket;
       findingHintType = type;
       hintFeedback.textContent = "힌트를 찾는 중…";
       render();
       try {
-        const hint = await requestHint(type, targetGame);
+        const hint = await requestHint(type, targetGame, { simplifyForcingHints });
         if (
           ticket !== hintTicket ||
           game !== targetGame ||
@@ -1508,7 +1517,7 @@ export const mountGame = ({
           render();
           return;
         }
-        applyFoundHint(type, hint);
+        applyFoundHint(type, hint, forcingSnapshot);
       } catch {
         if (ticket !== hintTicket) return;
         findingHintType = null;
@@ -1568,6 +1577,22 @@ export const mountGame = ({
     if (!hs || !game || paused || finished) return;
     if (!atLastHintFrame()) return;
     const g = game;
+    const snapshot = hs.forcingSnapshot;
+    if (snapshot) {
+      if (
+        editing ||
+        snapshot.game !== g ||
+        snapshot.board !== g.board.join("") ||
+        snapshot.notes !== g.notes.join(",") ||
+        snapshot.generation !== forcingOptionGeneration ||
+        getSettings().simplifyForcingHints !== true
+      ) {
+        clearHint();
+        render();
+        return;
+      }
+      cancelHintRequest();
+    }
     const h = hs.hint;
     let done = "";
     if (h.kind === "mistake") {
@@ -2121,6 +2146,11 @@ export const mountGame = ({
       else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
       else pause();
       return true;
+    },
+    // 설정에 포커스가 있는 동안 판으로 포커스를 옮기지 않는다.
+    invalidateForcingOption() {
+      forcingOptionGeneration += 1;
+      if (ordinaryStep() && (hs?.type === "step" || findingHintType === "step")) clearHint();
     },
     refresh: render,
     /** 판 아래 알림 줄에 짧은 글(공유했어요 등) */

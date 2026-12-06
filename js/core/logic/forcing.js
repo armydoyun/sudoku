@@ -11,8 +11,8 @@ import { makeStep, onCands } from "./step.js";
 /** @typedef {ForcingTrace & { contradiction: Contradiction }} ForcingProof */
 /** @typedef {ForcingTrace & ({ contradiction: Contradiction } | { split: { unit: number | null, branches: ForcingProof[] } })} NetProof */
 
-const MAX_SINGLES = 16;
-const NET_SINGLES = 36;
+export const MAX_SINGLES = 16;
+export const NET_SINGLES = 36;
 const NET_TRIALS = 6000;
 
 /** @param {Grid} g @returns {Contradiction | null} */
@@ -57,26 +57,34 @@ const assumptions = g =>
     .sort((a, b) => a.size - b.size)
     .flatMap(({ cell, mask }) => digitsOf(mask).map(digit => /** @type {Mark} */ ([cell, digit])));
 
+/** @param {ForcingProof} proof @param {string} [detail] */
+export const chainStep = (proof, detail) => {
+  const { placements, contradiction } = proof;
+  const [[cell, digit]] = placements;
+  return makeStep("forcing-chain", {
+    eliminations: [[cell, digit]],
+    detail,
+    cells: placements.map(([c]) => c),
+    digits: placements.map(([, d]) => d),
+    forcing: proof,
+    visual: {
+      cells: [
+        { cell, role: "pivot" },
+        ...("cell" in contradiction ? [{ cell: contradiction.cell, role: /** @type {const} */ ("pattern") }] : []),
+      ],
+      units: "unit" in contradiction ? [{ unit: contradiction.unit, role: "focus" }] : [],
+      cands: onCands(placements.slice(1)),
+    },
+  });
+};
+
 /** @param {Grid} g @param {StepFilter} [accept] */
 export const forcingChain = (g, accept) => {
   if (contradictionIn(g)) return null;
   for (const [cell, digit] of assumptions(g)) {
     const { placements, units, contradiction } = trace(g, [cell, digit], MAX_SINGLES);
     if (!contradiction) continue;
-    const step = makeStep("forcing-chain", {
-      eliminations: [[cell, digit]],
-      cells: placements.map(([c]) => c),
-      digits: placements.map(([, d]) => d),
-      forcing: { placements, units, contradiction },
-      visual: {
-        cells: [
-          { cell, role: "pivot" },
-          ...("cell" in contradiction ? [{ cell: contradiction.cell, role: /** @type {const} */ ("pattern") }] : []),
-        ],
-        units: "unit" in contradiction ? [{ unit: contradiction.unit, role: "focus" }] : [],
-        cands: onCands(placements.slice(1)),
-      },
-    });
+    const step = chainStep({ placements, units, contradiction });
     if (!accept || accept(step)) return step;
   }
   return null;
@@ -101,8 +109,8 @@ function* splits(grid) {
   }
 }
 
-/** @param {NetProof} proof */
-const netStep = proof => {
+/** @param {NetProof} proof @param {string} [detail] */
+export const netStep = (proof, detail) => {
   const [[cell, digit]] = proof.placements;
   const cands =
     "split" in proof
@@ -113,6 +121,7 @@ const netStep = proof => {
     digits: [digit, ...cands.map(([, value]) => value)],
     eliminations: [[cell, digit]],
     forcingNet: proof,
+    detail,
     visual: {
       cells: [{ cell, role: "pivot" }],
       cands: onCands(cands),

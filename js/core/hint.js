@@ -9,8 +9,10 @@
 import { CELL_UNITS, UNITS, bit, cloneGrid, createGrid, popcount } from "./logic/grid.js";
 import { applyStep } from "./logic/index.js";
 import { ALL_TECHNIQUE_BY_ID, nextTeachingStep } from "./logic/extended.js";
+import { isForcingStep, simplifyForcingProof } from "./logic/forcing-proof.js";
 
 /** @typedef {import("./game.js").Game} Game */
+/** @typedef {{ simplifyForcingHints?: boolean }} NextStepOptions */
 /** @typedef {import("./logic/step.js").Step} Step */
 /** @typedef {import("./logic/grid.js").Grid} Grid */
 /** @typedef {{ step: Step, cands: number[] }} Scene 단계와 그 단계 직전의 후보(그림에 흐린 후보로 보인다) */
@@ -123,16 +125,24 @@ export const findHint = game => {
 /**
  * 다음 한 수 힌트
  * @param {Game} game
+ * @param {NextStepOptions} [options]
  * @returns {Hint | null}
  */
-export const findNextStep = game => {
+export const findNextStep = (game, { simplifyForcingHints = false } = {}) => {
   const problem = problems(game);
   if (problem) return problem;
   if (!game.board.includes(0)) return null;
   const g = hintGrid(game);
   const found = nextTeachingStep(g);
   if (!found) return reveal(game, g);
-  return { kind: "next", scene: { step: found.step, cands: g.cands.slice() } };
+  let { step } = found;
+  if (simplifyForcingHints === true && isForcingStep(step)) {
+    const result = simplifyForcingProof(g, step);
+    if (result.status === "invalid-original") throw new Error(`Invalid original ${step.technique} proof`);
+    if (result.status === "rejected-alternative") console.warn(`Rejected simplified ${step.technique} proof`);
+    step = result.step;
+  }
+  return { kind: "next", scene: { step, cands: g.cands.slice() } };
 };
 
 /**

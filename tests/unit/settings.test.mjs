@@ -27,6 +27,7 @@ test("설정: 모르는 값은 기본값으로", () => {
       autoClearNotes: false,
       autoCandidates: false,
       hintDetail: "full",
+      simplifyForcingHints: false,
       keymap: DEFAULT_SETTINGS.keymap,
     }
   );
@@ -38,4 +39,12 @@ test("설정: 모르는 값은 기본값으로", () => {
   assert.equal(normalizeSettings({ mistakeLimit: 3 }).mistakeLimit, 3);
   assert.equal(normalizeSettings({ mistakeLimit: 4 }).mistakeLimit, 0, "정해진 횟수만");
   assert.equal(normalizeSettings({ mistakeLimit: "3" }).mistakeLimit, 0);
+});
+
+test("강제 추론 베타는 기본 해제이며 정확히 true만 허용한다", () => {
+  assert.equal(DEFAULT_SETTINGS.simplifyForcingHints, false);
+  assert.equal(normalizeSettings({ simplifyForcingHints: true }).simplifyForcingHints, true);
+  for (const value of [false, undefined, null, 1, "true", {}]) {
+    assert.equal(normalizeSettings({ simplifyForcingHints: value }).simplifyForcingHints, false);
+  }
 });

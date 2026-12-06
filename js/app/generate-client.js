@@ -15,6 +15,8 @@ let worker = null;
 /** @type {Promise<void> | undefined} */
 let workerStartup;
 let nextId = 1;
+/** @type {number | null} */
+let betaRequestId = null;
 /** @type {Map<number, { resolve: (r: any) => void, reject: (e: Error) => void, task: TaskName, args: any[] }>} */
 const pending = new Map();
 
@@ -30,13 +32,25 @@ const generateHere = (task, args) =>
     }, 30)
   );
 
+/** @param {TaskName} task @param {any[]} args */
+const fallback = (task, args) => generateHere(task, task === "nextStep" ? [args[0]] : args);
+
+/** @param {number} id */
+const takePending = id => {
+  const entry = pending.get(id);
+  if (!entry) return;
+  pending.delete(id);
+  if (betaRequestId === id) betaRequestId = null;
+  return entry;
+};
+
 /** Worker가 죽으면 기다리던 요청은 이 자리에서 만든다 */
 const failAll = () => {
   worker?.terminate();
   worker = null;
   for (const [id, p] of pending) {
-    pending.delete(id);
-    generateHere(p.task, p.args).then(p.resolve, p.reject);
+    takePending(id);
+    fallback(p.task, p.args).then(p.resolve, p.reject);
   }
 };
 
@@ -48,16 +62,16 @@ const startWorker = async () => {
       if (typeof source !== "string" || !source) throw new Error("Worker 소스가 없습니다");
       worker = new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
     } else worker = new Worker(new URL("./js/workers/generate.js", document.baseURI), { type: "module" });
-    worker.onmessage = (/** @type {MessageEvent} */ e) => {
-      const p = pending.get(e.data?.id);
+    const started = worker;
+    started.onmessage = (/** @type {MessageEvent} */ e) => {
+      const p = takePending(e.data?.id);
       if (!p) return;
-      pending.delete(e.data.id);
       if (e.data.error) p.reject(new Error(e.data.error));
       else p.resolve(e.data.result);
     };
-    worker.onerror = e => {
+    started.onerror = e => {
       e.preventDefault();
-      failAll();
+      if (worker === started) failAll();
     };
   } catch {
     worker = null;
@@ -72,11 +86,21 @@ const startWorker = async () => {
 const request = async (task, args) => {
   await (workerStartup ??= startWorker());
   const w = worker;
-  if (!w) return generateHere(task, args);
+  if (!w) return fallback(task, args);
   const id = nextId++;
+  const nextStepArgs = /** @type {Parameters<import("../workers/tasks.js").Tasks["nextStep"]>} */ (args);
+  const useBeta = task === "nextStep" && nextStepArgs[1]?.simplifyForcingHints === true && betaRequestId === null;
+  const sentArgs = task === "nextStep" && !useBeta ? [args[0]] : args;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, task, args });
-    w.postMessage({ id, task, args });
+    pending.set(id, { resolve, reject, task, args: sentArgs });
+    if (useBeta) betaRequestId = id;
+    try {
+      w.postMessage({ id, task, args: sentArgs });
+    } catch (error) {
+      takePending(id);
+      if (task === "nextStep") fallback(task, sentArgs).then(resolve, reject);
+      else reject(error);
+    }
   });
 };
 
@@ -93,16 +117,21 @@ export const requestQuiz = (pick, seed, level) => request("quiz", level ? [pick,
  * @returns {HintGame}
  */
 const pickHintGame = g => ({
-  puzzle: g.puzzle,
-  solution: g.solution,
-  board: g.board,
-  notes: g.notes,
+  puzzle: g.puzzle.slice(),
+  solution: g.solution.slice(),
+  board: g.board.slice(),
+  notes: g.notes.slice(),
 });
 
 /**
  * 힌트 탐색("digit": 다음 숫자, "step": 다음 한 수)
  * @param {"digit" | "step"} kind
  * @param {Game} g
+ * @param {import("../core/hint.js").NextStepOptions} [options]
  */
-export const requestHint = (kind, g) =>
-  kind === "digit" ? request("hint", [pickHintGame(g)]) : request("nextStep", [pickHintGame(g)]);
+export const requestHint = (kind, g, { simplifyForcingHints = false } = {}) => {
+  const snapshot = pickHintGame(g);
+  return kind === "digit"
+    ? request("hint", [snapshot])
+    : request("nextStep", [snapshot, { simplifyForcingHints: simplifyForcingHints === true }]);
+};

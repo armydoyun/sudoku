@@ -716,7 +716,9 @@ const openCustomBoard = (board, accepted) => {
 const settingsDialog = mountSettings(/** @type {HTMLDialogElement} */ ($("settings")), {
   getSettings: () => settings,
   onChange: next => {
+    const forcingOptionChanged = next.simplifyForcingHints !== settings.simplifyForcingHints;
     settings = next;
+    if (forcingOptionChanged) game.invalidateForcingOption();
     save(KEYS.settings, settings);
     applyScheme(settings.scheme);
     applyPad(settings.pad);

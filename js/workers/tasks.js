@@ -13,8 +13,8 @@ export const TASKS = Object.freeze({
   quiz: quizQuestion,
   /** @param {HintGame} g */
   hint: g => findHint(/** @type {import("../core/game.js").Game} */ (g)),
-  /** @param {HintGame} g */
-  nextStep: g => findNextStep(/** @type {import("../core/game.js").Game} */ (g)),
+  /** @param {HintGame} g @param {import("../core/hint.js").NextStepOptions} [options] */
+  nextStep: (g, options) => findNextStep(/** @type {import("../core/game.js").Game} */ (g), options),
 });
 
 /** @typedef {typeof TASKS} Tasks */

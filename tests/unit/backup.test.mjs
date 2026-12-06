@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { backupFileName, backupProblem, isBackupKey, makeBackup, readBackup } from "../../js/core/backup.js";
+import { normalizeSettings } from "../../js/app/settings.js";
 import { normalizeRecords, recordWin } from "../../js/core/records.js";
 
 const LEVELS = ["easy", "medium"];
@@ -73,4 +74,16 @@ test("가져올 수 없는 파일은 이유를 알려 준다", () => {
   );
   assert.ok(check.ok && Object.keys(check.data).join() === "sudoku.settings");
   for (const r of /** @type {const} */ (["json", "app", "version", "empty"])) assert.ok(backupProblem(r).length > 5);
+});
+
+test("백업의 강제 추론 설정은 복원 시에도 정확히 true만 켠다", () => {
+  for (const raw of [{}, { simplifyForcingHints: "true" }, { simplifyForcingHints: true }]) {
+    const backup = makeBackup({ "sudoku.settings": raw }, "2026-12-03T08:00:00.000Z");
+    const check = readBackup(JSON.stringify(backup), LEVELS);
+    assert.equal(check.ok, true);
+    assert.equal(
+      normalizeSettings(check.data["sudoku.settings"]).simplifyForcingHints,
+      raw.simplifyForcingHints === true
+    );
+  }
 });
