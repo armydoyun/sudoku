@@ -233,6 +233,13 @@ test("퍼즐 인쇄: 320px에서 원본과 풀던 판을 구분하고 정답을 
       const pdf = await page.pdf({ preferCSSPageSize: true, scale });
       assert.equal(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length, 2);
     }
+    // 한 판짜리 장: 판이 장 폭을 거의 다 쓰고, 남는 아래 자리는 메모 칸
+    const sheet = await page.locator("#print-output .print-page").first().boundingBox();
+    const board = await page.locator("#print-output .print-grid").first().boundingBox();
+    assert.ok(board.width > sheet.width * 0.95, JSON.stringify({ sheet, board }));
+    assert.ok(Math.abs(board.width - board.height) < 1);
+    const memo = await page.locator("#print-output .print-memo").boundingBox();
+    assert.ok(memo.y >= board.y + board.height && memo.y + memo.height <= sheet.y + sheet.height, JSON.stringify(memo));
     await page.emulateMedia({ media: "screen" });
     await dialog.getByRole("switch", { name: "정답지 포함" }).uncheck();
     await dialog.locator("#print-submit").click();
@@ -291,7 +298,21 @@ test("학습지 인쇄: 난이도와 문제 수로 다른 퍼즐을 만들고 �
     await print.click();
     const pageCount = async (/** @type {import("playwright").PDFOptions} */ options) =>
       (await page.pdf(options)).toString("latin1").match(/\/Type \/Page\b/g)?.length;
-    assert.equal(await pageCount({ preferCSSPageSize: true, scale: 1.2 }), 5, "120%에서도 한 장에 두 문제");
+    assert.equal(
+      await pageCount({ preferCSSPageSize: true, scale: 1.2 }),
+      4,
+      "120%에서도 한 장에 두 문제, 정답지는 장당 9개"
+    );
+    // 장당 2문제: 두 판이 위아래로 겹치지 않고, 각각 장 높이의 30%보다 크게(한 줄에 하나씩 장을 채운다)
+    await page.emulateMedia({ media: "print" });
+    const [a, b] = await page.locator("#print-output .print-worksheet").first().locator(".print-grid").all();
+    const [boxA, boxB] = [await a.boundingBox(), await b.boundingBox()];
+    const sheetBox = await page.locator("#print-output .print-page").first().boundingBox();
+    assert.ok(boxA.y + boxA.height <= boxB.y, JSON.stringify({ boxA, boxB }));
+    assert.ok(boxA.height > sheetBox.height * 0.3, JSON.stringify({ boxA, sheetBox }));
+    assert.ok(boxB.y + boxB.height <= sheetBox.y + sheetBox.height);
+    // null: 기본으로 되돌린다("screen"으로 두면 page.pdf도 화면 매체로 그린다)
+    await page.emulateMedia({ media: null });
 
     const compact = dialog.getByRole("button", { name: "장당 4문제" });
     await compact.click();
@@ -300,8 +321,19 @@ test("학습지 인쇄: 난이도와 문제 수로 다른 퍼즐을 만들고 �
     assert.equal(await dialog.locator(".print-worksheet").first().locator(".print-grid").count(), 4);
     assert.deepEqual(await problems.locator("figcaption").allTextContents(), captions);
     await print.click();
-    assert.equal(await pageCount({ preferCSSPageSize: true }), 4);
-    assert.equal(await pageCount({ format: "Letter", scale: 1.2 }), 4);
+    assert.equal(await pageCount({ preferCSSPageSize: true }), 3);
+    assert.equal(await pageCount({ format: "Letter", scale: 1.2 }), 3);
+
+    // 장당 6문제(2열 × 3줄): 여섯 문제가 한 장에
+    const dense = dialog.getByRole("button", { name: "장당 6문제" });
+    await dense.click();
+    assert.equal(await dialog.locator(".print-worksheet").count(), 1);
+    assert.equal(await dialog.locator(".print-worksheet .print-grid").count(), 6);
+    assert.deepEqual(await problems.locator("figcaption").allTextContents(), captions);
+    await print.click();
+    assert.equal(await pageCount({ preferCSSPageSize: true, scale: 1.2 }), 2);
+    assert.equal(await pageCount({ format: "Letter", scale: 1.2 }), 2);
+    await compact.click();
     await dialog.getByRole("switch", { name: "정답지 포함" }).uncheck();
     await print.click();
     assert.equal(await pageCount({ preferCSSPageSize: true, scale: 1.2 }), 2);

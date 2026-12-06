@@ -1,4 +1,8 @@
-/* 인쇄 견본은 테마와 관계없이 흰 종이와 검은 선으로 그린다. */
+/* 인쇄: 테마와 관계없이 흰 종이와 검은 잉크. 미리보기와 인쇄가 같은 규칙을 쓴다.
+   장(.print-page)이 크기 컨테이너이고 안쪽 크기는 모두 장 크기에 맞춘다(--pt = 장 내용 폭의 1/516, A4에서 1pt).
+   그래서 A4·Letter, 인쇄 배율 100%·120% 어디서나 한 장을 꽉 채우고 넘치지 않는다. */
+
+/* ---- 인쇄 대화상자 ---- */
 .print-settings {
   display: grid;
   gap: var(--space-2);
@@ -13,72 +17,185 @@
   display: none;
 }
 
+/* 미리보기: 종이 모양 축소판을 나란히. 여백(14mm)까지 종이 비율 그대로 */
 .print-preview {
-  border: var(--border-w) solid var(--border);
   margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-3);
+}
+
+.print-preview .print-document {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-3);
+  background: transparent;
+}
+
+.print-preview .print-page {
+  aspect-ratio: 210 / 297;
+  padding: 6.667%; /* 14mm / 210mm */
+  border: var(--border-w) solid var(--border);
+  background: var(--paper);
+}
+
+/* 축소판에서는 같은 굵기의 선이 상대적으로 두꺼워 보이므로 조금 가늘게 */
+.print-preview .print-box-lines {
+  stroke-width: 1.4px;
+}
+
+.print-preview .print-cell-lines {
+  stroke-width: 0.6px;
+}
+
+/* ---- 종이 ---- */
+/* 장 단위 길이: 장의 바로 아래 요소에서 한 번 길이로 계산해 물려준다(판 칸도 크기 컨테이너라 cqw를 다시 쓰면 달라진다) */
+@property --pt {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
 }
 
 .print-document {
-  color: #000;
-  background: #fff;
+  --ink: #000;
+  --ink-soft: #4d4d4d;
+  --ink-faint: #8c8c8c;
+  --paper: #fff;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--font-ui);
   line-height: 1.3;
 }
 
 .print-page {
-  padding: var(--space-4);
+  container-type: size;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--ink);
 }
 
-.print-page + .print-page {
-  border-top: var(--border-w) solid var(--border);
+.print-page > * {
+  --pt: calc(100cqw / 516);
 }
 
-.print-page h3 {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-l);
+/* 머리: [제목 | 이름 ____ 날짜 ____], 아래 굵은 선 */
+.print-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(4 * var(--pt)) calc(16 * var(--pt));
+  padding-bottom: calc(5 * var(--pt));
+  margin-bottom: calc(10 * var(--pt));
+  border-bottom: calc(1.2 * var(--pt)) solid var(--ink);
 }
 
+.print-head h3 {
+  margin: 0;
+  font-size: calc(15 * var(--pt));
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.print-fields {
+  display: flex;
+  align-items: baseline;
+  gap: calc(5 * var(--pt));
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: calc(9.5 * var(--pt));
+}
+
+.print-blank {
+  display: inline-block;
+  width: calc(80 * var(--pt));
+  margin-right: calc(10 * var(--pt));
+  border-bottom: calc(0.6 * var(--pt)) solid var(--ink-faint);
+}
+
+.print-blank:last-child {
+  margin-right: 0;
+}
+
+/* 판들: 장당 문제 수에 맞춘 격자(--cols × --rows). 판은 칸 안에서 가능한 한 크게 */
 .print-boards {
+  flex: 1 1 0;
+  min-height: 0;
   display: grid;
-  justify-items: center;
-  gap: var(--space-4);
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+  gap: calc(14 * var(--pt)) calc(18 * var(--pt));
 }
 
-.print-two-columns .print-boards {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
+/* 판 칸: 크기 컨테이너. [번호·이름 / 판]을 한 덩어리로 칸 가운데에 두고, 판은 칸에 들어가는 가장 큰 정사각형 */
 .print-puzzle {
-  width: 100%;
+  --cap: calc(16 * var(--pt)); /* 이름 한 줄 + 판과의 사이 */
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(3 * var(--pt));
+  min-width: 0;
+  min-height: 0;
   margin: 0;
 }
 
 .print-puzzle figcaption {
-  margin-bottom: var(--space-2);
-  font-size: var(--text-m);
+  width: 100%;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: calc(9.5 * var(--pt));
   font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-puzzle figcaption strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+/* 정답지 9칸은 작으니 이름도 작게 */
+.print-page[data-per-page="9"] .print-puzzle {
+  --cap: calc(13.5 * var(--pt));
+}
+
+.print-page[data-per-page="9"] .print-puzzle figcaption {
+  font-size: calc(8 * var(--pt));
 }
 
 .print-grid {
+  flex: none;
   display: block;
-  width: 100%;
-  height: auto;
+  width: min(100cqw, 100cqh - var(--cap));
+  height: min(100cqw, 100cqh - var(--cap));
+  overflow: visible;
   fill: currentColor;
   font-family: var(--font-ui);
   text-anchor: middle;
   dominant-baseline: central;
 }
 
+/* 선 굵기는 판 크기와 관계없이 같다(작은 정답지 판도, 한 장을 다 쓰는 판도 같은 펜). 칸 선은 옅게, 상자 선은 또렷하게 */
 .print-grid path {
   fill: none;
-  stroke: currentColor;
+  vector-effect: non-scaling-stroke;
 }
 
 .print-cell-lines {
-  stroke-width: 1.25;
+  stroke: var(--ink-faint);
+  stroke-width: 0.9px;
 }
 
 .print-box-lines {
-  stroke-width: 3.6;
+  stroke: var(--ink);
+  stroke-width: 2.2px;
+  stroke-linecap: square;
 }
 
 .print-given,
@@ -90,17 +207,52 @@
   font-weight: 800;
 }
 
+/* 풀던 상태의 넣은 숫자 · 정답지의 답: 주어진 숫자보다 가볍게 */
+.print-digit {
+  fill: var(--ink-soft);
+  font-weight: 500;
+}
+
 .print-note {
-  font-size: 11px;
+  fill: var(--ink-soft);
+  font-size: 12px;
 }
 
 .print-mark {
-  font-size: 6px;
+  font-size: 10px;
   font-weight: 800;
 }
 
-.print-legend {
-  font-size: var(--text-s);
+/* 한 판만 있는 문제 장: 판은 폭을 다 쓰고, 남는 아래 자리는 메모 칸 */
+.print-has-memo .print-boards {
+  flex: 0 0 auto;
+}
+
+/* 칸 높이 = 판(폭 전체, 단 메모 칸 최소 높이는 남긴다) + 이름 줄 */
+.print-has-memo .print-puzzle {
+  height: calc(min(100cqw, 100cqh - 150 * var(--pt)) + var(--cap));
+}
+
+.print-memo {
+  flex: 1 1 auto;
+  min-height: calc(40 * var(--pt));
+  margin-top: calc(12 * var(--pt));
+  padding: calc(5 * var(--pt)) calc(7 * var(--pt));
+  border: calc(0.6 * var(--pt)) dashed var(--ink-faint);
+  border-radius: calc(3 * var(--pt));
+  color: var(--ink-faint);
+  font-size: calc(8.5 * var(--pt));
+}
+
+/* 발: [범례 · 이름 | 쪽 번호] */
+.print-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(12 * var(--pt));
+  margin-top: calc(8 * var(--pt));
+  color: var(--ink-faint);
+  font-size: calc(8 * var(--pt));
+  font-variant-numeric: tabular-nums;
 }
 
 @media print {
@@ -128,45 +280,13 @@
     page: sudoku-sheet;
   }
 
+  /* 한 장 = 인쇄 영역 한 면. vh는 인쇄 배율·용지를 따라 바뀌므로 어느 설정에서도 한 장에 맞는다 */
   .print-page {
-    padding: 0;
+    height: 100vh;
     break-inside: avoid;
   }
 
   .print-page + .print-page {
-    border: 0;
     break-before: page;
-  }
-
-  .print-page h3 {
-    margin: 0 0 4mm;
-    font-size: 14pt;
-  }
-
-  .print-boards {
-    gap: 6mm;
-  }
-
-  /* A4 안에 제목·번호와 두 줄의 퍼즐이 들어갈 자리를 남긴다. 확대 시에는 칸 폭 안으로 줄인다. */
-  .print-puzzle {
-    max-width: 150mm;
-    break-inside: avoid;
-  }
-
-  .print-worksheet .print-puzzle {
-    max-width: 91mm;
-  }
-
-  .print-two-columns .print-puzzle {
-    max-width: 82mm;
-  }
-
-  .print-answer-sheet .print-puzzle {
-    max-width: 78mm;
-  }
-
-  .print-puzzle figcaption {
-    margin-bottom: 2mm;
-    font-size: 10pt;
   }
 }
