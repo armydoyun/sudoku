@@ -1460,20 +1460,25 @@ const assertTimelineTipFits = async (bar, label) => {
   assert.ok(box.scrollWidth <= box.viewport, `${label}: ${box.scrollWidth}px > ${box.viewport}px`);
 };
 
+// 앱의 resize 콜백보다 먼저 등록해 카드가 아직 좁은 도크에 든 순간을 잰다.
+const observeWideDockMove = page =>
+  page.addInitScript(() => {
+    addEventListener("resize", () => {
+      const card = document.querySelector("#hint-dock-pad > #hint-card");
+      if (!card || !matchMedia("(min-width: 1280px)").matches) return;
+      const bar = card.querySelector(".hint-timeline");
+      const pad = document.getElementById("pad");
+      bar.dataset.visibleBeforeDockMove = String(bar.getClientRects().length > 0);
+      pad.dataset.topBeforeDockMove = String(pad.getBoundingClientRect().top + scrollY);
+    });
+  });
+
 test("힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 폭을 늘리지 않는다", async t => {
   const { saved } = multiStepGame();
   const { ctx, page, errors } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
   t.after(() => ctx.close());
   await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
-  // 앱의 resize 콜백이 카드를 옮기기 전에도 포커스가 든 도크가 표시되어야 한다.
-  await page.addInitScript(() => {
-    addEventListener("resize", () => {
-      const bar = document.querySelector("#hint-dock-pad .hint-timeline");
-      if (bar && matchMedia("(min-width: 681px)").matches) {
-        bar.dataset.visibleBeforeDockMove = String(bar.getClientRects().length > 0);
-      }
-    });
-  });
+  await observeWideDockMove(page);
   await page.reload();
   await page.locator("#continue-game").tap();
   await waitBoard(page);
@@ -1502,6 +1507,12 @@ test("힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 �
   await page.locator("#hint-dock .hint-timeline").waitFor();
   await tip.waitFor({ state: "hidden" });
   assert.equal(await bar.getAttribute("data-visible-before-dock-move"), "true", "카드가 옮겨지기 전의 타임라인");
+  const pad = page.locator("#pad");
+  assert.equal(
+    await pad.getAttribute("data-top-before-dock-move"),
+    await pad.evaluate(node => String(node.getBoundingClientRect().top + scrollY)),
+    "힌트가 열린 채로 도크를 옮겨도 숫자 패드의 위치가 그대로"
+  );
   assert.equal(await bar.evaluate(node => node === document.activeElement), true);
   await page.keyboard.press("End");
   await assertTimelineTipFits(bar, "1280px End (현재 장면)");
@@ -1509,6 +1520,14 @@ test("힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 �
   await tip.waitFor({ state: "hidden" });
   await page.keyboard.press("End");
   await assertTimelineTipFits(bar, "1100px End (같은 도크)");
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.locator("#hint-dock-pad .hint-timeline").waitFor();
+  await tip.waitFor({ state: "hidden" });
+  assert.equal(await bar.evaluate(node => node === document.activeElement), true);
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(Number(await bar.getAttribute("aria-valuenow")), Number(total) - 1);
+  await assertTimelineTipFits(bar, "844px 가로 화면 (좁은 도크)");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#hint-dock-pad .hint-timeline").waitFor();
@@ -1545,6 +1564,20 @@ test("힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 �
       touchPoints: [],
     });
     await tip.waitFor({ state: "hidden" });
+    if (viewport.width === 844) {
+      await bar.evaluate(node => {
+        node.addEventListener("pointerdown", e => (node.dataset.touchPointerId = String(e.pointerId)), { once: true });
+      });
+      const hasCapture = () => bar.evaluate(node => node.hasPointerCapture(Number(node.dataset.touchPointerId)));
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(1) });
+      await tip.waitFor({ state: "visible" });
+      assert.equal(await hasCapture(), true);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.locator("#hint-dock .hint-timeline").waitFor();
+      await tip.waitFor({ state: "hidden" });
+      assert.equal(await hasCapture(), false, "도크가 바뀌면 드래그 캡처를 해제한다");
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
     await page.keyboard.press("Escape");
   }
   assert.deepEqual(errors, []);
@@ -3592,8 +3625,11 @@ test("넓은 화면: 설명 카드는 오른쪽 칸에 머물러 판을 가리�
   await ctx.close();
 });
 
-test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드·패드·버튼 위치를 유지한다", async () => {
+test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드·패드·버튼 위치를 유지한다", async t => {
   const { ctx, page } = await openApp({ viewport: { width: 320, height: 600 }, mobile: true });
+  t.after(() => ctx.close());
+  await observeWideDockMove(page);
+  await page.reload();
   await openHintFixture(page, 523658, "aic");
   const geometry = selectors =>
     page.evaluate(
@@ -3609,10 +3645,26 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 600 });
     await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light" });
+    const dock = width <= 680 ? "#hint-dock-pad" : "#hint-dock";
+    await page.locator(`${dock} > #hint-card`).waitFor({ state: "attached" });
     const before = await geometry(board);
+    if (width === 1280) {
+      assert.equal(await page.locator("#pad").getAttribute("data-top-before-dock-move"), String(before[1][1]));
+    }
     await page.keyboard.press("g");
     await waitHint(page);
+    // 앱의 resize 처리 뒤에 같은 도크의 설명 칸 크기를 잰다.
+    await page.evaluate(() => {
+      delete document.body.dataset.hintResizeHeight;
+      const markResize = () => {
+        if (innerHeight !== 601) return;
+        document.body.dataset.hintResizeHeight = String(innerHeight);
+        removeEventListener("resize", markResize);
+      };
+      addEventListener("resize", markResize);
+    });
     await page.setViewportSize({ width, height: 601 });
+    await page.waitForFunction(() => document.body.dataset.hintResizeHeight === "601");
     const scrollBefore = await page.evaluate(() => scrollY);
     const start = await geometry(controls);
     const stages = Number((await page.locator("#hint-dots").textContent()).split("/")[1]);
@@ -3648,7 +3700,6 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
     board.style.zoom = "1.25";
   });
   assert.deepEqual(await hintGridErrors(page), []);
-  await ctx.close();
 });
 
 test("다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고르고 기준 셀 상태로 후보 메모·지우기를 일괄 적용한다", async () => {

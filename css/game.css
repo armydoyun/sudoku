@@ -1492,29 +1492,37 @@ body[data-pad="hide"] .key-guide {
   margin-block-end: calc(-1 * var(--space-3));
 }
 
-/* 미디어 쿼리가 먼저 바뀌어도 카드가 옮겨질 때까지 도크를 숨기지 않아야 포커스를 보존할 수 있다. */
-.hint-dock-pad:empty {
-  display: none;
-}
-
 .hint-dock > .hint-card {
   position: absolute;
   inset: 0 auto auto 0;
   width: 100%;
 }
 
-.stage-side:has(> .hint-dock-side > .hint-card:not([hidden])) .key-guide,
-.stage:has(.hint-dock-pad > .hint-card:not([hidden])) :is(.pad, .key-guide) {
-  visibility: hidden;
-}
-
-@media (max-width: 680px) {
-  .hint-dock-side:empty {
-    display: none;
+/* 카드가 옮겨질 때까지 비활성 도크의 자식도 포커스는 유지하되, 도크는 격자 칸을 차지하지 않는다. */
+@media (max-width: 680px),
+  (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  .hint-dock-side {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: clip;
   }
 
-  .hint-dock-pad:empty {
-    display: block;
+  .stage:has(.hint-dock-pad > .hint-card:not([hidden])) :is(.pad, .key-guide) {
+    visibility: hidden;
+  }
+}
+
+@media not ((max-width: 680px) or ((pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape))) {
+  .hint-dock-pad {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: clip;
+  }
+
+  .stage-side:has(> .hint-dock-side > .hint-card:not([hidden])) .key-guide {
+    visibility: hidden;
   }
 }
 
@@ -1949,12 +1957,7 @@ body.is-editing :is(.share-game, .print-game) {
   }
 
   .stage:not(.is-editing) .hint-dock-pad {
-    display: block;
     margin: 0;
-  }
-
-  .stage:not(.is-editing) .hint-dock-side:empty {
-    display: none;
   }
 }
 
