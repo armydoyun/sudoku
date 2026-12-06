@@ -281,37 +281,58 @@ const startNew = (seed, difficulty, daily = null) => {
   generateNew(seed, difficulty, daily);
 };
 
-/** @param {number} seed @param {Difficulty} difficulty @param {string | null} daily */
-const generateNew = async (seed, difficulty, daily) => {
+/**
+ * 게임 화면으로 들어간다: 만들던 판의 결과를 버리고(generation), 알림을 비우고, 보던 판을 떠나 화면을 바꾼다.
+ * 제목은 부른 쪽이 정한다. 돌려준 토큰은 Worker 결과가 아직 쓸모 있는지 generateAndPlay가 확인할 때 쓴다
+ */
+const enterPlay = () => {
   const token = ++generation;
   notice("");
   if (document.body.dataset.screen === "play") game.leave();
   document.body.dataset.screen = "play";
-  setTitle({ difficulty, seed, daily });
-  game.prepare(difficulty);
-  announce(`${levelName(difficulty)} 퍼즐 ${seed}번을 만드는 중`);
+  return token;
+};
+
+/**
+ * Worker에서 판을 만들어 연다. 기다리는 동안 다른 판을 고르거나 메뉴로 가면(토큰이 바뀌면) 결과를 버린다.
+ * 만들지 못하면 메뉴로 돌아가 알린다
+ * @param {number} token enterPlay가 돌려준 값
+ * @param {() => Promise<Game | null>} make
+ * @param {string} failText
+ */
+const generateAndPlay = async (token, make, failText) => {
   try {
-    const made = await requestPuzzle(seed, difficulty);
+    const made = await make();
     if (token !== generation) return;
-    play(
-      createGame(seed, difficulty, {
-        puzzle: made.puzzle,
-        solution: made.solution,
-        rating: {
-          tier: made.rating.tier,
-          score: made.rating.score,
-          hardest: made.rating.hardest,
-          hardCount: made.rating.hardCount,
-          counts: made.rating.counts,
-        },
-        daily,
-      })
-    );
+    if (!made) throw new Error("not made");
+    play(made);
   } catch {
     if (token !== generation) return;
     showMenu();
-    notice("퍼즐을 만들지 못했어요. 다른 번호로 다시 시도해 주세요.");
+    notice(failText);
   }
+};
+
+/** @param {number} seed @param {Difficulty} difficulty @param {string | null} daily */
+const generateNew = (seed, difficulty, daily) => {
+  const token = enterPlay();
+  setTitle({ difficulty, seed, daily });
+  game.prepare(difficulty);
+  announce(`${levelName(difficulty)} 퍼즐 ${seed}번을 만드는 중`);
+  return generateAndPlay(
+    token,
+    async () => {
+      const made = await requestPuzzle(seed, difficulty);
+      const { tier, score, hardest, hardCount, counts } = made.rating;
+      return createGame(seed, difficulty, {
+        puzzle: made.puzzle,
+        solution: made.solution,
+        rating: { tier, score, hardest, hardCount, counts },
+        daily,
+      });
+    },
+    "퍼즐을 만들지 못했어요. 다른 번호로 다시 시도해 주세요."
+  );
 };
 
 /** @param {Game} g */
@@ -358,7 +379,7 @@ const PRACTICE_LEVEL = /** @type {const} */ (["easy", "medium", "hard", "expert"
  * @param {string} id
  * @param {{ fresh?: boolean, fixed?: boolean }} [o] fresh: 이어 하지 않고 새 판(결과 카드의 다음 판)
  */
-const startPractice = async (id, { fresh = false, fixed = false } = {}) => {
+const startPractice = (id, { fresh = false, fixed = false } = {}) => {
   const raw = load(practiceKey(id));
   if (!fresh) {
     const previous = restoreGame(raw, DIFFICULTY_ORDER);
@@ -377,23 +398,15 @@ const startPractice = async (id, { fresh = false, fixed = false } = {}) => {
     play(exercise);
     return;
   }
-  const token = ++generation;
-  notice("");
-  if (document.body.dataset.screen === "play") game.leave();
-  document.body.dataset.screen = "play";
+  const token = enterPlay();
   $("session-title").textContent = practiceTitle(id);
   game.prepare(PRACTICE_LEVEL[techniqueTier(id) - 1]);
   announce(`${techniqueName(id)} 연습 판을 만드는 중`);
-  try {
-    const made = await requestPractice(id, randomSeed());
-    if (token !== generation) return;
-    if (!made) throw new Error("no practice");
-    play(made);
-  } catch {
-    if (token !== generation) return;
-    showMenu();
-    notice("연습 판을 만들지 못했어요. 다시 시도해 주세요.");
-  }
+  return generateAndPlay(
+    token,
+    () => requestPractice(id, randomSeed()),
+    "연습 판을 만들지 못했어요. 다시 시도해 주세요."
+  );
 };
 
 /**
@@ -682,10 +695,7 @@ const startCustom = (check, accepted) => {
 
 /** 편집 화면: 빈 판(또는 고칠 판)에 힌트를 넣는다. 진행 중인 판은 그대로 남는다 @param {number[]} [board] @param {string} [message] */
 const startEditor = (board, message = "") => {
-  generation++;
-  notice("");
-  if (document.body.dataset.screen === "play") game.leave();
-  document.body.dataset.screen = "play";
+  enterPlay();
   $("session-title").replaceChildren(el("span", { text: "직접 입력 · 판에 힌트 넣기" }));
   game.edit(board, message || "힌트를 넣고 검사하고 시작을 누르세요. 빈칸은 비워 두면 돼요.");
 };
