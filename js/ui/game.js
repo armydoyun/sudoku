@@ -458,32 +458,19 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
   let candidateDigit = null;
   let pickingColor = false;
   const colorBtn = /** @type {HTMLButtonElement} */ ($("color-mode"));
+  const stripMode = /** @type {HTMLButtonElement} */ ($("strip-mode"));
+  const toolsBtn = /** @type {HTMLButtonElement} */ ($("open-play-tools"));
   const digitStrip = $("digit-strip");
   const colorStrip = $("color-strip");
-  const stripMode = button({
-    id: "strip-mode",
-    label: "후보 위치 보기",
-    class: "strip-mode btn-toggle",
-    size: "s",
-    variant: "ghost",
-    "aria-pressed": "false",
-    onClick: () => {
-      if (colorMode) pickingColor = !pickingColor;
-      else candidateDigit = candidateDigit === null ? 0 : null;
-      render();
-    },
-  });
-  const toolsBtn = button({
-    id: "open-play-tools",
-    label: "풀이 도구",
-    size: "s",
-    variant: "ghost",
-    onClick: () => openTools(),
-  });
-  digitStrip.before(el("div", { class: "strip-tools" }, stripMode, toolsBtn));
-  const stripModeLabel = stripMode.querySelector(".btn-label");
-  const fillLabel = fillBtn.querySelector(".btn-label");
-  const fillKey = fillBtn.querySelector("kbd");
+  const toggleStripMode = () => {
+    if (!game || editing || paused || finished || hs) return;
+    if (colorMode) pickingColor = !pickingColor;
+    else candidateDigit = candidateDigit === null ? 0 : null;
+    render();
+  };
+  stripMode.addEventListener("click", () => toggleStripMode());
+  toolsBtn.addEventListener("click", () => openTools());
+  const stripModeLabel = /** @type {HTMLElement} */ (stripMode.querySelector(".btn-label"));
   const colorChips = Array.from({ length: COLORS }, (_, k) =>
     button({
       label: String(k + 1),
@@ -776,10 +763,7 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     }
     for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked || editing;
     hintBtn.disabled ||= eliminates();
-    fillBtn.disabled ||= eliminates();
-    const scopedFill = selection.size > 1 || multiSelectMode;
-    fillLabel.textContent = scopedFill ? "선택 채우기" : "후보 채우기";
-    fillKey.classList.toggle("is-invisible", scopedFill);
+    fillBtn.disabled ||= eliminates() || selection.size === 0;
     for (const b of [colorBtn, ...colorChips, colorErase]) b.disabled = locked || Boolean(hs) || editing;
     for (const [i, chip] of colorChips.entries()) {
       chip.setAttribute("aria-label", `색 ${i + 1} ${pickingColor ? "칸 선택" : "칠하기"}`);
@@ -842,14 +826,19 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
       [pauseBtn, "PAUSE"],
       [hintBtn, "HINT"],
       [stepBtn, "NEXT_STEP"],
-      [fillBtn, "FILL"],
       [colorBtn, "COLOR"],
+      [stripMode, "CANDIDATE_MAP"],
+      [toolsBtn, "TOOLS"],
     ];
     // 버튼 안 단축키는 첫 번째 키를 키캡으로(tetri-sharp와 같은 모양 — 화살표 키는 아이콘)
     for (const [btn, id] of withKeys) {
       const code = keymap[id][0];
       btn.querySelector("kbd")?.replaceChildren(...(code ? [keycap(code)] : []));
     }
+    const fillCode = keymap.FILL[0];
+    fillBtn
+      .querySelector("kbd")
+      ?.replaceChildren(...(fillCode ? [el("span", { text: "Shift+" }), keycap(fillCode)] : []));
   };
 
   /** @param {number} i @param {boolean} [additive] */
@@ -1460,6 +1449,15 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     const g = game;
     const dialog = /** @type {HTMLDialogElement} */ ($("play-tools"));
     const targets = [...selection].filter(i => !g.board[i]);
+    const fillAll = button({
+      id: "fill-all-notes",
+      label: "전체 후보 채우기",
+      disabled: eliminates(),
+      onClick: () => {
+        dialog.close();
+        doFill(false);
+      },
+    });
     const recalculate = button({
       id: "recalculate-notes",
       label: "선택한 후보 다시 계산",
@@ -1513,10 +1511,10 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
         }),
         el("div", { class: "actions-row" }, savePoint, restorePoint),
         el("p", { class: "field-help", text: "체크포인트에는 현재 숫자·메모·색칠을 저장해요." }),
-        recalculate,
+        el("div", { class: "actions-row" }, fillAll, recalculate),
         el("p", {
           class: "field-help",
-          text: "선택한 빈칸에서 현재 가능한 후보를 다시 적어요. 직접 지운 후보도 돌아올 수 있어요.",
+          text: "전체 채우기는 빈칸에 가능한 후보를 채우고, 다시 계산은 선택한 빈칸의 후보를 처음부터 다시 적어요.",
         })
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),
@@ -1542,7 +1540,7 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
 
   hintBtn.addEventListener("click", () => hintForward("digit"));
   stepBtn.addEventListener("click", () => hintForward("step"));
-  fillBtn.addEventListener("click", () => doFill(selection.size > 1 || multiSelectMode));
+  fillBtn.addEventListener("click", () => doFill(true));
 
   /** 되돌리기·다시 하기: 바뀐 조작의 중심 칸으로 옮겨 간다(힌트를 보던 중이면 선택은 그대로)
    * @param {(game: Game) => number} step */
@@ -1698,6 +1696,8 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     else if (action === "NEXT_STEP") e.shiftKey ? hintBack() : hintForward("step");
     else if (action === "FILL") doFill(e.shiftKey);
     else if (action === "COLOR") setColorMode(!colorMode);
+    else if (action === "CANDIDATE_MAP") toggleStripMode();
+    else if (action === "TOOLS") openTools();
     else if (action === "UP" || action === "DOWN" || action === "LEFT" || action === "RIGHT") move(action, e.shiftKey);
     else return;
     e.preventDefault();

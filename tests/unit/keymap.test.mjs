@@ -80,6 +80,8 @@ test("키 코드 → 동작, 표시 이름", () => {
   const map = compileKeymap(DEFAULT_KEYMAP);
   assert.equal(map.get("KeyW"), "UP");
   assert.equal(map.get("Space"), "NOTE");
+  assert.equal(map.get("KeyV"), "CANDIDATE_MAP");
+  assert.equal(map.get("KeyT"), "TOOLS");
   assert.equal(map.get("Digit1"), undefined);
   assert.equal(keyLabel("KeyQ"), "Q");
   assert.equal(keyLabel("Delete"), "Del");

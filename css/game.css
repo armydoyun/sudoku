@@ -712,6 +712,9 @@ body[data-pad="hide"] .key-guide {
 
 .has-auto-notes .note {
   color: var(--text-faint);
+  font-size: calc(var(--cell-size) * 0.21);
+  font-weight: 400;
+  opacity: 0.48;
 }
 
 .note.is-inspected {
@@ -761,13 +764,13 @@ body[data-pad="hide"] .key-guide {
   gap: var(--space-1);
 }
 
-/* 넓은 화면의 오른쪽 칸(240px)에서는 후보 채우기·색칠을 한 줄씩(이름과 키캡이 겹치지 않게). 좁으면 판 위 한 줄에 나란히 */
-.hint-buttons > :is(.hint-fill, #color-mode) {
+/* 넓은 화면의 오른쪽 칸(240px)에서는 보조 도구 버튼을 한 줄씩(이름과 키캡이 겹치지 않게). 좁으면 두 칸 격자로 */
+.hint-buttons > :is(.hint-fill, #color-mode, #strip-mode, #open-play-tools) {
   grid-column: 1 / -1;
 }
 
 @media (max-width: 680px) {
-  .hint-buttons > :is(.hint-fill, #color-mode) {
+  .hint-buttons > :is(.hint-fill, #color-mode, #strip-mode, #open-play-tools) {
     grid-column: auto;
   }
 }
@@ -1465,21 +1468,10 @@ body[data-pad="hide"] .key-guide {
 /* 숫자 현황과 색 견본은 한 자리에 겹쳐 두고 하나만 보인다(.is-invisible) → 판 아래 자리가 흔들리지 않는다 */
 .strip-slot {
   display: grid;
-  row-gap: var(--space-1);
-}
-
-.strip-tools {
-  grid-area: 1 / 1;
-  display: flex;
-  justify-content: space-between;
-}
-
-.strip-mode {
-  width: calc(5 * var(--space-5));
 }
 
 .strip-slot > :is(.digit-strip, .color-strip) {
-  grid-area: 2 / 1;
+  grid-area: 1 / 1;
 }
 
 .color-strip {
@@ -1597,7 +1589,7 @@ body.is-editing :is(.share-game, .print-game) {
   }
 
   .hint-buttons {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.7fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .hint-buttons > .btn {
@@ -1672,7 +1664,7 @@ body.is-editing :is(.share-game, .print-game) {
     font-size: var(--text-l);
   }
 
-  .stage:not(.is-editing) .hint-buttons > :is(.hint-fill, #color-mode) {
+  .stage:not(.is-editing) .hint-buttons > :is(.hint-fill, #color-mode, #strip-mode, #open-play-tools) {
     grid-column: auto;
   }
 

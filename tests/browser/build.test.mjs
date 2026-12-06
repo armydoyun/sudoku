@@ -603,11 +603,11 @@ test("선택 채우기와 후보 위치 보기: Shift+F는 한 칸만 채우고 
     const { puzzle, solution } = await openPuzzle(page);
     const [first, other] = puzzle.flatMap((digit, i) => (digit ? [] : [i]));
     await cell(page, first).click();
-    await page.keyboard.press("Shift+KeyF");
+    await page.locator("#fill-notes").click();
     assert.ok((await cell(page, first).locator(".note").allTextContents()).includes(String(solution[first])));
     assert.equal(await cell(page, other).locator(".note").count(), 0);
 
-    await page.getByRole("button", { name: "후보 위치 보기" }).click();
+    await page.keyboard.press("KeyV");
     const candidate = page.getByRole("button", { name: `후보 ${solution[first]}, 1칸` });
     await candidate.click();
     assert.equal(await candidate.getAttribute("aria-pressed"), "true");
