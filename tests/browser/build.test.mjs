@@ -2831,6 +2831,7 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   await page.locator("#hint-step").click();
   assert.equal(await page.locator(".cell:is(.is-selected,.is-peer,.is-same)").count(), 0);
   await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
   await cell(page, target).evaluate(node => node.click());
   assert.equal(await page.locator(".cell:is(.is-selected,.is-peer,.is-same)").count(), 0);
   const card = page.locator("#hint-card");

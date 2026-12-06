@@ -1462,17 +1462,9 @@ export const mountGame = ({
     const frames = hintFrames(hs.hint, game.board);
     const groups = hintGroups(hs.hint, frames);
     const targetGroup = group >= 0 && group < groups.length ? groups[group] : null;
-    const nextScene = targetGroup
-      ? wasGroupEnd
-        ? targetGroup.start + targetGroup.count - 1
-        : targetGroup.start
-      : 0;
-    hs = {
-      ...hs,
-      frames,
-      groups,
-      scene: nextScene,
-    };
+    let nextScene = 0;
+    if (targetGroup) nextScene = wasGroupEnd ? targetGroup.start + targetGroup.count - 1 : targetGroup.start;
+    hs = { ...hs, frames, groups, scene: nextScene };
     showHint();
     layoutHint();
   };

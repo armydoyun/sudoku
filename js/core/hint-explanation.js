@@ -1708,9 +1708,7 @@ const briefRule = step => {
       : `후보 ${josa(digit, "을")} 강한 링크로 번갈아 A·B 그룹으로 나누면 둘 중 한 그룹이 전부 들어가요. A와 B를 모두 보는 칸에서 ${digit} 후보를 지워요.`;
   }
   if (step.technique === "3d-medusa") {
-    const nodes = new Set(
-      step.visual.links.flatMap(({ from, to }) => [from[0] * 10 + from[1], to[0] * 10 + to[1]])
-    );
+    const nodes = new Set(step.visual.links.flatMap(({ from, to }) => [from[0] * 10 + from[1], to[0] * 10 + to[1]]));
     const contradiction = step.eliminations.every(([cell, digit]) => nodes.has(cell * 10 + digit));
     return contradiction
       ? "여러 숫자의 강한 링크를 따라 후보를 A·B 두 그룹으로 나누면 한 그룹에서 모순이 생겨요. 모순이 생긴 그룹의 후보를 모두 지워요."
@@ -1743,14 +1741,14 @@ const briefRule = step => {
   if (step.chain && step.chain.length >= 2) {
     const first = single(step.chain[0]);
     const last = single(step.chain[step.chain.length - 1]);
-    return `${nodeName(first)}부터 ${nodeName(last)}까지 강한·약한 링크가 번갈아 이어져, 양 끝 중 하나는 반드시 들어가요. 두 끝과 모두 부딪히는 후보를 지워요.`;
+    return `${nodeName(first)}부터 ${nodeName(last)}까지 강한 링크와 약한 링크가 번갈아 이어져, 양 끝 중 하나는 반드시 들어가요. 두 끝과 모두 부딪히는 후보를 지워요.`;
   }
   if (step.nodes && step.nodes.length >= 2) {
     const first = step.nodes[0];
     const last = step.nodes[step.nodes.length - 1];
     return step.technique === "continuous-loop"
-      ? `${nodeName(first)}에서 출발한 강한·약한 링크가 ${nodeName(last)}를 거쳐 고리로 닫혀요. 고리 안의 모든 약한 링크는 양쪽 중 하나가 반드시 들어가므로, 양쪽과 부딪히는 바깥 후보를 지워요.`
-      : `묶음 노드를 포함한 강한·약한 링크가 ${nodeName(first)}부터 ${nodeName(last)}까지 번갈아 이어져, 양 끝 중 하나는 반드시 들어가요. 두 끝과 모두 부딪히는 후보를 지워요.`;
+      ? `${nodeName(first)}에서 출발한 강한 링크와 약한 링크가 ${nodeName(last)}를 거쳐 고리로 닫혀요. 고리 안의 모든 약한 링크는 양쪽 중 하나가 반드시 들어가므로, 양쪽과 부딪히는 바깥 후보를 지워요.`
+      : `묶음 노드를 포함한 강한 링크와 약한 링크가 ${nodeName(first)}부터 ${nodeName(last)}까지 번갈아 이어져, 양 끝 중 하나는 반드시 들어가요. 두 끝과 모두 부딪히는 후보를 지워요.`;
   }
   return SUMMARY[step.technique];
 };
@@ -1828,7 +1826,7 @@ export const collectGroups = visual => {
  */
 
 const INLINE_REF =
-  /(?:중심|날개|묶음|그룹)\s*[A-D]|[A-D]\s*(?:그룹|묶음)|두\s*(?:날개|그룹)|중심|강한\s*링크|약한\s*링크|이\s*(?:칸들|두\s*칸|세\s*칸|네\s*칸|칸|자리)|(?<![A-Za-z0-9-])[A-D](?![A-Za-z0-9-])/g;
+  /(?:중심|날개|묶음|그룹)\s*[A-D]|[A-D]\s*(?:그룹|묶음)|두\s*(?:날개|그룹|묶음)|중심|강한\s*링크|약한\s*링크|이\s*(?:칸들|두\s*칸|세\s*칸|네\s*칸|칸|자리)|(?<![A-Za-z0-9-])[A-D](?![A-Za-z0-9-])/g;
 
 /**
  * 설명 글에서 좌표(행·열·상자)뿐 아니라 그룹(A·B·C·D, 중심, 날개), 링크(강한·약한),
@@ -1873,7 +1871,9 @@ export const parseHintRefs = (text, visual) => {
     if (whole === "약한 링크") return hasWeak ? { text: whole, links: "weak" } : null;
     if (whole === "중심") return pivotEntry ? groupPart(pivotEntry[0], whole) : null;
     if (whole === "두 날개") return wings.length === 2 ? mergedPart(wings, whole) : null;
-    if (whole === "두 그룹") return groups.size === 2 ? mergedPart([...groups.values()], whole) : null;
+    if (whole === "두 그룹" || whole === "두 묶음") {
+      return groups.size === 2 ? mergedPart([...groups.values()], whole) : null;
+    }
     const letter = /[A-D]/.exec(whole)?.[0];
     if (letter) return groupPart(letter, whole);
     if (whole === "이 칸" || whole === "이 자리") {
