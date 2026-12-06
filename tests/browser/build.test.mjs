@@ -1465,6 +1465,15 @@ test("힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 �
   const { ctx, page, errors } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
   t.after(() => ctx.close());
   await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
+  // 앱의 resize 콜백이 카드를 옮기기 전에도 포커스가 든 도크가 표시되어야 한다.
+  await page.addInitScript(() => {
+    addEventListener("resize", () => {
+      const bar = document.querySelector("#hint-dock-pad .hint-timeline");
+      if (bar && matchMedia("(min-width: 681px)").matches) {
+        bar.dataset.visibleBeforeDockMove = String(bar.getClientRects().length > 0);
+      }
+    });
+  });
   await page.reload();
   await page.locator("#continue-game").tap();
   await waitBoard(page);
@@ -1492,6 +1501,7 @@ test("힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 �
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator("#hint-dock .hint-timeline").waitFor();
   await tip.waitFor({ state: "hidden" });
+  assert.equal(await bar.getAttribute("data-visible-before-dock-move"), "true", "카드가 옮겨지기 전의 타임라인");
   assert.equal(await bar.evaluate(node => node === document.activeElement), true);
   await page.keyboard.press("End");
   await assertTimelineTipFits(bar, "1280px End (현재 장면)");
@@ -1499,6 +1509,14 @@ test("힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 �
   await tip.waitFor({ state: "hidden" });
   await page.keyboard.press("End");
   await assertTimelineTipFits(bar, "1100px End (같은 도크)");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#hint-dock-pad .hint-timeline").waitFor();
+  await tip.waitFor({ state: "hidden" });
+  assert.equal(await bar.evaluate(node => node === document.activeElement), true);
+  await page.keyboard.press("Home");
+  assert.equal(await bar.getAttribute("aria-valuenow"), "1");
+  await assertTimelineTipFits(bar, "390px Home (좁은 도크로 복귀)");
   await page.keyboard.press("Escape");
   await tip.waitFor({ state: "hidden" });
 
