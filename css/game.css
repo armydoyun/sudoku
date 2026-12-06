@@ -1097,7 +1097,7 @@ body[data-pad="hide"] .key-guide {
   display: none;
   gap: 2px;
   width: max-content;
-  max-width: 100%;
+  max-inline-size: 100%;
   padding: var(--space-1) var(--space-2);
   border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-m);
@@ -1106,12 +1106,17 @@ body[data-pad="hide"] .key-guide {
   color: var(--text-dim);
   font-size: var(--text-xs);
   line-height: 1.35;
+  overflow-wrap: anywhere;
   transform: translateX(-50%);
   pointer-events: none;
 }
 
 .hint-timeline.is-tip .timeline-tip {
   display: grid;
+}
+
+.timeline-tip > * {
+  min-width: 0;
 }
 
 .timeline-tip strong {
