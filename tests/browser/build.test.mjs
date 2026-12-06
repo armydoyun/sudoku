@@ -1902,14 +1902,61 @@ test("Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거�
     }
     await hint.click();
     assert.match(await page.locator("#hint-chip").textContent(), /강제 네트/);
+    // 자세히: 장면 바가 첫 가정 · 분기 · 경우 1 · 경우 2 · 결론으로 나뉜다
+    assert.equal(await page.locator(".hint-timeline .timeline-seg").count(), 5);
+    const r5c8 = '.hint-overlay .hint-candidates[data-cell="43"]';
+    // 경우 2의 시작: 경우 1의 가정(2)만 거두고, 처음 가정이 지운 1은 계속 지운 채로 둔다
+    while (!/경우 2 ·/.test(await hintText(page))) await page.keyboard.press("ArrowRight");
+    assert.match(await hintText(page), /경우 1에서 넣은 5행 8열의 2 후보는 거둬요/);
+    assert.equal(await page.locator(`${r5c8} .mark-assumed-out[data-digit="1"]`).count(), 1);
+    assert.equal(await page.locator(`${r5c8} .mark-assumed-out[data-digit="2"]`).count(), 1);
+    assert.equal(await page.locator(`${r5c8} .mark-assumed-in[data-digit="6"]`).count(), 1);
     await page.locator("#hint-detail-toggle").click();
-    assert.match(await hintText(page), /두 경우 모두 모순/);
+    assert.match(await hintText(page), /5행 8열에 2를 넣든 6을 넣든 2행 1열에 남는 후보가 없어요/);
     await page.keyboard.press("End");
     assert.equal(await page.locator(".hint-overlay .mark-off").count(), 1);
     await page.locator("#hint-apply").click();
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();
+  }
+});
+
+test("Easter Monster: 단계가 아주 많은 다음 숫자 힌트도 장면 바가 카드 안에 들어간다", async () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    const { ctx, page, errors } = await openApp({ viewport });
+    try {
+      await openCustomTab(page);
+      await page.locator("#paste-puzzle").fill(EASTER_MONSTER);
+      await page.locator("#paste-puzzle-go").click();
+      await waitBoard(page);
+      // 첫 다음 숫자(SK 루프를 거친다)를 넣고, 다음 숫자를 다시 보면 수십 단계짜리 힌트다
+      await page.keyboard.press("h");
+      await page.keyboard.press("End");
+      await page.locator("#hint-apply").click();
+      await page.keyboard.press("h");
+      const segments = await page.locator(".hint-timeline .timeline-seg").count();
+      assert.ok(segments > 40, `${viewport.width}: ${segments}단계`);
+      const box = await page.evaluate(() => {
+        const bar = /** @type {HTMLElement} */ (document.querySelector(".hint-timeline"));
+        const track = /** @type {HTMLElement} */ (document.querySelector(".timeline-track"));
+        const last = /** @type {HTMLElement} */ (track.lastElementChild);
+        return {
+          bar: bar.getBoundingClientRect().right,
+          parent: /** @type {HTMLElement} */ (bar.parentElement).getBoundingClientRect().right,
+          last: last.getBoundingClientRect().right,
+          overflow: track.scrollWidth - track.clientWidth,
+        };
+      });
+      assert.ok(box.last <= box.bar + 1 && box.bar <= box.parent + 1, `${viewport.width}: ${JSON.stringify(box)}`);
+      assert.equal(box.overflow, 0, `${viewport.width}`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
   }
 });
 

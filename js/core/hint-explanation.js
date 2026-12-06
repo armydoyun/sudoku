@@ -21,7 +21,10 @@ import { onCands } from "./logic/step.js";
 /** @typedef {import("./hint.js").Scene} Scene */
 /** @typedef {import("./logic/step.js").Visual} Visual */
 /** @typedef {Scene["step"]} Step */
-/** @typedef {{ text: string, visual: Visual, examples?: number[][] }} Explanation */
+/**
+ * part: 긴 풀이(강제 네트)에서 이 장면이 속한 구간. 장면 바가 해법 칸을 구간별로 나눈다. 없으면 앞 장면의 구간을 잇는다
+ * @typedef {{ text: string, visual: Visual, examples?: number[][], part?: { title: string, detail: string } }} Explanation
+ */
 /** @typedef {[number, number]} Mark */
 
 /** @param {string} text @param {Partial<Visual>} [marks] @returns {Explanation} */
@@ -1643,6 +1646,39 @@ const binaryReason = proof => {
     : `${unitName(proof.split.unit)}에서 ${josa(first, "을")} 넣을 수 있는 자리는 ${cellList([cell, other])} 두 곳뿐이에요. 두 곳 중 하나에는 꼭 들어가야 해요.`;
 };
 
+/** 모순을 한 마디로: "2행 1열에 남는 후보가 없어요" @param {NonNullable<Step["forcing"]>["contradiction"]} contradiction @param {"어요" | "고"} end */
+const deadEnd = (contradiction, end) =>
+  "cell" in contradiction
+    ? `${cellName(contradiction.cell)}에 남는 후보가 없${end}`
+    : `${unitName(contradiction.unit)}에 ${josa(contradiction.digit, "을")} 넣을 자리가 없${end}`;
+
+/**
+ * 두 갈래가 각각 어떤 모순에 닿는지: "5행 8열에 2를 넣든 6을 넣든 2행 1열에 남는 후보가 없어요."
+ * @param {NonNullable<Step["forcingNet"]>} proof
+ */
+const splitOutcome = proof => {
+  if (!("split" in proof)) return "";
+  const [[cell, first], [other, second]] = netChoices(proof);
+  const [a, b] = proof.split.branches.map(branch => branch.contradiction);
+  const same = JSON.stringify(a) === JSON.stringify(b);
+  if (proof.split.unit === null) {
+    const lead = `${cellName(cell)}에 ${josa(first, "을")} 넣`;
+    return same
+      ? `${lead}든 ${josa(second, "을")} 넣든 ${deadEnd(a, "어요")}.`
+      : `${lead}으면 ${deadEnd(a, "고")}, ${josa(second, "을")} 넣으면 ${deadEnd(b, "어요")}.`;
+  }
+  const lead = `${josa(first, "을")} ${cellName(cell)}에 넣`;
+  return same
+    ? `${lead}든 ${cellName(other)}에 넣든 ${deadEnd(a, "어요")}.`
+    : `${lead}으면 ${deadEnd(a, "고")}, ${cellName(other)}에 넣으면 ${deadEnd(b, "어요")}.`;
+};
+
+/**
+ * 장면들에 구간을 붙인다(장면 바가 첫 가정 · 분기 · 경우 1 · 경우 2 · 결론으로 나눈다)
+ * @param {Explanation[]} frames @param {string} title @param {string} detail
+ */
+const inPart = (frames, title, detail) => frames.map(item => ({ ...item, part: { title, detail } }));
+
 /** @param {number[]} cands @param {NonNullable<Step["forcingNet"]>} proof */
 const explainNet = (cands, proof) => {
   if ("contradiction" in proof) return explainForcing(cands, proof);
@@ -1650,45 +1686,103 @@ const explainNet = (cands, proof) => {
   const choices = netChoices(proof);
   const area = proof.split.unit === null ? [] : [house(proof.split.unit)];
   const evidence = forcingEvidence(cands, proof.placements, choices[0][0], proof.split.unit, choices[0][1]);
-  // 단위에 걸친 분기에서는 두 후보 위치를 모두 남겨 둔다.
-  const dimmed = evidence.cands.filter(
+  // 처음 가정이 지운 후보(분기 칸·단위의 다른 자리)는 두 경우 내내 지운 채로 둔다. 단위에 걸친 분기에서는 두 후보 위치를 모두 남겨 둔다.
+  const shared = evidence.cands.filter(
     mark => !choices.some(([cell, digit]) => cell === mark.cell && digit === mark.digit)
   );
+  // 경우 안의 장면이 같은 칸을 다시 그리면, 처음 가정이 지운 그 칸의 후보도 지운 채로 보인다
+  const keepShared = (/** @type {Explanation} */ item) => {
+    const drawn = item.visual.cands;
+    const extra = shared.filter(
+      mark =>
+        mark.role === "assumed-out" &&
+        drawn.some(other => other.cell === mark.cell) &&
+        !drawn.some(other => other.cell === mark.cell && other.digit === mark.digit)
+    );
+    return extra.length ? { ...item, visual: { ...item.visual, cands: [...extra, ...drawn] } } : item;
+  };
   return [
-    assumptionFrame(start),
-    ...singlesFrames(cands, proof),
-    frame(`처음 가정을 유지해요. ${binaryReason(proof)}`, {
-      units: area,
-      cells: choices.map(([cell]) => focus(cell)),
-      cands: [...dimmed, ...onCands(choices)],
-    }),
+    ...inPart(
+      [assumptionFrame(start), ...singlesFrames(cands, proof)],
+      "첫 가정",
+      `${name(start)}를 넣고 싱글 따라가기`
+    ),
+    ...inPart(
+      [
+        frame(`처음 가정을 유지해요. ${evidence.text ? `${evidence.text} ` : ""}${binaryReason(proof)}`, {
+          units: area,
+          cells: choices.map(([cell]) => focus(cell)),
+          cands: [...shared, ...onCands(choices)],
+        }),
+      ],
+      "분기",
+      `${choices.map(name).join("와 ")} 중 하나`
+    ),
     ...proof.split.branches.flatMap((branch, i) => {
       const [choice] = branch.placements;
-      return [
-        frame(`경우 ${i + 1} · 처음 가정과 그 결과는 유지한 채 ${name(choice)}를 넣어 봐요.`, {
-          units: area,
-          cells: [focus(choice[0])],
-          cands: [
-            ...onCands([start, choice], "assumed-in"),
-            ...onCands(
-              choices.filter(item => item !== choice),
-              "assumed-out"
-            ),
-          ],
-        }),
-        ...singlesFrames(cands, branch, proof.placements),
-        contradictionFrame(cands, branch, proof.placements),
-      ];
+      const retract = i === 0 ? "" : `경우 ${i}에서 넣은 ${name(choices[i - 1])}는 거둬요. `;
+      return inPart(
+        [
+          frame(`경우 ${i + 1} · ${retract}처음 가정과 그 결과는 그대로 둔 채 ${name(choice)}를 넣어 봐요.`, {
+            units: area,
+            cells: [focus(choice[0])],
+            cands: [
+              ...shared,
+              ...onCands([start, choice], "assumed-in"),
+              ...onCands(
+                choices.filter(item => item !== choice),
+                "assumed-out"
+              ),
+            ],
+          }),
+          ...[
+            ...singlesFrames(cands, branch, proof.placements),
+            contradictionFrame(cands, branch, proof.placements),
+          ].map(keepShared),
+        ],
+        `경우 ${i + 1}`,
+        `${name(choice)}를 넣으면 ${deadEnd(branch.contradiction, "어요")}`
+      );
     }),
-    frame(
-      `가능한 두 경우가 모두 모순이에요. 첫 가정인 ${name(start)}가 맞다면 둘 중 하나가 가능해야 하므로, 이 후보는 들어갈 수 없어요.`,
-      {
-        units: area,
-        cells: [focus(start[0])],
-        cands: [...onCands(choices, "assumed-out"), ...onCands([start])],
-      }
+    ...inPart(
+      [
+        frame(
+          `${splitOutcome(proof)} 가능한 두 경우가 모두 모순이에요. 첫 가정인 ${name(start)}가 맞다면 둘 중 하나는 가능해야 하므로, 이 후보는 들어갈 수 없어요.`,
+          {
+            units: area,
+            cells: [focus(start[0])],
+            cands: [...onCands(choices, "assumed-out"), ...onCands([start])],
+          }
+        ),
+      ],
+      "결론",
+      `${name(start)} 지우기`
     ),
   ];
+};
+
+/**
+ * SK 루프의 구체적인 예: 덮개 단위 하나와 그 단위에서 지우는 후보(한 칸에서 여럿을 지우는 단위를 먼저)
+ * @param {Step} step @param {NonNullable<Step["skLoop"]>} proof
+ */
+const skExample = (step, { locks }) => {
+  const options = step.visual.units.map(({ unit }) => {
+    const digits = locks.filter(lock => lock.unit === unit).map(lock => lock.digit);
+    const marks = step.eliminations.filter(
+      ([cell, digit]) => digits.includes(digit) && UNITS[unit].includes(cell) && !step.cells.includes(cell)
+    );
+    const most = Math.max(0, ...marks.map(([cell]) => marks.filter(([other]) => other === cell).length));
+    return { unit, digits, marks, most };
+  });
+  const best = options.filter(option => option.marks.length).sort((a, b) => b.most - a.most)[0];
+  if (!best) return null;
+  const { unit, digits, marks } = best;
+  return {
+    unit,
+    digits,
+    marks,
+    text: `예를 들어 ${unitName(unit)}의 ${josa(join(digits), "은")} 선택한 칸 안에서 써야 하므로 ${josa(markList(marks), "을")} 지울 수 있어요.`,
+  };
 };
 
 /** @param {Step} step @param {NonNullable<Step["skLoop"]>} proof */
@@ -1696,9 +1790,10 @@ const explainSkLoop = (step, { anchors, locks }) => {
   const units = step.visual.units;
   const cands = step.visual.cands.filter(mark => mark.role === "on");
   const size = step.cells.length;
+  const example = skExample(step, { anchors, locks });
   return [
     frame(
-      `${cellList(anchors)}를 모서리로 삼아요. 네 상자에서 모서리와 같은 행 또는 열에 있는 빈칸을 모으면 네 칸씩, 모두 ${size}칸이에요.`,
+      `${josa(cellList(anchors), "을")} 모서리로 삼아요. 네 상자에서 모서리와 같은 행 또는 열에 있는 빈칸을 모으면 네 칸씩, 모두 ${size}칸이에요.`,
       {
         cells: [...anchors.map(clue), ...step.visual.cells],
         cands,
@@ -1707,7 +1802,7 @@ const explainSkLoop = (step, { anchors, locks }) => {
     ...units.map(({ unit }) => {
       const digits = locks.filter(lock => lock.unit === unit).map(lock => lock.digit);
       return frame(
-        `${unitName(unit)}에 해당하는 덮개 숫자는 ${join(digits)}예요. 같은 단위에 같은 숫자를 두 번 넣을 수 없어서, 이 덮개는 숫자마다 한 칸씩 최대 ${digits.length}칸을 채울 수 있어요.`,
+        `${unitName(unit)}에 해당하는 덮개 숫자는 ${josa(join(digits), "이에요")}. 같은 단위에 같은 숫자를 두 번 넣을 수 없어서, 이 덮개는 숫자마다 한 칸씩 최대 ${digits.length}칸을 채울 수 있어요.`,
         {
           units: [house(unit)],
           cands: cands.filter(mark => digits.includes(mark.digit) && UNITS[unit].includes(mark.cell)),
@@ -1730,6 +1825,21 @@ const explainSkLoop = (step, { anchors, locks }) => {
         cands,
       }
     ),
+    ...(example
+      ? [
+          frame(example.text, {
+            units: [house(example.unit)],
+            cells: [
+              ...step.visual.cells.filter(mark => UNITS[example.unit].includes(mark.cell)),
+              ...[...new Set(example.marks.map(([cell]) => cell))].map(pattern),
+            ],
+            cands: [
+              ...cands.filter(mark => UNITS[example.unit].includes(mark.cell) && example.digits.includes(mark.digit)),
+              ...onCands(example.marks),
+            ],
+          }),
+        ]
+      : []),
   ];
 };
 
@@ -1909,14 +2019,15 @@ const briefRule = (scene, board) => {
   }
   if (step.skLoop) {
     const { anchors, locks } = step.skLoop;
-    return `${cellList(anchors)} 둘레의 ${step.cells.length}칸은 표시한 행·열·상자의 숫자 ${locks.length}자리로만 채울 수 있어요. 모두 안에서 써야 하므로 덮개 단위에서 선택한 칸 밖의 후보는 빠져요.`;
+    const example = skExample(step, step.skLoop);
+    return `${cellList(anchors)} 둘레의 ${step.cells.length}칸은 표시한 행·열·상자의 숫자 ${locks.length}자리로만 채울 수 있어요. 모두 안에서 써야 하므로 덮개 단위에서 선택한 칸 밖의 후보는 빠져요.${example ? ` ${example.text}` : ""}`;
   }
   if (step.forcingNet) {
     const proof = step.forcingNet;
     const [start] = proof.placements;
     if ("contradiction" in proof)
       return `${name(start)}를 넣고 싱글을 따라가면 모순이 생겨요. ${contradictionText(proof.contradiction)}`;
-    return `${name(start)}를 넣는다고 두면 두 경우로 좁혀져요. ${binaryReason(proof)} 싱글을 따라가면 두 경우 모두 모순이에요.`;
+    return `${name(start)}를 넣는다고 두면 두 경우로 좁혀져요. ${binaryReason(proof)} 싱글을 따라가면 ${splitOutcome(proof)} 어느 쪽이든 모순이라 처음 가정이 틀렸어요.`;
   }
   if (step.forcing) {
     const [[cell, digit]] = step.forcing.placements;
