@@ -55,6 +55,48 @@ export const fish =
     return null;
   };
 
+/** 프랑켄 소드피시: 서로 겹치지 않는 평행선 두 개와 상자 하나를 세 평행선으로 덮는다. */
+export const frankenSwordfish = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
+  for (let digit = 1; digit <= 9; digit++) {
+    for (const [offset, axis, cross] of /** @type {const} */ ([
+      [0, colOf, 9],
+      [9, rowOf, 0],
+    ])) {
+      const lines = UNITS.slice(offset, offset + 9)
+        .map((unit, i) => ({ unit: i + offset, cells: cellsWith(g, unit, digit) }))
+        .filter(({ cells }) => cells.length >= 2 && cells.length <= 3);
+      for (let box = 18; box < 27; box++) {
+        const inside = cellsWith(g, UNITS[box], digit);
+        if (inside.length < 2) continue;
+        const disjoint = lines.filter(({ unit }) => !UNITS[box].some(cell => UNITS[unit].includes(cell)));
+        for (const [a, b] of combinations(disjoint, 2)) {
+          const cells = [...a.cells, ...b.cells, ...inside];
+          const covers = [...new Set(cells.map(cell => cross + axis(cell)))];
+          if (covers.length !== 3) continue;
+          if (covers.every(unit => UNITS[box].some(cell => cross + axis(cell) === unit))) continue;
+          const elim = covers.flatMap(unit => cellsWith(g, UNITS[unit], digit).filter(cell => !cells.includes(cell)));
+          if (!elim.length) continue;
+          const step = makeStep("franken-swordfish", {
+            cells,
+            digits: [digit],
+            eliminations: elim.map(cell => [cell, digit]),
+            detail: "두 줄과 상자의 후보 자리가 세 평행선 안에 있어요. 세 평행선에서 바깥 후보를 지워요.",
+            visual: {
+              units: [
+                ...[a.unit, b.unit, box].map(unit => ({ unit, role: /** @type {const} */ ("base") })),
+                ...covers.map(unit => ({ unit, role: /** @type {const} */ ("cover") })),
+              ],
+              cands: onCands(cells.map(cell => [cell, digit])),
+            },
+          });
+          if (!accept || accept(step)) return step;
+        }
+      }
+    }
+  }
+  return null;
+};
+
 /** 숫자 d의 강한 링크(단위 안에 후보가 정확히 둘): [칸, 칸, 단위] */
 export const conjugatePairs = (/** @type {Grid} */ g, /** @type {number} */ d) => {
   /** @type {Array<[number, number, number]>} */

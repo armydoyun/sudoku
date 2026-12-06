@@ -384,6 +384,12 @@ test("해법 도감: 좁은 화면에서 등급과 전체 검색으로 해법을
   const search = picker.getByRole("searchbox", { name: "전체 등급 검색" });
   await search.fill("윙");
   assert.ok(await picker.locator('[data-technique="x-wing"]').isVisible());
+  await search.fill("Franken");
+  assert.equal(await rows.count(), 1);
+  assert.ok(await picker.locator('[data-technique="franken-swordfish"]').isVisible());
+  await search.fill("Remote Pairs");
+  assert.equal(await rows.count(), 1);
+  assert.ok(await picker.locator('[data-technique="remote-pairs"]').isVisible());
   await search.fill("없는 해법");
   assert.ok(await picker.getByText("해당하는 해법이 없어요.").isVisible());
   await search.fill("ALS Chain");
@@ -397,6 +403,30 @@ test("해법 도감: 좁은 화면에서 등급과 전체 검색으로 해법을
   await page.locator("#hint-step").click();
   assert.match((await page.locator("#hint-chip").textContent()) ?? "", /ALS 체인/);
   await ctx.close();
+});
+
+test("리모트 페어와 프랑켄 소드피시를 도감에서 열고 힌트를 적용한다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    for (const [id, label] of [
+      ["remote-pairs", "리모트 페어"],
+      ["franken-swordfish", "프랑켄 소드피시"],
+    ]) {
+      await savePractice(page, id);
+      await chooseTechnique(page, id);
+      await waitBoard(page);
+      await page.locator("#hint-step").click();
+      assert.ok((await page.locator("#hint-chip").textContent()).includes(label));
+      const next = page.getByRole("button", { name: "다음 장면", exact: true });
+      for (let i = 0; i < 8 && (await next.isEnabled()); i++) await next.click();
+      await page.locator("#hint-apply").click();
+      await page.getByText("해법 적용 완료", { exact: true }).waitFor();
+      await page.locator("#result-home").click();
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
 });
 
 test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저장을 지킨다", async () => {
@@ -916,7 +946,7 @@ test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴�
   assert.match((await page.locator("#session-title").textContent()) ?? "", /X-Wing/);
   await page.keyboard.press("Escape");
   // 새 판은 번호가 무작위다 — 열기만 하고 끝내지 않은 연습은 "연습함"으로 세지 않는다
-  assert.match((await page.locator("#open-glossary").textContent()) ?? "", /0\/44/);
+  assert.match((await page.locator("#open-glossary").textContent()) ?? "", new RegExp(`0/${ALL_TECHNIQUES.length}`));
 
   await page.locator("#open-quiz").click();
   const options = page.locator("#quiz .quiz-option");
@@ -2329,7 +2359,7 @@ test("수드콕 자세히: 좁은 화면에서 자리 부족 가정을 보이고
     await next.click();
     assert.match(await hintText(page), /같은 3행.*같은 3번 상자.*서로 다른 숫자가 5개/);
     await next.click();
-    assert.match(await hintText(page), /4개로 5칸을 채워야 해서 한 칸이 비거나/);
+    assert.match(await hintText(page), /4개로 5칸을 채워야 해요\. 한 칸이 비거나/);
     assert.ok(await overlayCount(page, ".mark-assumed-out"));
     assert.equal(await overlayCount(page, ".mark-off"), 0);
     assert.ok(await page.locator("#hint-apply").isDisabled());

@@ -3,6 +3,21 @@ import { finnedFish } from "./finned.js";
 import { bugPlusOne, uniqueExtended } from "./unique-extended.js";
 import { inferencePattern, medusa } from "./grouped-chains.js";
 import { alsChain, sueDeCoq } from "./extended-sets.js";
+import { frankenSwordfish } from "./fish.js";
+import { remotePairs } from "./remote-pairs.js";
+
+/** @type {import("./index.js").Technique[]} */
+const SHORT_PATTERNS = [
+  { id: "remote-pairs", name: "리모트 페어", en: "Remote Pairs", tier: 3, score: 110, find: remotePairs },
+  {
+    id: "franken-swordfish",
+    name: "프랑켄 소드피시",
+    en: "Franken Swordfish",
+    tier: 3,
+    score: 170,
+    find: frankenSwordfish,
+  },
+];
 
 /** @type {import("./index.js").Technique[]} */
 const EXTRA = [
@@ -50,10 +65,12 @@ const EXTRA = [
   { id: "als-chain", name: "ALS 체인", en: "ALS Chain", tier: 4, score: 340, find: alsChain },
 ];
 
-/** 힌트에만 쓰는 확장 해법 id(마스터 난이도는 이 가운데 하나가 꼭 필요한 판이다) */
-export const HINT_ONLY_IDS = Object.freeze(new Set(EXTRA.map(t => t.id)));
+/** 기본 생성 목록에 없는 확장 해법 id */
+export const HINT_ONLY_IDS = Object.freeze(new Set([...EXTRA, ...SHORT_PATTERNS].map(t => t.id)));
 
-export const ALL_TECHNIQUES = Object.freeze([...TECHNIQUES, ...EXTRA].sort((a, b) => a.tier - b.tier));
+export const ALL_TECHNIQUES = Object.freeze(
+  [...TECHNIQUES, ...EXTRA, ...SHORT_PATTERNS].sort((a, b) => a.tier - b.tier)
+);
 export const ALL_TECHNIQUE_BY_ID = Object.freeze(Object.fromEntries(ALL_TECHNIQUES.map(t => [t.id, t])));
 
 /** 기존의 설명이 없을 때 시도하는 추가 해법. 퍼즐 생성기는 이 목록을 쓰지 않는다. */
@@ -65,6 +82,17 @@ export const nextHintStep = (/** @type {import("./grid.js").Grid} */ grid) => {
     if (step) return { step, technique };
   }
   return null;
+};
+
+/** 게임 힌트에서 고급 단계나 막힌 판에 짧은 패턴을 더 찾아본다. 난이도 판정은 기존 목록을 쓴다. */
+export const nextTeachingStep = (/** @type {import("./grid.js").Grid} */ grid) => {
+  const found = nextHintStep(grid);
+  if (found && found.technique.tier < 3) return found;
+  for (const technique of SHORT_PATTERNS) {
+    const step = technique.find(grid);
+    if (step) return { step, technique };
+  }
+  return found;
 };
 
 export const solveWithHints = (/** @type {number[]} */ board) => solveLogically(board, { find: nextHintStep });

@@ -377,6 +377,7 @@ const explainFish = step => {
   const coverNames = unitList(covers.map(mark => mark.unit));
   const baseKind = lineKind(bases[0].unit);
   const coverKind = lineKind(covers[0].unit);
+  const mixed = step.technique === "franken-swordfish";
   return [
     ...bases.map(({ unit }) => {
       const spots = candidates.filter(mark => UNITS[unit].includes(mark.cell));
@@ -386,8 +387,8 @@ const explainFish = step => {
       );
     }),
     frame(
-      `${baseNames}에는 ${baseKind}마다 ${josa(digit, "이")} 하나씩 들어가야 해서 모두 ${n}자리가 필요해요. 가능한 ${coverKind}은 ${coverNames}, ${n}곳뿐이에요. 한 ${coverKind}에 ${josa(digit, "을")} 두 번 넣을 수 없으므로 ${josa(coverNames, "을")} 하나씩 써야 ${n}자리를 모두 채울 수 있어요.${
-        bases.some(({ unit }) => candidates.filter(mark => UNITS[unit].includes(mark.cell)).length < n)
+      `${mixed ? `${josa(baseNames, "은")} 서로 겹치지 않아요. 두 단위` : `${baseNames}의 ${baseKind}`}마다 ${josa(digit, "이")} 하나씩 들어가야 해서 모두 ${n}자리가 필요해요. 가능한 ${coverKind}은 ${coverNames}, ${n}곳뿐이에요. 한 ${coverKind}에 ${josa(digit, "을")} 두 번 넣을 수 없으므로 ${josa(coverNames, "을")} 하나씩 써야 ${n}자리를 모두 채울 수 있어요.${
+        !mixed && bases.some(({ unit }) => candidates.filter(mark => UNITS[unit].includes(mark.cell)).length < n)
           ? ` ${baseKind}마다 ${coverKind} ${count(n)} 곳에 모두 자리가 있을 필요는 없어요. 합쳐서 ${count(n)} ${coverKind} 안에만 있으면 돼요.`
           : ""
       }`,
@@ -396,6 +397,38 @@ const explainFish = step => {
     frame(
       `${coverNames} 중 한 곳에서 ${baseNames} 밖의 칸에 ${josa(digit, "을")} 넣으면, 그 ${coverKind}의 자리를 먼저 써 버려요. ${baseNames}에서 쓸 수 있는 ${coverKind}은 ${n - 1}곳만 남아 ${n}자리를 못 채워요. 그래서 ${baseNames} 밖의 후보만 지워요.`,
       { units: covers, cands: candidates }
+    ),
+  ];
+};
+
+/** @param {Step} step */
+const explainRemotePairs = step => {
+  const [x, y] = step.digits;
+  const [first, second] = step.cells;
+  const last = /** @type {number} */ (step.cells.at(-1));
+  const cands = step.visual.cands.filter(mark => mark.role === "a" || mark.role === "b");
+  return [
+    frame(
+      `${step.cells.map(cellName).join(", ")} 순서로 보세요. 각 칸의 후보는 ${x}·${y}뿐이고, 이웃한 칸은 단위를 하나 이상 공유해요.`,
+      { cands }
+    ),
+    ...[
+      [x, y],
+      [y, x],
+    ].map(([a, b]) =>
+      frame(
+        `${cellName(first)}에 ${josa(a, "을")} 넣으면 ${cellName(second)}에는 중복을 피해 ${josa(b, "이")} 들어가요. 다음 칸들도 같은 규칙으로 번갈아 채워요. 짝수 번째인 ${cellName(last)}에는 ${josa(b, "이")} 들어가요.`,
+        {
+          cands: cands.map(mark => ({
+            ...mark,
+            role: mark.digit === (mark.role === "a" ? a : b) ? "assumed-in" : "assumed-out",
+          })),
+        }
+      )
+    ),
+    frame(
+      `어느 경우든 양 끝에 ${x}·${y}가 하나씩 들어가요. ${targetCells(step)}은 양 끝과 각각 행·열·상자 중 하나를 공유하므로 두 숫자 모두 넣을 수 없어요.`,
+      { cands }
     ),
   ];
 };
@@ -857,7 +890,7 @@ const explainBug = ({ step, cands }) => {
       }
     ),
     frame(
-      `방금처럼 모든 빈칸에서 고른 값을 그 칸의 다른 후보로 바꿔 볼게요. 어느 행·열·상자를 보든, 아직 넣어야 하는 숫자는 두 후보 자리 중 출발 때 안 쓰던 자리로 옮겨 가요. 값은 달라지지만 그 단위에서 각 숫자는 여전히 한 번씩 나와요. 그러면 정답이 둘이 되므로, 해가 하나인 이 판에서 처음에 빼 본 ${josa(digit, "은")} ${cellName(cell)}에 들어가야 해요.`,
+      `모든 빈칸의 두 후보를 이렇게 맞바꿔요. 각 숫자가 모든 행·열·상자에서 다른 자리로 한 번씩 옮겨 가니, 규칙을 지키는 두 번째 답이 생겨요. 이 판은 해가 하나이므로 처음에 빼 본 ${josa(digit, "은")} ${cellName(cell)}에 들어가야 해요.`,
       { cells: [focus(cell)], cands: onCands([[cell, digit]], "assumed-out") }
     ),
   ];
@@ -1111,7 +1144,7 @@ const explainAlsChain = ({ step, cands }) => {
       const to = labels[i + 1];
       const missing = i ? links[i - 1] : z;
       const start = i
-        ? `앞 장면에서 묶음 ${from}의 ${josa(missing, "이")} 빠졌어요.`
+        ? `같은 가정에서 묶음 ${from}의 ${josa(missing, "이")} 빠진 상태예요.`
         : `묶음 ${from}에 ${josa(missing, "이")} 없다고 가정해 볼게요.`;
       const marks = (/** @type {number} */ index, /** @type {number} */ value) =>
         holders(cands, sets[index], value).map(cell => /** @type {Mark} */ ([cell, value]));
@@ -1155,15 +1188,15 @@ const explainSueDeCoq = ({ step, cands }) => {
       { units: [line, box], cands: marks.filter(mark => mark.role === "on") }
     ),
     frame(
-      `겹치는 자리 밖에서 두 묶음을 볼게요. ${lineName} 쪽 A(${cellList(lineSet)})에는 ${join(lineDigits)}, ${boxName} 쪽 B(${cellList(boxSet)})에는 ${join(boxDigits)}만 적혀 있어요. A와 B의 후보 목록에는 공통 숫자가 없어요. 두 목록의 숫자는 모두 앞에서 본 교차 칸의 후보 목록에 들어 있어요.`,
+      `바깥의 A(${cellList(lineSet)})는 ${lineName}에 있고 후보는 ${join(lineDigits)}예요. B(${cellList(boxSet)})는 ${boxName}에 있고 후보는 ${join(boxDigits)}예요. 두 목록은 서로 겹치지 않고, 둘 다 교차 칸의 후보에 포함돼요.`,
       { units: [line, box], cands: marks.filter(mark => mark.role === "a" || mark.role === "b") }
     ),
     frame(
-      `이 ${count(total)} 칸에 같은 숫자가 두 번 들어갈 수 있는지 살펴봐요. 교차 칸끼리, 또는 교차 칸과 A의 칸은 같은 ${lineName}에 있어요. 교차 칸과 B의 칸은 같은 ${boxName}에 있어요. A 안에서도 같은 줄, B 안에서도 같은 상자라 숫자를 반복할 수 없어요. A에서 고를 수 있는 숫자는 B의 후보 목록에는 없어요. 그래서 이 칸들을 채우려면 서로 다른 숫자가 ${total}개 필요해요.`,
+      `교차 칸과 A를 합친 칸들은 같은 ${lineName}에, 교차 칸과 B를 합친 칸들은 같은 ${boxName}에 있어요. 어느 쪽에서도 숫자를 반복할 수 없어요. 서로 단위를 공유하지 않는 A와 B의 칸들도 후보 목록이 달라 같은 숫자를 쓸 수 없어요. 그래서 전체 ${total}칸을 채우려면 서로 다른 숫자가 ${total}개 필요해요.`,
       { units: [line, box], cands: marks }
     ),
     frame(
-      `그런데 이 ${total}칸에서 쓸 수 있는 숫자는 ${join(all)}, 딱 ${all.length}개예요. 예를 들어 ${josa(example, "을")} 어디에도 넣지 않는다고 해 볼게요. 그러면 ${all.length - 1}개로 ${total}칸을 채워야 해서 한 칸이 비거나 어떤 숫자를 두 번 써야 해요. 어느 숫자를 빼도 같은 문제가 생기므로 ${josa(join(all), "을")} 모두 한 번씩 써야 해요.`,
+      `${total}칸에서 쓸 수 있는 숫자는 ${join(all)}, 딱 ${all.length}개예요. ${josa(example, "을")} 어디에도 넣지 않으면 ${all.length - 1}개로 ${total}칸을 채워야 해요. 한 칸이 비거나 숫자를 반복하게 되므로 ${josa(example, "을")} 반드시 써요. 같은 이유로 나머지 숫자도 한 번씩 써요.`,
       {
         units: [line, box],
         cands: marks.map(mark => (mark.digit === example ? { ...mark, role: "assumed-out" } : mark)),
@@ -1174,7 +1207,7 @@ const explainSueDeCoq = ({ step, cands }) => {
       { own: box, digits: boxDigits, side: "B" },
     ].map(({ own, digits, side }) =>
       frame(
-        `${josa(join(digits), "은")} ${side} 묶음이나 교차 칸 중 어딘가에는 꼭 들어가요. 다른 묶음에는 이 숫자들이 후보로 없어요. ${side} 묶음과 교차 칸이 모두 ${unitName(own.unit)}에 있으므로, 그 단위의 나머지 칸에는 같은 숫자를 두 번 넣을 수 없어서 이 후보들이 빠져요.`,
+        `${josa(join(digits), "은")} 모두 써야 해요. 다른 묶음에는 후보가 없으니 ${side} 쪽이나 교차 칸에 들어가요. 둘 다 ${unitName(own.unit)}에 있어 그 단위의 나머지 칸에 같은 숫자를 쓸 수 없어요.`,
         { units: [own], cands: marks.filter(mark => digits.includes(mark.digit)) }
       )
     ),
@@ -1297,7 +1330,7 @@ const linkFrames = (cands, links, background) => {
     const start =
       i === 0
         ? `처음 후보인 ${nodeName(strong.from)}가 빠진다고 가정하고 따라가 볼게요. `
-        : `앞 장면에서 ${nodeName(strong.from)}가 빠졌어요. 여기서 계속 따라가 볼게요. `;
+        : `같은 가정을 이어가면 ${nodeName(strong.from)}가 빠진 상태예요. `;
     frames.push(
       frame(
         `${start}${strongText(cands, strong.from, strong.to)}${weak ? ` ${weakText(cands, weak.from, weak.to)}` : ""}`,
@@ -1396,7 +1429,7 @@ const explainNodeChain = ({ step, cands }) => {
   const frames = [
     frame(
       !grouped
-        ? "강한 링크에서는 후보 하나가 빠지면 옆 후보가 들어가요. 약한 링크에서는 후보 하나가 들어가면 옆 후보가 빠져요. 두 연결을 번갈아 따라가면 처음 자리로 돌아오는 고리예요. 먼저 한 바퀴를 따라간 뒤 어떤 후보를 지울 수 있는지 확인할게요."
+        ? "강한 링크에서는 한쪽이 빠지면 다른 쪽이 들어가고, 약한 링크에서는 한쪽이 들어가면 다른 쪽이 빠져요. 두 링크가 번갈아 이어져 처음 자리로 돌아와요."
         : `${nodeName(grouped)}부터 볼게요. 이 칸들은 같은 단위를 공유해 그 숫자를 두 번 넣을 수 없어요. 이 묶음이 맞다는 말은 표시한 칸 중 한 곳에 그 숫자가 들어간다는 뜻이에요. 묶음이 빠진다는 말은 표시한 칸 어디에도 그 숫자가 들어가지 않는다는 뜻이에요. 두 경우를 연결로 따져 볼게요.`,
       { cands: grouped ? nodeMarks(grouped, "b") : all, links: loop ? step.visual.links : [] }
     ),
@@ -1418,7 +1451,7 @@ const explainNodeChain = ({ step, cands }) => {
     if (!targets.length) continue;
     frames.push(
       frame(
-        `이번에는 ${nodeName(from)}와 ${nodeName(to)} 사이의 약한 링크를 빼고 생각해 봐요. 뒤쪽 후보가 빠지면 다른 쪽으로 고리를 돌아 앞쪽 후보가 들어가요. 그래서 두 후보 중 하나는 반드시 들어가요. ${bothEndsText(targets, from, to, ["앞쪽 후보", "뒤쪽 후보"])} 어느 쪽이 들어가도 바깥 후보는 빠져요.`,
+        `${nodeName(from)}와 ${nodeName(to)}를 잇는 점선을 잠깐 빼 볼게요. 뒤쪽 후보가 빠진다고 놓고 남은 고리를 따라가면 앞쪽이 들어가요. ${bothEndsText(targets, from, to, ["앞쪽 후보", "뒤쪽 후보"])} 어느 쪽이 들어가도 바깥 후보는 빠져요.`,
         {
           cands: [...nodeMarks(from, "on"), ...nodeMarks(to, "on"), ...onCands(targets, "assumed-out")],
         }
@@ -1456,7 +1489,10 @@ const lessonOf = (scene, board) => {
     case "x-wing":
     case "swordfish":
     case "jellyfish":
+    case "franken-swordfish":
       return explainFish(step);
+    case "remote-pairs":
+      return explainRemotePairs(step);
     case "finned-x-wing":
     case "finned-swordfish":
     case "finned-jellyfish":
@@ -1597,7 +1633,7 @@ export const explainStepForDetail = (scene, board, detail = "full") => {
   const firstLinks = step.visual.links.slice(0, 2);
   return [
     frame(
-      "보드의 선은 한 후보의 상태를 알면 다음 후보를 어떻게 판단할지 보여 줘요. 강한 링크(실선)는 한쪽이 빠지면 다른 쪽을 반드시 써야 한다는 뜻이에요. 약한 링크(점선)는 한쪽을 쓰면 다른 쪽은 쓸 수 없다는 뜻이에요. 강한 링크와 약한 링크를 번갈아 따라가면서 처음 후보가 빠질 때 끝에서 무엇이 들어가는지 확인해요.",
+      "강한 링크(실선)는 한쪽이 빠지면 다른 쪽을 써야 한다는 뜻이에요. 약한 링크(점선)는 한쪽을 쓰면 다른 쪽이 빠진다는 뜻이에요. 첫 후보가 빠진다고 가정하고 두 링크를 번갈아 따라가 볼게요.",
       { links: firstLinks, cands: onCands(firstLinks.flatMap(link => [link.from, link.to])) }
     ),
     ...frames,

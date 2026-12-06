@@ -3,6 +3,18 @@
 /** @typedef {string | [number, number, number?, Array<[number, number]>?]} PracticeSource */
 /** @type {Readonly<Record<string, ReadonlyArray<PracticeSource>>>} */
 export const PRACTICE_BOARDS = Object.freeze({
+  "remote-pairs": [
+    [26, 34],
+    [34, 33],
+    [51, 38, 27],
+    [62, 21],
+  ],
+  "franken-swordfish": [
+    [62, 44],
+    [108, 28, 24],
+    [143, 24, 27],
+    [153, 19, 25],
+  ],
   "full-house": [
     [1, 3],
     [2, 21],
