@@ -25,9 +25,11 @@ const svg = (tag, attrs, text) => {
 /** @param {PrintPuzzle} puzzle @param {boolean} answer */
 const printBoard = ({ name, puzzle, solution, board = puzzle, notes, colors }, answer) => {
   const values = answer ? solution : board;
+  // 칸 크기가 달라도(정답지의 작은 판 ~ 한 장을 다 쓰는 판) 판은 칸 안 위쪽 가운데에 정사각형으로 놓인다
   const grid = svg("svg", {
     class: "print-grid",
     viewBox: `-2 -2 ${BOARD + 4} ${BOARD + 4}`,
+    preserveAspectRatio: "xMidYMin meet",
     role: "img",
     "aria-label": name,
   });
@@ -63,51 +65,107 @@ const printBoard = ({ name, puzzle, solution, board = puzzle, notes, colors }, a
       }
     }
     if (!answer && colors?.[i]) {
-      grid.append(svg("text", { x: x + 4, y: y + 5, class: "print-mark" }, "ABCDEF"[colors[i] - 1]));
+      grid.append(svg("text", { x: x + 7, y: y + 8, class: "print-mark" }, "ABCDEF"[colors[i] - 1]));
     }
   }
   return grid;
 };
 
-/** @param {PrintPuzzle[]} puzzles @param {{ worksheet: boolean, answers: boolean, current: boolean, perSheet: number }} options */
+/** 한 장에 놓는 퍼즐 수 → [열, 행]. 판은 칸 안에서 가능한 한 크게 그린다 */
+const GRID = /** @type {Record<number, [number, number]>} */ ({
+  1: [1, 1],
+  2: [1, 2],
+  4: [2, 2],
+  6: [2, 3],
+  9: [3, 3],
+});
+/** 학습지 정답지는 작게 모아 장당 9개(풀이 확인용) */
+const ANSWERS_PER_SHEET = 9;
+
+/**
+ * 인쇄 문서: 장마다 [머리(제목 · 이름·날짜 칸) | 판들 | (메모) | 발(범례 · 쪽 번호)]
+ * @param {PrintPuzzle[]} puzzles
+ * @param {{ worksheet: boolean, answers: boolean, current: boolean, perSheet: number }} options
+ */
 const sheets = (puzzles, { worksheet, answers, current, perSheet }) => {
   const print = el("div", { class: "print-document" });
-  /** @param {string} title @param {number} perPage @param {boolean} answer */
-  const addPages = (title, perPage, answer) => {
+  const colored = puzzles.some(p => p.colors?.some(Boolean));
+  const plan = [
+    {
+      title: worksheet ? "스도쿠 학습지" : current ? "스도쿠 · 풀던 상태" : "스도쿠",
+      perPage: worksheet ? perSheet : 1,
+      answer: false,
+    },
+    ...(answers ? [{ title: "스도쿠 정답지", perPage: worksheet ? ANSWERS_PER_SHEET : 1, answer: true }] : []),
+  ];
+  const total = plan.reduce((sum, { perPage }) => sum + Math.ceil(puzzles.length / perPage), 0);
+  let pageNo = 0;
+  for (const { title, perPage, answer } of plan) {
+    const [cols, rows] = GRID[perPage];
     for (let start = 0; start < puzzles.length; start += perPage) {
-      const page = el(
-        "section",
-        {
-          class: [
-            "print-page",
-            worksheet && (answer ? "print-answer-sheet" : "print-worksheet"),
-            perPage === 4 && "print-two-columns",
-          ]
-            .filter(Boolean)
-            .join(" "),
-        },
-        el("h3", { text: title })
+      pageNo++;
+      // 퍼즐 한 판만 있는 문제 장은 남는 아래 자리를 메모 칸으로 쓴다
+      const memo = !answer && perPage === 1;
+      const head = el(
+        "header",
+        { class: "print-head" },
+        el("h3", { text: title }),
+        ...(answer
+          ? []
+          : [
+              el(
+                "p",
+                { class: "print-fields" },
+                el("span", { text: "이름" }),
+                el("span", { class: "print-blank" }),
+                el("span", { text: "날짜" }),
+                el("span", { class: "print-blank" })
+              ),
+            ])
       );
       const boards = el("div", { class: "print-boards" });
+      boards.style.setProperty("--cols", String(cols));
+      boards.style.setProperty("--rows", String(rows));
       for (const [i, puzzle] of puzzles.slice(start, start + perPage).entries()) {
         boards.append(
           el(
             "figure",
             { class: "print-puzzle" },
-            el("figcaption", { text: worksheet ? `${start + i + 1}. ${puzzle.name}` : puzzle.name }),
+            el("figcaption", {}, ...(worksheet ? [el("strong", { text: `${start + i + 1}.` }), " "] : []), puzzle.name),
             printBoard(puzzle, answer)
           )
         );
       }
-      page.append(boards);
-      if (!answer && puzzles.some(p => p.colors?.some(Boolean))) {
-        page.append(el("p", { class: "print-legend", text: "색칠한 칸은 같은 색끼리 A–F로 표시했어요." }));
-      }
-      print.append(page);
+      const foot = el(
+        "footer",
+        { class: "print-foot" },
+        el("span", {
+          class: "print-legend",
+          text: !answer && colored ? "색칠한 칸은 같은 색끼리 A–F로 표시했어요." : "Sudoku",
+        }),
+        el("span", { class: "print-page-no", text: `${pageNo} / ${total}` })
+      );
+      print.append(
+        el(
+          "section",
+          {
+            class: [
+              "print-page",
+              worksheet && (answer ? "print-answer-sheet" : "print-worksheet"),
+              memo && "print-has-memo",
+            ]
+              .filter(Boolean)
+              .join(" "),
+            "data-per-page": String(perPage),
+          },
+          head,
+          boards,
+          ...(memo ? [el("div", { class: "print-memo" }, el("span", { text: "메모" }))] : []),
+          foot
+        )
+      );
     }
-  };
-  addPages(worksheet ? "스도쿠 학습지" : current ? "스도쿠 · 풀던 상태" : "스도쿠", worksheet ? perSheet : 1, false);
-  if (answers) addPages("스도쿠 정답지", worksheet ? 4 : 1, true);
+  }
   return print;
 };
 
@@ -203,7 +261,7 @@ export const openPrint = (dialog, { nextSeed, source }) => {
     const quantity = dropdown({
       id: "print-quantity",
       label: "문제 수",
-      options: [2, 4, 6, 8].map(value => ({ value, label: `${value}문제` })),
+      options: [2, 4, 6, 8, 12].map(value => ({ value, label: `${value}문제` })),
       value: count,
       onChange: value => {
         count = value;
@@ -246,6 +304,7 @@ export const openPrint = (dialog, { nextSeed, source }) => {
       options: [
         ["2", "장당 2문제"],
         ["4", "장당 4문제"],
+        ["6", "장당 6문제"],
       ],
       value: String(perSheet),
       onChange: value => {
