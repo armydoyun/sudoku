@@ -1,8 +1,9 @@
 // 시작점: 저장된 설정·기록·진행 중인 판을 읽고, 첫 화면과 게임 화면을 오간다.
 import { hydrateIcons } from "./ui/icons.js";
-import { el, fillDialog } from "./ui/dom.js";
+import { byId as $, el, fillDialog } from "./ui/dom.js";
 import { confirmButton, menuRow } from "./ui/components.js";
-import { DIFFICULTY_INFO, DIFFICULTY_ORDER, mountHome } from "./ui/home.js";
+import { mountHome } from "./ui/home.js";
+import { DIFFICULTY_ORDER, levelName, practiceTitle, puzzleName, titleParts } from "./ui/puzzle-names.js";
 import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
 import { openCalendar } from "./ui/calendar.js";
@@ -11,7 +12,7 @@ import { glossaryRow, openGlossary } from "./ui/glossary.js";
 import { openQuiz, quizRow } from "./ui/quiz.js";
 import { openPrint } from "./ui/print.js";
 import { courseRow, openCourse, stageTitle } from "./ui/course.js";
-import { COURSE, courseProgress, coursePuzzleIndex, markCourse, normalizeCourse } from "./core/course.js";
+import { COURSE, courseProgress, coursePuzzleIndex, isCourseGame, markCourse, normalizeCourse } from "./core/course.js";
 import { TUTORIAL, tutorialProgress } from "./core/tutorial.js";
 import { KEYS, load, save } from "./app/storage.js";
 import { requestPractice, requestPuzzle } from "./app/generate-client.js";
@@ -22,7 +23,16 @@ import { todayKey } from "./app/daily-date.js";
 import { linkHash, linkUrl, parseLink, shareLink, takeLink } from "./app/links.js";
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
-import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
+import {
+  MAX_SEED,
+  blankCount,
+  createGame,
+  emptyCount,
+  hasMoves,
+  hasProgress,
+  restoreGame,
+  serializeGame,
+} from "./core/game.js";
 import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName, techniqueTier } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
@@ -32,8 +42,6 @@ import { downloadBackup, restoreBackup } from "./app/backup.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
 /** @typedef {import("./core/game.js").Game} Game */
-
-const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 let settings = normalizeSettings(load(KEYS.settings));
 let records = normalizeRecords(load(KEYS.records), DIFFICULTY_ORDER);
@@ -226,7 +234,7 @@ const refreshHome = () => {
       difficulty: saved.difficulty,
       seed: saved.seed,
       left: emptyCount(saved),
-      total: saved.puzzle.filter(d => d === 0).length,
+      total: blankCount(saved),
       elapsed: saved.elapsed,
       daily: saved.daily,
       custom: saved.custom,
@@ -240,23 +248,20 @@ const refreshHome = () => {
   });
 };
 
-/** 머리글 가운데: 난이도 · 번호(오늘의 퍼즐이면 날짜도) */
-const setTitle = (
-  /** @type {Difficulty} */ difficulty,
-  /** @type {number} */ seed,
-  /** @type {string | null} */ daily = null,
-  custom = false
-) =>
+/**
+ * 머리글 가운데: [오늘의 퍼즐 날짜] [직접 입력] 난이도 [No. 번호]. 조각마다 span이라 좁은 화면에서도 조각 단위로만 꺾인다
+ * @param {import("./ui/puzzle-names.js").PuzzleId} p
+ */
+const setTitle = p => {
+  const parts = titleParts(p);
   $("session-title").replaceChildren(
-    ...(daily ? [el("span", { text: `오늘의 퍼즐 ${dailyLabel(daily)} · ` })] : []),
-    // 직접 입력한 퍼즐은 번호가 없다
-    ...(custom
-      ? [el("span", { text: `직접 입력 · ${DIFFICULTY_INFO[difficulty].name}` })]
-      : [
-          el("span", { text: `${DIFFICULTY_INFO[difficulty].name} · ` }),
-          el("span", { class: "num", text: `No. ${seed}` }),
-        ])
+    ...parts.map((text, i) =>
+      i < parts.length - 1
+        ? el("span", { text: `${text} · ` })
+        : el("span", { class: p.custom ? undefined : "num", text })
+    )
   );
+};
 
 /** 방금 끝낸 판(결과 카드의 공유용) @type {Game | null} */
 let lastWin = null;
@@ -276,37 +281,58 @@ const startNew = (seed, difficulty, daily = null) => {
   generateNew(seed, difficulty, daily);
 };
 
-/** @param {number} seed @param {Difficulty} difficulty @param {string | null} daily */
-const generateNew = async (seed, difficulty, daily) => {
+/**
+ * 게임 화면으로 들어간다: 만들던 판의 결과를 버리고(generation), 알림을 비우고, 보던 판을 떠나 화면을 바꾼다.
+ * 제목은 부른 쪽이 정한다. 돌려준 토큰은 Worker 결과가 아직 쓸모 있는지 generateAndPlay가 확인할 때 쓴다
+ */
+const enterPlay = () => {
   const token = ++generation;
   notice("");
   if (document.body.dataset.screen === "play") game.leave();
   document.body.dataset.screen = "play";
-  setTitle(difficulty, seed, daily);
-  game.prepare(difficulty);
-  announce(`${DIFFICULTY_INFO[difficulty].name} 퍼즐 ${seed}번을 만드는 중`);
+  return token;
+};
+
+/**
+ * Worker에서 판을 만들어 연다. 기다리는 동안 다른 판을 고르거나 메뉴로 가면(토큰이 바뀌면) 결과를 버린다.
+ * 만들지 못하면 메뉴로 돌아가 알린다
+ * @param {number} token enterPlay가 돌려준 값
+ * @param {() => Promise<Game | null>} make
+ * @param {string} failText
+ */
+const generateAndPlay = async (token, make, failText) => {
   try {
-    const made = await requestPuzzle(seed, difficulty);
+    const made = await make();
     if (token !== generation) return;
-    play(
-      createGame(seed, difficulty, {
-        puzzle: made.puzzle,
-        solution: made.solution,
-        rating: {
-          tier: made.rating.tier,
-          score: made.rating.score,
-          hardest: made.rating.hardest,
-          hardCount: made.rating.hardCount,
-          counts: made.rating.counts,
-        },
-        daily,
-      })
-    );
+    if (!made) throw new Error("not made");
+    play(made);
   } catch {
     if (token !== generation) return;
     showMenu();
-    notice("퍼즐을 만들지 못했어요. 다른 번호로 다시 시도해 주세요.");
+    notice(failText);
   }
+};
+
+/** @param {number} seed @param {Difficulty} difficulty @param {string | null} daily */
+const generateNew = (seed, difficulty, daily) => {
+  const token = enterPlay();
+  setTitle({ difficulty, seed, daily });
+  game.prepare(difficulty);
+  announce(`${levelName(difficulty)} 퍼즐 ${seed}번을 만드는 중`);
+  return generateAndPlay(
+    token,
+    async () => {
+      const made = await requestPuzzle(seed, difficulty);
+      const { tier, score, hardest, hardCount, counts } = made.rating;
+      return createGame(seed, difficulty, {
+        puzzle: made.puzzle,
+        solution: made.solution,
+        rating: { tier, score, hardest, hardCount, counts },
+        daily,
+      });
+    },
+    "퍼즐을 만들지 못했어요. 다른 번호로 다시 시도해 주세요."
+  );
 };
 
 /** @param {Game} g */
@@ -333,12 +359,12 @@ const play = g => {
       `단계별 코스 ${courseStep + 1}/${COURSE.length} · ${stageTitle(COURSE[courseStep])}`;
   else if (step)
     $("session-title").textContent = `따라 하며 배우기 ${(lesson ?? 0) + 1}/${TUTORIAL.length} · ${step.title}`;
-  else if (g.practice) $("session-title").textContent = `해법 연습 · ${techniqueName(g.practice)}`;
-  else setTitle(g.difficulty, g.seed, g.daily, g.custom);
+  else if (g.practice) $("session-title").textContent = practiceTitle(g.practice);
+  else setTitle(g);
   announce(
     g.practice
       ? `${techniqueName(g.practice)} 연습을 시작합니다`
-      : `${DIFFICULTY_INFO[g.difficulty].name} 퍼즐 ${g.seed}번을 시작합니다`
+      : `${levelName(g.difficulty)} 퍼즐 ${g.seed}번을 시작합니다`
   );
   game.start(g, { guide: step?.guide });
   return true;
@@ -353,7 +379,7 @@ const PRACTICE_LEVEL = /** @type {const} */ (["easy", "medium", "hard", "expert"
  * @param {string} id
  * @param {{ fresh?: boolean, fixed?: boolean }} [o] fresh: 이어 하지 않고 새 판(결과 카드의 다음 판)
  */
-const startPractice = async (id, { fresh = false, fixed = false } = {}) => {
+const startPractice = (id, { fresh = false, fixed = false } = {}) => {
   const raw = load(practiceKey(id));
   if (!fresh) {
     const previous = restoreGame(raw, DIFFICULTY_ORDER);
@@ -372,23 +398,15 @@ const startPractice = async (id, { fresh = false, fixed = false } = {}) => {
     play(exercise);
     return;
   }
-  const token = ++generation;
-  notice("");
-  if (document.body.dataset.screen === "play") game.leave();
-  document.body.dataset.screen = "play";
-  $("session-title").textContent = `해법 연습 · ${techniqueName(id)}`;
+  const token = enterPlay();
+  $("session-title").textContent = practiceTitle(id);
   game.prepare(PRACTICE_LEVEL[techniqueTier(id) - 1]);
   announce(`${techniqueName(id)} 연습 판을 만드는 중`);
-  try {
-    const made = await requestPractice(id, randomSeed());
-    if (token !== generation) return;
-    if (!made) throw new Error("no practice");
-    play(made);
-  } catch {
-    if (token !== generation) return;
-    showMenu();
-    notice("연습 판을 만들지 못했어요. 다시 시도해 주세요.");
-  }
+  return generateAndPlay(
+    token,
+    () => requestPractice(id, randomSeed()),
+    "연습 판을 만들지 못했어요. 다시 시도해 주세요."
+  );
 };
 
 /**
@@ -423,13 +441,6 @@ const exitToMenu = () => {
 };
 
 // ---- 공유 링크 ----
-/** 판 이름: "오늘의 퍼즐 12월 3일(보통)" 또는 "보통 No. 12345" */
-const puzzleName = (/** @type {Game} */ g) =>
-  g.daily
-    ? `오늘의 퍼즐 ${dailyLabel(g.daily)}(${DIFFICULTY_INFO[g.difficulty].name})`
-    : g.custom
-      ? `직접 입력한 퍼즐(${DIFFICULTY_INFO[g.difficulty].name})`
-      : `${DIFFICULTY_INFO[g.difficulty].name} No. ${g.seed}`;
 
 /** @param {Game} g @param {string} text */
 const shareGame = async (g, text) => {
@@ -454,7 +465,7 @@ $("print-game").addEventListener("click", () => {
   if (!g) return;
   openPrint(printDialog, {
     nextSeed: randomSeed,
-    source: { game: g, name: g.practice ? `해법 연습 · ${techniqueName(g.practice)}` : puzzleName(g) },
+    source: { game: g, name: g.practice ? practiceTitle(g.practice) : puzzleName(g) },
   });
 });
 $("open-worksheet").addEventListener("click", () => openPrint(printDialog, { nextSeed: randomSeed }));
@@ -507,7 +518,7 @@ const setIncoming = link => {
           ? `오늘의 퍼즐 ${dailyLabel(link.key)}`
           : link.kind === "grid"
             ? "직접 입력한 퍼즐"
-            : `${DIFFICULTY_INFO[link.difficulty].name} No. ${link.seed}`,
+            : puzzleName(link),
       desc: "받은 판을 열 수 있어요.",
       onOpen: () => playLink(link),
     }
@@ -528,12 +539,6 @@ const resumeSaved = g => {
   generation++;
   play(g);
 };
-
-// 색칠도 되돌릴 수 있지만, 숫자·메모를 손댄 판만 연속 완료 기록에 영향을 준다.
-const hasMoves = (/** @type {Game} */ g) =>
-  [g.history, g.future].some(stack => stack.some(action => action.some(change => change.length === 3)));
-const hasProgress = (/** @type {Game} */ g) =>
-  g.history.length > 0 || g.future.length > 0 || g.colors.some(Boolean) || Boolean(g.checkpoint);
 
 /** @param {SharedPuzzle | null} link */
 const openLink = link => {
@@ -690,10 +695,7 @@ const startCustom = (check, accepted) => {
 
 /** 편집 화면: 빈 판(또는 고칠 판)에 힌트를 넣는다. 진행 중인 판은 그대로 남는다 @param {number[]} [board] @param {string} [message] */
 const startEditor = (board, message = "") => {
-  generation++;
-  notice("");
-  if (document.body.dataset.screen === "play") game.leave();
-  document.body.dataset.screen = "play";
+  enterPlay();
   $("session-title").replaceChildren(el("span", { text: "직접 입력 · 판에 힌트 넣기" }));
   game.edit(board, message || "힌트를 넣고 검사하고 시작을 누르세요. 빈칸은 비워 두면 돼요.");
 };
@@ -748,13 +750,6 @@ const startLesson = (/** @type {number} */ index) => {
   lesson = index;
   courseStep = null;
   startPractice(TUTORIAL[index].technique, { fixed: true });
-};
-/** 이 판이 그 코스 단계인가 @param {number} index @param {Game} g */
-const isCourseGame = (index, g) => {
-  const stage = COURSE[index];
-  return stage.kind === "practice"
-    ? g.practice === stage.technique
-    : !g.practice && !g.daily && !g.custom && g.difficulty === stage.difficulty && g.seed === stage.seed;
 };
 /** 코스 한 단계: 해법 연습 판 또는 정해진 번호의 퍼즐(손댄 그 판이 있으면 이어서) */
 const startCourse = (/** @type {number} */ index) => {

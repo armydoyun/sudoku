@@ -8,7 +8,7 @@ import { createPractice, practiceScene } from "../core/practice.js";
 import { PRACTICE_BOARDS } from "../core/practice-boards.js";
 import { explainStepForDetail } from "../core/hint-explanation.js";
 import { button, dropdown, iconButton, segmented, setSegmented, toggle } from "../ui/components.js";
-import { el } from "../ui/dom.js";
+import { byId, el } from "../ui/dom.js";
 import { staticBoard } from "../ui/static-board.js";
 import { bindLocationPeek } from "../ui/hint-peek.js";
 import { renderExplanation, resultOnly } from "../ui/hint-scene.js";
@@ -41,11 +41,11 @@ const view = {
   evidence: true,
 };
 
-const scenesEl = /** @type {HTMLElement} */ (document.getElementById("preview"));
-const titleEl = /** @type {HTMLElement} */ (document.getElementById("preview-title"));
-const boardNo = /** @type {HTMLElement} */ (document.getElementById("preview-board-no"));
-const progress = /** @type {HTMLElement} */ (document.getElementById("preview-progress"));
-const pickerSlot = /** @type {HTMLElement} */ (document.getElementById("preview-picker"));
+const scenesEl = byId("preview");
+const titleEl = byId("preview-title");
+const boardNo = byId("preview-board-no");
+const progress = byId("preview-progress");
+const pickerSlot = byId("preview-picker");
 
 /** 고른 해법의 장면을 모두 그린다 */
 const renderScenes = () => {
@@ -174,12 +174,12 @@ const evidence = segmented({
   },
 });
 
-/** @type {HTMLElement} */ (document.getElementById("preview-nav")).append(
+byId("preview-nav").append(
   iconButton({ icon: "arrow-left", label: "이전 해법", onClick: () => step(-1) }),
   pickerSlot,
   iconButton({ icon: "arrow-right", label: "다음 해법", onClick: () => step(1) })
 );
-/** @type {HTMLElement} */ (document.getElementById("preview-actions")).append(
+byId("preview-actions").append(
   button({
     label: "다른 판",
     size: "s",
@@ -187,7 +187,7 @@ const evidence = segmented({
   }),
   el("label", { class: "preview-check", for: "preview-checked" }, check, el("span", { text: "확인 완료" }))
 );
-/** @type {HTMLElement} */ (document.getElementById("preview-controls")).append(scheme, evidence);
+byId("preview-controls").append(scheme, evidence);
 
 addEventListener("hashchange", () => {
   const id = location.hash.slice(1);

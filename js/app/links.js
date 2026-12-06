@@ -3,7 +3,7 @@
 //   #daily=<날짜>              예: #daily=2026-12-03 (그날의 오늘의 퍼즐)
 //   #grid=<81칸>               직접 입력한 퍼즐(0은 빈칸)
 // 받은 쪽은 해시를 한 번만 꺼내 쓰고 주소에서 지운다(새로 고침해도 다시 들이지 않게).
-import { MAX_SEED } from "../core/game.js";
+import { isSeed } from "../core/game.js";
 import { isDailyKey } from "../core/daily.js";
 import { LEVELS } from "../core/difficulty.js";
 
@@ -31,7 +31,7 @@ export const parseLink = hash => {
   if (!m) return null;
   const difficulty = /** @type {Level} */ (m[1]);
   const seed = Number(m[2]);
-  if (!LEVELS.includes(difficulty) || !Number.isInteger(seed) || seed < 1 || seed > MAX_SEED) return null;
+  if (!LEVELS.includes(difficulty) || !isSeed(seed)) return null;
   return { kind: "puzzle", seed, difficulty };
 };
 

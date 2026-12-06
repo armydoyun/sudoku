@@ -2,6 +2,9 @@
 // 버튼·선택·입력 같은 컴포넌트는 ./components.js에 있다.
 import { button, iconButton } from "./components.js";
 
+/** id로 요소 하나. 화면 코드가 늘 있는 요소(index.html)를 찾을 때 쓴다(main.js·game.js·home.js는 `$`로 가져온다) */
+export const byId = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
+
 /**
  * @template {keyof HTMLElementTagNameMap} K
  * @param {K} tag

@@ -6,7 +6,7 @@
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
 import { button, confirmButton, iconButton, toggle } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
-import { el, fieldRow, fillDialog } from "./dom.js";
+import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
 import { icon } from "./icons.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import {
@@ -33,7 +33,7 @@ import {
   undo,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
-import { DIFFICULTY_INFO } from "./home.js";
+import { levelName } from "./puzzle-names.js";
 import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
@@ -53,7 +53,6 @@ import { createCellPicker } from "./cell-picker.js";
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../app/settings.js").Settings} Settings */
 
-const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /** 선택(Set)이 칸 목록과 같은가(빈 목록은 늘 아니다) */
@@ -755,7 +754,7 @@ export const mountGame = ({
       cell.classList.toggle("is-error", errors.has(i));
       cell.classList.toggle("is-ghosted", ghosted.has(i));
     });
-    $("hud-difficulty").textContent = DIFFICULTY_INFO[g.difficulty].name;
+    $("hud-difficulty").textContent = levelName(g.difficulty);
     $("hud-left-label").textContent = exercise ? "목표" : "남은 칸";
     $("hud-left").textContent = exercise ? "한 수" : String(emptyCount(g));
     const limit = exercise ? 0 : settings.mistakeLimit;
@@ -1885,7 +1884,7 @@ export const mountGame = ({
         cell.className = "cell";
         cell.removeAttribute("aria-label");
       }
-      $("hud-difficulty").textContent = DIFFICULTY_INFO[difficulty].name;
+      $("hud-difficulty").textContent = levelName(difficulty);
       $("hud-left-label").textContent = "남은 칸";
       $("hud-left").textContent = "–";
       $("hud-mistakes").textContent = "0";

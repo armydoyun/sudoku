@@ -6,6 +6,7 @@ import {
   COURSE_CHAPTERS,
   courseProgress,
   coursePuzzleIndex,
+  isCourseGame,
   markCourse,
   normalizeCourse,
 } from "../../js/core/course.js";
@@ -43,6 +44,21 @@ test("퍼즐 단계는 번호와 난이도로 알아본다", () => {
   assert.equal(coursePuzzleIndex({ difficulty: "hard", seed: stage.seed }), index);
   assert.equal(coursePuzzleIndex({ difficulty: "medium", seed: stage.seed }), null);
   assert.equal(coursePuzzleIndex({ difficulty: "hard", seed: 1 }), null);
+});
+
+test("이 판이 그 코스 단계인가: 연습 단계는 그 해법, 퍼즐 단계는 같은 번호·난이도의 일반 판만", () => {
+  const practice = COURSE.findIndex(s => s.kind === "practice");
+  const puzzle = COURSE.findIndex(s => s.kind === "puzzle");
+  const p = /** @type {any} */ (COURSE[practice]);
+  const q = /** @type {any} */ (COURSE[puzzle]);
+  assert.equal(isCourseGame(practice, { practice: p.technique, difficulty: "easy", seed: 1 }), true);
+  assert.equal(isCourseGame(practice, { practice: "x-wing-not", difficulty: "easy", seed: 1 }), false);
+  const game = { difficulty: q.difficulty, seed: q.seed };
+  assert.equal(isCourseGame(puzzle, game), true);
+  assert.equal(isCourseGame(puzzle, { ...game, daily: "2026-12-06" }), false, "오늘의 퍼즐은 코스가 아니다");
+  assert.equal(isCourseGame(puzzle, { ...game, custom: true }), false);
+  assert.equal(isCourseGame(puzzle, { ...game, seed: q.seed + 1 }), false);
+  assert.equal(isCourseGame(COURSE.length, game), false, "없는 단계");
 });
 
 test("진행: 앞 단계를 다 끝내야 다음이 열리고, 해법 연습 단계는 연습 진행으로 센다", () => {

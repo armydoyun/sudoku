@@ -3,16 +3,14 @@ import { menuRow } from "./components.js";
 import { el, fillDialog } from "./dom.js";
 import { COURSE, COURSE_CHAPTERS } from "../core/course.js";
 import { techniqueName } from "../core/hint.js";
-import { DIFFICULTY_INFO } from "./home.js";
+import { DIFFICULTY_INFO, levelName } from "./puzzle-names.js";
 
 /** @typedef {ReturnType<typeof import("../core/course.js").courseProgress>} CourseProgress */
 /** @typedef {import("../core/course.js").CourseStage} CourseStage */
 
 /** 단계 이름: "보통 퍼즐 · No. 12345" / "해법 익히기 · 포인팅" */
 export const stageTitle = (/** @type {CourseStage} */ stage) =>
-  stage.kind === "practice"
-    ? `해법 익히기 · ${techniqueName(stage.technique)}`
-    : `${DIFFICULTY_INFO[stage.difficulty].name} 퍼즐`;
+  stage.kind === "practice" ? `해법 익히기 · ${techniqueName(stage.technique)}` : `${levelName(stage.difficulty)} 퍼즐`;
 
 /**
  * 첫 화면의 한 줄: "단계별 코스 · 12/50"
@@ -47,7 +45,7 @@ export const openCourse = (dialog, { progress, onPick }) => {
       el(
         "h3",
         { class: "records-subtitle" },
-        `${chapter + 1}장 · ${DIFFICULTY_INFO[difficulty].name}`,
+        `${chapter + 1}장 · ${levelName(difficulty)}`,
         el("small", { class: "course-chapter-meta num", text: ` ${finished}/${stages.length}` })
       ),
       el(
