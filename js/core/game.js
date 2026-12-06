@@ -9,7 +9,7 @@ import { isDailyKey } from "./daily.js";
  *   hardCount: 가장 어려운 등급의 해법이 필요한 횟수 · counts: 해법 id마다 쓴 횟수(결과 카드의 풀이 요약). 예전 저장본에는 없다
  */
 /** @typedef {"conflicts" | "wrong" | "off"} MistakeMode 실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 표시 안 함 */
-/** @typedef {[number, number, number]} Change [칸, 바꾸기 전 값, 바꾸기 전 메모] */
+/** @typedef {[number, number, number] | [number, number]} Change [칸, 이전 숫자, 이전 메모] 또는 [칸, 이전 색] */
 
 /**
  * @typedef {{
@@ -41,7 +41,7 @@ import { isDailyKey } from "./daily.js";
  *   custom: 직접 입력한 퍼즐인가(번호로 만든 판이 아니다 — 기록에 넣지 않는다)
  *   practice: 해법 연습이면 해법 id, 아니면 null
  *   practiceCandidates: 이전 풀이로 정리된 연습 시작 후보. 일반 후보로 시작하면 null
- *   colors: 칸마다 색칠(0 없음, 1~COLORS). 풀이 도구라 되돌리기 기록에는 넣지 않는다
+ *   colors: 칸마다 색칠(0 없음, 1~COLORS)
  */
 
 /** 칸 색칠에 쓸 수 있는 색 수(1~COLORS) */
@@ -111,25 +111,31 @@ export const createGame = (seed, difficulty, made = {}) => {
 };
 
 /**
- * 칸들에 색을 칠한다(0은 지우기). 주어진 칸도 칠할 수 있다. 되돌리기 기록에는 넣지 않는다.
+ * 칸들에 색을 칠한다(0은 지우기). 주어진 칸도 칠할 수 있고 한 조작으로 기록한다.
  * @param {Game} game
  * @param {Iterable<number>} cells
  * @param {number} color 0~COLORS
+ * @param {number} [head]
  * @returns {boolean} 바뀌었는가
  */
-export const paintCells = (game, cells, color) => {
-  if (!Number.isInteger(color) || color < 0 || color > COLORS) return false;
-  let changed = false;
-  for (const c of cells) {
-    if (!Number.isInteger(c) || c < 0 || c >= CELLS || game.colors[c] === color) continue;
+export const paintCells = (game, cells, color, head = -1) => {
+  if (!isColor(color)) return false;
+  /** @type {Change[]} */
+  const changes = [];
+  for (const c of orderedSelection(cells, head)) {
+    if (!validCell(c) || game.colors[c] === color) continue;
+    changes.push([c, game.colors[c]]);
     game.colors[c] = color;
-    changed = true;
   }
-  return changed;
+  if (!changes.length) return false;
+  commit(game, changes);
+  return true;
 };
 
+/** @param {number} index */
+const validCell = index => Number.isInteger(index) && index >= 0 && index < CELLS;
 /** @param {Game} game @param {number} index */
-const editable = (game, index) => Number.isInteger(index) && index >= 0 && index < CELLS && game.puzzle[index] === 0;
+const editable = (game, index) => validCell(index) && game.puzzle[index] === 0;
 
 /** 바꾸기 전 상태를 담는다(같은 칸은 한 번만) */
 const recorder = (/** @type {Game} */ game) => {
@@ -253,17 +259,19 @@ export const toggleNotes = (game, cells, digit, head = -1) => {
 
 /**
  * 여러 칸을 한 번에 지운다(되돌리기 한 번으로 통째로 되돌린다).
- * 칸마다 숫자가 있으면 숫자를, 없으면 그 칸의 메모를 지운다.
+ * 기본은 숫자가 있으면 숫자를, 없으면 메모를 지운다. 메모 모드에서는 빈칸의 메모만 지운다.
  * @param {Game} game
  * @param {Iterable<number>} cells
  * @param {number} [head]
+ * @param {{ notesOnly?: boolean }} [options]
  * @returns {boolean} 바뀌었는가
  */
-export const clearCells = (game, cells, head = -1) => {
+export const clearCells = (game, cells, head = -1, { notesOnly = false } = {}) => {
   const { changes, touch } = recorder(game);
   for (const c of orderedSelection(cells, head)) {
     if (!editable(game, c)) continue;
     if (game.board[c] !== 0) {
+      if (notesOnly) continue;
       touch(c);
       game.board[c] = 0;
     } else if (game.notes[c] !== 0) {
@@ -377,11 +385,21 @@ export const redo = game => swap(game, game.future, game.history);
 const swap = (game, from, to) => {
   const last = from.pop();
   if (!last) return -1;
-  to.push(last.map(([i]) => [i, game.board[i], game.notes[i]]));
-  for (const [i, value, notes] of last) {
-    game.board[i] = value;
-    game.notes[i] = notes;
-  }
+  to.push(
+    last.map(change => {
+      const [i, previous, notes] = change;
+      if (change.length === 2) {
+        const color = game.colors[i];
+        game.colors[i] = previous;
+        return [i, color];
+      }
+      /** @type {Change} */
+      const current = [i, game.board[i], game.notes[i]];
+      game.board[i] = previous;
+      game.notes[i] = notes;
+      return current;
+    })
+  );
   return last[0][0];
 };
 
@@ -452,6 +470,8 @@ export const serializeGame = game => ({
 const isDigit = n => Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /** @type {number} */ (n) <= 9;
 /** @param {unknown} n */
 const isMask = n => Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /** @type {number} */ (n) <= ALL_NOTES;
+/** @param {number} n */
+const isColor = n => Number.isInteger(n) && n >= 0 && n <= COLORS;
 
 /**
  * 저장된 해법 횟수: { id: 양의 정수 }만 남긴다. 없거나 모양이 틀리면 null
@@ -541,12 +561,16 @@ export const restoreGame = (raw, difficulties) => {
   game.board = board;
   if (Array.isArray(r.notes) && r.notes.length === CELLS && r.notes.every(isMask))
     game.notes = r.notes.map((n, i) => (game.puzzle[i] === 0 ? n : 0));
-  const editableChange = (/** @type {unknown} */ c) =>
-    Array.isArray(c) && editable(game, c[0]) && isDigit(c[1]) && isMask(c[2]);
+  /** @param {unknown} c @returns {c is Change} */
+  const validChange = c =>
+    Array.isArray(c) &&
+    (c.length === 2
+      ? validCell(c[0]) && isColor(c[1])
+      : c.length === 3 && editable(game, c[0]) && isDigit(c[1]) && isMask(c[2]));
   const steps = (/** @type {unknown} */ list) =>
     (Array.isArray(list) ? list : [])
-      .filter(h => Array.isArray(h) && h.length > 0 && h.every(editableChange))
-      .map(h => h.map((/** @type {number[]} */ c) => /** @type {Change} */ ([c[0], c[1], c[2]])));
+      .filter(h => Array.isArray(h) && h.length > 0 && h.every(validChange))
+      .map(h => h.map((/** @type {Change} */ c) => /** @type {Change} */ ([...c])));
   game.history = steps(r.history);
   game.future = steps(r.future);
   game.elapsed = Number.isFinite(r.elapsed) && r.elapsed > 0 ? r.elapsed : 0;

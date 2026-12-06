@@ -439,6 +439,10 @@ test("번호로 열기는 코어가 만든 퍼즐과 같은 판을 연다. 잘�
 
 test("같은 번호로 이어서 풀고 색칠만 한 판도 교체 전에 보호한다", async () => {
   const { ctx, page } = await openApp();
+  await page.evaluate(() =>
+    localStorage.setItem("sudoku.records", JSON.stringify({ streak: { current: 4, best: 4 } }))
+  );
+  await page.reload();
   const { puzzle } = await openPuzzle(page, SEED, "intro");
   const at = puzzle.indexOf(0);
   await cell(page, at).click();
@@ -450,6 +454,7 @@ test("같은 번호로 이어서 풀고 색칠만 한 판도 교체 전에 보�
   assert.ok(await cell(page, at).evaluate(c => c.classList.contains("has-mark")));
   await page.evaluate(() => (location.hash = "#puzzle=easy-17"));
   await page.locator("#incoming-puzzle").click();
+  assert.doesNotMatch(await page.locator("#puzzle-confirm-details").textContent(), /연속 완료/);
   await page.locator("#puzzle-confirm-cancel").click();
   await page.locator("#continue-game").click();
   assert.ok(await cell(page, at).evaluate(c => c.classList.contains("has-mark")));
@@ -1502,6 +1507,12 @@ test("칸 옆 숫자판: 오른쪽 클릭·더블클릭으로 칸 옆에 뜨고,
   assert.equal(await page.evaluate(() => document.body.dataset.screen), "play");
   await page.keyboard.press("n");
 
+  await cell(page, a).click({ button: "right" });
+  await picker.locator(".picker-note").click();
+  await picker.getByRole("button", { name: "후보 메모 지우기" }).click();
+  assert.equal(await cell(page, a).textContent(), "4", "칸 옆 지우기도 숫자를 보존한다");
+  await page.keyboard.press("n");
+
   // 주어진 칸에는 뜨지 않는다. 바깥을 누르면 닫힌다
   await cell(page, given).click({ button: "right" });
   assert.equal(await isOpen(), false);
@@ -1547,6 +1558,12 @@ test("칸 색칠: 색칠 모드에서 1–6은 고른 칸에 색, 0은 지우기
   await page.locator('#color-strip [data-color="5"]').click();
   assert.equal(await color(given), "var(--mark-5)");
   assert.equal(await color(a), "var(--mark-5)");
+  await page.keyboard.press("z");
+  assert.equal(await color(given), "");
+  assert.equal(await color(a), "var(--mark-2)");
+  await page.keyboard.press("y");
+  assert.equal(await color(given), "var(--mark-5)");
+  assert.equal(await color(a), "var(--mark-5)");
   // 0은 지우기
   await cell(page, a).click();
   await page.keyboard.press("0");
@@ -1564,6 +1581,12 @@ test("칸 색칠: 색칠 모드에서 1–6은 고른 칸에 색, 0은 지우기
   await page.locator("#continue-game").click();
   await waitBoard(page);
   assert.equal(await color(given), "var(--mark-5)");
+  await page.keyboard.press("z");
+  assert.equal(await cell(page, b).textContent(), "", "가장 최근에 입력한 숫자를 먼저 되돌린다");
+  await page.keyboard.press("z");
+  assert.equal(await color(a), "var(--mark-5)", "저장된 색 지우기도 되돌린다");
+  await page.keyboard.press("y");
+  assert.equal(await color(a), "");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1849,12 +1872,16 @@ test("메모: N으로 메모 모드, Shift+숫자는 이번만 반대 모드, �
   await page.keyboard.press("Shift+Digit5"); // 메모 모드에서 Shift → 숫자로
   assert.equal(await cell(page, a).textContent(), "5");
   await page.keyboard.press("Delete");
+  assert.equal(await cell(page, a).textContent(), "5", "메모 모드에서 Delete는 입력 숫자를 보존한다");
+
+  // 숫자 모드에서는 숫자를 지울 수 있고, 그 아래 메모는 다시 보인다.
+  await page.keyboard.press("n");
+  await page.keyboard.press("Delete");
   assert.deepEqual(await cell(page, a).locator(".note").allTextContents(), ["1", "", "", "", "5", "", "", "", ""]);
   await page.keyboard.press("Delete");
   assert.equal(await cell(page, a).locator(".note").count(), 0, "숫자가 없으면 지우기는 메모를 지운다");
 
   // 숫자 모드에서 Shift+숫자는 메모 한 번
-  await page.keyboard.press("n");
   assert.equal(await page.locator("#key-guide-mode").textContent(), "숫자");
   await cell(page, b).click();
   await page.keyboard.press(`Shift+Digit${v}`);
@@ -3108,8 +3135,10 @@ test("다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고�
 test("다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메모·지우기를 일괄 적용한다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
   const { puzzle } = await openPuzzle(page);
-  const [a, b] = puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const [a, b, filled] = puzzle.flatMap((d, i) => (d ? [] : [i]));
 
+  await cell(page, filled).tap();
+  await page.locator('.pad .pad-key[data-value="2"]').tap();
   await cell(page, a).tap();
   await page.locator("#multi-select").tap();
   assert.equal(await page.locator("#multi-select").getAttribute("aria-pressed"), "true");
@@ -3127,8 +3156,10 @@ test("다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메
   await page.locator('.pad .pad-key[data-value="3"]').tap();
   for (const idx of [a, b]) assert.ok((await cell(page, idx).locator(".note").allTextContents()).includes("3"));
 
-  await page.locator('.pad .pad-key[data-value="0"]').tap();
+  await cell(page, filled).tap();
+  await page.getByRole("button", { name: "후보 메모 지우기" }).tap();
   for (const idx of [a, b]) assert.equal(await cell(page, idx).locator(".note").count(), 0);
+  assert.equal(await cell(page, filled).textContent(), "2");
 
   // 터치 패드의 행·열·상자·전체 버튼
   await page.locator("#select-row").tap();
@@ -3140,7 +3171,7 @@ test("다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메
   await page.locator("#multi-select").tap();
   assert.equal(await page.locator("#multi-select").getAttribute("aria-pressed"), "false");
   assert.equal(await page.locator(".cell.is-selected").count(), 1);
-  assert.equal(await page.locator(".cell.is-selected").getAttribute("data-index"), String(b));
+  assert.equal(await page.locator(".cell.is-selected").getAttribute("data-index"), String(filled));
   await ctx.close();
 });
 

@@ -494,7 +494,9 @@ const resumeSaved = g => {
   play(g);
 };
 
-const hasMoves = (/** @type {Game} */ g) => g.history.length > 0 || g.future.length > 0;
+// 색칠도 되돌릴 수 있지만, 숫자·메모를 손댄 판만 연속 완료 기록에 영향을 준다.
+const hasMoves = (/** @type {Game} */ g) =>
+  [g.history, g.future].some(stack => stack.some(action => action.some(change => change.length === 3)));
 const hasProgress = (/** @type {Game} */ g) => hasMoves(g) || g.colors.some(Boolean);
 
 /** @param {SharedPuzzle | null} link */
