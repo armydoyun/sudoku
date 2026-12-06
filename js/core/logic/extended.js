@@ -90,7 +90,18 @@ export const nextTeachingStep = (/** @type {import("./grid.js").Grid} */ grid) =
   if (found && found.technique.tier < 3) return found;
   for (const technique of SHORT_PATTERNS) {
     const step = technique.find(grid);
-    if (step) return { step, technique };
+    if (!step) continue;
+    for (const simpler of [...TECHNIQUES, ...EXTRA]) {
+      if (simpler.tier > technique.tier || (simpler.tier === technique.tier && simpler.score >= technique.score))
+        continue;
+      const equivalent = simpler.find(grid, effect =>
+        step.eliminations.every(([cell, digit]) =>
+          effect.eliminations.some(([otherCell, otherDigit]) => otherCell === cell && otherDigit === digit)
+        )
+      );
+      if (equivalent) return { step: equivalent, technique: simpler };
+    }
+    return { step, technique };
   }
   return found;
 };

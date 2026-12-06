@@ -9,6 +9,8 @@ import { hiddenSubset } from "../../js/core/logic/basic.js";
 import { nextHintStep, nextTeachingStep } from "../../js/core/logic/extended.js";
 import { TECHNIQUES, TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
 import { createPractice } from "../../js/core/practice.js";
+import { frankenSwordfish } from "../../js/core/logic/fish.js";
+import { samplePuzzle } from "../../js/core/generator.js";
 import { createRng } from "../../js/core/rng.js";
 
 /** 한 퍼즐을 한 수씩 풀며 모든 확정·제거를 정답과 대조한다 */
@@ -67,21 +69,22 @@ test("무작위 퍼즐 150개: 논리로 끝까지 풀면 답이 정답과 같�
 });
 
 test("새 해법: 고급 힌트에서 찾아도 생성과 난이도용 기존 수는 유지한다", () => {
-  for (const [id, old, eliminations] of [
+  for (const [id, old, teaching, eliminations] of [
     [
       "remote-pairs",
       "skyscraper",
+      "remote-pairs",
       [
         [5, 5],
         [5, 8],
       ],
     ],
-    ["franken-swordfish", "x-wing", [[61, 7]]],
+    ["franken-swordfish", "x-wing", "x-wing", [[61, 7]]],
   ]) {
     const game = createPractice(id);
     const grid = { values: game.puzzle, cands: game.practiceCandidates };
     const { step } = nextTeachingStep(grid);
-    assert.equal(step.technique, id);
+    assert.equal(step.technique, teaching);
     assert.deepEqual(step.eliminations, eliminations);
     for (const [cell, digit] of step.eliminations) {
       assert.ok(grid.cands[cell] & bit(digit));
@@ -90,6 +93,27 @@ test("새 해법: 고급 힌트에서 찾아도 생성과 난이도용 기존 �
     assert.equal(nextHintStep(grid).technique.id, old);
     assertLesson(grid, step);
   }
+});
+
+test("프랑켄 소드피시: 상자가 덮개에 있는 변형을 찾고 정답 후보를 보존한다", () => {
+  const { puzzle, solution } = samplePuzzle(25, 22);
+  const grid = createGrid(puzzle);
+  for (let move = 0; move < 31; move++) applyStep(grid, nextHintStep(grid).step);
+  const step = frankenSwordfish(grid, effect =>
+    effect.eliminations.some(([cell, digit]) => cell === 75 && digit === 6)
+  );
+  assert.ok(step);
+  assert.deepEqual(
+    step.visual.units.filter(mark => mark.role === "cover").map(mark => mark.unit),
+    [10, 17, 25]
+  );
+  assert.deepEqual(step.eliminations, [
+    [19, 6],
+    [35, 6],
+    [75, 6],
+  ]);
+  for (const [cell, digit] of step.eliminations) assert.notEqual(solution[cell], digit);
+  assertLesson(grid, step);
 });
 
 const assertLesson = (g, step) => {

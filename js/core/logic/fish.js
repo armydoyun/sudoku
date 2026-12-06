@@ -55,41 +55,66 @@ export const fish =
     return null;
   };
 
-/** 프랑켄 소드피시: 서로 겹치지 않는 평행선 두 개와 상자 하나를 세 평행선으로 덮는다. */
+/** @param {Grid} g @param {number} digit @param {number[]} bases @param {number[]} covers */
+const makeFranken = (g, digit, bases, covers) => {
+  const cells = bases.flatMap(unit => cellsWith(g, UNITS[unit], digit));
+  const eliminations = covers.flatMap(unit => cellsWith(g, UNITS[unit], digit)).filter(cell => !cells.includes(cell));
+  if (!eliminations.length) return null;
+  return makeStep("franken-swordfish", {
+    cells,
+    digits: [digit],
+    eliminations: eliminations.map(cell => [cell, digit]),
+    visual: {
+      units: [
+        ...bases.map(unit => ({ unit, role: /** @type {const} */ ("base") })),
+        ...covers.map(unit => ({ unit, role: /** @type {const} */ ("cover") })),
+      ],
+      cands: onCands(cells.map(cell => [cell, digit])),
+    },
+  });
+};
+
+/** 프랑켄 소드피시: 평행선 두 개와 상자 하나가 기준 또는 덮개에 놓인다. 각 쪽의 단위끼리는 겹치지 않는다. */
 export const frankenSwordfish = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
-  for (let digit = 1; digit <= 9; digit++) {
-    for (const [offset, axis, cross] of /** @type {const} */ ([
-      [0, colOf, 9],
-      [9, rowOf, 0],
-    ])) {
-      const lines = UNITS.slice(offset, offset + 9)
-        .map((unit, i) => ({ unit: i + offset, cells: cellsWith(g, unit, digit) }))
-        .filter(({ cells }) => cells.length >= 2 && cells.length <= 3);
-      for (let box = 18; box < 27; box++) {
-        const inside = cellsWith(g, UNITS[box], digit);
-        if (inside.length < 2) continue;
-        const disjoint = lines.filter(({ unit }) => !UNITS[box].some(cell => UNITS[unit].includes(cell)));
-        for (const [a, b] of combinations(disjoint, 2)) {
-          const cells = [...a.cells, ...b.cells, ...inside];
-          const covers = [...new Set(cells.map(cell => cross + axis(cell)))];
-          if (covers.length !== 3) continue;
-          if (covers.every(unit => UNITS[box].some(cell => cross + axis(cell) === unit))) continue;
-          const elim = covers.flatMap(unit => cellsWith(g, UNITS[unit], digit).filter(cell => !cells.includes(cell)));
-          if (!elim.length) continue;
-          const step = makeStep("franken-swordfish", {
-            cells,
-            digits: [digit],
-            eliminations: elim.map(cell => [cell, digit]),
-            detail: "두 줄과 상자의 후보 자리가 세 평행선 안에 있어요. 세 평행선에서 바깥 후보를 지워요.",
-            visual: {
-              units: [
-                ...[a.unit, b.unit, box].map(unit => ({ unit, role: /** @type {const} */ ("base") })),
-                ...covers.map(unit => ({ unit, role: /** @type {const} */ ("cover") })),
-              ],
-              cands: onCands(cells.map(cell => [cell, digit])),
-            },
-          });
-          if (!accept || accept(step)) return step;
+  // 기존 기준 쪽의 상자 모양을 먼저 찾는다.
+  for (const boxCovers of [false, true]) {
+    for (let digit = 1; digit <= 9; digit++) {
+      for (const [offset, axis, cross] of /** @type {const} */ ([
+        [0, colOf, 9],
+        [9, rowOf, 0],
+      ])) {
+        const lines = UNITS.slice(offset, offset + 9)
+          .map((unit, i) => ({ unit: i + offset, cells: cellsWith(g, unit, digit) }))
+          .filter(({ cells }) => cells.length >= 2 && cells.length <= (boxCovers ? 5 : 3));
+        for (let box = 18; box < 27; box++) {
+          const boxCells = UNITS[box];
+          if (boxCovers) {
+            for (const trio of combinations(lines, 3)) {
+              if (!trio.some(({ cells }) => cells.some(cell => boxCells.includes(cell)))) continue;
+              const outside = trio.flatMap(({ cells }) => cells.filter(cell => !boxCells.includes(cell)));
+              const covers = [...new Set(outside.map(cell => cross + axis(cell)))];
+              if (covers.length !== 2 || covers.some(unit => boxCells.some(cell => cross + axis(cell) === unit)))
+                continue;
+              const step = makeFranken(
+                g,
+                digit,
+                trio.map(({ unit }) => unit),
+                [...covers, box]
+              );
+              if (step && (!accept || accept(step))) return step;
+            }
+          } else {
+            const inside = cellsWith(g, boxCells, digit);
+            if (inside.length < 2) continue;
+            const disjoint = lines.filter(({ unit }) => !boxCells.some(cell => UNITS[unit].includes(cell)));
+            for (const [a, b] of combinations(disjoint, 2)) {
+              const covers = [...new Set([...a.cells, ...b.cells, ...inside].map(cell => cross + axis(cell)))];
+              if (covers.length !== 3 || covers.every(unit => boxCells.some(cell => cross + axis(cell) === unit)))
+                continue;
+              const step = makeFranken(g, digit, [a.unit, b.unit, box], covers);
+              if (step && (!accept || accept(step))) return step;
+            }
+          }
         }
       }
     }

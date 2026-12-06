@@ -376,8 +376,8 @@ const explainFish = step => {
   const baseNames = unitList(bases.map(mark => mark.unit));
   const coverNames = unitList(covers.map(mark => mark.unit));
   const baseKind = lineKind(bases[0].unit);
-  const coverKind = lineKind(covers[0].unit);
   const mixed = step.technique === "franken-swordfish";
+  const coverKind = covers.some(({ unit }) => unit >= 18) ? "덮개 단위" : lineKind(covers[0].unit);
   return [
     ...bases.map(({ unit }) => {
       const spots = candidates.filter(mark => UNITS[unit].includes(mark.cell));
@@ -387,7 +387,7 @@ const explainFish = step => {
       );
     }),
     frame(
-      `${mixed ? `${josa(baseNames, "은")} 서로 겹치지 않아요. ${count(n)} 단위` : `${baseNames}의 ${baseKind}`}마다 ${josa(digit, "이")} 하나씩 들어가야 해서 모두 ${n}자리가 필요해요. 가능한 ${coverKind}은 ${coverNames}, ${n}곳뿐이에요. 한 ${coverKind}에 ${josa(digit, "을")} 두 번 넣을 수 없으므로 ${josa(coverNames, "을")} 하나씩 써야 ${n}자리를 모두 채울 수 있어요.${
+      `${mixed ? `${josa(baseNames, "은")} 서로 겹치지 않아요. ${count(n)} 단위` : `${baseNames}의 ${baseKind}`}마다 ${josa(digit, "이")} 하나씩 들어가야 해서 모두 ${n}자리가 필요해요. 가능한 ${josa(coverKind, "은")} ${coverNames}, ${n}곳뿐이에요. 한 ${coverKind}에 ${josa(digit, "을")} 두 번 넣을 수 없으므로 ${josa(coverNames, "을")} 하나씩 써야 ${n}자리를 모두 채울 수 있어요.${
         !mixed && bases.some(({ unit }) => candidates.filter(mark => UNITS[unit].includes(mark.cell)).length < n)
           ? ` ${baseKind}마다 ${coverKind} ${count(n)} 곳에 모두 자리가 있을 필요는 없어요. 합쳐서 ${count(n)} ${coverKind} 안에만 있으면 돼요.`
           : ""
@@ -395,7 +395,7 @@ const explainFish = step => {
       { units: [...bases, ...covers], cands: candidates }
     ),
     frame(
-      `${coverNames} 중 한 곳에서 ${baseNames} 밖의 칸에 ${josa(digit, "을")} 넣으면, 그 ${coverKind}의 자리를 먼저 써 버려요. ${baseNames}에서 쓸 수 있는 ${coverKind}은 ${n - 1}곳만 남아 ${n}자리를 못 채워요. 그래서 ${baseNames} 밖의 후보만 지워요.`,
+      `${coverNames} 중 한 곳에서 ${baseNames} 밖의 칸에 ${josa(digit, "을")} 넣으면, 그 ${coverKind}의 자리를 먼저 써 버려요. ${baseNames}에서 쓸 수 있는 ${josa(coverKind, "은")} ${n - 1}곳만 남아 ${n}자리를 못 채워요. 그래서 ${baseNames} 밖의 후보만 지워요.`,
       { units: covers, cands: candidates }
     ),
   ];
