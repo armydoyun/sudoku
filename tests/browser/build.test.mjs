@@ -76,6 +76,9 @@ const openPuzzle = async (page, seed = SEED, difficulty = "medium") => {
   return generate(seed, difficulty);
 };
 
+/** 다른 퍼즐 열기의 "직접 입력" 탭으로 바꾼다(번호로 열기 탭이 기본) */
+const openCustomTab = page => page.locator('#open-tabs button[data-value="custom"]').click();
+
 /** 퍼즐 생성(Worker)이 끝나 판이 그려질 때까지 */
 const waitBoard = async page => {
   await page.locator('body[data-screen="play"]').waitFor();
@@ -124,6 +127,54 @@ test("첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다"
     requests.filter(u => !u.startsWith(`${origin}/index.html`) && !u.startsWith("data:")),
     []
   );
+  await ctx.close();
+});
+
+test("첫 화면: 난이도는 묶음으로 나뉘고, 다른 퍼즐 열기는 탭으로, 도구에는 머리글과 겹치는 항목이 없다", async () => {
+  const { ctx, page } = await openApp();
+  // 난이도 묶음: 기초 · 중급 · 고급 · 전문가
+  assert.deepEqual(await page.locator("#mode-list .level-group-title").allTextContents(), [
+    "기초",
+    "중급",
+    "고급",
+    "전문가",
+  ]);
+  assert.deepEqual(
+    await page
+      .locator('#mode-list [data-group="expert"] .menu-row')
+      .evaluateAll(rows => rows.map(r => r.dataset.difficulty)),
+    ["expert", "expert-plus", "master"]
+  );
+  // 넓은 화면에서는 2열: 같은 묶음의 첫 두 줄이 같은 높이에 나란히
+  const [intro, easy] = await Promise.all(
+    ["intro", "easy"].map(d => page.locator(`#mode-list [data-difficulty="${d}"]`).boundingBox())
+  );
+  assert.ok(Math.abs(intro.y - easy.y) < 1 && easy.x > intro.x + intro.width, JSON.stringify({ intro, easy }));
+
+  // 진행 중인 판이 없으면 오늘의 퍼즐이 주 버튼
+  assert.equal(await page.locator("#continue-card").isVisible(), false);
+  assert.match((await page.locator("#daily-puzzle").getAttribute("class")) ?? "", /btn-primary/);
+
+  // 기록과 도구: 머리글의 도움말·설정과 겹치는 줄은 없다
+  assert.deepEqual(await page.locator(".tool-list .tool-label").allTextContents(), [
+    "퍼즐 보관함",
+    "기록",
+    "오늘의 퍼즐 달력",
+    "학습지 인쇄",
+  ]);
+
+  // 다른 퍼즐 열기: 번호로 열기가 기본, 직접 입력 칸은 자리만 남기고 포커스를 받지 않는다. 바꿔도 높이 그대로
+  const panels = page.locator(".open-panels");
+  const before = await panels.boundingBox();
+  assert.equal(await page.locator("#paste-puzzle").isVisible(), false);
+  assert.equal(await page.locator("#open-panel-custom").evaluate(p => p.inert), true);
+  await openCustomTab(page);
+  assert.equal(await page.locator('#open-tabs button[data-value="custom"]').getAttribute("aria-pressed"), "true");
+  assert.ok(await page.locator("#paste-puzzle").isVisible());
+  assert.equal(await page.locator("#open-seed").isVisible(), false);
+  assert.deepEqual(await panels.boundingBox(), before, "탭을 바꿔도 아래가 밀리지 않는다");
+  await page.locator('#open-tabs button[data-value="custom"]').press("ArrowLeft");
+  assert.ok(await page.locator("#open-seed").isVisible(), "화살표로 탭을 옮긴다");
   await ctx.close();
 });
 
@@ -1097,7 +1148,12 @@ test("메뉴로 나가면 이어서 하기로 같은 판에 돌아오고, 새로
   await page.locator("#go-home").click();
 
   assert.ok(await page.locator("#continue-game").isVisible());
-  assert.match((await page.locator("#continue-info").textContent()) ?? "", new RegExp(`보통 · No\\.\\s${SEED} · `));
+  assert.match((await page.locator("#continue-info").textContent()) ?? "", new RegExp(`^보통 · No\\.\\s${SEED}$`));
+  assert.equal(await page.locator("#continue-left").textContent(), String(puzzle.filter(d => d === 0).length - 1));
+  assert.equal(
+    await page.locator("#continue-progress").getAttribute("aria-valuetext"),
+    `1/${puzzle.filter(d => d === 0).length}칸`
+  );
 
   await page.reload();
   await page.locator("#continue-game").click();
@@ -1108,7 +1164,7 @@ test("메뉴로 나가면 이어서 하기로 같은 판에 돌아오고, 새로
 
 test("설정: 화면 색(세그먼트)과 시간 표시(스위치)가 바로 반영되고 저장된다", async () => {
   const { ctx, page } = await openApp();
-  await page.locator("#open-settings-row").click();
+  await page.locator("#open-settings").click();
   await page.locator('#set-scheme button[data-value="light"]').click();
   assert.equal(await page.locator("html").getAttribute("data-scheme"), "light");
   assert.equal(await page.locator('#set-scheme button[data-value="light"]').getAttribute("aria-pressed"), "true");
@@ -1503,10 +1559,11 @@ const openOn = async (when, { hash = "", permissions = [] } = {}) => {
 test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속 일수", async () => {
   // 2026-12-06은 일요일 → 입문
   const { ctx, page, errors } = await openOn("2026-12-06T12:00:00");
-  const row = page.locator("#daily-puzzle");
+  const row = page.locator("#daily-card");
   assert.match(await row.innerText(), /오늘의 퍼즐/);
+  assert.match(await row.innerText(), /아직 안 풀었어요/);
   assert.match(await row.innerText(), /12월 6일 · 입문/);
-  await row.click();
+  await page.locator("#daily-puzzle").click();
   await waitBoard(page);
   assert.match((await page.locator("#session-title").textContent()) ?? "", /^오늘의 퍼즐 12월 6일 · 입문 · No\. \d+$/);
   const made = generate(dailySeed("2026-12-06"), "intro");
@@ -1517,7 +1574,8 @@ test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속
   await page.keyboard.press(String(made.solution[made.puzzle.indexOf(0)]));
   await page.keyboard.press("Escape");
   assert.match(await row.innerText(), /푸는 중/);
-  await row.click();
+  assert.equal(await page.locator("#daily-puzzle").innerText(), "이어서 풀기");
+  await page.locator("#daily-puzzle").click();
   await waitBoard(page);
   assert.equal(await cell(page, made.puzzle.indexOf(0)).textContent(), String(made.solution[made.puzzle.indexOf(0)]));
 
@@ -1525,6 +1583,7 @@ test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속
   assert.match((await page.locator("#result-note").textContent()) ?? "", /^오늘의 퍼즐 완료/);
   await page.locator("#result-home").click();
   assert.match(await row.innerText(), /완료 \d\d:\d\d/);
+  assert.equal(await page.locator("#daily-puzzle").innerText(), "다시 풀기");
 
   // 다음 날: 새 판, 어제 풀었으니 연속 1일(오늘 풀면 2일)
   await page.clock.setFixedTime(new Date("2026-12-07T12:00:00"));
@@ -1714,6 +1773,7 @@ test("직접 입력: 붙여넣기로 열고, 기록에는 넣지 않으며, #gri
   });
   await page.locator("#mode-list .menu-row").first().waitFor();
   const made = generate(31, "hard");
+  await openCustomTab(page);
   // 81칸이 아니면 알린다
   await page.locator("#paste-puzzle").fill("123");
   await page.locator("#paste-puzzle-go").click();
@@ -1759,6 +1819,7 @@ test("직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 �
   await page.keyboard.press(String(keep.solution[keep.puzzle.indexOf(0)]));
   await page.keyboard.press("Escape");
 
+  await openCustomTab(page);
   await page.locator("#open-editor").click();
   await page.locator("#edit-check").waitFor();
   assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 판에 힌트 넣기");
@@ -1806,6 +1867,7 @@ test("직접 입력: 편집을 그만두면 진행 중인 판은 그대로 남�
   await cell(page, at).click();
   await page.keyboard.press(String(keep.solution[at]));
   await page.keyboard.press("Escape");
+  await openCustomTab(page);
   await page.locator("#open-editor").click();
   await cell(page, 0).click();
   await page.keyboard.press("7");

@@ -1,7 +1,8 @@
-// 첫 화면: 오늘의 퍼즐, 이어서 하기, 난이도 목록(최고 기록), 번호로 열기, 기록과 도구
+// 첫 화면: 대표 카드(이어서 하기 · 오늘의 퍼즐), 묶음별 난이도 목록(최고 기록), 다른 퍼즐 열기(번호 · 직접 입력)
 import { totalWins } from "../core/records.js";
 import { dailyLabel } from "../core/daily.js";
-import { button, dropdown, menuRow, textInput } from "./components.js";
+import { button, dropdown, menuRow, segmented, setSegmented, textInput } from "./components.js";
+import { icon as iconSvg } from "./icons.js";
 import { el } from "./dom.js";
 import { MAX_SEED } from "../core/game.js";
 import { formatTime } from "../core/time.js";
@@ -25,6 +26,14 @@ export const DIFFICULTY_INFO = Object.freeze({
 
 export const DIFFICULTY_ORDER = LEVELS;
 
+/** 첫 화면 난이도 목록의 묶음(필요한 해법 등급). 목록을 훑을 때 원하는 구간을 빨리 찾게 얇은 구분선으로 나눈다 */
+export const DIFFICULTY_GROUPS = Object.freeze([
+  { id: "basic", name: "기초", levels: ["intro", "easy"] },
+  { id: "intermediate", name: "중급", levels: ["medium", "medium-plus"] },
+  { id: "advanced", name: "고급", levels: ["hard", "hard-plus"] },
+  { id: "expert", name: "전문가", levels: ["expert", "expert-plus", "master"] },
+]);
+
 /** @param {import("../core/records.js").RecordEntry | undefined} r */
 const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} */ (r.best))} · 완료 ${r.wins}회` : "");
 
@@ -39,7 +48,12 @@ const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} *
  * }} handlers
  */
 export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEditor }) => {
-  const dailyRow = /** @type {HTMLElement} */ (document.getElementById("daily-row"));
+  const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
+  const dailyInfo = $("daily-info");
+  const dailyBadges = $("daily-badges");
+  const dailyButton = /** @type {HTMLButtonElement} */ ($("daily-puzzle"));
+  const dailyAction = /** @type {HTMLElement} */ (dailyButton.querySelector(".daily-action"));
+  dailyButton.addEventListener("click", onDaily);
   const linkRow = /** @type {HTMLElement} */ (document.getElementById("link-row"));
 
   /**
@@ -62,12 +76,34 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
     );
   };
   const list = /** @type {HTMLElement} */ (document.getElementById("mode-list"));
-  const cont = /** @type {HTMLButtonElement} */ (document.getElementById("continue-game"));
-  const contInfo = /** @type {HTMLElement} */ (document.getElementById("continue-info"));
+  const contCard = $("continue-card");
+  const cont = /** @type {HTMLButtonElement} */ ($("continue-game"));
+  const contInfo = $("continue-info");
+  const contLeft = $("continue-left");
+  const contTime = $("continue-time");
+  const contProgress = $("continue-progress");
   const recordsMeta = /** @type {HTMLElement} */ (document.getElementById("records-meta"));
   const openBox = /** @type {HTMLElement} */ (document.getElementById("open-by-number"));
 
   cont.addEventListener("click", onContinue);
+
+  // 다른 퍼즐 열기: [번호로 열기 | 직접 입력] 탭. 고르지 않은 칸은 자리를 남긴 채 숨기고(inert) 포커스도 받지 않는다
+  const panels = { number: $("open-panel-number"), custom: $("open-panel-custom") };
+  const openTabs = segmented({
+    id: "open-tabs",
+    label: "여는 방법",
+    options: [
+      ["number", "번호로 열기"],
+      ["custom", "직접 입력"],
+    ],
+    value: "number",
+    arrows: true,
+    onChange: v => {
+      setSegmented(openTabs, v);
+      for (const [key, panel] of Object.entries(panels)) panel.inert = key !== v;
+    },
+  });
+  /** @type {HTMLElement} */ ($("open-other-title").parentElement).append(openTabs);
 
   const difficultySelect = dropdown({
     id: "open-difficulty",
@@ -150,53 +186,74 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
   /**
    * @param {{
    *   records: Records,
-   *   saved: null | { difficulty: Difficulty, seed: number, left: number, elapsed: number, daily: string | null, custom: boolean },
+   *   saved: null | { difficulty: Difficulty, seed: number, left: number, total: number, elapsed: number, daily: string | null, custom: boolean },
    *   daily: { key: string, difficulty: Difficulty, done: number | null, streak: number },
    * }} state
    */
   const update = ({ records, saved, daily }) => {
-    // 오늘의 퍼즐: 풀었으면 그날 기록, 아직이면 연속 일수(이어 가는 중일 때)
+    // 오늘의 퍼즐: 완료 여부(완료 시간 · 푸는 중 · 아직)와 연속 일수를 배지로 나란히
     const playing = saved?.daily === daily.key;
-    dailyRow.replaceChildren(
-      menuRow({
-        id: "daily-puzzle",
-        title: "오늘의 퍼즐",
-        desc: `${dailyLabel(daily.key)} · ${DIFFICULTY_INFO[daily.difficulty].name}${playing ? " · 푸는 중" : ""}`,
-        meta:
-          daily.done !== null
-            ? `완료 ${formatTime(daily.done)}` + (daily.streak > 1 ? ` · 연속 ${daily.streak}일` : "")
-            : daily.streak > 0
-              ? `연속 ${daily.streak}일`
-              : "",
-        "data-done": daily.done !== null ? "1" : undefined,
-        onClick: onDaily,
-      })
+    const done = daily.done !== null;
+    dailyInfo.textContent = `${dailyLabel(daily.key)} · ${DIFFICULTY_INFO[daily.difficulty].name}`;
+    dailyBadges.replaceChildren(
+      done
+        ? el(
+            "span",
+            { class: "badge" },
+            iconSvg("check"),
+            el("span", { class: "num", text: `완료 ${formatTime(/** @type {number} */ (daily.done))}` })
+          )
+        : el("span", { class: "badge is-soft", text: playing ? "푸는 중" : "아직 안 풀었어요" }),
+      ...(daily.streak > 0 ? [el("span", { class: "badge is-soft num", text: `연속 ${daily.streak}일` })] : [])
     );
+    dailyAction.textContent = done ? "다시 풀기" : playing ? "이어서 풀기" : "풀기";
+    dailyButton.dataset.done = done ? "1" : "";
+    // 진행 중인 판이 없으면 오늘의 퍼즐이 첫 화면의 주 동작이다(주 버튼은 늘 하나)
+    dailyButton.classList.toggle("btn-primary", !saved);
+
     list.replaceChildren(
-      ...DIFFICULTY_ORDER.map(d =>
-        menuRow({
-          title: DIFFICULTY_INFO[d].name,
-          desc: DIFFICULTY_INFO[d].desc,
-          meta: recordMeta(records.levels[d]),
-          "data-difficulty": d,
-          onClick: () => onStart(d),
-        })
+      ...DIFFICULTY_GROUPS.map(group =>
+        el(
+          "section",
+          { class: "level-group", "aria-labelledby": `level-group-${group.id}`, "data-group": group.id },
+          el("h3", { id: `level-group-${group.id}`, class: "level-group-title", text: group.name }),
+          el(
+            "div",
+            { class: "menu-list level-grid" },
+            ...group.levels.map(level => {
+              const d = /** @type {Difficulty} */ (level);
+              return menuRow({
+                title: DIFFICULTY_INFO[d].name,
+                desc: DIFFICULTY_INFO[d].desc,
+                meta: recordMeta(records.levels[d]),
+                "data-difficulty": d,
+                onClick: () => onStart(d),
+              });
+            })
+          )
+        )
       )
     );
-    cont.hidden = !saved;
-    // 좁은 화면에서 줄이 바뀌어도 항목 하나("No. 123", "남은 칸 43")는 끊기지 않게: 항목 안은 줄바꿈 없는 공백
-    contInfo.textContent = saved
-      ? [
-          ...(saved.daily ? [`오늘의 퍼즐 ${dailyLabel(saved.daily)}`] : []),
-          ...(saved.custom ? ["직접 입력"] : []),
-          DIFFICULTY_INFO[saved.difficulty].name,
-          ...(saved.custom ? [] : [`No. ${saved.seed}`]),
-          formatTime(saved.elapsed),
-          `남은 칸 ${saved.left}`,
-        ]
-          .map(part => part.replace(/ /g, "\u00a0"))
-          .join(" · ")
-      : "";
+
+    // 이어서 하기: 어떤 판인지 · 남은 칸 · 시간 · 진행률(처음 빈칸 중 채운 비율)
+    contCard.hidden = !saved;
+    if (saved) {
+      // 좁은 화면에서 줄이 바뀌어도 항목 하나("No. 123")는 끊기지 않게: 항목 안은 줄바꿈 없는 공백
+      contInfo.textContent = [
+        ...(saved.daily ? [`오늘의 퍼즐 ${dailyLabel(saved.daily)}`] : []),
+        ...(saved.custom ? ["직접 입력"] : []),
+        DIFFICULTY_INFO[saved.difficulty].name,
+        ...(saved.custom ? [] : [`No. ${saved.seed}`]),
+      ]
+        .map(part => part.replace(/ /g, "\u00a0"))
+        .join(" · ");
+      contLeft.textContent = String(saved.left);
+      contTime.textContent = formatTime(saved.elapsed);
+      const pct = saved.total ? Math.round(((saved.total - saved.left) / saved.total) * 100) : 0;
+      contProgress.setAttribute("aria-valuenow", String(pct));
+      contProgress.setAttribute("aria-valuetext", `${saved.total - saved.left}/${saved.total}칸`);
+      contProgress.style.setProperty("--progress", `${pct}%`);
+    }
     const wins = totalWins(records);
     const streak = records.streak.current;
     recordsMeta.textContent = wins ? `완료 ${wins}회` + (streak > 1 ? ` · 연속 ${streak}판` : "") : "";

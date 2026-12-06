@@ -33,7 +33,7 @@
         </div>
       </header>
 
-      <!-- 첫 화면: 게임 메뉴. 넓으면 [새 게임·번호로 열기 | 기록과 도구] 두 칸, 좁으면 한 칸 -->
+      <!-- 첫 화면: 게임 메뉴. 넓으면 [새 게임·다른 퍼즐 열기 | 배우기·기록과 도구] 두 칸, 좁으면 한 칸 -->
       <section id="menu" class="home" aria-label="첫 화면">
         <div class="home-main">
           <section class="home-block" aria-labelledby="new-game-title">
@@ -42,28 +42,51 @@
             </div>
             <!-- 공유 링크로 받은 퍼즐(진행 중인 판이 있어 바로 열지 않았을 때만) -->
             <div id="link-row" class="menu-list"></div>
-            <!-- 오늘의 퍼즐: 날짜로 정한 판(요일마다 난이도). 완료 기록과 연속 일수 -->
-            <div id="daily-row" class="menu-list"></div>
-            <button id="continue-game" class="btn btn-primary btn-split btn-wrap" type="button" hidden><span class="btn-label">이어서 하기</span><small id="continue-info" class="btn-meta"></small></button>
+            <!-- 대표 카드: 진행 중인 판(남은 칸 · 시간 · 진행률)과 오늘의 퍼즐(완료 여부 · 연속 일수). 넓으면 나란히 -->
+            <div class="home-hero">
+              <article id="continue-card" class="hero-card" aria-labelledby="continue-title" hidden>
+                <div class="hero-head">
+                  <h3 id="continue-title" class="hero-title">이어서 하기</h3>
+                  <p id="continue-info" class="hero-sub"></p>
+                </div>
+                <dl class="hero-stats">
+                  <div><dt>남은 칸</dt><dd id="continue-left" class="num"></dd></div>
+                  <div><dt>시간</dt><dd id="continue-time" class="num"></dd></div>
+                </dl>
+                <div id="continue-progress" class="hero-progress" role="progressbar" aria-label="채운 칸" aria-valuemin="0" aria-valuemax="100"><span class="hero-progress-fill"></span></div>
+                <button id="continue-game" class="btn btn-primary hero-action" type="button"><span data-icon="play"></span><span class="btn-label">이어서 하기</span></button>
+              </article>
+              <!-- 오늘의 퍼즐: 날짜로 정한 판(요일마다 난이도). 완료 여부와 연속 일수 -->
+              <article id="daily-card" class="hero-card" aria-labelledby="daily-title">
+                <div class="hero-head">
+                  <h3 id="daily-title" class="hero-title">오늘의 퍼즐</h3>
+                  <p id="daily-info" class="hero-sub"></p>
+                </div>
+                <div id="daily-badges" class="hero-badges"></div>
+                <button id="daily-puzzle" class="btn hero-action" type="button"><span data-icon="play"></span><span class="btn-label daily-action">풀기</span></button>
+              </article>
+            </div>
             <div id="tutorial-quick"></div>
-            <div id="mode-list" class="menu-list"></div>
+            <!-- 난이도 목록: 기초 · 중급 · 고급 · 전문가 묶음, 넓으면 2열 -->
+            <div id="mode-list" class="level-groups"></div>
           </section>
 
-          <section class="home-block" aria-labelledby="open-number-title">
+          <!-- 다른 퍼즐 열기: [번호로 열기 | 직접 입력] 탭. 두 칸은 같은 자리에 겹쳐 있어 바꿔도 높이가 그대로다 -->
+          <section class="home-block" aria-labelledby="open-other-title">
             <div class="block-head">
-              <h2 id="open-number-title" class="section-title">번호로 열기</h2>
+              <h2 id="open-other-title" class="section-title">다른 퍼즐 열기</h2>
             </div>
-            <div id="open-by-number" class="open-by-number"></div>
-            <p class="home-hint">같은 번호와 난이도면 누구나 같은 퍼즐을 받습니다. 게임 중 머리글에 번호가 보입니다.</p>
-          </section>
-
-          <!-- 직접 입력: 신문·책·다른 앱의 퍼즐을 81칸 붙여넣기로, 또는 판에 직접. 검사(해가 하나)하고 난이도를 잰 뒤 힌트와 함께 푼다 -->
-          <section class="home-block" aria-labelledby="custom-title">
-            <div class="block-head">
-              <h2 id="custom-title" class="section-title">직접 입력</h2>
+            <div class="open-panels">
+              <div id="open-panel-number" class="open-panel">
+                <div id="open-by-number" class="open-by-number"></div>
+                <p class="home-hint">같은 번호와 난이도면 누구나 같은 퍼즐을 받습니다. 게임 중 머리글에 번호가 보입니다.</p>
+              </div>
+              <!-- 직접 입력: 신문·책·다른 앱의 퍼즐을 81칸 붙여넣기로, 또는 판에 직접. 검사(해가 하나)하고 난이도를 잰 뒤 힌트와 함께 푼다 -->
+              <div id="open-panel-custom" class="open-panel" inert>
+                <div id="custom-input" class="open-by-number"></div>
+                <p class="home-hint">81칸을 줄 순서로 붙여 넣으세요(빈칸은 0이나 .). 해가 하나인지 검사하고 난이도를 재서 힌트와 함께 풀 수 있어요.</p>
+              </div>
             </div>
-            <div id="custom-input" class="open-by-number"></div>
-            <p class="home-hint">81칸을 줄 순서로 붙여 넣으세요(빈칸은 0이나 .). 해가 하나인지 검사하고 난이도를 재서 힌트와 함께 풀 수 있어요.</p>
           </section>
         </div>
 
@@ -89,8 +112,6 @@
               <button id="open-records" class="tool-row" type="button"><span class="tool-label">기록</span><small id="records-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
               <button id="open-calendar" class="tool-row" type="button"><span class="tool-label">오늘의 퍼즐 달력</span><small id="calendar-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
               <button id="open-worksheet" class="tool-row" type="button"><span class="tool-label">학습지 인쇄</span><span data-icon="chevron-right"></span></button>
-              <button id="open-settings-row" class="tool-row" type="button"><span class="tool-label">설정</span><span data-icon="chevron-right"></span></button>
-              <button id="open-help-row" class="tool-row" type="button"><span class="tool-label">조작법</span><span data-icon="chevron-right"></span></button>
             </div>
           </section>
           <p id="menu-notice" class="notice-slot" role="status"></p>
