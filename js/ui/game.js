@@ -6,7 +6,7 @@
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
 import { button, confirmButton, iconButton, toggle } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
-import { el, fieldRow, fillDialog } from "./dom.js";
+import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
 import { icon } from "./icons.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import {
@@ -53,7 +53,6 @@ import { createCellPicker } from "./cell-picker.js";
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../app/settings.js").Settings} Settings */
 
-const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /** 선택(Set)이 칸 목록과 같은가(빈 목록은 늘 아니다) */

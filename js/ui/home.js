@@ -3,7 +3,7 @@ import { totalWins } from "../core/records.js";
 import { dailyLabel } from "../core/daily.js";
 import { button, dropdown, menuRow, segmented, setSegmented, textInput } from "./components.js";
 import { icon as iconSvg } from "./icons.js";
-import { el } from "./dom.js";
+import { byId as $, el } from "./dom.js";
 import { MAX_SEED } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { LEVELS } from "../core/difficulty.js";
@@ -48,13 +48,12 @@ const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} *
  * }} handlers
  */
 export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEditor }) => {
-  const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
   const dailyInfo = $("daily-info");
   const dailyBadges = $("daily-badges");
   const dailyButton = /** @type {HTMLButtonElement} */ ($("daily-puzzle"));
   const dailyAction = /** @type {HTMLElement} */ (dailyButton.querySelector(".daily-action"));
   dailyButton.addEventListener("click", onDaily);
-  const linkRow = /** @type {HTMLElement} */ (document.getElementById("link-row"));
+  const linkRow = $("link-row");
 
   /**
    * 공유 링크로 받은 퍼즐: 진행 중인 판이 있어 바로 열지 않았을 때 맨 위에 한 줄(누르면 연다). null이면 없앤다
@@ -75,7 +74,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
         : [])
     );
   };
-  const list = /** @type {HTMLElement} */ (document.getElementById("mode-list"));
+  const list = $("mode-list");
   // 이어서 하기 카드: 진행 중인 판이 있을 때만 보인다(원칙 2의 예외 — design-rules 테스트의 "cont")
   const cont = $("continue-card");
   const contButton = /** @type {HTMLButtonElement} */ ($("continue-game"));
@@ -83,8 +82,8 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
   const contLeft = $("continue-left");
   const contTime = $("continue-time");
   const contProgress = $("continue-progress");
-  const recordsMeta = /** @type {HTMLElement} */ (document.getElementById("records-meta"));
-  const openBox = /** @type {HTMLElement} */ (document.getElementById("open-by-number"));
+  const recordsMeta = $("records-meta");
+  const openBox = $("open-by-number");
 
   contButton.addEventListener("click", onContinue);
 
@@ -173,7 +172,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
   pasteInput.addEventListener("keydown", e => {
     if (e.key === "Enter") openPaste();
   });
-  /** @type {HTMLElement} */ (document.getElementById("custom-input")).append(
+  $("custom-input").append(
     el(
       "div",
       { class: "inline-control" },

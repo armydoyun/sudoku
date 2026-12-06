@@ -1,6 +1,6 @@
 // 시작점: 저장된 설정·기록·진행 중인 판을 읽고, 첫 화면과 게임 화면을 오간다.
 import { hydrateIcons } from "./ui/icons.js";
-import { el, fillDialog } from "./ui/dom.js";
+import { byId as $, el, fillDialog } from "./ui/dom.js";
 import { confirmButton, menuRow } from "./ui/components.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER, mountHome } from "./ui/home.js";
 import { mountGame } from "./ui/game.js";
@@ -32,8 +32,6 @@ import { downloadBackup, restoreBackup } from "./app/backup.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
 /** @typedef {import("./core/game.js").Game} Game */
-
-const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 let settings = normalizeSettings(load(KEYS.settings));
 let records = normalizeRecords(load(KEYS.records), DIFFICULTY_ORDER);

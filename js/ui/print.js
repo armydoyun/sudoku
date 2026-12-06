@@ -3,7 +3,7 @@ import { requestPuzzle } from "../app/generate-client.js";
 import { MAX_SEED, noteDigits } from "../core/game.js";
 import { practiceScene } from "../core/practice.js";
 import { button, dropdown, segmented, setSegmented, toggle } from "./components.js";
-import { el, fieldRow, fillDialog } from "./dom.js";
+import { byId, el, fieldRow, fillDialog } from "./dom.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER } from "./home.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
@@ -116,7 +116,7 @@ const sheets = (puzzles, { worksheet, answers, current, perSheet }) => {
  * @param {{ nextSeed: () => number, source?: { game: Game, name: string } }} config
  */
 export const openPrint = (dialog, { nextSeed, source }) => {
-  const output = /** @type {HTMLElement} */ (document.getElementById("print-output"));
+  const output = byId("print-output");
   const body = el("div", { class: "print-settings" });
   const preview = el("div", { class: "print-preview", "aria-label": "인쇄 미리보기" });
   const notice = el("p", { class: "notice-slot", role: "status" });
