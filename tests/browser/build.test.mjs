@@ -178,8 +178,16 @@ test("퍼즐 인쇄: 320px에서 원본과 풀던 판을 구분하고 정답을 
     assert.equal(await page.locator("#app").isVisible(), false);
     assert.equal(await dialog.isVisible(), false);
     assert.ok(await page.locator("#print-output").isVisible());
-    const pdf = await page.pdf({ preferCSSPageSize: true });
-    assert.equal(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length, 2);
+    for (const scale of [1, 1.2]) {
+      const pdf = await page.pdf({ preferCSSPageSize: true, scale });
+      assert.equal(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length, 2);
+    }
+    await page.emulateMedia({ media: "screen" });
+    await dialog.getByRole("switch", { name: "정답지 포함" }).uncheck();
+    await dialog.locator("#print-submit").click();
+    await page.emulateMedia({ media: "print" });
+    const puzzleOnly = await page.pdf({ preferCSSPageSize: true, scale: 1.2 });
+    assert.equal(puzzleOnly.toString("latin1").match(/\/Type \/Page\b/g)?.length, 1);
     await page.emulateMedia({ media: "screen" });
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
@@ -230,8 +238,22 @@ test("학습지 인쇄: 난이도와 문제 수로 다른 퍼즐을 만들고 �
       window.print = () => {};
     });
     await print.click();
-    const pdf = await page.pdf({ preferCSSPageSize: true });
-    assert.equal(pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length, 5);
+    const pageCount = async (/** @type {import("playwright").PDFOptions} */ options) =>
+      (await page.pdf(options)).toString("latin1").match(/\/Type \/Page\b/g)?.length;
+    assert.equal(await pageCount({ preferCSSPageSize: true, scale: 1.2 }), 5, "120%에서도 한 장에 두 문제");
+
+    const compact = dialog.getByRole("button", { name: "장당 4문제" });
+    await compact.click();
+    assert.equal(await compact.getAttribute("aria-pressed"), "true");
+    assert.equal(await dialog.locator(".print-worksheet").count(), 2);
+    assert.equal(await dialog.locator(".print-worksheet").first().locator(".print-grid").count(), 4);
+    assert.deepEqual(await problems.locator("figcaption").allTextContents(), captions);
+    await print.click();
+    assert.equal(await pageCount({ preferCSSPageSize: true }), 4);
+    assert.equal(await pageCount({ format: "Letter", scale: 1.2 }), 4);
+    await dialog.getByRole("switch", { name: "정답지 포함" }).uncheck();
+    await print.click();
+    assert.equal(await pageCount({ preferCSSPageSize: true, scale: 1.2 }), 2);
     await dialog.locator("#print-quantity").click();
     await dialog.locator('#print-quantity-list [data-value="2"]').click();
     assert.ok(await print.isDisabled());

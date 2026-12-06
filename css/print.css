@@ -43,7 +43,7 @@
   gap: var(--space-4);
 }
 
-.print-answer-sheet .print-boards {
+.print-two-columns .print-boards {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -139,25 +139,30 @@
   }
 
   .print-page h3 {
-    margin: 0 0 7mm;
-    font-size: 16pt;
+    margin: 0 0 4mm;
+    font-size: 14pt;
   }
 
   .print-boards {
-    gap: 8mm;
+    gap: 6mm;
   }
 
+  /* A4 안에 제목·번호와 두 줄의 퍼즐이 들어갈 자리를 남긴다. 확대 시에는 칸 폭 안으로 줄인다. */
   .print-puzzle {
-    width: 150mm;
+    max-width: 150mm;
     break-inside: avoid;
   }
 
   .print-worksheet .print-puzzle {
-    width: 104mm;
+    max-width: 91mm;
+  }
+
+  .print-two-columns .print-puzzle {
+    max-width: 82mm;
   }
 
   .print-answer-sheet .print-puzzle {
-    width: 78mm;
+    max-width: 78mm;
   }
 
   .print-puzzle figcaption {
