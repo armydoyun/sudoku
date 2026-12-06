@@ -526,6 +526,13 @@ test("데스 블로섬과 니시오 강제 체인의 자세한 근거와 요약�
       assert.ok((await page.locator("#hint-chip").textContent()).includes(name));
       assert.match(await hintText(page), evidence);
       assert.equal(await page.locator("#hint-apply").isDisabled(), true);
+      if (id === "forcing-chain") {
+        await page.keyboard.press("ArrowRight");
+        assert.match(await hintText(page), /같은 8열에 있는 3행 8열의 7.*빠져요/);
+        assert.equal(await page.locator('.hint-candidates[data-cell="25"] .mark-assumed-out').textContent(), "7");
+        assert.equal(await page.locator('.hint-candidates[data-cell="25"] .mark-assumed-in').textContent(), "3");
+        await page.keyboard.press("Home");
+      }
       const detail = page.locator("#hint-detail-toggle");
       await detail.click();
       assert.equal(await page.locator("#hint-dots").textContent(), "1/2");

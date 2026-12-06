@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { applyHintStep, place, serializeGame, restoreGame, toggleNote } from "../../js/core/game.js";
 import { createPractice, practiceProgress, practiceScene } from "../../js/core/practice.js";
 import { PRACTICE_BOARDS } from "../../js/core/practice-boards.js";
-import { bit, createGrid, digitsOf } from "../../js/core/logic/grid.js";
+import { UNITS, bit, createGrid, digitsOf } from "../../js/core/logic/grid.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { makeStep } from "../../js/core/logic/step.js";
 import { explainStep, explainStepForDetail, isExpertTechnique } from "../../js/core/hint-explanation.js";
@@ -38,12 +38,25 @@ for (const { id, find } of ALL_TECHNIQUES) {
           `${id}: 앞 장면 없이 읽히는 규칙`
         );
         assert.deepEqual(rule.visual.units, conclusion.visual.units);
-        assert.deepEqual(rule.visual.cells, conclusion.visual.cells);
-        assert.deepEqual(rule.visual.links, conclusion.visual.links);
+        const target = scene.step.placements[0]?.[0];
         assert.deepEqual(
-          rule.visual.cands,
-          conclusion.visual.cands.filter(mark => !["off", "place"].includes(mark.role))
+          rule.visual.cells,
+          id === "hidden-single"
+            ? conclusion.visual.cells.filter(mark => mark.cell !== target)
+            : conclusion.visual.cells
         );
+        assert.deepEqual(rule.visual.links, conclusion.visual.links);
+        if (id === "bug-plus-one") {
+          assert.deepEqual(
+            rule.visual.cands.map(({ cell, digit, role }) => [cell, digit, role]),
+            digitsOf(scene.cands[target]).map(digit => [target, digit, "on"])
+          );
+        } else {
+          assert.deepEqual(
+            rule.visual.cands,
+            conclusion.visual.cands.filter(mark => !["off", "place"].includes(mark.role))
+          );
+        }
         assert.deepEqual(conclusion, detailed.at(-1), `${id}: 두 모드에서 같은 결론과 그림`);
         // 첫 결과 이후에도 찾는 확정·제거가 정답과 일치하는지 표본을 확인한다.
         let checked = 0;
@@ -61,6 +74,57 @@ for (const { id, find } of ALL_TECHNIQUES) {
     assert.equal(boards.size, originals.length * 9);
   });
 }
+
+test("니시오 자세히: 싱글과 모순에서 원래 후보가 막힌 이유를 그림으로 표시한다", () => {
+  const game = createPractice("forcing-chain", 0);
+  const scene = practiceScene(game);
+  const frames = explainStepForDetail(scene, game.board, "full");
+  assert.match(frames[1].text, /1행 8열에 7을 넣으면 같은 8열에 있는 3행 8열의 7/);
+  assert.deepEqual(
+    frames[1].visual.cands.map(({ cell, digit, role }) => [cell, digit, role]),
+    [
+      [7, 7, "assumed-in"],
+      [25, 7, "assumed-out"],
+      [25, 3, "assumed-in"],
+    ]
+  );
+  const { unit, digit } = scene.step.forcing.contradiction;
+  assert.deepEqual(
+    frames
+      .at(-2)
+      .visual.cands.filter(mark => mark.role === "assumed-out")
+      .map(mark => mark.cell)
+      .sort((a, b) => a - b),
+    UNITS[unit].filter(cell => scene.cands[cell] & bit(digit))
+  );
+});
+
+test("요약: 현재 후보의 전제와 해법별 근거를 짚고 확정 숫자는 결론에 둔다", () => {
+  const rule = (id, sequence = 0) => {
+    const game = createPractice(id, sequence);
+    const scene = practiceScene(game);
+    return explainStepForDetail(scene, game.board, "brief")[0].text;
+  };
+  assert.match(rule("naked-single", 3), /이미 제외된 7.*9행 7열/);
+  assert.match(rule("w-wing"), /2행 7열.*3행 2열.*1행.*1행 2열, 1행 7열/);
+  assert.match(rule("unique-rectangle-3"), /추가 숫자.*한 자리.*함께/);
+  assert.match(rule("unique-rectangle-4"), /자리는 지붕.*다른 지붕/);
+  assert.match(rule("hidden-rectangle"), /두 이웃 모서리.*맞은편 모서리/);
+  assert.match(rule("3d-medusa"), /A의 .*행 .*열.*B의 .*행 .*열/);
+  assert.doesNotMatch(rule("hidden-single"), /4행 5열/);
+  assert.doesNotMatch(rule("bug-plus-one"), /7/);
+  assert.match(rule("bug-plus-one"), /미배치 숫자 자리가 모두 두 곳/);
+});
+
+test("데스 블로섬: 요약은 공통 후보에 집중하고 자세히는 묶음의 제거 전후를 보여 준다", () => {
+  const game = createPractice("death-blossom", 0);
+  const scene = practiceScene(game);
+  const [rule] = explainStepForDetail(scene, game.board, "brief");
+  const [, petal] = explainStepForDetail(scene, game.board, "full");
+  assert.match(rule.text, /칸 수만큼 남은 숫자.*9/);
+  assert.doesNotMatch(rule.text, /3행 5열, 7행 5열/);
+  assert.match(petal.text, /2·3·6·9.*2 후보가 빠져요.*3·6·9/);
+});
 
 test("정리된 시작 후보와 진행 메모가 따로 복원된다", () => {
   const game = createPractice("jellyfish", 4);
