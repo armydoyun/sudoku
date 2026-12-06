@@ -1038,6 +1038,7 @@ body[data-pad="hide"] .key-guide {
 .timeline-track {
   display: flex;
   gap: 2px;
+  min-width: 0;
   height: 8px;
 }
 
@@ -1063,6 +1064,24 @@ body[data-pad="hide"] .key-guide {
 }
 
 .timeline-seg.is-current {
+  box-shadow: inset 0 0 0 var(--border-w) var(--accent);
+}
+
+/* 단계가 아주 많은 힌트(예: Easter Monster의 다음 숫자): 칸을 틈 없이 한 막대로 잇고, 칸 사이는 가는 선으로만 나눈다 */
+.hint-timeline.is-dense .timeline-track {
+  gap: 0;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  box-shadow: inset 0 0 0 var(--border-w) var(--border);
+}
+
+.hint-timeline.is-dense .timeline-seg {
+  min-width: 0;
+  border-radius: 0;
+  box-shadow: inset -1px 0 0 var(--border);
+}
+
+.hint-timeline.is-dense .timeline-seg.is-current {
   box-shadow: inset 0 0 0 var(--border-w) var(--accent);
 }
 

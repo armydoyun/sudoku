@@ -1922,6 +1922,44 @@ test("Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거�
   }
 });
 
+test("Easter Monster: 단계가 아주 많은 다음 숫자 힌트도 장면 바가 카드 안에 들어간다", async () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    const { ctx, page, errors } = await openApp({ viewport });
+    try {
+      await openCustomTab(page);
+      await page.locator("#paste-puzzle").fill(EASTER_MONSTER);
+      await page.locator("#paste-puzzle-go").click();
+      await waitBoard(page);
+      // 첫 다음 숫자(SK 루프를 거친다)를 넣고, 다음 숫자를 다시 보면 수십 단계짜리 힌트다
+      await page.keyboard.press("h");
+      await page.keyboard.press("End");
+      await page.locator("#hint-apply").click();
+      await page.keyboard.press("h");
+      const segments = await page.locator(".hint-timeline .timeline-seg").count();
+      assert.ok(segments > 40, `${viewport.width}: ${segments}단계`);
+      const box = await page.evaluate(() => {
+        const bar = /** @type {HTMLElement} */ (document.querySelector(".hint-timeline"));
+        const track = /** @type {HTMLElement} */ (document.querySelector(".timeline-track"));
+        const last = /** @type {HTMLElement} */ (track.lastElementChild);
+        return {
+          bar: bar.getBoundingClientRect().right,
+          parent: /** @type {HTMLElement} */ (bar.parentElement).getBoundingClientRect().right,
+          last: last.getBoundingClientRect().right,
+          overflow: track.scrollWidth - track.clientWidth,
+        };
+      });
+      assert.ok(box.last <= box.bar + 1 && box.bar <= box.parent + 1, `${viewport.width}: ${JSON.stringify(box)}`);
+      assert.equal(box.overflow, 0, `${viewport.width}`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 알리고, 고치면 시작한다. 진행 중인 판은 그대로", async () => {
   const { ctx, page, errors } = await openApp();
   // 진행 중인 판을 하나 만들어 둔다

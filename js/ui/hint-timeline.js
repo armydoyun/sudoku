@@ -159,6 +159,8 @@ export const createTimeline = ({ onJump }) => {
         );
         hideTip();
       }
+      // 단계가 많아 칸(최소 4px + 틈 2px)이 막대에 다 들어가지 않으면 틈 없이 이어 붙인다(막대가 카드 밖으로 나가지 않게)
+      element.classList.toggle("is-dense", groups.length * 6 > (track.clientWidth || 240));
       current = frame;
       const visible = groups.length > 1 || total >= 6;
       element.classList.toggle("is-invisible", !visible);
