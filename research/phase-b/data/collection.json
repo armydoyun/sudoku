@@ -1,0 +1,376 @@
+{
+  "baseline": {
+    "sourceRef": "d30a31c23ad5dfd526898a89a0312a9fdc648bd8",
+    "cap": 8,
+    "coverage": [
+      {
+        "name": "Easter Monster",
+        "steps": 13,
+        "captured": 8,
+        "status": "sample-cap"
+      },
+      {
+        "name": "Inkala-2012",
+        "steps": 8,
+        "captured": 8,
+        "status": "sample-cap"
+      },
+      {
+        "name": "AI Escargot",
+        "steps": 11,
+        "captured": 8,
+        "status": "sample-cap"
+      },
+      {
+        "name": "hardest-1",
+        "steps": 67,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "hardest-2",
+        "steps": 12,
+        "captured": 8,
+        "status": "sample-cap"
+      },
+      {
+        "name": "hardest-3",
+        "steps": 80,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "hardest-4",
+        "steps": 59,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "hardest-5",
+        "steps": 59,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "hardest-7",
+        "steps": 69,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "hardest-8",
+        "steps": 62,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "hardest-9",
+        "steps": 72,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "hardest-10",
+        "steps": 70,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "hardest-11",
+        "steps": 100,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "top95-1",
+        "steps": 71,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "top95-2",
+        "steps": 72,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "top95-3",
+        "steps": 73,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "top95-4",
+        "steps": 86,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "top95-5",
+        "steps": 82,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "top95-6",
+        "steps": 74,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "top95-7",
+        "steps": 103,
+        "captured": 3,
+        "status": "solved"
+      },
+      {
+        "name": "top95-8",
+        "steps": 79,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "top95-9",
+        "steps": 108,
+        "captured": 7,
+        "status": "solved"
+      },
+      {
+        "name": "top95-10",
+        "steps": 79,
+        "captured": 0,
+        "status": "solved"
+      },
+      {
+        "name": "Golden Nugget",
+        "steps": 0,
+        "captured": 0,
+        "status": "stalled"
+      },
+      {
+        "name": "Platinum Blonde",
+        "steps": 1,
+        "captured": 0,
+        "status": "stalled"
+      },
+      {
+        "name": "SilverPlate",
+        "steps": 0,
+        "captured": 0,
+        "status": "stalled"
+      },
+      {
+        "name": "colx001",
+        "steps": 2,
+        "captured": 0,
+        "status": "stalled"
+      },
+      {
+        "name": "colx134",
+        "steps": 0,
+        "captured": 0,
+        "status": "stalled"
+      },
+      {
+        "name": "tarek071",
+        "steps": 3,
+        "captured": 2,
+        "status": "stalled"
+      }
+    ],
+    "steps": {
+      "Easter Monster:4": 4,
+      "Easter Monster:5": 5,
+      "Easter Monster:6": 6,
+      "Easter Monster:8": 8,
+      "Easter Monster:9": 9,
+      "Easter Monster:10": 10,
+      "Easter Monster:11": 11,
+      "Easter Monster:12": 12,
+      "Inkala-2012:0": 0,
+      "Inkala-2012:1": 1,
+      "Inkala-2012:2": 2,
+      "Inkala-2012:3": 3,
+      "Inkala-2012:4": 4,
+      "Inkala-2012:5": 5,
+      "Inkala-2012:6": 6,
+      "Inkala-2012:7": 7,
+      "AI Escargot:2": 2,
+      "AI Escargot:3": 3,
+      "AI Escargot:4": 4,
+      "AI Escargot:5": 5,
+      "AI Escargot:6": 6,
+      "AI Escargot:7": 7,
+      "AI Escargot:8": 8,
+      "AI Escargot:10": 10,
+      "hardest-2:4": 4,
+      "hardest-2:5": 5,
+      "hardest-2:6": 6,
+      "hardest-2:7": 7,
+      "hardest-2:8": 8,
+      "hardest-2:9": 9,
+      "hardest-2:10": 10,
+      "hardest-2:11": 11,
+      "top95-7:17": 17,
+      "top95-7:18": 18,
+      "top95-7:22": 22,
+      "top95-9:17": 17,
+      "top95-9:18": 18,
+      "top95-9:19": 19,
+      "top95-9:21": 21,
+      "top95-9:29": 29,
+      "top95-9:39": 39,
+      "top95-9:41": 41,
+      "tarek071:1": 1,
+      "tarek071:2": 2
+    }
+  },
+  "holdout": {
+    "coverage": {
+      "puzzles6_forum_hardest_1106": {
+        "eligible": 42,
+        "solved": 0,
+        "stalled": 48,
+        "invalid": 0
+      },
+      "puzzles5_forum_hardest_1905_11+": {
+        "eligible": 65,
+        "solved": 0,
+        "stalled": 15,
+        "invalid": 0
+      },
+      "puzzles3_magictour_top1465": {
+        "eligible": 14,
+        "solved": 16,
+        "stalled": 0,
+        "invalid": 0
+      }
+    },
+    "eligible": 121,
+    "states": 121,
+    "families": 121,
+    "steps": {
+      "puzzles6_forum_hardest_1106:96": 5,
+      "puzzles6_forum_hardest_1106:106": 1,
+      "puzzles6_forum_hardest_1106:374": 2,
+      "puzzles6_forum_hardest_1106:135": 3,
+      "puzzles6_forum_hardest_1106:350": 3,
+      "puzzles6_forum_hardest_1106:22": 2,
+      "puzzles6_forum_hardest_1106:259": 2,
+      "puzzles6_forum_hardest_1106:108": 1,
+      "puzzles6_forum_hardest_1106:187": 1,
+      "puzzles6_forum_hardest_1106:321": 3,
+      "puzzles6_forum_hardest_1106:24": 1,
+      "puzzles6_forum_hardest_1106:82": 1,
+      "puzzles6_forum_hardest_1106:340": 0,
+      "puzzles6_forum_hardest_1106:10": 3,
+      "puzzles6_forum_hardest_1106:85": 2,
+      "puzzles6_forum_hardest_1106:150": 1,
+      "puzzles6_forum_hardest_1106:175": 2,
+      "puzzles6_forum_hardest_1106:95": 2,
+      "puzzles6_forum_hardest_1106:251": 1,
+      "puzzles6_forum_hardest_1106:114": 0,
+      "puzzles6_forum_hardest_1106:345": 2,
+      "puzzles6_forum_hardest_1106:23": 1,
+      "puzzles6_forum_hardest_1106:38": 1,
+      "puzzles6_forum_hardest_1106:36": 2,
+      "puzzles6_forum_hardest_1106:205": 1,
+      "puzzles6_forum_hardest_1106:254": 1,
+      "puzzles6_forum_hardest_1106:41": 1,
+      "puzzles6_forum_hardest_1106:184": 1,
+      "puzzles6_forum_hardest_1106:161": 0,
+      "puzzles6_forum_hardest_1106:56": 4,
+      "puzzles6_forum_hardest_1106:32": 1,
+      "puzzles6_forum_hardest_1106:4": 1,
+      "puzzles6_forum_hardest_1106:9": 2,
+      "puzzles6_forum_hardest_1106:158": 2,
+      "puzzles6_forum_hardest_1106:190": 1,
+      "puzzles6_forum_hardest_1106:49": 1,
+      "puzzles6_forum_hardest_1106:6": 0,
+      "puzzles6_forum_hardest_1106:179": 4,
+      "puzzles6_forum_hardest_1106:183": 3,
+      "puzzles6_forum_hardest_1106:209": 1,
+      "puzzles6_forum_hardest_1106:207": 1,
+      "puzzles6_forum_hardest_1106:39": 3,
+      "puzzles5_forum_hardest_1905_11+:5447": 0,
+      "puzzles5_forum_hardest_1905_11+:14015": 1,
+      "puzzles5_forum_hardest_1905_11+:36036": 2,
+      "puzzles5_forum_hardest_1905_11+:46685": 1,
+      "puzzles5_forum_hardest_1905_11+:39001": 0,
+      "puzzles5_forum_hardest_1905_11+:26308": 0,
+      "puzzles5_forum_hardest_1905_11+:21702": 0,
+      "puzzles5_forum_hardest_1905_11+:6933": 0,
+      "puzzles5_forum_hardest_1905_11+:34106": 3,
+      "puzzles5_forum_hardest_1905_11+:26709": 0,
+      "puzzles5_forum_hardest_1905_11+:46183": 0,
+      "puzzles5_forum_hardest_1905_11+:38540": 0,
+      "puzzles5_forum_hardest_1905_11+:40892": 1,
+      "puzzles5_forum_hardest_1905_11+:17095": 1,
+      "puzzles5_forum_hardest_1905_11+:33535": 2,
+      "puzzles5_forum_hardest_1905_11+:43723": 1,
+      "puzzles5_forum_hardest_1905_11+:16827": 1,
+      "puzzles5_forum_hardest_1905_11+:3711": 0,
+      "puzzles5_forum_hardest_1905_11+:7860": 0,
+      "puzzles5_forum_hardest_1905_11+:10832": 1,
+      "puzzles5_forum_hardest_1905_11+:10324": 1,
+      "puzzles5_forum_hardest_1905_11+:22082": 0,
+      "puzzles5_forum_hardest_1905_11+:41451": 2,
+      "puzzles5_forum_hardest_1905_11+:10758": 4,
+      "puzzles5_forum_hardest_1905_11+:27827": 0,
+      "puzzles5_forum_hardest_1905_11+:37422": 0,
+      "puzzles5_forum_hardest_1905_11+:5156": 0,
+      "puzzles5_forum_hardest_1905_11+:45375": 0,
+      "puzzles5_forum_hardest_1905_11+:18962": 0,
+      "puzzles5_forum_hardest_1905_11+:32709": 2,
+      "puzzles5_forum_hardest_1905_11+:31551": 2,
+      "puzzles5_forum_hardest_1905_11+:4804": 0,
+      "puzzles5_forum_hardest_1905_11+:26612": 0,
+      "puzzles5_forum_hardest_1905_11+:23986": 0,
+      "puzzles5_forum_hardest_1905_11+:5866": 0,
+      "puzzles5_forum_hardest_1905_11+:16554": 1,
+      "puzzles5_forum_hardest_1905_11+:13293": 3,
+      "puzzles5_forum_hardest_1905_11+:17447": 1,
+      "puzzles5_forum_hardest_1905_11+:26439": 0,
+      "puzzles5_forum_hardest_1905_11+:9818": 0,
+      "puzzles5_forum_hardest_1905_11+:15416": 1,
+      "puzzles5_forum_hardest_1905_11+:10993": 1,
+      "puzzles5_forum_hardest_1905_11+:15912": 3,
+      "puzzles5_forum_hardest_1905_11+:45685": 0,
+      "puzzles5_forum_hardest_1905_11+:14589": 1,
+      "puzzles5_forum_hardest_1905_11+:34611": 1,
+      "puzzles5_forum_hardest_1905_11+:28415": 0,
+      "puzzles5_forum_hardest_1905_11+:33128": 1,
+      "puzzles5_forum_hardest_1905_11+:9841": 0,
+      "puzzles5_forum_hardest_1905_11+:45106": 0,
+      "puzzles5_forum_hardest_1905_11+:9417": 0,
+      "puzzles5_forum_hardest_1905_11+:12829": 1,
+      "puzzles5_forum_hardest_1905_11+:5543": 0,
+      "puzzles5_forum_hardest_1905_11+:904": 0,
+      "puzzles5_forum_hardest_1905_11+:13510": 1,
+      "puzzles5_forum_hardest_1905_11+:5220": 0,
+      "puzzles5_forum_hardest_1905_11+:8489": 0,
+      "puzzles5_forum_hardest_1905_11+:8582": 0,
+      "puzzles5_forum_hardest_1905_11+:42447": 1,
+      "puzzles5_forum_hardest_1905_11+:34799": 3,
+      "puzzles5_forum_hardest_1905_11+:2549": 0,
+      "puzzles5_forum_hardest_1905_11+:35970": 1,
+      "puzzles5_forum_hardest_1905_11+:5099": 0,
+      "puzzles5_forum_hardest_1905_11+:45848": 0,
+      "puzzles5_forum_hardest_1905_11+:15227": 1,
+      "puzzles3_magictour_top1465:740": 7,
+      "puzzles3_magictour_top1465:581": 12,
+      "puzzles3_magictour_top1465:405": 11,
+      "puzzles3_magictour_top1465:621": 9,
+      "puzzles3_magictour_top1465:611": 21,
+      "puzzles3_magictour_top1465:334": 9,
+      "puzzles3_magictour_top1465:226": 3,
+      "puzzles3_magictour_top1465:618": 16,
+      "puzzles3_magictour_top1465:390": 8,
+      "puzzles3_magictour_top1465:935": 6,
+      "puzzles3_magictour_top1465:1023": 23,
+      "puzzles3_magictour_top1465:949": 15,
+      "puzzles3_magictour_top1465:553": 14,
+      "puzzles3_magictour_top1465:458": 9
+    }
+  }
+}

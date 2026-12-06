@@ -1,0 +1,11 @@
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.evaluate: Target page, context or browser has been closed
+    at sample (/workspace/sudoku/tools/benchmark-forcing-browser.mjs:63:8)
+    at /workspace/sudoku/tools/benchmark-forcing-browser.mjs:113:29 {
+  log: []
+}
+
+Node.js v22.16.0

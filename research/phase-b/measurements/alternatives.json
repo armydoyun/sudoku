@@ -1,0 +1,6698 @@
+[
+  {
+    "id": "Easter Monster:4",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 51,
+    "after": 35,
+    "forward": 35,
+    "forwardBranch": 35,
+    "otherOrder": 35,
+    "exact": 35,
+    "attempts": 70,
+    "sweeps": 2,
+    "variants": [
+      131,
+      70,
+      131
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 34,
+      "hidden-single": 14,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 17,
+      "hidden-single": 7,
+      "split-choices": 1
+    },
+    "visits": 1679,
+    "nodes": 39,
+    "searchCapped": false,
+    "clauses": 96,
+    "multiClauses": 31,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Easter Monster:5",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 7,
+    "after": 7,
+    "forward": 7,
+    "forwardBranch": 7,
+    "otherOrder": 7,
+    "exact": 7,
+    "attempts": 4,
+    "sweeps": 1,
+    "variants": [
+      4,
+      4,
+      4
+    ],
+    "reasonCounts": {
+      "terminal-unit": 1,
+      "hidden-single": 3
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 3
+    },
+    "visits": 13,
+    "nodes": 4,
+    "searchCapped": false,
+    "clauses": 11,
+    "multiClauses": 0,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Easter Monster:6",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 61,
+    "after": 44,
+    "forward": 44,
+    "forwardBranch": 44,
+    "otherOrder": 44,
+    "exact": 44,
+    "attempts": 89,
+    "sweeps": 2,
+    "variants": [
+      129,
+      89,
+      129
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 54,
+      "hidden-single": 10,
+      "terminal-cell": 2,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 27,
+      "hidden-single": 5,
+      "terminal-cell": 1,
+      "split-choices": 1
+    },
+    "visits": 2580,
+    "nodes": 44,
+    "searchCapped": false,
+    "clauses": 119,
+    "multiClauses": 40,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Easter Monster:8",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 17,
+    "after": 16,
+    "forward": 16,
+    "forwardBranch": 16,
+    "otherOrder": 16,
+    "exact": 16,
+    "attempts": 27,
+    "sweeps": 2,
+    "variants": [
+      27,
+      27,
+      27
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 16,
+      "hidden-single": 6
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 8,
+      "hidden-single": 3
+    },
+    "visits": 246,
+    "nodes": 13,
+    "searchCapped": false,
+    "clauses": 27,
+    "multiClauses": 5,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Easter Monster:9",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 7,
+    "after": 7,
+    "forward": 7,
+    "forwardBranch": 7,
+    "otherOrder": 7,
+    "exact": 7,
+    "attempts": 4,
+    "sweeps": 1,
+    "variants": [
+      4,
+      4,
+      4
+    ],
+    "reasonCounts": {
+      "terminal-unit": 1,
+      "hidden-single": 3
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 3
+    },
+    "visits": 13,
+    "nodes": 4,
+    "searchCapped": false,
+    "clauses": 11,
+    "multiClauses": 0,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Easter Monster:10",
+    "cohort": "baseline",
+    "kind": "Net linear",
+    "before": 23,
+    "after": 19,
+    "forward": 19,
+    "forwardBranch": 19,
+    "otherOrder": 19,
+    "exact": 19,
+    "attempts": 36,
+    "sweeps": 2,
+    "variants": [
+      36,
+      36,
+      36
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 20,
+      "naked-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 10,
+      "naked-single": 4
+    },
+    "visits": 440,
+    "nodes": 16,
+    "searchCapped": false,
+    "clauses": 40,
+    "multiClauses": 13,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Easter Monster:11",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 68,
+    "after": 58,
+    "forward": 58,
+    "forwardBranch": 58,
+    "otherOrder": 58,
+    "exact": 58,
+    "attempts": 110,
+    "sweeps": 2,
+    "variants": [
+      110,
+      110,
+      110
+    ],
+    "reasonCounts": {
+      "terminal-cell": 6,
+      "naked-single": 82,
+      "hidden-single": 10,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 3,
+      "naked-single": 41,
+      "hidden-single": 5,
+      "split-choices": 1
+    },
+    "visits": 3685,
+    "nodes": 50,
+    "searchCapped": false,
+    "clauses": 131,
+    "multiClauses": 23,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Easter Monster:12",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 49,
+    "after": 44,
+    "forward": 44,
+    "forwardBranch": 44,
+    "otherOrder": 44,
+    "exact": 44,
+    "attempts": 77,
+    "sweeps": 2,
+    "variants": [
+      114,
+      77,
+      114
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 30,
+      "hidden-single": 34
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 15,
+      "hidden-single": 17
+    },
+    "visits": 1935,
+    "nodes": 37,
+    "searchCapped": false,
+    "clauses": 91,
+    "multiClauses": 24,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Inkala-2012:0",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 39,
+    "after": 33,
+    "forward": 33,
+    "forwardBranch": 33,
+    "otherOrder": 33,
+    "exact": 33,
+    "attempts": 56,
+    "sweeps": 2,
+    "variants": [
+      83,
+      56,
+      83
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "hidden-single": 24,
+      "naked-single": 18
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "hidden-single": 12,
+      "naked-single": 9
+    },
+    "visits": 1071,
+    "nodes": 25,
+    "searchCapped": false,
+    "clauses": 86,
+    "multiClauses": 13,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Inkala-2012:1",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 59,
+    "after": 53,
+    "forward": 53,
+    "forwardBranch": 53,
+    "otherOrder": 53,
+    "exact": 53,
+    "attempts": 96,
+    "sweeps": 2,
+    "variants": [
+      96,
+      96,
+      96
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 52,
+      "hidden-single": 32
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 26,
+      "hidden-single": 16
+    },
+    "visits": 2769,
+    "nodes": 45,
+    "searchCapped": false,
+    "clauses": 135,
+    "multiClauses": 29,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Inkala-2012:2",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 49,
+    "after": 36,
+    "forward": 36,
+    "forwardBranch": 36,
+    "otherOrder": 36,
+    "exact": 36,
+    "attempts": 69,
+    "sweeps": 2,
+    "variants": [
+      103,
+      69,
+      103
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 22,
+      "hidden-single": 26,
+      "terminal-unit": 4,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 11,
+      "hidden-single": 13,
+      "terminal-unit": 2,
+      "split-choices": 1
+    },
+    "visits": 1602,
+    "nodes": 34,
+    "searchCapped": false,
+    "clauses": 100,
+    "multiClauses": 19,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Inkala-2012:3",
+    "cohort": "baseline",
+    "kind": "Net linear",
+    "before": 24,
+    "after": 22,
+    "forward": 22,
+    "forwardBranch": 22,
+    "otherOrder": 22,
+    "exact": 22,
+    "attempts": 40,
+    "sweeps": 2,
+    "variants": [
+      40,
+      40,
+      40
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 8,
+      "hidden-single": 28
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 4,
+      "hidden-single": 14
+    },
+    "visits": 479,
+    "nodes": 19,
+    "searchCapped": false,
+    "clauses": 55,
+    "multiClauses": 8,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Inkala-2012:4",
+    "cohort": "baseline",
+    "kind": "Net linear",
+    "before": 26,
+    "after": 22,
+    "forward": 22,
+    "forwardBranch": 22,
+    "otherOrder": 22,
+    "exact": 22,
+    "attempts": 42,
+    "sweeps": 2,
+    "variants": [
+      83,
+      42,
+      83
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 8,
+      "hidden-single": 28
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 4,
+      "hidden-single": 14
+    },
+    "visits": 547,
+    "nodes": 19,
+    "searchCapped": false,
+    "clauses": 59,
+    "multiClauses": 9,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Inkala-2012:5",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 36,
+    "after": 30,
+    "forward": 30,
+    "forwardBranch": 30,
+    "otherOrder": 30,
+    "exact": 30,
+    "attempts": 50,
+    "sweeps": 2,
+    "variants": [
+      73,
+      50,
+      73
+    ],
+    "reasonCounts": {
+      "terminal-unit": 10,
+      "naked-single": 22,
+      "hidden-single": 12
+    },
+    "terminalReasons": {
+      "terminal-unit": 5,
+      "naked-single": 11,
+      "hidden-single": 6
+    },
+    "visits": 897,
+    "nodes": 22,
+    "searchCapped": false,
+    "clauses": 69,
+    "multiClauses": 16,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Inkala-2012:6",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 35,
+    "after": 32,
+    "forward": 32,
+    "forwardBranch": 32,
+    "otherOrder": 32,
+    "exact": 32,
+    "attempts": 51,
+    "sweeps": 2,
+    "variants": [
+      76,
+      51,
+      76
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 36,
+      "hidden-single": 6,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 18,
+      "hidden-single": 3,
+      "split-choices": 1
+    },
+    "visits": 844,
+    "nodes": 24,
+    "searchCapped": false,
+    "clauses": 72,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "Inkala-2012:7",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 53,
+    "after": 45,
+    "forward": 45,
+    "forwardBranch": 45,
+    "otherOrder": 45,
+    "exact": 45,
+    "attempts": 82,
+    "sweeps": 2,
+    "variants": [
+      200,
+      82,
+      200
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 34,
+      "hidden-single": 32,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 17,
+      "hidden-single": 16,
+      "split-choices": 1
+    },
+    "visits": 2159,
+    "nodes": 37,
+    "searchCapped": false,
+    "clauses": 115,
+    "multiClauses": 23,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "AI Escargot:2",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 41,
+    "after": 38,
+    "forward": 38,
+    "forwardBranch": 38,
+    "otherOrder": 38,
+    "exact": 38,
+    "attempts": 63,
+    "sweeps": 2,
+    "variants": [
+      63,
+      63,
+      63
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 50,
+      "terminal-unit": 2,
+      "hidden-single": 6
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 25,
+      "terminal-unit": 1,
+      "hidden-single": 3
+    },
+    "visits": 1228,
+    "nodes": 30,
+    "searchCapped": false,
+    "clauses": 80,
+    "multiClauses": 13,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "AI Escargot:3",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 52,
+    "after": 40,
+    "forward": 40,
+    "forwardBranch": 40,
+    "otherOrder": 40,
+    "exact": 40,
+    "attempts": 76,
+    "sweeps": 2,
+    "variants": [
+      111,
+      76,
+      111
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 24,
+      "naked-single": 30,
+      "terminal-cell": 4,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 12,
+      "naked-single": 15,
+      "terminal-cell": 2,
+      "split-choices": 1
+    },
+    "visits": 1907,
+    "nodes": 32,
+    "searchCapped": false,
+    "clauses": 101,
+    "multiClauses": 25,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "AI Escargot:4",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 69,
+    "after": 49,
+    "forward": 69,
+    "forwardBranch": 69,
+    "otherOrder": 49,
+    "exact": 49,
+    "attempts": 102,
+    "sweeps": 2,
+    "variants": [
+      256,
+      144,
+      256
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 58,
+      "terminal-unit": 2,
+      "hidden-single": 18,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 29,
+      "terminal-unit": 1,
+      "hidden-single": 9,
+      "split-choices": 1
+    },
+    "visits": 3316,
+    "nodes": 41,
+    "searchCapped": false,
+    "clauses": 156,
+    "multiClauses": 45,
+    "cap": false,
+    "variantsCapped": true,
+    "capsByOrder": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "AI Escargot:5",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 31,
+    "after": 25,
+    "forward": 25,
+    "forwardBranch": 25,
+    "otherOrder": 25,
+    "exact": 25,
+    "attempts": 40,
+    "sweeps": 2,
+    "variants": [
+      59,
+      40,
+      59
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 20,
+      "terminal-unit": 6,
+      "hidden-single": 6
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 10,
+      "terminal-unit": 3,
+      "hidden-single": 3
+    },
+    "visits": 610,
+    "nodes": 17,
+    "searchCapped": false,
+    "clauses": 50,
+    "multiClauses": 5,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "AI Escargot:6",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 75,
+    "after": 56,
+    "forward": 56,
+    "forwardBranch": 56,
+    "otherOrder": 56,
+    "exact": 56,
+    "attempts": 115,
+    "sweeps": 2,
+    "variants": [
+      217,
+      115,
+      217
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 58,
+      "hidden-single": 34,
+      "terminal-cell": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 29,
+      "hidden-single": 17,
+      "terminal-cell": 1
+    },
+    "visits": 4208,
+    "nodes": 48,
+    "searchCapped": false,
+    "clauses": 160,
+    "multiClauses": 39,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "AI Escargot:7",
+    "cohort": "baseline",
+    "kind": "Net linear",
+    "before": 35,
+    "after": 23,
+    "forward": 23,
+    "forwardBranch": 23,
+    "otherOrder": 23,
+    "exact": 23,
+    "attempts": 52,
+    "sweeps": 2,
+    "variants": [
+      98,
+      52,
+      98
+    ],
+    "reasonCounts": {
+      "terminal-cell": 6,
+      "naked-single": 30,
+      "hidden-single": 4
+    },
+    "terminalReasons": {
+      "terminal-cell": 3,
+      "naked-single": 15,
+      "hidden-single": 2
+    },
+    "visits": 921,
+    "nodes": 20,
+    "searchCapped": false,
+    "clauses": 65,
+    "multiClauses": 18,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "AI Escargot:8",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 38,
+    "after": 31,
+    "forward": 31,
+    "forwardBranch": 31,
+    "otherOrder": 31,
+    "exact": 31,
+    "attempts": 53,
+    "sweeps": 2,
+    "variants": [
+      78,
+      53,
+      78
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 22,
+      "hidden-single": 18,
+      "terminal-unit": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 11,
+      "hidden-single": 9,
+      "terminal-unit": 1
+    },
+    "visits": 963,
+    "nodes": 23,
+    "searchCapped": false,
+    "clauses": 66,
+    "multiClauses": 17,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "AI Escargot:10",
+    "cohort": "baseline",
+    "kind": "Net linear",
+    "before": 25,
+    "after": 18,
+    "forward": 18,
+    "forwardBranch": 18,
+    "otherOrder": 18,
+    "exact": 18,
+    "attempts": 37,
+    "sweeps": 2,
+    "variants": [
+      55,
+      37,
+      55
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 16,
+      "hidden-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 8,
+      "hidden-single": 4
+    },
+    "visits": 516,
+    "nodes": 16,
+    "searchCapped": false,
+    "clauses": 47,
+    "multiClauses": 11,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "hardest-2:4",
+    "cohort": "baseline",
+    "kind": "Net linear",
+    "before": 25,
+    "after": 23,
+    "forward": 23,
+    "forwardBranch": 23,
+    "otherOrder": 23,
+    "exact": 23,
+    "attempts": 42,
+    "sweeps": 2,
+    "variants": [
+      42,
+      42,
+      42
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 26,
+      "hidden-single": 10
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 13,
+      "hidden-single": 5
+    },
+    "visits": 575,
+    "nodes": 20,
+    "searchCapped": false,
+    "clauses": 49,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "hardest-2:5",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 66,
+    "after": 39,
+    "forward": 39,
+    "forwardBranch": 39,
+    "otherOrder": 39,
+    "exact": 36,
+    "attempts": 89,
+    "sweeps": 2,
+    "variants": [
+      232,
+      122,
+      200
+    ],
+    "reasonCounts": {
+      "terminal-unit": 14,
+      "naked-single": 42,
+      "hidden-single": 6
+    },
+    "terminalReasons": {
+      "terminal-unit": 7,
+      "naked-single": 21,
+      "hidden-single": 3
+    },
+    "visits": 2834,
+    "nodes": 33,
+    "searchCapped": false,
+    "clauses": 140,
+    "multiClauses": 46,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "hardest-2:6",
+    "cohort": "baseline",
+    "kind": "Net linear",
+    "before": 26,
+    "after": 12,
+    "forward": 12,
+    "forwardBranch": 12,
+    "otherOrder": 12,
+    "exact": 12,
+    "attempts": 32,
+    "sweeps": 2,
+    "variants": [
+      110,
+      32,
+      110
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 12,
+      "hidden-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 6,
+      "hidden-single": 1
+    },
+    "visits": 427,
+    "nodes": 11,
+    "searchCapped": false,
+    "clauses": 47,
+    "multiClauses": 11,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "hardest-2:7",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 61,
+    "after": 51,
+    "forward": 51,
+    "forwardBranch": 51,
+    "otherOrder": 51,
+    "exact": 51,
+    "attempts": 96,
+    "sweeps": 2,
+    "variants": [
+      140,
+      96,
+      140
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 62,
+      "terminal-cell": 4,
+      "hidden-single": 18
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 31,
+      "terminal-cell": 2,
+      "hidden-single": 9
+    },
+    "visits": 2994,
+    "nodes": 43,
+    "searchCapped": false,
+    "clauses": 127,
+    "multiClauses": 41,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "hardest-2:8",
+    "cohort": "baseline",
+    "kind": "Net linear",
+    "before": 37,
+    "after": 27,
+    "forward": 27,
+    "forwardBranch": 27,
+    "otherOrder": 27,
+    "exact": 27,
+    "attempts": 58,
+    "sweeps": 2,
+    "variants": [
+      84,
+      58,
+      84
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 34,
+      "hidden-single": 10
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 17,
+      "hidden-single": 5
+    },
+    "visits": 1021,
+    "nodes": 24,
+    "searchCapped": false,
+    "clauses": 75,
+    "multiClauses": 23,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "hardest-2:9",
+    "cohort": "baseline",
+    "kind": "Net linear",
+    "before": 27,
+    "after": 18,
+    "forward": 18,
+    "forwardBranch": 18,
+    "otherOrder": 18,
+    "exact": 18,
+    "attempts": 39,
+    "sweeps": 2,
+    "variants": [
+      92,
+      39,
+      92
+    ],
+    "reasonCounts": {
+      "terminal-cell": 6,
+      "naked-single": 24
+    },
+    "terminalReasons": {
+      "terminal-cell": 3,
+      "naked-single": 12
+    },
+    "visits": 534,
+    "nodes": 15,
+    "searchCapped": false,
+    "clauses": 56,
+    "multiClauses": 13,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "hardest-2:10",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 70,
+    "after": 53,
+    "forward": 53,
+    "forwardBranch": 53,
+    "otherOrder": 53,
+    "exact": 53,
+    "attempts": 107,
+    "sweeps": 2,
+    "variants": [
+      252,
+      107,
+      252
+    ],
+    "reasonCounts": {
+      "terminal-cell": 6,
+      "naked-single": 58,
+      "hidden-single": 26
+    },
+    "terminalReasons": {
+      "terminal-cell": 3,
+      "naked-single": 29,
+      "hidden-single": 13
+    },
+    "visits": 3717,
+    "nodes": 45,
+    "searchCapped": false,
+    "clauses": 146,
+    "multiClauses": 38,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "hardest-2:11",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 16,
+    "after": 16,
+    "forward": 16,
+    "forwardBranch": 16,
+    "otherOrder": 16,
+    "exact": 16,
+    "attempts": 13,
+    "sweeps": 1,
+    "variants": [
+      13,
+      13,
+      13
+    ],
+    "reasonCounts": {
+      "terminal-unit": 1,
+      "naked-single": 6,
+      "hidden-single": 6
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 6,
+      "hidden-single": 6
+    },
+    "visits": 119,
+    "nodes": 13,
+    "searchCapped": false,
+    "clauses": 29,
+    "multiClauses": 2,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-7:17",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 16,
+    "after": 13,
+    "forward": 13,
+    "forwardBranch": 13,
+    "otherOrder": 13,
+    "exact": 13,
+    "attempts": 23,
+    "sweeps": 2,
+    "variants": [
+      23,
+      23,
+      23
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 14,
+      "naked-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 7,
+      "naked-single": 1
+    },
+    "visits": 180,
+    "nodes": 10,
+    "searchCapped": false,
+    "clauses": 28,
+    "multiClauses": 5,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-7:18",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 18,
+    "after": 17,
+    "forward": 17,
+    "forwardBranch": 17,
+    "otherOrder": 17,
+    "exact": 17,
+    "attempts": 29,
+    "sweeps": 2,
+    "variants": [
+      29,
+      29,
+      29
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 10,
+      "hidden-single": 16
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 5,
+      "hidden-single": 8
+    },
+    "visits": 276,
+    "nodes": 14,
+    "searchCapped": false,
+    "clauses": 32,
+    "multiClauses": 4,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-7:22",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 11,
+    "after": 10,
+    "forward": 10,
+    "forwardBranch": 10,
+    "otherOrder": 10,
+    "exact": 10,
+    "attempts": 15,
+    "sweeps": 2,
+    "variants": [
+      15,
+      15,
+      15
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 8,
+      "naked-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 4,
+      "naked-single": 1
+    },
+    "visits": 85,
+    "nodes": 7,
+    "searchCapped": false,
+    "clauses": 14,
+    "multiClauses": 0,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-9:17",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 16,
+    "after": 15,
+    "forward": 15,
+    "forwardBranch": 15,
+    "otherOrder": 15,
+    "exact": 15,
+    "attempts": 25,
+    "sweeps": 2,
+    "variants": [
+      25,
+      25,
+      25
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 6,
+      "hidden-single": 14
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 3,
+      "hidden-single": 7
+    },
+    "visits": 220,
+    "nodes": 12,
+    "searchCapped": false,
+    "clauses": 24,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-9:18",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 16,
+    "after": 13,
+    "forward": 13,
+    "forwardBranch": 13,
+    "otherOrder": 13,
+    "exact": 13,
+    "attempts": 23,
+    "sweeps": 2,
+    "variants": [
+      23,
+      23,
+      23
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 14,
+      "naked-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 7,
+      "naked-single": 1
+    },
+    "visits": 180,
+    "nodes": 10,
+    "searchCapped": false,
+    "clauses": 28,
+    "multiClauses": 5,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-9:19",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 12,
+    "after": 11,
+    "forward": 11,
+    "forwardBranch": 11,
+    "otherOrder": 11,
+    "exact": 11,
+    "attempts": 17,
+    "sweeps": 2,
+    "variants": [
+      17,
+      17,
+      17
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 12
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 6
+    },
+    "visits": 107,
+    "nodes": 8,
+    "searchCapped": false,
+    "clauses": 20,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-9:21",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 13,
+    "after": 11,
+    "forward": 11,
+    "forwardBranch": 11,
+    "otherOrder": 11,
+    "exact": 11,
+    "attempts": 18,
+    "sweeps": 2,
+    "variants": [
+      18,
+      18,
+      18
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "hidden-single": 10
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "hidden-single": 5
+    },
+    "visits": 121,
+    "nodes": 9,
+    "searchCapped": false,
+    "clauses": 18,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-9:29",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 13,
+    "after": 10,
+    "forward": 10,
+    "forwardBranch": 10,
+    "otherOrder": 10,
+    "exact": 10,
+    "attempts": 17,
+    "sweeps": 2,
+    "variants": [
+      25,
+      17,
+      25
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 10
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 5
+    },
+    "visits": 100,
+    "nodes": 7,
+    "searchCapped": false,
+    "clauses": 18,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-9:39",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 19,
+    "after": 15,
+    "forward": 15,
+    "forwardBranch": 15,
+    "otherOrder": 15,
+    "exact": 15,
+    "attempts": 28,
+    "sweeps": 2,
+    "variants": [
+      41,
+      28,
+      41
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 20,
+      "hidden-single": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 10,
+      "hidden-single": 1
+    },
+    "visits": 260,
+    "nodes": 12,
+    "searchCapped": false,
+    "clauses": 27,
+    "multiClauses": 4,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "top95-9:41",
+    "cohort": "baseline",
+    "kind": "Chain",
+    "before": 16,
+    "after": 12,
+    "forward": 12,
+    "forwardBranch": 12,
+    "otherOrder": 12,
+    "exact": 12,
+    "attempts": 22,
+    "sweeps": 2,
+    "variants": [
+      32,
+      22,
+      32
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "hidden-single": 14,
+      "naked-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 7,
+      "naked-single": 1
+    },
+    "visits": 171,
+    "nodes": 9,
+    "searchCapped": false,
+    "clauses": 21,
+    "multiClauses": 2,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "tarek071:1",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 25,
+    "after": 23,
+    "forward": 23,
+    "forwardBranch": 23,
+    "otherOrder": 23,
+    "exact": 23,
+    "attempts": 32,
+    "sweeps": 2,
+    "variants": [
+      32,
+      32,
+      32
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 10,
+      "naked-single": 16
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 5,
+      "naked-single": 8
+    },
+    "visits": 362,
+    "nodes": 15,
+    "searchCapped": false,
+    "clauses": 55,
+    "multiClauses": 5,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "tarek071:2",
+    "cohort": "baseline",
+    "kind": "Net split",
+    "before": 73,
+    "after": 52,
+    "forward": 73,
+    "forwardBranch": 73,
+    "otherOrder": 52,
+    "exact": 52,
+    "attempts": 109,
+    "sweeps": 2,
+    "variants": [
+      256,
+      109,
+      256
+    ],
+    "reasonCounts": {
+      "terminal-cell": 6,
+      "naked-single": 70,
+      "hidden-single": 12
+    },
+    "terminalReasons": {
+      "terminal-cell": 3,
+      "naked-single": 35,
+      "hidden-single": 6
+    },
+    "visits": 3988,
+    "nodes": 46,
+    "searchCapped": false,
+    "clauses": 175,
+    "multiClauses": 46,
+    "cap": false,
+    "variantsCapped": true,
+    "capsByOrder": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:96",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 56,
+    "after": 39,
+    "forward": 39,
+    "forwardBranch": 39,
+    "otherOrder": 39,
+    "exact": 39,
+    "attempts": 79,
+    "sweeps": 2,
+    "variants": [
+      224,
+      79,
+      224
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 30,
+      "hidden-single": 24
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 15,
+      "hidden-single": 12
+    },
+    "visits": 2114,
+    "nodes": 34,
+    "searchCapped": false,
+    "clauses": 148,
+    "multiClauses": 48,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:106",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 12,
+    "after": 10,
+    "forward": 10,
+    "forwardBranch": 10,
+    "otherOrder": 10,
+    "exact": 10,
+    "attempts": 6,
+    "sweeps": 2,
+    "variants": [
+      6,
+      6,
+      6
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4
+    },
+    "terminalReasons": {
+      "terminal-unit": 2
+    },
+    "visits": 27,
+    "nodes": 2,
+    "searchCapped": false,
+    "clauses": 18,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:374",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 7,
+    "after": 7,
+    "forward": 7,
+    "forwardBranch": 7,
+    "otherOrder": 7,
+    "exact": 7,
+    "attempts": 4,
+    "sweeps": 1,
+    "variants": [
+      4,
+      4,
+      4
+    ],
+    "reasonCounts": {
+      "terminal-unit": 1,
+      "hidden-single": 3
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 3
+    },
+    "visits": 13,
+    "nodes": 4,
+    "searchCapped": false,
+    "clauses": 9,
+    "multiClauses": 0,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:135",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 13,
+    "after": 11,
+    "forward": 11,
+    "forwardBranch": 11,
+    "otherOrder": 11,
+    "exact": 11,
+    "attempts": 8,
+    "sweeps": 2,
+    "variants": [
+      8,
+      8,
+      8
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "split-choices": 1
+    },
+    "visits": 35,
+    "nodes": 3,
+    "searchCapped": false,
+    "clauses": 20,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:350",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 30,
+    "after": 24,
+    "forward": 24,
+    "forwardBranch": 24,
+    "otherOrder": 24,
+    "exact": 24,
+    "attempts": 38,
+    "sweeps": 2,
+    "variants": [
+      56,
+      38,
+      56
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "hidden-single": 12,
+      "naked-single": 12,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "hidden-single": 6,
+      "naked-single": 6,
+      "split-choices": 1
+    },
+    "visits": 511,
+    "nodes": 16,
+    "searchCapped": false,
+    "clauses": 57,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:22",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 64,
+    "after": 53,
+    "forward": 53,
+    "forwardBranch": 53,
+    "otherOrder": 53,
+    "exact": 53,
+    "attempts": 101,
+    "sweeps": 2,
+    "variants": [
+      194,
+      101,
+      194
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 66,
+      "hidden-single": 18
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 33,
+      "hidden-single": 9
+    },
+    "visits": 3097,
+    "nodes": 45,
+    "searchCapped": false,
+    "clauses": 166,
+    "multiClauses": 49,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:259",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 53,
+    "after": 42,
+    "forward": 42,
+    "forwardBranch": 42,
+    "otherOrder": 42,
+    "exact": 42,
+    "attempts": 79,
+    "sweeps": 2,
+    "variants": [
+      188,
+      79,
+      188
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 24,
+      "hidden-single": 36
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 12,
+      "hidden-single": 18
+    },
+    "visits": 1976,
+    "nodes": 34,
+    "searchCapped": false,
+    "clauses": 130,
+    "multiClauses": 19,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:108",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 57,
+    "after": 46,
+    "forward": 45,
+    "forwardBranch": 45,
+    "otherOrder": 46,
+    "exact": 45,
+    "attempts": 87,
+    "sweeps": 2,
+    "variants": [
+      126,
+      87,
+      126
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 52,
+      "hidden-single": 18
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 26,
+      "hidden-single": 9
+    },
+    "visits": 2381,
+    "nodes": 39,
+    "searchCapped": false,
+    "clauses": 130,
+    "multiClauses": 34,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:187",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 45,
+    "after": 36,
+    "forward": 36,
+    "forwardBranch": 36,
+    "otherOrder": 36,
+    "exact": 36,
+    "attempts": 65,
+    "sweeps": 2,
+    "variants": [
+      96,
+      65,
+      96
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "hidden-single": 40,
+      "naked-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "hidden-single": 20,
+      "naked-single": 4
+    },
+    "visits": 1369,
+    "nodes": 29,
+    "searchCapped": false,
+    "clauses": 100,
+    "multiClauses": 23,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:321",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 23,
+    "after": 20,
+    "forward": 20,
+    "forwardBranch": 20,
+    "otherOrder": 20,
+    "exact": 20,
+    "attempts": 37,
+    "sweeps": 2,
+    "variants": [
+      55,
+      37,
+      55
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "hidden-single": 30,
+      "naked-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 15,
+      "naked-single": 1
+    },
+    "visits": 448,
+    "nodes": 19,
+    "searchCapped": false,
+    "clauses": 49,
+    "multiClauses": 8,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:24",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 11,
+    "after": 9,
+    "forward": 9,
+    "forwardBranch": 9,
+    "otherOrder": 9,
+    "exact": 9,
+    "attempts": 14,
+    "sweeps": 2,
+    "variants": [
+      21,
+      14,
+      21
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 4
+    },
+    "visits": 77,
+    "nodes": 6,
+    "searchCapped": false,
+    "clauses": 15,
+    "multiClauses": 0,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:82",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 36,
+    "after": 29,
+    "forward": 29,
+    "forwardBranch": 29,
+    "otherOrder": 29,
+    "exact": 29,
+    "attempts": 49,
+    "sweeps": 2,
+    "variants": [
+      119,
+      73,
+      95
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 28,
+      "hidden-single": 4,
+      "split-choices": 4
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 14,
+      "hidden-single": 2,
+      "split-choices": 2
+    },
+    "visits": 784,
+    "nodes": 21,
+    "searchCapped": false,
+    "clauses": 78,
+    "multiClauses": 8,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:340",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 16,
+    "after": 13,
+    "forward": 13,
+    "forwardBranch": 13,
+    "otherOrder": 13,
+    "exact": 13,
+    "attempts": 13,
+    "sweeps": 2,
+    "variants": [
+      13,
+      13,
+      13
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "hidden-single": 2,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "hidden-single": 1,
+      "split-choices": 1
+    },
+    "visits": 81,
+    "nodes": 5,
+    "searchCapped": false,
+    "clauses": 27,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:10",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 47,
+    "after": 33,
+    "forward": 33,
+    "forwardBranch": 33,
+    "otherOrder": 33,
+    "exact": 33,
+    "attempts": 64,
+    "sweeps": 2,
+    "variants": [
+      148,
+      64,
+      148
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 36,
+      "hidden-single": 8,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 18,
+      "hidden-single": 4,
+      "split-choices": 1
+    },
+    "visits": 1469,
+    "nodes": 25,
+    "searchCapped": false,
+    "clauses": 107,
+    "multiClauses": 13,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:85",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 11,
+    "after": 11,
+    "forward": 11,
+    "forwardBranch": 11,
+    "otherOrder": 11,
+    "exact": 11,
+    "attempts": 8,
+    "sweeps": 1,
+    "variants": [
+      8,
+      8,
+      8
+    ],
+    "reasonCounts": {
+      "terminal-cell": 1,
+      "naked-single": 7
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 7
+    },
+    "visits": 44,
+    "nodes": 8,
+    "searchCapped": false,
+    "clauses": 24,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:150",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 67,
+    "after": 50,
+    "forward": 67,
+    "forwardBranch": 67,
+    "otherOrder": 50,
+    "exact": 50,
+    "attempts": 101,
+    "sweeps": 2,
+    "variants": [
+      256,
+      101,
+      256
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 70,
+      "terminal-unit": 2,
+      "hidden-single": 8,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 35,
+      "terminal-unit": 1,
+      "hidden-single": 4,
+      "split-choices": 1
+    },
+    "visits": 3143,
+    "nodes": 42,
+    "searchCapped": false,
+    "clauses": 174,
+    "multiClauses": 43,
+    "cap": false,
+    "variantsCapped": true,
+    "capsByOrder": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:175",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 58,
+    "after": 54,
+    "forward": 54,
+    "forwardBranch": 54,
+    "otherOrder": 54,
+    "exact": 54,
+    "attempts": 96,
+    "sweeps": 2,
+    "variants": [
+      96,
+      96,
+      96
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 54,
+      "hidden-single": 34
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 27,
+      "hidden-single": 17
+    },
+    "visits": 2830,
+    "nodes": 46,
+    "searchCapped": false,
+    "clauses": 130,
+    "multiClauses": 25,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:95",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 34,
+    "after": 31,
+    "forward": 31,
+    "forwardBranch": 31,
+    "otherOrder": 31,
+    "exact": 31,
+    "attempts": 49,
+    "sweeps": 2,
+    "variants": [
+      49,
+      49,
+      49
+    ],
+    "reasonCounts": {
+      "terminal-cell": 6,
+      "naked-single": 28,
+      "hidden-single": 10,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 3,
+      "naked-single": 14,
+      "hidden-single": 5,
+      "split-choices": 1
+    },
+    "visits": 824,
+    "nodes": 23,
+    "searchCapped": false,
+    "clauses": 73,
+    "multiClauses": 9,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:251",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 37,
+    "after": 34,
+    "forward": 34,
+    "forwardBranch": 34,
+    "otherOrder": 34,
+    "exact": 34,
+    "attempts": 55,
+    "sweeps": 2,
+    "variants": [
+      55,
+      55,
+      55
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 28,
+      "hidden-single": 18
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 14,
+      "hidden-single": 9
+    },
+    "visits": 954,
+    "nodes": 26,
+    "searchCapped": false,
+    "clauses": 85,
+    "multiClauses": 15,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:114",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 35,
+    "after": 28,
+    "forward": 28,
+    "forwardBranch": 28,
+    "otherOrder": 28,
+    "exact": 28,
+    "attempts": 57,
+    "sweeps": 2,
+    "variants": [
+      110,
+      57,
+      110
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 28,
+      "hidden-single": 14
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 14,
+      "hidden-single": 7
+    },
+    "visits": 1024,
+    "nodes": 25,
+    "searchCapped": false,
+    "clauses": 74,
+    "multiClauses": 19,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:345",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 55,
+    "after": 38,
+    "forward": 38,
+    "forwardBranch": 38,
+    "otherOrder": 38,
+    "exact": 38,
+    "attempts": 77,
+    "sweeps": 2,
+    "variants": [
+      216,
+      77,
+      216
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 30,
+      "hidden-single": 24,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 15,
+      "hidden-single": 12,
+      "split-choices": 1
+    },
+    "visits": 1924,
+    "nodes": 37,
+    "searchCapped": false,
+    "clauses": 147,
+    "multiClauses": 44,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:23",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 27,
+    "after": 26,
+    "forward": 26,
+    "forwardBranch": 26,
+    "otherOrder": 26,
+    "exact": 26,
+    "attempts": 37,
+    "sweeps": 2,
+    "variants": [
+      37,
+      37,
+      37
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "hidden-single": 14,
+      "naked-single": 14,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "hidden-single": 7,
+      "naked-single": 7,
+      "split-choices": 1
+    },
+    "visits": 467,
+    "nodes": 18,
+    "searchCapped": false,
+    "clauses": 53,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:38",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 56,
+    "after": 49,
+    "forward": 49,
+    "forwardBranch": 49,
+    "otherOrder": 49,
+    "exact": 49,
+    "attempts": 89,
+    "sweeps": 2,
+    "variants": [
+      175,
+      89,
+      175
+    ],
+    "reasonCounts": {
+      "terminal-cell": 6,
+      "naked-single": 60,
+      "hidden-single": 16
+    },
+    "terminalReasons": {
+      "terminal-cell": 3,
+      "naked-single": 30,
+      "hidden-single": 8
+    },
+    "visits": 2502,
+    "nodes": 41,
+    "searchCapped": false,
+    "clauses": 119,
+    "multiClauses": 22,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:36",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 60,
+    "after": 44,
+    "forward": 44,
+    "forwardBranch": 44,
+    "otherOrder": 44,
+    "exact": 44,
+    "attempts": 88,
+    "sweeps": 2,
+    "variants": [
+      210,
+      88,
+      210
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 38,
+      "hidden-single": 24,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 19,
+      "hidden-single": 12,
+      "split-choices": 1
+    },
+    "visits": 2438,
+    "nodes": 39,
+    "searchCapped": false,
+    "clauses": 126,
+    "multiClauses": 34,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:205",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 61,
+    "after": 51,
+    "forward": 51,
+    "forwardBranch": 51,
+    "otherOrder": 51,
+    "exact": 51,
+    "attempts": 96,
+    "sweeps": 2,
+    "variants": [
+      142,
+      96,
+      142
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 54,
+      "hidden-single": 24
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 27,
+      "hidden-single": 12
+    },
+    "visits": 2825,
+    "nodes": 43,
+    "searchCapped": false,
+    "clauses": 141,
+    "multiClauses": 28,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:254",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 12,
+    "after": 12,
+    "forward": 12,
+    "forwardBranch": 12,
+    "otherOrder": 12,
+    "exact": 12,
+    "attempts": 9,
+    "sweeps": 1,
+    "variants": [
+      9,
+      9,
+      9
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "hidden-single": 6,
+      "naked-single": 1
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 6,
+      "naked-single": 1
+    },
+    "visits": 53,
+    "nodes": 9,
+    "searchCapped": false,
+    "clauses": 23,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:41",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 44,
+    "after": 34,
+    "forward": 34,
+    "forwardBranch": 34,
+    "otherOrder": 34,
+    "exact": 34,
+    "attempts": 62,
+    "sweeps": 2,
+    "variants": [
+      117,
+      62,
+      117
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 20,
+      "hidden-single": 26
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 10,
+      "hidden-single": 13
+    },
+    "visits": 1301,
+    "nodes": 26,
+    "searchCapped": false,
+    "clauses": 105,
+    "multiClauses": 18,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:184",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 53,
+    "after": 44,
+    "forward": 44,
+    "forwardBranch": 44,
+    "otherOrder": 44,
+    "exact": 44,
+    "attempts": 81,
+    "sweeps": 2,
+    "variants": [
+      119,
+      81,
+      119
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 44,
+      "hidden-single": 24,
+      "terminal-cell": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 22,
+      "hidden-single": 12,
+      "terminal-cell": 1
+    },
+    "visits": 2080,
+    "nodes": 36,
+    "searchCapped": false,
+    "clauses": 125,
+    "multiClauses": 31,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:161",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 65,
+    "after": 57,
+    "forward": 57,
+    "forwardBranch": 57,
+    "otherOrder": 57,
+    "exact": 56,
+    "attempts": 106,
+    "sweeps": 2,
+    "variants": [
+      106,
+      106,
+      106
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 78,
+      "hidden-single": 14,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 39,
+      "hidden-single": 7,
+      "split-choices": 1
+    },
+    "visits": 3426,
+    "nodes": 50,
+    "searchCapped": false,
+    "clauses": 162,
+    "multiClauses": 27,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:56",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 39,
+    "after": 33,
+    "forward": 33,
+    "forwardBranch": 33,
+    "otherOrder": 33,
+    "exact": 33,
+    "attempts": 56,
+    "sweeps": 2,
+    "variants": [
+      83,
+      82,
+      82
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 34,
+      "hidden-single": 8,
+      "terminal-unit": 4
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 17,
+      "hidden-single": 4,
+      "terminal-unit": 2
+    },
+    "visits": 1077,
+    "nodes": 25,
+    "searchCapped": false,
+    "clauses": 79,
+    "multiClauses": 13,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:32",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 42,
+    "after": 39,
+    "forward": 39,
+    "forwardBranch": 39,
+    "otherOrder": 39,
+    "exact": 39,
+    "attempts": 65,
+    "sweeps": 2,
+    "variants": [
+      65,
+      65,
+      65
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 36,
+      "hidden-single": 18,
+      "terminal-cell": 4
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 18,
+      "hidden-single": 9,
+      "terminal-cell": 2
+    },
+    "visits": 1340,
+    "nodes": 33,
+    "searchCapped": false,
+    "clauses": 91,
+    "multiClauses": 15,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:4",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 42,
+    "after": 33,
+    "forward": 33,
+    "forwardBranch": 33,
+    "otherOrder": 33,
+    "exact": 33,
+    "attempts": 59,
+    "sweeps": 2,
+    "variants": [
+      115,
+      85,
+      115
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 34,
+      "hidden-single": 8,
+      "terminal-unit": 4,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 17,
+      "hidden-single": 4,
+      "terminal-unit": 2,
+      "split-choices": 1
+    },
+    "visits": 1179,
+    "nodes": 25,
+    "searchCapped": false,
+    "clauses": 98,
+    "multiClauses": 19,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:9",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 23,
+    "after": 22,
+    "forward": 22,
+    "forwardBranch": 22,
+    "otherOrder": 22,
+    "exact": 22,
+    "attempts": 29,
+    "sweeps": 2,
+    "variants": [
+      29,
+      29,
+      29
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "hidden-single": 20
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "hidden-single": 10
+    },
+    "visits": 309,
+    "nodes": 14,
+    "searchCapped": false,
+    "clauses": 44,
+    "multiClauses": 0,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:158",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 27,
+    "after": 24,
+    "forward": 24,
+    "forwardBranch": 24,
+    "otherOrder": 24,
+    "exact": 24,
+    "attempts": 45,
+    "sweeps": 2,
+    "variants": [
+      67,
+      45,
+      67
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 34,
+      "hidden-single": 6
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 17,
+      "hidden-single": 3
+    },
+    "visits": 649,
+    "nodes": 21,
+    "searchCapped": false,
+    "clauses": 66,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:190",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 38,
+    "after": 29,
+    "forward": 29,
+    "forwardBranch": 29,
+    "otherOrder": 29,
+    "exact": 29,
+    "attempts": 51,
+    "sweeps": 2,
+    "variants": [
+      100,
+      51,
+      100
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 26,
+      "naked-single": 12
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 13,
+      "naked-single": 6
+    },
+    "visits": 892,
+    "nodes": 21,
+    "searchCapped": false,
+    "clauses": 78,
+    "multiClauses": 12,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:49",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 65,
+    "after": 54,
+    "forward": 54,
+    "forwardBranch": 54,
+    "otherOrder": 54,
+    "exact": 54,
+    "attempts": 103,
+    "sweeps": 2,
+    "variants": [
+      151,
+      103,
+      151
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 62,
+      "hidden-single": 24,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 31,
+      "hidden-single": 12,
+      "split-choices": 1
+    },
+    "visits": 3205,
+    "nodes": 46,
+    "searchCapped": false,
+    "clauses": 171,
+    "multiClauses": 34,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:6",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 48,
+    "after": 38,
+    "forward": 38,
+    "forwardBranch": 38,
+    "otherOrder": 38,
+    "exact": 38,
+    "attempts": 70,
+    "sweeps": 2,
+    "variants": [
+      101,
+      70,
+      101
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 46,
+      "hidden-single": 4,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 23,
+      "hidden-single": 2,
+      "split-choices": 1
+    },
+    "visits": 1594,
+    "nodes": 30,
+    "searchCapped": false,
+    "clauses": 109,
+    "multiClauses": 16,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:179",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 34,
+    "after": 27,
+    "forward": 27,
+    "forwardBranch": 27,
+    "otherOrder": 27,
+    "exact": 27,
+    "attempts": 45,
+    "sweeps": 2,
+    "variants": [
+      132,
+      66,
+      111
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 16,
+      "hidden-single": 18,
+      "terminal-unit": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 8,
+      "hidden-single": 9,
+      "terminal-unit": 1
+    },
+    "visits": 670,
+    "nodes": 19,
+    "searchCapped": false,
+    "clauses": 82,
+    "multiClauses": 21,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:183",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 41,
+    "after": 36,
+    "forward": 36,
+    "forwardBranch": 36,
+    "otherOrder": 36,
+    "exact": 36,
+    "attempts": 61,
+    "sweeps": 2,
+    "variants": [
+      90,
+      61,
+      90
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 46,
+      "hidden-single": 4
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 23,
+      "hidden-single": 2
+    },
+    "visits": 1182,
+    "nodes": 28,
+    "searchCapped": false,
+    "clauses": 100,
+    "multiClauses": 14,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:209",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 44,
+    "after": 35,
+    "forward": 35,
+    "forwardBranch": 35,
+    "otherOrder": 35,
+    "exact": 35,
+    "attempts": 63,
+    "sweeps": 2,
+    "variants": [
+      121,
+      63,
+      121
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 20,
+      "hidden-single": 28
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 10,
+      "hidden-single": 14
+    },
+    "visits": 1278,
+    "nodes": 27,
+    "searchCapped": false,
+    "clauses": 97,
+    "multiClauses": 21,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:207",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 55,
+    "after": 49,
+    "forward": 49,
+    "forwardBranch": 49,
+    "otherOrder": 49,
+    "exact": 49,
+    "attempts": 88,
+    "sweeps": 2,
+    "variants": [
+      130,
+      88,
+      130
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 54,
+      "hidden-single": 22,
+      "terminal-unit": 4
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 27,
+      "hidden-single": 11,
+      "terminal-unit": 2
+    },
+    "visits": 2411,
+    "nodes": 41,
+    "searchCapped": false,
+    "clauses": 129,
+    "multiClauses": 23,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles6_forum_hardest_1106:39",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 42,
+    "after": 31,
+    "forward": 31,
+    "forwardBranch": 31,
+    "otherOrder": 31,
+    "exact": 31,
+    "attempts": 57,
+    "sweeps": 2,
+    "variants": [
+      82,
+      57,
+      82
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 42
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 21
+    },
+    "visits": 1100,
+    "nodes": 23,
+    "searchCapped": false,
+    "clauses": 85,
+    "multiClauses": 11,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:5447",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 71,
+    "after": 57,
+    "forward": 57,
+    "forwardBranch": 57,
+    "otherOrder": 57,
+    "exact": 57,
+    "attempts": 112,
+    "sweeps": 2,
+    "variants": [
+      214,
+      112,
+      214
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 58,
+      "hidden-single": 36
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 29,
+      "hidden-single": 18
+    },
+    "visits": 3826,
+    "nodes": 50,
+    "searchCapped": false,
+    "clauses": 162,
+    "multiClauses": 39,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:14015",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 52,
+    "after": 36,
+    "forward": 36,
+    "forwardBranch": 36,
+    "otherOrder": 36,
+    "exact": 36,
+    "attempts": 72,
+    "sweeps": 2,
+    "variants": [
+      172,
+      72,
+      172
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 36,
+      "hidden-single": 12,
+      "terminal-unit": 2,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 18,
+      "hidden-single": 6,
+      "terminal-unit": 1,
+      "split-choices": 1
+    },
+    "visits": 1767,
+    "nodes": 28,
+    "searchCapped": false,
+    "clauses": 127,
+    "multiClauses": 20,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:36036",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 19,
+    "after": 18,
+    "forward": 18,
+    "forwardBranch": 18,
+    "otherOrder": 18,
+    "exact": 18,
+    "attempts": 21,
+    "sweeps": 2,
+    "variants": [
+      21,
+      21,
+      21
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "hidden-single": 14
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "hidden-single": 7
+    },
+    "visits": 169,
+    "nodes": 10,
+    "searchCapped": false,
+    "clauses": 33,
+    "multiClauses": 2,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:46685",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 14,
+    "after": 13,
+    "forward": 13,
+    "forwardBranch": 13,
+    "otherOrder": 13,
+    "exact": 13,
+    "attempts": 21,
+    "sweeps": 2,
+    "variants": [
+      21,
+      21,
+      21
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 14,
+      "naked-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 7,
+      "naked-single": 1
+    },
+    "visits": 168,
+    "nodes": 10,
+    "searchCapped": false,
+    "clauses": 24,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:39001",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 70,
+    "after": 55,
+    "forward": 52,
+    "forwardBranch": 52,
+    "otherOrder": 55,
+    "exact": 52,
+    "attempts": 109,
+    "sweeps": 2,
+    "variants": [
+      246,
+      109,
+      246
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 64,
+      "hidden-single": 24,
+      "terminal-unit": 2,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 32,
+      "hidden-single": 12,
+      "terminal-unit": 1,
+      "split-choices": 1
+    },
+    "visits": 3705,
+    "nodes": 69,
+    "searchCapped": false,
+    "clauses": 166,
+    "multiClauses": 54,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:26308",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 34,
+    "after": 23,
+    "forward": 23,
+    "forwardBranch": 23,
+    "otherOrder": 23,
+    "exact": 23,
+    "attempts": 41,
+    "sweeps": 2,
+    "variants": [
+      112,
+      41,
+      112
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "hidden-single": 12,
+      "naked-single": 8,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "hidden-single": 6,
+      "naked-single": 4,
+      "split-choices": 1
+    },
+    "visits": 595,
+    "nodes": 15,
+    "searchCapped": false,
+    "clauses": 73,
+    "multiClauses": 13,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:21702",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 32,
+    "after": 32,
+    "forward": 32,
+    "forwardBranch": 32,
+    "otherOrder": 32,
+    "exact": 32,
+    "attempts": 24,
+    "sweeps": 1,
+    "variants": [
+      24,
+      24,
+      24
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 9,
+      "hidden-single": 10,
+      "terminal-unit": 2,
+      "split-choices": 1
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 9,
+      "hidden-single": 10,
+      "terminal-unit": 2,
+      "split-choices": 1
+    },
+    "visits": 368,
+    "nodes": 24,
+    "searchCapped": false,
+    "clauses": 69,
+    "multiClauses": 10,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:6933",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 42,
+    "after": 32,
+    "forward": 32,
+    "forwardBranch": 32,
+    "otherOrder": 32,
+    "exact": 32,
+    "attempts": 58,
+    "sweeps": 2,
+    "variants": [
+      139,
+      58,
+      139
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 24,
+      "hidden-single": 16
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 12,
+      "hidden-single": 8
+    },
+    "visits": 1127,
+    "nodes": 37,
+    "searchCapped": false,
+    "clauses": 91,
+    "multiClauses": 21,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:34106",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 16,
+    "after": 14,
+    "forward": 14,
+    "forwardBranch": 14,
+    "otherOrder": 14,
+    "exact": 14,
+    "attempts": 24,
+    "sweeps": 2,
+    "variants": [
+      36,
+      24,
+      36
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 18
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 9
+    },
+    "visits": 181,
+    "nodes": 11,
+    "searchCapped": false,
+    "clauses": 36,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:26709",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 77,
+    "after": 66,
+    "forward": 66,
+    "forwardBranch": 66,
+    "otherOrder": 66,
+    "exact": 66,
+    "attempts": 127,
+    "sweeps": 2,
+    "variants": [
+      188,
+      127,
+      188
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 92,
+      "hidden-single": 18,
+      "terminal-unit": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 46,
+      "hidden-single": 9,
+      "terminal-unit": 1
+    },
+    "visits": 4966,
+    "nodes": 59,
+    "searchCapped": false,
+    "clauses": 204,
+    "multiClauses": 49,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:46183",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 9,
+    "after": 8,
+    "forward": 8,
+    "forwardBranch": 8,
+    "otherOrder": 8,
+    "exact": 8,
+    "attempts": 11,
+    "sweeps": 2,
+    "variants": [
+      11,
+      11,
+      11
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "hidden-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 4
+    },
+    "visits": 49,
+    "nodes": 5,
+    "searchCapped": false,
+    "clauses": 12,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:38540",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 48,
+    "after": 44,
+    "forward": 44,
+    "forwardBranch": 44,
+    "otherOrder": 44,
+    "exact": 44,
+    "attempts": 76,
+    "sweeps": 2,
+    "variants": [
+      76,
+      76,
+      76
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 28,
+      "hidden-single": 38,
+      "terminal-cell": 2,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 14,
+      "hidden-single": 19,
+      "terminal-cell": 1,
+      "split-choices": 1
+    },
+    "visits": 1775,
+    "nodes": 36,
+    "searchCapped": false,
+    "clauses": 107,
+    "multiClauses": 23,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:40892",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 58,
+    "after": 51,
+    "forward": 51,
+    "forwardBranch": 51,
+    "otherOrder": 51,
+    "exact": 51,
+    "attempts": 93,
+    "sweeps": 2,
+    "variants": [
+      137,
+      93,
+      137
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 44,
+      "hidden-single": 34
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 22,
+      "hidden-single": 17
+    },
+    "visits": 2645,
+    "nodes": 44,
+    "searchCapped": false,
+    "clauses": 141,
+    "multiClauses": 35,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:17095",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 18,
+    "after": 14,
+    "forward": 14,
+    "forwardBranch": 14,
+    "otherOrder": 14,
+    "exact": 14,
+    "attempts": 16,
+    "sweeps": 2,
+    "variants": [
+      23,
+      16,
+      23
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 4
+    },
+    "visits": 128,
+    "nodes": 6,
+    "searchCapped": false,
+    "clauses": 28,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:33535",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 48,
+    "after": 39,
+    "forward": 39,
+    "forwardBranch": 39,
+    "otherOrder": 39,
+    "exact": 39,
+    "attempts": 71,
+    "sweeps": 2,
+    "variants": [
+      104,
+      103,
+      103
+    ],
+    "reasonCounts": {
+      "terminal-unit": 10,
+      "naked-single": 30,
+      "hidden-single": 22
+    },
+    "terminalReasons": {
+      "terminal-unit": 5,
+      "naked-single": 15,
+      "hidden-single": 11
+    },
+    "visits": 1653,
+    "nodes": 31,
+    "searchCapped": false,
+    "clauses": 99,
+    "multiClauses": 21,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:43723",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 28,
+    "after": 24,
+    "forward": 24,
+    "forwardBranch": 24,
+    "otherOrder": 24,
+    "exact": 24,
+    "attempts": 46,
+    "sweeps": 2,
+    "variants": [
+      68,
+      46,
+      68
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 32,
+      "naked-single": 6
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 16,
+      "naked-single": 3
+    },
+    "visits": 620,
+    "nodes": 21,
+    "searchCapped": false,
+    "clauses": 69,
+    "multiClauses": 18,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:16827",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 39,
+    "after": 34,
+    "forward": 34,
+    "forwardBranch": 34,
+    "otherOrder": 34,
+    "exact": 34,
+    "attempts": 57,
+    "sweeps": 2,
+    "variants": [
+      57,
+      57,
+      57
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 20,
+      "hidden-single": 22,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 10,
+      "hidden-single": 11,
+      "split-choices": 1
+    },
+    "visits": 1064,
+    "nodes": 26,
+    "searchCapped": false,
+    "clauses": 75,
+    "multiClauses": 11,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:3711",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 63,
+    "after": 42,
+    "forward": 42,
+    "forwardBranch": 42,
+    "otherOrder": 42,
+    "exact": 42,
+    "attempts": 89,
+    "sweeps": 2,
+    "variants": [
+      242,
+      89,
+      242
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 54,
+      "hidden-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 27,
+      "hidden-single": 4
+    },
+    "visits": 2797,
+    "nodes": 34,
+    "searchCapped": false,
+    "clauses": 153,
+    "multiClauses": 27,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:7860",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 34,
+    "after": 29,
+    "forward": 29,
+    "forwardBranch": 29,
+    "otherOrder": 29,
+    "exact": 29,
+    "attempts": 57,
+    "sweeps": 2,
+    "variants": [
+      112,
+      57,
+      112
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 28,
+      "hidden-single": 22
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 14,
+      "hidden-single": 11
+    },
+    "visits": 1039,
+    "nodes": 26,
+    "searchCapped": false,
+    "clauses": 75,
+    "multiClauses": 19,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:10832",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 67,
+    "after": 53,
+    "forward": 52,
+    "forwardBranch": 52,
+    "otherOrder": 53,
+    "exact": 52,
+    "attempts": 104,
+    "sweeps": 2,
+    "variants": [
+      152,
+      104,
+      152
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 60,
+      "hidden-single": 24
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 30,
+      "hidden-single": 12
+    },
+    "visits": 3382,
+    "nodes": 47,
+    "searchCapped": false,
+    "clauses": 155,
+    "multiClauses": 35,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:10324",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 19,
+    "after": 16,
+    "forward": 16,
+    "forwardBranch": 16,
+    "otherOrder": 16,
+    "exact": 16,
+    "attempts": 29,
+    "sweeps": 2,
+    "variants": [
+      43,
+      29,
+      43
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 14,
+      "hidden-single": 10
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 7,
+      "hidden-single": 5
+    },
+    "visits": 290,
+    "nodes": 13,
+    "searchCapped": false,
+    "clauses": 36,
+    "multiClauses": 5,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:22082",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 36,
+    "after": 29,
+    "forward": 29,
+    "forwardBranch": 29,
+    "otherOrder": 29,
+    "exact": 29,
+    "attempts": 49,
+    "sweeps": 2,
+    "variants": [
+      72,
+      49,
+      72
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 12,
+      "hidden-single": 22
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 6,
+      "hidden-single": 11
+    },
+    "visits": 889,
+    "nodes": 21,
+    "searchCapped": false,
+    "clauses": 67,
+    "multiClauses": 8,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:41451",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 50,
+    "after": 35,
+    "forward": 35,
+    "forwardBranch": 35,
+    "otherOrder": 35,
+    "exact": 35,
+    "attempts": 69,
+    "sweeps": 2,
+    "variants": [
+      134,
+      69,
+      134
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 34,
+      "hidden-single": 12
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 17,
+      "hidden-single": 6
+    },
+    "visits": 1607,
+    "nodes": 27,
+    "searchCapped": false,
+    "clauses": 110,
+    "multiClauses": 29,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:10758",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 61,
+    "after": 46,
+    "forward": 49,
+    "forwardBranch": 46,
+    "otherOrder": 49,
+    "exact": 46,
+    "attempts": 91,
+    "sweeps": 2,
+    "variants": [
+      138,
+      136,
+      134
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 54,
+      "hidden-single": 18
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 27,
+      "hidden-single": 9
+    },
+    "visits": 2680,
+    "nodes": 57,
+    "searchCapped": false,
+    "clauses": 141,
+    "multiClauses": 40,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:27827",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 17,
+    "after": 17,
+    "forward": 17,
+    "forwardBranch": 17,
+    "otherOrder": 17,
+    "exact": 17,
+    "attempts": 14,
+    "sweeps": 1,
+    "variants": [
+      14,
+      14,
+      14
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "hidden-single": 12
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 12
+    },
+    "visits": 132,
+    "nodes": 14,
+    "searchCapped": false,
+    "clauses": 29,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:37422",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 56,
+    "after": 49,
+    "forward": 49,
+    "forwardBranch": 49,
+    "otherOrder": 49,
+    "exact": 49,
+    "attempts": 89,
+    "sweeps": 2,
+    "variants": [
+      89,
+      89,
+      89
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 40,
+      "hidden-single": 36
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 20,
+      "hidden-single": 18
+    },
+    "visits": 2379,
+    "nodes": 41,
+    "searchCapped": false,
+    "clauses": 126,
+    "multiClauses": 38,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:5156",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 45,
+    "after": 36,
+    "forward": 36,
+    "forwardBranch": 36,
+    "otherOrder": 36,
+    "exact": 36,
+    "attempts": 65,
+    "sweeps": 2,
+    "variants": [
+      124,
+      65,
+      124
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 44,
+      "terminal-cell": 2,
+      "hidden-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 22,
+      "terminal-cell": 1,
+      "hidden-single": 4
+    },
+    "visits": 1402,
+    "nodes": 47,
+    "searchCapped": false,
+    "clauses": 102,
+    "multiClauses": 31,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:45375",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 71,
+    "after": 58,
+    "forward": 58,
+    "forwardBranch": 58,
+    "otherOrder": 58,
+    "exact": 58,
+    "attempts": 113,
+    "sweeps": 2,
+    "variants": [
+      165,
+      113,
+      165
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 64,
+      "hidden-single": 30,
+      "terminal-unit": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 32,
+      "hidden-single": 15,
+      "terminal-unit": 1
+    },
+    "visits": 4038,
+    "nodes": 51,
+    "searchCapped": false,
+    "clauses": 170,
+    "multiClauses": 51,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:18962",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 59,
+    "after": 48,
+    "forward": 48,
+    "forwardBranch": 48,
+    "otherOrder": 48,
+    "exact": 48,
+    "attempts": 91,
+    "sweeps": 2,
+    "variants": [
+      133,
+      91,
+      133
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 56,
+      "hidden-single": 16,
+      "terminal-unit": 4
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 28,
+      "hidden-single": 8,
+      "terminal-unit": 2
+    },
+    "visits": 2584,
+    "nodes": 40,
+    "searchCapped": false,
+    "clauses": 143,
+    "multiClauses": 24,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:32709",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 24,
+    "after": 17,
+    "forward": 17,
+    "forwardBranch": 17,
+    "otherOrder": 17,
+    "exact": 17,
+    "attempts": 35,
+    "sweeps": 2,
+    "variants": [
+      101,
+      35,
+      101
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "hidden-single": 20,
+      "naked-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "hidden-single": 10,
+      "naked-single": 1
+    },
+    "visits": 452,
+    "nodes": 14,
+    "searchCapped": false,
+    "clauses": 45,
+    "multiClauses": 8,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:31551",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 44,
+    "after": 42,
+    "forward": 42,
+    "forwardBranch": 42,
+    "otherOrder": 42,
+    "exact": 42,
+    "attempts": 70,
+    "sweeps": 2,
+    "variants": [
+      70,
+      70,
+      70
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 44,
+      "hidden-single": 18,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 22,
+      "hidden-single": 9,
+      "split-choices": 1
+    },
+    "visits": 1546,
+    "nodes": 34,
+    "searchCapped": false,
+    "clauses": 91,
+    "multiClauses": 17,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:4804",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 51,
+    "after": 42,
+    "forward": 42,
+    "forwardBranch": 42,
+    "otherOrder": 42,
+    "exact": 42,
+    "attempts": 77,
+    "sweeps": 2,
+    "variants": [
+      223,
+      77,
+      223
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 50,
+      "terminal-unit": 4,
+      "hidden-single": 12
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 25,
+      "terminal-unit": 2,
+      "hidden-single": 6
+    },
+    "visits": 1902,
+    "nodes": 34,
+    "searchCapped": false,
+    "clauses": 128,
+    "multiClauses": 19,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:26612",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 55,
+    "after": 44,
+    "forward": 44,
+    "forwardBranch": 44,
+    "otherOrder": 44,
+    "exact": 44,
+    "attempts": 83,
+    "sweeps": 2,
+    "variants": [
+      121,
+      83,
+      121
+    ],
+    "reasonCounts": {
+      "terminal-unit": 10,
+      "naked-single": 36,
+      "hidden-single": 26
+    },
+    "terminalReasons": {
+      "terminal-unit": 5,
+      "naked-single": 18,
+      "hidden-single": 13
+    },
+    "visits": 2245,
+    "nodes": 39,
+    "searchCapped": false,
+    "clauses": 123,
+    "multiClauses": 26,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:23986",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 56,
+    "after": 44,
+    "forward": 44,
+    "forwardBranch": 44,
+    "otherOrder": 44,
+    "exact": 44,
+    "attempts": 84,
+    "sweeps": 2,
+    "variants": [
+      163,
+      84,
+      163
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 54,
+      "hidden-single": 10,
+      "terminal-unit": 4
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 27,
+      "hidden-single": 5,
+      "terminal-unit": 2
+    },
+    "visits": 2253,
+    "nodes": 38,
+    "searchCapped": false,
+    "clauses": 123,
+    "multiClauses": 26,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:5866",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 34,
+    "after": 23,
+    "forward": 23,
+    "forwardBranch": 23,
+    "otherOrder": 23,
+    "exact": 23,
+    "attempts": 41,
+    "sweeps": 2,
+    "variants": [
+      95,
+      58,
+      95
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 24,
+      "naked-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 12,
+      "naked-single": 1
+    },
+    "visits": 650,
+    "nodes": 17,
+    "searchCapped": false,
+    "clauses": 71,
+    "multiClauses": 12,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:16554",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 37,
+    "after": 31,
+    "forward": 31,
+    "forwardBranch": 31,
+    "otherOrder": 31,
+    "exact": 31,
+    "attempts": 52,
+    "sweeps": 2,
+    "variants": [
+      52,
+      52,
+      52
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 28,
+      "hidden-single": 14,
+      "terminal-unit": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 14,
+      "hidden-single": 7,
+      "terminal-unit": 1
+    },
+    "visits": 998,
+    "nodes": 23,
+    "searchCapped": false,
+    "clauses": 76,
+    "multiClauses": 14,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:13293",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 42,
+    "after": 37,
+    "forward": 37,
+    "forwardBranch": 37,
+    "otherOrder": 37,
+    "exact": 37,
+    "attempts": 63,
+    "sweeps": 2,
+    "variants": [
+      63,
+      63,
+      63
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 28,
+      "hidden-single": 24
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 14,
+      "hidden-single": 12
+    },
+    "visits": 1278,
+    "nodes": 29,
+    "searchCapped": false,
+    "clauses": 88,
+    "multiClauses": 14,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:17447",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 38,
+    "after": 36,
+    "forward": 36,
+    "forwardBranch": 36,
+    "otherOrder": 36,
+    "exact": 36,
+    "attempts": 58,
+    "sweeps": 2,
+    "variants": [
+      58,
+      58,
+      58
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 18,
+      "hidden-single": 34
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 9,
+      "hidden-single": 17
+    },
+    "visits": 1050,
+    "nodes": 28,
+    "searchCapped": false,
+    "clauses": 78,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:26439",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 34,
+    "after": 32,
+    "forward": 32,
+    "forwardBranch": 32,
+    "otherOrder": 32,
+    "exact": 32,
+    "attempts": 60,
+    "sweeps": 2,
+    "variants": [
+      60,
+      60,
+      60
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 22,
+      "hidden-single": 34
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 11,
+      "hidden-single": 17
+    },
+    "visits": 1105,
+    "nodes": 29,
+    "searchCapped": false,
+    "clauses": 73,
+    "multiClauses": 10,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:9818",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 12,
+    "after": 9,
+    "forward": 9,
+    "forwardBranch": 9,
+    "otherOrder": 9,
+    "exact": 9,
+    "attempts": 15,
+    "sweeps": 2,
+    "variants": [
+      22,
+      15,
+      22
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "hidden-single": 4,
+      "naked-single": 6
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 2,
+      "naked-single": 3
+    },
+    "visits": 86,
+    "nodes": 6,
+    "searchCapped": false,
+    "clauses": 17,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:15416",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 27,
+    "after": 26,
+    "forward": 26,
+    "forwardBranch": 26,
+    "otherOrder": 26,
+    "exact": 26,
+    "attempts": 37,
+    "sweeps": 2,
+    "variants": [
+      37,
+      37,
+      37
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 18,
+      "hidden-single": 12,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 9,
+      "hidden-single": 6,
+      "split-choices": 1
+    },
+    "visits": 446,
+    "nodes": 18,
+    "searchCapped": false,
+    "clauses": 48,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:10993",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 40,
+    "after": 40,
+    "forward": 40,
+    "forwardBranch": 40,
+    "otherOrder": 40,
+    "exact": 40,
+    "attempts": 32,
+    "sweeps": 1,
+    "variants": [
+      32,
+      32,
+      32
+    ],
+    "reasonCounts": {
+      "terminal-unit": 1,
+      "naked-single": 16,
+      "hidden-single": 14,
+      "terminal-cell": 1
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 16,
+      "hidden-single": 14,
+      "terminal-cell": 1
+    },
+    "visits": 610,
+    "nodes": 32,
+    "searchCapped": false,
+    "clauses": 85,
+    "multiClauses": 15,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:15912",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 28,
+    "after": 26,
+    "forward": 26,
+    "forwardBranch": 26,
+    "otherOrder": 26,
+    "exact": 26,
+    "attempts": 38,
+    "sweeps": 2,
+    "variants": [
+      38,
+      38,
+      38
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 20,
+      "terminal-unit": 4,
+      "hidden-single": 8,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 10,
+      "terminal-unit": 2,
+      "hidden-single": 4,
+      "split-choices": 1
+    },
+    "visits": 502,
+    "nodes": 18,
+    "searchCapped": false,
+    "clauses": 45,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:45685",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 55,
+    "after": 45,
+    "forward": 45,
+    "forwardBranch": 45,
+    "otherOrder": 45,
+    "exact": 45,
+    "attempts": 84,
+    "sweeps": 2,
+    "variants": [
+      164,
+      84,
+      164
+    ],
+    "reasonCounts": {
+      "terminal-unit": 8,
+      "naked-single": 36,
+      "hidden-single": 28,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 4,
+      "naked-single": 18,
+      "hidden-single": 14,
+      "split-choices": 1
+    },
+    "visits": 2200,
+    "nodes": 38,
+    "searchCapped": false,
+    "clauses": 110,
+    "multiClauses": 23,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:14589",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 31,
+    "after": 27,
+    "forward": 27,
+    "forwardBranch": 27,
+    "otherOrder": 27,
+    "exact": 27,
+    "attempts": 42,
+    "sweeps": 2,
+    "variants": [
+      62,
+      42,
+      62
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 28,
+      "hidden-single": 6,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 14,
+      "hidden-single": 3,
+      "split-choices": 1
+    },
+    "visits": 622,
+    "nodes": 19,
+    "searchCapped": false,
+    "clauses": 59,
+    "multiClauses": 8,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:34611",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 54,
+    "after": 49,
+    "forward": 49,
+    "forwardBranch": 49,
+    "otherOrder": 49,
+    "exact": 49,
+    "attempts": 87,
+    "sweeps": 2,
+    "variants": [
+      87,
+      87,
+      87
+    ],
+    "reasonCounts": {
+      "terminal-cell": 6,
+      "naked-single": 52,
+      "terminal-unit": 4,
+      "hidden-single": 20
+    },
+    "terminalReasons": {
+      "terminal-cell": 3,
+      "naked-single": 26,
+      "terminal-unit": 2,
+      "hidden-single": 10
+    },
+    "visits": 2387,
+    "nodes": 53,
+    "searchCapped": false,
+    "clauses": 128,
+    "multiClauses": 38,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:28415",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 13,
+    "after": 11,
+    "forward": 11,
+    "forwardBranch": 11,
+    "otherOrder": 11,
+    "exact": 11,
+    "attempts": 18,
+    "sweeps": 2,
+    "variants": [
+      18,
+      18,
+      18
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 12
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 6
+    },
+    "visits": 120,
+    "nodes": 8,
+    "searchCapped": false,
+    "clauses": 17,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:33128",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 59,
+    "after": 50,
+    "forward": 50,
+    "forwardBranch": 50,
+    "otherOrder": 50,
+    "exact": 50,
+    "attempts": 93,
+    "sweeps": 2,
+    "variants": [
+      228,
+      93,
+      228
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "hidden-single": 42,
+      "naked-single": 34,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "hidden-single": 21,
+      "naked-single": 17,
+      "split-choices": 1
+    },
+    "visits": 2531,
+    "nodes": 44,
+    "searchCapped": false,
+    "clauses": 142,
+    "multiClauses": 43,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:9841",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 8,
+    "after": 7,
+    "forward": 7,
+    "forwardBranch": 7,
+    "otherOrder": 7,
+    "exact": 7,
+    "attempts": 9,
+    "sweeps": 2,
+    "variants": [
+      9,
+      9,
+      9
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "hidden-single": 6
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 3
+    },
+    "visits": 35,
+    "nodes": 4,
+    "searchCapped": false,
+    "clauses": 12,
+    "multiClauses": 2,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:45106",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 43,
+    "after": 37,
+    "forward": 37,
+    "forwardBranch": 37,
+    "otherOrder": 37,
+    "exact": 37,
+    "attempts": 64,
+    "sweeps": 2,
+    "variants": [
+      95,
+      64,
+      95
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "hidden-single": 32,
+      "naked-single": 20
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "hidden-single": 16,
+      "naked-single": 10
+    },
+    "visits": 1347,
+    "nodes": 29,
+    "searchCapped": false,
+    "clauses": 91,
+    "multiClauses": 12,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:9417",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 20,
+    "after": 16,
+    "forward": 16,
+    "forwardBranch": 16,
+    "otherOrder": 16,
+    "exact": 16,
+    "attempts": 30,
+    "sweeps": 2,
+    "variants": [
+      30,
+      30,
+      30
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 22,
+      "hidden-single": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 11,
+      "hidden-single": 1
+    },
+    "visits": 310,
+    "nodes": 13,
+    "searchCapped": false,
+    "clauses": 41,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:12829",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 44,
+    "after": 39,
+    "forward": 39,
+    "forwardBranch": 39,
+    "otherOrder": 39,
+    "exact": 39,
+    "attempts": 67,
+    "sweeps": 2,
+    "variants": [
+      99,
+      67,
+      99
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 34,
+      "hidden-single": 22
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 17,
+      "hidden-single": 11
+    },
+    "visits": 1432,
+    "nodes": 31,
+    "searchCapped": false,
+    "clauses": 95,
+    "multiClauses": 20,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:5543",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 37,
+    "after": 32,
+    "forward": 32,
+    "forwardBranch": 32,
+    "otherOrder": 32,
+    "exact": 32,
+    "attempts": 53,
+    "sweeps": 2,
+    "variants": [
+      78,
+      53,
+      78
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 16,
+      "hidden-single": 26,
+      "terminal-unit": 2
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 8,
+      "hidden-single": 13,
+      "terminal-unit": 1
+    },
+    "visits": 950,
+    "nodes": 24,
+    "searchCapped": false,
+    "clauses": 71,
+    "multiClauses": 12,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:904",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 36,
+    "after": 32,
+    "forward": 32,
+    "forwardBranch": 32,
+    "otherOrder": 32,
+    "exact": 32,
+    "attempts": 52,
+    "sweeps": 2,
+    "variants": [
+      77,
+      52,
+      77
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 18,
+      "hidden-single": 24
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 9,
+      "hidden-single": 12
+    },
+    "visits": 903,
+    "nodes": 24,
+    "searchCapped": false,
+    "clauses": 78,
+    "multiClauses": 16,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:13510",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 27,
+    "after": 27,
+    "forward": 27,
+    "forwardBranch": 27,
+    "otherOrder": 27,
+    "exact": 27,
+    "attempts": 19,
+    "sweeps": 1,
+    "variants": [
+      19,
+      19,
+      19
+    ],
+    "reasonCounts": {
+      "terminal-unit": 1,
+      "hidden-single": 2,
+      "naked-single": 14,
+      "terminal-cell": 1,
+      "split-choices": 1
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 2,
+      "naked-single": 14,
+      "terminal-cell": 1,
+      "split-choices": 1
+    },
+    "visits": 246,
+    "nodes": 19,
+    "searchCapped": false,
+    "clauses": 51,
+    "multiClauses": 2,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:5220",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 62,
+    "after": 50,
+    "forward": 49,
+    "forwardBranch": 49,
+    "otherOrder": 50,
+    "exact": 49,
+    "attempts": 96,
+    "sweeps": 2,
+    "variants": [
+      183,
+      96,
+      183
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 58,
+      "hidden-single": 20,
+      "terminal-cell": 2,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 29,
+      "hidden-single": 10,
+      "terminal-cell": 1,
+      "split-choices": 1
+    },
+    "visits": 2829,
+    "nodes": 44,
+    "searchCapped": false,
+    "clauses": 163,
+    "multiClauses": 35,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:8489",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 21,
+    "after": 20,
+    "forward": 20,
+    "forwardBranch": 20,
+    "otherOrder": 20,
+    "exact": 20,
+    "attempts": 35,
+    "sweeps": 2,
+    "variants": [
+      35,
+      35,
+      35
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 16,
+      "hidden-single": 16
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 8,
+      "hidden-single": 8
+    },
+    "visits": 371,
+    "nodes": 17,
+    "searchCapped": false,
+    "clauses": 43,
+    "multiClauses": 5,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:8582",
+    "cohort": "holdout",
+    "kind": "Net linear",
+    "before": 23,
+    "after": 21,
+    "forward": 21,
+    "forwardBranch": 21,
+    "otherOrder": 21,
+    "exact": 21,
+    "attempts": 38,
+    "sweeps": 2,
+    "variants": [
+      57,
+      38,
+      57
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 22,
+      "hidden-single": 12
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 11,
+      "hidden-single": 6
+    },
+    "visits": 431,
+    "nodes": 18,
+    "searchCapped": false,
+    "clauses": 60,
+    "multiClauses": 7,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:42447",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 55,
+    "after": 41,
+    "forward": 55,
+    "forwardBranch": 55,
+    "otherOrder": 41,
+    "exact": 41,
+    "attempts": 80,
+    "sweeps": 2,
+    "variants": [
+      256,
+      80,
+      256
+    ],
+    "reasonCounts": {
+      "terminal-unit": 6,
+      "naked-single": 38,
+      "hidden-single": 22
+    },
+    "terminalReasons": {
+      "terminal-unit": 3,
+      "naked-single": 19,
+      "hidden-single": 11
+    },
+    "visits": 2093,
+    "nodes": 33,
+    "searchCapped": false,
+    "clauses": 127,
+    "multiClauses": 37,
+    "cap": false,
+    "variantsCapped": true,
+    "capsByOrder": [
+      true,
+      false,
+      true
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:34799",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 57,
+    "after": 47,
+    "forward": 47,
+    "forwardBranch": 47,
+    "otherOrder": 47,
+    "exact": 47,
+    "attempts": 88,
+    "sweeps": 2,
+    "variants": [
+      170,
+      88,
+      170
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 42,
+      "hidden-single": 28,
+      "terminal-cell": 2,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 21,
+      "hidden-single": 14,
+      "terminal-cell": 1,
+      "split-choices": 1
+    },
+    "visits": 2409,
+    "nodes": 41,
+    "searchCapped": false,
+    "clauses": 137,
+    "multiClauses": 40,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:2549",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 22,
+    "after": 21,
+    "forward": 21,
+    "forwardBranch": 21,
+    "otherOrder": 21,
+    "exact": 21,
+    "attempts": 27,
+    "sweeps": 2,
+    "variants": [
+      27,
+      27,
+      27
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 12,
+      "naked-single": 10
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 6,
+      "naked-single": 5
+    },
+    "visits": 271,
+    "nodes": 13,
+    "searchCapped": false,
+    "clauses": 40,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:35970",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 24,
+    "after": 20,
+    "forward": 20,
+    "forwardBranch": 20,
+    "otherOrder": 20,
+    "exact": 20,
+    "attempts": 28,
+    "sweeps": 2,
+    "variants": [
+      41,
+      28,
+      41
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 14,
+      "naked-single": 4,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 7,
+      "naked-single": 2,
+      "split-choices": 1
+    },
+    "visits": 291,
+    "nodes": 12,
+    "searchCapped": false,
+    "clauses": 45,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:5099",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 53,
+    "after": 45,
+    "forward": 45,
+    "forwardBranch": 45,
+    "otherOrder": 45,
+    "exact": 45,
+    "attempts": 82,
+    "sweeps": 2,
+    "variants": [
+      121,
+      82,
+      121
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 30,
+      "hidden-single": 36,
+      "terminal-unit": 4
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 15,
+      "hidden-single": 18,
+      "terminal-unit": 2
+    },
+    "visits": 2170,
+    "nodes": 37,
+    "searchCapped": false,
+    "clauses": 112,
+    "multiClauses": 16,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:45848",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 57,
+    "after": 44,
+    "forward": 44,
+    "forwardBranch": 44,
+    "otherOrder": 44,
+    "exact": 44,
+    "attempts": 85,
+    "sweeps": 2,
+    "variants": [
+      162,
+      122,
+      125
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 44,
+      "hidden-single": 22,
+      "split-choices": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 22,
+      "hidden-single": 11,
+      "split-choices": 1
+    },
+    "visits": 2326,
+    "nodes": 36,
+    "searchCapped": false,
+    "clauses": 134,
+    "multiClauses": 27,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles5_forum_hardest_1905_11+:15227",
+    "cohort": "holdout",
+    "kind": "Net split",
+    "before": 50,
+    "after": 45,
+    "forward": 45,
+    "forwardBranch": 45,
+    "otherOrder": 45,
+    "exact": 45,
+    "attempts": 79,
+    "sweeps": 2,
+    "variants": [
+      117,
+      79,
+      117
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 54,
+      "terminal-unit": 4,
+      "hidden-single": 12
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 27,
+      "terminal-unit": 2,
+      "hidden-single": 6
+    },
+    "visits": 1992,
+    "nodes": 37,
+    "searchCapped": false,
+    "clauses": 116,
+    "multiClauses": 18,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:740",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 8,
+    "after": 7,
+    "forward": 7,
+    "forwardBranch": 7,
+    "otherOrder": 7,
+    "exact": 7,
+    "attempts": 9,
+    "sweeps": 2,
+    "variants": [
+      9,
+      9,
+      9
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "hidden-single": 2,
+      "naked-single": 4
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 1,
+      "naked-single": 2
+    },
+    "visits": 32,
+    "nodes": 4,
+    "searchCapped": false,
+    "clauses": 11,
+    "multiClauses": 0,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:581",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 11,
+    "after": 11,
+    "forward": 11,
+    "forwardBranch": 11,
+    "otherOrder": 11,
+    "exact": 11,
+    "attempts": 8,
+    "sweeps": 1,
+    "variants": [
+      8,
+      8,
+      8
+    ],
+    "reasonCounts": {
+      "terminal-unit": 1,
+      "hidden-single": 6,
+      "naked-single": 1
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 6,
+      "naked-single": 1
+    },
+    "visits": 50,
+    "nodes": 8,
+    "searchCapped": false,
+    "clauses": 17,
+    "multiClauses": 2,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:405",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 18,
+    "after": 14,
+    "forward": 14,
+    "forwardBranch": 14,
+    "otherOrder": 14,
+    "exact": 14,
+    "attempts": 26,
+    "sweeps": 2,
+    "variants": [
+      38,
+      26,
+      38
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 12,
+      "hidden-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 6,
+      "hidden-single": 4
+    },
+    "visits": 245,
+    "nodes": 11,
+    "searchCapped": false,
+    "clauses": 28,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:621",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 18,
+    "after": 11,
+    "forward": 11,
+    "forwardBranch": 11,
+    "otherOrder": 11,
+    "exact": 11,
+    "attempts": 23,
+    "sweeps": 2,
+    "variants": [
+      34,
+      23,
+      34
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 12
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 6
+    },
+    "visits": 183,
+    "nodes": 8,
+    "searchCapped": false,
+    "clauses": 33,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:611",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 19,
+    "after": 12,
+    "forward": 12,
+    "forwardBranch": 12,
+    "otherOrder": 12,
+    "exact": 12,
+    "attempts": 25,
+    "sweeps": 2,
+    "variants": [
+      47,
+      25,
+      47
+    ],
+    "reasonCounts": {
+      "terminal-cell": 4,
+      "naked-single": 14
+    },
+    "terminalReasons": {
+      "terminal-cell": 2,
+      "naked-single": 7
+    },
+    "visits": 231,
+    "nodes": 9,
+    "searchCapped": false,
+    "clauses": 28,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:334",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 19,
+    "after": 12,
+    "forward": 12,
+    "forwardBranch": 12,
+    "otherOrder": 12,
+    "exact": 12,
+    "attempts": 25,
+    "sweeps": 2,
+    "variants": [
+      36,
+      25,
+      36
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 16
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 8
+    },
+    "visits": 219,
+    "nodes": 14,
+    "searchCapped": false,
+    "clauses": 29,
+    "multiClauses": 6,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:226",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 13,
+    "after": 9,
+    "forward": 9,
+    "forwardBranch": 9,
+    "otherOrder": 9,
+    "exact": 9,
+    "attempts": 16,
+    "sweeps": 2,
+    "variants": [
+      33,
+      16,
+      33
+    ],
+    "reasonCounts": {
+      "terminal-cell": 2,
+      "naked-single": 2,
+      "hidden-single": 8
+    },
+    "terminalReasons": {
+      "terminal-cell": 1,
+      "naked-single": 1,
+      "hidden-single": 4
+    },
+    "visits": 103,
+    "nodes": 6,
+    "searchCapped": false,
+    "clauses": 21,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:618",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 13,
+    "after": 11,
+    "forward": 11,
+    "forwardBranch": 11,
+    "otherOrder": 11,
+    "exact": 11,
+    "attempts": 18,
+    "sweeps": 2,
+    "variants": [
+      27,
+      18,
+      27
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 8,
+      "hidden-single": 6
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 4,
+      "hidden-single": 3
+    },
+    "visits": 119,
+    "nodes": 8,
+    "searchCapped": false,
+    "clauses": 15,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:390",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 17,
+    "after": 13,
+    "forward": 13,
+    "forwardBranch": 13,
+    "otherOrder": 13,
+    "exact": 13,
+    "attempts": 24,
+    "sweeps": 2,
+    "variants": [
+      47,
+      24,
+      47
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "hidden-single": 8,
+      "naked-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "hidden-single": 4,
+      "naked-single": 4
+    },
+    "visits": 216,
+    "nodes": 10,
+    "searchCapped": false,
+    "clauses": 25,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:935",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 16,
+    "after": 14,
+    "forward": 14,
+    "forwardBranch": 14,
+    "otherOrder": 14,
+    "exact": 14,
+    "attempts": 24,
+    "sweeps": 2,
+    "variants": [
+      36,
+      24,
+      36
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 10,
+      "hidden-single": 10
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 5,
+      "hidden-single": 5
+    },
+    "visits": 187,
+    "nodes": 11,
+    "searchCapped": false,
+    "clauses": 25,
+    "multiClauses": 0,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:1023",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 17,
+    "after": 15,
+    "forward": 15,
+    "forwardBranch": 15,
+    "otherOrder": 15,
+    "exact": 15,
+    "attempts": 26,
+    "sweeps": 2,
+    "variants": [
+      26,
+      26,
+      26
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 22
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 11
+    },
+    "visits": 225,
+    "nodes": 12,
+    "searchCapped": false,
+    "clauses": 30,
+    "multiClauses": 3,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:949",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 11,
+    "after": 7,
+    "forward": 7,
+    "forwardBranch": 7,
+    "otherOrder": 7,
+    "exact": 7,
+    "attempts": 12,
+    "sweeps": 2,
+    "variants": [
+      23,
+      12,
+      23
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "hidden-single": 4,
+      "naked-single": 2
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "hidden-single": 2,
+      "naked-single": 1
+    },
+    "visits": 62,
+    "nodes": 4,
+    "searchCapped": false,
+    "clauses": 14,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:553",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 18,
+    "after": 16,
+    "forward": 16,
+    "forwardBranch": 16,
+    "otherOrder": 16,
+    "exact": 16,
+    "attempts": 28,
+    "sweeps": 2,
+    "variants": [
+      42,
+      28,
+      42
+    ],
+    "reasonCounts": {
+      "terminal-unit": 2,
+      "naked-single": 16,
+      "hidden-single": 8
+    },
+    "terminalReasons": {
+      "terminal-unit": 1,
+      "naked-single": 8,
+      "hidden-single": 4
+    },
+    "visits": 247,
+    "nodes": 13,
+    "searchCapped": false,
+    "clauses": 26,
+    "multiClauses": 1,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "id": "puzzles3_magictour_top1465:458",
+    "cohort": "holdout",
+    "kind": "Chain",
+    "before": 16,
+    "after": 14,
+    "forward": 14,
+    "forwardBranch": 14,
+    "otherOrder": 14,
+    "exact": 14,
+    "attempts": 24,
+    "sweeps": 2,
+    "variants": [
+      24,
+      24,
+      24
+    ],
+    "reasonCounts": {
+      "terminal-unit": 4,
+      "naked-single": 4,
+      "hidden-single": 14
+    },
+    "terminalReasons": {
+      "terminal-unit": 2,
+      "naked-single": 2,
+      "hidden-single": 7
+    },
+    "visits": 199,
+    "nodes": 11,
+    "searchCapped": false,
+    "clauses": 29,
+    "multiClauses": 0,
+    "cap": false,
+    "variantsCapped": false,
+    "capsByOrder": [
+      false,
+      false,
+      false
+    ]
+  }
+]

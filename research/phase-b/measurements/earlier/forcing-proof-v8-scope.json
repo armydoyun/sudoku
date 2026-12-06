@@ -1,0 +1,44 @@
+{
+  "source": "js/core/logic/forcing-proof.js",
+  "conditions": [
+    "ordinary G OFF",
+    "non-forcing G ON",
+    "H"
+  ],
+  "extractedFrom": "coverage-4461-1796566878722-0.json",
+  "functions": [
+    {
+      "functionName": "replay",
+      "ranges": [
+        {
+          "startOffset": 6528,
+          "endOffset": 6963,
+          "count": 0
+        }
+      ],
+      "isBlockCoverage": false
+    },
+    {
+      "functionName": "validateForcingProof",
+      "ranges": [
+        {
+          "startOffset": 8764,
+          "endOffset": 9565,
+          "count": 0
+        }
+      ],
+      "isBlockCoverage": false
+    },
+    {
+      "functionName": "simplifyForcingProof",
+      "ranges": [
+        {
+          "startOffset": 9653,
+          "endOffset": 11217,
+          "count": 0
+        }
+      ],
+      "isBlockCoverage": false
+    }
+  ]
+}

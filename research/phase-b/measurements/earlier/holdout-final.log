@@ -1,0 +1,38 @@
+{
+  "coverage": {
+    "puzzles6_forum_hardest_1106": {
+      "eligible": 42,
+      "solved": 0,
+      "stalled": 48,
+      "invalid": 0
+    },
+    "puzzles5_forum_hardest_1905_11+": {
+      "eligible": 65,
+      "solved": 0,
+      "stalled": 15,
+      "invalid": 0
+    },
+    "puzzles3_magictour_top1465": {
+      "eligible": 14,
+      "solved": 16,
+      "stalled": 0,
+      "invalid": 0
+    }
+  },
+  "eligible": 121,
+  "states": 121,
+  "families": 121,
+  "improved": 113,
+  "capped": 0,
+  "rejected": 0,
+  "large": 19,
+  "largeFraction": 0.15702479338842976,
+  "frames": [
+    4525,
+    3744
+  ],
+  "blockers": 17851,
+  "carried": 0,
+  "failures": [],
+  "meetsHoldoutGate": false
+}

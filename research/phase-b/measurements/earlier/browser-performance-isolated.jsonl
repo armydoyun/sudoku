@@ -1,0 +1,1 @@
+{"browser":"156.0.8078.79","rate":1,"fallback":false,"cases":3,"repeats":10,"endToEndOff":{"median":222.8,"p95":456.7,"max":850.4},"endToEndOn":{"median":252,"p95":477.3,"max":594.2},"added":{"median":10.8,"p95":93.5,"max":102},"domOff":{"median":211.6,"p95":449,"max":841.2},"domOn":{"median":242.5,"p95":470.5,"max":581.9}}

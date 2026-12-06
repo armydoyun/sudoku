@@ -1,0 +1,6 @@
+
+> build:pages
+> node tools/build.mjs --pages
+
+deploy-pages/index.html  367.7 KB (js 291.0 KB, css 65.1 KB)
+deploy-pages/  .nojekyll, icon-192.png, icon-512.png, icon.svg, index.html, manifest.webmanifest, sw.js (sw 341cb85ad8b1)

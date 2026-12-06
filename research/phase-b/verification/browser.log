@@ -1,0 +1,764 @@
+
+> test:browser
+> node --test "tests/browser/*.test.mjs"
+
+TAP version 13
+# Subtest: 첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다
+ok 1 - 첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다
+  ---
+  duration_ms: 3472.618459
+  type: 'test'
+  ...
+# Subtest: 첫 화면: 난이도는 묶음으로 나뉘고, 다른 퍼즐 열기는 탭으로, 도구에는 머리글과 겹치는 항목이 없다
+ok 2 - 첫 화면: 난이도는 묶음으로 나뉘고, 다른 퍼즐 열기는 탭으로, 도구에는 머리글과 겹치는 항목이 없다
+  ---
+  duration_ms: 1385.333482
+  type: 'test'
+  ...
+# Subtest: 목록에서 난이도를 고르면 그 난이도의 새 판이 시작된다
+ok 3 - 목록에서 난이도를 고르면 그 난이도의 새 판이 시작된다
+  ---
+  duration_ms: 1608.342047
+  type: 'test'
+  ...
+# Subtest: 퍼즐 인쇄: 320px에서 원본과 풀던 판을 구분하고 정답을 A4 별도 페이지에 담는다
+ok 4 - 퍼즐 인쇄: 320px에서 원본과 풀던 판을 구분하고 정답을 A4 별도 페이지에 담는다
+  ---
+  duration_ms: 4465.920115
+  type: 'test'
+  ...
+# Subtest: 학습지 인쇄: 난이도와 문제 수로 다른 퍼즐을 만들고 문제 번호에 맞는 정답지를 출력한다
+ok 5 - 학습지 인쇄: 난이도와 문제 수로 다른 퍼즐을 만들고 문제 번호에 맞는 정답지를 출력한다
+  ---
+  duration_ms: 13366.180944
+  type: 'test'
+  ...
+# Subtest: 해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아도 끝난다
+ok 6 - 해법 연습은 히든 싱글을 한 칸에 적용하면 빈칸이 남아도 끝난다
+  ---
+  duration_ms: 2863.681527
+  type: 'test'
+  ...
+# Subtest: 좁은 홈에서는 따라 하며 배우기가 입문 위에 한 번만 나온다
+ok 7 - 좁은 홈에서는 따라 하며 배우기가 입문 위에 한 번만 나온다
+  ---
+  duration_ms: 2207.235282
+  type: 'test'
+  ...
+# Subtest: 따라 하며 배우기: 단계 목록에서 열고, 안내를 보며 풀면 결과 카드의 다음 퍼즐로 다음 단계가 열린다
+ok 8 - 따라 하며 배우기: 단계 목록에서 열고, 안내를 보며 풀면 결과 카드의 다음 퍼즐로 다음 단계가 열린다
+  ---
+  duration_ms: 2913.870276
+  type: 'test'
+  ...
+# Subtest: 네이키드 싱글의 두 번째 정답을 넣거나 저장된 판에서 이어서 열면 완료된다
+ok 9 - 네이키드 싱글의 두 번째 정답을 넣거나 저장된 판에서 이어서 열면 완료된다
+  ---
+  duration_ms: 2183.010273
+  type: 'test'
+  ...
+# Subtest: 해법 도감: 좁은 화면에서 등급과 전체 검색으로 해법을 찾아 연습한다
+ok 10 - 해법 도감: 좁은 화면에서 등급과 전체 검색으로 해법을 찾아 연습한다
+  ---
+  duration_ms: 3468.364102
+  type: 'test'
+  ...
+# Subtest: 리모트 페어와 프랑켄 소드피시를 도감에서 열고 힌트를 적용한다
+ok 11 - 리모트 페어와 프랑켄 소드피시를 도감에서 열고 힌트를 적용한다
+  ---
+  duration_ms: 3475.724911
+  type: 'test'
+  ...
+# Subtest: 데스 블로섬과 니시오 강제 체인의 자세한 근거와 요약을 보고 적용한다
+ok 12 - 데스 블로섬과 니시오 강제 체인의 자세한 근거와 요약을 보고 적용한다
+  ---
+  duration_ms: 3072.312023
+  type: 'test'
+  ...
+# Subtest: X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저장을 지킨다
+ok 13 - X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저장을 지킨다
+  ---
+  duration_ms: 16419.101207
+  type: 'test'
+  ...
+# Subtest: 번호로 열기는 코어가 만든 퍼즐과 같은 판을 연다. 잘못된 번호는 알린다
+ok 14 - 번호로 열기는 코어가 만든 퍼즐과 같은 판을 연다. 잘못된 번호는 알린다
+  ---
+  duration_ms: 7092.176851
+  type: 'test'
+  ...
+# Subtest: 같은 번호로 이어서 풀고 색칠만 한 판도 보관했다가 다시 연다
+ok 15 - 같은 번호로 이어서 풀고 색칠만 한 판도 보관했다가 다시 연다
+  ---
+  duration_ms: 5467.097024
+  type: 'test'
+  ...
+# Subtest: 새 판 생성이 실패하거나 취소되면 이전 진행과 연속 기록을 보존한다
+ok 16 - 새 판 생성이 실패하거나 취소되면 이전 진행과 연속 기록을 보존한다
+  ---
+  duration_ms: 3017.225343
+  type: 'test'
+  ...
+# Subtest: 숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, 누르면 그 숫자 칸을 모두 선택하고 다시 누르면 해제
+ok 17 - 숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, 누르면 그 숫자 칸을 모두 선택하고 다시 누르면 해제
+  ---
+  duration_ms: 8625.911688
+  type: 'test'
+  ...
+# Subtest: 선택 채우기와 후보 위치 보기: Shift+F는 한 칸만 채우고 후보 강조는 선택을 유지한다
+ok 18 - 선택 채우기와 후보 위치 보기: Shift+F는 한 칸만 채우고 후보 강조는 선택을 유지한다
+  ---
+  duration_ms: 8400.595864
+  type: 'test'
+  ...
+# Subtest: 터치 편의 도구: 고른 칸만 채우고 같은 색을 골라 한꺼번에 바꾼다
+ok 19 - 터치 편의 도구: 고른 칸만 채우고 같은 색을 골라 한꺼번에 바꾼다
+  ---
+  duration_ms: 10470.859814
+  type: 'test'
+  ...
+# Subtest: 풀이 도구: 후보 다시 계산·자동 후보·체크포인트는 각각의 상태를 지킨다
+ok 20 - 풀이 도구: 후보 다시 계산·자동 후보·체크포인트는 각각의 상태를 지킨다
+  ---
+  duration_ms: 11725.495865
+  type: 'test'
+  ...
+# Subtest: 빈칸에 넣고 지우고 되돌리고 다시 한다. 주어진 칸은 바뀌지 않는다
+ok 21 - 빈칸에 넣고 지우고 되돌리고 다시 한다. 주어진 칸은 바뀌지 않는다
+  ---
+  duration_ms: 9412.400562
+  type: 'test'
+  ...
+# Subtest: 겹치는 숫자는 실수로 표시되고, 설정에서 표시 기준을 바꿀 수 있다
+ok 22 - 겹치는 숫자는 실수로 표시되고, 설정에서 표시 기준을 바꿀 수 있다
+  ---
+  duration_ms: 11067.92643
+  type: 'test'
+  ...
+# Subtest: 정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다
+ok 23 - 정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다
+  ---
+  duration_ms: 23093.351091
+  type: 'test'
+  ...
+# Subtest: 단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 적히고 결과 카드의 다음 퍼즐로 다음 단계가 열린다
+ok 24 - 단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 적히고 결과 카드의 다음 퍼즐로 다음 단계가 열린다
+  ---
+  duration_ms: 5947.071633
+  type: 'test'
+  ...
+# Subtest: 해법 퀴즈: 스켈레톤에서 문제로 바뀌어도 창, 보드, 보기 크기를 유지한다
+ok 25 - 해법 퀴즈: 스켈레톤에서 문제로 바뀌어도 창, 보드, 보기 크기를 유지한다
+  ---
+  duration_ms: 5413.368769
+  type: 'test'
+  ...
+# Subtest: 해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴즈는 답하면 해설이 나오고 보기·판은 제자리
+ok 26 - 해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴즈는 답하면 해설이 나오고 보기·판은 제자리
+  ---
+  duration_ms: 7703.102897
+  type: 'test'
+  ...
+# Subtest: 백업: 파일로 내보내고, 다른 기록 위에 가져오면 두 번 눌러 바꾼 뒤 다시 연다(다른 게임 저장은 그대로)
+ok 27 - 백업: 파일로 내보내고, 다른 기록 위에 가져오면 두 번 눌러 바꾼 뒤 다시 연다(다른 게임 저장은 그대로)
+  ---
+  duration_ms: 4857.35358
+  type: 'test'
+  ...
+# Subtest: 320px: 긴 기록(1시간 넘는 시간)도 기록 대화상자 안에 들어간다
+ok 28 - 320px: 긴 기록(1시간 넘는 시간)도 기록 대화상자 안에 들어간다
+  ---
+  duration_ms: 2264.237566
+  type: 'test'
+  ...
+# Subtest: 결과 카드: 중급 이상이면 가장 어려운 등급의 해법이 몇 번 필요했는지 보인다
+ok 29 - 결과 카드: 중급 이상이면 가장 어려운 등급의 해법이 몇 번 필요했는지 보인다
+  ---
+  duration_ms: 9405.400698
+  type: 'test'
+  ...
+# Subtest: 메뉴로 나가면 이어서 하기로 같은 판에 돌아오고, 새로 열어도 남아 있다
+ok 30 - 메뉴로 나가면 이어서 하기로 같은 판에 돌아오고, 새로 열어도 남아 있다
+  ---
+  duration_ms: 5313.255279
+  type: 'test'
+  ...
+# Subtest: 설정: 화면 색(세그먼트)과 시간 표시(스위치)가 바로 반영되고 저장된다
+ok 31 - 설정: 화면 색(세그먼트)과 시간 표시(스위치)가 바로 반영되고 저장된다
+  ---
+  duration_ms: 5979.449413
+  type: 'test'
+  ...
+# Subtest: 뒤로가기: 게임·대화상자에서는 페이지를 떠나지 않고 앱 안에서 한 단계씩 물러난다
+ok 32 - 뒤로가기: 게임·대화상자에서는 페이지를 떠나지 않고 앱 안에서 한 단계씩 물러난다
+  ---
+  duration_ms: 17195.580152
+  type: 'test'
+  ...
+# Subtest: 힌트 글의 위치 이름: 올리면 판에서 그 자리를 보이고, 누르면 다시 누를 때까지 남고, 장면이 바뀌면 지운다
+ok 33 - 힌트 글의 위치 이름: 올리면 판에서 그 자리를 보이고, 누르면 다시 누를 때까지 남고, 장면이 바뀌면 지운다
+  ---
+  duration_ms: 10917.695442
+  type: 'test'
+  ...
+# Subtest: 위치 짚기는 떨어진 칸·하우스·연결된 묶음에 같은 바탕과 외곽선 규칙을 쓴다
+ok 34 - 위치 짚기는 떨어진 칸·하우스·연결된 묶음에 같은 바탕과 외곽선 규칙을 쓴다
+  ---
+  duration_ms: 6178.040928
+  type: 'test'
+  ...
+# Subtest: 힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 폭을 늘리지 않는다
+ok 35 - 힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 폭을 늘리지 않는다
+  ---
+  duration_ms: 8507.228721
+  type: 'test'
+  ...
+# 390px End: clientWidth=390, scrollWidth=390, tip.right=360.99
+# Subtest: 힌트 툴팁: 긴 제목과 설명도 타임라인과 화면이 겹치는 범위 안에서 줄바꿈된다
+ok 36 - 힌트 툴팁: 긴 제목과 설명도 타임라인과 화면이 겹치는 범위 안에서 줄바꿈된다
+  ---
+  duration_ms: 3502.348042
+  type: 'test'
+  ...
+# Subtest: 힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장면으로, 키보드로도 옮긴다
+ok 37 - 힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장면으로, 키보드로도 옮긴다
+  ---
+  duration_ms: 5302.252286
+  type: 'test'
+  ...
+# Subtest: 다음 숫자의 중간 단계: 취소선으로 미리 보고 마지막에 적용하며 한 번에 되돌린다
+ok 38 - 다음 숫자의 중간 단계: 취소선으로 미리 보고 마지막에 적용하며 한 번에 되돌린다
+  ---
+  duration_ms: 9370.076646
+  type: 'test'
+  ...
+# Subtest: 힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸들을 판에서 짚는다
+ok 39 - 힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸들을 판에서 짚는다
+  ---
+  duration_ms: 5899.857754
+  type: 'test'
+  ...
+# Subtest: 오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속 일수
+ok 40 - 오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속 일수
+  ---
+  duration_ms: 16402.760586
+  type: 'test'
+  ...
+# Subtest: 아직 오지 않은 일일 퍼즐의 공유 링크는 열리지 않는다
+ok 41 - 아직 오지 않은 일일 퍼즐의 공유 링크는 열리지 않는다
+  ---
+  duration_ms: 1801.52017
+  type: 'test'
+  ...
+# Subtest: 공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 퍼즐 줄로, 공유 버튼은 링크를 복사한다
+ok 42 - 공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 퍼즐 줄로, 공유 버튼은 링크를 복사한다
+  ---
+  duration_ms: 7791.589447
+  type: 'test'
+  ...
+# Subtest: 칸 옆 숫자판: 오른쪽 클릭·더블클릭으로 칸 옆에 뜨고, 숫자는 넣고 닫히며 메모는 열린 채, 색칠 모드는 색
+ok 43 - 칸 옆 숫자판: 오른쪽 클릭·더블클릭으로 칸 옆에 뜨고, 숫자는 넣고 닫히며 메모는 열린 채, 색칠 모드는 색
+  ---
+  duration_ms: 6591.340656
+  type: 'test'
+  ...
+# Subtest: 칸 색칠: 색칠 모드에서 1–6은 고른 칸에 색, 0은 지우기. 숫자 현황 자리에 색 견본, 저장된다
+ok 44 - 칸 색칠: 색칠 모드에서 1–6은 고른 칸에 색, 0은 지우기. 숫자 현황 자리에 색 견본, 저장된다
+  ---
+  duration_ms: 6847.786021
+  type: 'test'
+  ...
+# Subtest: 직접 입력: 붙여넣기로 열고, 기록에는 넣지 않으며, \#grid= 링크로 공유한다
+ok 45 - 직접 입력: 붙여넣기로 열고, 기록에는 넣지 않으며, \#grid= 링크로 공유한다
+  ---
+  duration_ms: 8505.684467
+  type: 'test'
+  ...
+# Subtest: 이스터 에그: 로고를 빠르게 일곱 번 누르면 Easter Monster가 열린다(여섯 번은 그대로)
+ok 46 - 이스터 에그: 로고를 빠르게 일곱 번 누르면 Easter Monster가 열린다(여섯 번은 그대로)
+  ---
+  duration_ms: 4273.66946
+  type: 'test'
+  ...
+# Subtest: Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거를 표시하고 적용한다
+ok 47 - Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거를 표시하고 적용한다
+  ---
+  duration_ms: 5632.626548
+  type: 'test'
+  ...
+# Subtest: Easter Monster: 단계가 아주 많은 다음 숫자 힌트도 장면 바가 카드 안에 들어간다
+ok 48 - Easter Monster: 단계가 아주 많은 다음 숫자 힌트도 장면 바가 카드 안에 들어간다
+  ---
+  duration_ms: 35282.599465
+  type: 'test'
+  ...
+# Subtest: 직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 알리고, 고치면 시작한다. 진행 중인 판은 그대로
+ok 49 - 직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 알리고, 고치면 시작한다. 진행 중인 판은 그대로
+  ---
+  duration_ms: 10209.33874
+  type: 'test'
+  ...
+# Subtest: 직접 입력: 편집을 그만두면 진행 중인 판은 그대로 남는다
+ok 50 - 직접 입력: 편집을 그만두면 진행 중인 판은 그대로 남는다
+  ---
+  duration_ms: 6068.444274
+  type: 'test'
+  ...
+# Subtest: 해법 퀴즈의 읽기 전용 판은 행·열과 숫자·후보를 읽고 이동할 수 있다
+ok 51 - 해법 퀴즈의 읽기 전용 판은 행·열과 숫자·후보를 읽고 이동할 수 있다
+  ---
+  duration_ms: 3039.687082
+  type: 'test'
+  ...
+# Subtest: 일시정지는 판을 가리고 입력을 막는다
+ok 52 - 일시정지는 판을 가리고 입력을 막는다
+  ---
+  duration_ms: 5804.743646
+  type: 'test'
+  ...
+# Subtest: 1280px: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다
+ok 53 - 1280px: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다
+  ---
+  duration_ms: 6503.083793
+  type: 'test'
+  ...
+# Subtest: 390px 터치: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다
+ok 54 - 390px 터치: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다
+  ---
+  duration_ms: 5402.283756
+  type: 'test'
+  ...
+# Subtest: 320px 터치: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다
+ok 55 - 320px 터치: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다
+  ---
+  duration_ms: 5664.125584
+  type: 'test'
+  ...
+# Subtest: 데스크톱: 숫자 패드 없이 키보드만으로 메뉴에서 시작해 완성까지 간다
+ok 56 - 데스크톱: 숫자 패드 없이 키보드만으로 메뉴에서 시작해 완성까지 간다
+  ---
+  duration_ms: 4230.949925
+  type: 'test'
+  ...
+# Subtest: 메모: N으로 메모 모드, Shift+숫자는 이번만 반대 모드, 숫자를 넣으면 이웃 메모가 정리된다
+ok 57 - 메모: N으로 메모 모드, Shift+숫자는 이번만 반대 모드, 숫자를 넣으면 이웃 메모가 정리된다
+  ---
+  duration_ms: 6238.550558
+  type: 'test'
+  ...
+# Subtest: 320×568 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다
+ok 58 - 320×568 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다
+  ---
+  duration_ms: 2281.522474
+  type: 'test'
+  ...
+# Subtest: 568×320 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다
+ok 59 - 568×320 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다
+  ---
+  duration_ms: 2229.47509
+  type: 'test'
+  ...
+# Subtest: 681×500 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다
+ok 60 - 681×500 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다
+  ---
+  duration_ms: 2339.493386
+  type: 'test'
+  ...
+# Subtest: 844×390 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다
+ok 61 - 844×390 터치: 보드와 숫자 입력을 첫 화면에서 함께 사용한다
+  ---
+  duration_ms: 2215.072489
+  type: 'test'
+  ...
+# Subtest: 390×844 터치: 힌트 장면을 열어도 보드가 고정되고 조작이 화면에 들어온다
+ok 62 - 390×844 터치: 힌트 장면을 열어도 보드가 고정되고 조작이 화면에 들어온다
+  ---
+  duration_ms: 2004.855362
+  type: 'test'
+  ...
+# Subtest: 터치 휴대폰: 숫자 패드와 메모 버튼으로 플레이한다
+ok 63 - 터치 휴대폰: 숫자 패드와 메모 버튼으로 플레이한다
+  ---
+  duration_ms: 6301.68321
+  type: 'test'
+  ...
+# Subtest: 터치 휴대폰: 페이지를 스크롤한 뒤 칸을 골라도 칸 바탕이 칸 자리에 그려진다
+ok 64 - 터치 휴대폰: 페이지를 스크롤한 뒤 칸을 골라도 칸 바탕이 칸 자리에 그려진다
+  ---
+  duration_ms: 5424.201248
+  type: 'test'
+  ...
+# Subtest: 설정 '숫자 패드'로 데스크톱에서도 패드를 보이게 할 수 있다
+ok 65 - 설정 '숫자 패드'로 데스크톱에서도 패드를 보이게 할 수 있다
+  ---
+  duration_ms: 6178.008655
+  type: 'test'
+  ...
+# Subtest: 고른 칸 테두리: 마우스로 골라도 보이고, 칸 선·판 테두리를 덮지 않고 네 변의 간격이 같다
+ok 66 - 고른 칸 테두리: 마우스로 골라도 보이고, 칸 선·판 테두리를 덮지 않고 네 변의 간격이 같다
+  ---
+  duration_ms: 5732.559387
+  type: 'test'
+  ...
+# Subtest: 키 설정: 칸을 누르고 키를 누르면 바뀌고, 고정 키는 거절하며, 게임·안내·도움말이 따른다
+ok 67 - 키 설정: 칸을 누르고 키를 누르면 바뀌고, 고정 키는 거절하며, 게임·안내·도움말이 따른다
+  ---
+  duration_ms: 7448.369876
+  type: 'test'
+  ...
+# Subtest: 전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만들면 코어와 같은 퍼즐이 열린다
+ok 68 - 전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만들면 코어와 같은 퍼즐이 열린다
+  ---
+  duration_ms: 8357.175839
+  type: 'test'
+  ...
+# Subtest: 힌트 적용 버튼과 장면 바는 결론을 열기 전에 답을 표시하지 않는다
+ok 69 - 힌트 적용 버튼과 장면 바는 결론을 열기 전에 답을 표시하지 않는다
+  ---
+  duration_ms: 4501.862599
+  type: 'test'
+  ...
+# Subtest: 힌트 설명 설정: 요약은 핵심 규칙과 결론을, 자세히는 중간 추론을 보여 준다
+ok 70 - 힌트 설명 설정: 요약은 핵심 규칙과 결론을, 자세히는 중간 추론을 보여 준다
+  ---
+  duration_ms: 3435.484246
+  type: 'test'
+  ...
+# Subtest: 수드콕 자세히: 좁은 화면에서 자리 부족 가정을 보이고 결론에서만 후보를 지운다
+ok 71 - 수드콕 자세히: 좁은 화면에서 자리 부족 가정을 보이고 결론에서만 후보를 지운다
+  ---
+  duration_ms: 4270.317601
+  type: 'test'
+  ...
+# Subtest: 다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하나씩 → 넣기, Shift+H는 이전 장면
+ok 72 - 다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하나씩 → 넣기, Shift+H는 이전 장면
+  ---
+  duration_ms: 6944.646308
+  type: 'test'
+  ...
+# Subtest: 다음 한 수: G로 해법과 살펴볼 곳 → 근거 그림 → 적용(후보 제거는 메모에), 되돌리기 한 번
+ok 73 - 다음 한 수: G로 해법과 살펴볼 곳 → 근거 그림 → 적용(후보 제거는 메모에), 되돌리기 한 번
+  ---
+  duration_ms: 6036.500397
+  type: 'test'
+  ...
+# Subtest: 후보 채우기(F)와 메모 확인: 정답이 빠진 메모를 먼저 알리고 고친다
+ok 74 - 후보 채우기(F)와 메모 확인: 정답이 빠진 메모를 먼저 알리고 고친다
+  ---
+  duration_ms: 5501.834341
+  type: 'test'
+  ...
+# Subtest: 틀린 숫자: 힌트가 먼저 알리고 지운다. 결과 카드에 힌트 수
+ok 75 - 틀린 숫자: 힌트가 먼저 알리고 지운다. 결과 카드에 힌트 수
+  ---
+  duration_ms: 5406.34243
+  type: 'test'
+  ...
+# Subtest: 좁은 화면 대화상자: 빈 알림 줄을 비워 두지 않고, 알림이 떠도 발·버튼이 그대로다
+ok 76 - 좁은 화면 대화상자: 빈 알림 줄을 비워 두지 않고, 알림이 떠도 발·버튼이 그대로다
+  ---
+  duration_ms: 1698.423512
+  type: 'test'
+  ...
+# Subtest: 힌트 키도 설정에서 바꿀 수 있다
+ok 77 - 힌트 키도 설정에서 바꿀 수 있다
+  ---
+  duration_ms: 5904.976348
+  type: 'test'
+  ...
+# Subtest: 위치 짚기 외곽선은 일반 구분선·상자 경계·판 테두리 픽셀을 덮지 않는다
+ok 78 - 위치 짚기 외곽선은 일반 구분선·상자 경계·판 테두리 픽셀을 덮지 않는다
+  ---
+  duration_ms: 20438.151584
+  type: 'test'
+  ...
+# Subtest: 위치 짚기: 힌트 모서리를 잇는 픽셀도 주변 외곽선과 함께 흐려진다
+ok 79 - 위치 짚기: 힌트 모서리를 잇는 픽셀도 주변 외곽선과 함께 흐려진다
+  ---
+  duration_ms: 5587.700223
+  type: 'test'
+  ...
+# Subtest: 힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선을 덮거나 띄우지 않는다
+ok 80 - 힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선을 덮거나 띄우지 않는다
+  ---
+  duration_ms: 28071.06916
+  type: 'test'
+  ...
+# Subtest: 히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거를 보고 마지막에만 숫자를 넣는다
+ok 81 - 히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거를 보고 마지막에만 숫자를 넣는다
+  ---
+  duration_ms: 3289.970445
+  type: 'test'
+  ...
+# Subtest: 긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지막에 제거 대상을 확인한다
+ok 82 - 긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지막에 제거 대상을 확인한다
+  ---
+  duration_ms: 2540.38809
+  type: 'test'
+  ...
+# Subtest: XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽선 색이 구분된다
+ok 83 - XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽선 색이 구분된다
+  ---
+  duration_ms: 1481.586995
+  type: 'test'
+  ...
+# Subtest: 유니크 렉탱글: 두 가상 배치는 설명 카드에서만 보여 준다
+ok 84 - 유니크 렉탱글: 두 가상 배치는 설명 카드에서만 보여 준다
+  ---
+  duration_ms: 1322.690766
+  type: 'test'
+  ...
+# Subtest: 브라우저 배율이 바뀌어 판 테두리가 얇아져도 칸이 판 안쪽을 가득 채운다(오른쪽 빈틈 없음)
+ok 85 - 브라우저 배율이 바뀌어 판 테두리가 얇아져도 칸이 판 안쪽을 가득 채운다(오른쪽 빈틈 없음)
+  ---
+  duration_ms: 4207.983791
+  type: 'test'
+  ...
+# Subtest: 넓은 화면: 설명 카드는 오른쪽 칸에 머물러 판을 가리지 않고, 페이지에 세로 스크롤을 만들지 않는다
+ok 86 - 넓은 화면: 설명 카드는 오른쪽 칸에 머물러 판을 가리지 않고, 페이지에 세로 스크롤을 만들지 않는다
+  ---
+  duration_ms: 2635.758479
+  type: 'test'
+  ...
+# Subtest: 힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드·패드·버튼 위치를 유지한다
+ok 87 - 힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드·패드·버튼 위치를 유지한다
+  ---
+  duration_ms: 3579.673045
+  type: 'test'
+  ...
+# Subtest: 다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고르고 기준 셀 상태로 후보 메모·지우기를 일괄 적용한다
+ok 88 - 다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고르고 기준 셀 상태로 후보 메모·지우기를 일괄 적용한다
+  ---
+  duration_ms: 3811.854072
+  type: 'test'
+  ...
+# Subtest: 다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메모·지우기를 일괄 적용한다
+ok 89 - 다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메모·지우기를 일괄 적용한다
+  ---
+  duration_ms: 4036.344745
+  type: 'test'
+  ...
+# Subtest: 실수 제한: 정한 만큼 틀리면 판이 끝나고, 다시 풀기는 같은 판을 처음부터
+ok 90 - 실수 제한: 정한 만큼 틀리면 판이 끝나고, 다시 풀기는 같은 판을 처음부터
+  ---
+  duration_ms: 5132.947017
+  type: 'test'
+  ...
+# Subtest: 오늘의 퍼즐 달력: 푼 날 표시, 앞으로 올 날은 막고, 지난 날짜를 누르면 그날 판
+ok 91 - 오늘의 퍼즐 달력: 푼 날 표시, 앞으로 올 날은 막고, 지난 날짜를 누르면 그날 판
+  ---
+  duration_ms: 3088.901861
+  type: 'test'
+  ...
+# Subtest: 업적: 첫 판을 끝내면 결과 카드에 새 업적, 기록 창에 진행이 보인다
+ok 92 - 업적: 첫 판을 끝내면 결과 카드에 새 업적, 기록 창에 진행이 보인다
+  ---
+  duration_ms: 4595.758905
+  type: 'test'
+  ...
+# Subtest: Easter Monster: 긴 힌트를 찾는 동안에도 화면이 멈추지 않고 다른 버튼을 누를 수 있다
+ok 93 - Easter Monster: 긴 힌트를 찾는 동안에도 화면이 멈추지 않고 다른 버튼을 누를 수 있다
+  ---
+  duration_ms: 6940.815593
+  type: 'test'
+  ...
+# Subtest: 힌트를 찾는 중에 숫자를 넣으면 진행 중인 요청이 취소되어 지난 결과가 뜨지 않는다
+ok 94 - 힌트를 찾는 중에 숫자를 넣으면 진행 중인 요청이 취소되어 지난 결과가 뜨지 않는다
+  ---
+  duration_ms: 5316.314561
+  type: 'test'
+  ...
+# Subtest: G forcing-chain, native 1280×800, Beta false
+ok 95 - G forcing-chain, native 1280×800, Beta false
+  ---
+  duration_ms: 5267.709525
+  type: 'test'
+  ...
+# Subtest: G forcing-chain, native 1280×800, Beta true
+ok 96 - G forcing-chain, native 1280×800, Beta true
+  ---
+  duration_ms: 3818.695164
+  type: 'test'
+  ...
+# Subtest: G forcing-net, native 1280×800, Beta false
+ok 97 - G forcing-net, native 1280×800, Beta false
+  ---
+  duration_ms: 2928.238495
+  type: 'test'
+  ...
+# Subtest: G forcing-net, native 1280×800, Beta true
+ok 98 - G forcing-net, native 1280×800, Beta true
+  ---
+  duration_ms: 2923.720565
+  type: 'test'
+  ...
+# Subtest: G forcing-net 분기, native 1280×800, Beta false
+ok 99 - G forcing-net 분기, native 1280×800, Beta false
+  ---
+  duration_ms: 3467.225486
+  type: 'test'
+  ...
+# Subtest: G forcing-net 분기, native 1280×800, Beta true
+ok 100 - G forcing-net 분기, native 1280×800, Beta true
+  ---
+  duration_ms: 3242.036231
+  type: 'test'
+  ...
+# Subtest: G forcing-chain, Blob 390×844, Beta false
+ok 101 - G forcing-chain, Blob 390×844, Beta false
+  ---
+  duration_ms: 3374.985609
+  type: 'test'
+  ...
+# Subtest: G forcing-chain, Blob 390×844, Beta true
+ok 102 - G forcing-chain, Blob 390×844, Beta true
+  ---
+  duration_ms: 3549.039667
+  type: 'test'
+  ...
+# Subtest: G forcing-net, Blob 390×844, Beta false
+ok 103 - G forcing-net, Blob 390×844, Beta false
+  ---
+  duration_ms: 2128.151366
+  type: 'test'
+  ...
+# Subtest: G forcing-net, Blob 390×844, Beta true
+ok 104 - G forcing-net, Blob 390×844, Beta true
+  ---
+  duration_ms: 2636.753206
+  type: 'test'
+  ...
+# Subtest: G forcing-net 분기, Blob 390×844, Beta false
+ok 105 - G forcing-net 분기, Blob 390×844, Beta false
+  ---
+  duration_ms: 2876.713228
+  type: 'test'
+  ...
+# Subtest: G forcing-net 분기, Blob 390×844, Beta true
+ok 106 - G forcing-net 분기, Blob 390×844, Beta true
+  ---
+  duration_ms: 3175.056978
+  type: 'test'
+  ...
+# Subtest: G forcing-chain, Blob 320×568, Beta false
+ok 107 - G forcing-chain, Blob 320×568, Beta false
+  ---
+  duration_ms: 3336.797123
+  type: 'test'
+  ...
+# Subtest: G forcing-chain, Blob 320×568, Beta true
+ok 108 - G forcing-chain, Blob 320×568, Beta true
+  ---
+  duration_ms: 3312.828063
+  type: 'test'
+  ...
+# Subtest: G forcing-net, Blob 320×568, Beta false
+ok 109 - G forcing-net, Blob 320×568, Beta false
+  ---
+  duration_ms: 2697.073437
+  type: 'test'
+  ...
+# Subtest: G forcing-net, Blob 320×568, Beta true
+ok 110 - G forcing-net, Blob 320×568, Beta true
+  ---
+  duration_ms: 3130.885867
+  type: 'test'
+  ...
+# Subtest: G forcing-net 분기, Blob 320×568, Beta false
+ok 111 - G forcing-net 분기, Blob 320×568, Beta false
+  ---
+  duration_ms: 3236.372227
+  type: 'test'
+  ...
+# Subtest: G forcing-net 분기, Blob 320×568, Beta true
+ok 112 - G forcing-net 분기, Blob 320×568, Beta true
+  ---
+  duration_ms: 3188.155592
+  type: 'test'
+  ...
+# Subtest: G forcing-chain, Blob 740×360, Beta false
+ok 113 - G forcing-chain, Blob 740×360, Beta false
+  ---
+  duration_ms: 3291.672463
+  type: 'test'
+  ...
+# Subtest: G forcing-chain, Blob 740×360, Beta true
+ok 114 - G forcing-chain, Blob 740×360, Beta true
+  ---
+  duration_ms: 3269.270673
+  type: 'test'
+  ...
+# Subtest: G forcing-net, Blob 740×360, Beta false
+ok 115 - G forcing-net, Blob 740×360, Beta false
+  ---
+  duration_ms: 2612.339149
+  type: 'test'
+  ...
+# Subtest: G forcing-net, Blob 740×360, Beta true
+ok 116 - G forcing-net, Blob 740×360, Beta true
+  ---
+  duration_ms: 3147.686621
+  type: 'test'
+  ...
+# Subtest: G forcing-net 분기, Blob 740×360, Beta false
+ok 117 - G forcing-net 분기, Blob 740×360, Beta false
+  ---
+  duration_ms: 3152.375263
+  type: 'test'
+  ...
+# Subtest: G forcing-net 분기, Blob 740×360, Beta true
+ok 118 - G forcing-net 분기, Blob 740×360, Beta true
+  ---
+  duration_ms: 2884.532562
+  type: 'test'
+  ...
+# Subtest: a saved Beta G runs after the installed Pages app reloads offline
+ok 119 - a saved Beta G runs after the installed Pages app reloads offline
+  ---
+  duration_ms: 2827.424799
+  type: 'test'
+  ...
+# Subtest: setting changes invalidate pending G tickets while leaving older Worker jobs to finish
+ok 120 - setting changes invalidate pending G tickets while leaving older Worker jobs to finish
+  ---
+  duration_ms: 3807.668193
+  type: 'test'
+  ...
+# Subtest: setting changes keep H-only state, clear mixed G/H state, and preserve dialogue focus
+ok 121 - setting changes keep H-only state, clear mixed G/H state, and preserve dialogue focus
+  ---
+  duration_ms: 3506.107777
+  type: 'test'
+  ...
+# Subtest: worker unavailability displays and applies the original G
+ok 122 - worker unavailability displays and applies the original G
+  ---
+  duration_ms: 2466.487674
+  type: 'test'
+  ...
+# Subtest: G discards in-flight results after a move, pause and leaving the board
+ok 123 - G discards in-flight results after a move, pause and leaving the board
+  ---
+  duration_ms: 2473.90941
+  type: 'test'
+  ...
+# Subtest: 한 번 연 뒤에는 서버 장애·오프라인에서도 열리고, 이어서 하기와 새 퍼즐 만들기가 된다
+ok 124 - 한 번 연 뒤에는 서버 장애·오프라인에서도 열리고, 이어서 하기와 새 퍼즐 만들기가 된다
+  ---
+  duration_ms: 3313.430437
+  type: 'test'
+  ...
+1..124
+# tests 124
+# suites 0
+# pass 124
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 717910.981896
+npm notice
+npm notice New major version of npm available! 10.9.2 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

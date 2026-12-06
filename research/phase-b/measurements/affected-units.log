@@ -1,0 +1,18 @@
+{
+  cohort: 'baseline',
+  n: 51177,
+  scannedByFull: 1381779,
+  affected: 415078,
+  average: 8.110635637102604,
+  max: 19,
+  potentialUnitsSaved: 0.6996060875147183
+}
+{
+  cohort: 'holdout',
+  n: 145694,
+  scannedByFull: 3933738,
+  affected: 1247890,
+  average: 8.56514338270622,
+  max: 19,
+  potentialUnitsSaved: 0.6827724673071771
+}

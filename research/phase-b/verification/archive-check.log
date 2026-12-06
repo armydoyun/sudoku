@@ -1,0 +1,32 @@
+{
+  "totals": {
+    "baseline": {
+      "cases": 44,
+      "improved": 41,
+      "original": 1546,
+      "short": 1224,
+      "min": 1221,
+      "large": 13,
+      "minLarge": 13
+    },
+    "holdout": {
+      "cases": 121,
+      "improved": 113,
+      "original": 4525,
+      "short": 3744,
+      "min": 3737,
+      "large": 19,
+      "minLarge": 20
+    }
+  },
+  "distinctFrames": 6153
+}
+{
+  puzzles: 200,
+  sha256: 'cc384a3363db3fd0ddd8ed6430b2fd753ba40e40709b81e973c9a03dec735e2f'
+}
+Recreated corpus matches the committed corpus byte-for-byte.
+Portable alternatives and affected-unit counts match the original files byte-for-byte.
+Chromium instrumentation smoke completed one toggle pair and one control pair with the expected frame counts.
+Archived raw inputs reproduce the 58.00 ms toggle and 72.08 ms control p95 and the 4.40 ms optimizer p95.
+The full product CI and benchmark suites were not restarted for packaging.

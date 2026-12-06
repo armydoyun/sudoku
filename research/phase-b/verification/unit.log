@@ -1,0 +1,1610 @@
+
+> test:unit
+> node --test "tests/unit/*.test.mjs"
+
+TAP version 13
+# Subtest: 업적: 빈 기록이면 하나도 없고, id는 겹치지 않는다
+ok 1 - 업적: 빈 기록이면 하나도 없고, id는 겹치지 않는다
+  ---
+  duration_ms: 2.544271
+  type: 'test'
+  ...
+# Subtest: 업적: 첫 완성·혼자 힘으로·완벽한 판·빠른 손은 첫 판에서 얻을 수 있다
+ok 2 - 업적: 첫 완성·혼자 힘으로·완벽한 판·빠른 손은 첫 판에서 얻을 수 있다
+  ---
+  duration_ms: 4.331491
+  type: 'test'
+  ...
+# Subtest: 업적: 모든 난이도 · 마스터 · 전문가의 눈 · 연속 · 오늘의 퍼즐 · 해법 연습
+ok 3 - 업적: 모든 난이도 · 마스터 · 전문가의 눈 · 연속 · 오늘의 퍼즐 · 해법 연습
+  ---
+  duration_ms: 1.863217
+  type: 'test'
+  ...
+# Subtest: 백업에는 이 게임의 설정·기록·진행 중인 판·해법 연습만 담는다
+ok 4 - 백업에는 이 게임의 설정·기록·진행 중인 판·해법 연습만 담는다
+  ---
+  duration_ms: 4.086946
+  type: 'test'
+  ...
+# Subtest: 내보낸 파일을 그대로 다시 읽으면 같은 값이고, 무엇이 들었는지 센다
+ok 5 - 내보낸 파일을 그대로 다시 읽으면 같은 값이고, 무엇이 들었는지 센다
+  ---
+  duration_ms: 1.005427
+  type: 'test'
+  ...
+# Subtest: 가져올 수 없는 파일은 이유를 알려 준다
+ok 6 - 가져올 수 없는 파일은 이유를 알려 준다
+  ---
+  duration_ms: 1.330847
+  type: 'test'
+  ...
+# Subtest: 백업의 강제 추론 설정은 복원 시에도 정확히 true만 켠다
+ok 7 - 백업의 강제 추론 설정은 복원 시에도 정확히 true만 켠다
+  ---
+  duration_ms: 1.795447
+  type: 'test'
+  ...
+# Subtest: Pages 폴더에 필요한 파일이 모두 있다
+ok 8 - Pages 폴더에 필요한 파일이 모두 있다
+  ---
+  duration_ms: 204.339687
+  type: 'test'
+  ...
+# Subtest: 설치 아이콘 PNG는 지금 SVG 아이콘으로 만든 것이다(아이콘을 바꿨으면 npm run icons)
+ok 9 - 설치 아이콘 PNG는 지금 SVG 아이콘으로 만든 것이다(아이콘을 바꿨으면 npm run icons)
+  ---
+  duration_ms: 0.83704
+  type: 'test'
+  ...
+# Subtest: 서비스 워커: 버전과 저장할 파일이 채워진다
+ok 10 - 서비스 워커: 버전과 저장할 파일이 채워진다
+  ---
+  duration_ms: 0.322509
+  type: 'test'
+  ...
+# Subtest: index.html은 CSS·JS·아이콘을 모두 품는다
+ok 11 - index.html은 CSS·JS·아이콘을 모두 품는다
+  ---
+  duration_ms: 2.07
+  type: 'test'
+  ...
+# Subtest: replaceOnce는 정확히 한 번 있을 때만 바꾼다
+ok 12 - replaceOnce는 정확히 한 번 있을 때만 바꾼다
+  ---
+  duration_ms: 0.443131
+  type: 'test'
+  ...
+# Subtest: 코스는 50단계, 장마다 해법 연습 다음 그 난이도 퍼즐, 번호는 모두 다르다
+ok 13 - 코스는 50단계, 장마다 해법 연습 다음 그 난이도 퍼즐, 번호는 모두 다르다
+  ---
+  duration_ms: 1.73382
+  type: 'test'
+  ...
+# Subtest: 퍼즐 단계는 번호와 난이도로 알아본다
+ok 14 - 퍼즐 단계는 번호와 난이도로 알아본다
+  ---
+  duration_ms: 0.209909
+  type: 'test'
+  ...
+# Subtest: 이 판이 그 코스 단계인가: 연습 단계는 그 해법, 퍼즐 단계는 같은 번호·난이도의 일반 판만
+ok 15 - 이 판이 그 코스 단계인가: 연습 단계는 그 해법, 퍼즐 단계는 같은 번호·난이도의 일반 판만
+  ---
+  duration_ms: 0.31823
+  type: 'test'
+  ...
+# Subtest: 진행: 앞 단계를 다 끝내야 다음이 열리고, 해법 연습 단계는 연습 진행으로 센다
+ok 16 - 진행: 앞 단계를 다 끝내야 다음이 열리고, 해법 연습 단계는 연습 진행으로 센다
+  ---
+  duration_ms: 0.941296
+  type: 'test'
+  ...
+# Subtest: 붙여넣기: 숫자 1–9는 힌트, 0 · . · _ 는 빈칸, 띄어쓰기·줄바꿈·테두리는 무시
+ok 17 - 붙여넣기: 숫자 1–9는 힌트, 0 · . · _ 는 빈칸, 띄어쓰기·줄바꿈·테두리는 무시
+  ---
+  duration_ms: 2937.507115
+  type: 'test'
+  ...
+# Subtest: 검사: 생성된 퍼즐은 통과하고 난이도는 풀이기와 같다
+ok 18 - 검사: 생성된 퍼즐은 통과하고 난이도는 풀이기와 같다
+  ---
+  duration_ms: 11372.437886
+  type: 'test'
+  ...
+# Subtest: 검사: 겹침 · 힌트 부족 · 빈칸 없음 · 해 없음 · 여러 해를 알린다
+ok 19 - 검사: 겹침 · 힌트 부족 · 빈칸 없음 · 해 없음 · 여러 해를 알린다
+  ---
+  duration_ms: 61.887082
+  type: 'test'
+  ...
+# Subtest: 논리 해법만으로 안 풀리는 퍼즐도 받는다(전문가, 힌트가 막히면 답을 알려 준다)
+ok 20 - 논리 해법만으로 안 풀리는 퍼즐도 받는다(전문가, 힌트가 막히면 답을 알려 준다)
+  ---
+  duration_ms: 326.848395
+  type: 'test'
+  ...
+# Subtest: 직접 입력한 판은 저장·복원해도 표시를 지닌다
+ok 21 - 직접 입력한 판은 저장·복원해도 표시를 지닌다
+  ---
+  duration_ms: 289.851748
+  type: 'test'
+  ...
+# Subtest: 날짜 글자: 달력에 있는 날만
+ok 22 - 날짜 글자: 달력에 있는 날만
+  ---
+  duration_ms: 1.919414
+  type: 'test'
+  ...
+# Subtest: 같은 날짜면 같은 판, 날짜가 다르면 다른 번호. 난이도는 요일로 돈다
+ok 23 - 같은 날짜면 같은 판, 날짜가 다르면 다른 번호. 난이도는 요일로 돈다
+  ---
+  duration_ms: 5.673499
+  type: 'test'
+  ...
+# Subtest: 오늘의 퍼즐 판은 저장·복원해도 날짜를 지닌다
+ok 24 - 오늘의 퍼즐 판은 저장·복원해도 날짜를 지닌다
+  ---
+  duration_ms: 836.112482
+  type: 'test'
+  ...
+# Subtest: 기록: 날짜마다 가장 빠른 시간, 어제도 풀었으면 연속 일수가 이어지고 하루 건너뛰면 1부터
+ok 25 - 기록: 날짜마다 가장 빠른 시간, 어제도 풀었으면 연속 일수가 이어지고 하루 건너뛰면 1부터
+  ---
+  duration_ms: 187.25186
+  type: 'test'
+  ...
+# Subtest: 공유 링크: 판 ↔ 해시, 모양이 틀리면 버린다
+ok 26 - 공유 링크: 판 ↔ 해시, 모양이 틀리면 버린다
+  ---
+  duration_ms: 56.898339
+  type: 'test'
+  ...
+# Subtest: 달력: 요일 · 그달의 날짜 · 달 옮기기
+ok 27 - 달력: 요일 · 그달의 날짜 · 달 옮기기
+  ---
+  duration_ms: 0.719726
+  type: 'test'
+  ...
+# Subtest: 원칙 1: 소스 어디에도 이모지가 없다(주석 포함)
+ok 28 - 원칙 1: 소스 어디에도 이모지가 없다(주석 포함)
+  ---
+  duration_ms: 20.717369
+  type: 'test'
+  ...
+# Subtest: 원칙 1: 코드·문구에 글자 기호 아이콘(화살표·도형·체크·×·∞)이 없다 — 아이콘은 SVG로
+ok 29 - 원칙 1: 코드·문구에 글자 기호 아이콘(화살표·도형·체크·×·∞)이 없다 — 아이콘은 SVG로
+  ---
+  duration_ms: 13.978856
+  type: 'test'
+  ...
+# Subtest: HTML에서 쓰는 아이콘 이름은 모두 정의돼 있다
+ok 30 - HTML에서 쓰는 아이콘 이름은 모두 정의돼 있다
+  ---
+  duration_ms: 0.8333
+  type: 'test'
+  ...
+# Subtest: 아이콘은 24 격자 안의 선 요소만 쓴다(채움 속성 없음)
+ok 31 - 아이콘은 24 격자 안의 선 요소만 쓴다(채움 속성 없음)
+  ---
+  duration_ms: 2.426268
+  type: 'test'
+  ...
+# Subtest: 원칙 2: 흐름 안 요소를 hidden으로 끄지 않는다 — hidden은 겹쳐 뜨는 카드와 이어서 하기에만
+ok 32 - 원칙 2: 흐름 안 요소를 hidden으로 끄지 않는다 — hidden은 겹쳐 뜨는 카드와 이어서 하기에만
+  ---
+  duration_ms: 32.398121
+  type: 'test'
+  ...
+# Subtest: CSS 파일마다 중괄호 짝이 맞는다(하나라도 빠지면 그 뒤 규칙이 모두 무시된다)
+ok 33 - CSS 파일마다 중괄호 짝이 맞는다(하나라도 빠지면 그 뒤 규칙이 모두 무시된다)
+  ---
+  duration_ms: 9.389904
+  type: 'test'
+  ...
+# Subtest: 컴포넌트: controls.css 밖의 CSS는 컨트롤의 여백·높이·정렬을 직접 덮어쓰지 않는다(--btn-* 같은 변수로)
+ok 34 - 컴포넌트: controls.css 밖의 CSS는 컨트롤의 여백·높이·정렬을 직접 덮어쓰지 않는다(--btn-* 같은 변수로)
+  ---
+  duration_ms: 7.156205
+  type: 'test'
+  ...
+# Subtest: 컴포넌트: index.html의 버튼은 [아이콘][.btn-label][.btn-meta][kbd] 구조만 쓴다(맨 글자 없음)
+ok 35 - 컴포넌트: index.html의 버튼은 [아이콘][.btn-label][.btn-meta][kbd] 구조만 쓴다(맨 글자 없음)
+  ---
+  duration_ms: 1.33818
+  type: 'test'
+  ...
+# Subtest: 컴포넌트: 화면 코드는 버튼·입력을 직접 만들지 않는다 — js/ui/components.js를 쓴다
+ok 36 - 컴포넌트: 화면 코드는 버튼·입력을 직접 만들지 않는다 — js/ui/components.js를 쓴다
+  ---
+  duration_ms: 9.543554
+  type: 'test'
+  ...
+# Subtest: 컴포넌트: 브라우저 확인창(window.confirm·alert·prompt)을 쓰지 않는다 — confirmButton·ask 대화상자로
+ok 37 - 컴포넌트: 브라우저 확인창(window.confirm·alert·prompt)을 쓰지 않는다 — confirmButton·ask 대화상자로
+  ---
+  duration_ms: 10.986803
+  type: 'test'
+  ...
+# Subtest: G recreates all 44 forcing proofs and checks every original and shortened explanation
+ok 38 - G recreates all 44 forcing proofs and checks every original and shortened explanation
+  ---
+  duration_ms: 29959.180554
+  type: 'test'
+  ...
+# Subtest: invalid shapes and contradictions are classified separately from unsupported length or technique
+ok 39 - invalid shapes and contradictions are classified separately from unsupported length or technique
+  ---
+  duration_ms: 5.803521
+  type: 'test'
+  ...
+# Subtest: replay validates the recorded contradiction even when another contradiction appears first
+ok 40 - replay validates the recorded contradiction even when another contradiction appears first
+  ---
+  duration_ms: 27.827764
+  type: 'test'
+  ...
+# Subtest: a logically valid branch reversal violates proof preservation; removing a split premise cannot narrow the cases
+ok 41 - a logically valid branch reversal violates proof preservation; removing a split premise cannot narrow the cases
+  ---
+  duration_ms: 113.088009
+  type: 'test'
+  ...
+# Subtest: partial and absent notes are re-searched, and equal effects have identical apply, Undo, Redo and save behavior
+ok 42 - partial and absent notes are re-searched, and equal effects have identical apply, Undo, Redo and save behavior
+  ---
+  duration_ms: 119736.434789
+  type: 'test'
+  ...
+# Subtest: only boolean true enables G proof replay; H and existing problem reporting are independent
+ok 43 - only boolean true enables G proof replay; H and existing problem reporting are independent
+  ---
+  duration_ms: 3890.756478
+  type: 'test'
+  ...
+# Subtest: the Worker owns one Beta slot until its matching response, and snapshots request data synchronously
+ok 44 - the Worker owns one Beta slot until its matching response, and snapshots request data synchronously
+  ---
+  duration_ms: 144.758512
+  type: 'test'
+  ...
+# Subtest: constructor, postMessage and runtime failures fall back once with simplification disabled
+    # Subtest: Worker unsupported
+    ok 1 - Worker unsupported
+      ---
+      duration_ms: 804.311096
+      type: 'test'
+      ...
+    # Subtest: Worker constructor failure
+    ok 2 - Worker constructor failure
+      ---
+      duration_ms: 789.860001
+      type: 'test'
+      ...
+    # Subtest: failed post releases its slot, stale replies cannot release the next slot
+    ok 3 - failed post releases its slot, stale replies cannot release the next slot
+      ---
+      duration_ms: 711.283957
+      type: 'test'
+      ...
+    # Subtest: onerror cleans up all requests, stale replies are ignored
+    ok 4 - onerror cleans up all requests, stale replies are ignored
+      ---
+      duration_ms: 905.28875
+      type: 'test'
+      ...
+    1..4
+ok 45 - constructor, postMessage and runtime failures fall back once with simplification disabled
+  ---
+  duration_ms: 6140.442511
+  type: 'test'
+  ...
+# Subtest: 퍼즐 번호는 1부터 MAX_SEED까지의 정수만
+ok 46 - 퍼즐 번호는 1부터 MAX_SEED까지의 정수만
+  ---
+  duration_ms: 1.097046
+  type: 'test'
+  ...
+# Subtest: 처음 빈칸 수는 넣은 숫자와 상관없이 그대로, 남은 칸만 준다
+ok 47 - 처음 빈칸 수는 넣은 숫자와 상관없이 그대로, 남은 칸만 준다
+  ---
+  duration_ms: 313.604996
+  type: 'test'
+  ...
+# Subtest: 손댄 판: 색칠만 하면 진행은 있지만 숫자·메모 조작은 없다
+ok 48 - 손댄 판: 색칠만 하면 진행은 있지만 숫자·메모 조작은 없다
+  ---
+  duration_ms: 411.683785
+  type: 'test'
+  ...
+# Subtest: 주어진 칸은 바꿀 수 없고, 빈칸은 넣고 지울 수 있다
+ok 49 - 주어진 칸은 바꿀 수 없고, 빈칸은 넣고 지울 수 있다
+  ---
+  duration_ms: 91.730844
+  type: 'test'
+  ...
+# Subtest: 힌트로 넣는 숫자도 메모 자동 정리 설정을 따른다
+ok 50 - 힌트로 넣는 숫자도 메모 자동 정리 설정을 따른다
+  ---
+  duration_ms: 79.841638
+  type: 'test'
+  ...
+# Subtest: 되돌리기는 넣은 순서의 반대로 돌아간다
+ok 51 - 되돌리기는 넣은 순서의 반대로 돌아간다
+  ---
+  duration_ms: 93.442619
+  type: 'test'
+  ...
+# Subtest: 다시 하기: 되돌린 조작을 순서대로 다시 하고, 새 조작을 하면 비운다
+ok 52 - 다시 하기: 되돌린 조작을 순서대로 다시 하고, 새 조작을 하면 비운다
+  ---
+  duration_ms: 45.784248
+  type: 'test'
+  ...
+# Subtest: 다시 하기: 자동 정리로 지운 메모까지 한 번에 되살리고, 실수 횟수는 늘지 않는다
+ok 53 - 다시 하기: 자동 정리로 지운 메모까지 한 번에 되살리고, 실수 횟수는 늘지 않는다
+  ---
+  duration_ms: 59.050168
+  type: 'test'
+  ...
+# Subtest: 숫자 현황: 숫자마다 놓인 칸(주어진 칸 포함), 넣고 지우면 따라 바뀐다
+ok 54 - 숫자 현황: 숫자마다 놓인 칸(주어진 칸 포함), 넣고 지우면 따라 바뀐다
+  ---
+  duration_ms: 92.695577
+  type: 'test'
+  ...
+# Subtest: 숫자를 넣으면서 함께 지울 후보(erase): 메모에 있는 것만 지우고, 되돌리기 한 번에 함께 돌아온다
+ok 55 - 숫자를 넣으면서 함께 지울 후보(erase): 메모에 있는 것만 지우고, 되돌리기 한 번에 함께 돌아온다
+  ---
+  duration_ms: 104.999237
+  type: 'test'
+  ...
+# Subtest: 칸 색칠: 주어진 칸을 포함한 여러 칸을 한 번에 되돌리고 저장 후 다시 한다
+ok 56 - 칸 색칠: 주어진 칸을 포함한 여러 칸을 한 번에 되돌리고 저장 후 다시 한다
+  ---
+  duration_ms: 105.117704
+  type: 'test'
+  ...
+# Subtest: 메모 전용 지우기: 선택한 빈칸의 후보만 한 번에 지우고 숫자와 숨은 메모는 보존한다
+ok 57 - 메모 전용 지우기: 선택한 빈칸의 후보만 한 번에 지우고 숫자와 숨은 메모는 보존한다
+  ---
+  duration_ms: 114.99709
+  type: 'test'
+  ...
+# Subtest: 체크포인트는 저장 후에도 같은 칸의 숫자·후보·색을 복원하고 복원 자체도 되돌린다
+ok 58 - 체크포인트는 저장 후에도 같은 칸의 숫자·후보·색을 복원하고 복원 자체도 되돌린다
+  ---
+  duration_ms: 89.790734
+  type: 'test'
+  ...
+# Subtest: 실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 끔
+ok 59 - 실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 끔
+  ---
+  duration_ms: 121.451025
+  type: 'test'
+  ...
+# Subtest: 정답을 다 채우면 완성
+ok 60 - 정답을 다 채우면 완성
+  ---
+  duration_ms: 384.04591
+  type: 'test'
+  ...
+# Subtest: 저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린다
+ok 61 - 저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린다
+  ---
+  duration_ms: 2528.931927
+  type: 'test'
+  ...
+# Subtest: 기록: 첫 완료와 더 빠른 완료만 최고 기록이 된다
+ok 62 - 기록: 첫 완료와 더 빠른 완료만 최고 기록이 된다
+  ---
+  duration_ms: 0.544332
+  type: 'test'
+  ...
+# Subtest: 기록: 힌트 없이 끝낸 판은 따로 최고 기록과 횟수를 남긴다
+ok 63 - 기록: 힌트 없이 끝낸 판은 따로 최고 기록과 횟수를 남긴다
+  ---
+  duration_ms: 0.464281
+  type: 'test'
+  ...
+# Subtest: 기록: 연속 완료는 끝낼 때마다 늘고, 손댄 판을 버리면 끊긴다(최고 연속은 남는다)
+ok 64 - 기록: 연속 완료는 끝낼 때마다 늘고, 손댄 판을 버리면 끊긴다(최고 연속은 남는다)
+  ---
+  duration_ms: 0.468051
+  type: 'test'
+  ...
+# Subtest: 기록: 예전 저장본({ 난이도: { best, wins } })과 잘못된 값도 읽는다
+ok 65 - 기록: 예전 저장본({ 난이도: { best, wins } })과 잘못된 값도 읽는다
+  ---
+  duration_ms: 0.467492
+  type: 'test'
+  ...
+# Subtest: 시간 표시
+ok 66 - 시간 표시
+  ---
+  duration_ms: 0.221618
+  type: 'test'
+  ...
+# Subtest: 메모: 빈칸에서만 켜고 끄고, 되돌리기로 돌아온다
+ok 67 - 메모: 빈칸에서만 켜고 끄고, 되돌리기로 돌아온다
+  ---
+  duration_ms: 962.852999
+  type: 'test'
+  ...
+# Subtest: 메모 자동 정리: 숫자를 넣으면 같은 줄·칸·상자 메모에서 지우고, 한 번에 되돌린다
+ok 68 - 메모 자동 정리: 숫자를 넣으면 같은 줄·칸·상자 메모에서 지우고, 한 번에 되돌린다
+  ---
+  duration_ms: 986.499348
+  type: 'test'
+  ...
+# Subtest: 메모는 저장·복원된다
+ok 69 - 메모는 저장·복원된다
+  ---
+  duration_ms: 241.216202
+  type: 'test'
+  ...
+# Subtest: 저장본: 퍼즐·난이도를 담고, 퍼즐이 망가졌으면 버린다
+ok 70 - 저장본: 퍼즐·난이도를 담고, 퍼즐이 망가졌으면 버린다
+  ---
+  duration_ms: 1366.634525
+  type: 'test'
+  ...
+# Subtest: 다중 선택 메모: 기준 셀 상태에 따라 선택한 빈칸 전체에 같은 추가·제거를 한 번에 적용하고 되돌린다
+ok 71 - 다중 선택 메모: 기준 셀 상태에 따라 선택한 빈칸 전체에 같은 추가·제거를 한 번에 적용하고 되돌린다
+  ---
+  duration_ms: 930.096226
+  type: 'test'
+  ...
+# Subtest: 다중 선택 지우기: 숫자가 있으면 숫자를, 없으면 메모를 한 번에 지우고 한 번에 되돌린다
+ok 72 - 다중 선택 지우기: 숫자가 있으면 숫자를, 없으면 메모를 한 번에 지우고 한 번에 되돌린다
+  ---
+  duration_ms: 496.302393
+  type: 'test'
+  ...
+# Subtest: 기록: 힌트도 실수도 없이 끝낸 판은 완벽한 판으로 센다
+ok 73 - 기록: 힌트도 실수도 없이 끝낸 판은 완벽한 판으로 센다
+  ---
+  duration_ms: 0.160649
+  type: 'test'
+  ...
+# Subtest: 실수 제한: 정한 횟수에 닿으면 끝나고, 다시 풀면 처음 판으로 돌아간다
+ok 74 - 실수 제한: 정한 횟수에 닿으면 끝나고, 다시 풀면 처음 판으로 돌아간다
+  ---
+  duration_ms: 457.65685
+  type: 'test'
+  ...
+# Subtest: intro: 해가 하나이고, 1등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+ok 75 - intro: 해가 하나이고, 1등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+  ---
+  duration_ms: 947.11254
+  type: 'test'
+  ...
+# Subtest: easy: 해가 하나이고, 1등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+ok 76 - easy: 해가 하나이고, 1등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+  ---
+  duration_ms: 488.625542
+  type: 'test'
+  ...
+# Subtest: medium: 해가 하나이고, 2등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+ok 77 - medium: 해가 하나이고, 2등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+  ---
+  duration_ms: 4273.767616
+  type: 'test'
+  ...
+# Subtest: medium-plus: 해가 하나이고, 2등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+ok 78 - medium-plus: 해가 하나이고, 2등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+  ---
+  duration_ms: 442.221315
+  type: 'test'
+  ...
+# Subtest: hard: 해가 하나이고, 3등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+ok 79 - hard: 해가 하나이고, 3등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+  ---
+  duration_ms: 3044.148669
+  type: 'test'
+  ...
+# Subtest: hard-plus: 해가 하나이고, 3등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+ok 80 - hard-plus: 해가 하나이고, 3등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+  ---
+  duration_ms: 1756.236552
+  type: 'test'
+  ...
+# Subtest: expert: 해가 하나이고, 4등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+ok 81 - expert: 해가 하나이고, 4등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+  ---
+  duration_ms: 3041.334064
+  type: 'test'
+  ...
+# Subtest: expert-plus: 해가 하나이고, 4등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+ok 82 - expert-plus: 해가 하나이고, 4등급 해법이 꼭 필요하며, 그보다 어려운 해법은 필요 없다
+  ---
+  duration_ms: 609.071743
+  type: 'test'
+  ...
+# Subtest: master: 해가 하나이고, 생성용 해법만으로는 막히며, 힌트용 확장 해법을 쓰면 끝까지 풀린다
+ok 83 - master: 해가 하나이고, 생성용 해법만으로는 막히며, 힌트용 확장 해법을 쓰면 끝까지 풀린다
+  ---
+  duration_ms: 47110.173716
+  type: 'test'
+  ...
+# Subtest: 같은 번호·난이도면 같은 퍼즐, 번호나 난이도가 다르면 다른 퍼즐
+ok 84 - 같은 번호·난이도면 같은 퍼즐, 번호나 난이도가 다르면 다른 퍼즐
+  ---
+  duration_ms: 7014.224964
+  type: 'test'
+  ...
+# Subtest: 막힌 판에서도 답 공개 전에 후보 제거와 한 번의 되돌리기를 제공한다
+ok 85 - 막힌 판에서도 답 공개 전에 후보 제거와 한 번의 되돌리기를 제공한다
+  ---
+  duration_ms: 4086.729461
+  type: 'test'
+  ...
+# Subtest: Easter Monster: 두 게임 힌트 모두 답 보기 없이 직접 입력 판을 완성한다
+ok 86 - Easter Monster: 두 게임 힌트 모두 답 보기 없이 직접 입력 판을 완성한다
+  ---
+  duration_ms: 34803.848053
+  type: 'test'
+  ...
+# Subtest: easy 다음 숫자: 힌트만 따라 넣어도 끝까지 풀리고, 장면은 정답과 맞으며 다시 따라가도 성립한다
+ok 87 - easy 다음 숫자: 힌트만 따라 넣어도 끝까지 풀리고, 장면은 정답과 맞으며 다시 따라가도 성립한다
+  ---
+  duration_ms: 105.71946
+  type: 'test'
+  ...
+# Subtest: easy 다음 한 수: 한 수씩 적용(제거는 메모에)해도 끝까지 풀린다
+ok 88 - easy 다음 한 수: 한 수씩 적용(제거는 메모에)해도 끝까지 풀린다
+  ---
+  duration_ms: 149.742247
+  type: 'test'
+  ...
+# Subtest: medium 다음 숫자: 힌트만 따라 넣어도 끝까지 풀리고, 장면은 정답과 맞으며 다시 따라가도 성립한다
+ok 89 - medium 다음 숫자: 힌트만 따라 넣어도 끝까지 풀리고, 장면은 정답과 맞으며 다시 따라가도 성립한다
+  ---
+  duration_ms: 1739.681584
+  type: 'test'
+  ...
+# Subtest: medium 다음 한 수: 한 수씩 적용(제거는 메모에)해도 끝까지 풀린다
+ok 90 - medium 다음 한 수: 한 수씩 적용(제거는 메모에)해도 끝까지 풀린다
+  ---
+  duration_ms: 1878.685908
+  type: 'test'
+  ...
+# Subtest: hard 다음 숫자: 힌트만 따라 넣어도 끝까지 풀리고, 장면은 정답과 맞으며 다시 따라가도 성립한다
+ok 91 - hard 다음 숫자: 힌트만 따라 넣어도 끝까지 풀리고, 장면은 정답과 맞으며 다시 따라가도 성립한다
+  ---
+  duration_ms: 1617.919213
+  type: 'test'
+  ...
+# Subtest: hard 다음 한 수: 한 수씩 적용(제거는 메모에)해도 끝까지 풀린다
+ok 92 - hard 다음 한 수: 한 수씩 적용(제거는 메모에)해도 끝까지 풀린다
+  ---
+  duration_ms: 1021.130598
+  type: 'test'
+  ...
+# Subtest: expert 다음 숫자: 힌트만 따라 넣어도 끝까지 풀리고, 장면은 정답과 맞으며 다시 따라가도 성립한다
+ok 93 - expert 다음 숫자: 힌트만 따라 넣어도 끝까지 풀리고, 장면은 정답과 맞으며 다시 따라가도 성립한다
+  ---
+  duration_ms: 1374.509316
+  type: 'test'
+  ...
+# Subtest: expert 다음 한 수: 한 수씩 적용(제거는 메모에)해도 끝까지 풀린다
+ok 94 - expert 다음 한 수: 한 수씩 적용(제거는 메모에)해도 끝까지 풀린다
+  ---
+  duration_ms: 1387.196408
+  type: 'test'
+  ...
+# Subtest: 다음 한 수는 내 메모를 따른다: 이미 지운 후보는 다시 알려 주지 않고, 적용은 되돌리기 한 번
+ok 95 - 다음 한 수는 내 메모를 따른다: 이미 지운 후보는 다시 알려 주지 않고, 적용은 되돌리기 한 번
+  ---
+  duration_ms: 622.096945
+  type: 'test'
+  ...
+# Subtest: 틀린 숫자, 정답이 빠진 메모 순서로 먼저 알린다
+ok 96 - 틀린 숫자, 정답이 빠진 메모 순서로 먼저 알린다
+  ---
+  duration_ms: 98.139219
+  type: 'test'
+  ...
+# Subtest: 후보 채우기: 빈칸마다 후보를 적고, 내가 지운 후보는 되살리지 않으며, 되돌리기 한 번
+ok 97 - 후보 채우기: 빈칸마다 후보를 적고, 내가 지운 후보는 되살리지 않으며, 되돌리기 한 번
+  ---
+  duration_ms: 61.033927
+  type: 'test'
+  ...
+# Subtest: 다 채운 판에는 힌트가 없다
+ok 98 - 다 채운 판에는 힌트가 없다
+  ---
+  duration_ms: 27.810516
+  type: 'test'
+  ...
+# Subtest: 논리로 막히는 판이면 후보가 가장 적은 칸의 답을 알려 준다
+ok 99 - 논리로 막히는 판이면 후보가 가장 적은 칸의 답을 알려 준다
+  ---
+  duration_ms: 2035.998075
+  type: 'test'
+  ...
+# Subtest: 기존 해법이 막힌 직접 입력 판에서 추가 해법을 논리 힌트로 보여 준다
+ok 100 - 기존 해법이 막힌 직접 입력 판에서 추가 해법을 논리 힌트로 보여 준다
+  ---
+  duration_ms: 427.61084
+  type: 'test'
+  ...
+# Subtest: 힌트 키: 기본 H·G·F, 예전에 저장한 키 배치에 없으면 기본값으로 채운다
+ok 101 - 힌트 키: 기본 H·G·F, 예전에 저장한 키 배치에 없으면 기본값으로 채운다
+  ---
+  duration_ms: 1.106571
+  type: 'test'
+  ...
+# Subtest: 설명 글의 조사: 받침에 따라 은/는·이/가·과/와·이다/다
+ok 102 - 설명 글의 조사: 받침에 따라 은/는·이/가·과/와·이다/다
+  ---
+  duration_ms: 0.172414
+  type: 'test'
+  ...
+# Subtest: 장면 그림의 복사본은 원래 판을 바꾸지 않는다
+ok 103 - 장면 그림의 복사본은 원래 판을 바꾸지 않는다
+  ---
+  duration_ms: 273.663206
+  type: 'test'
+  ...
+# Subtest: 위치 짚기: 힌트 글에서 칸·행·열·상자 이름을 찾고, 나머지 글은 그대로 둔다
+ok 104 - 위치 짚기: 힌트 글에서 칸·행·열·상자 이름을 찾고, 나머지 글은 그대로 둔다
+  ---
+  duration_ms: 1.804812
+  type: 'test'
+  ...
+# Subtest: 힌트 설명 레퍼런스: 그룹(A·B·C), 중심·날개, 링크, 지시어(이 칸·이 칸들)를 보드 대상에 연결한다
+ok 105 - 힌트 설명 레퍼런스: 그룹(A·B·C), 중심·날개, 링크, 지시어(이 칸·이 칸들)를 보드 대상에 연결한다
+  ---
+  duration_ms: 67.046149
+  type: 'test'
+  ...
+# Subtest: Worker 힌트 작업: runTask('hint' | 'nextStep')는 findHint · findNextStep과 같고 구조화 복제 후에도 같다
+ok 106 - Worker 힌트 작업: runTask('hint' | 'nextStep')는 findHint · findNextStep과 같고 구조화 복제 후에도 같다
+  ---
+  duration_ms: 1339.368299
+  type: 'test'
+  ...
+# Subtest: 기본 키 배치: 모든 동작에 키가 있고, 키가 겹치지 않으며, 고정 키를 쓰지 않는다
+ok 107 - 기본 키 배치: 모든 동작에 키가 있고, 키가 겹치지 않으며, 고정 키를 쓰지 않는다
+  ---
+  duration_ms: 13.778787
+  type: 'test'
+  ...
+# Subtest: 고정 키: 숫자·Esc·Tab·Enter·조합 키는 배정할 수 없다
+ok 108 - 고정 키: 숫자·Esc·Tab·Enter·조합 키는 배정할 수 없다
+  ---
+  duration_ms: 1.076256
+  type: 'test'
+  ...
+# Subtest: 키를 배정하면 다른 동작에 있던 같은 키는 빠진다
+ok 109 - 키를 배정하면 다른 동작에 있던 같은 키는 빠진다
+  ---
+  duration_ms: 2.759705
+  type: 'test'
+  ...
+# Subtest: 저장된 키 배치는 믿지 않고 정리한다
+ok 110 - 저장된 키 배치는 믿지 않고 정리한다
+  ---
+  duration_ms: 3.312824
+  type: 'test'
+  ...
+# Subtest: 다시 하기가 없던 저장본: 기본 키(Y)를 받되, 다른 동작이 이미 쓰면 비워 둔다
+ok 111 - 다시 하기가 없던 저장본: 기본 키(Y)를 받되, 다른 동작이 이미 쓰면 비워 둔다
+  ---
+  duration_ms: 2.183377
+  type: 'test'
+  ...
+# Subtest: 키 코드 → 동작, 표시 이름
+ok 112 - 키 코드 → 동작, 표시 이름
+  ---
+  duration_ms: 2.187477
+  type: 'test'
+  ...
+# Subtest: 해법 목록: id가 겹치지 않고, 등급은 1~4, 쉬운 등급이 먼저
+ok 113 - 해법 목록: id가 겹치지 않고, 등급은 1~4, 쉬운 등급이 먼저
+  ---
+  duration_ms: 1.092976
+  type: 'test'
+  ...
+# Subtest: 모든 해법이 실제로 쓰이고, 쓰일 때마다 정답과 어긋나지 않는다
+ok 114 - 모든 해법이 실제로 쓰이고, 쓰일 때마다 정답과 어긋나지 않는다
+  ---
+  duration_ms: 1540.349053
+  type: 'test'
+  ...
+# Subtest: 무작위 퍼즐 150개: 논리로 끝까지 풀면 답이 정답과 같다
+ok 115 - 무작위 퍼즐 150개: 논리로 끝까지 풀면 답이 정답과 같다
+  ---
+  duration_ms: 3821.511278
+  type: 'test'
+  ...
+# Subtest: 새 해법: 고급 힌트에서 찾아도 생성과 난이도용 기존 수는 유지한다
+ok 116 - 새 해법: 고급 힌트에서 찾아도 생성과 난이도용 기존 수는 유지한다
+  ---
+  duration_ms: 274.530195
+  type: 'test'
+  ...
+# Subtest: 프랑켄 소드피시: 상자가 덮개에 있는 변형을 찾고 정답 후보를 보존한다
+ok 117 - 프랑켄 소드피시: 상자가 덮개에 있는 변형을 찾고 정답 후보를 보존한다
+  ---
+  duration_ms: 196.798278
+  type: 'test'
+  ...
+# Subtest: 논리 힌트가 막힌 판: 데스 블로섬과 니시오의 제거 결과가 정답과 맞는다
+ok 118 - 논리 힌트가 막힌 판: 데스 블로섬과 니시오의 제거 결과가 정답과 맞는다
+  ---
+  duration_ms: 1295.578135
+  type: 'test'
+  ...
+# Subtest: 히든 쿼드: 한 줄에서 네 숫자가 네 칸에만 있으면 그 칸의 다른 후보를 지운다
+ok 119 - 히든 쿼드: 한 줄에서 네 숫자가 네 칸에만 있으면 그 칸의 다른 후보를 지운다
+  ---
+  duration_ms: 0.803968
+  type: 'test'
+  ...
+# Subtest: 등록된 해법마다 실제 후보에 기반한 관찰·근거·결론을 제공한다
+ok 120 - 등록된 해법마다 실제 후보에 기반한 관찰·근거·결론을 제공한다
+  ---
+  duration_ms: 964.551234
+  type: 'test'
+  ...
+# Subtest: 등급·점수: 가장 어려운 해법의 등급, 단계 점수의 합
+ok 121 - 등급·점수: 가장 어려운 해법의 등급, 단계 점수의 합
+  ---
+  duration_ms: 6.957826
+  type: 'test'
+  ...
+# Subtest: 풀이 순서와 상관없이 등급이 같다: 같은 등급 안에서 해법 순서를 섞어도 최고 등급과, 등급 k까지만 써서 막히는 상태가 같다
+ok 122 - 풀이 순서와 상관없이 등급이 같다: 같은 등급 안에서 해법 순서를 섞어도 최고 등급과, 등급 k까지만 써서 막히는 상태가 같다
+  ---
+  duration_ms: 3939.555774
+  type: 'test'
+  ...
+# Subtest: 같은 등급 안의 세분화: hardCount는 가장 높은 등급의 해법을 쓴 횟수
+ok 123 - 같은 등급 안의 세분화: hardCount는 가장 높은 등급의 해법을 쓴 횟수
+  ---
+  duration_ms: 1399.896259
+  type: 'test'
+  ...
+# Subtest: Easter Monster: 기본 생성·난이도용 풀이기는 막혔을 때 틀린 수를 두지 않는다
+ok 124 - Easter Monster: 기본 생성·난이도용 풀이기는 막혔을 때 틀린 수를 두지 않는다
+  ---
+  duration_ms: 40.994547
+  type: 'test'
+  ...
+# Subtest: Easter Monster: SK 루프와 강제 네트의 증명을 따라가며 정답 없이 완주한다
+ok 125 - Easter Monster: SK 루프와 강제 네트의 증명을 따라가며 정답 없이 완주한다
+  ---
+  duration_ms: 7649.697362
+  type: 'test'
+  ...
+# Subtest: 그림 정보: 모든 해법이 그릴 것을 채우고, 그림이 판과 맞는다(후보가 실제로 있고, 실선은 정말 강한 링크)
+ok 126 - 그림 정보: 모든 해법이 그릴 것을 채우고, 그림이 판과 맞는다(후보가 실제로 있고, 실선은 정말 강한 링크)
+  ---
+  duration_ms: 1307.876142
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 full-house: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 127 - 새 연습 판 full-house: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 301.327582
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 naked-single: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 128 - 새 연습 판 naked-single: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 182.163379
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 hidden-single: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 129 - 새 연습 판 hidden-single: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 210.520166
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 pointing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 130 - 새 연습 판 pointing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 687.817373
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 claiming: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 131 - 새 연습 판 claiming: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 577.882015
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 naked-pair: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 132 - 새 연습 판 naked-pair: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 433.596522
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 naked-triple: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 133 - 새 연습 판 naked-triple: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 588.70205
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 hidden-pair: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 134 - 새 연습 판 hidden-pair: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1009.023514
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 hidden-triple: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 135 - 새 연습 판 hidden-triple: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 422.61606
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 naked-quad: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 136 - 새 연습 판 naked-quad: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2749.831961
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 hidden-quad: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 137 - 새 연습 판 hidden-quad: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 909.539118
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 x-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 138 - 새 연습 판 x-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1690.920661
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 swordfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 139 - 새 연습 판 swordfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2610.282403
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 jellyfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 140 - 새 연습 판 jellyfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2509.683194
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 skyscraper: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 141 - 새 연습 판 skyscraper: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2195.804432
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 two-string-kite: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 142 - 새 연습 판 two-string-kite: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 399.208508
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 empty-rectangle: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 143 - 새 연습 판 empty-rectangle: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 583.405715
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 w-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 144 - 새 연습 판 w-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1095.202289
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 xy-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 145 - 새 연습 판 xy-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 530.722341
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 xyz-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 146 - 새 연습 판 xyz-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 482.191882
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 unique-rectangle-1: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 147 - 새 연습 판 unique-rectangle-1: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1098.413569
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 unique-rectangle-2: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 148 - 새 연습 판 unique-rectangle-2: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 644.205168
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 simple-colors: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 149 - 새 연습 판 simple-colors: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 399.546
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 finned-x-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 150 - 새 연습 판 finned-x-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1397.734967
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 sashimi-x-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 151 - 새 연습 판 sashimi-x-wing: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 289.804159
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 finned-swordfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 152 - 새 연습 판 finned-swordfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1400.714441
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 sashimi-swordfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 153 - 새 연습 판 sashimi-swordfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 813.009961
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 finned-jellyfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 154 - 새 연습 판 finned-jellyfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 473.449549
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 sashimi-jellyfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 155 - 새 연습 판 sashimi-jellyfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 977.282474
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 bug-plus-one: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 156 - 새 연습 판 bug-plus-one: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 108.416021
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 unique-rectangle-3: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 157 - 새 연습 판 unique-rectangle-3: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1044.842509
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 unique-rectangle-4: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 158 - 새 연습 판 unique-rectangle-4: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 970.470101
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 unique-rectangle-5: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 159 - 새 연습 판 unique-rectangle-5: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 172.978757
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 unique-rectangle-6: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 160 - 새 연습 판 unique-rectangle-6: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 513.964328
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 hidden-rectangle: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 161 - 새 연습 판 hidden-rectangle: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 486.980133
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 remote-pairs: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 162 - 새 연습 판 remote-pairs: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 8599.102386
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 franken-swordfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 163 - 새 연습 판 franken-swordfish: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1011.847618
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 x-chain: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 164 - 새 연습 판 x-chain: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 680.737739
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 xy-chain: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 165 - 새 연습 판 xy-chain: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 872.860872
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 aic: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 166 - 새 연습 판 aic: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 583.355682
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 als-xz: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 167 - 새 연습 판 als-xz: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 604.219036
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 3d-medusa: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 168 - 새 연습 판 3d-medusa: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 760.71682
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 sue-de-coq: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 169 - 새 연습 판 sue-de-coq: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2227.461578
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 grouped-aic: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 170 - 새 연습 판 grouped-aic: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1167.924847
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 continuous-loop: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 171 - 새 연습 판 continuous-loop: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 297.056068
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 als-chain: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 172 - 새 연습 판 als-chain: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 515.346015
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 death-blossom: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 173 - 새 연습 판 death-blossom: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 27.720848
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 forcing-chain: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 174 - 새 연습 판 forcing-chain: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 59.524934
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 sk-loop: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 175 - 새 연습 판 sk-loop: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 986.392244
+  type: 'test'
+  ...
+# Subtest: 새 연습 판 forcing-net: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+ok 176 - 새 연습 판 forcing-net: 번호마다 다른 판이고, 그 해법 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 3149.291985
+  type: 'test'
+  ...
+# Subtest: 해법 연습 full-house: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 177 - 해법 연습 full-house: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1286.380874
+  type: 'test'
+  ...
+# Subtest: 해법 연습 naked-single: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 178 - 해법 연습 naked-single: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 633.820475
+  type: 'test'
+  ...
+# Subtest: 해법 연습 hidden-single: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 179 - 해법 연습 hidden-single: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 577.371726
+  type: 'test'
+  ...
+# Subtest: 해법 연습 pointing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 180 - 해법 연습 pointing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 622.878731
+  type: 'test'
+  ...
+# Subtest: 해법 연습 claiming: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 181 - 해법 연습 claiming: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 760.884793
+  type: 'test'
+  ...
+# Subtest: 해법 연습 naked-pair: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 182 - 해법 연습 naked-pair: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 934.491875
+  type: 'test'
+  ...
+# Subtest: 해법 연습 naked-triple: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 183 - 해법 연습 naked-triple: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1976.674345
+  type: 'test'
+  ...
+# Subtest: 해법 연습 hidden-pair: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 184 - 해법 연습 hidden-pair: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2913.416313
+  type: 'test'
+  ...
+# Subtest: 해법 연습 hidden-triple: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 185 - 해법 연습 hidden-triple: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1041.704345
+  type: 'test'
+  ...
+# Subtest: 해법 연습 naked-quad: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 186 - 해법 연습 naked-quad: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 652.923366
+  type: 'test'
+  ...
+# Subtest: 해법 연습 hidden-quad: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 187 - 해법 연습 hidden-quad: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 896.43091
+  type: 'test'
+  ...
+# Subtest: 해법 연습 x-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 188 - 해법 연습 x-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1952.570438
+  type: 'test'
+  ...
+# Subtest: 해법 연습 swordfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 189 - 해법 연습 swordfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 924.574039
+  type: 'test'
+  ...
+# Subtest: 해법 연습 jellyfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 190 - 해법 연습 jellyfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 644.564555
+  type: 'test'
+  ...
+# Subtest: 해법 연습 skyscraper: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 191 - 해법 연습 skyscraper: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 817.419974
+  type: 'test'
+  ...
+# Subtest: 해법 연습 two-string-kite: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 192 - 해법 연습 two-string-kite: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2765.84374
+  type: 'test'
+  ...
+# Subtest: 해법 연습 empty-rectangle: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 193 - 해법 연습 empty-rectangle: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2009.880787
+  type: 'test'
+  ...
+# Subtest: 해법 연습 w-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 194 - 해법 연습 w-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 883.700168
+  type: 'test'
+  ...
+# Subtest: 해법 연습 xy-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 195 - 해법 연습 xy-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1108.661104
+  type: 'test'
+  ...
+# Subtest: 해법 연습 xyz-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 196 - 해법 연습 xyz-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 3032.998936
+  type: 'test'
+  ...
+# Subtest: 해법 연습 unique-rectangle-1: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 197 - 해법 연습 unique-rectangle-1: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1198.890383
+  type: 'test'
+  ...
+# Subtest: 해법 연습 unique-rectangle-2: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 198 - 해법 연습 unique-rectangle-2: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2840.204248
+  type: 'test'
+  ...
+# Subtest: 해법 연습 simple-colors: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 199 - 해법 연습 simple-colors: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2392.215666
+  type: 'test'
+  ...
+# Subtest: 해법 연습 finned-x-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 200 - 해법 연습 finned-x-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1734.006387
+  type: 'test'
+  ...
+# Subtest: 해법 연습 sashimi-x-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 201 - 해법 연습 sashimi-x-wing: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1075.823338
+  type: 'test'
+  ...
+# Subtest: 해법 연습 finned-swordfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 202 - 해법 연습 finned-swordfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1017.435254
+  type: 'test'
+  ...
+# Subtest: 해법 연습 sashimi-swordfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 203 - 해법 연습 sashimi-swordfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 956.075263
+  type: 'test'
+  ...
+# Subtest: 해법 연습 finned-jellyfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 204 - 해법 연습 finned-jellyfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1477.657997
+  type: 'test'
+  ...
+# Subtest: 해법 연습 sashimi-jellyfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 205 - 해법 연습 sashimi-jellyfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1270.548342
+  type: 'test'
+  ...
+# Subtest: 해법 연습 bug-plus-one: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 206 - 해법 연습 bug-plus-one: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 917.948237
+  type: 'test'
+  ...
+# Subtest: 해법 연습 unique-rectangle-3: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 207 - 해법 연습 unique-rectangle-3: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1181.340548
+  type: 'test'
+  ...
+# Subtest: 해법 연습 unique-rectangle-4: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 208 - 해법 연습 unique-rectangle-4: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 728.586429
+  type: 'test'
+  ...
+# Subtest: 해법 연습 unique-rectangle-5: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 209 - 해법 연습 unique-rectangle-5: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1450.024394
+  type: 'test'
+  ...
+# Subtest: 해법 연습 unique-rectangle-6: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 210 - 해법 연습 unique-rectangle-6: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2868.412038
+  type: 'test'
+  ...
+# Subtest: 해법 연습 hidden-rectangle: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 211 - 해법 연습 hidden-rectangle: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1257.018831
+  type: 'test'
+  ...
+# Subtest: 해법 연습 remote-pairs: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 212 - 해법 연습 remote-pairs: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1625.548701
+  type: 'test'
+  ...
+# Subtest: 해법 연습 franken-swordfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 213 - 해법 연습 franken-swordfish: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 743.985185
+  type: 'test'
+  ...
+# Subtest: 해법 연습 x-chain: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 214 - 해법 연습 x-chain: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2918.713111
+  type: 'test'
+  ...
+# Subtest: 해법 연습 xy-chain: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 215 - 해법 연습 xy-chain: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1708.424226
+  type: 'test'
+  ...
+# Subtest: 해법 연습 aic: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 216 - 해법 연습 aic: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1602.476412
+  type: 'test'
+  ...
+# Subtest: 해법 연습 als-xz: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 217 - 해법 연습 als-xz: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 4197.757484
+  type: 'test'
+  ...
+# Subtest: 해법 연습 3d-medusa: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 218 - 해법 연습 3d-medusa: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1120.203209
+  type: 'test'
+  ...
+# Subtest: 해법 연습 sue-de-coq: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 219 - 해법 연습 sue-de-coq: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2710.24543
+  type: 'test'
+  ...
+# Subtest: 해법 연습 grouped-aic: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 220 - 해법 연습 grouped-aic: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 1049.186958
+  type: 'test'
+  ...
+# Subtest: 해법 연습 continuous-loop: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 221 - 해법 연습 continuous-loop: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 777.426611
+  type: 'test'
+  ...
+# Subtest: 해법 연습 als-chain: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 222 - 해법 연습 als-chain: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 751.030988
+  type: 'test'
+  ...
+# Subtest: 해법 연습 death-blossom: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 223 - 해법 연습 death-blossom: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 110.68911
+  type: 'test'
+  ...
+# Subtest: 해법 연습 forcing-chain: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 224 - 해법 연습 forcing-chain: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 184.480646
+  type: 'test'
+  ...
+# Subtest: 해법 연습 sk-loop: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 225 - 해법 연습 sk-loop: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 2854.017197
+  type: 'test'
+  ...
+# Subtest: 해법 연습 forcing-net: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+ok 226 - 해법 연습 forcing-net: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다
+  ---
+  duration_ms: 12263.78639
+  type: 'test'
+  ...
+# Subtest: 니시오 자세히: 싱글과 모순에서 원래 후보가 막힌 이유를 그림으로 표시한다
+ok 227 - 니시오 자세히: 싱글과 모순에서 원래 후보가 막힌 이유를 그림으로 표시한다
+  ---
+  duration_ms: 2.902528
+  type: 'test'
+  ...
+# Subtest: 요약: 현재 후보의 전제와 해법별 근거를 짚고 확정 숫자는 결론에 둔다
+ok 228 - 요약: 현재 후보의 전제와 해법별 근거를 짚고 확정 숫자는 결론에 둔다
+  ---
+  duration_ms: 458.846624
+  type: 'test'
+  ...
+# Subtest: 데스 블로섬: 요약은 공통 후보에 집중하고 자세히는 묶음의 제거 전후를 보여 준다
+ok 229 - 데스 블로섬: 요약은 공통 후보에 집중하고 자세히는 묶음의 제거 전후를 보여 준다
+  ---
+  duration_ms: 14.476517
+  type: 'test'
+  ...
+# Subtest: 정리된 시작 후보와 진행 메모가 따로 복원된다
+ok 230 - 정리된 시작 후보와 진행 메모가 따로 복원된다
+  ---
+  duration_ms: 77.816258
+  type: 'test'
+  ...
+# Subtest: 후보 제거 연습은 목표 후보와 함께 다른 후보를 지우면 완료하지 않는다
+ok 231 - 후보 제거 연습은 목표 후보와 함께 다른 후보를 지우면 완료하지 않는다
+  ---
+  duration_ms: 3.060373
+  type: 'test'
+  ...
+# Subtest: 네이키드 싱글이 두 칸에 있으면 풀이기가 처음 찾은 칸과 나중에 찾은 칸을 모두 인정한다
+ok 232 - 네이키드 싱글이 두 칸에 있으면 풀이기가 처음 찾은 칸과 나중에 찾은 칸을 모두 인정한다
+  ---
+  duration_ms: 37.751511
+  type: 'test'
+  ...
+# Subtest: 다른 포인팅의 후보를 일부 지우면 그 패턴을 힌트로 보여 주고 마저 지우면 완료한다
+ok 233 - 다른 포인팅의 후보를 일부 지우면 그 패턴을 힌트로 보여 주고 마저 지우면 완료한다
+  ---
+  duration_ms: 32.61574
+  type: 'test'
+  ...
+# Subtest: 전문가 연습에서는 처음 찾은 체인과 다른 AIC의 제거도 인정한다
+ok 234 - 전문가 연습에서는 처음 찾은 체인과 다른 AIC의 제거도 인정한다
+  ---
+  duration_ms: 62.953055
+  type: 'test'
+  ...
+# Subtest: 모든 해법의 힌트 설명: 전용 장면을 쓰고, 마지막 장면은 앞에서 보인 근거를 모두 모은다
+ok 235 - 모든 해법의 힌트 설명: 전용 장면을 쓰고, 마지막 장면은 앞에서 보인 근거를 모두 모은다
+  ---
+  duration_ms: 16971.173404
+  type: 'test'
+  ...
+# Subtest: 모든 해법의 힌트 설명: 글이 실제 결과와 맞고, 사슬은 링크 하나씩 장면으로 따라간다
+ok 236 - 모든 해법의 힌트 설명: 글이 실제 결과와 맞고, 사슬은 링크 하나씩 장면으로 따라간다
+  ---
+  duration_ms: 8395.283166
+  type: 'test'
+  ...
+# Subtest: 따라 하며 배우기(allowOtherTechnique)는 다른 유효 해법으로 찾은 수도 완료로 인정한다
+ok 237 - 따라 하며 배우기(allowOtherTechnique)는 다른 유효 해법으로 찾은 수도 완료로 인정한다
+  ---
+  duration_ms: 9.162587
+  type: 'test'
+  ...
+# Subtest: 전문가·확장 해법은 자세히 모드에서 원리 장면을 앞에 두고 요약 모드에서는 핵심 2장면만 남긴다
+ok 238 - 전문가·확장 해법은 자세히 모드에서 원리 장면을 앞에 두고 요약 모드에서는 핵심 2장면만 남긴다
+  ---
+  duration_ms: 28.389844
+  type: 'test'
+  ...
+# Subtest: 수드콕 자세히: 후보를 반복할 수 없는 이유와 숫자 하나를 빼 본 경우를 차례로 설명한다
+ok 239 - 수드콕 자세히: 후보를 반복할 수 없는 이유와 숫자 하나를 빼 본 경우를 차례로 설명한다
+  ---
+  duration_ms: 68.161253
+  type: 'test'
+  ...
+# Subtest: ALS 체인 자세히는 풀이기가 택한 연결 숫자마다 추론을 한 장면씩 보여 준다
+ok 240 - ALS 체인 자세히는 풀이기가 택한 연결 숫자마다 추론을 한 장면씩 보여 준다
+  ---
+  duration_ms: 14.80176
+  type: 'test'
+  ...
+# Subtest: W-Wing은 후보가 실제로 두 자리뿐인 단위를 강한 링크 근거로 설명한다
+ok 241 - W-Wing은 후보가 실제로 두 자리뿐인 단위를 강한 링크 근거로 설명한다
+  ---
+  duration_ms: 0.32964
+  type: 'test'
+  ...
+# Subtest: 네이키드 싱글: 마지막 장면에 행·열·상자에서 본 단서 칸이 모두 남는다
+ok 242 - 네이키드 싱글: 마지막 장면에 행·열·상자에서 본 단서 칸이 모두 남는다
+  ---
+  duration_ms: 7.501297
+  type: 'test'
+  ...
+# Subtest: 모든 해법의 힌트 설명: 숫자·칸 이름 뒤 조사가 받침에 맞는다("3예요"·"2행 7열와" 없음)
+ok 243 - 모든 해법의 힌트 설명: 숫자·칸 이름 뒤 조사가 받침에 맞는다("3예요"·"2행 7열와" 없음)
+  ---
+  duration_ms: 9497.727171
+  type: 'test'
+  ...
+# Subtest: 도감: 모든 해법에 한 줄 요약이 있고, 묶음마다 한 번씩만 나온다
+ok 244 - 도감: 모든 해법에 한 줄 요약이 있고, 묶음마다 한 번씩만 나온다
+  ---
+  duration_ms: 1.626574
+  type: 'test'
+  ...
+# Subtest: 도감: 모든 해법에 이름의 뜻이 있다
+ok 245 - 도감: 모든 해법에 이름의 뜻이 있다
+  ---
+  duration_ms: 0.575201
+  type: 'test'
+  ...
+# Subtest: 퀴즈 한 판: 같은 시드면 같은 문제, 범위 안의 해법만, 열 문제
+ok 246 - 퀴즈 한 판: 같은 시드면 같은 문제, 범위 안의 해법만, 열 문제
+  ---
+  duration_ms: 1.33476
+  type: 'test'
+  ...
+# Subtest: 퀴즈 문제: 해법마다 새로 만든 판 여러 개에서, 보기 넷 중 그 판에 쓸 수 있는 해법은 정답 하나뿐이다
+ok 247 - 퀴즈 문제: 해법마다 새로 만든 판 여러 개에서, 보기 넷 중 그 판에 쓸 수 있는 해법은 정답 하나뿐이다
+  ---
+  duration_ms: 61683.101783
+  type: 'test'
+  ...
+# Subtest: 퀴즈 문제: 기초·중급 범위를 넘기면 오답 보기도 같은 범위 안에서 먼저 고른다
+ok 248 - 퀴즈 문제: 기초·중급 범위를 넘기면 오답 보기도 같은 범위 안에서 먼저 고른다
+  ---
+  duration_ms: 664.088384
+  type: 'test'
+  ...
+# Subtest: 점수 한 줄
+ok 249 - 점수 한 줄
+  ---
+  duration_ms: 1.652727
+  type: 'test'
+  ...
+# Subtest: 같은 시드는 같은 수열을 만든다
+ok 250 - 같은 시드는 같은 수열을 만든다
+  ---
+  duration_ms: 1.356781
+  type: 'test'
+  ...
+# Subtest: 값은 [0, 1) 범위다
+ok 251 - 값은 [0, 1) 범위다
+  ---
+  duration_ms: 6.51829
+  type: 'test'
+  ...
+# Subtest: shuffle은 원본을 바꾸지 않고 같은 원소를 돌려준다
+ok 252 - shuffle은 원본을 바꾸지 않고 같은 원소를 돌려준다
+  ---
+  duration_ms: 2.126655
+  type: 'test'
+  ...
+# Subtest: 설정: 모르는 값은 기본값으로
+ok 253 - 설정: 모르는 값은 기본값으로
+  ---
+  duration_ms: 5.097133
+  type: 'test'
+  ...
+# Subtest: 강제 추론 베타는 기본 해제이며 정확히 true만 허용한다
+ok 254 - 강제 추론 베타는 기본 해제이며 정확히 true만 허용한다
+  ---
+  duration_ms: 1.724221
+  type: 'test'
+  ...
+# Subtest: 칸마다 이웃은 20개다
+ok 255 - 칸마다 이웃은 20개다
+  ---
+  duration_ms: 6.091874
+  type: 'test'
+  ...
+# Subtest: parseBoard / formatBoard는 서로 되돌린다
+ok 256 - parseBoard / formatBoard는 서로 되돌린다
+  ---
+  duration_ms: 0.680777
+  type: 'test'
+  ...
+# Subtest: 예제 퍼즐을 풀고 해가 하나뿐이다
+ok 257 - 예제 퍼즐을 풀고 해가 하나뿐이다
+  ---
+  duration_ms: 13.48807
+  type: 'test'
+  ...
+# Subtest: 겹치는 숫자를 찾는다
+ok 258 - 겹치는 숫자를 찾는다
+  ---
+  duration_ms: 1.574476
+  type: 'test'
+  ...
+# Subtest: 모순된 판은 해가 없다
+ok 259 - 모순된 판은 해가 없다
+  ---
+  duration_ms: 0.459863
+  type: 'test'
+  ...
+# Subtest: 단계마다 해법 연습 판과 안내가 있다
+ok 260 - 단계마다 해법 연습 판과 안내가 있다
+  ---
+  duration_ms: 114.753394
+  type: 'test'
+  ...
+# Subtest: 진행: 끝낸 단계 수와 아직 안 한 첫 단계
+ok 261 - 진행: 끝낸 단계 수와 아직 안 한 첫 단계
+  ---
+  duration_ms: 1.40007
+  type: 'test'
+  ...
+1..261
+# tests 265
+# suites 0
+# pass 265
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 569509.705404
+npm notice
+npm notice New major version of npm available! 10.9.2 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
