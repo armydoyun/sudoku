@@ -6,7 +6,9 @@ import { randomPuzzle } from "../helpers/puzzles.mjs";
 import { UNITS, createGrid, isBroken, isFilled, bit, popcount } from "../../js/core/logic/grid.js";
 import { explainStep } from "../../js/core/hint-explanation.js";
 import { hiddenSubset } from "../../js/core/logic/basic.js";
+import { nextHintStep, nextTeachingStep } from "../../js/core/logic/extended.js";
 import { TECHNIQUES, TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
+import { createPractice } from "../../js/core/practice.js";
 import { createRng } from "../../js/core/rng.js";
 
 /** 한 퍼즐을 한 수씩 풀며 모든 확정·제거를 정답과 대조한다 */
@@ -61,6 +63,32 @@ test("무작위 퍼즐 150개: 논리로 끝까지 풀면 답이 정답과 같�
     const { puzzle, solution } = randomPuzzle(s * 7919, s % 2 ? 26 : 32);
     const { g } = checkSound(puzzle, solution);
     if (isFilled(g)) assert.deepEqual(g.values, solution, `seed ${s}`);
+  }
+});
+
+test("새 해법: 고급 힌트에서 찾아도 생성과 난이도용 기존 수는 유지한다", () => {
+  for (const [id, old, eliminations] of [
+    [
+      "remote-pairs",
+      "skyscraper",
+      [
+        [5, 5],
+        [5, 8],
+      ],
+    ],
+    ["franken-swordfish", "x-wing", [[61, 7]]],
+  ]) {
+    const game = createPractice(id);
+    const grid = { values: game.puzzle, cands: game.practiceCandidates };
+    const { step } = nextTeachingStep(grid);
+    assert.equal(step.technique, id);
+    assert.deepEqual(step.eliminations, eliminations);
+    for (const [cell, digit] of step.eliminations) {
+      assert.ok(grid.cands[cell] & bit(digit));
+      assert.notEqual(game.solution[cell], digit);
+    }
+    assert.equal(nextHintStep(grid).technique.id, old);
+    assertLesson(grid, step);
   }
 });
 

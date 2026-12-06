@@ -8,7 +8,7 @@
 //   4) 논리로 막히면(이 게임의 퍼즐에서는 생기지 않아야 한다) 후보가 가장 적은 칸의 답을 알려 준다
 import { CELL_UNITS, UNITS, bit, cloneGrid, createGrid, popcount } from "./logic/grid.js";
 import { applyStep } from "./logic/index.js";
-import { ALL_TECHNIQUE_BY_ID, nextHintStep } from "./logic/extended.js";
+import { ALL_TECHNIQUE_BY_ID, nextTeachingStep } from "./logic/extended.js";
 
 /** @typedef {import("./game.js").Game} Game */
 /** @typedef {import("./logic/step.js").Step} Step */
@@ -97,7 +97,7 @@ export const findHint = game => {
   /** @type {Step[]} */
   const steps = [];
   for (let n = 0; n < MAX_STEPS; n++) {
-    const found = nextHintStep(g);
+    const found = nextTeachingStep(g);
     if (!found) break;
     steps.push(found.step);
     const placed = found.step.placements[0];
@@ -127,7 +127,7 @@ export const findNextStep = game => {
   if (problem) return problem;
   if (!game.board.includes(0)) return null;
   const g = hintGrid(game);
-  const found = nextHintStep(g);
+  const found = nextTeachingStep(g);
   if (!found) return reveal(game, g);
   return { kind: "next", scene: { step: found.step, cands: g.cands.slice() } };
 };

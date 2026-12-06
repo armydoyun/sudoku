@@ -41,7 +41,7 @@ export const sueDeCoq = (g, accept) => {
                 digits: digitsOf(mask),
                 eliminations,
                 detail:
-                  "교차 칸을 채우려면 줄 쪽과 상자 쪽의 후보 묶음에서 하나씩 써야 해요. 두 단위에 갇힌 숫자는 그 단위의 다른 칸에서 지워요.",
+                  "두 바깥 묶음과 교차 칸에 서로 다른 숫자가 하나씩 필요해요. 각 숫자가 들어갈 단위에서 바깥 후보를 지워요.",
                 visual: {
                   units: [
                     { unit: line, role: "base" },
