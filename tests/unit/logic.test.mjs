@@ -2,8 +2,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
-import { randomPuzzle } from "../helpers/puzzles.mjs";
-import { UNITS, createGrid, isBroken, isFilled, bit, popcount } from "../../js/core/logic/grid.js";
+import { EASTER_MONSTER, randomPuzzle } from "../helpers/puzzles.mjs";
+import {
+  UNITS,
+  bit,
+  cloneGrid,
+  createGrid,
+  digitsOf,
+  isBroken,
+  isFilled,
+  placeDigit,
+  popcount,
+} from "../../js/core/logic/grid.js";
 import { explainStep } from "../../js/core/hint-explanation.js";
 import { hiddenSingle, hiddenSubset, nakedSingle } from "../../js/core/logic/basic.js";
 import { nextHintStep, nextTeachingStep } from "../../js/core/logic/extended.js";
@@ -265,13 +275,97 @@ test("같은 등급 안의 세분화: hardCount는 가장 높은 등급의 해�
   assert.ok(seen > 5, "중급 이상 퍼즐로 확인했다");
 });
 
-test("논리로 풀 수 없는 퍼즐(Easter Monster)은 막혔다고 알리고 틀린 수를 두지 않는다", () => {
-  const board = parseBoard("100000002090400050006000700050903000000070000000850040700000600030009080002000001");
+test("Easter Monster: 기본 생성·난이도용 풀이기는 막혔을 때 틀린 수를 두지 않는다", () => {
+  const board = parseBoard(EASTER_MONSTER);
   const { solution } = solve(board);
   const r = solveLogically(board);
   assert.equal(r.solved, false);
   const { g } = checkSound(board, /** @type {number[]} */ (solution));
   assert.equal(isFilled(g), false);
+});
+
+test("Easter Monster: SK 루프와 강제 네트의 증명을 따라가며 정답 없이 완주한다", () => {
+  const board = parseBoard(EASTER_MONSTER);
+  const { solution, count } = solve(board, { limit: 2 });
+  assert.equal(count, 1);
+  const result = solveLogically(board, { find: nextTeachingStep });
+  assert.ok(result.solved);
+  assert.deepEqual(result.grid.values, solution);
+  assert.equal(result.steps[0].technique, "sk-loop");
+  assert.equal(result.steps[0].eliminations.length, 13);
+  assert.ok(result.steps.some(step => step.forcingNet && "split" in step.forcingNet));
+  const grid = createGrid(board);
+  const replay = (start, trace) => {
+    const working = cloneGrid(start);
+    for (const [i, [cell, digit]] of trace.placements.entries()) {
+      assert.ok(working.cands[cell] & bit(digit));
+      if (i > 0) {
+        const unit = trace.units[i];
+        if (unit === null) assert.equal(working.cands[cell], bit(digit));
+        else
+          assert.deepEqual(
+            UNITS[unit].filter(other => working.cands[other] & bit(digit)),
+            [cell]
+          );
+      }
+      placeDigit(working, cell, digit);
+    }
+    if ("contradiction" in trace) {
+      const reason = trace.contradiction;
+      if ("cell" in reason) {
+        assert.equal(working.values[reason.cell], 0);
+        assert.equal(working.cands[reason.cell], 0);
+      } else {
+        assert.ok(
+          UNITS[reason.unit].every(
+            cell => working.values[cell] !== reason.digit && !(working.cands[cell] & bit(reason.digit))
+          )
+        );
+      }
+    }
+    return working;
+  };
+  for (const step of result.steps) {
+    for (const [cell, digit] of step.placements) assert.equal(solution[cell], digit);
+    for (const [cell, digit] of step.eliminations) {
+      assert.ok(grid.cands[cell] & bit(digit));
+      assert.notEqual(solution[cell], digit);
+    }
+    if (step.skLoop) {
+      const { locks } = step.skLoop;
+      assert.equal(locks.length, step.cells.length);
+      for (const cell of step.cells) {
+        for (const digit of digitsOf(grid.cands[cell])) {
+          assert.ok(locks.some(lock => lock.digit === digit && UNITS[lock.unit].includes(cell)));
+        }
+      }
+      for (const [cell, digit] of step.eliminations) {
+        assert.ok(
+          !step.cells.includes(cell) && locks.some(lock => lock.digit === digit && UNITS[lock.unit].includes(cell))
+        );
+      }
+      assertLesson(grid, step);
+    }
+    if (step.forcingNet) {
+      const proof = step.forcingNet;
+      assert.deepEqual(step.eliminations, [proof.placements[0]]);
+      const root = replay(grid, proof);
+      if ("split" in proof) {
+        const { unit, branches } = proof.split;
+        const choices = branches.map(branch => branch.placements[0]);
+        const [[cell, digit]] = choices;
+        assert.deepEqual(
+          choices,
+          unit === null
+            ? digitsOf(root.cands[cell]).map(d => [cell, d])
+            : UNITS[unit].filter(other => root.cands[other] & bit(digit)).map(other => [other, digit])
+        );
+        for (const branch of branches) replay(root, branch);
+      }
+      assertLesson(grid, step);
+    }
+    applyStep(grid, step);
+  }
 });
 
 test("그림 정보: 모든 해법이 그릴 것을 채우고, 그림이 판과 맞는다(후보가 실제로 있고, 실선은 정말 강한 링크)", () => {

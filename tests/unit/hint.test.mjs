@@ -26,8 +26,10 @@ import {
   hasBatchim,
   josa,
   parseLocations,
+  popcount,
   unitName,
 } from "../../js/core/logic/grid.js";
+import { EASTER_MONSTER } from "../helpers/puzzles.mjs";
 import { DEFAULT_KEYMAP, sanitizeKeymap } from "../../js/input/keymap.js";
 
 test("막힌 판에서도 답 공개 전에 후보 제거와 한 번의 되돌리기를 제공한다", () => {
@@ -49,6 +51,22 @@ test("막힌 판에서도 답 공개 전에 후보 제거와 한 번의 되돌�
     assert.equal(game.notes[cell] & bit(digit), 0);
     undo(game);
     assert.deepEqual(game.notes, grid.cands);
+  }
+});
+
+test("Easter Monster: 두 게임 힌트 모두 답 보기 없이 직접 입력 판을 완성한다", () => {
+  const puzzle = parseBoard(EASTER_MONSTER);
+  const { solution } = solve(puzzle, { limit: 2 });
+  for (const getHint of [findNextStep, findHint]) {
+    const game = createGame(1, "expert-plus", { puzzle, solution, custom: true });
+    for (let move = 0; move < 200 && !isComplete(game); move++) {
+      const hint = getHint(game);
+      assert.ok(hint?.kind === "next" || hint?.kind === "step", `${getHint.name} ${move}: ${hint?.kind}`);
+      if (hint.kind === "next") assert.ok(applyHintStep(game, hint.scene.step, hint.scene.cands));
+      else place(game, hint.cell, hint.digit, { erase: hint.scenes.flatMap(({ step }) => step.eliminations) });
+    }
+    assert.ok(isComplete(game), getHint.name);
+    assert.deepEqual(game.board, solution);
   }
 });
 
@@ -174,14 +192,17 @@ test("다 채운 판에는 힌트가 없다", () => {
 });
 
 test("논리로 막히는 판이면 후보가 가장 적은 칸의 답을 알려 준다", () => {
-  const puzzle = parseBoard("100000002090400050006000700050903000000070000000850040700000600030009080002000001");
-  const solution = /** @type {number[]} */ (solve(puzzle).solution);
-  const g = createGame(1, "expert", { puzzle, solution });
+  // Platinum Blonde에 첫 히든 싱글을 넣은 뒤의 판.
+  const puzzle = parseBoard("000000012000000003002300400001800005060070800000009000008500000900040500475006000");
+  const { solution, count } = solve(puzzle, { limit: 2 });
+  assert.equal(count, 1);
+  const g = createGame(1, "expert-plus", { puzzle, solution, custom: true });
+  const minimum = Math.min(...hintGrid(g).cands.filter(Boolean).map(popcount));
   for (const h of [findHint(g), findNextStep(g)]) {
     assert.equal(h?.kind, "reveal");
-    if (h?.kind !== "reveal") return;
     assert.equal(g.board[h.cell], 0);
     assert.equal(h.digit, solution[h.cell]);
+    assert.equal(popcount(hintGrid(g).cands[h.cell]), minimum);
   }
 });
 

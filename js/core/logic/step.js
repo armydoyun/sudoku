@@ -35,6 +35,8 @@
  *   alsLinks?: number[],
  *   petals?: Array<{ digit: number, cells: number[] }>,
  *   forcing?: import("./forcing.js").ForcingProof,
+ *   forcingNet?: import("./forcing.js").NetProof,
+ *   skLoop?: import("./sk-loop.js").SkProof,
  * }} Step
  *   placements: [칸, 숫자] 확정
  *   eliminations: [칸, 숫자] 후보 제거
@@ -89,6 +91,8 @@ export const makeStep = (technique, parts) => {
     ...(parts.alsLinks ? { alsLinks: parts.alsLinks } : {}),
     ...(parts.petals ? { petals: parts.petals } : {}),
     ...(parts.forcing ? { forcing: parts.forcing } : {}),
+    ...(parts.forcingNet ? { forcingNet: parts.forcingNet } : {}),
+    ...(parts.skLoop ? { skLoop: parts.skLoop } : {}),
   };
 };
 

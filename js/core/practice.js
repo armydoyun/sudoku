@@ -24,21 +24,21 @@ export const practiceScene = game => {
 
 /** 주어진 숫자와 이전 수를 재현해 해법 직전의 판을 얻는다. */
 const checkpoint = (/** @type {import("./practice-boards.js").PracticeSource} */ source) => {
-  if (typeof source === "string") {
-    const puzzle = [...source].map(Number);
-    const { solution, count } = solve(puzzle, { limit: 2 });
-    return count === 1 && solution ? { puzzle, solution, candidates: null } : null;
-  }
-  const [index, moves, clues = 26, notes = []] = source;
-  const { puzzle, solution } = samplePuzzle(index * 104729 + 13, clues);
-  const grid = createGrid(puzzle);
+  const [index, moves, clues = 26, notes = []] = typeof source === "string" ? [source, 0] : source;
+  const puzzle = typeof index === "string" ? [...index].map(Number) : null;
+  const start = puzzle ? solve(puzzle, { limit: 2 }) : null;
+  if (start && (start.count !== 1 || !start.solution)) return null;
+  const example =
+    puzzle && start ? { puzzle, solution: start.solution } : samplePuzzle(Number(index) * 104729 + 13, clues);
+  if (!moves && !notes.length && puzzle) return { ...example, candidates: null };
+  const grid = createGrid(example.puzzle);
   for (let i = 0; i < moves; i++) {
     const found = nextStep(grid);
     if (!found) return null;
     applyStep(grid, found.step);
   }
   for (const [cell, mask] of notes) grid.cands[cell] = mask;
-  return { puzzle: grid.values, solution, candidates: grid.cands };
+  return { puzzle: grid.values, solution: example.solution, candidates: grid.cands };
 };
 
 /**
@@ -95,6 +95,8 @@ export const RARE_PRACTICE = Object.freeze(
     "bug-plus-one",
     "death-blossom",
     "forcing-chain",
+    "sk-loop",
+    "forcing-net",
   ])
 );
 /** 한 번에 살펴볼 무작위 퍼즐 수(넘으면 예제 판을 바꿔 쓴다) */

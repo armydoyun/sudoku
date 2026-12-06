@@ -5,7 +5,8 @@ import { inferencePattern, medusa } from "./grouped-chains.js";
 import { alsChain, deathBlossom, sueDeCoq } from "./extended-sets.js";
 import { frankenSwordfish } from "./fish.js";
 import { remotePairs } from "./remote-pairs.js";
-import { forcingChain } from "./forcing.js";
+import { forcingChain, forcingNet } from "./forcing.js";
+import { skLoop } from "./sk-loop.js";
 
 /** @type {import("./index.js").Technique[]} */
 const SHORT_PATTERNS = [
@@ -77,6 +78,8 @@ const LAST_RESORT = [
     score: 400,
     find: forcingChain,
   },
+  { id: "sk-loop", name: "SK 루프", en: "SK Loop", tier: 4, score: 420, find: skLoop },
+  { id: "forcing-net", name: "강제 네트", en: "Forcing Net", tier: 4, score: 460, find: forcingNet },
 ];
 
 /** 기본 생성 목록에 없는 확장 해법 id */

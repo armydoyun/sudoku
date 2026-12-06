@@ -16,6 +16,7 @@ import { createPractice, practiceScene } from "../../js/core/practice.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { COURSE } from "../../js/core/course.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
+import { EASTER_MONSTER } from "../helpers/puzzles.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
 
 const SEED = 4242;
@@ -1878,6 +1879,38 @@ test("직접 입력: 붙여넣기로 열고, 기록에는 넣지 않으며, #gri
   assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 어려움");
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거를 표시하고 적용한다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    await openCustomTab(page);
+    await page.locator("#paste-puzzle").fill(EASTER_MONSTER);
+    await page.locator("#paste-puzzle-go").click();
+    await waitBoard(page);
+    const hint = page.locator("#hint-step");
+    await hint.click();
+    assert.match(await page.locator("#hint-chip").textContent(), /SK 루프/);
+    assert.match(await hintText(page), /16칸/);
+    await page.keyboard.press("End");
+    assert.equal(await page.locator(".hint-overlay .mark-off").count(), 13);
+    await page.locator("#hint-apply").click();
+    for (let move = 0; move < 3; move++) {
+      await hint.click();
+      await page.keyboard.press("End");
+      await page.locator("#hint-apply").click();
+    }
+    await hint.click();
+    assert.match(await page.locator("#hint-chip").textContent(), /강제 네트/);
+    await page.locator("#hint-detail-toggle").click();
+    assert.match(await hintText(page), /두 경우 모두 모순/);
+    await page.keyboard.press("End");
+    assert.equal(await page.locator(".hint-overlay .mark-off").count(), 1);
+    await page.locator("#hint-apply").click();
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
 });
 
 test("직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 알리고, 고치면 시작한다. 진행 중인 판은 그대로", async () => {
