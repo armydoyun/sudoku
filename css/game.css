@@ -1600,6 +1600,10 @@ body.is-editing :is(.share-game, .print-game) {
 
 @media (pointer: coarse) and (max-width: 680px) {
   .stage {
+    --portrait-cell-width: calc((100vw - 2 * var(--space-4) - 4px) / 9);
+    --portrait-cell-height: calc((100dvh - 320px) / 9);
+    --cell-size: clamp(var(--space-5), min(var(--portrait-cell-width), var(--portrait-cell-height)), 52px);
+    --board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
     gap: var(--space-2);
   }
 
@@ -1608,7 +1612,11 @@ body.is-editing :is(.share-game, .print-game) {
   }
 
   .hint-buttons {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.9fr);
+  }
+
+  .pad {
+    column-gap: var(--space-1);
   }
 
   .hint-buttons > .btn {
