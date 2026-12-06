@@ -7,6 +7,7 @@ import { bit, createGrid, digitsOf } from "../../js/core/logic/grid.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { makeStep } from "../../js/core/logic/step.js";
 import { explainStep, explainStepForDetail, isExpertTechnique } from "../../js/core/hint-explanation.js";
+import { SUMMARY } from "../../js/core/glossary.js";
 
 for (const { id, find } of ALL_TECHNIQUES) {
   test(`해법 연습 ${id}: 원본 4판과 숫자 변형을 모두 한 수로 끝낼 수 있다`, () => {
@@ -155,6 +156,7 @@ test("모든 해법의 힌트 설명: 전용 장면을 쓰고, 마지막 장면�
       const result = frames.at(-1).visual;
       const brief = explainStepForDetail(scene, game.board, "brief");
       assert.equal(brief.length, 2, label);
+      assert.notEqual(brief[0].text, SUMMARY[id], `${label}: 요약은 현재 판의 근거를 담아야 한다`);
       assert.deepEqual(brief.at(-1), frames.at(-1), label);
       assert.ok(
         brief[0].visual.cands.every(mark => mark.role !== "off" && mark.role !== "place"),

@@ -1450,19 +1450,28 @@ export const mountGame = ({
     showHint();
   };
 
-  /** 힌트 카드 안에서 자세히/요약 설명을 즉시 전환한다(힌트 횟수는 늘리지 않는다) */
+  /** 힌트 카드 안에서 자세히/요약 설명을 즉시 전환한다(현재 보고 있던 단계를 유지하고 힌트 횟수는 늘리지 않는다) */
   const toggleHintDetail = () => {
     if (!hs || !game || paused || finished) return;
     if (hs.hint.kind !== "step" && hs.hint.kind !== "next") return;
     const nextDetail = getSettings().hintDetail === "brief" ? "full" : "brief";
-    const wasLast = atLastHintFrame();
+    const group = groupIndex();
+    const currentGroup = group >= 0 ? hs.groups[group] : null;
+    const wasGroupEnd = Boolean(currentGroup && hs.scene === currentGroup.start + currentGroup.count - 1);
     onHintDetail?.(nextDetail);
     const frames = hintFrames(hs.hint, game.board);
+    const groups = hintGroups(hs.hint, frames);
+    const targetGroup = group >= 0 && group < groups.length ? groups[group] : null;
+    const nextScene = targetGroup
+      ? wasGroupEnd
+        ? targetGroup.start + targetGroup.count - 1
+        : targetGroup.start
+      : 0;
     hs = {
       ...hs,
       frames,
-      groups: hintGroups(hs.hint, frames),
-      scene: wasLast ? frames.length - 1 : 0,
+      groups,
+      scene: nextScene,
     };
     showHint();
     layoutHint();

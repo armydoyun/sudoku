@@ -1678,6 +1678,80 @@ const briefRule = step => {
   if (step.technique.startsWith("unique-rectangle-") || step.technique === "hidden-rectangle") {
     return `${cellList(step.cells.slice(0, 4))} 네 칸을 ${ro(join(step.digits))}만 채우면 해가 둘이 돼요. 유일한 해를 지키도록 사각형과 겹치는 후보를 정리해요.`;
   }
+  if (
+    step.technique === "empty-rectangle" &&
+    step.visual.units.length >= 2 &&
+    step.visual.links[0] &&
+    step.eliminations[0]
+  ) {
+    const [box, line] = step.visual.units;
+    const [{ from, to }] = step.visual.links;
+    const [[, digit]] = step.eliminations;
+    return `${unitName(box.unit)}의 후보 ${josa(digit, "은")} 십자 모양 안에만 있고, ${unitName(line.unit)}의 강한 링크(${cellName(from[0])}·${cellName(to[0])})와 이어져 두 경우 모두 겹치는 자리의 ${digit} 후보가 빠져요.`;
+  }
+  if (step.technique === "remote-pairs" && step.cells.length >= 4 && step.digits.length >= 2) {
+    const [x, y] = step.digits;
+    const first = step.cells[0];
+    const last = step.cells[step.cells.length - 1];
+    return `${josa(cellName(first), "과")} ${cellName(last)}까지 ${step.cells.length}칸이 ${x}·${y} 두 후보로 번갈아 이어져, 양 끝에는 ${josa(x, "과")} ${josa(y, "이")} 하나씩 들어가요. 두 끝을 모두 보는 칸에는 두 숫자 모두 넣을 수 없어요.`;
+  }
+  if (step.technique === "bug-plus-one" && step.placements[0]) {
+    const [[cell, digit]] = step.placements;
+    return `${cellName(cell)}만 후보가 세 개이고 나머지 빈칸은 모두 두 개씩이에요. ${cellName(cell)}에서 ${josa(digit, "이")} 빠지면 해가 둘이 되므로, 이 칸에 ${josa(digit, "을")} 넣어야 해요.`;
+  }
+  if (step.technique === "simple-colors" && step.digits[0]) {
+    const [digit] = step.digits;
+    const removed = new Set(step.eliminations.map(([cell]) => cell));
+    const wrap = step.cells.some(cell => removed.has(cell));
+    return wrap
+      ? `후보 ${josa(digit, "을")} 강한 링크로 번갈아 A·B 그룹으로 나누면, 한 그룹 안에 같은 단위로 부딪히는 두 칸이 생겨요. 그 그룹의 후보를 모두 지워요.`
+      : `후보 ${josa(digit, "을")} 강한 링크로 번갈아 A·B 그룹으로 나누면 둘 중 한 그룹이 전부 들어가요. A와 B를 모두 보는 칸에서 ${digit} 후보를 지워요.`;
+  }
+  if (step.technique === "3d-medusa") {
+    const nodes = new Set(
+      step.visual.links.flatMap(({ from, to }) => [from[0] * 10 + from[1], to[0] * 10 + to[1]])
+    );
+    const contradiction = step.eliminations.every(([cell, digit]) => nodes.has(cell * 10 + digit));
+    return contradiction
+      ? "여러 숫자의 강한 링크를 따라 후보를 A·B 두 그룹으로 나누면 한 그룹에서 모순이 생겨요. 모순이 생긴 그룹의 후보를 모두 지워요."
+      : "여러 숫자의 강한 링크를 따라 후보를 A·B 두 그룹으로 나누면 둘 중 한 그룹이 전부 들어가요. A와 B 양쪽과 부딪히는 바깥 후보를 지워요.";
+  }
+  if (step.technique === "als-xz" && step.eliminations[0]) {
+    const z = step.eliminations[0][1];
+    const x = step.digits.find(digit => digit !== z);
+    const aCells = step.visual.cells.filter(mark => mark.role === "a").map(mark => mark.cell);
+    const bCells = step.visual.cells.filter(mark => mark.role === "b").map(mark => mark.cell);
+    if (x !== undefined && aCells.length && bCells.length) {
+      return `묶음 A(${cellList(aCells)})와 묶음 B(${cellList(bCells)})는 후보 ${josa(x, "을")} 동시에 쓸 수 없어, 적어도 한쪽 묶음에 ${josa(z, "이")} 반드시 들어가요. 두 묶음의 ${z} 자리를 모두 보는 칸에서 ${josa(z, "을")} 지워요.`;
+    }
+  }
+  if (step.technique === "als-chain" && step.eliminations[0]) {
+    const labels = [...new Set(step.visual.cells.map(mark => mark.group).filter(Boolean))];
+    const z = step.eliminations[0][1];
+    const links = step.alsLinks ?? [];
+    if (labels.length >= 2) {
+      const first = labels[0];
+      const last = labels[labels.length - 1];
+      return `묶음 ${first}부터 ${last}까지(${join(links)} 연결) 이어져, 양 끝 묶음 ${first}와 ${last} 중 적어도 한쪽에는 ${josa(z, "이")} 반드시 들어가요. 두 끝 묶음의 ${z} 자리를 모두 보는 칸에서 ${josa(z, "을")} 지워요.`;
+    }
+  }
+  if (step.technique === "sue-de-coq" && step.visual.units.length >= 2) {
+    const [line, box] = step.visual.units;
+    const center = [...new Set(step.visual.cands.filter(mark => mark.role === "on").map(mark => mark.cell))];
+    return `${josa(unitName(line.unit), "과")} ${unitName(box.unit)}의 교차 칸(${cellList(center)})과 바깥 묶음 A·B의 후보가 딱 맞아떨어져, 각 묶음의 숫자를 해당 단위의 나머지 칸에서 지워요.`;
+  }
+  if (step.chain && step.chain.length >= 2) {
+    const first = single(step.chain[0]);
+    const last = single(step.chain[step.chain.length - 1]);
+    return `${nodeName(first)}부터 ${nodeName(last)}까지 강한·약한 링크가 번갈아 이어져, 양 끝 중 하나는 반드시 들어가요. 두 끝과 모두 부딪히는 후보를 지워요.`;
+  }
+  if (step.nodes && step.nodes.length >= 2) {
+    const first = step.nodes[0];
+    const last = step.nodes[step.nodes.length - 1];
+    return step.technique === "continuous-loop"
+      ? `${nodeName(first)}에서 출발한 강한·약한 링크가 ${nodeName(last)}를 거쳐 고리로 닫혀요. 고리 안의 모든 약한 링크는 양쪽 중 하나가 반드시 들어가므로, 양쪽과 부딪히는 바깥 후보를 지워요.`
+      : `묶음 노드를 포함한 강한·약한 링크가 ${nodeName(first)}부터 ${nodeName(last)}까지 번갈아 이어져, 양 끝 중 하나는 반드시 들어가요. 두 끝과 모두 부딪히는 후보를 지워요.`;
+  }
   return SUMMARY[step.technique];
 };
 
