@@ -50,6 +50,9 @@ export const COLORS = 6;
 
 /** 판 번호의 범위(32비트 시드). 화면에서는 1~MAX_SEED로 보인다 */
 export const MAX_SEED = 2 ** 32 - 1;
+
+/** 쓸 수 있는 퍼즐 번호인가(1 ~ MAX_SEED 정수). 번호로 열기·공유 링크가 같은 기준을 쓴다 */
+export const isSeed = (/** @type {number} */ n) => Number.isInteger(n) && n >= 1 && n <= MAX_SEED;
 const ALL_NOTES = 0b111111111;
 
 /** @param {number} d 1~9 */
@@ -433,6 +436,25 @@ export const isComplete = game => isSolved(game.board);
 
 /** @param {Game} game */
 export const emptyCount = game => game.board.filter(d => d === 0).length;
+
+/** 처음 빈칸 수(주어진 숫자를 뺀 칸). 진행률의 분모 @param {Game} game */
+export const blankCount = game => game.puzzle.filter(d => d === 0).length;
+
+/**
+ * 숫자·메모를 손댄 판인가. 색칠만 한 판은 아니다 — 판을 지울 때 연속 완료가 끊기는지 정한다
+ * (색칠 조작의 칸 변화는 [칸, 색] 두 칸, 숫자·메모는 [칸, 숫자, 메모] 세 칸)
+ * @param {Game} game
+ */
+export const hasMoves = game =>
+  [game.history, game.future].some(stack => stack.some(action => action.some(change => change.length === 3)));
+
+/**
+ * 손댄 흔적이 있는 판인가(숫자·메모·색칠·체크포인트). 다른 판으로 바꿀 때 이 판을 보관할지,
+ * 받은 링크를 바로 열지 정한다
+ * @param {Game} game
+ */
+export const hasProgress = game =>
+  game.history.length > 0 || game.future.length > 0 || game.colors.some(Boolean) || Boolean(game.checkpoint);
 
 /**
  * 숫자마다 판에 놓인 칸(주어진 칸 포함, 맞고 틀림은 따지지 않는다). 숫자 현황 줄이 쓴다.

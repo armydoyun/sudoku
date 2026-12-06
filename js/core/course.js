@@ -51,6 +51,19 @@ export const coursePuzzleIndex = game => {
 };
 
 /**
+ * 이 판이 그 코스 단계인가: 해법 연습 단계는 그 해법의 연습 판, 퍼즐 단계는 같은 번호·난이도의 일반 판
+ * @param {number} index
+ * @param {{ practice?: string | null, daily?: string | null, custom?: boolean, difficulty: Level, seed: number }} game
+ */
+export const isCourseGame = (index, game) => {
+  const stage = COURSE[index];
+  if (!stage) return false;
+  return stage.kind === "practice"
+    ? game.practice === stage.technique
+    : !game.practice && !game.daily && !game.custom && game.difficulty === stage.difficulty && game.seed === stage.seed;
+};
+
+/**
  * 저장된 코스 진행을 바로잡는다: 끝낸 퍼즐 단계 번호 목록
  * @param {unknown} raw
  * @returns {{ done: number[] }}

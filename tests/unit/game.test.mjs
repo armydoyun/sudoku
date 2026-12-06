@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_SEED,
   applyHintStep,
+  blankCount,
   clearCells,
   createGame,
   digitCells,
@@ -11,6 +13,9 @@ import {
   toggleNotes,
   emptyCount,
   errorCells,
+  hasMoves,
+  hasProgress,
+  isSeed,
   isComplete,
   outOfMistakes,
   place,
@@ -27,6 +32,43 @@ import { averageTime, breakStreak, normalizeRecords, recordWin, totalWins } from
 import { formatTime } from "../../js/core/time.js";
 
 const DIFFS = ["easy", "medium", "hard", "expert"];
+
+test("퍼즐 번호는 1부터 MAX_SEED까지의 정수만", () => {
+  for (const n of [1, 42, MAX_SEED]) assert.equal(isSeed(n), true, String(n));
+  for (const n of [0, -1, 1.5, MAX_SEED + 1, NaN]) assert.equal(isSeed(n), false, String(n));
+});
+
+test("처음 빈칸 수는 넣은 숫자와 상관없이 그대로, 남은 칸만 준다", () => {
+  const g = createGame(7, "easy");
+  const blanks = g.puzzle.filter(d => d === 0).length;
+  const empty = g.puzzle.indexOf(0);
+  place(g, empty, g.solution[empty]);
+  assert.equal(blankCount(g), blanks);
+  assert.equal(emptyCount(g), blanks - 1);
+});
+
+test("손댄 판: 색칠만 하면 진행은 있지만 숫자·메모 조작은 없다", () => {
+  const fresh = createGame(7, "easy");
+  assert.equal(hasProgress(fresh), false);
+  assert.equal(hasMoves(fresh), false);
+
+  const painted = createGame(7, "easy");
+  paintCells(painted, [0], 1);
+  assert.equal(hasProgress(painted), true);
+  assert.equal(hasMoves(painted), false, "색칠은 연속 완료에 영향을 주지 않는다");
+
+  const moved = createGame(7, "easy");
+  const empty = moved.puzzle.indexOf(0);
+  toggleNote(moved, empty, 1);
+  assert.equal(hasMoves(moved), true);
+  undo(moved);
+  assert.equal(hasMoves(moved), true, "되돌린 조작도 다시 할 수 있으니 손댄 것으로 본다");
+  assert.equal(hasProgress(moved), true);
+
+  const checkpointed = createGame(7, "easy");
+  saveCheckpoint(checkpointed);
+  assert.equal(hasProgress(checkpointed), true, "체크포인트만 있어도 보관한다");
+});
 
 test("주어진 칸은 바꿀 수 없고, 빈칸은 넣고 지울 수 있다", () => {
   const g = createGame(7, "easy");

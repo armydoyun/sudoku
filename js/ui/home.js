@@ -4,7 +4,7 @@ import { dailyLabel } from "../core/daily.js";
 import { button, dropdown, menuRow, segmented, setSegmented, textInput } from "./components.js";
 import { icon as iconSvg } from "./icons.js";
 import { byId as $, el } from "./dom.js";
-import { MAX_SEED } from "../core/game.js";
+import { MAX_SEED, isSeed } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { LEVELS } from "../core/difficulty.js";
 
@@ -129,7 +129,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
   const open = () => {
     const text = seedInput.value.trim();
     const seed = Number(text);
-    if (!/^\d{1,10}$/.test(text) || seed < 1 || seed > MAX_SEED) {
+    if (!/^\d{1,10}$/.test(text) || !isSeed(seed)) {
       seedInput.setAttribute("aria-invalid", "true");
       seedError.textContent = `퍼즐 번호는 1부터 ${MAX_SEED}까지의 숫자예요.`;
       seedInput.focus();

@@ -11,7 +11,7 @@ import { glossaryRow, openGlossary } from "./ui/glossary.js";
 import { openQuiz, quizRow } from "./ui/quiz.js";
 import { openPrint } from "./ui/print.js";
 import { courseRow, openCourse, stageTitle } from "./ui/course.js";
-import { COURSE, courseProgress, coursePuzzleIndex, markCourse, normalizeCourse } from "./core/course.js";
+import { COURSE, courseProgress, coursePuzzleIndex, isCourseGame, markCourse, normalizeCourse } from "./core/course.js";
 import { TUTORIAL, tutorialProgress } from "./core/tutorial.js";
 import { KEYS, load, save } from "./app/storage.js";
 import { requestPractice, requestPuzzle } from "./app/generate-client.js";
@@ -22,7 +22,16 @@ import { todayKey } from "./app/daily-date.js";
 import { linkHash, linkUrl, parseLink, shareLink, takeLink } from "./app/links.js";
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
-import { MAX_SEED, createGame, emptyCount, restoreGame, serializeGame } from "./core/game.js";
+import {
+  MAX_SEED,
+  blankCount,
+  createGame,
+  emptyCount,
+  hasMoves,
+  hasProgress,
+  restoreGame,
+  serializeGame,
+} from "./core/game.js";
 import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName, techniqueTier } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
@@ -224,7 +233,7 @@ const refreshHome = () => {
       difficulty: saved.difficulty,
       seed: saved.seed,
       left: emptyCount(saved),
-      total: saved.puzzle.filter(d => d === 0).length,
+      total: blankCount(saved),
       elapsed: saved.elapsed,
       daily: saved.daily,
       custom: saved.custom,
@@ -527,12 +536,6 @@ const resumeSaved = g => {
   play(g);
 };
 
-// 색칠도 되돌릴 수 있지만, 숫자·메모를 손댄 판만 연속 완료 기록에 영향을 준다.
-const hasMoves = (/** @type {Game} */ g) =>
-  [g.history, g.future].some(stack => stack.some(action => action.some(change => change.length === 3)));
-const hasProgress = (/** @type {Game} */ g) =>
-  g.history.length > 0 || g.future.length > 0 || g.colors.some(Boolean) || Boolean(g.checkpoint);
-
 /** @param {SharedPuzzle | null} link */
 const openLink = link => {
   if (!link) return;
@@ -746,13 +749,6 @@ const startLesson = (/** @type {number} */ index) => {
   lesson = index;
   courseStep = null;
   startPractice(TUTORIAL[index].technique, { fixed: true });
-};
-/** 이 판이 그 코스 단계인가 @param {number} index @param {Game} g */
-const isCourseGame = (index, g) => {
-  const stage = COURSE[index];
-  return stage.kind === "practice"
-    ? g.practice === stage.technique
-    : !g.practice && !g.daily && !g.custom && g.difficulty === stage.difficulty && g.seed === stage.seed;
 };
 /** 코스 한 단계: 해법 연습 판 또는 정해진 번호의 퍼즐(손댄 그 판이 있으면 이어서) */
 const startCourse = (/** @type {number} */ index) => {
