@@ -537,6 +537,78 @@ test("숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, �
   await ctx.close();
 });
 
+test("선택 채우기와 후보 위치 보기: Shift+F는 한 칸만 채우고 후보 강조는 선택을 유지한다", async () => {
+  const { ctx, page } = await openApp();
+  try {
+    const { puzzle, solution } = await openPuzzle(page);
+    const [first, other] = puzzle.flatMap((digit, i) => (digit ? [] : [i]));
+    await cell(page, first).click();
+    await page.keyboard.press("Shift+KeyF");
+    assert.ok((await cell(page, first).locator(".note").allTextContents()).includes(String(solution[first])));
+    assert.equal(await cell(page, other).locator(".note").count(), 0);
+
+    await page.getByRole("button", { name: "후보 위치 보기" }).click();
+    const candidate = page.getByRole("button", { name: `후보 ${solution[first]}, 1칸` });
+    await candidate.click();
+    assert.equal(await candidate.getAttribute("aria-pressed"), "true");
+    assert.deepEqual(await page.locator("#board .note.is-inspected").allTextContents(), [String(solution[first])]);
+    assert.equal(await cell(page, first).getAttribute("aria-selected"), "true");
+    await candidate.click();
+    assert.equal(await page.locator("#board .note.is-inspected").count(), 0);
+
+    await page.keyboard.press("z");
+    assert.equal(await cell(page, first).locator(".note").count(), 0);
+    await page.keyboard.press("f");
+    assert.ok(await cell(page, other).locator(".note").count());
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("터치 편의 도구: 고른 칸만 채우고 같은 색을 골라 한꺼번에 바꾼다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  try {
+    const { puzzle } = await openPuzzle(page);
+    const [a, b, c] = puzzle.flatMap((digit, i) => (digit ? [] : [i]));
+    const given = puzzle.findIndex(Boolean);
+    await cell(page, a).tap();
+    await page.locator("#multi-select").tap();
+    await cell(page, b).tap();
+    await page.getByRole("button", { name: "선택 채우기" }).tap();
+    for (const i of [a, b]) assert.ok(await cell(page, i).locator(".note").count());
+    assert.equal(await cell(page, c).locator(".note").count(), 0);
+    await page.locator("#undo").tap();
+    for (const i of [a, b]) assert.equal(await cell(page, i).locator(".note").count(), 0);
+
+    await page.locator("#multi-select").tap();
+    await page.locator("#color-mode").tap();
+    const color = d => page.locator(`#color-strip [data-color="${d}"]`);
+    await cell(page, a).tap();
+    await color(2).tap();
+    await cell(page, given).tap();
+    await color(2).tap();
+    await cell(page, c).tap();
+    await color(3).tap();
+    const mark = i => cell(page, i).evaluate(node => node.style.getPropertyValue("--mark"));
+    await page.getByRole("button", { name: "같은 색 선택" }).tap();
+    assert.ok(await color(1).isDisabled());
+    await color(2).tap();
+    assert.equal(await page.locator(".cell.is-selected").count(), 2);
+    for (const i of [a, given]) assert.equal(await cell(page, i).getAttribute("aria-selected"), "true");
+    assert.equal(await mark(c), "var(--mark-3)");
+    await color(5).tap();
+    for (const i of [a, given]) assert.equal(await mark(i), "var(--mark-5)");
+    assert.equal(await mark(c), "var(--mark-3)");
+    await page.getByRole("button", { name: "같은 색 선택" }).tap();
+    await page.keyboard.press("3");
+    assert.equal(await page.locator(".cell.is-selected").count(), 1);
+    assert.equal(await cell(page, c).getAttribute("aria-selected"), "true");
+    for (const i of [a, given]) assert.equal(await mark(i), "var(--mark-5)");
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("빈칸에 넣고 지우고 되돌리고 다시 한다. 주어진 칸은 바뀌지 않는다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle, solution } = await openPuzzle(page);
