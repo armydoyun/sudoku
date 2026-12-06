@@ -326,11 +326,12 @@ export const applyHintStep = (game, step, cands, { autoClear = true } = {}) => {
  * 메모가 있던 칸은 그 메모에서 이미 불가능해진 숫자만 지운다(내가 지운 후보는 되살리지 않는다).
  * @param {Game} game
  * @param {number[]} cands 판에서 계산한 후보(칸마다 비트)
+ * @param {Iterable<number>} [cells] 채울 칸. 생략하면 판 전체
  * @returns {boolean} 바뀌었는가
  */
-export const fillNotes = (game, cands) => {
+export const fillNotes = (game, cands, cells = game.board.keys()) => {
   const { changes, touch } = recorder(game);
-  for (let c = 0; c < CELLS; c++) {
+  for (const c of new Set(cells)) {
     if (!editable(game, c) || game.board[c]) continue;
     const next = game.notes[c] ? game.notes[c] & cands[c] : cands[c];
     if (next === game.notes[c]) continue;
