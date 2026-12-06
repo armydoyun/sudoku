@@ -1,0 +1,3582 @@
+{
+  "baseline": {
+    "original": {
+      "all": {
+        "cases": 44,
+        "frames": 1546,
+        "placements": 1395,
+        "singles": 1309,
+        "requirements": 3071,
+        "multi": 684,
+        "first": 2876,
+        "minimum": 2815,
+        "improvedScenes": 57,
+        "pairs": 412,
+        "triples": 139,
+        "pairSavings": 297,
+        "tripleSavings": 358,
+        "pairOpportunities": 1223,
+        "triplesOpportunities": 1139,
+        "extraCarry": 183,
+        "crossScope": 436,
+        "evidenceScenes": 1395,
+        "casesImprovedEvidence": 25,
+        "casesWithPairs": 42,
+        "casesWithTriples": 33,
+        "references": 2876,
+        "referenceDistance": {
+          "p50": 4,
+          "p90": 24,
+          "p95": 35,
+          "max": 64
+        },
+        "referencesAtLeast10": 810,
+        "casesReferenceAtLeast10": 38,
+        "depth": {
+          "p50": 13,
+          "p90": 21,
+          "p95": 23,
+          "max": 29
+        },
+        "optimisticDepth": {
+          "p50": 13,
+          "p90": 21,
+          "p95": 23,
+          "max": 29
+        },
+        "width": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 8
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 6
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 412,
+            "additionalBlockerHistogram": {
+              "0": 102,
+              "1": 194,
+              "2": 103,
+              "3": 12,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 8
+            }
+          },
+          "3": {
+            "count": 139,
+            "additionalBlockerHistogram": {
+              "0": 10,
+              "1": 29,
+              "2": 39,
+              "3": 40,
+              "4": 16,
+              "5": 4,
+              "6": 1
+            },
+            "unionBlockers": {
+              "p50": 5,
+              "p90": 7,
+              "p95": 7,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 1780,
+          "permutation-invalid": 31
+        }
+      },
+      "chain": {
+        "cases": 14,
+        "frames": 197,
+        "placements": 169,
+        "singles": 155,
+        "requirements": 308,
+        "multi": 31,
+        "first": 266,
+        "minimum": 264,
+        "improvedScenes": 2,
+        "pairs": 38,
+        "triples": 9,
+        "pairSavings": 30,
+        "tripleSavings": 35,
+        "pairOpportunities": 141,
+        "triplesOpportunities": 127,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 169,
+        "casesImprovedEvidence": 2,
+        "casesWithPairs": 12,
+        "casesWithTriples": 6,
+        "references": 266,
+        "referenceDistance": {
+          "p50": 2,
+          "p90": 8,
+          "p95": 10,
+          "max": 13
+        },
+        "referencesAtLeast10": 14,
+        "casesReferenceAtLeast10": 8,
+        "depth": {
+          "p50": 7,
+          "p90": 11,
+          "p95": 12,
+          "max": 12
+        },
+        "optimisticDepth": {
+          "p50": 7,
+          "p90": 11,
+          "p95": 12,
+          "max": 12
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "peakFirst": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakMinimum": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "windows": {
+          "2": {
+            "count": 38,
+            "additionalBlockerHistogram": {
+              "0": 16,
+              "1": 20,
+              "2": 2
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 3,
+              "p95": 5,
+              "max": 5
+            }
+          },
+          "3": {
+            "count": 9,
+            "additionalBlockerHistogram": {
+              "0": 1,
+              "1": 4,
+              "2": 4
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 4,
+              "p95": 4,
+              "max": 4
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 215,
+          "permutation-invalid": 6
+        }
+      },
+      "linear-net": {
+        "cases": 9,
+        "frames": 248,
+        "placements": 230,
+        "singles": 221,
+        "requirements": 493,
+        "multi": 112,
+        "first": 457,
+        "minimum": 447,
+        "improvedScenes": 9,
+        "pairs": 71,
+        "triples": 24,
+        "pairSavings": 50,
+        "tripleSavings": 61,
+        "pairOpportunities": 212,
+        "triplesOpportunities": 203,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 230,
+        "casesImprovedEvidence": 5,
+        "casesWithPairs": 9,
+        "casesWithTriples": 7,
+        "references": 457,
+        "referenceDistance": {
+          "p50": 4,
+          "p90": 17,
+          "p95": 20,
+          "max": 29
+        },
+        "referencesAtLeast10": 114,
+        "casesReferenceAtLeast10": 9,
+        "depth": {
+          "p50": 12,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "optimisticDepth": {
+          "p50": 12,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "width": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakFirst": {
+          "p50": 5,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 71,
+            "additionalBlockerHistogram": {
+              "0": 17,
+              "1": 42,
+              "2": 12
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 5,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 24,
+            "additionalBlockerHistogram": {
+              "0": 2,
+              "1": 8,
+              "2": 4,
+              "3": 9,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 6,
+              "p95": 7,
+              "max": 7
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 316,
+          "permutation-invalid": 4
+        }
+      },
+      "split-net": {
+        "cases": 21,
+        "frames": 1101,
+        "placements": 996,
+        "singles": 933,
+        "requirements": 2270,
+        "multi": 541,
+        "first": 2153,
+        "minimum": 2104,
+        "improvedScenes": 46,
+        "pairs": 303,
+        "triples": 106,
+        "pairSavings": 217,
+        "tripleSavings": 262,
+        "pairOpportunities": 870,
+        "triplesOpportunities": 809,
+        "extraCarry": 183,
+        "crossScope": 436,
+        "evidenceScenes": 996,
+        "casesImprovedEvidence": 18,
+        "casesWithPairs": 21,
+        "casesWithTriples": 20,
+        "references": 2153,
+        "referenceDistance": {
+          "p50": 4,
+          "p90": 28,
+          "p95": 40,
+          "max": 64
+        },
+        "referencesAtLeast10": 682,
+        "casesReferenceAtLeast10": 21,
+        "depth": {
+          "p50": 17,
+          "p90": 23,
+          "p95": 24,
+          "max": 29
+        },
+        "optimisticDepth": {
+          "p50": 17,
+          "p90": 23,
+          "p95": 24,
+          "max": 29
+        },
+        "width": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 6,
+          "max": 8
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 6
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 303,
+            "additionalBlockerHistogram": {
+              "0": 69,
+              "1": 132,
+              "2": 89,
+              "3": 12,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 8
+            }
+          },
+          "3": {
+            "count": 106,
+            "additionalBlockerHistogram": {
+              "0": 7,
+              "1": 17,
+              "2": 31,
+              "3": 31,
+              "4": 15,
+              "5": 4,
+              "6": 1
+            },
+            "unionBlockers": {
+              "p50": 5,
+              "p90": 7,
+              "p95": 7,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 1249,
+          "permutation-invalid": 21
+        }
+      }
+    },
+    "simplified": {
+      "all": {
+        "cases": 44,
+        "frames": 1224,
+        "placements": 1073,
+        "singles": 987,
+        "requirements": 2356,
+        "multi": 336,
+        "first": 2194,
+        "minimum": 2162,
+        "improvedScenes": 31,
+        "pairs": 223,
+        "triples": 47,
+        "pairSavings": 173,
+        "tripleSavings": 197,
+        "pairOpportunities": 901,
+        "triplesOpportunities": 817,
+        "extraCarry": 144,
+        "crossScope": 335,
+        "evidenceScenes": 1073,
+        "casesImprovedEvidence": 20,
+        "casesWithPairs": 40,
+        "casesWithTriples": 21,
+        "references": 2194,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 18,
+          "p95": 27,
+          "max": 54
+        },
+        "referencesAtLeast10": 468,
+        "casesReferenceAtLeast10": 34,
+        "depth": {
+          "p50": 13,
+          "p90": 21,
+          "p95": 23,
+          "max": 29
+        },
+        "optimisticDepth": {
+          "p50": 13,
+          "p90": 21,
+          "p95": 23,
+          "max": 29
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 223,
+            "additionalBlockerHistogram": {
+              "0": 72,
+              "1": 97,
+              "2": 44,
+              "3": 9,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 47,
+            "additionalBlockerHistogram": {
+              "0": 9,
+              "1": 14,
+              "2": 13,
+              "3": 7,
+              "4": 2,
+              "5": 2
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 6,
+              "p95": 7,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 1448
+        }
+      },
+      "chain": {
+        "cases": 14,
+        "frames": 173,
+        "placements": 145,
+        "singles": 131,
+        "requirements": 269,
+        "multi": 15,
+        "first": 228,
+        "minimum": 226,
+        "improvedScenes": 2,
+        "pairs": 23,
+        "triples": 7,
+        "pairSavings": 18,
+        "tripleSavings": 21,
+        "pairOpportunities": 117,
+        "triplesOpportunities": 103,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 145,
+        "casesImprovedEvidence": 2,
+        "casesWithPairs": 12,
+        "casesWithTriples": 3,
+        "references": 228,
+        "referenceDistance": {
+          "p50": 1,
+          "p90": 7,
+          "p95": 8,
+          "max": 12
+        },
+        "referencesAtLeast10": 5,
+        "casesReferenceAtLeast10": 5,
+        "depth": {
+          "p50": 7,
+          "p90": 11,
+          "p95": 12,
+          "max": 12
+        },
+        "optimisticDepth": {
+          "p50": 7,
+          "p90": 11,
+          "p95": 12,
+          "max": 12
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "peakFirst": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakMinimum": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "windows": {
+          "2": {
+            "count": 23,
+            "additionalBlockerHistogram": {
+              "0": 8,
+              "1": 15
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 3,
+              "p95": 3,
+              "max": 3
+            }
+          },
+          "3": {
+            "count": 7,
+            "additionalBlockerHistogram": {
+              "1": 4,
+              "2": 3
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 4,
+              "p95": 4,
+              "max": 4
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 190
+        }
+      },
+      "linear-net": {
+        "cases": 9,
+        "frames": 184,
+        "placements": 166,
+        "singles": 157,
+        "requirements": 358,
+        "multi": 51,
+        "first": 332,
+        "minimum": 324,
+        "improvedScenes": 7,
+        "pairs": 35,
+        "triples": 8,
+        "pairSavings": 26,
+        "tripleSavings": 28,
+        "pairOpportunities": 148,
+        "triplesOpportunities": 139,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 166,
+        "casesImprovedEvidence": 5,
+        "casesWithPairs": 7,
+        "casesWithTriples": 4,
+        "references": 332,
+        "referenceDistance": {
+          "p50": 2,
+          "p90": 12,
+          "p95": 14,
+          "max": 22
+        },
+        "referencesAtLeast10": 57,
+        "casesReferenceAtLeast10": 8,
+        "depth": {
+          "p50": 12,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "optimisticDepth": {
+          "p50": 12,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "width": {
+          "p50": 2,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 5,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 35,
+            "additionalBlockerHistogram": {
+              "0": 11,
+              "1": 19,
+              "2": 5
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 5,
+              "p95": 5,
+              "max": 5
+            }
+          },
+          "3": {
+            "count": 8,
+            "additionalBlockerHistogram": {
+              "0": 1,
+              "1": 5,
+              "2": 1,
+              "3": 1
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 6,
+              "p95": 6,
+              "max": 6
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 244
+        }
+      },
+      "split-net": {
+        "cases": 21,
+        "frames": 867,
+        "placements": 762,
+        "singles": 699,
+        "requirements": 1729,
+        "multi": 270,
+        "first": 1634,
+        "minimum": 1612,
+        "improvedScenes": 22,
+        "pairs": 165,
+        "triples": 32,
+        "pairSavings": 129,
+        "tripleSavings": 148,
+        "pairOpportunities": 636,
+        "triplesOpportunities": 575,
+        "extraCarry": 144,
+        "crossScope": 335,
+        "evidenceScenes": 762,
+        "casesImprovedEvidence": 13,
+        "casesWithPairs": 21,
+        "casesWithTriples": 14,
+        "references": 1634,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 21,
+          "p95": 30,
+          "max": 54
+        },
+        "referencesAtLeast10": 406,
+        "casesReferenceAtLeast10": 21,
+        "depth": {
+          "p50": 17,
+          "p90": 23,
+          "p95": 24,
+          "max": 29
+        },
+        "optimisticDepth": {
+          "p50": 17,
+          "p90": 23,
+          "p95": 24,
+          "max": 29
+        },
+        "width": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 165,
+            "additionalBlockerHistogram": {
+              "0": 53,
+              "1": 63,
+              "2": 39,
+              "3": 9,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 32,
+            "additionalBlockerHistogram": {
+              "0": 8,
+              "1": 5,
+              "2": 9,
+              "3": 6,
+              "4": 2,
+              "5": 2
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 8,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 1014
+        }
+      }
+    },
+    "minimum": {
+      "all": {
+        "cases": 44,
+        "frames": 1221,
+        "placements": 1070,
+        "singles": 984,
+        "requirements": 2347,
+        "multi": 332,
+        "first": 2188,
+        "minimum": 2156,
+        "improvedScenes": 31,
+        "pairs": 221,
+        "triples": 46,
+        "pairSavings": 172,
+        "tripleSavings": 196,
+        "pairOpportunities": 898,
+        "triplesOpportunities": 814,
+        "extraCarry": 144,
+        "crossScope": 334,
+        "evidenceScenes": 1070,
+        "casesImprovedEvidence": 20,
+        "casesWithPairs": 40,
+        "casesWithTriples": 21,
+        "references": 2188,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 18,
+          "p95": 26,
+          "max": 54
+        },
+        "referencesAtLeast10": 465,
+        "casesReferenceAtLeast10": 34,
+        "depth": {
+          "p50": 13,
+          "p90": 21,
+          "p95": 23,
+          "max": 29
+        },
+        "optimisticDepth": {
+          "p50": 13,
+          "p90": 21,
+          "p95": 23,
+          "max": 29
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 221,
+            "additionalBlockerHistogram": {
+              "0": 72,
+              "1": 96,
+              "2": 43,
+              "3": 9,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 46,
+            "additionalBlockerHistogram": {
+              "0": 9,
+              "1": 14,
+              "2": 13,
+              "3": 6,
+              "4": 2,
+              "5": 2
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 6,
+              "p95": 7,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 1445
+        }
+      },
+      "chain": {
+        "cases": 14,
+        "frames": 173,
+        "placements": 145,
+        "singles": 131,
+        "requirements": 269,
+        "multi": 15,
+        "first": 228,
+        "minimum": 226,
+        "improvedScenes": 2,
+        "pairs": 23,
+        "triples": 7,
+        "pairSavings": 18,
+        "tripleSavings": 21,
+        "pairOpportunities": 117,
+        "triplesOpportunities": 103,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 145,
+        "casesImprovedEvidence": 2,
+        "casesWithPairs": 12,
+        "casesWithTriples": 3,
+        "references": 228,
+        "referenceDistance": {
+          "p50": 1,
+          "p90": 7,
+          "p95": 8,
+          "max": 12
+        },
+        "referencesAtLeast10": 5,
+        "casesReferenceAtLeast10": 5,
+        "depth": {
+          "p50": 7,
+          "p90": 11,
+          "p95": 12,
+          "max": 12
+        },
+        "optimisticDepth": {
+          "p50": 7,
+          "p90": 11,
+          "p95": 12,
+          "max": 12
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "peakFirst": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakMinimum": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "windows": {
+          "2": {
+            "count": 23,
+            "additionalBlockerHistogram": {
+              "0": 8,
+              "1": 15
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 3,
+              "p95": 3,
+              "max": 3
+            }
+          },
+          "3": {
+            "count": 7,
+            "additionalBlockerHistogram": {
+              "1": 4,
+              "2": 3
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 4,
+              "p95": 4,
+              "max": 4
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 190
+        }
+      },
+      "linear-net": {
+        "cases": 9,
+        "frames": 184,
+        "placements": 166,
+        "singles": 157,
+        "requirements": 358,
+        "multi": 51,
+        "first": 332,
+        "minimum": 324,
+        "improvedScenes": 7,
+        "pairs": 35,
+        "triples": 8,
+        "pairSavings": 26,
+        "tripleSavings": 28,
+        "pairOpportunities": 148,
+        "triplesOpportunities": 139,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 166,
+        "casesImprovedEvidence": 5,
+        "casesWithPairs": 7,
+        "casesWithTriples": 4,
+        "references": 332,
+        "referenceDistance": {
+          "p50": 2,
+          "p90": 12,
+          "p95": 14,
+          "max": 22
+        },
+        "referencesAtLeast10": 57,
+        "casesReferenceAtLeast10": 8,
+        "depth": {
+          "p50": 12,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "optimisticDepth": {
+          "p50": 12,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "width": {
+          "p50": 2,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 5,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 35,
+            "additionalBlockerHistogram": {
+              "0": 11,
+              "1": 19,
+              "2": 5
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 5,
+              "p95": 5,
+              "max": 5
+            }
+          },
+          "3": {
+            "count": 8,
+            "additionalBlockerHistogram": {
+              "0": 1,
+              "1": 5,
+              "2": 1,
+              "3": 1
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 6,
+              "p95": 6,
+              "max": 6
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 244
+        }
+      },
+      "split-net": {
+        "cases": 21,
+        "frames": 864,
+        "placements": 759,
+        "singles": 696,
+        "requirements": 1720,
+        "multi": 266,
+        "first": 1628,
+        "minimum": 1606,
+        "improvedScenes": 22,
+        "pairs": 163,
+        "triples": 31,
+        "pairSavings": 128,
+        "tripleSavings": 147,
+        "pairOpportunities": 633,
+        "triplesOpportunities": 572,
+        "extraCarry": 144,
+        "crossScope": 334,
+        "evidenceScenes": 759,
+        "casesImprovedEvidence": 13,
+        "casesWithPairs": 21,
+        "casesWithTriples": 14,
+        "references": 1628,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 21,
+          "p95": 30,
+          "max": 54
+        },
+        "referencesAtLeast10": 403,
+        "casesReferenceAtLeast10": 21,
+        "depth": {
+          "p50": 17,
+          "p90": 23,
+          "p95": 24,
+          "max": 29
+        },
+        "optimisticDepth": {
+          "p50": 17,
+          "p90": 23,
+          "p95": 24,
+          "max": 29
+        },
+        "width": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 163,
+            "additionalBlockerHistogram": {
+              "0": 53,
+              "1": 62,
+              "2": 38,
+              "3": 9,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 31,
+            "additionalBlockerHistogram": {
+              "0": 8,
+              "1": 5,
+              "2": 9,
+              "3": 5,
+              "4": 2,
+              "5": 2
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 8,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 1011
+        }
+      }
+    }
+  },
+  "holdout": {
+    "original": {
+      "all": {
+        "cases": 121,
+        "frames": 4525,
+        "placements": 4028,
+        "singles": 3737,
+        "requirements": 9961,
+        "multi": 1961,
+        "first": 9197,
+        "minimum": 9049,
+        "improvedScenes": 138,
+        "pairs": 1067,
+        "triples": 245,
+        "pairSavings": 821,
+        "tripleSavings": 954,
+        "pairOpportunities": 3448,
+        "triplesOpportunities": 3169,
+        "extraCarry": 657,
+        "crossScope": 1874,
+        "evidenceScenes": 4028,
+        "casesImprovedEvidence": 72,
+        "casesWithPairs": 117,
+        "casesWithTriples": 80,
+        "references": 9197,
+        "referenceDistance": {
+          "p50": 4,
+          "p90": 25,
+          "p95": 35,
+          "max": 68
+        },
+        "referencesAtLeast10": 2761,
+        "casesReferenceAtLeast10": 108,
+        "depth": {
+          "p50": 16,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 22,
+          "p95": 23,
+          "max": 30
+        },
+        "width": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 5,
+          "max": 5
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 1067,
+            "additionalBlockerHistogram": {
+              "0": 248,
+              "1": 475,
+              "2": 275,
+              "3": 59,
+              "4": 10
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 6,
+              "p95": 6,
+              "max": 10
+            }
+          },
+          "3": {
+            "count": 245,
+            "additionalBlockerHistogram": {
+              "0": 23,
+              "1": 31,
+              "2": 76,
+              "3": 68,
+              "4": 32,
+              "5": 11,
+              "6": 2,
+              "7": 2
+            },
+            "unionBlockers": {
+              "p50": 5,
+              "p90": 8,
+              "p95": 8,
+              "max": 13
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 5228,
+          "permutation-invalid": 77
+        }
+      },
+      "chain": {
+        "cases": 26,
+        "frames": 363,
+        "placements": 311,
+        "singles": 285,
+        "requirements": 585,
+        "multi": 51,
+        "first": 531,
+        "minimum": 526,
+        "improvedScenes": 5,
+        "pairs": 78,
+        "triples": 14,
+        "pairSavings": 62,
+        "tripleSavings": 72,
+        "pairOpportunities": 259,
+        "triplesOpportunities": 233,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 311,
+        "casesImprovedEvidence": 4,
+        "casesWithPairs": 24,
+        "casesWithTriples": 9,
+        "references": 531,
+        "referenceDistance": {
+          "p50": 2,
+          "p90": 8,
+          "p95": 10,
+          "max": 16
+        },
+        "referencesAtLeast10": 30,
+        "casesReferenceAtLeast10": 14,
+        "depth": {
+          "p50": 8,
+          "p90": 11,
+          "p95": 11,
+          "max": 13
+        },
+        "optimisticDepth": {
+          "p50": 8,
+          "p90": 11,
+          "p95": 11,
+          "max": 13
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 3,
+          "max": 5
+        },
+        "peakFirst": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 78,
+            "additionalBlockerHistogram": {
+              "0": 30,
+              "1": 37,
+              "2": 10,
+              "3": 1
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 4,
+              "p95": 4,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 14,
+            "additionalBlockerHistogram": {
+              "0": 3,
+              "1": 1,
+              "2": 7,
+              "3": 3
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 5,
+              "p95": 6,
+              "max": 6
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 388,
+          "permutation-invalid": 12
+        }
+      },
+      "linear-net": {
+        "cases": 10,
+        "frames": 269,
+        "placements": 249,
+        "singles": 239,
+        "requirements": 595,
+        "multi": 106,
+        "first": 535,
+        "minimum": 524,
+        "improvedScenes": 11,
+        "pairs": 70,
+        "triples": 25,
+        "pairSavings": 49,
+        "tripleSavings": 59,
+        "pairOpportunities": 229,
+        "triplesOpportunities": 219,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 249,
+        "casesImprovedEvidence": 8,
+        "casesWithPairs": 10,
+        "casesWithTriples": 9,
+        "references": 535,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 15,
+          "p95": 19,
+          "max": 32
+        },
+        "referencesAtLeast10": 128,
+        "casesReferenceAtLeast10": 10,
+        "depth": {
+          "p50": 17,
+          "p90": 19,
+          "p95": 20,
+          "max": 20
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 19,
+          "p95": 20,
+          "max": 20
+        },
+        "width": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 70,
+            "additionalBlockerHistogram": {
+              "0": 18,
+              "1": 32,
+              "2": 17,
+              "3": 3
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 7
+            }
+          },
+          "3": {
+            "count": 25,
+            "additionalBlockerHistogram": {
+              "0": 3,
+              "1": 4,
+              "2": 11,
+              "3": 5,
+              "4": 2
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 7,
+              "max": 8
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 348,
+          "permutation-invalid": 5
+        }
+      },
+      "split-net": {
+        "cases": 85,
+        "frames": 3893,
+        "placements": 3468,
+        "singles": 3213,
+        "requirements": 8781,
+        "multi": 1804,
+        "first": 8131,
+        "minimum": 7999,
+        "improvedScenes": 122,
+        "pairs": 919,
+        "triples": 206,
+        "pairSavings": 710,
+        "tripleSavings": 823,
+        "pairOpportunities": 2960,
+        "triplesOpportunities": 2717,
+        "extraCarry": 657,
+        "crossScope": 1874,
+        "evidenceScenes": 3468,
+        "casesImprovedEvidence": 60,
+        "casesWithPairs": 83,
+        "casesWithTriples": 62,
+        "references": 8131,
+        "referenceDistance": {
+          "p50": 4,
+          "p90": 27,
+          "p95": 36,
+          "max": 68
+        },
+        "referencesAtLeast10": 2603,
+        "casesReferenceAtLeast10": 84,
+        "depth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 6,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 6,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 919,
+            "additionalBlockerHistogram": {
+              "0": 200,
+              "1": 406,
+              "2": 248,
+              "3": 55,
+              "4": 10
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 6,
+              "p95": 7,
+              "max": 10
+            }
+          },
+          "3": {
+            "count": 206,
+            "additionalBlockerHistogram": {
+              "0": 17,
+              "1": 26,
+              "2": 58,
+              "3": 60,
+              "4": 30,
+              "5": 11,
+              "6": 2,
+              "7": 2
+            },
+            "unionBlockers": {
+              "p50": 6,
+              "p90": 8,
+              "p95": 9,
+              "max": 13
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 4492,
+          "permutation-invalid": 60
+        }
+      }
+    },
+    "simplified": {
+      "all": {
+        "cases": 121,
+        "frames": 3744,
+        "placements": 3247,
+        "singles": 2956,
+        "requirements": 7890,
+        "multi": 1122,
+        "first": 7211,
+        "minimum": 7114,
+        "improvedScenes": 93,
+        "pairs": 598,
+        "triples": 78,
+        "pairSavings": 489,
+        "tripleSavings": 534,
+        "pairOpportunities": 2670,
+        "triplesOpportunities": 2398,
+        "extraCarry": 527,
+        "crossScope": 1457,
+        "evidenceScenes": 3247,
+        "casesImprovedEvidence": 57,
+        "casesWithPairs": 111,
+        "casesWithTriples": 49,
+        "references": 7211,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 20,
+          "p95": 28,
+          "max": 57
+        },
+        "referencesAtLeast10": 1724,
+        "casesReferenceAtLeast10": 98,
+        "depth": {
+          "p50": 16,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 598,
+            "additionalBlockerHistogram": {
+              "0": 190,
+              "1": 255,
+              "2": 132,
+              "3": 19,
+              "4": 2
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 78,
+            "additionalBlockerHistogram": {
+              "0": 14,
+              "1": 19,
+              "2": 25,
+              "3": 13,
+              "4": 6,
+              "5": 1
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 8,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 4390,
+          "permutation-invalid": 2
+        }
+      },
+      "chain": {
+        "cases": 26,
+        "frames": 300,
+        "placements": 248,
+        "singles": 222,
+        "requirements": 479,
+        "multi": 31,
+        "first": 425,
+        "minimum": 421,
+        "improvedScenes": 4,
+        "pairs": 41,
+        "triples": 1,
+        "pairSavings": 37,
+        "tripleSavings": 38,
+        "pairOpportunities": 196,
+        "triplesOpportunities": 170,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 248,
+        "casesImprovedEvidence": 4,
+        "casesWithPairs": 20,
+        "casesWithTriples": 1,
+        "references": 425,
+        "referenceDistance": {
+          "p50": 2,
+          "p90": 6,
+          "p95": 8,
+          "max": 14
+        },
+        "referencesAtLeast10": 11,
+        "casesReferenceAtLeast10": 6,
+        "depth": {
+          "p50": 8,
+          "p90": 10,
+          "p95": 11,
+          "max": 13
+        },
+        "optimisticDepth": {
+          "p50": 8,
+          "p90": 10,
+          "p95": 11,
+          "max": 13
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "peakFirst": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 41,
+            "additionalBlockerHistogram": {
+              "0": 19,
+              "1": 18,
+              "2": 3,
+              "3": 1
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 4,
+              "p95": 5,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 1,
+            "additionalBlockerHistogram": {
+              "2": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 3,
+              "p95": 3,
+              "max": 3
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 324
+        }
+      },
+      "linear-net": {
+        "cases": 10,
+        "frames": 231,
+        "placements": 211,
+        "singles": 201,
+        "requirements": 493,
+        "multi": 63,
+        "first": 437,
+        "minimum": 429,
+        "improvedScenes": 8,
+        "pairs": 47,
+        "triples": 14,
+        "pairSavings": 36,
+        "tripleSavings": 40,
+        "pairOpportunities": 191,
+        "triplesOpportunities": 181,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 211,
+        "casesImprovedEvidence": 6,
+        "casesWithPairs": 10,
+        "casesWithTriples": 7,
+        "references": 437,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 12,
+          "p95": 16,
+          "max": 27
+        },
+        "referencesAtLeast10": 68,
+        "casesReferenceAtLeast10": 9,
+        "depth": {
+          "p50": 17,
+          "p90": 19,
+          "p95": 20,
+          "max": 20
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 19,
+          "p95": 20,
+          "max": 20
+        },
+        "width": {
+          "p50": 3,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 47,
+            "additionalBlockerHistogram": {
+              "0": 14,
+              "1": 26,
+              "2": 7
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 5,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 14,
+            "additionalBlockerHistogram": {
+              "0": 2,
+              "1": 4,
+              "2": 5,
+              "3": 2,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 6,
+              "p95": 7,
+              "max": 7
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 311
+        }
+      },
+      "split-net": {
+        "cases": 85,
+        "frames": 3213,
+        "placements": 2788,
+        "singles": 2533,
+        "requirements": 6918,
+        "multi": 1028,
+        "first": 6349,
+        "minimum": 6264,
+        "improvedScenes": 81,
+        "pairs": 510,
+        "triples": 63,
+        "pairSavings": 416,
+        "tripleSavings": 456,
+        "pairOpportunities": 2283,
+        "triplesOpportunities": 2047,
+        "extraCarry": 527,
+        "crossScope": 1457,
+        "evidenceScenes": 2788,
+        "casesImprovedEvidence": 47,
+        "casesWithPairs": 81,
+        "casesWithTriples": 41,
+        "references": 6349,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 21,
+          "p95": 29,
+          "max": 57
+        },
+        "referencesAtLeast10": 1645,
+        "casesReferenceAtLeast10": 83,
+        "depth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 6,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 6,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 510,
+            "additionalBlockerHistogram": {
+              "0": 157,
+              "1": 211,
+              "2": 122,
+              "3": 18,
+              "4": 2
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 63,
+            "additionalBlockerHistogram": {
+              "0": 12,
+              "1": 15,
+              "2": 19,
+              "3": 11,
+              "4": 5,
+              "5": 1
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 8,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 3755,
+          "permutation-invalid": 2
+        }
+      }
+    },
+    "minimum": {
+      "all": {
+        "cases": 121,
+        "frames": 3737,
+        "placements": 3240,
+        "singles": 2949,
+        "requirements": 7865,
+        "multi": 1111,
+        "first": 7186,
+        "minimum": 7089,
+        "improvedScenes": 93,
+        "pairs": 597,
+        "triples": 77,
+        "pairSavings": 490,
+        "tripleSavings": 534,
+        "pairOpportunities": 2663,
+        "triplesOpportunities": 2391,
+        "extraCarry": 517,
+        "crossScope": 1447,
+        "evidenceScenes": 3240,
+        "casesImprovedEvidence": 57,
+        "casesWithPairs": 111,
+        "casesWithTriples": 49,
+        "references": 7186,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 20,
+          "p95": 27,
+          "max": 57
+        },
+        "referencesAtLeast10": 1706,
+        "casesReferenceAtLeast10": 98,
+        "depth": {
+          "p50": 16,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 597,
+            "additionalBlockerHistogram": {
+              "0": 190,
+              "1": 255,
+              "2": 133,
+              "3": 17,
+              "4": 2
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 8
+            }
+          },
+          "3": {
+            "count": 77,
+            "additionalBlockerHistogram": {
+              "0": 14,
+              "1": 19,
+              "2": 25,
+              "3": 12,
+              "4": 6,
+              "5": 1
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 8,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 4378,
+          "permutation-invalid": 2
+        }
+      },
+      "chain": {
+        "cases": 26,
+        "frames": 300,
+        "placements": 248,
+        "singles": 222,
+        "requirements": 479,
+        "multi": 31,
+        "first": 425,
+        "minimum": 421,
+        "improvedScenes": 4,
+        "pairs": 41,
+        "triples": 1,
+        "pairSavings": 37,
+        "tripleSavings": 38,
+        "pairOpportunities": 196,
+        "triplesOpportunities": 170,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 248,
+        "casesImprovedEvidence": 4,
+        "casesWithPairs": 20,
+        "casesWithTriples": 1,
+        "references": 425,
+        "referenceDistance": {
+          "p50": 2,
+          "p90": 6,
+          "p95": 8,
+          "max": 14
+        },
+        "referencesAtLeast10": 11,
+        "casesReferenceAtLeast10": 6,
+        "depth": {
+          "p50": 8,
+          "p90": 10,
+          "p95": 11,
+          "max": 13
+        },
+        "optimisticDepth": {
+          "p50": 8,
+          "p90": 10,
+          "p95": 11,
+          "max": 13
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "peakFirst": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 41,
+            "additionalBlockerHistogram": {
+              "0": 19,
+              "1": 18,
+              "2": 3,
+              "3": 1
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 4,
+              "p95": 5,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 1,
+            "additionalBlockerHistogram": {
+              "2": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 3,
+              "p95": 3,
+              "max": 3
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 324
+        }
+      },
+      "linear-net": {
+        "cases": 10,
+        "frames": 231,
+        "placements": 211,
+        "singles": 201,
+        "requirements": 493,
+        "multi": 63,
+        "first": 437,
+        "minimum": 429,
+        "improvedScenes": 8,
+        "pairs": 47,
+        "triples": 14,
+        "pairSavings": 36,
+        "tripleSavings": 40,
+        "pairOpportunities": 191,
+        "triplesOpportunities": 181,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 211,
+        "casesImprovedEvidence": 6,
+        "casesWithPairs": 10,
+        "casesWithTriples": 7,
+        "references": 437,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 12,
+          "p95": 16,
+          "max": 27
+        },
+        "referencesAtLeast10": 68,
+        "casesReferenceAtLeast10": 9,
+        "depth": {
+          "p50": 17,
+          "p90": 19,
+          "p95": 20,
+          "max": 20
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 19,
+          "p95": 20,
+          "max": 20
+        },
+        "width": {
+          "p50": 3,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 47,
+            "additionalBlockerHistogram": {
+              "0": 14,
+              "1": 26,
+              "2": 7
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 5,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 14,
+            "additionalBlockerHistogram": {
+              "0": 2,
+              "1": 4,
+              "2": 5,
+              "3": 2,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 6,
+              "p95": 7,
+              "max": 7
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 311
+        }
+      },
+      "split-net": {
+        "cases": 85,
+        "frames": 3206,
+        "placements": 2781,
+        "singles": 2526,
+        "requirements": 6893,
+        "multi": 1017,
+        "first": 6324,
+        "minimum": 6239,
+        "improvedScenes": 81,
+        "pairs": 509,
+        "triples": 62,
+        "pairSavings": 417,
+        "tripleSavings": 456,
+        "pairOpportunities": 2276,
+        "triplesOpportunities": 2040,
+        "extraCarry": 517,
+        "crossScope": 1447,
+        "evidenceScenes": 2781,
+        "casesImprovedEvidence": 47,
+        "casesWithPairs": 81,
+        "casesWithTriples": 41,
+        "references": 6324,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 21,
+          "p95": 29,
+          "max": 57
+        },
+        "referencesAtLeast10": 1627,
+        "casesReferenceAtLeast10": 83,
+        "depth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 6,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 509,
+            "additionalBlockerHistogram": {
+              "0": 157,
+              "1": 211,
+              "2": 123,
+              "3": 16,
+              "4": 2
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 8
+            }
+          },
+          "3": {
+            "count": 62,
+            "additionalBlockerHistogram": {
+              "0": 12,
+              "1": 15,
+              "2": 19,
+              "3": 10,
+              "4": 5,
+              "5": 1
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 8,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 3743,
+          "permutation-invalid": 2
+        }
+      }
+    }
+  },
+  "all": {
+    "original": {
+      "all": {
+        "cases": 165,
+        "frames": 6071,
+        "placements": 5423,
+        "singles": 5046,
+        "requirements": 13032,
+        "multi": 2645,
+        "first": 12073,
+        "minimum": 11864,
+        "improvedScenes": 195,
+        "pairs": 1479,
+        "triples": 384,
+        "pairSavings": 1118,
+        "tripleSavings": 1312,
+        "pairOpportunities": 4671,
+        "triplesOpportunities": 4308,
+        "extraCarry": 840,
+        "crossScope": 2310,
+        "evidenceScenes": 5423,
+        "casesImprovedEvidence": 97,
+        "casesWithPairs": 159,
+        "casesWithTriples": 113,
+        "references": 12073,
+        "referenceDistance": {
+          "p50": 4,
+          "p90": 25,
+          "p95": 35,
+          "max": 68
+        },
+        "referencesAtLeast10": 3571,
+        "casesReferenceAtLeast10": 146,
+        "depth": {
+          "p50": 16,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 22,
+          "p95": 23,
+          "max": 30
+        },
+        "width": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 8
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 1479,
+            "additionalBlockerHistogram": {
+              "0": 350,
+              "1": 669,
+              "2": 378,
+              "3": 71,
+              "4": 11
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 6,
+              "p95": 6,
+              "max": 10
+            }
+          },
+          "3": {
+            "count": 384,
+            "additionalBlockerHistogram": {
+              "0": 33,
+              "1": 60,
+              "2": 115,
+              "3": 108,
+              "4": 48,
+              "5": 15,
+              "6": 3,
+              "7": 2
+            },
+            "unionBlockers": {
+              "p50": 5,
+              "p90": 7,
+              "p95": 8,
+              "max": 13
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 7008,
+          "permutation-invalid": 108
+        }
+      },
+      "chain": {
+        "cases": 40,
+        "frames": 560,
+        "placements": 480,
+        "singles": 440,
+        "requirements": 893,
+        "multi": 82,
+        "first": 797,
+        "minimum": 790,
+        "improvedScenes": 7,
+        "pairs": 116,
+        "triples": 23,
+        "pairSavings": 92,
+        "tripleSavings": 107,
+        "pairOpportunities": 400,
+        "triplesOpportunities": 360,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 480,
+        "casesImprovedEvidence": 6,
+        "casesWithPairs": 36,
+        "casesWithTriples": 15,
+        "references": 797,
+        "referenceDistance": {
+          "p50": 2,
+          "p90": 8,
+          "p95": 10,
+          "max": 16
+        },
+        "referencesAtLeast10": 44,
+        "casesReferenceAtLeast10": 22,
+        "depth": {
+          "p50": 8,
+          "p90": 11,
+          "p95": 11,
+          "max": 13
+        },
+        "optimisticDepth": {
+          "p50": 8,
+          "p90": 11,
+          "p95": 11,
+          "max": 13
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 3,
+          "max": 5
+        },
+        "peakFirst": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 116,
+            "additionalBlockerHistogram": {
+              "0": 46,
+              "1": 57,
+              "2": 12,
+              "3": 1
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 4,
+              "p95": 4,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 23,
+            "additionalBlockerHistogram": {
+              "0": 4,
+              "1": 5,
+              "2": 11,
+              "3": 3
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 5,
+              "max": 6
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 603,
+          "permutation-invalid": 18
+        }
+      },
+      "linear-net": {
+        "cases": 19,
+        "frames": 517,
+        "placements": 479,
+        "singles": 460,
+        "requirements": 1088,
+        "multi": 218,
+        "first": 992,
+        "minimum": 971,
+        "improvedScenes": 20,
+        "pairs": 141,
+        "triples": 49,
+        "pairSavings": 99,
+        "tripleSavings": 120,
+        "pairOpportunities": 441,
+        "triplesOpportunities": 422,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 479,
+        "casesImprovedEvidence": 13,
+        "casesWithPairs": 19,
+        "casesWithTriples": 16,
+        "references": 992,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 16,
+          "p95": 20,
+          "max": 32
+        },
+        "referencesAtLeast10": 242,
+        "casesReferenceAtLeast10": 19,
+        "depth": {
+          "p50": 16,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "width": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakFirst": {
+          "p50": 5,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 141,
+            "additionalBlockerHistogram": {
+              "0": 35,
+              "1": 74,
+              "2": 29,
+              "3": 3
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 5,
+              "max": 7
+            }
+          },
+          "3": {
+            "count": 49,
+            "additionalBlockerHistogram": {
+              "0": 5,
+              "1": 12,
+              "2": 15,
+              "3": 14,
+              "4": 3
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 7,
+              "max": 8
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 664,
+          "permutation-invalid": 9
+        }
+      },
+      "split-net": {
+        "cases": 106,
+        "frames": 4994,
+        "placements": 4464,
+        "singles": 4146,
+        "requirements": 11051,
+        "multi": 2345,
+        "first": 10284,
+        "minimum": 10103,
+        "improvedScenes": 168,
+        "pairs": 1222,
+        "triples": 312,
+        "pairSavings": 927,
+        "tripleSavings": 1085,
+        "pairOpportunities": 3830,
+        "triplesOpportunities": 3526,
+        "extraCarry": 840,
+        "crossScope": 2310,
+        "evidenceScenes": 4464,
+        "casesImprovedEvidence": 78,
+        "casesWithPairs": 104,
+        "casesWithTriples": 82,
+        "references": 10284,
+        "referenceDistance": {
+          "p50": 4,
+          "p90": 27,
+          "p95": 37,
+          "max": 68
+        },
+        "referencesAtLeast10": 3285,
+        "casesReferenceAtLeast10": 105,
+        "depth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 3,
+          "p90": 5,
+          "p95": 5,
+          "max": 8
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 6,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 1222,
+            "additionalBlockerHistogram": {
+              "0": 269,
+              "1": 538,
+              "2": 337,
+              "3": 67,
+              "4": 11
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 6,
+              "p95": 6,
+              "max": 10
+            }
+          },
+          "3": {
+            "count": 312,
+            "additionalBlockerHistogram": {
+              "0": 24,
+              "1": 43,
+              "2": 89,
+              "3": 91,
+              "4": 45,
+              "5": 15,
+              "6": 3,
+              "7": 2
+            },
+            "unionBlockers": {
+              "p50": 5,
+              "p90": 8,
+              "p95": 8,
+              "max": 13
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 5741,
+          "permutation-invalid": 81
+        }
+      }
+    },
+    "simplified": {
+      "all": {
+        "cases": 165,
+        "frames": 4968,
+        "placements": 4320,
+        "singles": 3943,
+        "requirements": 10246,
+        "multi": 1458,
+        "first": 9405,
+        "minimum": 9276,
+        "improvedScenes": 124,
+        "pairs": 821,
+        "triples": 125,
+        "pairSavings": 662,
+        "tripleSavings": 731,
+        "pairOpportunities": 3571,
+        "triplesOpportunities": 3215,
+        "extraCarry": 671,
+        "crossScope": 1792,
+        "evidenceScenes": 4320,
+        "casesImprovedEvidence": 77,
+        "casesWithPairs": 151,
+        "casesWithTriples": 70,
+        "references": 9405,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 19,
+          "p95": 27,
+          "max": 57
+        },
+        "referencesAtLeast10": 2192,
+        "casesReferenceAtLeast10": 132,
+        "depth": {
+          "p50": 15,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 15,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 821,
+            "additionalBlockerHistogram": {
+              "0": 262,
+              "1": 352,
+              "2": 176,
+              "3": 28,
+              "4": 3
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 125,
+            "additionalBlockerHistogram": {
+              "0": 23,
+              "1": 33,
+              "2": 38,
+              "3": 20,
+              "4": 8,
+              "5": 3
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 7,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 5838,
+          "permutation-invalid": 2
+        }
+      },
+      "chain": {
+        "cases": 40,
+        "frames": 473,
+        "placements": 393,
+        "singles": 353,
+        "requirements": 748,
+        "multi": 46,
+        "first": 653,
+        "minimum": 647,
+        "improvedScenes": 6,
+        "pairs": 64,
+        "triples": 8,
+        "pairSavings": 55,
+        "tripleSavings": 59,
+        "pairOpportunities": 313,
+        "triplesOpportunities": 273,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 393,
+        "casesImprovedEvidence": 6,
+        "casesWithPairs": 32,
+        "casesWithTriples": 4,
+        "references": 653,
+        "referenceDistance": {
+          "p50": 1,
+          "p90": 6,
+          "p95": 8,
+          "max": 14
+        },
+        "referencesAtLeast10": 16,
+        "casesReferenceAtLeast10": 11,
+        "depth": {
+          "p50": 8,
+          "p90": 11,
+          "p95": 11,
+          "max": 13
+        },
+        "optimisticDepth": {
+          "p50": 8,
+          "p90": 11,
+          "p95": 11,
+          "max": 13
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "peakFirst": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 64,
+            "additionalBlockerHistogram": {
+              "0": 27,
+              "1": 33,
+              "2": 3,
+              "3": 1
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 4,
+              "p95": 4,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 8,
+            "additionalBlockerHistogram": {
+              "1": 4,
+              "2": 4
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 4,
+              "p95": 4,
+              "max": 4
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 514
+        }
+      },
+      "linear-net": {
+        "cases": 19,
+        "frames": 415,
+        "placements": 377,
+        "singles": 358,
+        "requirements": 851,
+        "multi": 114,
+        "first": 769,
+        "minimum": 753,
+        "improvedScenes": 15,
+        "pairs": 82,
+        "triples": 22,
+        "pairSavings": 62,
+        "tripleSavings": 68,
+        "pairOpportunities": 339,
+        "triplesOpportunities": 320,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 377,
+        "casesImprovedEvidence": 11,
+        "casesWithPairs": 17,
+        "casesWithTriples": 11,
+        "references": 769,
+        "referenceDistance": {
+          "p50": 2,
+          "p90": 12,
+          "p95": 15,
+          "max": 27
+        },
+        "referencesAtLeast10": 125,
+        "casesReferenceAtLeast10": 17,
+        "depth": {
+          "p50": 16,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "width": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 5,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 82,
+            "additionalBlockerHistogram": {
+              "0": 25,
+              "1": 45,
+              "2": 12
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 5,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 22,
+            "additionalBlockerHistogram": {
+              "0": 3,
+              "1": 9,
+              "2": 6,
+              "3": 3,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 6,
+              "p95": 6,
+              "max": 7
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 555
+        }
+      },
+      "split-net": {
+        "cases": 106,
+        "frames": 4080,
+        "placements": 3550,
+        "singles": 3232,
+        "requirements": 8647,
+        "multi": 1298,
+        "first": 7983,
+        "minimum": 7876,
+        "improvedScenes": 103,
+        "pairs": 675,
+        "triples": 95,
+        "pairSavings": 545,
+        "tripleSavings": 604,
+        "pairOpportunities": 2919,
+        "triplesOpportunities": 2622,
+        "extraCarry": 671,
+        "crossScope": 1792,
+        "evidenceScenes": 3550,
+        "casesImprovedEvidence": 60,
+        "casesWithPairs": 102,
+        "casesWithTriples": 55,
+        "references": 7983,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 21,
+          "p95": 29,
+          "max": 57
+        },
+        "referencesAtLeast10": 2051,
+        "casesReferenceAtLeast10": 104,
+        "depth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 6,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 675,
+            "additionalBlockerHistogram": {
+              "0": 210,
+              "1": 274,
+              "2": 161,
+              "3": 27,
+              "4": 3
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 95,
+            "additionalBlockerHistogram": {
+              "0": 20,
+              "1": 20,
+              "2": 28,
+              "3": 17,
+              "4": 7,
+              "5": 3
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 8,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 4769,
+          "permutation-invalid": 2
+        }
+      }
+    },
+    "minimum": {
+      "all": {
+        "cases": 165,
+        "frames": 4958,
+        "placements": 4310,
+        "singles": 3933,
+        "requirements": 10212,
+        "multi": 1443,
+        "first": 9374,
+        "minimum": 9245,
+        "improvedScenes": 124,
+        "pairs": 818,
+        "triples": 123,
+        "pairSavings": 662,
+        "tripleSavings": 730,
+        "pairOpportunities": 3561,
+        "triplesOpportunities": 3205,
+        "extraCarry": 661,
+        "crossScope": 1781,
+        "evidenceScenes": 4310,
+        "casesImprovedEvidence": 77,
+        "casesWithPairs": 151,
+        "casesWithTriples": 70,
+        "references": 9374,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 19,
+          "p95": 27,
+          "max": 57
+        },
+        "referencesAtLeast10": 2171,
+        "casesReferenceAtLeast10": 132,
+        "depth": {
+          "p50": 15,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 15,
+          "p90": 22,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 818,
+            "additionalBlockerHistogram": {
+              "0": 262,
+              "1": 351,
+              "2": 176,
+              "3": 26,
+              "4": 3
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 123,
+            "additionalBlockerHistogram": {
+              "0": 23,
+              "1": 33,
+              "2": 38,
+              "3": 18,
+              "4": 8,
+              "5": 3
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 7,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 5823,
+          "permutation-invalid": 2
+        }
+      },
+      "chain": {
+        "cases": 40,
+        "frames": 473,
+        "placements": 393,
+        "singles": 353,
+        "requirements": 748,
+        "multi": 46,
+        "first": 653,
+        "minimum": 647,
+        "improvedScenes": 6,
+        "pairs": 64,
+        "triples": 8,
+        "pairSavings": 55,
+        "tripleSavings": 59,
+        "pairOpportunities": 313,
+        "triplesOpportunities": 273,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 393,
+        "casesImprovedEvidence": 6,
+        "casesWithPairs": 32,
+        "casesWithTriples": 4,
+        "references": 653,
+        "referenceDistance": {
+          "p50": 1,
+          "p90": 6,
+          "p95": 8,
+          "max": 14
+        },
+        "referencesAtLeast10": 16,
+        "casesReferenceAtLeast10": 11,
+        "depth": {
+          "p50": 8,
+          "p90": 11,
+          "p95": 11,
+          "max": 13
+        },
+        "optimisticDepth": {
+          "p50": 8,
+          "p90": 11,
+          "p95": 11,
+          "max": 13
+        },
+        "width": {
+          "p50": 2,
+          "p90": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "peakFirst": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 64,
+            "additionalBlockerHistogram": {
+              "0": 27,
+              "1": 33,
+              "2": 3,
+              "3": 1
+            },
+            "unionBlockers": {
+              "p50": 2,
+              "p90": 4,
+              "p95": 4,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 8,
+            "additionalBlockerHistogram": {
+              "1": 4,
+              "2": 4
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 4,
+              "p95": 4,
+              "max": 4
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 514
+        }
+      },
+      "linear-net": {
+        "cases": 19,
+        "frames": 415,
+        "placements": 377,
+        "singles": 358,
+        "requirements": 851,
+        "multi": 114,
+        "first": 769,
+        "minimum": 753,
+        "improvedScenes": 15,
+        "pairs": 82,
+        "triples": 22,
+        "pairSavings": 62,
+        "tripleSavings": 68,
+        "pairOpportunities": 339,
+        "triplesOpportunities": 320,
+        "extraCarry": 0,
+        "crossScope": 0,
+        "evidenceScenes": 377,
+        "casesImprovedEvidence": 11,
+        "casesWithPairs": 17,
+        "casesWithTriples": 11,
+        "references": 769,
+        "referenceDistance": {
+          "p50": 2,
+          "p90": 12,
+          "p95": 15,
+          "max": 27
+        },
+        "referencesAtLeast10": 125,
+        "casesReferenceAtLeast10": 17,
+        "depth": {
+          "p50": 16,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "optimisticDepth": {
+          "p50": 16,
+          "p90": 20,
+          "p95": 20,
+          "max": 20
+        },
+        "width": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 5,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "windows": {
+          "2": {
+            "count": 82,
+            "additionalBlockerHistogram": {
+              "0": 25,
+              "1": 45,
+              "2": 12
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 5,
+              "max": 6
+            }
+          },
+          "3": {
+            "count": 22,
+            "additionalBlockerHistogram": {
+              "0": 3,
+              "1": 9,
+              "2": 6,
+              "3": 3,
+              "4": 1
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 6,
+              "p95": 6,
+              "max": 7
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 555
+        }
+      },
+      "split-net": {
+        "cases": 106,
+        "frames": 4070,
+        "placements": 3540,
+        "singles": 3222,
+        "requirements": 8613,
+        "multi": 1283,
+        "first": 7952,
+        "minimum": 7845,
+        "improvedScenes": 103,
+        "pairs": 672,
+        "triples": 93,
+        "pairSavings": 545,
+        "tripleSavings": 603,
+        "pairOpportunities": 2909,
+        "triplesOpportunities": 2612,
+        "extraCarry": 661,
+        "crossScope": 1781,
+        "evidenceScenes": 3540,
+        "casesImprovedEvidence": 60,
+        "casesWithPairs": 102,
+        "casesWithTriples": 55,
+        "references": 7952,
+        "referenceDistance": {
+          "p50": 3,
+          "p90": 21,
+          "p95": 29,
+          "max": 57
+        },
+        "referencesAtLeast10": 2030,
+        "casesReferenceAtLeast10": 104,
+        "depth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "optimisticDepth": {
+          "p50": 18,
+          "p90": 23,
+          "p95": 24,
+          "max": 30
+        },
+        "width": {
+          "p50": 3,
+          "p90": 4,
+          "p95": 4,
+          "max": 4
+        },
+        "peakFirst": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "peakMinimum": {
+          "p50": 4,
+          "p90": 5,
+          "p95": 5,
+          "max": 7
+        },
+        "windows": {
+          "2": {
+            "count": 672,
+            "additionalBlockerHistogram": {
+              "0": 210,
+              "1": 273,
+              "2": 161,
+              "3": 25,
+              "4": 3
+            },
+            "unionBlockers": {
+              "p50": 3,
+              "p90": 5,
+              "p95": 6,
+              "max": 9
+            }
+          },
+          "3": {
+            "count": 93,
+            "additionalBlockerHistogram": {
+              "0": 20,
+              "1": 20,
+              "2": 28,
+              "3": 15,
+              "4": 7,
+              "5": 3
+            },
+            "unionBlockers": {
+              "p50": 4,
+              "p90": 7,
+              "p95": 8,
+              "max": 9
+            }
+          }
+        },
+        "rejectionReasons": {
+          "not-jointly-single": 4754,
+          "permutation-invalid": 2
+        }
+      }
+    }
+  }
+}

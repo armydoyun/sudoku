@@ -1,0 +1,11 @@
+{"test": "foreign-branch-blocker", "result": "rejected", "sample": "Easter Monster:4", "variant": "simplified", "details": {"scene": 18, "inserted": 5}}
+{"test": "missing-AND-requirement", "result": "rejected", "sample": "Easter Monster:4", "variant": "original", "details": {"scene": 3}}
+{"test": "phantom-initial-candidate", "result": "rejected", "sample": "Easter Monster:4", "variant": "original", "details": {"scene": 3, "inserted": [0, 1]}}
+{"test": "future-blocker", "result": "rejected", "sample": "Easter Monster:4", "variant": "original", "details": {"scene": 1, "inserted": 2}}
+{"test": "legal-OR-alternative", "result": "accepted", "sample": "Easter Monster:4", "variant": "original", "details": {"scene": 10, "alternative": 7}}
+{"test": "non-exhaustive-duplicated-branch", "result": "rejected", "sample": "Easter Monster:4", "variant": "original", "details": null}
+{"test": "altered-invalid-terminal", "result": "rejected", "sample": "Easter Monster:5", "variant": "original", "details": {"givenCell": 0}}
+{"test": "false-composition-not-jointly-single", "result": "rejected", "sample": "Easter Monster:4", "variant": "original", "details": {"ids": [1, 2, 3], "placements": [[25, 1], [11, 7], [46, 7]]}}
+{"test": "false-composition-permutation-invalid", "result": "rejected", "sample": "Easter Monster:6", "variant": "original", "details": {"ids": [38, 39], "placements": [[3, 5], [61, 9]]}}
+{"test": "conflicting-naked-singles", "result": "rejected", "sample": "synthetic", "details": {"marks": [[0, 1], [1, 1]]}}
+{"test": "premature-contradiction-despite-nonconflicting-targets", "result": "rejected", "sample": "synthetic", "details": {"marks": [[0, 1], [40, 2]], "deadCell": 1}}
