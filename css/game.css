@@ -1489,8 +1489,12 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-dock-pad {
-  display: none;
   margin-block-end: calc(-1 * var(--space-3));
+}
+
+/* 미디어 쿼리가 먼저 바뀌어도 카드가 옮겨질 때까지 도크를 숨기지 않아야 포커스를 보존할 수 있다. */
+.hint-dock-pad:empty {
+  display: none;
 }
 
 .hint-dock > .hint-card {
@@ -1505,11 +1509,11 @@ body[data-pad="hide"] .key-guide {
 }
 
 @media (max-width: 680px) {
-  .hint-dock-side {
+  .hint-dock-side:empty {
     display: none;
   }
 
-  .hint-dock-pad {
+  .hint-dock-pad:empty {
     display: block;
   }
 }
@@ -1949,7 +1953,7 @@ body.is-editing :is(.share-game, .print-game) {
     margin: 0;
   }
 
-  .stage:not(.is-editing) .hint-dock-side {
+  .stage:not(.is-editing) .hint-dock-side:empty {
     display: none;
   }
 }
