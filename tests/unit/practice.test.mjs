@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { applyHintStep, place, serializeGame, restoreGame, toggleNote } from "../../js/core/game.js";
 import { createPractice, practiceProgress, practiceScene } from "../../js/core/practice.js";
 import { PRACTICE_BOARDS } from "../../js/core/practice-boards.js";
-import { UNITS, bit, createGrid, digitsOf } from "../../js/core/logic/grid.js";
+import { UNITS, bit, createGrid, digitsOf, hasBatchim } from "../../js/core/logic/grid.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { makeStep } from "../../js/core/logic/step.js";
 import { explainStep, explainStepForDetail, isExpertTechnique } from "../../js/core/hint-explanation.js";
@@ -385,4 +385,41 @@ test("네이키드 싱글: 마지막 장면에 행·열·상자에서 본 단서
     [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => d !== digit)
   );
   assert.ok(new Set(clues).size > frames[1].visual.cells.filter(mark => mark.role === "clue").length);
+});
+
+test('모든 해법의 힌트 설명: 숫자·칸 이름 뒤 조사가 받침에 맞는다("3예요"·"2행 7열와" 없음)', () => {
+  // 받침이 있으면 앞쪽, 없으면 뒤쪽 조사. "로"는 ㄹ 받침(1·7·8) 뒤에도 쓴다
+  const PAIRS = [
+    ["은", "는"],
+    ["이", "가"],
+    ["과", "와"],
+    ["을", "를"],
+    ["이에요", "예요"],
+    ["이면", "면"],
+    ["이나", "나"],
+    ["이라고", "라고"],
+    ["으로", "로"],
+  ];
+  const particle = PAIRS.flat()
+    .sort((a, b) => b.length - a.length)
+    .join("|");
+  // 괄호 뒤 조사는 괄호 앞 말에 붙는다: "자리(1행 8열)는", "8행 6열(8)이"
+  const pattern = new RegExp(`([0-9]|열|행|칸)(?:\\([^)]*\\))?(${particle})(?=[\\s,.]|$)`, "g");
+  const wrong = new Set();
+  for (const { id } of ALL_TECHNIQUES) {
+    for (let sequence = 0; sequence < PRACTICE_BOARDS[id].length; sequence++) {
+      const game = createPractice(id, sequence);
+      const scene = practiceScene(game);
+      for (const detail of /** @type {const} */ (["brief", "full"]))
+        for (const { text } of explainStepForDetail(scene, game.board, detail))
+          for (const match of text.matchAll(pattern)) {
+            const [, word, used] = match;
+            const pair = /** @type {string[]} */ (PAIRS.find(p => p.includes(used)));
+            const rieul = /[178]/.test(word) && pair[0] === "으로";
+            const expected = rieul ? "로" : pair[hasBatchim(word) ? 0 : 1];
+            if (used !== expected) wrong.add(`${id}: …${text.slice(Math.max(0, match.index - 10), match.index + 8)}`);
+          }
+    }
+  }
+  assert.deepEqual([...wrong], []);
 });
