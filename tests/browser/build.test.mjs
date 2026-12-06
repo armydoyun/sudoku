@@ -1902,8 +1902,17 @@ test("Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거�
     }
     await hint.click();
     assert.match(await page.locator("#hint-chip").textContent(), /강제 네트/);
+    // 자세히: 장면 바가 첫 가정 · 분기 · 경우 1 · 경우 2 · 결론으로 나뉜다
+    assert.equal(await page.locator(".hint-timeline .timeline-seg").count(), 5);
+    const r5c8 = '.hint-overlay .hint-candidates[data-cell="43"]';
+    // 경우 2의 시작: 경우 1의 가정(2)만 거두고, 처음 가정이 지운 1은 계속 지운 채로 둔다
+    while (!/경우 2 ·/.test(await hintText(page))) await page.keyboard.press("ArrowRight");
+    assert.match(await hintText(page), /경우 1에서 넣은 5행 8열의 2 후보는 거둬요/);
+    assert.equal(await page.locator(`${r5c8} .mark-assumed-out[data-digit="1"]`).count(), 1);
+    assert.equal(await page.locator(`${r5c8} .mark-assumed-out[data-digit="2"]`).count(), 1);
+    assert.equal(await page.locator(`${r5c8} .mark-assumed-in[data-digit="6"]`).count(), 1);
     await page.locator("#hint-detail-toggle").click();
-    assert.match(await hintText(page), /두 경우 모두 모순/);
+    assert.match(await hintText(page), /5행 8열에 2를 넣든 6을 넣든 2행 1열에 남는 후보가 없어요/);
     await page.keyboard.press("End");
     assert.equal(await page.locator(".hint-overlay .mark-off").count(), 1);
     await page.locator("#hint-apply").click();
