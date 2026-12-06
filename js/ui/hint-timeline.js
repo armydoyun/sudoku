@@ -4,7 +4,7 @@
 // 버튼·입력이 아닌 그림 막대이고(role="slider"), 크기·색은 css/game.css .hint-timeline.
 import { el } from "./dom.js";
 
-/** @typedef {{ title: string, detail: string, start: number, count: number }} TimelineGroup 장면 start부터 count개 */
+/** @typedef {{ title: string, detail: string, start: number, count: number, scene?: number }} TimelineGroup 장면 start부터 count개(scene: 해법 단계 번호, 시작 칸은 없음) */
 
 /**
  * @param {{ onJump: (frame: number) => void }} o

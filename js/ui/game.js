@@ -147,9 +147,9 @@ export const mountGame = ({
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let ticker;
   /** @typedef {import("../core/logic/step.js").Visual} Visual */
-  /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][] }} HintFrame */
+  /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][], part?: { title: string, detail: string } }} HintFrame */
   /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
-  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene | undefined>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
+  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
   let hs = null;
   /** 마지막으로 힌트 횟수를 센 판 상태(같은 판에서 다시 열거나 전환할 때 중복 증가 방지) */
   let lastHintState = "";
@@ -690,9 +690,9 @@ export const mountGame = ({
   const carriedEliminations = () => {
     const out = new Map();
     if (!hs) return out;
-    const at = groupIndex();
+    const at = hs.groups[groupIndex()]?.scene ?? -1;
     hs.scenes.forEach((scene, k) => {
-      if (!scene || k >= at) return;
+      if (k >= at) return;
       for (const [c, d] of scene.step.eliminations) out.set(c, (out.get(c) ?? 0) | (1 << (d - 1)));
     });
     return out;
@@ -1277,14 +1277,29 @@ export const mountGame = ({
     scenes.forEach((scene, i) => {
       const { placements, eliminations, technique } = scene.step;
       const count = frameCounts[i];
-      groups.push({
-        title: chipOf(technique),
-        detail: placements.length
-          ? placements.map(([c]) => `${cellName(c)}에 넣을 숫자`).join(", ")
-          : `후보 ${eliminations.length}개 지우기`,
-        start,
-        count,
-      });
+      const detail = placements.length
+        ? placements.map(([c]) => `${cellName(c)}에 넣을 숫자`).join(", ")
+        : `후보 ${eliminations.length}개 지우기`;
+      // 긴 풀이(강제 네트)는 구간(첫 가정 · 분기 · 경우 1 · 경우 2 · 결론)마다 칸을 나눈다. 구간이 없는 장면은 앞 구간을 잇는다
+      /** @type {TimelineGroup[]} */
+      const parts = [];
+      let current = "";
+      for (let k = 0; k < count; k++) {
+        const { part } = frames[start + k];
+        const last = parts.at(-1);
+        if (last && (!part || part.title === current)) last.count++;
+        else {
+          current = part?.title ?? "";
+          parts.push({
+            title: part ? `${chipOf(technique)} · ${part.title}` : chipOf(technique),
+            detail: part ? part.detail : detail,
+            start: start + k,
+            count: 1,
+            scene: i,
+          });
+        }
+      }
+      groups.push(...parts);
       start += count;
     });
     return groups;
@@ -1409,8 +1424,8 @@ export const mountGame = ({
         hint,
         frames,
         groups: hintGroups(hint, frames),
-        // 장면 바의 칸마다 그 단계의 해법(시작 칸은 없음)
-        scenes: hint.kind === "step" ? [undefined, ...hint.scenes] : hint.kind === "next" ? [hint.scene] : [undefined],
+        // 해법 단계들(장면 바의 칸은 group.scene으로 이 목록을 가리킨다. 시작 칸은 없음)
+        scenes: hint.kind === "step" ? hint.scenes : hint.kind === "next" ? [hint.scene] : [],
         scene: 0,
         selection: hs?.selection ?? { head: selected, cells: [...selection] },
         showEvidence: true,
@@ -1456,13 +1471,17 @@ export const mountGame = ({
     const nextDetail = getSettings().hintDetail === "brief" ? "full" : "brief";
     const group = groupIndex();
     const currentGroup = group >= 0 ? hs.groups[group] : null;
-    const wasGroupEnd = Boolean(currentGroup && hs.scene === currentGroup.start + currentGroup.count - 1);
+    // 같은 해법 단계로 옮긴다(자세히는 긴 단계를 구간으로 나누므로 칸 번호가 아니라 단계로 맞춘다). 단계 끝에 있었으면 끝으로
+    const stepGroups = (/** @type {TimelineGroup[]} */ list) => list.filter(g => g.scene === currentGroup?.scene);
+    const before = stepGroups(hs.groups).at(-1);
+    const wasStepEnd = Boolean(before && hs.scene === before.start + before.count - 1);
     onHintDetail?.(nextDetail);
     const frames = hintFrames(hs.hint, game.board);
     const groups = hintGroups(hs.hint, frames);
-    const targetGroup = group >= 0 && group < groups.length ? groups[group] : null;
+    const target = currentGroup ? stepGroups(groups) : [];
+    const last = target.at(-1);
     let nextScene = 0;
-    if (targetGroup) nextScene = wasGroupEnd ? targetGroup.start + targetGroup.count - 1 : targetGroup.start;
+    if (last) nextScene = wasStepEnd ? last.start + last.count - 1 : target[0].start;
     hs = { ...hs, frames, groups, scene: nextScene };
     showHint();
     layoutHint();
