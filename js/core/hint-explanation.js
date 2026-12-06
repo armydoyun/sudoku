@@ -1730,7 +1730,7 @@ const briefRule = step => {
     if (labels.length >= 2) {
       const first = labels[0];
       const last = labels[labels.length - 1];
-      return `묶음 ${first}부터 ${last}까지(${join(links)} 연결) 이어져, 양 끝 묶음 ${first}와 ${last} 중 적어도 한쪽에는 ${josa(z, "이")} 반드시 들어가요. 두 끝 묶음의 ${z} 자리를 모두 보는 칸에서 ${josa(z, "을")} 지워요.`;
+      return `묶음 ${first}부터 묶음 ${last}까지(${join(links)} 연결) 이어져, 묶음 ${first}와 묶음 ${last} 중 적어도 한쪽에는 ${josa(z, "이")} 반드시 들어가요. 묶음 ${first}와 묶음 ${last}의 ${z} 자리를 모두 보는 칸에서 ${josa(z, "을")} 지워요.`;
     }
   }
   if (step.technique === "sue-de-coq" && step.visual.units.length >= 2) {
