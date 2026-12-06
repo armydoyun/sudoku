@@ -44,6 +44,18 @@
   letter-spacing: 0.04em;
 }
 
+.dialog-tools {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.library-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* ---- 알림 줄: 항상 자리를 차지하고(최대 2줄) 글이 생겨도 주변이 움직이지 않는다 ---- */
 .notice-slot {
   margin: 0;

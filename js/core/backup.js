@@ -10,7 +10,7 @@ export const BACKUP_VERSION = 1;
 
 /** 백업에 담는 저장 키: 설정·기록·진행 중인 판·단계별 코스·해법 연습(해법마다 하나). 개발용 힌트 견본 같은 다른 키는 담지 않는다 */
 export const isBackupKey = (/** @type {string} */ key) =>
-  /^sudoku\.(settings|records|current|course|practice\.[a-z0-9-]+)$/.test(key);
+  /^sudoku\.(settings|records|current|library|course|practice\.[a-z0-9-]+)$/.test(key);
 
 /** @typedef {{ app: string, version: number, savedAt: string, data: Record<string, unknown> }} Backup */
 /**

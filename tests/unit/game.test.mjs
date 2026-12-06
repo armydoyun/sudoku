@@ -17,6 +17,8 @@ import {
   redo,
   restartGame,
   restoreGame,
+  restoreCheckpoint,
+  saveCheckpoint,
   serializeGame,
   undo,
 } from "../../js/core/game.js";
@@ -201,6 +203,26 @@ test("메모 전용 지우기: 선택한 빈칸의 후보만 한 번에 지우�
   assert.deepEqual([g.notes[first], g.notes[second]], [0, 0]);
   assert.equal(undo(g), second);
   assert.deepEqual([noteDigits(g.notes[first]), noteDigits(g.notes[second])], [[4], [6]]);
+});
+
+test("체크포인트는 저장 후에도 같은 칸의 숫자·후보·색을 복원하고 복원 자체도 되돌린다", () => {
+  const g = createGame(7, "easy");
+  const target = g.puzzle.indexOf(0);
+  const digit = g.solution[target];
+  toggleNote(g, target, digit);
+  paintCells(g, [target], 1);
+  saveCheckpoint(g);
+  place(g, target, digit);
+  paintCells(g, [target], 2);
+  g.hints = 1;
+  const restored = restoreGame(JSON.parse(JSON.stringify(serializeGame(g))), DIFFS);
+  assert.ok(restored && restoreCheckpoint(restored));
+  assert.deepEqual([restored.board[target], restored.colors[target], restored.hints], [0, 1, 1]);
+  assert.deepEqual(noteDigits(restored.notes[target]), [digit]);
+  undo(restored);
+  assert.deepEqual([restored.board[target], restored.colors[target]], [digit, 2]);
+  redo(restored);
+  assert.deepEqual([restored.board[target], restored.colors[target]], [0, 1]);
 });
 
 test("실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 끔", () => {

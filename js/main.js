@@ -1,7 +1,7 @@
 // 시작점: 저장된 설정·기록·진행 중인 판을 읽고, 첫 화면과 게임 화면을 오간다.
 import { hydrateIcons } from "./ui/icons.js";
 import { el, fillDialog } from "./ui/dom.js";
-import { confirmButton } from "./ui/components.js";
+import { confirmButton, menuRow } from "./ui/components.js";
 import { DIFFICULTY_INFO, DIFFICULTY_ORDER, mountHome } from "./ui/home.js";
 import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
@@ -39,6 +39,27 @@ let settings = normalizeSettings(load(KEYS.settings));
 let records = normalizeRecords(load(KEYS.records), DIFFICULTY_ORDER);
 /** @type {Game | null} */
 let saved = restoreGame(load(KEYS.current), DIFFICULTY_ORDER);
+const storedLibrary = load(KEYS.library);
+/** @type {Map<string, Game>} */
+const library = new Map();
+if (Array.isArray(storedLibrary)) {
+  for (const raw of storedLibrary) {
+    const g = restoreGame(raw, DIFFICULTY_ORDER);
+    if (g && !g.practice) library.set(linkHash(g), g);
+  }
+}
+/** @param {Map<string, Game>} next */
+const writeLibrary = next => save(KEYS.library, next.size ? [...next.values()].map(serializeGame) : null);
+
+/** @param {string} key */
+const removeFromLibrary = key => {
+  if (!library.has(key)) return true;
+  const next = new Map(library);
+  next.delete(key);
+  if (!writeLibrary(next)) return false;
+  library.delete(key);
+  return true;
+};
 
 applyScheme(settings.scheme);
 applyPad(settings.pad);
@@ -113,16 +134,17 @@ const home = mountHome({
 const game = mountGame({
   getSettings: () => settings,
   onChange: persistGame,
+  onAutoCandidates: on => {
+    settings = { ...settings, autoCandidates: on };
+    save(KEYS.settings, settings);
+  },
   onWin: g => {
     lastWin = g;
     const before = achievementContext();
     // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
     if (g.custom || g.practice) {
       if (g.practice) save(practiceKey(g.practice), { next: (g.seed + 1) >>> 0, practiced: true });
-      else {
-        saved = null;
-        save(KEYS.current, null);
-      }
+      else finishSaved(g);
       return {
         isBest: false,
         previous: null,
@@ -151,8 +173,7 @@ const game = mountGame({
       daily = { key: g.daily, first: d.first, isBest: d.isBest, previous: d.previous, streak: d.streak };
     }
     save(KEYS.records, records);
-    saved = null;
-    save(KEYS.current, null);
+    finishSaved(g);
     return { ...result, daily, achievements: newAchievements(before, achievementContext()) };
   },
   onHome: () => showMenu(),
@@ -188,6 +209,8 @@ const refreshHome = () => {
   const key = todayKey();
   const today = dailyPuzzle(key);
   const doneThisMonth = monthDays(key.slice(0, 7)).filter(k => records.daily.done[k]).length;
+  const savedCount = library.size + Number(Boolean(saved && !library.has(linkHash(saved))));
+  $("library-meta").textContent = savedCount ? `${savedCount}판` : "";
   $("calendar-meta").textContent = doneThisMonth ? `이번 달 ${doneThisMonth}일` : "";
   $("tutorial-row").replaceChildren(tutorialRow(tutorialProgress(practiced), showTutorial));
   $("course-row").replaceChildren(courseRow(courseNow(), showCourse));
@@ -243,8 +266,9 @@ let generation = 0;
  * @param {string | null} [daily] 오늘의 퍼즐이면 그 날짜
  */
 const startNew = (seed, difficulty, daily = null) => {
-  if (saved && linkHash(saved) === linkHash({ seed, difficulty, daily })) return resumeSaved(saved);
-  confirmReplacement(() => generateNew(seed, difficulty, daily));
+  const previous = findSaved(linkHash({ seed, difficulty, daily }));
+  if (previous) return resumeSaved(previous);
+  generateNew(seed, difficulty, daily);
 };
 
 /** @param {number} seed @param {Difficulty} difficulty @param {string | null} daily */
@@ -259,7 +283,7 @@ const generateNew = async (seed, difficulty, daily) => {
   try {
     const made = await requestPuzzle(seed, difficulty);
     if (token !== generation) return;
-    replaceSaved(
+    play(
       createGame(seed, difficulty, {
         puzzle: made.puzzle,
         solution: made.solution,
@@ -283,9 +307,14 @@ const generateNew = async (seed, difficulty, daily) => {
 /** @param {Game} g */
 const play = g => {
   notice("");
-  if (document.body.dataset.screen === "play" && game.current?.practice && game.current !== g) game.leave();
+  if (document.body.dataset.screen === "play" && game.current && game.current !== g) game.leave();
+  if (!g.practice && !activatePuzzle(g)) {
+    exitToMenu();
+    notice("진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요.");
+    return false;
+  }
   if (!g.practice && incoming && sharedHash(incoming) === linkHash(g)) setIncoming(null);
-  persistGame(g);
+  if (g.practice) persistGame(g);
   document.body.dataset.screen = "play";
   // 따라 하며 배우기는 그 단계의 해법 연습 판을 푸는 동안만(다른 판을 열면 끝난다)
   if (lesson !== null && g.practice !== TUTORIAL[lesson].technique) lesson = null;
@@ -307,6 +336,7 @@ const play = g => {
       : `${DIFFICULTY_INFO[g.difficulty].name} 퍼즐 ${g.seed}번을 시작합니다`
   );
   game.start(g, { guide: step?.guide });
+  return true;
 };
 
 /** 해법 연습 판의 난이도 이름(계기판): 해법 등급 1~4 → 쉬움·보통·어려움·전문가 */
@@ -497,7 +527,8 @@ const resumeSaved = g => {
 // 색칠도 되돌릴 수 있지만, 숫자·메모를 손댄 판만 연속 완료 기록에 영향을 준다.
 const hasMoves = (/** @type {Game} */ g) =>
   [g.history, g.future].some(stack => stack.some(action => action.some(change => change.length === 3)));
-const hasProgress = (/** @type {Game} */ g) => hasMoves(g) || g.colors.some(Boolean);
+const hasProgress = (/** @type {Game} */ g) =>
+  g.history.length > 0 || g.future.length > 0 || g.colors.some(Boolean) || Boolean(g.checkpoint);
 
 /** @param {SharedPuzzle | null} link */
 const openLink = link => {
@@ -508,10 +539,8 @@ const openLink = link => {
     if (game.editing) game.notify("받은 퍼즐이 있어요. 목록에서 열 수 있어요.");
     return;
   }
-  if (saved && sharedHash(link) === linkHash(saved)) {
-    setIncoming(null);
-    return resumeSaved(saved);
-  }
+  const previous = findSaved(sharedHash(link));
+  if (previous) return resumeSaved(previous);
   if (!saved || !hasProgress(saved)) return playLink(link);
   if (document.body.dataset.screen !== "menu") exitToMenu();
   setIncoming(link);
@@ -545,42 +574,113 @@ const confirmChange = (title, text, label, confirmLabel, onConfirm) => {
   $("puzzle-confirm-cancel").focus();
 };
 
-/** @param {() => void} open */
-const confirmReplacement = open => {
-  if (!saved || !hasProgress(saved)) return open();
-  const streak = hasMoves(saved) && records.streak.current > 0 ? " 연속 완료 기록도 끊겨요." : "";
-  confirmChange("진행 중인 판 교체", `${puzzleName(saved)}의 진행이 사라져요.${streak}`, "판 교체", "정말 교체", open);
+/** @param {string} key */
+const findSaved = key => (saved && linkHash(saved) === key ? saved : library.get(key));
+
+/** 기존 판을 먼저 보관한 뒤 새 판을 현재 슬롯으로 넣는다. @param {Game} g */
+const activatePuzzle = g => {
+  const key = linkHash(g);
+  const mustKeep = saved && linkHash(saved) !== key && hasProgress(saved);
+  if (mustKeep) {
+    const previousKey = linkHash(saved);
+    const next = new Map(library);
+    next.set(previousKey, saved);
+    if (writeLibrary(next)) library.set(previousKey, saved);
+    else return false;
+  }
+  // 보관한 진행 중인 판을 지키려면 새 현재 슬롯이 기록되기 전에는 보관함에서 빼지 않는다.
+  const stored = save(KEYS.current, serializeGame(g));
+  if (!stored && mustKeep) return false;
+  if (stored) removeFromLibrary(key);
+  saved = g;
+  return true;
 };
 
-/** 준비가 끝난 판으로 실제 교체할 때만 연속 완료를 끊는다. @param {Game} g */
-const replaceSaved = g => {
-  if (saved && hasMoves(saved)) {
-    records = breakStreak(records);
-    save(KEYS.records, records);
-  }
-  play(g);
+/** @param {Game} g */
+const finishSaved = g => {
+  removeFromLibrary(linkHash(g));
+  saved = null;
+  save(KEYS.current, null);
+};
+
+const showLibrary = () => {
+  const dialog = /** @type {HTMLDialogElement} */ ($("library"));
+  const info = el("p", { class: "notice-slot", role: "status" });
+  const draw = () => {
+    const entries = [...library.values()].reverse().filter(g => g.daily === null || !isFutureDaily(g.daily));
+    if (saved && (!saved.daily || !isFutureDaily(saved.daily))) entries.unshift(saved);
+    const seen = new Set();
+    const rows = entries.flatMap(g => {
+      const key = linkHash(g);
+      if (seen.has(key)) return [];
+      seen.add(key);
+      const open = menuRow({
+        title: puzzleName(g),
+        desc: `남은 ${emptyCount(g)}칸 · ${formatTime(g.elapsed)}`,
+        meta: saved === g ? "마지막 판" : undefined,
+        "data-puzzle": key,
+        onClick: () => {
+          dialog.close();
+          resumeSaved(g);
+        },
+      });
+      const discard = confirmButton({
+        label: "삭제",
+        confirmLabel: "정말 삭제",
+        onConfirm: () => {
+          if (!removeFromLibrary(key) || (saved === g && !save(KEYS.current, null))) {
+            info.textContent = "저장소에서 판을 지우지 못했어요.";
+            return;
+          }
+          if (saved === g) saved = null;
+          if (hasMoves(g)) {
+            records = breakStreak(records);
+            save(KEYS.records, records);
+          }
+          refreshHome();
+          info.textContent = "판을 삭제했어요.";
+          draw();
+          $("library-close").focus();
+        },
+      });
+      return [el("div", { class: "library-entry" }, open, discard)];
+    });
+    fillDialog(dialog, {
+      title: "퍼즐 보관함",
+      body: el(
+        "div",
+        { class: "menu-list" },
+        ...(rows.length ? rows : [el("p", { class: "field-help", text: "보관한 판이 없어요." })])
+      ),
+      notice: info,
+      actions: [],
+      closeId: "library-close",
+    });
+  };
+  draw();
+  dialog.showModal();
 };
 
 // ---- 직접 입력 ----
 /** @param {Extract<import("./core/custom.js").CustomCheck, { ok: true }>} check @param {() => void} [accepted] */
 const startCustom = (check, accepted) => {
-  if (saved?.custom && saved.puzzle.join("") === check.puzzle.join("")) {
+  const previous = findSaved(`#grid=${check.puzzle.join("")}`);
+  if (previous) {
     accepted?.();
-    return resumeSaved(saved);
+    return resumeSaved(previous);
   }
-  confirmReplacement(() => {
-    generation++;
-    replaceSaved(
-      createGame(check.seed, check.difficulty, {
-        puzzle: check.puzzle,
-        solution: check.solution,
-        rating: check.rating,
-        custom: true,
-      })
-    );
-    accepted?.();
-    if (!check.logical) game.notify("논리 해법만으로 끝까지 풀리지 않아 막히면 힌트가 답을 알려 줘요.");
-  });
+  generation++;
+  const opened = play(
+    createGame(check.seed, check.difficulty, {
+      puzzle: check.puzzle,
+      solution: check.solution,
+      rating: check.rating,
+      custom: true,
+    })
+  );
+  if (!opened) return;
+  accepted?.();
+  if (!check.logical) game.notify("논리 해법만으로 끝까지 풀리지 않아 막히면 힌트가 답을 알려 줘요.");
 };
 
 /** 편집 화면: 빈 판(또는 고칠 판)에 힌트를 넣는다. 진행 중인 판은 그대로 남는다 @param {number[]} [board] @param {string} [message] */
@@ -690,6 +790,7 @@ $("open-settings-row").addEventListener("click", showSettings);
 $("open-help").addEventListener("click", showHelp);
 $("open-help-row").addEventListener("click", showHelp);
 $("open-records").addEventListener("click", showRecords);
+$("open-library").addEventListener("click", showLibrary);
 $("open-calendar").addEventListener("click", showCalendar);
 
 // 창을 닫거나 다른 곳으로 가기 전에 진행 중인 판(흐른 시간 포함)을 저장한다

@@ -15,6 +15,7 @@ import { DEFAULT_KEYMAP, sanitizeKeymap } from "../input/keymap.js";
  *   showTimer: boolean,
  *   pad: PadMode,
  *   autoClearNotes: boolean,
+ *   autoCandidates: boolean,
  *   hintDetail: HintDetail,
  *   keymap: import("../input/keymap.js").Keymap,
  * }} Settings
@@ -29,6 +30,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   showTimer: true,
   pad: "auto",
   autoClearNotes: true,
+  autoCandidates: false,
   hintDetail: "full",
   keymap: DEFAULT_KEYMAP,
 });
@@ -53,6 +55,7 @@ export const normalizeSettings = raw => {
     showTimer: typeof r.showTimer === "boolean" ? r.showTimer : DEFAULT_SETTINGS.showTimer,
     pad: PAD_MODES.includes(r.pad) ? r.pad : DEFAULT_SETTINGS.pad,
     autoClearNotes: typeof r.autoClearNotes === "boolean" ? r.autoClearNotes : DEFAULT_SETTINGS.autoClearNotes,
+    autoCandidates: r.autoCandidates === true,
     hintDetail: HINT_DETAILS.includes(r.hintDetail) ? r.hintDetail : DEFAULT_SETTINGS.hintDetail,
     keymap: sanitizeKeymap(r.keymap),
   };

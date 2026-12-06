@@ -35,6 +35,16 @@ export const downloadBackup = () => {
  * @returns {boolean} 모두 저장했는가
  */
 export const restoreBackup = data => {
-  for (const key of storedKeys()) save(key, null);
-  return Object.entries(data).every(([key, value]) => save(key, value));
+  const previous = new Map(storedKeys().map(key => [key, load(key)]));
+  const changes = [...Object.entries(data).filter(([key]) => isBackupKey(key))];
+  for (const key of previous.keys()) if (!Object.hasOwn(data, key)) changes.push([key, null]);
+  const written = [];
+  for (const [key, value] of changes) {
+    if (save(key, value)) written.push(key);
+    else {
+      for (const changed of written.reverse()) save(changed, previous.get(changed) ?? null);
+      return false;
+    }
+  }
+  return true;
 };
