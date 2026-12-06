@@ -12,6 +12,8 @@ import {
   toggleNote,
   undo,
 } from "../../js/core/game.js";
+import { samplePuzzle } from "../../js/core/generator.js";
+import { nextHintStep } from "../../js/core/logic/extended.js";
 import { findHint, findNextStep, hintGrid } from "../../js/core/hint.js";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
 import { TECHNIQUE_BY_ID, applyStep, solveLogically } from "../../js/core/logic/index.js";
@@ -27,6 +29,28 @@ import {
   unitName,
 } from "../../js/core/logic/grid.js";
 import { DEFAULT_KEYMAP, sanitizeKeymap } from "../../js/input/keymap.js";
+
+test("막힌 판에서도 답 공개 전에 후보 제거와 한 번의 되돌리기를 제공한다", () => {
+  for (const [seed, moves] of [
+    [101, 18],
+    [561, 10],
+  ]) {
+    const { puzzle, solution } = samplePuzzle(seed, 22 + (seed % 5));
+    const grid = createGrid(puzzle);
+    for (let move = 0; move < moves; move++) applyStep(grid, nextHintStep(grid).step);
+    const game = createGame(seed, "expert-plus", { puzzle: grid.values, solution });
+    game.notes = [...grid.cands];
+    const next = findNextStep(game);
+    assert.equal(next.kind, "next");
+    assert.ok(["death-blossom", "forcing-chain"].includes(next.scene.step.technique));
+    assert.ok(["next", "step"].includes(findHint(game).kind));
+    assert.ok(applyHintStep(game, next.scene.step, next.scene.cands));
+    const [[cell, digit]] = next.scene.step.eliminations;
+    assert.equal(game.notes[cell] & bit(digit), 0);
+    undo(game);
+    assert.deepEqual(game.notes, grid.cands);
+  }
+});
 
 const TIER = { easy: 1, medium: 2, hard: 3, expert: 4 };
 

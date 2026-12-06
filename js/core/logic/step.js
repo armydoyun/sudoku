@@ -33,6 +33,8 @@
  *   chain?: Array<[number, number]>,
  *   nodes?: Array<{ cells: number[], digit: number }>,
  *   alsLinks?: number[],
+ *   petals?: Array<{ digit: number, cells: number[] }>,
+ *   forcing?: import("./forcing.js").ForcingProof,
  * }} Step
  *   placements: [칸, 숫자] 확정
  *   eliminations: [칸, 숫자] 후보 제거
@@ -85,6 +87,8 @@ export const makeStep = (technique, parts) => {
     ...(parts.chain ? { chain: parts.chain } : {}),
     ...(parts.nodes ? { nodes: parts.nodes } : {}),
     ...(parts.alsLinks ? { alsLinks: parts.alsLinks } : {}),
+    ...(parts.petals ? { petals: parts.petals } : {}),
+    ...(parts.forcing ? { forcing: parts.forcing } : {}),
   };
 };
 

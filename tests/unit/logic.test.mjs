@@ -5,7 +5,7 @@ import { parseBoard, solve } from "../../js/core/sudoku.js";
 import { randomPuzzle } from "../helpers/puzzles.mjs";
 import { UNITS, createGrid, isBroken, isFilled, bit, popcount } from "../../js/core/logic/grid.js";
 import { explainStep } from "../../js/core/hint-explanation.js";
-import { hiddenSubset } from "../../js/core/logic/basic.js";
+import { hiddenSingle, hiddenSubset, nakedSingle } from "../../js/core/logic/basic.js";
 import { nextHintStep, nextTeachingStep } from "../../js/core/logic/extended.js";
 import { TECHNIQUES, TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
 import { createPractice } from "../../js/core/practice.js";
@@ -114,6 +114,44 @@ test("프랑켄 소드피시: 상자가 덮개에 있는 변형을 찾고 정답
   ]);
   for (const [cell, digit] of step.eliminations) assert.notEqual(solution[cell], digit);
   assertLesson(grid, step);
+});
+
+test("논리 힌트가 막힌 판: 데스 블로섬과 니시오의 제거 결과가 정답과 맞는다", () => {
+  for (const [seed, moves, id, target] of [
+    [561, 10, "death-blossom", [49, 3]],
+    [101, 18, "forcing-chain", [39, 8]],
+  ]) {
+    const { puzzle, solution } = samplePuzzle(seed, 22 + (seed % 5));
+    const grid = createGrid(puzzle);
+    for (let move = 0; move < moves; move++) applyStep(grid, nextHintStep(grid).step);
+    assert.equal(nextHintStep(grid), null);
+    const { step } = nextTeachingStep(grid);
+    assert.equal(step.technique, id);
+    assert.deepEqual(step.eliminations, [target]);
+    assert.ok(grid.cands[target[0]] & bit(target[1]));
+    assert.notEqual(solution[target[0]], target[1]);
+    assertLesson(grid, step);
+    if (!step.forcing) continue;
+    const replay = { values: [...grid.values], cands: [...grid.cands] };
+    const { placements, units, contradiction } = step.forcing;
+    assert.deepEqual(placements[0], target);
+    for (const [i, pair] of placements.entries()) {
+      if (i > 0) {
+        const matches = effect => effect.placements.some(([cell, digit]) => cell === pair[0] && digit === pair[1]);
+        assert.ok(units[i] === null ? nakedSingle(replay, matches) : hiddenSingle(replay, matches));
+      }
+      applyStep(replay, { placements: [pair], eliminations: [] });
+    }
+    if ("cell" in contradiction) {
+      assert.equal(replay.values[contradiction.cell], 0);
+      assert.equal(replay.cands[contradiction.cell], 0);
+    } else {
+      for (const cell of UNITS[contradiction.unit]) {
+        assert.notEqual(replay.values[cell], contradiction.digit);
+        assert.equal(replay.cands[cell] & bit(contradiction.digit), 0);
+      }
+    }
+  }
 });
 
 const assertLesson = (g, step) => {

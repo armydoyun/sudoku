@@ -1483,12 +1483,90 @@ const explainNodeChain = ({ step, cands }) => {
   return frames;
 };
 
+/** @param {Step} step @param {NonNullable<Step["petals"]>} petals */
+const explainBlossom = (step, petals) => {
+  const [stem] = step.cells;
+  const [[target, z]] = step.eliminations;
+  const choices = petals.map(({ digit }) => digit);
+  return [
+    frame(
+      `중심 ${cellName(stem)}의 후보는 ${join(choices)}예요. 어느 숫자가 들어가도 연결된 후보 묶음 하나가 잠겨요.`,
+      {
+        cells: [focus(stem)],
+        cands: onCands(choices.map(digit => [stem, digit])),
+      }
+    ),
+    ...petals.map(({ digit, cells }) => {
+      const unit = houseOf(cells);
+      const cands = step.visual.cands.filter(mark => cells.includes(mark.cell));
+      return frame(
+        `${cellName(stem)}에 ${josa(digit, "을")} 넣으면 ${cellList(cells)} 묶음의 ${digit} 후보가 모두 빠져요. ${unitName(unit)}에서 묶음의 ${cells.length}칸은 남은 ${cells.length}개 숫자를 하나씩 써야 하므로 ${z}도 그중 한 칸에 들어가요.`,
+        {
+          cells: [focus(stem), ...cells.map(pattern)],
+          units: [house(unit)],
+          cands: [
+            ...cands.map(mark => ({
+              ...mark,
+              role: mark.digit === digit ? /** @type {const} */ ("assumed-out") : mark.role,
+            })),
+            ...onCands([[stem, digit]], "assumed-in"),
+          ],
+        }
+      );
+    }),
+    frame(
+      `${cellName(target)}는 모든 묶음의 ${z} 후보 자리를 봐요. 중심 칸에 무엇을 넣어도 이 칸이 보는 곳에 ${josa(z, "이")} 들어가요.`,
+      {
+        cells: [focus(stem), pattern(target)],
+        cands: step.visual.cands.filter(mark => mark.digit === z && mark.role === "on"),
+      }
+    ),
+  ];
+};
+
+/** @param {NonNullable<Step["forcing"]>["contradiction"]} contradiction */
+const contradictionText = contradiction =>
+  "cell" in contradiction
+    ? `${cellName(contradiction.cell)}에 남은 후보가 하나도 없어요.`
+    : `${unitName(contradiction.unit)}에 ${josa(contradiction.digit, "을")} 넣을 자리가 하나도 없어요.`;
+
+/** @param {NonNullable<Step["forcing"]>} proof */
+const explainForcing = ({ placements, units, contradiction }) => {
+  const [[start, digit]] = placements;
+  return [
+    frame(`${cellName(start)}에 ${josa(digit, "을")} 넣는다고 가정해 봐요. 이 가정 때문에 확정되는 숫자만 따라가요.`, {
+      cells: [focus(start)],
+      cands: onCands([placements[0]], "assumed-in"),
+    }),
+    ...placements.slice(1).map(([cell, d], index) => {
+      const unit = units[index + 1];
+      return frame(
+        unit === null
+          ? `앞서 넣은 숫자들이 이웃 후보를 막아요. 이제 ${cellName(cell)}에는 ${d}만 남아요.`
+          : `앞서 넣은 숫자들을 반영하면 ${unitName(unit)}에서 ${josa(d, "을")} 넣을 수 있는 자리는 ${cellName(cell)}뿐이에요.`,
+        {
+          units: unit === null ? [] : [house(unit)],
+          cells: [pattern(cell)],
+          cands: onCands(placements.slice(0, index + 2), "assumed-in"),
+        }
+      );
+    }),
+    frame(contradictionText(contradiction) + " 처음 가정이 모순을 만들어요.", {
+      cells: "cell" in contradiction ? [pattern(contradiction.cell)] : [],
+      units: "unit" in contradiction ? [house(contradiction.unit)] : [],
+      cands: onCands(placements, "assumed-in"),
+    }),
+  ];
+};
+
 // ---- 차례 ----
 
 /** @param {Scene} scene @param {number[]} board @returns {Explanation[]} */
 const lessonOf = (scene, board) => {
   const { step } = scene;
   if (step.technique === "skyscraper" || step.technique === "two-string-kite") return explainKite(scene);
+  if (step.petals) return explainBlossom(step, step.petals);
+  if (step.forcing) return explainForcing(step.forcing);
   if (step.chain) return explainChain(scene);
   if (step.nodes) return explainNodeChain(scene);
   switch (step.technique) {
@@ -1612,6 +1690,15 @@ export const isExpertTechnique = id => ALL_TECHNIQUE_BY_ID[id]?.tier === 4 || HI
 
 /** @param {Step} step */
 const briefRule = step => {
+  if (step.petals) {
+    const [[target, z]] = step.eliminations;
+    const branches = step.petals.map(({ digit, cells }) => `${digit}일 때 ${cellList(cells)}`).join(" / ");
+    return `중심 ${cellName(step.cells[0])}에 무엇을 넣어도 한 묶음(${branches})의 해당 후보가 모두 빠져요. 그 묶음에는 ${z}가 꼭 들어가고, ${cellName(target)}는 모든 묶음의 ${z} 자리를 봐요.`;
+  }
+  if (step.forcing) {
+    const [[cell, digit]] = step.forcing.placements;
+    return `${cellName(cell)}에 ${josa(digit, "을")} 넣었다고 두고 싱글만 따라가면 모순이 생겨요. ${contradictionText(step.forcing.contradiction)}`;
+  }
   if (step.technique === "pointing" || step.technique === "claiming") {
     const [base, cover] = step.visual.units.map(mark => unitName(mark.unit));
     const [digit] = step.digits;

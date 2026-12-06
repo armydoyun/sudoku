@@ -88,7 +88,14 @@ const practiceGame = (id, seed, start) => {
 
 /** 무작위 퍼즐에서 드물게 나와 예제 판을 바꿔 쓰는 해법 */
 export const RARE_PRACTICE = Object.freeze(
-  new Set(["unique-rectangle-2", "unique-rectangle-5", "unique-rectangle-6", "bug-plus-one"])
+  new Set([
+    "unique-rectangle-2",
+    "unique-rectangle-5",
+    "unique-rectangle-6",
+    "bug-plus-one",
+    "death-blossom",
+    "forcing-chain",
+  ])
 );
 /** 한 번에 살펴볼 무작위 퍼즐 수(넘으면 예제 판을 바꿔 쓴다) */
 const SEARCH_PUZZLES = 60;

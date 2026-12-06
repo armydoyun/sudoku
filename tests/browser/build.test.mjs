@@ -512,6 +512,36 @@ test("리모트 페어와 프랑켄 소드피시를 도감에서 열고 힌트�
   }
 });
 
+test("데스 블로섬과 니시오 강제 체인의 자세한 근거와 요약을 보고 적용한다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    for (const [id, name, evidence] of [
+      ["death-blossom", "데스 블로섬", /후보 묶음/],
+      ["forcing-chain", "강제 체인 (니시오)", /가정해 봐요/],
+    ]) {
+      await savePractice(page, id);
+      await chooseTechnique(page, id);
+      await waitBoard(page);
+      await page.locator("#hint-step").click();
+      assert.ok((await page.locator("#hint-chip").textContent()).includes(name));
+      assert.match(await hintText(page), evidence);
+      assert.equal(await page.locator("#hint-apply").isDisabled(), true);
+      const detail = page.locator("#hint-detail-toggle");
+      await detail.click();
+      assert.equal(await page.locator("#hint-dots").textContent(), "1/2");
+      await detail.click();
+      await page.keyboard.press("End");
+      assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "후보 지우기");
+      await page.locator("#hint-apply").click();
+      await page.getByText("해법 적용 완료", { exact: true }).waitFor();
+      await page.locator("#result-home").click();
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저장을 지킨다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
   const { puzzle, solution } = await openPuzzle(page);
