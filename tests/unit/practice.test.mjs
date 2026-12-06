@@ -190,7 +190,7 @@ test("모든 해법의 힌트 설명: 전용 장면을 쓰고, 마지막 장면�
   }
 });
 
-test("모든 해법의 힌트 설명: 글이 실제 결과와 맞고, 사슬은 링크 둘을 한 장면에 담는다", () => {
+test("모든 해법의 힌트 설명: 글이 실제 결과와 맞고, 사슬은 링크 하나씩 장면으로 따라간다", () => {
   for (const { id } of ALL_TECHNIQUES) {
     for (let sequence = 0; sequence < PRACTICE_BOARDS[id].length; sequence++) {
       const game = createPractice(id, sequence);
@@ -207,7 +207,7 @@ test("모든 해법의 힌트 설명: 글이 실제 결과와 맞고, 사슬은 
       }
       if (scene.step.chain) {
         const links = scene.step.visual.links.length;
-        assert.ok(frames.length <= Math.ceil(links / 2) + 2, `${label}: ${frames.length}장면`);
+        assert.ok(frames.length <= links + 2, `${label}: ${frames.length}장면`);
       }
     }
   }

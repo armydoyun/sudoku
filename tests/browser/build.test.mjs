@@ -2927,31 +2927,31 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   // 전문가 해법 자세히 모드: 첫 장면에 원리 개요를 먼저 보이고, 다음 장면부터 사슬을 따라간다
   assert.match(await hintText(page), /강한 링크.*약한 링크.*번갈아/);
   await next.click();
-  // 사슬은 강한 링크와 뒤따르는 약한 링크를 한 장면에: "A가 빠지면 B가 들어가고, 그러면 C가 빠져요"
+  // 사슬은 링크 하나를 한 장면에: 강한 링크("빠지면 들어가요")와 약한 링크("들어가면 빠져요")를 차례로
   assert.match(await hintText(page), /빠진다고 가정하고 따라가 볼게요/);
-  assert.equal(await overlayCount(page, ".mark"), 3);
-  const assumedOut = () =>
+  assert.equal(await overlayCount(page, ".mark"), 2);
+  const assumedIn = () =>
     page
-      .locator(".hint-overlay .mark-assumed-out")
+      .locator(".hint-overlay .mark-assumed-in")
       .evaluateAll(nodes => nodes.map(node => `${node.parentElement.dataset.cell}:${node.dataset.digit}`));
-  // 앞 장면 끝에서 빠진 후보가 다음 장면의 출발이다
-  const [, carried] = await assumedOut();
+  // 앞 장면 끝에서 들어간 후보가 다음 약한 링크 장면의 출발이다
+  const [carried] = await assumedIn();
   await next.click();
-  assert.ok((await assumedOut()).includes(carried));
+  assert.ok((await assumedIn()).includes(carried));
   await prev.click();
   assert.match(await hintText(page), /빠진다고 가정하고 따라가 볼게요/);
   const links = step.visual.links.length;
-  for (let i = 0; i < links; i += 2) {
-    const pair = step.visual.links.slice(i, i + 2);
+  for (let i = 0; i < links; i++) {
+    const link = step.visual.links[i];
     if (i > 0) await next.click();
     assert.equal(await page.locator("#hint-apply").isDisabled(), true);
-    assert.equal(await overlayCount(page, ".mark"), pair.length + 1);
-    assert.match(await hintText(page), pair.length > 1 ? /들어가요\..*빠져요/ : /들어가요/);
-    // 지금 따라가는 링크(강한 실선, 약한 점선)만 진하게, 체인의 나머지 링크는 옅게(맥락) 깔린다
-    assert.equal(await page.locator(".board-lines .hint-links .link:not(.is-faint)").count(), pair.length);
-    assert.equal(await page.locator(".board-lines .link-strong:not(.is-faint)").count(), 1);
-    assert.equal(await page.locator(".board-lines .link-weak:not(.is-faint)").count(), pair.length - 1);
-    assert.equal(await page.locator(".board-lines .hint-links .link.is-faint").count(), links - pair.length);
+    assert.equal(await overlayCount(page, ".mark"), 2);
+    assert.match(await hintText(page), link.strong ? /들어가요/ : /빠져요/);
+    // 지금 따라가는 링크 하나만 진하게, 체인의 나머지 링크는 옅게(맥락) 깔린다
+    assert.equal(await page.locator(".board-lines .hint-links .link:not(.is-faint)").count(), 1);
+    assert.equal(await page.locator(".board-lines .link-strong:not(.is-faint)").count(), link.strong ? 1 : 0);
+    assert.equal(await page.locator(".board-lines .link-weak:not(.is-faint)").count(), link.strong ? 0 : 1);
+    assert.equal(await page.locator(".board-lines .hint-links .link.is-faint").count(), links - 1);
   }
   await next.click();
   assert.match(await hintText(page), /정리하면 .* 들어가거나, 빠진다면 연결을 따라 .* 들어가요/);
