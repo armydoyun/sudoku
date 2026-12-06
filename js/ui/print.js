@@ -69,15 +69,23 @@ const printBoard = ({ name, puzzle, solution, board = puzzle, notes, colors }, a
   return grid;
 };
 
-/** @param {PrintPuzzle[]} puzzles @param {{ worksheet: boolean, answers: boolean, current: boolean }} options */
-const sheets = (puzzles, { worksheet, answers, current }) => {
+/** @param {PrintPuzzle[]} puzzles @param {{ worksheet: boolean, answers: boolean, current: boolean, perSheet: number }} options */
+const sheets = (puzzles, { worksheet, answers, current, perSheet }) => {
   const print = el("div", { class: "print-document" });
   /** @param {string} title @param {number} perPage @param {boolean} answer */
   const addPages = (title, perPage, answer) => {
     for (let start = 0; start < puzzles.length; start += perPage) {
       const page = el(
         "section",
-        { class: `print-page${answer && worksheet ? " print-answer-sheet" : worksheet ? " print-worksheet" : ""}` },
+        {
+          class: [
+            "print-page",
+            worksheet && (answer ? "print-answer-sheet" : "print-worksheet"),
+            perPage === 4 && "print-two-columns",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        },
         el("h3", { text: title })
       );
       const boards = el("div", { class: "print-boards" });
@@ -98,7 +106,7 @@ const sheets = (puzzles, { worksheet, answers, current }) => {
       print.append(page);
     }
   };
-  addPages(worksheet ? "스도쿠 학습지" : current ? "스도쿠 · 풀던 상태" : "스도쿠", worksheet ? 2 : 1, false);
+  addPages(worksheet ? "스도쿠 학습지" : current ? "스도쿠 · 풀던 상태" : "스도쿠", worksheet ? perSheet : 1, false);
   if (answers) addPages("스도쿠 정답지", worksheet ? 4 : 1, true);
   return print;
 };
@@ -118,6 +126,7 @@ export const openPrint = (dialog, { nextSeed, source }) => {
   /** @type {Level} */
   let level = "easy";
   let count = 4;
+  let perSheet = 2;
 
   const print = button({
     id: "print-submit",
@@ -138,7 +147,7 @@ export const openPrint = (dialog, { nextSeed, source }) => {
     print.disabled = puzzles.length === 0;
     answers.disabled = print.disabled;
     if (puzzles.length) {
-      preview.append(sheets(puzzles, { worksheet: !source, answers: answers.checked, current }));
+      preview.append(sheets(puzzles, { worksheet: !source, answers: answers.checked, current, perSheet }));
     }
   };
 
@@ -231,9 +240,24 @@ export const openPrint = (dialog, { nextSeed, source }) => {
         }
       },
     });
+    const layout = segmented({
+      id: "print-layout",
+      label: "한 장에 인쇄할 문제 수",
+      options: [
+        ["2", "장당 2문제"],
+        ["4", "장당 4문제"],
+      ],
+      value: String(perSheet),
+      onChange: value => {
+        setSegmented(layout, value);
+        perSheet = Number(value);
+        refresh();
+      },
+    });
     body.append(
       fieldRow({ id: "print-difficulty", label: "난이도", control: difficulty }),
       fieldRow({ id: "print-quantity", label: "문제 수", control: quantity }),
+      layout,
       make
     );
     refresh();
