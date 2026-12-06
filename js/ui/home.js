@@ -163,7 +163,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
   /**
    * @param {{
    *   records: Records,
-   *   saved: null | { difficulty: Difficulty, seed: number, left: number, total: number, elapsed: number, daily: string | null, custom: boolean },
+   *   saved: null | { difficulty: Difficulty, seed: number, left: number, total: number, elapsed: number, daily: string | null, custom: boolean, puzzle: number[] },
    *   daily: { key: string, difficulty: Difficulty, done: number | null, streak: number },
    * }} state
    */

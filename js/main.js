@@ -1,4 +1,5 @@
 // 시작점: 저장된 설정·기록·진행 중인 판을 읽고, 첫 화면과 게임 화면을 오간다.
+import { EASTER_MESSAGE, EASTER_MONSTER, watchTaps } from "./ui/easter-egg.js";
 import { hydrateIcons } from "./ui/icons.js";
 import { byId as $, el, fillDialog } from "./ui/dom.js";
 import { confirmButton, menuRow } from "./ui/components.js";
@@ -238,6 +239,7 @@ const refreshHome = () => {
       elapsed: saved.elapsed,
       daily: saved.daily,
       custom: saved.custom,
+      puzzle: saved.puzzle,
     },
     daily: {
       key,
@@ -785,6 +787,11 @@ const showCalendar = () =>
   });
 
 $("go-home").addEventListener("click", showMenu);
+// 이스터 에그: 로고를 빠르게 일곱 번 누르면 Easter Monster(직접 입력 판으로 열고, 풀던 판이 있으면 이어서)
+watchTaps($("go-home"), () => {
+  openCustomBoard([...EASTER_MONSTER].map(Number));
+  game.notify(EASTER_MESSAGE);
+});
 $("open-settings").addEventListener("click", showSettings);
 $("open-help").addEventListener("click", showHelp);
 $("open-records").addEventListener("click", showRecords);

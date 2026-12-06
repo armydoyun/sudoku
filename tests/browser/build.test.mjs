@@ -1881,6 +1881,27 @@ test("직접 입력: 붙여넣기로 열고, 기록에는 넣지 않으며, #gri
   await ctx.close();
 });
 
+test("이스터 에그: 로고를 빠르게 일곱 번 누르면 Easter Monster가 열린다(여섯 번은 그대로)", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    const logo = page.locator("#go-home");
+    for (let i = 0; i < 6; i++) await logo.click();
+    await page.waitForTimeout(800);
+    assert.equal(await page.locator("body").getAttribute("data-screen"), "menu", "여섯 번은 아무 일도 없다");
+    for (let i = 0; i < 7; i++) await logo.click();
+    await waitBoard(page);
+    assert.equal((await boardDigits(page)).join(""), EASTER_MONSTER);
+    assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /이스터 에그를 찾았어요!.*Easter Monster/);
+    // 이름도 "직접 입력" 대신 Easter Monster(머리글·이어서 하기 카드)
+    assert.equal(await page.locator("#session-title").textContent(), "Easter Monster · 전문가+");
+    await page.locator("#go-home").click();
+    assert.match((await page.locator("#continue-info").textContent()) ?? "", /^Easter\sMonster · 전문가\+$/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거를 표시하고 적용한다", async () => {
   const { ctx, page, errors } = await openApp();
   try {
