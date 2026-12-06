@@ -5,7 +5,7 @@ import { el, fillDialog, focusKey, restoreFocus } from "./dom.js";
 import { dailyLevel, monthDays, shiftMonth, weekdayOf } from "../core/daily.js";
 import { dailyStreakOn } from "../core/records.js";
 import { formatTime } from "../core/time.js";
-import { DIFFICULTY_INFO } from "./home.js";
+import { levelName } from "./puzzle-names.js";
 
 /** 지난 달은 이만큼까지 넘겨 볼 수 있다 */
 export const CALENDAR_MONTHS_BACK = 12;
@@ -65,7 +65,7 @@ export const openCalendar = (dialog, { today, records, playing, onPick }) => {
     const cells = days.map(key => {
       const ms = records.daily.done[key];
       const day = Number(key.slice(8));
-      const level = DIFFICULTY_INFO[dailyLevel(key)].name;
+      const level = levelName(dailyLevel(key));
       const state = ms ? `완료 ${formatTime(ms)}` : key === playing ? "푸는 중" : key > today ? "아직" : "안 풂";
       const name = `${Number(key.slice(5, 7))}월 ${day}일 · ${level} · ${state}`;
       return button({

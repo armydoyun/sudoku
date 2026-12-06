@@ -33,7 +33,7 @@ import {
   undo,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
-import { DIFFICULTY_INFO } from "./home.js";
+import { levelName } from "./puzzle-names.js";
 import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
@@ -754,7 +754,7 @@ export const mountGame = ({
       cell.classList.toggle("is-error", errors.has(i));
       cell.classList.toggle("is-ghosted", ghosted.has(i));
     });
-    $("hud-difficulty").textContent = DIFFICULTY_INFO[g.difficulty].name;
+    $("hud-difficulty").textContent = levelName(g.difficulty);
     $("hud-left-label").textContent = exercise ? "목표" : "남은 칸";
     $("hud-left").textContent = exercise ? "한 수" : String(emptyCount(g));
     const limit = exercise ? 0 : settings.mistakeLimit;
@@ -1884,7 +1884,7 @@ export const mountGame = ({
         cell.className = "cell";
         cell.removeAttribute("aria-label");
       }
-      $("hud-difficulty").textContent = DIFFICULTY_INFO[difficulty].name;
+      $("hud-difficulty").textContent = levelName(difficulty);
       $("hud-left-label").textContent = "남은 칸";
       $("hud-left").textContent = "–";
       $("hud-mistakes").textContent = "0";

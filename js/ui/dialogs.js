@@ -8,7 +8,7 @@ import { averageTime } from "../core/records.js";
 import { achievementProgress } from "../core/achievements.js";
 import { backupProblem } from "../core/backup.js";
 import { icon } from "./icons.js";
-import { DIFFICULTY_INFO, DIFFICULTY_ORDER } from "./home.js";
+import { DIFFICULTY_ORDER, levelName } from "./puzzle-names.js";
 
 /** @typedef {import("../app/settings.js").Settings} Settings */
 /** @typedef {import("../core/records.js").Records} Records */
@@ -376,11 +376,11 @@ const recordsBody = ctx => {
     const r = records.levels[d];
     return el(
       "section",
-      { class: "record-level", "data-difficulty": d, "aria-label": DIFFICULTY_INFO[d].name },
+      { class: "record-level", "data-difficulty": d, "aria-label": levelName(d) },
       el(
         "div",
         { class: "record-level-head" },
-        el("strong", { text: DIFFICULTY_INFO[d].name }),
+        el("strong", { text: levelName(d) }),
         el("span", { "data-stat": "wins", text: `완료 ${r?.wins ?? 0}회` })
       ),
       statGrid("record-stats", [

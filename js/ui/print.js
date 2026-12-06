@@ -4,7 +4,7 @@ import { MAX_SEED, noteDigits } from "../core/game.js";
 import { practiceScene } from "../core/practice.js";
 import { button, dropdown, segmented, setSegmented, toggle } from "./components.js";
 import { byId, el, fieldRow, fillDialog } from "./dom.js";
-import { DIFFICULTY_INFO, DIFFICULTY_ORDER } from "./home.js";
+import { DIFFICULTY_ORDER, levelName, puzzleName } from "./puzzle-names.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {Game["difficulty"]} Level */
@@ -193,7 +193,7 @@ export const openPrint = (dialog, { nextSeed, source }) => {
     const difficulty = dropdown({
       id: "print-difficulty",
       label: "난이도",
-      options: DIFFICULTY_ORDER.map(value => ({ value, label: DIFFICULTY_INFO[value].name })),
+      options: DIFFICULTY_ORDER.map(value => ({ value, label: levelName(value) })),
       value: level,
       onChange: value => {
         level = value;
@@ -226,7 +226,7 @@ export const openPrint = (dialog, { nextSeed, source }) => {
             notice.textContent = `문제를 만드는 중… ${i + 1}/${count}`;
             const number = ((seed - 1 + i) % MAX_SEED) + 1;
             const { puzzle, solution } = await requestPuzzle(number, level);
-            made.push({ name: `${DIFFICULTY_INFO[level].name} No. ${number}`, puzzle, solution });
+            made.push({ name: puzzleName({ difficulty: level, seed: number }), puzzle, solution });
           }
           if (active()) {
             puzzles = made;
