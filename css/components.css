@@ -93,6 +93,7 @@
   width: min(600px, calc(100vw - 24px));
   max-height: calc(100vh - 48px);
   padding: 0;
+  overflow: hidden;
   border: var(--border-w) solid var(--border-strong);
   border-top: 4px solid var(--accent);
   border-radius: var(--radius-l);
@@ -120,6 +121,7 @@
 }
 
 .dialog-head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -135,6 +137,7 @@
 }
 
 .dialog-tabs {
+  flex: none;
   padding: 0 var(--space-5) var(--space-3);
   /* 고정된 탭과 스크롤되는 몸통의 경계: 내용이 탭 밑으로 들어가는 자리를 선으로 보인다 */
   border-bottom: var(--border-w) solid var(--border);
@@ -204,6 +207,7 @@
 
 .dialog-body {
   flex: 1;
+  min-height: 0;
   overflow: auto;
   /* 아래 여백: 끝까지 내려도 마지막 줄·버튼이 발(구분선)에 붙지 않게 */
   padding: 0 var(--space-5) var(--space-4);
@@ -212,6 +216,7 @@
 }
 
 .dialog-foot {
+  flex: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
