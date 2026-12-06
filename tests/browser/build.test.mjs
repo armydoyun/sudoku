@@ -608,8 +608,11 @@ test("선택 채우기와 후보 위치 보기: Shift+F는 한 칸만 채우고 
     assert.equal(await cell(page, other).locator(".note").count(), 0);
 
     await page.keyboard.press("KeyV");
+    assert.ok(await page.locator("#board").evaluate(node => node.classList.contains("is-candidate-view")));
+    assert.ok(await page.locator("#digit-strip").evaluate(node => node.classList.contains("is-candidate-mode")));
+    assert.ok((await page.locator("#board .note.is-inspected").count()) > 0);
     const candidate = page.getByRole("button", { name: `후보 ${solution[first]}, 1칸` });
-    await candidate.click();
+    if ((await candidate.getAttribute("aria-pressed")) !== "true") await candidate.click();
     assert.equal(await candidate.getAttribute("aria-pressed"), "true");
     assert.deepEqual(await page.locator("#board .note.is-inspected").allTextContents(), [String(solution[first])]);
     assert.equal(await cell(page, first).getAttribute("aria-selected"), "true");

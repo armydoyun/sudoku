@@ -35,7 +35,7 @@ import {
 import { formatTime } from "../core/time.js";
 import { DIFFICULTY_INFO } from "./home.js";
 import { compileKeymap } from "../input/keymap.js";
-import { keyGuideRows, keycap } from "./keycap.js";
+import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 import { cellName, createGrid } from "../core/logic/grid.js";
@@ -462,10 +462,29 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
   const toolsBtn = /** @type {HTMLButtonElement} */ ($("open-play-tools"));
   const digitStrip = $("digit-strip");
   const colorStrip = $("color-strip");
+  /** 후보 위치 보기를 켤 때 바로 강조할 숫자: 고른 칸의 숫자·첫 메모, 없으면 판의 첫 메모 숫자 @param {Game} g */
+  const initialCandidateDigit = g => {
+    if (selected >= 0) {
+      if (g.board[selected] && candidateCells(g, g.board[selected]).length) return g.board[selected];
+      const selNotes = noteDigits(g.notes[selected]);
+      if (selNotes.length) return selNotes[0];
+    }
+    for (const d of DIGITS) if (candidateCells(g, d).length) return d;
+    return 0;
+  };
   const toggleStripMode = () => {
     if (!game || editing || paused || finished || hs) return;
     if (colorMode) pickingColor = !pickingColor;
-    else candidateDigit = candidateDigit === null ? 0 : null;
+    else {
+      candidateDigit = candidateDigit === null ? initialCandidateDigit(game) : null;
+      announce(
+        candidateDigit === null
+          ? "후보 위치 보기를 껐어요"
+          : candidateDigit
+            ? `후보 위치 보기: 후보 ${candidateDigit}의 메모 ${candidateCells(game, candidateDigit).length}칸`
+            : "후보 위치 보기: 아래 숫자를 눌러 후보 위치를 확인해요"
+      );
+    }
     render();
   };
   stripMode.addEventListener("click", () => toggleStripMode());
@@ -731,7 +750,10 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     colorBtn.setAttribute("aria-pressed", String(colorMode));
     stripModeLabel.textContent = colorMode ? "같은 색 선택" : "후보 위치 보기";
     stripMode.setAttribute("aria-pressed", String(colorMode ? pickingColor : candidateDigit !== null));
+    const viewingCandidates = !colorMode && !hs && !finished && !paused && candidateDigit !== null;
     boardEl.classList.toggle("is-color-mode", colorMode);
+    boardEl.classList.toggle("is-candidate-view", viewingCandidates);
+    digitStrip.classList.toggle("is-candidate-mode", viewingCandidates);
     digitStrip.classList.toggle("is-invisible", colorMode);
     digitStrip.inert = colorMode;
     colorStrip.classList.toggle("is-invisible", !colorMode);
@@ -789,20 +811,24 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
       const count = viewingNotes ? candidateCells(g, d).length : placed[d].length;
       const remaining = viewingNotes ? count : Math.max(0, 9 - count);
       const done = !viewingNotes && remaining === 0;
+      const empty = viewingNotes && count === 0;
       const meta = /** @type {HTMLElement} */ (chip.querySelector(".btn-meta"));
-      const text = done ? "" : String(remaining);
+      const text = done ? "" : viewingNotes ? `${count}칸` : String(remaining);
       if (done ? !meta.firstElementChild : meta.textContent !== text) {
         if (done) meta.replaceChildren(icon("check"));
         else meta.textContent = text;
       }
-      chip.classList.toggle("is-done", done);
+      chip.classList.toggle("is-done", done || empty);
       const label = viewingNotes
         ? `후보 ${d}, ${count}칸`
         : `${d}: ${done ? "9개 모두 놓음" : `${remaining}개 남음`}${count ? ", 눌러서 위치 보기" : ""}`;
       chip.setAttribute("aria-label", label);
       chip.title = label;
-      chip.setAttribute("aria-pressed", String(viewingNotes ? candidateDigit === d : sameSet(selection, placed[d])));
-      chip.disabled = locked || Boolean(hs);
+      chip.setAttribute(
+        "aria-pressed",
+        String(viewingNotes ? !empty && candidateDigit === d : sameSet(selection, placed[d]))
+      );
+      chip.disabled = locked || Boolean(hs) || empty;
     });
   };
 
@@ -838,7 +864,7 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     const fillCode = keymap.FILL[0];
     fillBtn
       .querySelector("kbd")
-      ?.replaceChildren(...(fillCode ? [el("span", { text: "Shift+" }), keycap(fillCode)] : []));
+      ?.replaceChildren(...(fillCode ? [textcap("Shift"), el("span", { text: "+" }), keycap(fillCode)] : []));
   };
 
   /** @param {number} i @param {boolean} [additive] */
