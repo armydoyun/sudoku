@@ -422,7 +422,7 @@ const explainRemotePairs = step => {
     ].map(([a, b]) => {
       const trace = step.cells.map((cell, idx) => `${cellName(cell)}(${idx % 2 === 0 ? a : b})`).join(", ");
       return frame(
-        `${cellName(first)}에 ${josa(a, "을")} 넣으면 이웃한 ${cellName(second)}에는 중복을 피해 ${josa(b, "이")} 들어가요. 이 규칙으로 사슬을 따라가면 순서대로 ${trace}가 되어, 마지막 ${cellName(last)}에는 ${josa(b, "이")} 들어가요.`,
+        `${cellName(first)}에 ${josa(a, "을")} 넣으면 이웃한 ${cellName(second)}에는 중복을 피해 ${josa(b, "이")} 들어가요. 이 규칙으로 사슬을 따라가면 순서대로 ${trace}이 되어, 마지막 ${cellName(last)}에는 ${josa(b, "이")} 들어가요.`,
         {
           cands: cands.map(mark => ({
             ...mark,
@@ -432,7 +432,7 @@ const explainRemotePairs = step => {
       );
     }),
     frame(
-      `어느 경우든 양 끝에 ${x}·${y}가 하나씩 들어가요. ${targetCells(step)}은 양 끝과 각각 행·열·상자 중 하나를 공유하므로 두 숫자 모두 넣을 수 없어요.`,
+      `어느 경우든 양 끝에 ${josa(`${x}·${y}`, "이")} 하나씩 들어가요. ${targetCells(step)}은 양 끝과 각각 행·열·상자 중 하나를 공유하므로 두 숫자 모두 넣을 수 없어요.`,
       { cands }
     ),
   ];
@@ -457,13 +457,13 @@ const explainFinnedFish = step => {
     frame(
       `${baseNames}에서 후보 ${digit}의 자리를 보세요. 지느러미(${finNames})를 빼면 나머지 자리는 모두 ${coverNames} 안에 있어요.${
         sashimi
-          ? ` 원래 ${FISH[n]} 자리 중 일부가 비어 있어 겉모양이 덜 채워져 보이지만, 지느러미가 빠지면 남은 자리들이 모두 ${coverNames} 안에 모여 같은 원리로 작동해요. 이 모양을 사시미 ${FISH[n]}라고 해요.`
+          ? ` 원래 ${FISH[n]} 자리 중 일부가 비어 있어 겉모양이 덜 채워져 보이지만, 지느러미가 빠지면 남은 자리들이 모두 ${coverNames} 안에 모여 같은 원리로 작동해요. 이 모양을 사시미 ${FISH[n]}${n === 2 ? "이라고" : "라고"} 해요.`
           : ""
       }`,
       { units: [...bases, ...covers], cands: [...core, ...fins] }
     ),
     frame(
-      `경우 1 · 지느러미 어디에도 ${josa(digit, "이")} 들어가지 않는다고 해 볼게요. ${baseNames}에서 ${josa(digit, "이")} 한 줄에 하나씩, 모두 ${n}번 들어가야 해요. 남은 자리는 ${coverNames}의 ${n}줄뿐이고, 같은 줄에는 ${josa(digit, "을")} 두 번 쓸 수 없어요. ${coverNames}의 자리를 하나라도 ${targets}에 내주면 ${baseNames}에는 ${n - 1}줄만 남아요.`,
+      `경우 1 · 지느러미 어디에도 ${josa(digit, "이")} 들어가지 않는다고 해 볼게요. ${baseNames}에서 ${josa(digit, "이")} 한 줄에 하나씩, 모두 ${n}번 들어가야 해요. 남은 자리는 ${coverNames}의 ${n}줄뿐이고, 같은 줄에는 ${josa(digit, "을")} 두 번 쓸 수 없어요. ${targets}에 ${josa(digit, "을")} 넣으면 ${coverNames} 중 한 줄을 먼저 써 버려서, ${baseNames}의 ${josa(digit, "이")} 쓸 수 있는 줄은 ${n - 1}개만 남아요. ${n}번을 채울 수 없어요.`,
       {
         units: [...bases, ...covers],
         cands: [
@@ -503,7 +503,7 @@ const explainEmptyRectangle = step => {
       { units: [house(box.unit)], cands: cross }
     ),
     frame(
-      `경우 1 · ${unitName(line.unit)}에서 ${josa(digit, "이")} 들어갈 수 있는 자리는 ${name(from)}와 ${name(to)} 두 곳뿐이에요. 먼저 ${name(to)}가 들어간다고 하면 같은 줄의 ${name([target, digit])}는 바로 빠져요.`,
+      `경우 1 · ${unitName(line.unit)}에서 ${josa(digit, "이")} 들어갈 수 있는 자리는 ${name(from)}와 ${name(to)} 두 곳뿐이에요. 먼저 ${name(to)}가 들어간다고 하면 같은 ${unitName(/** @type {number} */ (commonHouse(to[0], target)))}에 있는 ${name([target, digit])}는 바로 빠져요.`,
       {
         units: [house(line.unit)],
         cands: [...onCands([from]), ...onCands([to], "assumed-in"), ...onCands([[target, digit]], "assumed-out")],
@@ -566,7 +566,7 @@ const explainWing = ({ step, cands }) => {
         }
       ),
       frame(
-        `${josa(cellName(a), "과")} ${cellName(b)} 중 한 칸에는 반드시 ${josa(z, "이")} 들어가요. ${targets}에 ${josa(z, "을")} 넣으면 두 자리 각각과 같은 행·열·상자 중 하나에서 겹쳐요. 두 자리 모두를 막을 수 없으므로 이 후보는 빠져요.`,
+        `${josa(cellName(a), "과")} ${cellName(b)} 중 한 칸에는 반드시 ${josa(z, "이")} 들어가요. ${targets}에 ${josa(z, "을")} 넣으면 두 자리 각각과 같은 행·열·상자 중 하나에서 겹쳐 두 자리가 모두 막혀요. 둘 중 한 칸에는 ${josa(z, "이")} 꼭 들어가야 하므로 이 후보는 빠져요.`,
         {
           cells: [focus(a), focus(b)],
           cands: onCands([
@@ -638,7 +638,7 @@ const rectangleIntro = (corners, pair, floor, marks, cands) => {
     ),
     {
       ...frame(
-        `네 칸을 ${josa(p, "과")} ${ro(q)}만 채운다고 해 볼게요. 같은 행과 열에서 두 숫자를 한 번씩 써야 하니, 왼쪽 위가 ${p}면 같은 행과 열의 두 모서리는 ${q}, 맞은편은 ${p}예요. 아래 배치 1에서 두 숫자를 서로 바꾼 배치 2를 보세요. 행·열마다 두 숫자가 하나씩이고, 두 상자에도 두 숫자가 하나씩 남아요. 사각형 밖의 숫자를 그대로 둬도 두 배치가 모두 가능해져요. 이 퍼즐은 정답이 하나이므로 네 칸을 이 두 숫자로만 채울 수 없어요.`,
+        `네 칸을 ${josa(p, "과")} ${ro(q)}만 채운다고 해 볼게요. 같은 행과 열에서 두 숫자를 한 번씩 써야 하니, 왼쪽 위가 ${josa(p, "이면")} 같은 행과 열의 두 모서리는 ${q}, 맞은편은 ${josa(p, "이에요")}. 아래 배치 1에서 두 숫자를 서로 바꾼 배치 2를 보세요. 행·열마다 두 숫자가 하나씩이고, 두 상자에도 두 숫자가 하나씩 남아요. 사각형 밖의 숫자를 그대로 둬도 두 배치가 모두 가능해져요. 이 퍼즐은 정답이 하나이므로 네 칸을 이 두 숫자로만 채울 수 없어요.`,
         { cells: marks, cands: pairMarks }
       ),
       examples: [
@@ -677,7 +677,7 @@ const explainRectangle = ({ step, cands }) => {
       { cells: roof.map(focus), cands: onCands(roof.flatMap(extra)) }
     ),
     frame(
-      `${targetCells(step)}에 ${josa(x, "을")} 넣는다고 해 볼게요. 두 지붕 각각과 행·열·상자 중 하나를 공유하므로 지붕 어디에도 ${josa(x, "을")} 넣을 수 없게 돼요. 적어도 한 지붕에 필요한 숫자를 둘 다 막을 수 없어요.`,
+      `${targetCells(step)}에 ${josa(x, "을")} 넣는다고 해 볼게요. 두 지붕 각각과 행·열·상자 중 하나를 공유하므로 지붕 어디에도 ${josa(x, "을")} 넣을 수 없게 돼요. 지붕 중 적어도 한 칸에는 ${josa(x, "이")} 꼭 들어가야 하므로 이 후보는 빠져요.`,
       {
         cells: roof.map(focus),
         cands: onCands(roof.flatMap(extra)),
@@ -870,7 +870,7 @@ const explainBug = ({ step, cands }) => {
       { cells: [focus(cell)], cands: onCands(all.map(d => /** @type {Mark} */ ([cell, d]))) }
     ),
     frame(
-      `${cellName(cell)}의 행·열·상자에서 후보 ${digit}의 자리는 이 칸을 넣어 ${new Set(spots.map(list => list.length)).size === 1 ? `각각 ${spots[0].length}곳` : `${spots.map(list => list.length).join("·")}곳`}이에요. 이 칸의 ${josa(digit, "을")} 빼면 어느 단위에서나 자리가 두 곳씩 남아요.`,
+      `${cellName(cell)}의 행·열·상자에서 후보 ${digit}의 자리는 이 칸을 포함해 ${new Set(spots.map(list => list.length)).size === 1 ? `각각 ${spots[0].length}곳` : `${spots.map(list => list.length).join("·")}곳`}이에요. 이 칸의 ${josa(digit, "을")} 빼면 어느 단위에서나 자리가 두 곳씩 남아요.`,
       {
         units: CELL_UNITS[cell].map(house),
         cells: [focus(cell)],
@@ -1206,7 +1206,7 @@ const explainSueDeCoq = ({ step, cands }) => {
       { units: [line, box], cands: marks.filter(mark => mark.role === "on") }
     ),
     frame(
-      `바깥의 A(${cellList(lineSet)})는 ${lineName}에 있고 후보는 ${join(lineDigits)}예요. B(${cellList(boxSet)})는 ${boxName}에 있고 후보는 ${join(boxDigits)}예요. 두 목록은 서로 겹치지 않고, 둘 다 교차 칸의 후보에 포함돼요.`,
+      `바깥의 A(${cellList(lineSet)})는 ${lineName}에 있고 후보는 ${josa(join(lineDigits), "이에요")}. B(${cellList(boxSet)})는 ${boxName}에 있고 후보는 ${josa(join(boxDigits), "이에요")}. 두 목록은 서로 겹치지 않고, 둘 다 교차 칸의 후보에 포함돼요.`,
       { units: [line, box], cands: marks.filter(mark => mark.role === "a" || mark.role === "b") }
     ),
     frame(
@@ -1313,7 +1313,11 @@ const bothEndsText = (
   /** @type {Map<string, Mark[]>} */
   const groups = new Map();
   for (const target of targets) {
-    const key = `${josa(labels[0], "과")} ${meetPlace(target, first)}, ${josa(labels[1], "과")} ${meetPlace(target, last)}`;
+    const [here, there] = [meetPlace(target, first), meetPlace(target, last)];
+    const key =
+      here === there
+        ? `${labels[0]}, ${josa(labels[1], "과")} 모두 ${here}`
+        : `${josa(labels[0], "과")} ${here}, ${josa(labels[1], "과")} ${there}`;
     groups.set(key, [...(groups.get(key) ?? []), target]);
   }
   return [...groups].map(([key, list]) => `${markList(list)} 후보는 ${key} 함께 있어요.`).join(" ");
@@ -1507,7 +1511,7 @@ const explainBlossom = (step, petals) => {
   const choices = petals.map(({ digit }) => digit);
   return [
     frame(
-      `중심 ${cellName(stem)}의 후보는 ${join(choices)}예요. 어느 숫자가 들어가도 연결된 후보 묶음 하나가 잠겨요.`,
+      `중심 ${cellName(stem)}의 후보는 ${josa(join(choices), "이에요")}. 어느 숫자가 들어가도 연결된 후보 묶음 하나가 잠겨요.`,
       {
         cells: [focus(stem)],
         cands: onCands(choices.map(digit => [stem, digit])),
@@ -1520,7 +1524,7 @@ const explainBlossom = (step, petals) => {
       const remaining = digits.filter(value => value !== digit);
       const blocked = cands.filter(mark => mark.digit === digit).map(mark => mark.cell);
       return frame(
-        `${unitName(unit)} 안의 ${cells.length}칸에 후보 ${join(digits)}가 있어요. 중심 ${cellName(stem)}에 ${josa(digit, "을")} 넣으면 중심과 단위를 공유하는 ${cellList(blocked)}에서 ${digit} 후보가 빠져요. 묶음 안에서 숫자를 반복할 수 없어서 남은 ${join(remaining)}를 한 번씩 써야 해요. 그중 하나가 ${z}예요.`,
+        `${unitName(unit)} 안의 ${cells.length}칸에 후보 ${josa(join(digits), "이")} 있어요. 중심 ${cellName(stem)}에 ${josa(digit, "을")} 넣으면 중심과 단위를 공유하는 ${cellList(blocked)}에서 ${digit} 후보가 빠져요. 묶음 안에서 숫자를 반복할 수 없어서 남은 ${josa(join(remaining), "을")} 한 번씩 써야 해요. 그중 하나가 ${josa(z, "이에요")}.`,
         {
           cells: [focus(stem), ...cells.map(pattern)],
           units: [house(unit)],
@@ -1535,7 +1539,7 @@ const explainBlossom = (step, petals) => {
       );
     }),
     frame(
-      `${cellName(target)}는 모든 묶음의 ${z} 후보 자리를 봐요. 중심 칸에 무엇을 넣어도 이 칸이 보는 곳에 ${josa(z, "이")} 들어가요.`,
+      `${josa(cellName(target), "은")} 모든 묶음의 ${z} 후보 자리를 봐요. 중심 칸에 무엇을 넣어도 이 칸이 보는 곳에 ${josa(z, "이")} 들어가요.`,
       {
         cells: [focus(stem), pattern(target)],
         cands: step.visual.cands.filter(mark => mark.digit === z && mark.role === "on"),
@@ -1570,13 +1574,13 @@ const forcingEvidence = (cands, placed, cell, unit, digit) => {
   }
   const text = [...blockers]
     .map(([blocker, targets]) => {
+      const put = `${cellName(blocker[0])}에 ${josa(blocker[1], "을")} 넣으면`;
+      // 같은 칸의 다른 후보: 칸 이름을 되풀이하지 않는다("2행 6열에 1을 넣으면 그 칸의 7이 빠져요")
+      if (targets.every(([other]) => other === blocker[0]))
+        return `${put} 그 칸의 ${josa(join(targets.map(([, d]) => d)), "이")} 빠져요.`;
       const common = houseOf([blocker[0], ...targets.map(([other]) => other)]);
-      const where = targets.every(([other]) => other === blocker[0])
-        ? "같은 칸의 "
-        : common === undefined
-          ? ""
-          : `같은 ${unitName(common)}에 있는 `;
-      return `${cellName(blocker[0])}에 ${josa(blocker[1], "을")} 넣으면 ${where}${josa(markList(targets), "이")} 빠져요.`;
+      const where = common === undefined ? "" : `같은 ${unitName(common)}에 있는 `;
+      return `${put} ${where}${josa(markList(targets), "이")} 빠져요.`;
     })
     .join(" ");
   return {
@@ -1996,7 +2000,7 @@ const briefRectangle = ({ step, cands }) => {
         (mask, cell) => mask | cands[cell],
         roof.reduce((mask, cell) => mask | (cands[cell] & ~pairMask), 0)
       );
-      return `두 번째 해를 피하려면 지붕 ${cellList(roof)}에서 추가 숫자를 하나 이상 써야 해요. ${unitName(unit)}에서 지붕이 차지하는 한 자리와 ${cellList(extras)}가 함께 ${join(digitsOf(union))}를 모두 써요.`;
+      return `두 번째 해를 피하려면 지붕 ${cellList(roof)}에서 추가 숫자를 하나 이상 써야 해요. ${unitName(unit)}에서 지붕이 차지하는 한 자리와 ${josa(cellList(extras), "이")} 함께 ${josa(join(digitsOf(union)), "을")} 모두 써요.`;
     }
     case "unique-rectangle-4":
       return `${unitName(unit)}의 ${keep} 자리는 지붕 ${cellList(roof)}뿐이에요. 다른 지붕에 ${josa(gone, "이")} 오면 사각형이 ${ro(pair)}만 채워져 두 번째 해가 생겨요.`;
@@ -2004,7 +2008,7 @@ const briefRectangle = ({ step, cands }) => {
       return `${unitList(step.visual.units.map(mark => mark.unit))}의 ${gone} 자리가 네 모서리에 묶여 있어요. ${cellList(roof)} 쪽 대각선에 ${josa(gone, "을")} 넣으면 사각형이 ${ro(pair)}만 채워져 두 번째 해가 생겨요.`;
     default: {
       const [row, col] = CELL_UNITS[target];
-      return `${cellName(target)}에 ${josa(gone, "을")} 넣으면 ${unitName(row)}과 ${unitName(col)}의 ${keep}가 두 이웃 모서리로 밀려요. 맞은편 모서리에도 ${gone}만 남아 사각형이 ${ro(pair)}만 채워지고 두 번째 해가 생겨요.`;
+      return `${cellName(target)}에 ${josa(gone, "을")} 넣으면 ${unitName(row)}과 ${unitName(col)}의 ${josa(keep, "이")} 두 이웃 모서리로 밀려요. 맞은편 모서리에도 ${gone}만 남아 사각형이 ${ro(pair)}만 채워지고 두 번째 해가 생겨요.`;
     }
   }
 };
@@ -2062,8 +2066,15 @@ const briefRule = (scene, board) => {
   }
   if (step.technique === "hidden-single" && step.visual.units[0] && step.placements[0]) {
     const [{ unit }] = step.visual.units;
-    const [[, digit]] = step.placements;
-    return `${unitName(unit)}에서 후보 ${josa(digit, "을")} 살펴보세요. 다른 단위에 이미 놓인 숫자와 현재 후보를 확인하면 가능한 빈칸은 하나뿐이에요.`;
+    const [[cell, digit]] = step.placements;
+    const others = UNITS[unit].filter(other => other !== cell && !board[other]);
+    const fresh = createGrid(board).cands;
+    // 놓인 숫자로 막힌 칸과, 앞에서 후보를 지워 막힌 칸을 나눠 말한다
+    const noted = others.filter(other => fresh[other] & bit(digit)).length;
+    const reason = noted
+      ? `같은 행·열·상자에 이미 ${josa(digit, "이")} 있거나 후보에서 ${josa(digit, "이")} 빠져 있어요`
+      : `같은 행·열·상자에 이미 ${josa(digit, "이")} 있어요`;
+    return `${unitName(unit)}에서 ${josa(digit, "이")} 들어갈 자리를 찾아보세요. 다른 빈칸 ${others.length}곳은 ${reason}. 남는 자리는 하나뿐이에요.`;
   }
   if (/^(?:naked|hidden)-(?:pair|triple|quad)$/.test(step.technique) && step.visual.units[0]) {
     const [{ unit }] = step.visual.units;
@@ -2090,7 +2101,7 @@ const briefRule = (scene, board) => {
     const [[, z]] = step.eliminations;
     const who =
       step.technique === "xyz-wing"
-        ? `중심 ${cellName(a)}나 날개 ${cellName(b)}·${cellName(c)}`
+        ? `중심 ${josa(cellName(a), "이나")} 날개 ${cellName(b)}·${cellName(c)}`
         : `날개 ${cellName(b)}·${cellName(c)}`;
     return `중심 ${cellName(a)}에 어느 후보가 들어가도 ${who} 중 한 칸에는 ${josa(z, "이")} 들어가요. 이 자리들을 모두 보는 칸에서 ${josa(z, "을")} 지워요.`;
   }
@@ -2100,7 +2111,7 @@ const briefRule = (scene, board) => {
     const [, { from, to }] = step.visual.links;
     const x = from[1];
     const unit = strongHouse(cands, from, to);
-    return `${cellName(a)}와 ${cellName(b)}에 모두 ${josa(x, "을")} 넣으면 ${unitName(unit)}의 두 자리(${cellList([from[0], to[0]])})가 각각 막혀요. 그 단위에는 ${josa(x, "이")} 필요하므로 두 날개 중 하나에는 ${josa(z, "이")} 들어가요.`;
+    return `${josa(cellName(a), "과")} ${cellName(b)}에 모두 ${josa(x, "을")} 넣으면 ${unitName(unit)}의 두 자리(${cellList([from[0], to[0]])})가 각각 막혀요. 그 단위에는 ${josa(x, "이")} 필요하므로 두 날개 중 하나에는 ${josa(z, "이")} 들어가요.`;
   }
   if (step.technique.startsWith("unique-rectangle-") || step.technique === "hidden-rectangle") {
     return briefRectangle(scene);
