@@ -1464,9 +1464,13 @@ body[data-pad="hide"] .key-guide {
   row-gap: var(--space-1);
 }
 
-.strip-slot > .strip-mode {
+.strip-tools {
   grid-area: 1 / 1;
-  justify-self: start;
+  display: flex;
+  justify-content: space-between;
+}
+
+.strip-mode {
   width: calc(5 * var(--space-5));
 }
 

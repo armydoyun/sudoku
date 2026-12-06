@@ -6,7 +6,7 @@
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
 import { button, confirmButton, iconButton } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
-import { el } from "./dom.js";
+import { el, fillDialog } from "./dom.js";
 import { icon } from "./icons.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import {
@@ -470,7 +470,14 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       render();
     },
   });
-  digitStrip.before(stripMode);
+  const toolsBtn = button({
+    id: "open-play-tools",
+    label: "풀이 도구",
+    size: "s",
+    variant: "ghost",
+    onClick: () => openTools(),
+  });
+  digitStrip.before(el("div", { class: "strip-tools" }, stripMode, toolsBtn));
   const stripModeLabel = stripMode.querySelector(".btn-label");
   const fillLabel = fillBtn.querySelector(".btn-label");
   const fillKey = fillBtn.querySelector("kbd");
@@ -735,7 +742,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     colorStrip.inert = !colorMode;
     renderKeys(settings.keymap);
     const locked = finished || paused;
-    stripMode.disabled = locked || Boolean(hs) || editing;
+    toolsBtn.disabled = stripMode.disabled = locked || Boolean(hs) || editing;
     boardEl.inert = locked;
     if (locked) boardEl.setAttribute("aria-hidden", "true");
     else boardEl.removeAttribute("aria-hidden");
@@ -1432,12 +1439,52 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     if (selected >= 0) cells[selected].focus({ preventScroll: true });
   };
 
+  /** @param {Game} g */
+  const gameCandidates = g => {
+    const cands = createGrid(g.board).cands;
+    if (exercise) exercise.cands.forEach((mask, cell) => (cands[cell] &= mask));
+    return cands;
+  };
+
+  const openTools = () => {
+    if (!game || editing || paused || finished || hs) return;
+    const g = game;
+    const dialog = /** @type {HTMLDialogElement} */ ($("play-tools"));
+    const targets = [...selection].filter(i => !g.board[i]);
+    const recalculate = button({
+      id: "recalculate-notes",
+      label: "선택한 후보 다시 계산",
+      disabled: !targets.length || eliminates(),
+      onClick: () => {
+        dialog.close();
+        if (!resetNotes(g, targets, gameCandidates(g))) return;
+        saveGame(g);
+        clearHint("선택한 칸의 후보를 다시 계산했어요.");
+        render();
+      },
+    });
+    fillDialog(dialog, {
+      title: "풀이 도구",
+      body: el(
+        "div",
+        { class: "dialog-tools" },
+        recalculate,
+        el("p", {
+          class: "field-help",
+          text: "선택한 빈칸에서 현재 가능한 후보를 다시 적어요. 직접 지운 후보도 돌아올 수 있어요.",
+        })
+      ),
+      notice: el("p", { class: "notice-slot", role: "status" }),
+      actions: [],
+      closeId: "play-tools-close",
+    });
+    dialog.showModal();
+  };
+
   /** 후보 채우기(F): 판 전체, Shift와 함께 누르면 선택한 칸만 */
   const doFill = (selectedOnly = false) => {
     if (!game || paused || finished || editing || eliminates()) return;
-    const cands = createGrid(game.board).cands;
-    if (exercise) exercise.cands.forEach((mask, cell) => (cands[cell] &= mask));
-    if (!fillNotes(game, cands, selectedOnly ? selection : undefined)) {
+    if (!fillNotes(game, gameCandidates(game), selectedOnly ? selection : undefined)) {
       clearHint("채울 후보가 없어요.");
       return;
     }
@@ -1717,6 +1764,8 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
         hintBtn,
         stepBtn,
         fillBtn,
+        stripMode,
+        toolsBtn,
         colorBtn,
         ...colorChips,
         colorErase,
