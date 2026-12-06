@@ -226,6 +226,7 @@ const refreshHome = () => {
       difficulty: saved.difficulty,
       seed: saved.seed,
       left: emptyCount(saved),
+      total: saved.puzzle.filter(d => d === 0).length,
       elapsed: saved.elapsed,
       daily: saved.daily,
       custom: saved.custom,
@@ -415,7 +416,7 @@ const exitToMenu = () => {
   $("session-title").textContent = "";
   refreshHome();
   /** @type {HTMLElement | null} */ (
-    document.querySelector("#continue-game:not([hidden]), #mode-list .menu-row")
+    document.querySelector("#continue-card:not([hidden]) #continue-game, #mode-list .menu-row")
   )?.focus({
     preventScroll: true,
   });
@@ -790,9 +791,7 @@ const showCalendar = () =>
 
 $("go-home").addEventListener("click", showMenu);
 $("open-settings").addEventListener("click", showSettings);
-$("open-settings-row").addEventListener("click", showSettings);
 $("open-help").addEventListener("click", showHelp);
-$("open-help-row").addEventListener("click", showHelp);
 $("open-records").addEventListener("click", showRecords);
 $("open-library").addEventListener("click", showLibrary);
 $("open-calendar").addEventListener("click", showCalendar);

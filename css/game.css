@@ -131,7 +131,7 @@ body[data-screen="play"] .home {
 }
 
 /* ================= 첫 화면 =================
-   넓은 화면: [새 게임·번호로 열기 | 도구] 두 칸. 좁으면 한 칸. */
+   넓은 화면: [새 게임·다른 퍼즐 열기 | 배우기·기록과 도구] 두 칸. 좁으면 한 칸. */
 
 .home {
   width: min(1120px, 100%);
@@ -165,9 +165,10 @@ body[data-screen="play"] .home {
 
 .block-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   min-height: var(--control-h-s);
 }
 
@@ -175,8 +176,192 @@ body[data-screen="play"] .home {
   display: none;
 }
 
-#continue-game {
-  width: 100%;
+/* ---- 대표 카드: [이어서 하기 | 오늘의 퍼즐]. 넓으면 나란히, 좁으면 위아래. 하나뿐이면 한 줄을 다 쓴다 ----
+   카드 안: [제목 · 어떤 판] / [진행 막대] / [수치·배지 | 버튼]. 두 카드의 버튼은 같은 높이(카드 아래)에 놓인다 */
+.home-hero {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-2);
+}
+
+.hero-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "head head"
+    "bar bar"
+    "info action";
+  column-gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: var(--border-w) solid var(--border);
+  border-top: 4px solid var(--border-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.hero-card[hidden] {
+  display: none;
+}
+
+/* 진행 중인 판이 있을 때: 그 카드가 첫 화면의 주인공(강조 띠) */
+#continue-card {
+  border-top-color: var(--accent);
+}
+
+.hero-head {
+  grid-area: head;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hero-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.hero-sub {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--text-m);
+  line-height: 1.4;
+}
+
+.hero-sub:empty {
+  display: none;
+}
+
+/* 진행 막대: 처음 빈칸 중 채운 비율. 움푹한 홈 + 강조색 채움(슬라이더 막대와 같은 재료) */
+.hero-progress {
+  grid-area: bar;
+  align-self: start;
+  height: 6px;
+  margin-block: var(--space-3) var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
+}
+
+.hero-progress-fill {
+  display: block;
+  width: var(--progress, 0%);
+  height: 100%;
+  background: var(--accent);
+}
+
+/* 수치(남은 칸 · 시간): 계기판처럼 이름은 작게 위, 값은 고정폭 아래 */
+.hero-stats {
+  grid-area: info;
+  align-self: end;
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  min-width: 0;
+}
+
+.hero-stats > div {
+  display: grid;
+  gap: 2px;
+}
+
+.hero-stats dt {
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.hero-stats dd {
+  margin: 0;
+  font-family: var(--font-num);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.hero-badges {
+  grid-area: info;
+  align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-top: var(--space-3);
+}
+
+.hero-action {
+  grid-area: action;
+  align-self: end;
+}
+
+/* ---- 난이도 목록: 기초 · 중급 · 고급 · 전문가 묶음. 묶음 이름 옆 얇은 선, 넓으면 2열 ---- */
+.level-groups {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.level-group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.level-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.level-group-title::after {
+  content: "";
+  flex: 1;
+  height: var(--border-w);
+  background: var(--border);
+}
+
+.level-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* 묶음의 마지막 홀수 칸(전문가 묶음의 마스터)은 한 줄을 다 쓴다 → 긴 설명이 덜 꺾이고 빈 칸이 남지 않는다 */
+.level-grid > .menu-row:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 600px) {
+  .level-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- 다른 퍼즐 열기: [번호로 열기 | 직접 입력] 탭. 두 칸을 같은 자리에 겹쳐 높이가 늘 큰 쪽에 맞는다 ---- */
+.open-panels {
+  display: grid;
+  min-width: 0;
+}
+
+.open-panel {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.open-panel[inert] {
+  visibility: hidden;
 }
 
 /* 번호로 열기: 난이도 선택 + [번호 입력 | 열기] */
