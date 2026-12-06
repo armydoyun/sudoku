@@ -189,3 +189,72 @@ test('real puzzle snapshots: basic vs group+ALS; all edges and conclusions check
     console.log(JSON.stringify(rows));
     assert.ok(rows.some(r => r.extra > 0), 'expected at least one new conclusion on this fixed corpus');
 });
+
+test('after basic implication closure: extra relations at an actual baseline stall', () => {
+    const rows = [];
+    for (const [i, original] of [parse(EASTER), ...range(12).map(i => fixture(i + 1))].entries()) {
+        const { answer } = solve(original), b = original.slice(), m = masks(b); let rounds = 0, added = 0;
+        for (;;) {
+            singles(b, m); if (b.every(Boolean)) break;
+            const g = build(m, false), result = conclusions(g); validate(g, answer, result); assert.equal(result.exhausted, false);
+            if (!result.out.size) break;
+            rounds++; assert.ok(rounds <= 729);
+            for (const [n, p] of result.out) if (!p.truth) m[Math.floor(n / 9)] &= ~bit(n % 9);
+            for (const [n, p] of result.out) if (p.truth) { const c = Math.floor(n / 9), d = n % 9; b[c] = d + 1; m[c] = 0; for (const q of peers[c]) m[q] &= ~bit(d); }
+        }
+        if (b.every(Boolean)) { assert.deepEqual(b, answer); rows.push({ fixture: i || 'Easter Monster', rounds, solved: true }); continue; }
+        const g = build(m, true), full = conclusions(g); validate(g, answer, full); added = full.out.size;
+        const tight = conclusions(g, 10000); validate(g, answer, tight);
+        rows.push({ fixture: i || 'Easter Monster', rounds, remaining: b.filter(v => !v).length, added, visits: full.visits, exhausted: full.exhausted, tightAdded: tight.out.size, tightVisits: tight.visits, tightExhausted: tight.exhausted });
+    }
+    console.log(JSON.stringify({ closure: rows }));
+});
+test('visited-on-enqueue with unequal edge costs can miss a feasible path', () => {
+    const adj = range(4).map(() => new Map());
+    const edge = (a, b, cost) => adj[a].set(b, { cost });
+    edge(0, 1, 4); edge(0, 2, 1); edge(2, 1, 1); edge(1, 3, 2);
+    const seen = new Set([0]), queue = [[0, 0]];
+    for (const [a, cost] of queue) for (const [b, e] of adj[a]) {
+        if (cost + e.cost > 5 || seen.has(b)) continue; seen.add(b); queue.push([b, cost + e.cost]);
+    }
+    assert.equal(seen.has(3), false);
+    assert.equal(search({ adj }, 0, 3, { left: 100 }, 5).cost, 4);
+});
+
+test('diverse randomized full grids: fixed-point gain and bounded search', () => {
+    const randomFixture = seed => {
+        const random = rng(seed), b = Array(81).fill(0);
+        const fill = () => {
+            const m = masks(b); let c = -1, best = 10;
+            for (let i = 0; i < 81; i++) if (!b[i]) { const n = pop(m[i]); if (!n) return false; if (n < best) { c = i; best = n; } }
+            if (c < 0) return true;
+            for (const d of shuffle(digits(m[c]), random)) { b[c] = d + 1; if (fill()) return true; }
+            b[c] = 0; return false;
+        };
+        assert.ok(fill());
+        for (const c of shuffle(range(81), random)) { const v = b[c]; b[c] = 0; if (solve(b).count !== 1) b[c] = v; }
+        return b;
+    };
+    const apply = (b, m, out) => {
+        for (const [n, p] of out) if (!p.truth) m[Math.floor(n / 9)] &= ~bit(n % 9);
+        for (const [n, p] of out) if (p.truth) { const c = Math.floor(n / 9), d = n % 9; b[c] = d + 1; m[c] = 0; for (const q of peers[c]) m[q] &= ~bit(d); }
+    };
+    const rows = [];
+    for (let seed = 101; seed <= 124; seed++) {
+        const original = randomFixture(seed), { count, answer } = solve(original); assert.equal(count, 1);
+        const b = original.slice(), m = masks(b); let baseRounds = 0, betaRounds = 0, extra = 0, visits = 0, first = null, exhausted = false;
+        for (;;) {
+            singles(b, m); if (b.every(Boolean)) { assert.deepEqual(b, answer); break; }
+            const g = build(m, false), r = conclusions(g); validate(g, answer, r); assert.equal(r.exhausted, false);
+            if (r.out.size) { baseRounds++; apply(b, m, r.out); continue; }
+            const ext = build(m, true), full = conclusions(ext), tight = conclusions(ext, 10000); validate(ext, answer, full); validate(ext, answer, tight);
+            visits += full.visits; exhausted ||= full.exhausted;
+            first ??= { remaining: b.filter(v => !v).length, added: full.out.size, tight: tight.out.size, tightExhausted: tight.exhausted, visits: full.visits, groups: ext.groups.size, groupChecks: ext.groupChecks, board: b.join(''), masks: m.slice() };
+            if (!full.out.size) break;
+            betaRounds++; extra += full.out.size; apply(b, m, full.out);
+            assert.ok(baseRounds + betaRounds <= 729);
+        }
+        rows.push({ seed, clues: original.filter(Boolean).length, baseRounds, betaRounds, extra, visits, exhausted, solved: b.every(Boolean), first });
+    }
+    console.log(JSON.stringify({ diverse: rows }));
+});
