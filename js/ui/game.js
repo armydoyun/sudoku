@@ -4,9 +4,9 @@
 // 힌트 두 가지(설명은 판 위 그림 — js/ui/hint-overlay.js):
 //   다음 숫자(H): 1) 확정할 수 있는 칸과 필요한 해법 2) 근거를 장면으로 하나씩(H 다음, Shift+H 이전) 3) 넣기
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
-import { button, confirmButton, iconButton } from "./components.js";
+import { button, confirmButton, iconButton, toggle } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
-import { el, fillDialog } from "./dom.js";
+import { el, fieldRow, fillDialog } from "./dom.js";
 import { icon } from "./icons.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import {
@@ -25,6 +25,8 @@ import {
   place,
   restartGame,
   resetNotes,
+  restoreCheckpoint,
+  saveCheckpoint,
   toggleNote,
   redo,
   toggleNotes,
@@ -78,6 +80,7 @@ const techniqueSummary = counts => {
  * @param {{
  *   getSettings: () => Settings,
  *   onChange: (game: Game) => void,
+ *   onAutoCandidates: (on: boolean) => void,
  *   onWin: (game: Game) => Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
  *     daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
  *     achievements: string[],
@@ -88,7 +91,7 @@ const techniqueSummary = counts => {
  *   announce: (text: string) => void,
  * }} o
  */
-export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCustom, announce }) => {
+export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHome, onNext, onCustom, announce }) => {
   const boardEl = $("board");
   const boardWrap = /** @type {HTMLElement} */ (boardEl.parentElement);
   const padEl = $("pad");
@@ -683,6 +686,7 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
     const inspected = !colorMode && !hs && !finished && !paused ? (candidateDigit ?? 0) : 0;
     const peers = new Set(!multi && selected >= 0 ? PEERS[selected] : []);
     const carried = carriedEliminations();
+    const auto = settings.autoCandidates && !editing && !paused && !finished && !hs ? gameCandidates(g) : [];
     cells.forEach((cell, i) => {
       const d = g.board[i];
       const given = g.puzzle[i] !== 0;
@@ -690,26 +694,31 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
       const isHead = i === selected;
       // 메모에 있던 후보만 옅은 취소선으로 미리 보여 준다.
       const gone = d ? 0 : (carried.get(i) ?? 0) & g.notes[i];
-      const notes = d ? [] : noteDigits(g.notes[i] & ~gone);
+      const manual = d ? 0 : g.notes[i] & ~gone;
+      const automatic = !d && !g.notes[i] ? (auto[i] ?? 0) : 0;
+      const notes = noteDigits(manual || automatic);
       const mark = g.colors[i];
       if (mark) cell.style.setProperty("--mark", `var(--mark-${mark})`);
       else cell.style.removeProperty("--mark");
       cell.classList.toggle("has-mark", mark > 0);
       if (d) cell.textContent = String(d);
       else if (notes.length || gone)
-        cell.replaceChildren(notesGrid(g.notes[i] & ~gone, settings.highlightSame ? selValue : 0, gone, inspected));
+        cell.replaceChildren(
+          notesGrid(manual || automatic, settings.highlightSame ? selValue : 0, gone, automatic ? 0 : inspected)
+        );
       else cell.textContent = "";
+      cell.classList.toggle("has-auto-notes", Boolean(automatic));
       cell.setAttribute(
         "aria-label",
         `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
-          `${notes.length ? `, 메모 ${notes.join(" ")}` : ""}${errors.has(i) ? ", 실수" : ""}` +
+          `${notes.length ? `, ${automatic ? "자동 후보" : "메모"} ${notes.join(" ")}` : ""}${errors.has(i) ? ", 실수" : ""}` +
           `${mark ? `, 색 ${mark}` : ""}${multi && isHead ? ", 기준 셀" : ""}`
       );
       cell.setAttribute("aria-selected", String(isSelected));
       cell.tabIndex = !hs && i === (selected < 0 ? 0 : selected) ? 0 : -1;
       // 편집 중 넣은 숫자는 힌트(주어진 숫자) 모양으로
       cell.classList.toggle("is-given", given || (editing && d > 0));
-      cell.classList.toggle("has-notes", notes.length > 0);
+      cell.classList.toggle("has-notes", Boolean(manual));
       cell.classList.toggle("is-selected", isSelected);
       cell.classList.toggle("is-head", isHead);
       cell.classList.toggle("is-peer", peers.has(i));
@@ -1463,11 +1472,47 @@ export const mountGame = ({ getSettings, onChange, onWin, onHome, onNext, onCust
         render();
       },
     });
+    const automatic = toggle({
+      id: "auto-candidates",
+      checked: getSettings().autoCandidates,
+      onChange: on => {
+        onAutoCandidates(on);
+        render();
+      },
+    });
+    const checkpoint = () => {
+      saveCheckpoint(g);
+      saveGame(g);
+      dialog.close();
+      announce("체크포인트를 저장했어요");
+    };
+    const savePoint = g.checkpoint
+      ? confirmButton({ label: "체크포인트 교체", confirmLabel: "정말 교체", onConfirm: checkpoint })
+      : button({ label: "체크포인트 저장", onClick: checkpoint });
+    const restorePoint = button({
+      label: "체크포인트로 돌아가기",
+      disabled: !g.checkpoint,
+      onClick: () => {
+        dialog.close();
+        if (!restoreCheckpoint(g)) return;
+        saveGame(g);
+        clearHint("체크포인트로 돌아왔어요. 되돌리기로 복원 전 상태로 돌아갈 수 있어요.");
+        render();
+      },
+    });
     fillDialog(dialog, {
       title: "풀이 도구",
       body: el(
         "div",
         { class: "dialog-tools" },
+        fieldRow({
+          id: "auto-candidates",
+          label: "자동 후보 보기",
+          hint: "직접 메모가 없는 칸에 가능한 후보를 옅게 표시해요.",
+          control: automatic,
+        }),
+        el("div", { class: "actions-row" }, savePoint, restorePoint),
+        el("p", { class: "field-help", text: "체크포인트에는 현재 숫자·메모·색칠을 저장해요." }),
         recalculate,
         el("p", {
           class: "field-help",

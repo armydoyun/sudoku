@@ -27,6 +27,7 @@ import { isDailyKey } from "./daily.js";
  *   hints: number,
  *   daily: string | null,
  *   colors: number[],
+ *   checkpoint?: { board: number[], notes: number[], colors: number[] },
  *   custom: boolean,
  *   practice: string | null,
  *   practiceCandidates: number[] | null,
@@ -377,7 +378,7 @@ export const redo = game => swap(game, game.future, game.history);
 
 /**
  * from의 마지막 조작을 판에 적용하고, 적용하기 전 상태를 to에 쌓는다(되돌리기·다시 하기가 같은 모양).
- * 한 조작 안의 칸은 겹치지 않으므로 칸마다 바꾸기 전 값만 맞바꾸면 된다.
+ * 같은 칸의 숫자·메모와 색은 서로 독립적으로 맞바꾼다.
  * @param {Game} game
  * @param {Change[][]} from
  * @param {Change[][]} to
@@ -401,6 +402,30 @@ const swap = (game, from, to) => {
     })
   );
   return last[0][0];
+};
+
+/** @param {Game} game */
+export const saveCheckpoint = game => {
+  game.checkpoint = { board: [...game.board], notes: [...game.notes], colors: [...game.colors] };
+};
+
+/** 체크포인트 복원은 한 조작이다. 시간·실수·힌트 횟수는 계속 누적한다. @param {Game} game */
+export const restoreCheckpoint = game => {
+  const checkpoint = game.checkpoint;
+  if (!checkpoint) return false;
+  /** @type {Change[]} */
+  const changes = [];
+  for (let i = 0; i < CELLS; i++) {
+    if (game.board[i] !== checkpoint.board[i] || game.notes[i] !== checkpoint.notes[i])
+      changes.push([i, game.board[i], game.notes[i]]);
+    if (game.colors[i] !== checkpoint.colors[i]) changes.push([i, game.colors[i]]);
+  }
+  if (!changes.length) return false;
+  game.board = [...checkpoint.board];
+  game.notes = [...checkpoint.notes];
+  game.colors = [...checkpoint.colors];
+  commit(game, changes);
+  return true;
 };
 
 /** @param {Game} game */
@@ -462,6 +487,7 @@ export const serializeGame = game => ({
   daily: game.daily,
   colors: game.colors.join(""),
   custom: game.custom,
+  ...(game.checkpoint ? { checkpoint: game.checkpoint } : {}),
   ...(game.practice ? { practice: game.practice } : {}),
   ...(game.practiceCandidates ? { practiceCandidates: game.practiceCandidates.slice() } : {}),
 });
@@ -496,6 +522,7 @@ export const restartGame = game => {
   game.colors = Array(CELLS).fill(0);
   game.history = [];
   game.future = [];
+  delete game.checkpoint;
   game.elapsed = 0;
   game.mistakes = 0;
   game.hints = 0;
@@ -578,5 +605,20 @@ export const restoreGame = (raw, difficulties) => {
   game.hints = Number.isInteger(r.hints) && r.hints > 0 ? r.hints : 0;
   if (typeof r.colors === "string" && new RegExp(`^[0-${COLORS}]{81}$`).test(r.colors))
     game.colors = [...r.colors].map(Number);
+  const snapshot = r.checkpoint;
+  if (
+    snapshot &&
+    Array.isArray(snapshot.board) &&
+    snapshot.board.length === CELLS &&
+    snapshot.board.every((d, i) => isDigit(d) && (!puzzle[i] || d === puzzle[i])) &&
+    Array.isArray(snapshot.notes) &&
+    snapshot.notes.length === CELLS &&
+    snapshot.notes.every((mask, i) => isMask(mask) && (!puzzle[i] || mask === 0)) &&
+    Array.isArray(snapshot.colors) &&
+    snapshot.colors.length === CELLS &&
+    snapshot.colors.every(isColor)
+  ) {
+    game.checkpoint = { board: [...snapshot.board], notes: [...snapshot.notes], colors: [...snapshot.colors] };
+  }
   return game;
 };

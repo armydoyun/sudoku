@@ -710,6 +710,10 @@ body[data-pad="hide"] .key-guide {
   font-weight: 800;
 }
 
+.has-auto-notes .note {
+  color: var(--text-faint);
+}
+
 .note.is-inspected {
   color: var(--on-accent);
   background: var(--accent);

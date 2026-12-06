@@ -13,7 +13,14 @@ const records = () => {
 };
 
 test("백업에는 이 게임의 설정·기록·진행 중인 판·해법 연습만 담는다", () => {
-  for (const key of ["sudoku.settings", "sudoku.records", "sudoku.current", "sudoku.course", "sudoku.practice.x-wing"])
+  for (const key of [
+    "sudoku.settings",
+    "sudoku.records",
+    "sudoku.current",
+    "sudoku.library",
+    "sudoku.course",
+    "sudoku.practice.x-wing",
+  ])
     assert.ok(isBackupKey(key), key);
   for (const key of ["sudoku.hint-preview.checked", "tetris.records", "sudoku.practice.", "sudoku.records.old"])
     assert.ok(!isBackupKey(key), key);
@@ -36,6 +43,7 @@ test("백업에는 이 게임의 설정·기록·진행 중인 판·해법 연�
 test("내보낸 파일을 그대로 다시 읽으면 같은 값이고, 무엇이 들었는지 센다", () => {
   const stored = {
     "sudoku.records": records(),
+    "sudoku.library": [{ v: 3, seed: 7 }],
     "sudoku.practice.x-wing": { next: 3 },
     "sudoku.practice.aic": { next: 1 },
   };
