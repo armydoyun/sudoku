@@ -39,7 +39,8 @@ import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 import { cellName, createGrid } from "../core/logic/grid.js";
-import { findHint, findNextStep, techniqueName, techniqueTier } from "../core/hint.js";
+import { requestHint } from "../app/generate-client.js";
+import { techniqueName, techniqueTier } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
 import { explainStepForDetail } from "../core/hint-explanation.js";
@@ -151,6 +152,10 @@ export const mountGame = ({
   /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
   /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
   let hs = null;
+  /** 진행 중인 힌트 탐색 요청 번호(취소·상태 변경 시 증가해 늦은 결과를 버린다) */
+  let hintTicket = 0;
+  /** @type {"digit" | "step" | null} 현재 탐색 중인 힌트 종류 */
+  let findingHintType = null;
   /** 마지막으로 힌트 횟수를 센 판 상태(같은 판에서 다시 열거나 전환할 때 중복 증가 방지) */
   let lastHintState = "";
   /** 흐린 후보를 그린 칸(내 메모를 잠시 가린다) */
@@ -806,7 +811,8 @@ export const mountGame = ({
         (colorMode ? n > COLORS || (pickingColor && !g.colors.includes(n)) : multi && !noteMode);
     }
     for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn]) b.disabled = locked || editing;
-    hintBtn.disabled ||= eliminates();
+    hintBtn.disabled ||= eliminates() || findingHintType === "digit";
+    stepBtn.disabled ||= findingHintType === "step";
     fillBtn.disabled ||= eliminates() || selection.size === 0;
     for (const b of [colorBtn, ...colorChips, colorErase]) b.disabled = locked || Boolean(hs) || editing;
     for (const [i, chip] of colorChips.entries()) {
@@ -1172,8 +1178,17 @@ export const mountGame = ({
     render();
   };
 
+  /** 진행 중인 힌트 탐색 요청을 무효로 만들고 찾는 중 표시를 지운다 */
+  const cancelHintRequest = () => {
+    if (findingHintType === null) return;
+    hintTicket += 1;
+    findingHintType = null;
+    if (hintFeedback.textContent === "힌트를 찾는 중…") hintFeedback.textContent = "";
+  };
+
   /** @param {string} [text] 힌트 칸에 남길 글(없으면 안내 문구) */
   const clearHint = text => {
+    cancelHintRequest();
     resetPeek();
     if (hs) {
       selected = hs.selection.head;
@@ -1202,8 +1217,8 @@ export const mountGame = ({
   };
 
   const closeHint = () => {
-    if (!hs) return;
-    const trigger = hs.type === "digit" ? hintBtn : stepBtn;
+    if (!hs && findingHintType === null) return;
+    const trigger = (hs?.type ?? findingHintType) === "digit" ? hintBtn : stepBtn;
     clearHint();
     render();
     (cells[selected] ?? trigger).focus({ preventScroll: true });
@@ -1403,57 +1418,107 @@ export const mountGame = ({
   };
 
   /**
+   * 찾은 힌트를 화면 상태(hs)와 판에 반영한다(연습 판 동기 경로·Worker 비동기 경로 공용)
+   * @param {"digit" | "step"} type
+   * @param {import("../core/hint.js").Hint | null} hint
+   */
+  const applyFoundHint = (type, hint) => {
+    if (!game || !hint) return;
+    const frames = hintFrames(hint, game.board);
+    hs = {
+      type,
+      hint,
+      frames,
+      groups: hintGroups(hint, frames),
+      // 해법 단계들(장면 바의 칸은 group.scene으로 이 목록을 가리킨다. 시작 칸은 없음)
+      scenes: hint.kind === "step" ? hint.scenes : hint.kind === "next" ? [hint.scene] : [],
+      scene: 0,
+      selection: hs?.selection ?? { head: selected, cells: [...selection] },
+      showEvidence: true,
+    };
+    drag = null;
+    colorMode = false;
+    pickingColor = false;
+    candidateDigit = null;
+    setSingleSelection(-1);
+    const stateKey = `${game.board.join("")}|${game.notes.join(",")}`;
+    if (stateKey !== lastHintState) {
+      lastHintState = stateKey;
+      game.hints += 1;
+    }
+    saveGame(game);
+    showHint();
+    layoutHint();
+    if (touch.matches && hintCard.parentElement === hintDocks.narrow) {
+      const nav = $("hint-nav");
+      const bounds = nav.getBoundingClientRect();
+      if (bounds.top < 0 || bounds.bottom > innerHeight) {
+        (hintCard.offsetHeight <= innerHeight ? hintCard : nav).scrollIntoView({ block: "nearest" });
+      }
+    }
+  };
+
+  /**
    * 힌트 버튼·키: 같은 종류면 한 단계 더, 다른 종류거나 처음이면 새로 찾는다
    * @param {"digit" | "step"} [type] 없으면 지금 힌트를 앞으로(다음 장면 버튼)
    */
-  const hintForward = type => {
+  const hintForward = async type => {
     if (!game || paused || finished || editing) return;
     if (type === "digit" && eliminates()) return;
     if (type && (!hs || hs.type !== type)) {
+      if (findingHintType === type) return;
       const progress = checkPractice(game);
-      /** @type {import("../core/hint.js").Hint | null} */
-      const hint = progress
-        ? (progress.correction ?? { kind: "next", scene: progress.alternative ?? exercise })
-        : type === "digit"
-          ? findHint(game)
-          : findNextStep(game);
-      if (!hint) return;
-      const frames = hintFrames(hint, game.board);
-      hs = {
-        type,
-        hint,
-        frames,
-        groups: hintGroups(hint, frames),
-        // 해법 단계들(장면 바의 칸은 group.scene으로 이 목록을 가리킨다. 시작 칸은 없음)
-        scenes: hint.kind === "step" ? hint.scenes : hint.kind === "next" ? [hint.scene] : [],
-        scene: 0,
-        selection: hs?.selection ?? { head: selected, cells: [...selection] },
-        showEvidence: true,
-      };
-      drag = null;
-      colorMode = false;
-      pickingColor = false;
-      candidateDigit = null;
-      setSingleSelection(-1);
-      const stateKey = `${game.board.join("")}|${game.notes.join(",")}`;
-      if (stateKey !== lastHintState) {
-        lastHintState = stateKey;
-        game.hints += 1;
+      if (progress) {
+        /** @type {import("../core/hint.js").Hint | null} */
+        const hint = progress.correction ?? { kind: "next", scene: progress.alternative ?? exercise };
+        applyFoundHint(type, hint);
+        return;
       }
-      saveGame(game);
-      showHint();
-      layoutHint();
-      if (touch.matches && hintCard.parentElement === hintDocks.narrow) {
-        const nav = $("hint-nav");
-        const bounds = nav.getBoundingClientRect();
-        if (bounds.top < 0 || bounds.bottom > innerHeight) {
-          (hintCard.offsetHeight <= innerHeight ? hintCard : nav).scrollIntoView({ block: "nearest" });
+      const targetGame = game;
+      const boardSnap = targetGame.board.join("");
+      const notesSnap = targetGame.notes.join(",");
+      const ticket = ++hintTicket;
+      findingHintType = type;
+      hintFeedback.textContent = "힌트를 찾는 중…";
+      render();
+      try {
+        const hint = await requestHint(type, targetGame);
+        if (
+          ticket !== hintTicket ||
+          game !== targetGame ||
+          game.board.join("") !== boardSnap ||
+          game.notes.join(",") !== notesSnap ||
+          paused ||
+          finished ||
+          editing
+        ) {
+          if (ticket === hintTicket) {
+            findingHintType = null;
+            if (hintFeedback.textContent === "힌트를 찾는 중…") hintFeedback.textContent = "";
+            render();
+          }
+          return;
         }
+        findingHintType = null;
+        if (!hint) {
+          if (hintFeedback.textContent === "힌트를 찾는 중…") hintFeedback.textContent = "";
+          render();
+          return;
+        }
+        applyFoundHint(type, hint);
+      } catch {
+        if (ticket !== hintTicket) return;
+        findingHintType = null;
+        hintFeedback.textContent = "힌트를 찾지 못했어요. 다시 시도해 주세요.";
+        render();
       }
       return;
     }
-    if (!hs) return;
-    if (atLastHintFrame()) return hintApply();
+    if (findingHintType !== null || !hs) return;
+    if (atLastHintFrame()) {
+      hintApply();
+      return;
+    }
     goToFrame(hs.scene + 1);
   };
 
@@ -1666,6 +1731,7 @@ export const mountGame = ({
 
   const pause = () => {
     if (!game || paused || finished || editing) return;
+    cancelHintRequest();
     stopClock();
     paused = true;
     pauseCard.hidden = false;
@@ -1801,7 +1867,7 @@ export const mountGame = ({
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
     if (digit) input(Number(digit[1]), e.shiftKey);
     else if (e.key === "Escape") {
-      if (hs) closeHint();
+      if (hs || findingHintType !== null) closeHint();
       else if (colorMode) setColorMode(false);
       else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
       else onHome();
@@ -2022,6 +2088,7 @@ export const mountGame = ({
     },
     /** 화면을 떠날 때: 시간을 모으고 멈춘다 */
     leave() {
+      cancelHintRequest();
       if (editing) {
         editing = false;
         stageEl.classList.remove("is-editing");
@@ -2047,7 +2114,7 @@ export const mountGame = ({
      */
     back() {
       if (!game || finished || paused || editing) return false;
-      if (hs) closeHint();
+      if (hs || findingHintType !== null) closeHint();
       else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
       else pause();
       return true;

@@ -3,7 +3,9 @@
 // 개발용(ES 모듈)은 js/workers/generate.js를 모듈 Worker로 띄운다.
 import { runTask } from "../workers/tasks.js";
 
+/** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/generator.js").Level} Level */
+/** @typedef {import("../workers/tasks.js").HintGame} HintGame */
 /** @typedef {import("../workers/tasks.js").TaskName} TaskName */
 
 export const WORKER_SOURCE_GLOBAL = "__SUDOKU_GENERATOR__";
@@ -84,3 +86,23 @@ export const requestPuzzle = (seed, level) => request("puzzle", [seed, level]);
 export const requestPractice = (technique, seed) => request("practice", [technique, seed]);
 /** 해법 퀴즈 문제 하나 @param {{ technique: string, seed: number }} pick @param {number} seed @param {import("../core/quiz.js").QuizLevel} [level] */
 export const requestQuiz = (pick, seed, level) => request("quiz", level ? [pick, seed, level] : [pick, seed]);
+
+/**
+ * postMessage 구조화 복제에 안전한 필드만 추린다
+ * @param {Game} g
+ * @returns {HintGame}
+ */
+const pickHintGame = g => ({
+  puzzle: g.puzzle,
+  solution: g.solution,
+  board: g.board,
+  notes: g.notes,
+});
+
+/**
+ * 힌트 탐색("digit": 다음 숫자, "step": 다음 한 수)
+ * @param {"digit" | "step"} kind
+ * @param {Game} g
+ */
+export const requestHint = (kind, g) =>
+  kind === "digit" ? request("hint", [pickHintGame(g)]) : request("nextStep", [pickHintGame(g)]);

@@ -86,6 +86,15 @@ const waitBoard = async page => {
   await page.locator(".board-wrap:not(.is-loading) .cell.is-given").first().waitFor();
 };
 
+/** 힌트 탐색(Worker)이 끝나 힌트 카드가 그려질 때까지 */
+const waitHint = page =>
+  page.waitForFunction(() => {
+    const card = document.querySelector("#hint-card");
+    const chipText = document.querySelector("#hint-chip")?.textContent?.trim();
+    const feedback = document.querySelector("#hint-feedback")?.textContent ?? "";
+    return Boolean(card && !card.hasAttribute("hidden") && chipText) && !feedback.includes("찾는 중");
+  });
+
 /** 해법 연습은 열 때마다 새 판이다 → 정해진 판이 필요한 테스트는 예제 판을 "푸는 중"으로 저장해 두고 이어서 연다 */
 const savePractice = (page, id, sequence = 0) =>
   page.evaluate(
@@ -1357,6 +1366,7 @@ test("위치 짚기는 떨어진 칸·하우스·연결된 묶음에 같은 바�
   const { ctx, page, errors } = await openApp();
   await openPuzzle(page, SEED, "hard-plus");
   await page.locator("#hint").click();
+  await waitHint(page);
   const ref = page.locator("#hint-text .loc-ref").first();
   const show = async (target, expected) => {
     await ref.evaluate((node, data) => {
@@ -1477,6 +1487,7 @@ test("다음 숫자의 중간 단계: 취소선으로 미리 보고 마지막에
   await waitBoard(page);
   await page.keyboard.press("f"); // 후보 채우기: 지울 후보가 메모에 있게
   await page.locator("#hint").click();
+  await waitHint(page);
   const bar = page.locator(".hint-timeline");
   const apply = page.locator("#hint-apply");
   const gone = page.locator(".cell .note.is-gone");
@@ -1517,6 +1528,7 @@ test("다음 숫자의 중간 단계: 취소선으로 미리 보고 마지막에
 
   // 다음 장면 버튼으로 끝까지 가도 같다. 마지막 넣기 뒤에는 지운 후보가 메모에 없다
   await page.locator("#hint").click();
+  await waitHint(page);
   const next = page.locator('#hint-nav [aria-label="다음 장면"]');
   while (!(await next.isDisabled())) await next.click();
   await apply.click();
@@ -1537,6 +1549,7 @@ test("힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸�
   await page.locator("#continue-game").click();
   await waitBoard(page);
   await page.locator("#hint").click();
+  await waitHint(page);
   const next = page.locator('#hint-nav [aria-label="다음 장면"]');
   const groupTags = page.locator("#hint-text .hint-tag[data-group]");
   for (let k = 0; k < 20 && (await groupTags.count()) < 2; k++) await next.click();
@@ -1911,6 +1924,7 @@ test("Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거�
     await waitBoard(page);
     const hint = page.locator("#hint-step");
     await hint.click();
+    await waitHint(page);
     assert.match(await page.locator("#hint-chip").textContent(), /SK 루프/);
     assert.match(await hintText(page), /16칸/);
     await page.keyboard.press("End");
@@ -1918,10 +1932,12 @@ test("Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거�
     await page.locator("#hint-apply").click();
     for (let move = 0; move < 3; move++) {
       await hint.click();
+      await waitHint(page);
       await page.keyboard.press("End");
       await page.locator("#hint-apply").click();
     }
     await hint.click();
+    await waitHint(page);
     assert.match(await page.locator("#hint-chip").textContent(), /강제 네트/);
     // 자세히: 장면 바가 첫 가정 · 분기 · 경우 1 · 경우 2 · 결론으로 나뉜다
     assert.equal(await page.locator(".hint-timeline .timeline-seg").count(), 5);
@@ -1956,9 +1972,11 @@ test("Easter Monster: 단계가 아주 많은 다음 숫자 힌트도 장면 바
       await waitBoard(page);
       // 첫 다음 숫자(SK 루프를 거친다)를 넣고, 다음 숫자를 다시 보면 수십 단계짜리 힌트다
       await page.keyboard.press("h");
+      await waitHint(page);
       await page.keyboard.press("End");
       await page.locator("#hint-apply").click();
       await page.keyboard.press("h");
+      await waitHint(page);
       const segments = await page.locator(".hint-timeline .timeline-seg").count();
       assert.ok(segments > 40, `${viewport.width}: ${segments}단계`);
       const box = await page.evaluate(() => {
@@ -2279,6 +2297,7 @@ for (const viewport of [
       const bounds = await hint.boundingBox();
       assert.ok(bounds.y + bounds.height <= viewport.height, JSON.stringify(bounds));
       await hint.tap();
+      await waitHint(page);
       const nav = await page.locator("#hint-nav").boundingBox();
       assert.ok(nav.y >= 0 && nav.y + nav.height <= viewport.height, JSON.stringify(nav));
     }
@@ -2291,6 +2310,7 @@ test("390×844 터치: 힌트 장면을 열어도 보드가 고정되고 조작�
   await openPuzzle(page, SEED, "intro");
   const before = await page.locator("#board").boundingBox();
   await page.locator("#hint-step").tap();
+  await waitHint(page);
   const nav = await page.locator("#hint-nav").boundingBox();
   assert.ok(nav.y >= 0 && nav.y + nav.height <= 844, JSON.stringify(nav));
   assert.deepEqual(await page.locator("#board").boundingBox(), before);
@@ -2541,6 +2561,7 @@ test("힌트 적용 버튼과 장면 바는 결론을 열기 전에 답을 표�
   await openPuzzle(page, SEED, "intro");
   for (const trigger of ["#hint-step", "#hint"]) {
     await page.locator(trigger).click();
+    await waitHint(page);
     const apply = page.locator("#hint-apply");
     assert.equal(await apply.innerText(), "적용");
     assert.equal(await apply.isDisabled(), true);
@@ -2633,6 +2654,7 @@ test("다음 숫자: H로 칸·필요한 해법 → 근거 장면(그림)을 하
 
   // 1단계: 칸을 골라 주고 필요한 해법을 알린다(칸 테두리 그림)
   await page.keyboard.press("h");
+  await waitHint(page);
   assert.equal(await chip(page), "다음 숫자");
   assert.match(await hintText(page), /근거를 차례로 살펴볼게요/);
   assert.equal(await page.locator("#hint-apply").isDisabled(), true);
@@ -2691,6 +2713,7 @@ test("다음 한 수: G로 해법과 살펴볼 곳 → 근거 그림 → 적용(
   if (expected?.kind !== "next") return;
 
   await page.keyboard.press("g");
+  await waitHint(page);
   assert.match((await chip(page)) ?? "", / · (중급|고급)$/);
   assert.ok(await overlayCount(page, ".mark"));
   while (await page.locator("#hint-apply").isDisabled()) await page.keyboard.press("g");
@@ -2723,6 +2746,7 @@ test("후보 채우기(F)와 메모 확인: 정답이 빠진 메모를 먼저 �
   await cell(page, c).click();
   await page.keyboard.press(`Shift+Digit${solution[c]}`);
   await page.keyboard.press("g");
+  await waitHint(page);
   assert.equal(await chip(page), "메모 확인");
   assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "고치기");
   await page.locator("#hint-apply").click();
@@ -2737,6 +2761,7 @@ test("틀린 숫자: 힌트가 먼저 알리고 지운다. 결과 카드에 힌�
   await cell(page, empty).click();
   await page.keyboard.press(String((solution[empty] % 9) + 1));
   await page.keyboard.press("h");
+  await waitHint(page);
   assert.equal(await chip(page), "틀린 숫자");
   assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "지우기");
   await page.keyboard.press("h");
@@ -2785,6 +2810,7 @@ test("힌트 키도 설정에서 바꿀 수 있다", async () => {
   await page.keyboard.press("h");
   assert.equal(await chip(page), "");
   await page.keyboard.press("j");
+  await waitHint(page);
   assert.equal(await chip(page), "다음 숫자");
   assert.equal(await page.locator("#hint kbd > .keycap").textContent(), "J", "버튼 안 단축키는 키캡");
   await ctx.close();
@@ -2876,6 +2902,7 @@ test("위치 짚기 외곽선은 일반 구분선·상자 경계·판 테두리 
     try {
       await openPuzzle(page, SEED, "hard-plus");
       await page.locator("#hint").click();
+      await waitHint(page);
       const ref = page.locator("#hint-text .loc-ref").first();
       const [thin, thick, outline] = [gridThin, gridThick, outlineInk].map(rgb => rgb.toString(16).padStart(6, "0"));
       await page.addStyleTag({
@@ -3010,6 +3037,7 @@ test("힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선�
       await openHintFixture(page, 523658, "hidden-single");
       await setInks(page);
       await page.keyboard.press("g");
+      await waitHint(page);
       assert.equal(await page.locator(".board-lines .area-line-base").count(), 1);
       const { on, xs, ys } = await compare(page, zoom);
       // 오른쪽 위 상자의 각 변이 테두리 또는 구분선과 맞닿는지 실제로 그려진 띠에서 잰다.
@@ -3061,6 +3089,7 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   const selectedBefore = await page.locator(".cell.is-selected").getAttribute("data-index");
   const notesBefore = await page.locator(".cell .note").allTextContents();
   await page.locator("#hint-step").click();
+  await waitHint(page);
   assert.equal(await page.locator(".cell:is(.is-selected,.is-peer,.is-same)").count(), 0);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowLeft");
@@ -3139,6 +3168,7 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   await page.keyboard.press("Escape");
   await openHintFixture(page, 104742, "hidden-single");
   await page.locator("#hint-step").click();
+  await waitHint(page);
   assert.deepEqual(await hintGridErrors(page), []);
   assert.deepEqual(
     await house.evaluateAll(nodes => nodes.map(node => Number(node.dataset.cell))),
@@ -3149,6 +3179,7 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   const beforeClose = await page.locator(".cell[tabindex='0']").count();
   assert.equal(beforeClose, 0);
   await page.keyboard.press("h");
+  await waitHint(page);
   assert.equal(await page.locator(".cell.is-selected").count(), 0, "힌트 종류를 바꿔도 선택을 복구하지 않는다");
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#hint-card").isVisible(), false);
@@ -3162,6 +3193,7 @@ test("긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지�
   const step = await openHintFixture(page, 523658, "aic");
   assert.ok(step.visual.links.length >= 7);
   await page.keyboard.press("g");
+  await waitHint(page);
   const card = page.locator("#hint-card");
   const next = card.getByRole("button", { name: "다음 장면" });
   const prev = card.getByRole("button", { name: "이전 장면" });
@@ -3250,6 +3282,7 @@ test("XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽�
   const { ctx, page } = await openApp();
   await openHintFixture(page, 733116, "xy-wing");
   await page.keyboard.press("g");
+  await waitHint(page);
   assert.match(await hintText(page), /중심 A.*날개 B.*날개 C/);
   let previous;
   for (const scheme of ["light", "dark"]) {
@@ -3297,6 +3330,7 @@ test("유니크 렉탱글: 두 가상 배치는 설명 카드에서만 보여 �
   await openHintFixture(page, 3246612, "unique-rectangle-1");
   const before = await boardDigits(page);
   await page.keyboard.press("g");
+  await waitHint(page);
   await page.keyboard.press("g");
   const examples = await page
     .locator(".hint-example")
@@ -3331,6 +3365,7 @@ test("넓은 화면: 설명 카드는 오른쪽 칸에 머물러 판을 가리�
   const scrollable = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
   const before = await scrollable();
   await page.keyboard.press("g");
+  await waitHint(page);
   const card = page.locator("#hint-card");
   assert.equal(await page.locator("#hint-dock > #hint-card").count(), 1);
   assert.equal(await card.evaluate(node => node.classList.contains("is-floating")), false);
@@ -3350,6 +3385,7 @@ test("넓은 화면: 설명 카드는 오른쪽 칸에 머물러 판을 가리�
   await page.getByRole("button", { name: "힌트 닫기" }).evaluate(button => button.click());
   assert.ok(await page.locator("#key-guide").isVisible());
   await page.keyboard.press("g");
+  await waitHint(page);
   await page.setViewportSize({ width: 390, height: 800 });
   // 좁아지면 숫자 패드 자리로 옮기고, 패드는 자리만 남긴다
   await page.waitForFunction(() => document.querySelector("#hint-dock-pad > #hint-card") !== null);
@@ -3376,6 +3412,7 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
     await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light" });
     const before = await geometry(board);
     await page.keyboard.press("g");
+    await waitHint(page);
     await page.setViewportSize({ width, height: 601 });
     const scrollBefore = await page.evaluate(() => scrollY);
     const start = await geometry(controls);
@@ -3396,6 +3433,7 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
     assert.deepEqual(await geometry(board), before);
   }
   await page.keyboard.press("g");
+  await waitHint(page);
   await page.setViewportSize({ width: 390, height: 740 });
   // 좁아지면 카드는 숫자 패드 자리로 옮겨진다(화면 크기 변경 이벤트 뒤) — 옮겨진 다음에 잰다
   await page.waitForFunction(() => document.querySelector("#hint-dock-pad > #hint-card") !== null);
@@ -3611,4 +3649,59 @@ test("업적: 첫 판을 끝내면 결과 카드에 새 업적, 기록 창에 �
   assert.equal(await records.locator('[data-achievement="wins-10"] .achievement-progress').textContent(), "1/10");
   assert.equal(await records.locator('[data-stat="perfect"] dd').textContent(), "1회");
   await ctx.close();
+});
+
+test("Easter Monster: 긴 힌트를 찾는 동안에도 화면이 멈추지 않고 다른 버튼을 누를 수 있다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    const logo = page.locator("#go-home");
+    for (let i = 0; i < 7; i++) await logo.click();
+    await waitBoard(page);
+    await page.keyboard.press("h");
+    await waitHint(page);
+    await page.keyboard.press("End");
+    await page.locator("#hint-apply").click();
+
+    await page.keyboard.press("h");
+    await page.waitForFunction(() => (document.querySelector("#hint-feedback")?.textContent ?? "").includes("찾는 중"));
+    await page.locator("#color-mode").click();
+    assert.equal(await page.locator("#color-mode").getAttribute("aria-pressed"), "true");
+    await waitHint(page);
+    assert.equal(await chip(page), "다음 숫자");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("힌트를 찾는 중에 숫자를 넣으면 진행 중인 요청이 취소되어 지난 결과가 뜨지 않는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    await page.addInitScript(() => {
+      const post = Worker.prototype.postMessage;
+      const held = [];
+      Worker.prototype.postMessage = function (message, ...args) {
+        if (message?.task === "hint") held.push(() => post.call(this, message, ...args));
+        else post.call(this, message, ...args);
+      };
+      addEventListener("release-hint", () => held.splice(0).forEach(send => send()));
+    });
+    await page.reload();
+    const { puzzle, solution } = await openPuzzle(page, SEED, "medium");
+    const empty = puzzle.indexOf(0);
+
+    await page.keyboard.press("h");
+    await page.waitForFunction(() => (document.querySelector("#hint-feedback")?.textContent ?? "").includes("찾는 중"));
+    await cell(page, empty).click();
+    await page.keyboard.press(String(solution[empty]));
+    assert.equal(await hintFeedback(page), "");
+
+    await page.evaluate(() => dispatchEvent(new Event("release-hint")));
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator("#hint-card").isVisible(), false);
+    assert.equal(await chip(page), "");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
 });

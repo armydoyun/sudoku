@@ -1,13 +1,20 @@
-// 화면 밖에서 하는 무거운 일: 퍼즐 생성(난이도 재기), 새 해법 연습 판, 해법 퀴즈 문제.
+// 화면 밖에서 하는 무거운 일: 퍼즐 생성(난이도 재기), 새 해법 연습 판, 해법 퀴즈 문제, 힌트 탐색.
 // Worker(js/workers/generate.js)와, Worker를 쓸 수 없을 때의 이 자리 생성(js/app/generate-client.js)이 같이 쓴다.
 import { generatePuzzle } from "../core/generator.js";
+import { findHint, findNextStep } from "../core/hint.js";
 import { generatePractice } from "../core/practice.js";
 import { quizQuestion } from "../core/quiz.js";
+
+/** @typedef {Pick<import("../core/game.js").Game, "puzzle" | "solution" | "board" | "notes">} HintGame */
 
 export const TASKS = Object.freeze({
   puzzle: generatePuzzle,
   practice: generatePractice,
   quiz: quizQuestion,
+  /** @param {HintGame} g */
+  hint: g => findHint(/** @type {import("../core/game.js").Game} */ (g)),
+  /** @param {HintGame} g */
+  nextStep: g => findNextStep(/** @type {import("../core/game.js").Game} */ (g)),
 });
 
 /** @typedef {typeof TASKS} Tasks */

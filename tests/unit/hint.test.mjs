@@ -15,6 +15,7 @@ import {
 import { samplePuzzle } from "../../js/core/generator.js";
 import { nextHintStep } from "../../js/core/logic/extended.js";
 import { findHint, findNextStep, hintGrid } from "../../js/core/hint.js";
+import { runTask } from "../../js/workers/tasks.js";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
 import { TECHNIQUE_BY_ID, applyStep, solveLogically } from "../../js/core/logic/index.js";
 import {
@@ -316,4 +317,17 @@ test("힌트 설명 레퍼런스: 그룹(A·B·C), 중심·날개, 링크, 지�
   });
   const found = acronymParts.filter(p => p.group).map(p => p.text);
   assert.deepEqual(found, ["A 그룹", "B 그룹"]);
+});
+
+test("Worker 힌트 작업: runTask('hint' | 'nextStep')는 findHint · findNextStep과 같고 구조화 복제 후에도 같다", () => {
+  const game = createGame(4242, "expert");
+  const pick = { puzzle: game.puzzle, solution: game.solution, board: game.board, notes: game.notes };
+  for (const [task, fn] of /** @type {const} */ ([
+    ["hint", findHint],
+    ["nextStep", findNextStep],
+  ])) {
+    const actual = runTask(task, [pick]);
+    assert.deepEqual(actual, fn(game));
+    assert.deepEqual(structuredClone(actual), actual);
+  }
 });
