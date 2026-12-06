@@ -2340,10 +2340,18 @@ test("힌트 설명 설정: 요약은 핵심 규칙과 결론을, 자세히는 �
   assert.match(await hintText(page), /상자에서.*자리는 모두 .*행 안에 있어요/);
   assert.equal(await page.locator("#hint-apply").isDisabled(), true);
   assert.equal(await page.locator("#board .mark-off").count(), 0);
-  await page.locator('#hint-nav [aria-label="다음 장면"]').click();
+  await page.keyboard.press("ArrowRight");
   assert.equal(await dots.textContent(), "2/2");
   assert.equal(await page.locator("#hint-apply").isEnabled(), true);
   assert.ok(await page.locator("#board .mark-off").count());
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await dots.textContent(), "1/2");
+  await page.locator("#hint-detail-toggle").click();
+  assert.equal(await dots.textContent(), "1/4");
+  await page.keyboard.press("End");
+  assert.equal(await dots.textContent(), "4/4");
+  await page.keyboard.press("Home");
+  assert.equal(await dots.textContent(), "1/4");
   await ctx.close();
 });
 

@@ -81,6 +81,7 @@ const techniqueSummary = counts => {
  *   getSettings: () => Settings,
  *   onChange: (game: Game) => void,
  *   onAutoCandidates: (on: boolean) => void,
+ *   onHintDetail?: (detail: "full" | "brief") => void,
  *   onWin: (game: Game) => Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
  *     daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
  *     achievements: string[],
@@ -91,7 +92,17 @@ const techniqueSummary = counts => {
  *   announce: (text: string) => void,
  * }} o
  */
-export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHome, onNext, onCustom, announce }) => {
+export const mountGame = ({
+  getSettings,
+  onChange,
+  onAutoCandidates,
+  onHintDetail,
+  onWin,
+  onHome,
+  onNext,
+  onCustom,
+  announce,
+}) => {
   const boardEl = $("board");
   const boardWrap = /** @type {HTMLElement} */ (boardEl.parentElement);
   const padEl = $("pad");
@@ -141,6 +152,8 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
   /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
   /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene | undefined>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
   let hs = null;
+  /** 마지막으로 힌트 횟수를 센 판 상태(같은 판에서 다시 열거나 전환할 때 중복 증가 방지) */
+  let lastHintState = "";
   /** 흐린 후보를 그린 칸(내 메모를 잠시 가린다) */
   let ghosted = new Set();
   const hintBtn = /** @type {HTMLButtonElement} */ ($("hint"));
@@ -198,6 +211,16 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     showHint();
   });
   $("hint-nav").before(comparison.element);
+  const detailBtn = button({
+    id: "hint-detail-toggle",
+    label: "요약",
+    size: "s",
+    variant: "ghost",
+    class: "hint-detail-toggle",
+    onClick: () => toggleHintDetail(),
+  });
+  const detailBtnLabel = /** @type {HTMLElement} */ (detailBtn.querySelector(".btn-label"));
+  hintDots.before(detailBtn);
   $("hint-head").append(iconButton({ icon: "close", label: "힌트 닫기", onClick: () => closeHint() }));
   // 설명 카드 자리: 입력 영역 위에 겹쳐 둔다 — 넓은 화면은 오른쪽 칸의 키보드 안내 자리(#hint-dock),
   // 좁은 화면은 판 아래 숫자 패드 자리(#hint-dock-pad). 판을 가리지 않고, 장면이 바뀌어도 자리·크기가 그대로다.
@@ -1198,6 +1221,15 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     skipBtn.disabled = nextBtn.disabled;
     applyBtn.disabled = locked || !atLastHintFrame();
     // 꺼진 이유를 알린다(마우스를 올리면 보이고, 화면 읽기에도 읽힌다)
+    const canToggleDetail = Boolean(hs && (hs.hint.kind === "step" || hs.hint.kind === "next"));
+    const isBrief = getSettings().hintDetail === "brief";
+    detailBtn.classList.toggle("is-invisible", !canToggleDetail);
+    detailBtn.inert = !canToggleDetail;
+    detailBtn.disabled = locked || !canToggleDetail;
+    detailBtnLabel.textContent = isBrief ? "자세히" : "요약";
+    const detailTip = isBrief ? "자세히 설명으로 전환" : "요약 설명으로 전환";
+    detailBtn.setAttribute("aria-label", detailTip);
+    detailBtn.title = detailTip;
     const why = !locked && hs && !atLastHintFrame() ? "마지막 장면에서 적용할 수 있어요" : "";
     applyBtn.title = why;
     if (why) applyBtn.setAttribute("aria-description", why);
@@ -1389,7 +1421,11 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
       pickingColor = false;
       candidateDigit = null;
       setSingleSelection(-1);
-      game.hints += 1;
+      const stateKey = `${game.board.join("")}|${game.notes.join(",")}`;
+      if (stateKey !== lastHintState) {
+        lastHintState = stateKey;
+        game.hints += 1;
+      }
       saveGame(game);
       showHint();
       layoutHint();
@@ -1412,6 +1448,24 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     if (!hs || !game) return;
     hs.scene = Math.max(0, Math.min(hs.frames.length - 1, frame));
     showHint();
+  };
+
+  /** 힌트 카드 안에서 자세히/요약 설명을 즉시 전환한다(힌트 횟수는 늘리지 않는다) */
+  const toggleHintDetail = () => {
+    if (!hs || !game || paused || finished) return;
+    if (hs.hint.kind !== "step" && hs.hint.kind !== "next") return;
+    const nextDetail = getSettings().hintDetail === "brief" ? "full" : "brief";
+    const wasLast = atLastHintFrame();
+    onHintDetail?.(nextDetail);
+    const frames = hintFrames(hs.hint, game.board);
+    hs = {
+      ...hs,
+      frames,
+      groups: hintGroups(hs.hint, frames),
+      scene: wasLast ? frames.length - 1 : 0,
+    };
+    showHint();
+    layoutHint();
   };
 
   /** 이전 장면(Shift+힌트 키) */
@@ -1703,6 +1757,28 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
       }
       return;
     }
+    if (hs && !(e.target instanceof Element && e.target.closest('[role="radiogroup"], [role="slider"]'))) {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        hintBack();
+        return;
+      }
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (!atLastHintFrame()) goToFrame(hs.scene + 1);
+        return;
+      }
+      if (e.key === "Home") {
+        e.preventDefault();
+        goToFrame(0);
+        return;
+      }
+      if (e.key === "End") {
+        e.preventDefault();
+        goToFrame(hs.frames.length - 1);
+        return;
+      }
+    }
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
     if (digit) input(Number(digit[1]), e.shiftKey);
     else if (e.key === "Escape") {
@@ -1783,6 +1859,7 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     prepare(difficulty) {
       stopClock();
       exercise = null;
+      lastHintState = "";
       clearHint();
       game = null;
       headerShare.disabled = false;
@@ -1853,6 +1930,7 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
     edit(board = Array(CELLS).fill(0), message = "") {
       stopClock();
       exercise = null;
+      lastHintState = "";
       clearHint();
       boardWrap.classList.remove("is-loading");
       const blank = Array(CELLS).fill(0);
@@ -1898,6 +1976,7 @@ export const mountGame = ({ getSettings, onChange, onAutoCandidates, onWin, onHo
       document.body.classList.remove("is-editing");
       boardWrap.classList.remove("is-loading");
       stopClock();
+      lastHintState = "";
       game = next;
       exercise = practiceScene(next);
       headerShare.disabled = Boolean(exercise);

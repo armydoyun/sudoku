@@ -1627,6 +1627,57 @@ const briefRule = step => {
       return `지느러미가 모두 빠지면 ${josa(covers, "은")} ${bases} 안에서 ${josa(digit, "을")} 하나씩 채워요. 지느러미에 하나라도 들어가면 ${box}의 다른 자리에서는 ${josa(digit, "이")} 빠져요. 두 경우에 공통으로 빠지는 후보를 찾아요.`;
     }
   }
+  if (step.technique === "full-house" && step.visual.units[0] && step.placements[0]) {
+    const [{ unit }] = step.visual.units;
+    const [[cell]] = step.placements;
+    return `${unitName(unit)}에서 남은 빈칸은 ${cellName(cell)} 하나뿐이에요. 이 단위에 빠진 숫자가 바로 이 칸에 들어가요.`;
+  }
+  if (step.technique === "naked-single" && step.placements[0]) {
+    const [[cell]] = step.placements;
+    return `${cellName(cell)}의 행·열·상자에 이미 놓인 숫자를 빼면 이 칸에 들어갈 수 있는 후보는 하나뿐이에요.`;
+  }
+  if (step.technique === "hidden-single" && step.visual.units[0] && step.placements[0]) {
+    const [{ unit }] = step.visual.units;
+    const [[cell, digit]] = step.placements;
+    return `${unitName(unit)}에서 숫자 ${josa(digit, "이")} 들어갈 수 있는 자리는 ${cellName(cell)} 하나뿐이에요.`;
+  }
+  if (/^(?:naked|hidden)-(?:pair|triple|quad)$/.test(step.technique) && step.visual.units[0]) {
+    const [{ unit }] = step.visual.units;
+    const digits = join(step.digits);
+    const cells = cellList(step.cells);
+    return step.technique.startsWith("hidden-")
+      ? `${unitName(unit)}에서 ${josa(digits, "이")} 들어갈 수 있는 자리는 ${cells}뿐이에요. 이 칸들에 함께 적힌 다른 후보를 지워요.`
+      : `${unitName(unit)}의 ${cells}에는 후보 ${digits}만 남아 있어요. ${unitName(unit)}의 다른 칸에서 이 후보들을 지워요.`;
+  }
+  if (["x-wing", "swordfish", "jellyfish", "franken-swordfish"].includes(step.technique)) {
+    const bases = unitList(step.visual.units.filter(mark => mark.role === "base").map(mark => mark.unit));
+    const covers = unitList(step.visual.units.filter(mark => mark.role === "cover").map(mark => mark.unit));
+    const [digit] = step.digits;
+    return `${bases}에서 후보 ${digit}의 자리는 모두 ${covers} 안에 있어요. ${covers}의 ${bases} 바깥 자리에서 후보 ${josa(digit, "을")} 지워요.`;
+  }
+  if ((step.technique === "skyscraper" || step.technique === "two-string-kite") && step.chain) {
+    const [[a1, digit], [a2], [b1], [b2]] = step.chain;
+    const [ua, ub] = step.visual.units.map(mark => mark.unit);
+    const meet = commonHouse(a2, b1);
+    return `${josa(unitName(ua), "과")} ${unitName(ub)}의 후보 ${digit} 두 쌍이 ${meet === undefined ? "한 단위" : unitName(meet)}에서 만나, 반대쪽 끝 ${josa(cellName(a1), "과")} ${cellName(b2)} 중 한 칸에는 반드시 ${josa(digit, "이")} 들어가요.`;
+  }
+  if ((step.technique === "xy-wing" || step.technique === "xyz-wing") && step.eliminations[0]) {
+    const [a, b, c] = step.cells;
+    const [[, z]] = step.eliminations;
+    const who =
+      step.technique === "xyz-wing"
+        ? `중심 ${cellName(a)}나 날개 ${cellName(b)}·${cellName(c)}`
+        : `날개 ${cellName(b)}·${cellName(c)}`;
+    return `중심 ${cellName(a)}에 어느 후보가 들어가도 ${who} 중 한 칸에는 ${josa(z, "이")} 들어가요. 이 자리들을 모두 보는 칸에서 ${josa(z, "을")} 지워요.`;
+  }
+  if (step.technique === "w-wing" && step.eliminations[0]) {
+    const [a, b] = step.cells;
+    const [[, z]] = step.eliminations;
+    return `${josa(cellName(a), "과")} ${josa(cellName(b), "은")} 같은 두 후보를 갖고 강한 링크로 이어져, 둘 중 한 칸에는 반드시 ${josa(z, "이")} 들어가요. 두 칸을 모두 보는 칸에서 ${josa(z, "을")} 지워요.`;
+  }
+  if (step.technique.startsWith("unique-rectangle-") || step.technique === "hidden-rectangle") {
+    return `${cellList(step.cells.slice(0, 4))} 네 칸을 ${ro(join(step.digits))}만 채우면 해가 둘이 돼요. 유일한 해를 지키도록 사각형과 겹치는 후보를 정리해요.`;
+  }
   return SUMMARY[step.technique];
 };
 

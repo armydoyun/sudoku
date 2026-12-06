@@ -49,7 +49,7 @@ export const createTimeline = ({ onJump }) => {
     const g = groupOf(frame);
     if (!g) return;
     const k = groups.indexOf(g);
-    tipTitle.textContent = `${k + 1}/${groups.length}단계 · ${g.title}`;
+    tipTitle.textContent = groups.length > 1 ? `${k + 1}/${groups.length}단계 · ${g.title}` : g.title;
     tipDetail.textContent = g.detail;
     tipFrame.textContent = `장면 ${frame + 1}/${total}`;
     const width = element.clientWidth;
@@ -160,7 +160,7 @@ export const createTimeline = ({ onJump }) => {
         hideTip();
       }
       current = frame;
-      const visible = groups.length > 1;
+      const visible = groups.length > 1 || total >= 6;
       element.classList.toggle("is-invisible", !visible);
       element.inert = !visible;
       groups.forEach((g, i) => {
@@ -175,7 +175,9 @@ export const createTimeline = ({ onJump }) => {
       element.setAttribute("aria-valuenow", String(frame + 1));
       element.setAttribute(
         "aria-valuetext",
-        g ? `장면 ${frame + 1}/${total}, ${groups.indexOf(g) + 1}단계 ${g.title}` : `장면 ${frame + 1}`
+        g
+          ? `장면 ${frame + 1}/${total}, ${groups.length > 1 ? `${groups.indexOf(g) + 1}단계 ` : ""}${g.title}`
+          : `장면 ${frame + 1}`
       );
       // 키보드로 옮기는 중이면 툴팁도 따라간다
       if (visible && element === document.activeElement && element.matches(":focus-visible"))

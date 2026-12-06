@@ -138,6 +138,10 @@ const game = mountGame({
     settings = { ...settings, autoCandidates: on };
     save(KEYS.settings, settings);
   },
+  onHintDetail: detail => {
+    settings = { ...settings, hintDetail: detail };
+    save(KEYS.settings, settings);
+  },
   onWin: g => {
     lastWin = g;
     const before = achievementContext();
