@@ -239,6 +239,7 @@ const refreshHome = () => {
       elapsed: saved.elapsed,
       daily: saved.daily,
       custom: saved.custom,
+      puzzle: saved.puzzle,
     },
     daily: {
       key,
