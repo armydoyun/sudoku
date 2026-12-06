@@ -273,6 +273,7 @@ export const mountGame = ({
     placeHintPanel();
     const dock = narrow.matches || shortLandscape.matches ? hintDocks.narrow : hintDocks.wide;
     if (hintCard.parentElement !== dock) {
+      timeline.reset();
       const focused = hintCard.contains(document.activeElement)
         ? /** @type {HTMLElement} */ (document.activeElement)
         : null;
@@ -298,6 +299,7 @@ export const mountGame = ({
         : Math.max(innerHeight - DOCK_MARGIN, boardColumn.getBoundingClientRect().bottom + scrollY);
     const over = hintCard.getBoundingClientRect().bottom + scrollY - limit;
     if (over > 0) hintText.style.blockSize = `${Math.max(line * 3, measured.height - over)}px`;
+    timeline.checkLayout();
   };
   new ResizeObserver(layoutHint).observe(boardEl);
   new ResizeObserver(layoutHint).observe(hintCard);
@@ -1189,6 +1191,7 @@ export const mountGame = ({
   /** @param {string} [text] 힌트 칸에 남길 글(없으면 안내 문구) */
   const clearHint = text => {
     cancelHintRequest();
+    timeline.reset();
     resetPeek();
     if (hs) {
       selected = hs.selection.head;

@@ -6,6 +6,8 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { build as bundle } from "esbuild";
 import { chromium } from "playwright";
 import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
@@ -1423,6 +1425,167 @@ const multiStepGame = () => {
   throw new Error("여러 단계 힌트가 나오는 판을 찾지 못했어요");
 };
 
+const timelineTipBounds = bar =>
+  bar.evaluate(node => {
+    const tip = node.querySelector('[role="tooltip"]');
+    const viewport = document.documentElement;
+    const rect = node.getBoundingClientRect();
+    const left = rect.left + node.clientLeft;
+    const edges = element => {
+      const { left, right, width } = element.getBoundingClientRect();
+      return { left, right, width, overflow: element.scrollWidth - element.clientWidth };
+    };
+    return {
+      viewport: viewport.clientWidth,
+      scrollWidth: viewport.scrollWidth,
+      left: Math.max(0, left),
+      right: Math.min(viewport.clientWidth, left + node.clientWidth),
+      tip: edges(tip),
+      children: [...tip.children].map(edges),
+    };
+  });
+
+const assertTimelineTipBounds = (box, label) => {
+  const message = `${label}: ${JSON.stringify(box)}`;
+  assert.ok(box.tip.width > 0, message);
+  for (const { left, right, overflow } of [box.tip, ...box.children]) {
+    assert.ok(left >= box.left - 0.5 && right <= box.right + 0.5, message);
+    assert.equal(overflow, 0, message);
+  }
+};
+
+const assertTimelineTipFits = async (bar, label) => {
+  const box = await timelineTipBounds(bar);
+  assertTimelineTipBounds(box, label);
+  assert.ok(box.scrollWidth <= box.viewport, `${label}: ${box.scrollWidth}px > ${box.viewport}px`);
+};
+
+test("힌트 툴팁: 모바일에서 처음 End를 눌러도 페이지 가로 폭을 늘리지 않는다", async t => {
+  const { saved } = multiStepGame();
+  const { ctx, page, errors } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  t.after(() => ctx.close());
+  await page.evaluate(s => localStorage.setItem("sudoku.current", JSON.stringify(s)), saved);
+  await page.reload();
+  await page.locator("#continue-game").tap();
+  await waitBoard(page);
+  await page.locator("#hint").tap();
+  await waitHint(page);
+
+  const bar = page.getByRole("slider", { name: "힌트 장면" });
+  const tip = bar.locator("#hint-timeline-tip");
+  const total = await bar.getAttribute("aria-valuemax");
+  assert.equal(await bar.getAttribute("aria-valuemin"), "1");
+  assert.equal(await bar.getAttribute("aria-describedby"), "hint-timeline-tip");
+  await bar.focus();
+  assert.equal(await tip.isVisible(), false);
+  await page.keyboard.press("End");
+  assert.equal(await bar.getAttribute("aria-valuenow"), total);
+  assert.match(await bar.getAttribute("aria-valuetext"), new RegExp(`^장면 ${total}/${total}, `));
+  const {
+    viewport,
+    scrollWidth,
+    tip: { right },
+  } = await timelineTipBounds(bar);
+  t.diagnostic(`390px End: clientWidth=${viewport}, scrollWidth=${scrollWidth}, tip.right=${right.toFixed(2)}`);
+  await assertTimelineTipFits(bar, "390px End");
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator("#hint-dock .hint-timeline").waitFor();
+  await tip.waitFor({ state: "hidden" });
+  assert.equal(await bar.evaluate(node => node === document.activeElement), true);
+  await page.keyboard.press("End");
+  await assertTimelineTipFits(bar, "1280px End (현재 장면)");
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await tip.waitFor({ state: "hidden" });
+  await page.keyboard.press("End");
+  await assertTimelineTipFits(bar, "1100px End (같은 도크)");
+  await page.keyboard.press("Escape");
+  await tip.waitFor({ state: "hidden" });
+
+  const touch = await ctx.newCDPSession(page);
+  for (const viewport of [
+    { width: 320, height: 640 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.locator("#hint").tap();
+    await waitHint(page);
+    await bar.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await bar.boundingBox();
+    const point = offset => [{ x: x + offset, y: y + height / 2 }];
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(1) });
+    await tip.waitFor({ state: "visible" });
+    await assertTimelineTipFits(bar, `${viewport.width}px touch start`);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(width - 1) });
+    await page.waitForFunction(
+      max => document.querySelector(".hint-timeline").getAttribute("aria-valuenow") === max,
+      total
+    );
+    await assertTimelineTipFits(bar, `${viewport.width}px touch drag`);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: viewport.width === 320 ? "touchEnd" : "touchCancel",
+      touchPoints: [],
+    });
+    await tip.waitFor({ state: "hidden" });
+    await page.keyboard.press("Escape");
+  }
+  assert.deepEqual(errors, []);
+});
+
+test("힌트 툴팁: 긴 제목과 설명도 타임라인과 화면이 겹치는 범위 안에서 줄바꿈된다", async t => {
+  const { outputFiles } = await bundle({
+    entryPoints: [fileURLToPath(new URL("../../js/ui/hint-timeline.js", import.meta.url))],
+    bundle: true,
+    format: "iife",
+    globalName: "timelineFixture",
+    write: false,
+  });
+  const { ctx, page, errors } = await openApp();
+  t.after(() => ctx.close());
+  await page.addScriptTag({ content: outputFiles[0].text });
+  const bar = page.locator("#timeline-fixture .hint-timeline");
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const [left, text] of [
+      [32, "힌트 장면"],
+      [32, "W".repeat(160)],
+      [-120, "힌트 장면"],
+      [width - 120, "힌트 장면"],
+    ]) {
+      await page.evaluate(
+        ({ left, text }) => {
+          document.querySelector("#timeline-fixture")?.remove();
+          const host = document.createElement("div");
+          host.id = "timeline-fixture";
+          host.style.cssText = `position: fixed; top: 200px; left: ${left}px; width: 240px`;
+          const groups = [{ title: text, detail: text, start: 0, count: 6 }];
+          const timeline = window.timelineFixture.createTimeline({ onJump: frame => timeline.render(groups, frame) });
+          host.addEventListener("replace-groups", () => timeline.render([...groups], 5));
+          host.append(timeline.element);
+          document.body.append(host);
+          timeline.render(groups, 0);
+          timeline.element.focus({ preventScroll: true });
+        },
+        { left, text }
+      );
+      await page.keyboard.press("End");
+      assert.equal(await bar.getAttribute("aria-valuenow"), "6");
+      assert.equal(await bar.locator(".timeline-tip strong").textContent(), text);
+      // 가려진 타임라인 자체가 문서 경계 밖에 있으므로 이 구성에서는 툴팁과 자식만 잰다.
+      assertTimelineTipBounds(await timelineTipBounds(bar), `${width}px, left=${left}, text=${text.length}`);
+    }
+  }
+  const tip = bar.locator(".timeline-tip");
+  await bar.evaluate(node => node.parentElement.dispatchEvent(new Event("replace-groups")));
+  assert.equal(await tip.isVisible(), false);
+  await page.keyboard.press("End");
+  assert.equal(await tip.isVisible(), true);
+  await bar.evaluate(node => Object.assign(node.parentElement.style, { left: "32px", width: "31px" }));
+  await page.keyboard.press("End");
+  assert.equal(await tip.isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
 test("힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장면으로, 키보드로도 옮긴다", async () => {
   const { saved, scenes } = multiStepGame();
   const { ctx, page, errors } = await openApp();
@@ -1445,6 +1608,7 @@ test("힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장�
   await page.mouse.move(third.x + 1, third.y + third.height / 2);
   const tip = bar.locator(".timeline-tip");
   await tip.waitFor({ state: "visible" });
+  await assertTimelineTipFits(bar, "1280px mouse hover");
   assert.match(await tip.innerText(), new RegExp(`^3/${scenes + 1}단계 · `));
   await page.mouse.down();
   await page.mouse.up();
@@ -1453,6 +1617,23 @@ test("힌트 장면 바: 단계마다 칸, 올리면 툴팁, 누르면 그 장�
   assert.equal(await bar.getAttribute("aria-valuenow"), String(at));
   assert.ok(await segs.nth(2).evaluate(s => s.classList.contains("is-current")));
   assert.ok(await segs.nth(0).evaluate(s => s.classList.contains("is-done")));
+
+  // 누르는 도중 캡처가 풀리면 툴팁을 닫고 이후 마우스 이동으로 장면을 옮기지 않는다.
+  await bar.evaluate(node => {
+    node.addEventListener("gotpointercapture", e => node.releasePointerCapture(e.pointerId), { once: true });
+    node.addEventListener(
+      "lostpointercapture",
+      () => (node.dataset.tipAtCaptureLoss = String(node.classList.contains("is-tip"))),
+      { once: true }
+    );
+  });
+  await page.mouse.down();
+  await page.mouse.move(third.x + 2, third.y + third.height / 2);
+  const last = await segs.last().boundingBox();
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2);
+  await page.mouse.up();
+  assert.equal(await bar.getAttribute("data-tip-at-capture-loss"), "false");
+  assert.equal(await bar.getAttribute("aria-valuenow"), String(at));
   await page.mouse.move(1, 1);
   assert.equal(await tip.isVisible(), false, "떠나면 툴팁을 닫는다");
 

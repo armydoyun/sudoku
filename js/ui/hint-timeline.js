@@ -4,6 +4,9 @@
 // 버튼·입력이 아닌 그림 막대이고(role="slider"), 크기·색은 css/game.css .hint-timeline.
 import { el } from "./dom.js";
 
+// 여백과 테두리를 뺀 뒤에도 글자를 읽을 폭이 필요하다.
+const MIN_TIP_WIDTH = 32;
+
 /** @typedef {{ title: string, detail: string, start: number, count: number, scene?: number }} TimelineGroup 장면 start부터 count개(scene: 해법 단계 번호, 시작 칸은 없음) */
 
 /**
@@ -44,21 +47,56 @@ export const createTimeline = ({ onJump }) => {
 
   const groupOf = (/** @type {number} */ frame) => groups.find(g => frame >= g.start && frame < g.start + g.count);
 
+  const layout = () => {
+    const { left, top } = element.getBoundingClientRect();
+    return [left, top, element.clientWidth, document.documentElement.clientWidth, innerHeight];
+  };
+  /** @type {number[] | null} */
+  let tipLayout = null;
+  const hideTip = () => {
+    if (!tipLayout) return;
+    tipLayout = null;
+    element.classList.remove("is-tip");
+    tip.style.removeProperty("left");
+    tip.style.removeProperty("max-inline-size");
+  };
+
   /** 툴팁을 frame 자리에 띄운다(x: 막대 안 가로 위치) */
   const showTip = (/** @type {number} */ frame, /** @type {number} */ x) => {
     const g = groupOf(frame);
-    if (!g) return;
+    if (!g || element.inert) return hideTip();
+    const bounds = layout();
+    const [left, , width, viewportWidth] = bounds;
+    const origin = left + element.clientLeft;
+    const start = Math.max(0, origin);
+    const end = Math.min(viewportWidth, origin + width);
+    const available = end - start;
+    if (available < MIN_TIP_WIDTH) return hideTip();
+
     const k = groups.indexOf(g);
     tipTitle.textContent = groups.length > 1 ? `${k + 1}/${groups.length}단계 · ${g.title}` : g.title;
     tipDetail.textContent = g.detail;
     tipFrame.textContent = `장면 ${frame + 1}/${total}`;
-    const width = element.clientWidth;
-    // 툴팁이 막대 밖으로 나가지 않게 가운데를 안쪽으로 당긴다
-    const half = Math.min(tip.offsetWidth / 2, width / 2);
-    tip.style.left = `${Math.max(half, Math.min(width - half, x))}px`;
+    tip.style.maxInlineSize = `${available}px`;
+    tipLayout = bounds;
     element.classList.add("is-tip");
+    // 표시한 뒤 같은 호출 안에서 실제 폭을 재고, 보이는 막대 안으로 당긴다.
+    const measured = tip.getBoundingClientRect().width;
+    if (measured <= 0 || measured > available) return hideTip();
+    const half = measured / 2;
+    const center = Math.max(start + half, Math.min(end - half, left + x));
+    tip.style.left = `${center - origin}px`;
   };
-  const hideTip = () => element.classList.remove("is-tip");
+
+  const releaseDrag = () => {
+    const pointer = dragging;
+    dragging = -1;
+    if (pointer !== -1 && element.hasPointerCapture(pointer)) element.releasePointerCapture(pointer);
+  };
+  const reset = () => {
+    releaseDrag();
+    hideTip();
+  };
 
   /** 막대 안 가로 위치 → 장면(칸마다 장면을 고르게 나눈다) */
   const frameAt = (/** @type {number} */ clientX) => {
@@ -68,7 +106,7 @@ export const createTimeline = ({ onJump }) => {
       const last = i === segs.length - 1;
       if (clientX < r.right || last) {
         const g = groups[i];
-        const t = Math.max(0, Math.min(0.999, (clientX - r.left) / r.width));
+        const t = r.width > 0 ? Math.max(0, Math.min(0.999, (clientX - r.left) / r.width)) : 0;
         return g.start + Math.floor(t * g.count);
       }
       // 칸 사이 틈은 오른쪽 칸의 처음으로
@@ -89,7 +127,9 @@ export const createTimeline = ({ onJump }) => {
 
   const jump = (/** @type {number} */ frame) => {
     const f = Math.max(0, Math.min(total - 1, frame));
-    if (f !== current) onJump(f);
+    if (f === current) return false;
+    onJump(f);
+    return true;
   };
 
   element.addEventListener("pointermove", e => {
@@ -108,14 +148,17 @@ export const createTimeline = ({ onJump }) => {
     jump(frame);
     showTip(frame, e.clientX - element.getBoundingClientRect().left);
   });
-  const endDrag = (/** @type {PointerEvent} */ e) => {
+  element.addEventListener("pointerup", e => {
     if (dragging !== e.pointerId) return;
-    dragging = -1;
+    releaseDrag();
     // 터치는 떼면 툴팁도 닫는다(마우스는 올려 둔 동안 남는다)
     if (e.pointerType !== "mouse") hideTip();
+  });
+  const cancelDrag = (/** @type {PointerEvent} */ e) => {
+    if (dragging === e.pointerId) reset();
   };
-  element.addEventListener("pointerup", endDrag);
-  element.addEventListener("pointercancel", endDrag);
+  element.addEventListener("pointercancel", cancelDrag);
+  element.addEventListener("lostpointercapture", cancelDrag);
   element.addEventListener("pointerleave", e => {
     if (dragging !== e.pointerId) hideTip();
   });
@@ -137,17 +180,23 @@ export const createTimeline = ({ onJump }) => {
     // 방향키는 게임 키(칸 옮기기)이기도 하다 → 여기서 끝낸다
     e.preventDefault();
     e.stopPropagation();
-    jump(to);
+    if (!jump(to)) showTip(current, xOf(current));
   });
 
   return {
     element,
+    reset,
+    checkLayout() {
+      if (tipLayout && layout().some((value, i) => value !== tipLayout?.[i])) hideTip();
+    },
     /**
      * @param {TimelineGroup[]} nextGroups 단계가 둘 이상일 때만 보인다(하나면 자리만 남긴다)
      * @param {number} frame 지금 장면
      */
     render(nextGroups, frame) {
-      if (nextGroups !== groups) {
+      const groupsChanged = nextGroups !== groups;
+      if (groupsChanged) {
+        reset();
         groups = nextGroups;
         total = groups.reduce((n, g) => n + g.count, 0);
         track.replaceChildren(
@@ -157,12 +206,12 @@ export const createTimeline = ({ onJump }) => {
             return seg;
           })
         );
-        hideTip();
       }
       // 단계가 많아 칸(최소 4px + 틈 2px)이 막대에 다 들어가지 않으면 틈 없이 이어 붙인다(막대가 카드 밖으로 나가지 않게)
       element.classList.toggle("is-dense", groups.length * 6 > (track.clientWidth || 240));
       current = frame;
       const visible = groups.length > 1 || total >= 6;
+      if (!visible) reset();
       element.classList.toggle("is-invisible", !visible);
       element.inert = !visible;
       groups.forEach((g, i) => {
@@ -182,7 +231,7 @@ export const createTimeline = ({ onJump }) => {
           : `장면 ${frame + 1}`
       );
       // 키보드로 옮기는 중이면 툴팁도 따라간다
-      if (visible && element === document.activeElement && element.matches(":focus-visible"))
+      if (visible && !groupsChanged && element === document.activeElement && element.matches(":focus-visible"))
         showTip(frame, xOf(frame));
     },
   };
