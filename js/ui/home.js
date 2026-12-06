@@ -76,8 +76,9 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
     );
   };
   const list = /** @type {HTMLElement} */ (document.getElementById("mode-list"));
-  const contCard = $("continue-card");
-  const cont = /** @type {HTMLButtonElement} */ ($("continue-game"));
+  // 이어서 하기 카드: 진행 중인 판이 있을 때만 보인다(원칙 2의 예외 — design-rules 테스트의 "cont")
+  const cont = $("continue-card");
+  const contButton = /** @type {HTMLButtonElement} */ ($("continue-game"));
   const contInfo = $("continue-info");
   const contLeft = $("continue-left");
   const contTime = $("continue-time");
@@ -85,7 +86,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
   const recordsMeta = /** @type {HTMLElement} */ (document.getElementById("records-meta"));
   const openBox = /** @type {HTMLElement} */ (document.getElementById("open-by-number"));
 
-  cont.addEventListener("click", onContinue);
+  contButton.addEventListener("click", onContinue);
 
   // 다른 퍼즐 열기: [번호로 열기 | 직접 입력] 탭. 고르지 않은 칸은 자리를 남긴 채 숨기고(inert) 포커스도 받지 않는다
   const panels = { number: $("open-panel-number"), custom: $("open-panel-custom") };
@@ -236,7 +237,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
     );
 
     // 이어서 하기: 어떤 판인지 · 남은 칸 · 시간 · 진행률(처음 빈칸 중 채운 비율)
-    contCard.hidden = !saved;
+    cont.hidden = !saved;
     if (saved) {
       // 좁은 화면에서 줄이 바뀌어도 항목 하나("No. 123")는 끊기지 않게: 항목 안은 줄바꿈 없는 공백
       contInfo.textContent = [
