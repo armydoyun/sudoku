@@ -283,3 +283,60 @@ export const abandonRecords = (records, g, kind) => {
   if (g.custom || g.practice) return records;
   return kind === "fail" || hasMoves(g) ? breakStreak(records) : records;
 };
+
+// ---- 결과 화면의 다음 행동(설계 §6-2) · 학습 완료 출처 계약(§7-6 준비) ----
+
+/**
+ * 어떤 흐름에서 끝났는가: 결과 화면의 주 버튼과 보조 행동이 여기서 갈린다.
+ * practice·tutorial·course는 학습 흐름이라 일반 결과 화면(난이도 바꾸기·같은 판 다시·즐겨찾기)을 강요하지 않는다.
+ * @typedef {"puzzle" | "daily" | "custom" | "course" | "tutorial" | "practice"} ResultSource
+ */
+/**
+ * 학습 완료 출처 계약: 학습 흐름의 결과는 origin(어디서 열었나 — js/core/learning.js)을 들고 간다.
+ * 해법 도감 상세·퀴즈 복귀가 이 값으로 돌아갈 곳을 찾는다(S09·S10). 결과 화면은 origin을 읽기만 하고, 돌아가도 기록을 다시 세지 않는다
+ * (기록은 시도 ID로 한 번만 센다)
+ * @typedef {{ kind: ResultSource, origin: import("./learning.js").LearningOrigin | null, technique: string | null }} CompletionSource
+ */
+
+/**
+ * @param {Game} g
+ * @param {{ course?: boolean, lesson?: boolean, origin?: import("./learning.js").LearningOrigin | null }} [o]
+ *   course: 단계별 코스의 한 단계를 푸는 중 · lesson: 따라 하며 배우기 단계 · origin: 해법 연습을 연 곳
+ * @returns {CompletionSource}
+ */
+export const completionSource = (g, { course = false, lesson = false, origin = null } = {}) => ({
+  kind: lesson
+    ? "tutorial"
+    : g.practice
+      ? "practice"
+      : course
+        ? "course"
+        : g.daily
+          ? "daily"
+          : g.custom
+            ? "custom"
+            : "puzzle",
+  origin: g.practice ? origin : null,
+  technique: g.practice,
+});
+
+/**
+ * 결과 화면의 보조 행동(주 버튼은 늘 각 흐름의 기존 다음 행동). level: 난이도 바꿔 풀기 · again: 같은 판 다시 ·
+ * favorite: 원본 즐겨찾기 · calendar: 오늘의 퍼즐 달력
+ * @type {Readonly<Record<ResultSource, ReadonlyArray<"level" | "again" | "favorite" | "calendar">>>}
+ */
+export const RESULT_EXTRAS = Object.freeze({
+  puzzle: ["level", "again", "favorite"],
+  daily: ["calendar", "again", "favorite"],
+  custom: ["level", "again", "favorite"],
+  course: [],
+  tutorial: [],
+  practice: [],
+});
+
+/**
+ * 주 버튼 이름. 일일의 "다음"은 다른 날이 아니라 같은 난이도의 일반 퍼즐이므로 이름으로 구분한다
+ * @param {ResultSource} kind
+ */
+export const nextLabelOf = kind =>
+  kind === "practice" ? "다음 연습" : kind === "daily" ? "일반 퍼즐 풀기" : kind === "custom" ? "새 퍼즐" : "다음 퍼즐";

@@ -8,6 +8,7 @@ import { averageTime } from "../core/records.js";
 import { achievementProgress } from "../core/achievements.js";
 import { backupProblem } from "../core/backup.js";
 import { icon } from "./icons.js";
+import { applyPreset, mistakeAdvice, presetOf } from "../app/settings.js";
 import { DIFFICULTY_ORDER, levelName } from "./puzzle-names.js";
 
 /** @typedef {import("../app/settings.js").Settings} Settings */
@@ -75,7 +76,10 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
         { value: "off", label: "표시 안 함", hint: "칸을 붉게 표시하지 않아요" },
       ],
       value: current.mistakes,
-      onChange: v => set({ mistakes: v }),
+      onChange: v => {
+        set({ mistakes: v });
+        render();
+      },
     });
     const limit = segmented({
       id: "set-mistake-limit",
@@ -90,8 +94,33 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       onChange: v => {
         setSegmented(limit, v);
         set({ mistakeLimit: /** @type {Settings["mistakeLimit"]} */ (Number(v)) });
+        render();
       },
     });
+    const showMistakes = toggle({
+      id: "set-show-mistakes",
+      checked: current.showMistakes,
+      onChange: on => {
+        set({ showMistakes: on });
+        render();
+      },
+    });
+    const preset = segmented({
+      id: "set-preset",
+      label: "플레이 프리셋",
+      wrap: true,
+      options: [
+        ["comfort", "편안함"],
+        ["classic", "클래식"],
+      ],
+      value: presetOf(current),
+      onChange: v => {
+        onChange(applyPreset(getSettings(), /** @type {"comfort" | "classic"} */ (v)));
+        render();
+      },
+    });
+    const limitHint = "정답과 다른 숫자를 넣은 횟수로 세요. 제한에 닿으면 같은 판을 처음부터 풀어요(해법 연습 제외).";
+    const advice = mistakeAdvice(current);
     const same = toggle({
       id: "set-same",
       checked: current.highlightSame,
@@ -145,6 +174,22 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       { class: "field-section" },
       fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설정을 따른다", control: scheme }),
       fieldRow({
+        id: "set-preset",
+        label: "플레이 프리셋",
+        hint:
+          presetOf(current) === "custom"
+            ? "지금은 개별 설정이에요. 고르면 아래 다섯 가지가 한꺼번에 바뀌어요."
+            : presetOf(current) === "classic"
+              ? "클래식: 정답에 이어지는 표시·오답 횟수·실수 제한·자동 후보·메모 정리를 모두 꺼요."
+              : "편안함: 겹치는 숫자만 표시하고 메모를 자동으로 정리해요(기본값).",
+        reserveHints: [
+          "지금은 개별 설정이에요. 고르면 아래 다섯 가지가 한꺼번에 바뀌어요.",
+          "클래식: 정답에 이어지는 표시·오답 횟수·실수 제한·자동 후보·메모 정리를 모두 꺼요.",
+          "편안함: 겹치는 숫자만 표시하고 메모를 자동으로 정리해요(기본값).",
+        ],
+        control: preset,
+      }),
+      fieldRow({
         id: "set-mistakes",
         label: "실수 표시",
         hint: "칸을 붉게 표시하는 기준이에요. 오답 횟수는 되돌려도 남아요.",
@@ -153,8 +198,19 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       fieldRow({
         id: "set-mistake-limit",
         label: "실수 제한",
-        hint: "정답과 다른 숫자를 넣은 횟수로 세요. 제한에 닿으면 같은 판을 처음부터 풀어요(해법 연습 제외).",
+        hint: advice || limitHint,
+        reserveHints: [
+          limitHint,
+          mistakeAdvice({ ...current, mistakes: "off", mistakeLimit: 3 }),
+          mistakeAdvice({ ...current, mistakes: "conflicts", showMistakes: false, mistakeLimit: 3 }),
+        ],
         control: limit,
+      }),
+      fieldRow({
+        id: "set-show-mistakes",
+        label: "오답 횟수 표시",
+        hint: "판 위의 오답 횟수를 보여 줘요. 꺼도 기록을 위해 세요.",
+        control: showMistakes,
       }),
       fieldRow({ id: "set-same", label: "같은 숫자 강조", hint: "고른 칸과 같은 숫자를 옅게 칠한다", control: same }),
       fieldRow({ id: "set-timer", label: "시간 표시", hint: "꺼도 기록은 남는다", control: timer }),
@@ -406,6 +462,10 @@ const recordsBody = ctx => {
     { class: "field-section records" },
     summary,
     el("div", { class: "record-levels" }, ...levels),
+    el("p", {
+      class: "field-help",
+      text: "같은 퍼즐을 다시 풀어 끝내도 완료 횟수와 연속 완료에 들어가요. 오늘의 퍼즐은 그날 한 번만 연속 일수에 더하고 더 빠른 시간만 남겨요. 직접 입력과 해법 연습은 집계에 넣지 않아요. 값·메모를 손댄 판을 지우거나 처음부터 다시 풀거나 실수 제한에 걸리면 연속 완료가 끊겨요. 완료한 퍼즐 이력을 지워도 기록과 업적은 그대로예요.",
+    }),
     el("h3", { class: "records-subtitle", text: "업적" }),
     achievementList(ctx)
   );

@@ -111,6 +111,7 @@
             </div>
             <div class="tool-list">
               <button id="open-library" class="tool-row" type="button"><span class="tool-label">퍼즐 보관함</span><small id="library-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
+              <button id="open-history" class="tool-row" type="button"><span class="tool-label">완료한 퍼즐</span><small id="history-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
               <button id="open-records" class="tool-row" type="button"><span class="tool-label">기록</span><small id="records-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
               <button id="open-calendar" class="tool-row" type="button"><span class="tool-label">오늘의 퍼즐 달력</span><small id="calendar-meta" class="tool-meta num"></small><span data-icon="chevron-right"></span></button>
               <button id="open-worksheet" class="tool-row" type="button"><span class="tool-label">학습지 인쇄</span><span data-icon="chevron-right"></span></button>
@@ -176,6 +177,9 @@
                 <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
                 <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
               </div>
+              <!-- 일반·일일·직접 입력 결과의 보조 행동(난이도 바꾸기 · 같은 판 다시 · 즐겨찾기 · 달력): js/ui/game.js가 채운다 -->
+              <div id="result-extra" class="actions-row result-extra"></div>
+              <p id="result-status" class="result-status" role="status"></p>
             </div>
           </div>
           <!-- 숫자 현황: 1~9 배치 수와 위치 강조 -->
@@ -207,6 +211,7 @@
     <dialog id="puzzle-confirm" class="dialog"></dialog>
     <dialog id="settings" class="dialog"></dialog>
     <dialog id="library" class="dialog"></dialog>
+    <dialog id="history" class="dialog"></dialog>
     <dialog id="records" class="dialog"></dialog>
     <dialog id="calendar" class="dialog"></dialog>
     <dialog id="tutorial" class="dialog"></dialog>
