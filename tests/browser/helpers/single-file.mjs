@@ -31,16 +31,43 @@ export const singleFileSuite = name => {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(env.html);
     });
-    await new Promise(resolve => env.server.listen(0, "127.0.0.1", resolve));
+    await new Promise((resolve, reject) => {
+      env.server.once("error", reject);
+      env.server.listen(0, "127.0.0.1", resolve);
+    });
     env.origin = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (env.server.address()).port}`;
     env.browser = await chromium.launch(launchOptions(chromium));
   });
 
-  // 시작 도중 실패해도 이미 만든 것만 정리한다(없는 자원은 건너뛴다). 원래 오류는 before가 그대로 던진다.
+  // 시작 도중 실패해도 이미 만든 자원만 정리한다(없는 것은 건너뛴다). 한 단계가 실패해도 나머지 정리는 계속하고,
+  // 오류는 모아서 마지막에 던진다. 서버가 완전히 닫힌 뒤에 임시 폴더를 지운다. before의 원래 오류는 건드리지 않는다.
   after(async () => {
-    await env.browser?.close();
-    env.server?.close();
-    if (env.dir) fs.rmSync(env.dir, { recursive: true, force: true });
+    /** @type {unknown[]} */
+    const errors = [];
+    const attempt = async (/** @type {() => unknown} */ step) => {
+      try {
+        await step();
+      } catch (error) {
+        errors.push(error);
+      }
+    };
+    await attempt(() => env.browser?.close());
+    await attempt(
+      () =>
+        env.server &&
+        new Promise((resolve, reject) => {
+          const server = env.server;
+          server.close(error =>
+            error && /** @type {NodeJS.ErrnoException} */ (error).code !== "ERR_SERVER_NOT_RUNNING"
+              ? reject(error)
+              : resolve(undefined)
+          );
+          server.closeAllConnections();
+        })
+    );
+    await attempt(() => env.dir && fs.rmSync(env.dir, { recursive: true, force: true }));
+    if (errors.length === 1) throw errors[0];
+    if (errors.length) throw new AggregateError(errors, "single-file suite 정리 실패");
   });
 
   return env;

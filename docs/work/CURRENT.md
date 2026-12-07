@@ -5,12 +5,12 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-02 — 기능별 테스트 구조 및 실행 효율 ([설계서](../AICO_02_BLUEPRINT.md)) |
-| Status | IN PROGRESS — CP0~CP4 로컬 검증 완료, 최종 HEAD CI 대기 |
+| Status | IN PROGRESS — CP0~CP4 완료 · 독립 검토 후속 수정 진행(최종 HEAD CI는 GitHub 확인 전까지 미검증) |
 | Branch | `claude/zen-johnson-r3zljy` → `main` (설계서의 `refactor/aico-02` 대신 세션이 지정한 브랜치) |
-| Base SHA | `c9d0294` (main, PR #103 = 설계서 병합 확인) |
-| 검증 대상 SHA | 아직 없음(최종 HEAD의 CI가 권위) |
-| PR | Draft — 상태·CI의 권위는 GitHub |
-| 다음 | 최종 HEAD의 CI 통과 확인 후 Draft 해제(자동 머지 금지), 조율자 검토. AICO-03은 그 뒤 |
+| Base SHA | `c9d0294` (main, PR #103 = 설계서 병합 확인; AICO-01 PR #102는 병합 완료) |
+| 검증 대상 SHA | `3d5bd14` — CI 전체 통과(lint·unit·browser·build·all checks pass). 이후 후속 수정 커밋의 CI는 여기서 PASS로 쓰지 않는다 |
+| PR | [#104](https://github.com/armydoyun/sudoku/pull/104) — Draft 해제됨. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
+| 다음 | 후속 수정 HEAD의 CI 확인 → 조율자 검토·머지 결정(자동 머지 금지). AICO-03은 그 뒤 |
 
 ## CP0 기준선 (변경 없는 `c9d0294`)
 
@@ -54,6 +54,11 @@ FEATURE_MAP·DESIGN_SYSTEM의 `browser/build` 참조를 새 파일로 고쳤다(
 중앙값 이전 ≈ 246.9s(2회라 잡음 큼) → 이후 222.6s: 15% 악화 기준에 해당 없음, 실패·간헐 실패 0. 파일 수 7→13으로 build·Chromium 시작은 6→12회가 됐지만 기본 동시성(3)에서 가장 긴 단일 파일(build 약 3분 → 최대 28개 파일)이 쪼개져 오히려 짧아졌다. 동시성 조정·타임아웃·재시도 변경 없음. 국소 실행 비용: 같은 테스트 수 7개 비교에서 18.1s → 11.5s(두 파일 지정), 파일 하나만 쓰면 4개 11.3s — 테스트 수가 달라 토큰 절감의 증거로 쓰지 않는다(탐색 비용은 측정하지 않음, UNKNOWN).
 
 변경 범위: `c9d0294` 대비 제품 JS/CSS/HTML·빌드·의존성·CI 0(`tests/browser/**`·`docs/**`만).
+
+## 독립 검토 후속 수정
+
+- `single-file.mjs`: listen 오류를 Promise rejection으로 전달, `after`는 브라우저 종료가 실패해도 서버 종료·임시 폴더 삭제를 계속 시도하고(서버가 닫힌 뒤 삭제) 오류를 모아 던진다. before의 원래 오류는 가리지 않는다. 국소 확인(임시 시험, 미커밋): 정상·listen 실패·Chromium 시작 실패·종료 실패 모두 임시 폴더 잔존 0, 정상 경로 통과.
+- `contracts/README.md` K4·K9, `FEATURE_MAP` 검증 범위(실행/미검증 구분, layout 연결) 수정. 테스트 이름·본문·타임아웃·재시도 변경 없음, 전체 성능 재측정 안 함(공용 환경 회귀는 최종 CI로 확인).
 
 ## 재개
 
