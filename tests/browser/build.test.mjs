@@ -3952,6 +3952,10 @@ test("후보 메모: 불가능한 숫자는 메모하지 않고 알리며, 자�
   assert.equal(await page.locator("#unset-notes").isDisabled(), false);
   await page.locator("#play-tools-close").click();
   // 저장본은 v4: 비운 칸은 작성 1 · 메모 0
+  await page.waitForFunction(i => {
+    const g = JSON.parse(localStorage.getItem("sudoku.current"));
+    return g?.noteDefined[i] === "1" && g.notes[i] === 0;
+  }, a);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "null"));
   assert.equal(saved.v, 4);
   assert.deepEqual([saved.noteDefined[a], saved.notes[a]], ["1", 0]);
@@ -3973,6 +3977,7 @@ test("저장 v4 전환: v3 판은 원본을 한 번 따로 남기고 이어서 �
   );
   await page.reload();
   await page.locator("#continue-game").waitFor();
+  await page.waitForFunction(() => Boolean(localStorage.getItem("sudoku.legacy.v3")));
   const read = key => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? "null"), key);
   const legacy = await read("sudoku.legacy.v3");
   assert.ok(legacy?.savedAt, "v3 판 저장본을 따로 남긴다");
@@ -3991,6 +3996,7 @@ test("저장 v4 전환: v3 판은 원본을 한 번 따로 남기고 이어서 �
     [1, 2, 3, 4, 5, 6, 7, 8, 9].find(x => canPlace([...raw.board].map(Number), blank, x))
   );
   await page.keyboard.press(String(d));
+  await page.waitForFunction(i => JSON.parse(localStorage.getItem("sudoku.current"))?.noteDefined[i] === "1", blank);
   const current = await read("sudoku.current");
   assert.equal(current.v, 4);
   assert.equal(current.noteDefined[blank], "1");
@@ -4020,6 +4026,7 @@ test("저장 v4 전환: v3 판은 원본을 한 번 따로 남기고 이어서 �
   await other.page.evaluate(raw => localStorage.setItem("sudoku.current", JSON.stringify(raw)), stranded);
   await other.page.reload();
   await other.page.locator("#mode-list .menu-row").first().waitFor();
+  await other.page.waitForFunction(() => Boolean(localStorage.getItem("sudoku.library")));
   const library2 = () => other.page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.library") ?? "[]"));
   assert.deepEqual(await library2(), [stranded]);
   assert.equal(await other.page.locator("#continue-game").isVisible(), false, "읽지 못한 판은 이어서 하지 않는다");
@@ -4099,6 +4106,10 @@ test("실수 제한: 정한 만큼 틀리면 판이 끝나고, 다시 풀기는 
   assert.equal(await page.locator("#result-title").textContent(), "실수 3번");
   assert.equal(await page.locator("#result-next .btn-label").textContent(), "다시 풀기");
   assert.equal(await page.locator("#result-share").isDisabled(), true);
+  await page.waitForFunction(
+    puzzle => JSON.parse(localStorage.getItem("sudoku.current"))?.board === puzzle,
+    made.puzzle.join("")
+  );
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "null"));
   assert.equal(stored?.board, made.puzzle.join(""), "저장된 판은 처음으로 돌아가 있다");
   assert.equal(stored?.mistakes, 0);
@@ -4304,6 +4315,10 @@ test("힌트(S03, 5-5): 틀린 숫자 여러 개를 힌트로 지우면 되돌�
   while (!(await next.isDisabled())) await next.click();
   await page.locator("#hint-apply").click();
   assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /틀린 숫자를 지웠어요/);
+  await page.waitForFunction(
+    cells => cells.every(i => JSON.parse(localStorage.getItem("sudoku.current")).board[i] === "0"),
+    wrong
+  );
   const cleared = await saved();
   assert.deepEqual(
     wrong.map(i => cleared.board[i]),
