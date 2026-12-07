@@ -5,12 +5,12 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-02 — 기능별 테스트 구조 및 실행 효율 ([설계서](../AICO_02_BLUEPRINT.md)) |
-| Status | IN PROGRESS — CP0~CP3 구현·로컬 검증 완료, CP4(성능 게이트·CI) 진행 |
+| Status | IN PROGRESS — CP0~CP4 로컬 검증 완료, 최종 HEAD CI 대기 |
 | Branch | `claude/zen-johnson-r3zljy` → `main` (설계서의 `refactor/aico-02` 대신 세션이 지정한 브랜치) |
 | Base SHA | `c9d0294` (main, PR #103 = 설계서 병합 확인) |
 | 검증 대상 SHA | 아직 없음(최종 HEAD의 CI가 권위) |
 | PR | Draft — 상태·CI의 권위는 GitHub |
-| 다음 | CP4 반복 측정·CI·Draft 해제(자동 머지 금지) |
+| 다음 | 최종 HEAD의 CI 통과 확인 후 Draft 해제(자동 머지 금지), 조율자 검토. AICO-03은 그 뒤 |
 
 ## CP0 기준선 (변경 없는 `c9d0294`)
 
@@ -43,6 +43,17 @@ FEATURE_MAP·DESIGN_SYSTEM의 `browser/build` 참조를 새 파일로 고쳤다(
 | 대표 국소 "힌트 장면 바" | build 1개 1.5s | hint-scene 1개 1.5s |
 
 본문 보존: 원본 `build.test.mjs`의 줄 다중집합과 새 파일들의 줄 다중집합(원본 `origin`/`browser`/`dir`로 되돌려 비교)을 대조했다 — 원본에만 있는 줄은 이동한 `before`/`after`·`SEED`·헬퍼 선언(`export`·팩토리화)뿐이고 테스트 본문 줄은 누락 0. lint·tsc·prettier·unit 369 통과.
+
+## CP4 성능·회귀 게이트 (같은 4 vCPU/16GB, 같은 명령, 1초 간격 샘플링)
+
+| 실행 | 벽시계 | 테스트 | 최대 Chromium 프로세스 | 최대 사용 메모리 |
+| --- | --- | --- | --- | --- |
+| 이전 `c9d0294` ×2 | 236.5s · 257.2s | 171 PASS | UNKNOWN · 12 | UNKNOWN · 1672MB |
+| 이후 ×3 | 219.8s · 223.3s · 222.6s | 171 PASS | 12 | 1709MB |
+
+중앙값 이전 ≈ 246.9s(2회라 잡음 큼) → 이후 222.6s: 15% 악화 기준에 해당 없음, 실패·간헐 실패 0. 파일 수 7→13으로 build·Chromium 시작은 6→12회가 됐지만 기본 동시성(3)에서 가장 긴 단일 파일(build 약 3분 → 최대 28개 파일)이 쪼개져 오히려 짧아졌다. 동시성 조정·타임아웃·재시도 변경 없음. 국소 실행 비용: 같은 테스트 수 7개 비교에서 18.1s → 11.5s(두 파일 지정), 파일 하나만 쓰면 4개 11.3s — 테스트 수가 달라 토큰 절감의 증거로 쓰지 않는다(탐색 비용은 측정하지 않음, UNKNOWN).
+
+변경 범위: `c9d0294` 대비 제품 JS/CSS/HTML·빌드·의존성·CI 0(`tests/browser/**`·`docs/**`만).
 
 ## 재개
 
