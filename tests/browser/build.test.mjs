@@ -171,6 +171,7 @@ test("첫 화면: 난이도는 묶음으로 나뉘고, 다른 퍼즐 열기는 �
   // 기록과 도구: 머리글의 도움말·설정과 겹치는 줄은 없다
   assert.deepEqual(await page.locator(".tool-list .tool-label").allTextContents(), [
     "퍼즐 보관함",
+    "완료한 퍼즐",
     "기록",
     "오늘의 퍼즐 달력",
     "학습지 인쇄",
@@ -415,6 +416,8 @@ test("따라 하며 배우기: 단계 목록에서 열고, 안내를 보며 풀�
   await page.keyboard.press(String(digit));
   await page.locator("#result-card").waitFor();
   await page.locator("#result-next").click();
+  // 다음 판은 저장 전환을 마친 뒤에 놓인다(결과 카드가 닫힐 때까지 기다린다)
+  await page.locator("#result-card").waitFor({ state: "hidden" });
   await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), `따라 하며 배우기 2/4 · ${TUTORIAL[1].title}`);
   assert.equal(await page.locator("#hint-feedback").textContent(), TUTORIAL[1].guide);
@@ -2559,7 +2562,7 @@ test("데스크톱: 숫자 패드 없이 키보드만으로 메뉴에서 시작�
   await page.locator("#result-card").waitFor();
   assert.equal(await page.evaluate(() => document.activeElement?.id), "result-next", "결과 카드도 Enter로 넘어간다");
   await page.keyboard.press("Enter");
-  assert.equal(await page.locator("#result-card").isVisible(), false);
+  await page.locator("#result-card").waitFor({ state: "hidden" });
   assert.equal(await page.locator("#hud-difficulty").textContent(), "쉬움");
   await ctx.close();
 });

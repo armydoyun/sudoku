@@ -103,7 +103,7 @@ export const openLibrary = (dialog, { games, isLast, onOpen, onDelete, onPin }) 
         title: puzzleName(g),
         desc: `남은 ${emptyCount(g)}칸 · ${formatTime(g.elapsed)} · 진행 ${pct}%`,
         meta: [g.pinned ? "고정" : "", isLast(g) ? "마지막 판" : ""].filter(Boolean).join(" · ") || undefined,
-        "data-puzzle": id,
+        "data-puzzle": puzzleName(g),
         onClick: () => {
           dialog.close();
           onOpen(g);
