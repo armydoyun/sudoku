@@ -692,11 +692,13 @@ test("새 판 생성이 실패하거나 취소되면 이전 진행과 연속 기
   await ctx.close();
 });
 
-test("숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, 누르면 그 숫자 칸을 모두 선택하고 다시 누르면 해제", async () => {
+test("숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, 누르면 그 숫자 칸을 강조하고 다시 누르면 끈다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle, solution } = await openPuzzle(page);
   const chip = d => page.locator(`#digit-strip .digit-chip[data-digit="${d}"]`);
   const where = (board, d) => board.flatMap((v, i) => (v === d ? [i] : []));
+  const indices = selector =>
+    page.locator(selector).evaluateAll(cs => cs.map(c => Number(c.getAttribute("data-index"))).sort((a, b) => a - b));
   // 숫자 1을 정답대로 다 채운다 → 체크
   const d = 1;
   assert.equal(await chip(d).locator(".btn-meta").textContent(), String(9 - where(puzzle, d).length));
@@ -708,20 +710,74 @@ test("숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, �
   assert.equal(await chip(d).locator(".btn-meta svg.icon").count(), 1);
   assert.match((await chip(d).getAttribute("aria-label")) ?? "", /9개 모두/);
 
-  // 다른 숫자를 누르면 그 숫자가 놓인 칸이 모두 선택된다
+  // 다른 숫자를 누르면 그 숫자가 놓인 칸이 강조되고, 선택은 그대로다(강조는 보기 전용 상태)
   const e = 2;
   const placed = where(puzzle, e);
+  const head = await indices(".cell.is-selected");
+  const saved = await page.evaluate(() => localStorage.getItem("sudoku.current"));
+  const undoable = await page.locator("#undo").isDisabled();
   await chip(e).click();
-  const selected = await page
-    .locator(".cell.is-selected")
-    .evaluateAll(cs => cs.map(c => Number(c.getAttribute("data-index"))).sort((a, b) => a - b));
-  assert.deepEqual(selected, placed);
+  assert.deepEqual(await indices(".cell.is-digit-focus"), placed);
+  assert.deepEqual(await indices(".cell.is-selected"), head, "숫자 보기는 선택을 바꾸지 않는다");
   assert.equal(await chip(e).getAttribute("aria-pressed"), "true");
   assert.equal(await chip(d).getAttribute("aria-pressed"), "false");
-  // 다시 누르면 해제(기준 칸 하나만 남는다)
+  assert.equal(await page.evaluate(() => localStorage.getItem("sudoku.current")), saved, "강조는 저장본에 남지 않는다");
+  assert.equal(await page.locator("#undo").isDisabled(), undoable, "강조는 되돌리기 기록에 남지 않는다");
+
+  // 강조한 채로 다른 칸을 고르고 숫자를 넣으면 강조가 그 칸까지 바로 따라간다
+  const [a, b] = where(solution, e).filter(i => !puzzle[i]);
+  await cell(page, a).click();
+  assert.deepEqual(await indices(".cell.is-selected"), [a]);
+  await page.keyboard.press(String(e));
+  assert.equal(await cell(page, a).textContent(), String(e));
+  assert.deepEqual(
+    await indices(".cell.is-digit-focus"),
+    [...placed, a].sort((x, y) => x - y)
+  );
+  assert.equal(await chip(e).getAttribute("aria-pressed"), "true", "입력해도 강조는 그대로");
+  // 지우면 강조에서도 바로 빠진다
+  await page.keyboard.press("Delete");
+  assert.equal(await cell(page, a).textContent(), "");
+  assert.deepEqual(await indices(".cell.is-digit-focus"), placed);
+  // 되돌리기·다시 하기도 강조 대상을 판에 맞춰 다시 찾는다
+  await page.keyboard.press("z");
+  assert.ok((await indices(".cell.is-digit-focus")).includes(a));
+  await page.keyboard.press("z");
+  assert.deepEqual(await indices(".cell.is-digit-focus"), placed);
+
+  // 다중 선택·메모도 강조와 함께 쓴다
+  await cell(page, b).click({ modifiers: ["Shift"] });
+  assert.deepEqual(
+    await indices(".cell.is-selected"),
+    [a, b].sort((x, y) => x - y)
+  );
+  await page.keyboard.press("n");
+  await page.keyboard.press("5");
+  await page.keyboard.press("n");
+  for (const i of [a, b]) assert.ok((await cell(page, i).locator(".note").allTextContents()).includes("5"));
+  assert.deepEqual(await indices(".cell.is-digit-focus"), placed);
+
+  // 힌트를 보는 동안은 감췄다가 닫으면 다시 보인다
+  await page.keyboard.press("h");
+  await page.locator("#hint-card").waitFor({ state: "visible" });
+  assert.equal(await page.locator(".cell.is-digit-focus").count(), 0);
+  await page.keyboard.press("Escape");
+  await page.locator("#hint-card").waitFor({ state: "hidden" });
+  assert.deepEqual(await indices(".cell.is-digit-focus"), placed);
+
+  // 다시 누르면 끈다(선택은 그대로)
+  const before = await indices(".cell.is-selected");
   await chip(e).click();
-  assert.equal(await page.locator(".cell.is-selected").count(), 1);
+  assert.equal(await page.locator(".cell.is-digit-focus").count(), 0);
   assert.equal(await chip(e).getAttribute("aria-pressed"), "false");
+  assert.deepEqual(await indices(".cell.is-selected"), before);
+
+  // Esc는 힌트·색칠·다중 선택 다음으로 강조를 끄고, 게임 화면에 머문다
+  await chip(e).click();
+  await cell(page, a).click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".cell.is-digit-focus").count(), 0, "Esc는 다중 선택 다음에 강조를 끈다");
+  assert.equal(await page.evaluate(() => document.body.dataset.screen), "play");
 
   // 일시정지 중에는 누를 수 없다
   await page.keyboard.press("p");
@@ -1281,10 +1337,20 @@ test("뒤로가기: 게임·대화상자에서는 페이지를 떠나지 않고 
     await back();
     await page.locator("#hint-card").waitFor({ state: "hidden" });
     assert.equal(await page.evaluate(() => document.body.dataset.screen), "play");
-    await page.locator('#digit-strip .digit-chip:not(.is-done)[data-digit="1"]').click();
+    await page
+      .locator(".cell.is-given")
+      .first()
+      .click({ modifiers: ["Shift"] });
     assert.ok((await page.locator(".cell.is-selected").count()) > 1);
+    await page.locator('#digit-strip .digit-chip:not(.is-done)[data-digit="1"]').click();
+    assert.ok((await page.locator(".cell.is-digit-focus").count()) > 0);
     await back();
     await page.waitForFunction(() => document.querySelectorAll(".cell.is-selected").length === 1, null, {
+      polling: 25,
+    });
+    assert.ok((await page.locator(".cell.is-digit-focus").count()) > 0, "다중 선택을 먼저 푼다");
+    await back();
+    await page.waitForFunction(() => document.querySelectorAll(".cell.is-digit-focus").length === 0, null, {
       polling: 25,
     });
     assert.equal(await page.locator("#pause-card").isVisible(), false);
