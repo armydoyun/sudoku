@@ -547,3 +547,154 @@ test("N25 판이 모순이라 가능한 후보가 없으면 그대로 보이고,
   assert.equal(hint?.kind, "mistake", "답 보기 대신 틀린 숫자부터");
   assert.equal(g.board[a], 0);
 });
+
+// ---- S03 독립 검증: 구현을 따라가지 않는 반례(선택 순서·숨은 의도·무작위 조작 불변식) ----
+
+/** a·b에는 p가 들어갈 수 있고, a·b와 이웃이 아닌 빈칸 d는 이웃 x에 놓인 p로 막힌 판 @param {Game} g @param {number} a @param {number} b @param {number} p */
+const blockedCell = (g, a, b, p) => {
+  const legal = legalCandidates(g);
+  const far = (/** @type {number} */ i) => i !== a && i !== b && !PEERS[a].includes(i) && !PEERS[b].includes(i);
+  for (let d = 0; d < 81; d++) {
+    if (g.puzzle[d] || !far(d) || !has(legal[d], p)) continue;
+    const x = PEERS[d].find(i => !g.puzzle[i] && far(i));
+    if (x !== undefined) return { d, x };
+  }
+  throw new Error("막을 칸을 찾지 못했다");
+};
+
+test("S03 다중 선택 메모: 보이는·없는·막힌 칸이 섞여도 선택 순서와 기준 셀에 따라 결과가 달라지지 않는다", () => {
+  const { a, b, p } = setup();
+  const { d, x } = blockedCell(setup().g, a, b, p);
+  const results = new Set();
+  for (const head of [a, b, d, -1])
+    for (const order of [
+      [a, b, d],
+      [d, b, a],
+      [b, d, a],
+    ]) {
+      const { g } = setup();
+      toggleNote(g, a, p);
+      place(g, x, p);
+      const history = g.history.length;
+      assert.ok(toggleNotes(g, order, p, head));
+      assert.equal(g.history.length, history + 1, "되돌리기 한 번");
+      results.add(JSON.stringify([g.notes, g.noteDefined]));
+      assert.ok(has(g.notes[a], p) && has(g.notes[b], p), "없는 칸(b)에 넣고 보이는 칸(a)은 그대로");
+      assert.deepEqual([g.notes[d], g.noteDefined[d]], [0, 0], "막힌 칸은 건드리지 않는다");
+    }
+  assert.equal(results.size, 1);
+
+  // 넣을 수 있는 칸이 없으면(보이는 칸과 막힌 칸뿐) 보이는 칸에서만 뺀다. 막힌 칸의 숨은 의도는 몰래 지우지 않는다
+  const { g } = setup();
+  toggleNote(g, d, p);
+  toggleNote(g, a, p);
+  place(g, x, p);
+  assert.equal(displayedNotes(g)[d], 0, "d의 p는 가려졌다");
+  assert.ok(toggleNotes(g, [d, a], p, d));
+  assert.equal(has(g.notes[a], p), false);
+  assert.ok(has(g.notes[d], p), "가려진 의도는 남는다");
+  place(g, x, 0);
+  assert.ok(has(displayedNotes(g)[d], p), "막은 숫자를 지우면 다시 보인다");
+});
+
+test("S03 힌트 적용: 메모하지 않은 제거 대상은 적용 직전 논리 후보에서 그 제거만 빼고, 직접 정한 칸은 가려진 의도를 지키며, 다른 칸은 그대로다", () => {
+  const g = eliminationMoment();
+  const first = findNextStep(g);
+  assert.ok(first?.kind === "next" && first.scene.step.eliminations.length);
+  if (first?.kind !== "next") return;
+  // 제거 대상 중 한 칸은 미리 직접 정해 두고, 지금 판에서 불가능한(가려진) 숫자 z도 의도에 넣는다
+  const [c0] = first.scene.step.eliminations[0];
+  assert.ok(resetNotes(g, [c0]));
+  const z = /** @type {number} */ ([1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => !has(legalCandidates(g)[c0], d)));
+  assert.ok(z && toggleNote(g, c0, z, FREE));
+  const h = findNextStep(g);
+  assert.ok(h?.kind === "next");
+  if (h?.kind !== "next") return;
+  const logical = logicalCandidates(g);
+  const before = { notes: g.notes.slice(), defined: g.noteDefined.slice() };
+  /** @type {Map<number, number>} */
+  const removed = new Map();
+  for (const [c, d] of h.scene.step.eliminations) removed.set(c, (removed.get(c) ?? 0) | bit(d));
+  assert.ok(applyHintStep(g, h.scene.step));
+  for (const [c, mask] of removed) {
+    const start = before.defined[c] ? before.notes[c] : logical[c];
+    assert.equal(g.notes[c], start & ~mask, `칸 ${c}`);
+    assert.equal(g.noteDefined[c], 1);
+  }
+  if (removed.has(c0)) assert.ok(has(g.notes[c0], z), "가려졌을 뿐인 후보를 논리 제거로 보지 않는다");
+  g.noteDefined.forEach((d, i) => {
+    if (!removed.has(i)) assert.deepEqual([g.notes[i], d], [before.notes[i], before.defined[i]], `칸 ${i}`);
+  });
+});
+
+test("S03 무작위 조작 불변식: 작성 여부·투영·되돌리기·다시 하기·저장 왕복이 조작 종류와 보기 설정에 상관없이 지켜진다", () => {
+  const views = [{}, FREE, AUTO, { autoClear: false, autoCandidates: true }];
+  /** @param {Game} g @param {number} seed */
+  const run = (g, seed) => {
+    let r = seed;
+    const rnd = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0), r / 2 ** 32);
+    const pick = (/** @type {number} */ n) => Math.floor(rnd() * n);
+    const state = () => JSON.stringify([g.board, g.notes, g.noteDefined, g.colors]);
+    const whole = () => JSON.stringify([state(), g.history, g.future, g.checkpoint ?? null]);
+    for (let n = 0; n < 160; n++) {
+      const view = views[pick(views.length)];
+      const cells = Array.from({ length: 1 + pick(3) }, () => pick(81));
+      const [head] = cells;
+      const digit = 1 + pick(9);
+      const kind = pick(12);
+      const before = { whole: whole(), state: state(), history: g.history.length };
+      const intent = JSON.stringify([g.notes, g.noteDefined]);
+      /** @type {boolean | null} */
+      let changed = null;
+      if (kind === 0) changed = place(g, head, rnd() < 0.7 ? g.solution[head] : digit);
+      else if (kind === 1) changed = place(g, head, 0, view);
+      else if (kind === 2) changed = toggleNote(g, head, digit, view);
+      else if (kind === 3) changed = toggleNotes(g, cells, digit, head, view);
+      else if (kind === 4) changed = setNotes(g, cells, digit, rnd() < 0.5, head, view);
+      else if (kind === 5) changed = clearCells(g, cells, head, { notesOnly: rnd() < 0.5, ...view });
+      else if (kind === 6) changed = fillNotes(g, rnd() < 0.5 ? cells : undefined);
+      else if (kind === 7) changed = resetNotes(g, cells);
+      else if (kind === 8) changed = unsetNotes(g, cells);
+      else if (kind === 9) {
+        const h = findNextStep(g);
+        if (h?.kind === "next") changed = applyHintStep(g, h.scene.step);
+        else if (h?.kind === "mistake") changed = clearCells(g, h.cells);
+        else if (h?.kind === "notes") changed = resetNotes(g, h.cells);
+      } else if (kind === 10) {
+        if (rnd() < 0.5) saveCheckpoint(g);
+        else changed = restoreCheckpoint(g);
+      } else if (rnd() < 0.6) undo(g);
+      else redo(g);
+      const label = `${seed}#${n} 조작 ${kind}`;
+      for (let i = 0; i < 81; i++) {
+        if (!g.noteDefined[i]) assert.equal(g.notes[i], 0, `${label}: 메모하지 않은 칸 ${i}의 메모는 0`);
+        if (g.puzzle[i]) assert.deepEqual([g.notes[i], g.noteDefined[i]], [0, 0], `${label}: 주어진 칸 ${i}`);
+      }
+      const legal = legalCandidates(g);
+      logicalCandidates(g).forEach((mask, i) => assert.equal(mask & ~legal[i], 0, `${label}: 논리 후보 ⊆ 가능한 후보`));
+      if (kind === 0)
+        assert.equal(JSON.stringify([g.notes, g.noteDefined]), intent, `${label}: 숫자는 메모를 쓰지 않는다`);
+      if (changed === false) assert.equal(whole(), before.whole, `${label}: 바뀌지 않으면 기록·다시 하기도 그대로`);
+      if (changed === true) {
+        const after = state();
+        assert.notEqual(after, before.state, `${label}: 바뀌었다고 하면 판이 바뀐다`);
+        assert.deepEqual([g.history.length, g.future.length], [before.history + 1, 0], label);
+        undo(g);
+        assert.equal(state(), before.state, `${label}: 되돌리기 한 번`);
+        redo(g);
+        assert.equal(state(), after, `${label}: 다시 하기 한 번`);
+      }
+      const back = restoreGame(JSON.parse(JSON.stringify(serializeGame(g))), LEVELS);
+      assert.ok(back, label);
+      assert.deepEqual(full(back), full(g), `${label}: 저장 왕복`);
+    }
+  };
+  run(createGame(7919, "medium"), 1);
+  run(createGame(4242, "hard"), 2);
+  const practice = createPractice("x-wing", 0);
+  assert.ok(practice);
+  if (practice) run(practice, 3);
+  const pointing = restoreGame(JSON.parse(V3.profiles.normal["sudoku.practice.pointing"]), LEVELS);
+  assert.ok(pointing?.practiceCandidates);
+  if (pointing) run(pointing, 4);
+});
