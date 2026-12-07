@@ -24,6 +24,7 @@ test("설정: 모르는 값은 기본값으로", () => {
       highlightSame: false,
       showTimer: true,
       pad: "hide",
+      inputOrder: "cell",
       autoClearNotes: false,
       autoCandidates: false,
       hintDetail: "full",
@@ -31,6 +32,8 @@ test("설정: 모르는 값은 기본값으로", () => {
     }
   );
   assert.equal(normalizeSettings({ pad: "sometimes" }).pad, "auto");
+  assert.equal(normalizeSettings({ inputOrder: "digit" }).inputOrder, "digit");
+  assert.equal(normalizeSettings({ inputOrder: "unknown" }).inputOrder, "cell");
   assert.equal(normalizeSettings({ autoCandidates: true }).autoCandidates, true);
   assert.equal(normalizeSettings({ autoCandidates: "true" }).autoCandidates, false);
   assert.equal(normalizeSettings({ hintDetail: "brief" }).hintDetail, "brief");
