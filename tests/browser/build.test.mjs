@@ -2399,6 +2399,8 @@ test("직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 �
   await cell(page, clues[0]).click();
   await page.keyboard.press(String(made.puzzle[clues[0]]));
   await page.locator("#edit-check").click();
+  // 편집 판도 data-screen="play"이고 주어진 칸이 있어 waitBoard만으로는 검사·난이도 분석(Worker)이 끝났는지 알 수 없다 → 제목이 바뀔 때까지 기다린다
+  await page.waitForFunction(() => document.querySelector("#session-title")?.textContent === "직접 입력 · 보통");
   await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 보통");
   assert.deepEqual(await boardDigits(page), made.puzzle);

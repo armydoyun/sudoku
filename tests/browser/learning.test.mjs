@@ -516,6 +516,10 @@ test("퀴즈 범위 변경(7-5): 진행이 있으면 새 라운드를 확인하�
     assert.notEqual(fresh.roundId, "keep1");
     // 한 문제 답한 뒤에는 확인한다
     await answerRight(page, fresh.picks[0].technique);
+    // 답이 저장소에 적힐 때까지 기다린 뒤의 값을 "묻는 동안 그대로"의 기준으로 삼는다(저장은 클릭 뒤 비동기)
+    await page.waitForFunction(() =>
+      JSON.parse(localStorage.getItem("sudoku.quiz") ?? "null")?.items?.some(i => i.status === "answered")
+    );
     const kept = await quizCore(page);
     await page.locator('#quiz-level [data-value="expert"]').click();
     await page.locator("#quiz-switch-confirm").waitFor();
