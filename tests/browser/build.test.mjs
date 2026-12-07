@@ -2680,6 +2680,57 @@ test("390×844 터치: 힌트 장면을 열어도 보드가 고정되고 조작�
   await ctx.close();
 });
 
+test("UI 다듬기: 게임 화면은 맨 위에서 열리고, 좁은 마우스 창에서도 힌트 조작이 화면에 들어오며, 메모 빼기는 자리를 지킨다", async () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ]) {
+    const { ctx, page } = await openApp({ viewport: { width, height } });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await openPuzzle(page);
+    assert.equal(await page.evaluate(() => scrollY), 0, `${width}: 홈에서 내린 스크롤을 이어받지 않는다`);
+    const remove = page.locator("#note-remove");
+    assert.equal(await remove.isVisible(), true);
+    assert.equal(await remove.isDisabled(), true);
+    await page.locator("#hint-step").click();
+    await waitHint(page);
+    const nav = await page.locator("#hint-nav").boundingBox();
+    assert.ok(nav.y >= 0 && nav.y + nav.height <= height, `${width}: ${JSON.stringify(nav)}`);
+    await ctx.close();
+  }
+});
+
+test("UI 다듬기: 퀴즈 바닥 버튼은 320px에서도 한 줄로 창 안에, 기록 목록은 창 위쪽부터 놓인다", async () => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ]) {
+    const { ctx, page } = await openApp({ viewport: { width, height }, mobile: true });
+    await page.locator("#quiz-row .menu-row").first().click();
+    await page.locator("#quiz[open] #quiz-next").waitFor();
+    const foot = await page.evaluate(() => {
+      const box = document.querySelector("#quiz").getBoundingClientRect();
+      const buttons = [...document.querySelectorAll("#quiz .dialog-foot .btn")].map(b => b.getBoundingClientRect());
+      return {
+        inside: buttons.every(r => r.left >= box.left && r.right <= box.right),
+        rows: new Set(buttons.map(r => Math.round(r.top))).size,
+      };
+    });
+    assert.deepEqual(foot, { inside: true, rows: 1 }, `${width}`);
+    assert.equal(await page.locator("#quiz-close").isVisible(), true);
+    await page.locator("#quiz-close").click();
+    await page.locator("#open-history").click();
+    await page.locator("#history[open]").waitFor();
+    const gap = await page.evaluate(() => {
+      const body = document.querySelector("#history .library-body").getBoundingClientRect();
+      const first = document.querySelector("#history .library-body > *").getBoundingClientRect();
+      return first.top - body.top;
+    });
+    assert.ok(gap < 24, `${width}: 첫 줄이 위에서 ${gap}px`);
+    await ctx.close();
+  }
+});
+
 test("터치 휴대폰: 숫자 패드와 메모 버튼으로 플레이한다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
   const { puzzle, solution } = await openPuzzle(page);

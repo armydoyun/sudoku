@@ -63,6 +63,21 @@
   gap: var(--space-2);
 }
 
+/* 풀이 도구는 구역마다 제목으로 시작한다 — 맨 위 제목은 몸통 위 여백과 겹치지 않게 */
+.dialog-tools > .records-subtitle:first-child {
+  margin-top: 0;
+}
+
+/* 설명 글과 (복사가 막혔을 때만 보이는) 직접 복사할 글 칸을 한 자리에 겹친다 → 빈 자리를 따로 두지 않는다 */
+.copy-slot {
+  display: grid;
+}
+
+.copy-slot > * {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+
 .library-entry {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -70,9 +85,12 @@
   gap: var(--space-2);
 }
 
-/* 보관함·완료한 퍼즐: 위에 검색·필터, 아래에 목록 */
+/* 보관함·완료한 퍼즐: 위에 검색·필터, 아래에 목록. 몸통이 목록보다 길어도 줄을 늘이지 않고 위부터 쌓는다
+   (탭 대화상자의 몸통은 높이가 정해진 grid라, 늘이면 설명과 목록 사이가 크게 벌어진다) */
 .library-body {
   display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: var(--space-3);
 }
 
