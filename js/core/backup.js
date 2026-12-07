@@ -19,7 +19,9 @@ const READABLE_VERSIONS = [1, 2];
  * 개발용 힌트 견본·저장 세션의 revision·저널 같은 다른 키는 담지 않는다
  */
 export const isBackupKey = (/** @type {string} */ key) =>
-  /^sudoku\.(settings|records|current|library|course|attempts|unreadable|practice\.[a-z0-9-]+)$/.test(key);
+  /^sudoku\.(settings|records|current|library|course|attempts|unreadable|practice\.[a-z0-9-]+|tutorial\.[a-z0-9-]+)$/.test(
+    key
+  );
 
 /** @typedef {{ app: string, version: number, savedAt: string, data: Record<string, unknown> }} Backup */
 /** @typedef {"json" | "app" | "version" | "empty" | "game"} BackupReason */
@@ -99,6 +101,8 @@ const gamesReadable = (data, difficulties) =>
     if (key === "sudoku.library") return Array.isArray(value);
     if (key.startsWith("sudoku.practice.") && value && typeof value === "object" && "puzzle" in value)
       return restoreGame(value, difficulties) !== null;
+    // 따라 하며 배우기 단계 판(S05): 늘 판이다
+    if (key.startsWith("sudoku.tutorial.")) return restoreGame(value, difficulties) !== null;
     return true;
   });
 

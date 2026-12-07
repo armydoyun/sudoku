@@ -7,6 +7,8 @@ export const KEYS = Object.freeze({
   current: "sudoku.current",
   library: "sudoku.library",
   practice: "sudoku.practice",
+  /** 따라 하며 배우기 단계마다 푸는 중인 판(sudoku.tutorial.<단계 ID>) — 일반 해법 연습 칸과 따로(설계 §7-4) */
+  tutorial: "sudoku.tutorial",
   techniqueTier: "sudoku.techniqueTier",
   course: "sudoku.course",
   /** 끝낸 풀이 시도 ID(최근 것만) — 같은 시도의 완료를 두 번 세지 않는다 */

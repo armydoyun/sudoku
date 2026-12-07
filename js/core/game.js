@@ -23,6 +23,26 @@ import { createGrid } from "./logic/grid.js";
  *   autoCandidates: 자동 후보 보기 — 아직 메모하지 않은 빈칸에 가능한 후보를 보인다. 기본 끔
  */
 /** @typedef {{ board: number[], notes: number[], noteDefined: number[], colors: number[] }} Checkpoint */
+/** @typedef {"value" | "note" | "color"} ViewMode 입력 모드: 숫자 · 메모 · 색칠 */
+/**
+ * 판을 다시 열 때 되돌릴 탐색 맥락(설계 §4-1 PlayViewState). 판 기록이 아니다 — 바꿔도 되돌리기 기록·저장 형식(v4)은 그대로다.
+ * 드래그·힌트 장면·열린 대화상자·일시정지 같은 순간 상태는 담지 않는다.
+ * @typedef {{
+ *   head: number,
+ *   selection: number[],
+ *   mode: ViewMode,
+ *   multi: boolean,
+ *   digitFocus: number,
+ *   strip: boolean,
+ *   candidateMask: number,
+ *   activeColor: number,
+ *   activeDigit: number,
+ * }} PlayView
+ *   head: 기준 셀(-1 없음, 있으면 selection 안) · selection: 고른 칸(겹치지 않게, 고른 순서) · multi: 터치 다중 선택 모드
+ *   digitFocus: 숫자 보기로 강조한 숫자(0 없음) · strip: 숫자 현황 자리의 다른 보기(숫자·메모 모드는 후보 위치 보기, 색칠 모드는 같은 색 선택)
+ *   candidateMask: 후보 위치 보기로 강조한 후보(비트 d-1, 지금 화면은 하나만 쓴다 — 3-2 다중 강조의 자리)
+ *   activeColor·activeDigit: 앞으로 쓸 자리(색 고르기·숫자 우선 입력 3-1). 지금은 늘 0
+ */
 
 /**
  * @typedef {{
@@ -46,6 +66,7 @@ import { createGrid } from "./logic/grid.js";
  *   practice: string | null,
  *   practiceCandidates: number[] | null,
  *   attemptId?: string,
+ *   view?: PlayView,
  * }} Game
  *   rating: 생성기가 잰 난이도(가장 어려운 해법의 등급·점수)
  *   notes: 칸마다 남겨 둔 후보 메모 의도(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
@@ -59,6 +80,7 @@ import { createGrid } from "./logic/grid.js";
  *   practice: 해법 연습이면 해법 id, 아니면 null
  *   practiceCandidates: 이전 풀이로 정리된 연습 시작 후보. 일반 후보로 시작하면 null
  *   attemptId: 한 번의 풀이 시도 ID(발급은 저장 계층 — 여기서는 저장·복원 때 그대로 둔다)
+ *   view: 마지막 탐색 맥락(화면이 저장할 때 적는다). 처음 만든 판에는 없다
  *   colors: 칸마다 색칠(0 없음, 1~COLORS)
  */
 
@@ -554,13 +576,25 @@ export const blankCount = game => game.puzzle.filter(d => d === 0).length;
 export const hasMoves = game =>
   [game.history, game.future].some(stack => stack.some(action => action.some(change => change.length !== 2)));
 
+/** 손대지 않았어도 이만큼(ms) 들여다본 판은 보관한다(설계 §4-2의 임시 기본값) */
+export const KEEP_ELAPSED_MS = 30_000;
+
 /**
- * 손댄 흔적이 있는 판인가(숫자·메모·색칠·체크포인트). 다른 판으로 바꿀 때 이 판을 보관할지,
- * 받은 링크를 바로 열지 정한다
+ * 보관할 만한 판인가: 다른 판으로 바꿀 때 이 판을 보관함에 넣을지, 받은 링크를 바로 열지 정한다(설계 §4-2).
+ * 되돌리기 기록·색칠·체크포인트, 힌트를 본 판, 30초 이상 들여다본 판, 기록이 없어도 판·메모가 처음과 다른 판(손상·정리된 기록 보호).
+ * 연속 완료를 끊을지는 hasMoves가 따로 정한다(시간·힌트·색칠만으로는 끊지 않는다)
  * @param {Game} game
  */
 export const hasProgress = game =>
-  game.history.length > 0 || game.future.length > 0 || game.colors.some(Boolean) || Boolean(game.checkpoint);
+  game.history.length > 0 ||
+  game.future.length > 0 ||
+  game.colors.some(Boolean) ||
+  Boolean(game.checkpoint) ||
+  game.hints > 0 ||
+  game.elapsed >= KEEP_ELAPSED_MS ||
+  game.board.some((d, i) => d !== game.puzzle[i]) ||
+  // 해법 연습은 시작 후보를 메모로 적고 시작한다 — 일반 판만 메모 작성 여부를 본다
+  (!game.practice && game.noteDefined.some(Boolean));
 
 /**
  * 숫자마다 판에 놓인 칸(주어진 칸 포함, 맞고 틀림은 따지지 않는다). 숫자 현황 줄이 쓴다.
@@ -620,7 +654,44 @@ export const serializeGame = game => ({
   ...(game.practice ? { practice: game.practice } : {}),
   ...(game.practiceCandidates ? { practiceCandidates: game.practiceCandidates.slice() } : {}),
   ...(game.attemptId ? { attemptId: game.attemptId } : {}),
+  ...(game.view ? { view: { ...game.view, selection: game.view.selection.slice() } } : {}),
 });
+
+const VIEW_MODES = /** @type {const} */ (["value", "note", "color"]);
+/** @param {unknown} n @param {number} max */
+const intIn = (n, max) =>
+  Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /** @type {number} */ (n) <= max
+    ? /** @type {number} */ (n)
+    : 0;
+
+/**
+ * 저장된 탐색 맥락을 읽는다. 모양이 틀린 부분은 기본값으로 바꾸고(판을 막지 않는다), 모르는 필드는 버린다.
+ * 기준 셀은 선택 안에 넣고, 기준 셀이 없으면 마지막으로 고른 칸으로 한다. 고른 칸이 없으면 null(처음처럼 첫 빈칸)
+ * @param {unknown} raw
+ * @returns {PlayView | null}
+ */
+export const normalizeView = raw => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = /** @type {Record<string, unknown>} */ (raw);
+  /** @type {number[]} */
+  const cells = Array.isArray(r.selection) ? r.selection.filter(validCell) : [];
+  const selection = [...new Set(cells)];
+  let head = typeof r.head === "number" && validCell(r.head) ? r.head : -1;
+  if (head >= 0 && !selection.includes(head)) selection.push(head);
+  if (head < 0) head = selection.at(-1) ?? -1;
+  if (head < 0) return null;
+  return {
+    head,
+    selection,
+    mode: VIEW_MODES.find(m => m === r.mode) ?? "value",
+    multi: r.multi === true,
+    digitFocus: intIn(r.digitFocus, 9),
+    strip: r.strip === true,
+    candidateMask: intIn(r.candidateMask, ALL_NOTES),
+    activeColor: intIn(r.activeColor, COLORS),
+    activeDigit: intIn(r.activeDigit, 9),
+  };
+};
 
 /** @param {unknown} n */
 const isDigit = n => Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /** @type {number} */ (n) <= 9;
@@ -664,7 +735,7 @@ export const practiceStartNotes = (game, scene = practiceScene(game)) =>
   scene && (scene.step.eliminations.length || game.practiceCandidates) ? scene.cands : null;
 
 /**
- * 같은 판을 처음부터 다시 푼다: 판·메모·색·되돌리기 기록·시간·실수·힌트 수를 처음으로.
+ * 같은 판을 처음부터 다시 푼다: 판·메모·색·되돌리기 기록·탐색 맥락·시간·실수·힌트 수를 처음으로.
  * 일반 판은 모든 칸을 아직 메모하지 않은 칸으로, 해법 연습은 시작 후보 메모로 돌린다
  * @param {Game} game
  */
@@ -677,6 +748,7 @@ export const restartGame = game => {
   game.history = [];
   game.future = [];
   delete game.checkpoint;
+  delete game.view;
   game.elapsed = 0;
   game.mistakes = 0;
   game.hints = 0;
@@ -804,12 +876,15 @@ export const restoreGame = (raw, difficulties) => {
     game.checkpoint = { board: [...snapshot.board], ...marks, colors: [...snapshot.colors] };
   }
   if (typeof r.attemptId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(r.attemptId)) game.attemptId = r.attemptId;
+  const view = normalizeView(r.view);
+  if (view) game.view = view;
   return game;
 };
 
 /**
  * restoreGame이 모양이 틀려 버린 부분(메모·작성 여부·되돌리기 기록·체크포인트·색·시도 ID). 다 읽었으면 빈 목록.
- * 판은 읽을 수 있는 부분으로 이어지지만, 저장 계층은 원문을 덮어쓰기 전에 따로 남긴다(DC-08)
+ * 판은 읽을 수 있는 부분으로 이어지지만, 저장 계층은 원문을 덮어쓰기 전에 따로 남긴다(DC-08).
+ * 탐색 맥락(view)은 세지 않는다 — 진행이 아니라 화면 상태라, 틀린 부분은 기본값으로 이어 간다(S05)
  * @param {unknown} raw restoreGame에 준 값
  * @param {Game} game restoreGame이 돌려준 판
  * @returns {string[]}
