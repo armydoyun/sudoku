@@ -50,6 +50,7 @@ const openApp = async ({ init, clock, storage } = {}) => {
     locale: "ko-KR",
     timezoneId: "Asia/Seoul",
   });
+  ctx.setDefaultTimeout(15_000);
   if (storage)
     await ctx.addInitScript(data => {
       if (sessionStorage.getItem("seeded")) return;
@@ -112,6 +113,7 @@ test("탐색 맥락(4-1, U06): 판마다 선택·모드·강조를 기억해 새
     assert.equal((await read(page, "sudoku.current")).history.length, 1, "선택·모드는 되돌리기 기록을 만들지 않는다");
 
     // B: 다른 판, 색칠 모드 · 다른 칸
+    await toMenu(page);
     const b = await openPuzzle(page, 777, "easy");
     const b1 = empties(b)[5];
     await cell(page, b1).click();
@@ -133,7 +135,7 @@ test("탐색 맥락(4-1, U06): 판마다 선택·모드·강조를 기억해 새
     // 보관함에서 A → A의 맥락(두 칸 선택 · 메모 모드 · 후보 위치 보기)
     await toMenu(page);
     await page.locator("#open-library").click();
-    await page.locator(`#library [data-puzzle="#medium=4242"]`).click();
+    await page.locator('#library [data-puzzle="#puzzle=medium-4242"]').click();
     await waitBoard(page);
     assert.equal(await head(page), a3);
     assert.equal(await page.locator(".cell.is-selected").count(), 2);
@@ -165,16 +167,19 @@ test("보관 기준(4-2): 31초 분석·힌트만 본 판은 보관하고, 잠�
       ((await read(page, "sudoku.library")) ?? []).map(g => `${g.difficulty}-${g.seed}`).sort();
     await openPuzzle(page, 11, "easy");
     await page.clock.runFor(31_000);
+    await toMenu(page);
     await openPuzzle(page, 12, "easy");
     assert.deepEqual(await library(), ["easy-11"], "31초 분석한 무입력 판");
     await page.clock.runFor(5_000);
+    await toMenu(page);
     await openPuzzle(page, 13, "easy");
     assert.deepEqual(await library(), ["easy-11"], "5초 본 판은 보관하지 않는다");
     await page.keyboard.press("h");
     await page.locator("#hint-card:not([hidden])").waitFor();
+    await toMenu(page);
     await openPuzzle(page, 14, "easy");
     assert.deepEqual(await library(), ["easy-11", "easy-13"], "힌트만 본 판");
-    assert.equal((await read(page, "sudoku.records")).streak?.current ?? 0, 0);
+    assert.equal((await read(page, "sudoku.records"))?.streak?.current ?? 0, 0);
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();
@@ -192,6 +197,7 @@ test("일일 진행(4-5, U02): 다른 판을 열어 보관함으로 간 오늘 �
     const at = empties(made)[0];
     await cell(page, at).click();
     await page.keyboard.press(String(made.solution[at]));
+    await toMenu(page);
     await openPuzzle(page, 99, "easy");
     await toMenu(page);
     assert.equal(await page.locator("#daily-puzzle .daily-action").textContent(), "이어서 풀기");
@@ -204,7 +210,7 @@ test("일일 진행(4-5, U02): 다른 판을 열어 보관함으로 간 오늘 �
 
     // 다 푼 날을 다시 푸는 중: 완료 표시는 지우지 않고 "다시 푸는 중"과 "이어서 풀기"
     await page.evaluate(day => {
-      const r = JSON.parse(localStorage.getItem("sudoku.records"));
+      const r = JSON.parse(localStorage.getItem("sudoku.records")) ?? {};
       localStorage.setItem("sudoku.records", JSON.stringify({ ...r, daily: { ...r.daily, done: { [day]: 300000 } } }));
     }, today);
     await page.reload();
@@ -238,7 +244,8 @@ test("일일 진행(4-5): 자정이 지나면 홈·열린 달력이 새 날짜�
     await page.locator("#daily-puzzle").click();
     await waitBoard(page);
     const title = await page.locator("#session-title").textContent();
-    await page.clock.runFor(24 * 60 * 60 * 1000);
+    // 하루 동안의 250ms 풀이 시계 콜백을 모두 실행할 필요 없이 날짜 경계만 넘긴다.
+    await page.clock.fastForward(24 * 60 * 60 * 1000);
     assert.equal(await page.locator("#session-title").textContent(), title);
     assert.equal(await page.locator('body[data-screen="play"]').count(), 1);
     await toMenu(page);
@@ -264,7 +271,7 @@ test("풀이 시계(4-7): 풀이 10초 → 설정 20초 → 닫고 5초 = 15초,
     assert.equal(await page.locator("#board").evaluate(b => getComputedStyle(b).visibility), "hidden");
     await page.clock.runFor(20_000);
     await page.keyboard.press("Escape");
-    await page.locator("#settings:not([open])").waitFor();
+    await page.locator("#settings[open]").waitFor({ state: "detached" });
     assert.equal(await page.locator("#board").getAttribute("aria-hidden"), null);
     await page.clock.runFor(5_000);
     assert.equal(await hud(page), "00:15");
@@ -283,10 +290,12 @@ test("풀이 시계(4-7): 풀이 10초 → 설정 20초 → 닫고 5초 = 15초,
     assert.equal(await hud(page), "00:30");
 
     // 일시정지 중 설정을 열고 닫아도 다시 흐르지 않는다
-    await page.locator("#pause").click();
+    await page.keyboard.press("p");
+    await page.locator("#pause-card").waitFor();
     await page.locator("#open-settings").click();
+    await page.locator("#settings[open]").waitFor();
     await page.keyboard.press("Escape");
-    await page.locator("#settings:not([open])").waitFor();
+    await page.locator("#settings[open]").waitFor({ state: "detached" });
     await page.clock.runFor(30_000);
     assert.equal(await page.locator("#pause-card").isVisible(), true);
     await page.locator("#resume").click();
