@@ -8,10 +8,10 @@
 | Status | IN PROGRESS |
 | Branch | `refactor/aico-01` → `main` |
 | Base SHA | `ccba8da` (main, PR #101 병합 = 설계서) |
-| 최근 검증 대상 SHA | 없음 (정식 검사 아직 NOT RUN) |
-| PR | 첫 Push 뒤 Draft로 생성 — 번호는 생성 후 기록 |
-| 완료 CP | CP0 |
-| 다음 CP | CP1 — 탐색 지도(`docs/architecture/`) |
+| 최근 검증 대상 SHA | 없음 — 정식 검사 NOT RUN. 지도의 경로·심볼·테스트 파일 존재는 스크립트로 대조(PASS), 3개 단위 시험 명령 실행(PASS) |
+| PR | [#102](https://github.com/armydoyun/sudoku/pull/102) (Draft) |
+| 완료 CP | CP0, CP1 |
+| 다음 CP | CP2 — AGENTS.md 문맥 탐색 규칙 + CLAUDE.md |
 
 ## CP0 기준선 (측정 방식과 한계 포함)
 
@@ -32,6 +32,7 @@
 ## 결정·미완료·차단
 
 - 결정: 서브에이전트를 쓰지 않는다(AGENTS 지시). 토큰 수치는 얻을 수 없으면 UNKNOWN으로 둔다.
-- 미완료: CP1~CP4, ROADMAP, 효과 비교.
+- 결정(CP1): 파일 이동 없음 — HISTORY 분류는 `docs/README.md` 색인과 읽기 정책으로만 한다. 계약은 본문을 복제하지 않고 `docs/contracts/README.md`에서 원문 절로 연결한다. 지도에 줄 번호를 적지 않는다.
+- 미완료: CP2~CP4, `docs/work/ROADMAP.md`(CP3), 효과 비교.
 - 차단: 없음.
-- 다음 행동: CP1 — 지도와 계약 연결 문서를 만든다. 존재하는 경로·심볼만 쓴다.
+- 다음 행동: CP2 — AGENTS.md에 문맥 탐색·AICO 실행 순서 추가, `CLAUDE.md`(`@AGENTS.md`) 생성. 기존 규칙·import 예제·절 제목 보존.

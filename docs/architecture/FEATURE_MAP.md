@@ -1,0 +1,35 @@
+# 기능 지도
+
+사용자가 요청하는 기능 단위의 **시작점**이다(모듈 전수 목록이 아니다). 현재 존재하는 경로·심볼만 적는다. 검증 범위는 맨 아래.
+계약 열은 [contracts/README.md](../contracts/README.md)의 항목 번호 또는 문서 절. 큰 파일은 심볼로 찾아 해당 구간만 읽는다.
+
+| 기능 | 주 소유 (파일 · 심볼) | 보조 | 계약 | 국소 테스트 (`tests/`) | 통합 테스트 |
+| --- | --- | --- | --- | --- | --- |
+| 게임 세션·완료 | `js/core/game.js` `createGame`·`place`·`isComplete`·`restartGame`·`outOfMistakes` · `js/main.js` `finishGame`·`planFinish`·`startNew`·`enterPlay`·`exitToMenu` | `js/core/ledger.js` `summarizeAttempt`·`addHistory`, `js/core/records.js` `recordWin`, `js/ui/game.js` `mountGame` | K1, K9 | `unit/game`, `unit/ledger` | `browser/cycle` |
+| 선택·키보드·메모·후보 | `js/core/game.js` `legalCandidates`·`displayedNotes`·`logicalCandidates`·`toggleNote(s)`·`fillNotes` · `js/ui/game.js` `onKey`·`shownNotes` | `js/input/keymap.js` `compileKeymap`, `js/app/settings.js`(`autoCandidates`·`autoClearNotes`) | K2 | `unit/candidates`, `unit/game`, `unit/keymap`, `unit/settings` | `browser/convenience` |
+| 탐색 상태·Undo·체크포인트 | `js/core/game.js` `undo`·`redo`·`saveCheckpoint`·`restoreCheckpoint`·`hasProgress` · `js/ui/game.js` `applyView` | `js/main.js`(판별 view 보관) | K3 | `unit/progress`, `unit/game` | `browser/progress` |
+| 힌트 및 설명 | `js/core/hint.js` `findHint`·`findNextStep`·`buildScenes` · `js/core/hint-explanation.js` `explainStep`·`explainStepForDetail` · `js/core/logic/`(해법별 파일, 진입 `js/core/logic/index.js`) · `js/core/game.js` `applyHintStep` | 화면: `js/ui/hint-scene.js`·`hint-overlay.js`·`hint-timeline.js`·`hint-peek.js`, `js/ui/game.js` `showHint`·`applyFoundHint`; Worker `js/workers/tasks.js` `runTask`; 견본 `js/hint-preview/main.js` | K4 + `SOLVING_TECHNIQUES.md` "힌트" | `unit/hint`, `unit/logic` | `browser/build`(힌트 이름의 시험), `browser/learning`(단계적 힌트) |
+| 저장·다중 탭·복원 | `js/app/store.js` `createStore`·`LOCK_NAME` · `js/app/storage.js` `KEYS`·`read`·`save`·`parseStored` · `js/main.js` "저장 상태(S04)" 구간(`takeOver`·`readOtherTabs`·`syncOtherTabs`·`restoreStored`) | `js/ui/save-status.js`, `js/core/game.js` `serializeGame`·`restoreGame` | K5 | `unit/store`, `unit/compat-v3`(fixtures `storage-v3`·`v4`) | `browser/storage` |
+| 퍼즐 생성·직접 입력·일일 | `js/core/generator.js` `generatePuzzle`·`samplePuzzle` · `js/core/custom.js` `checkCustom`·`parsePuzzleText` · `js/core/daily.js` `dailyPuzzle`·`dailySeed` · `js/app/generate-client.js` `requestPuzzle` | `js/workers/generate.js`·`tasks.js`, `js/core/difficulty.js`, `js/main.js` `makePuzzle`·`startCustom`·`startDaily` | K6 + `SOLVING_TECHNIQUES.md` "난이도" | `unit/generator`, `unit/custom`, `unit/daily`, `unit/generate-client`, `unit/practice-gen` | `browser/build`, `browser/progress`(생성 취소) |
+| 학습·코스·퀴즈·연습 | `js/core/learning.js`, `js/core/course.js` `COURSE`·`courseProgress`, `js/core/quiz-session.js` `newSession`·`advance`, `js/core/practice.js` `createPractice`·`generatePractice`, `js/core/tutorial.js`, `js/core/skills.js` | UI: `js/ui/course.js`·`quiz.js`·`tutorial.js`·`technique.js`·`glossary.js`; `js/main.js` `startPractice`·`startCourse`·`showQuiz` | K7 | `unit/course`, `unit/quiz`, `unit/quiz-session`, `unit/practice`, `unit/tutorial`, `unit/skills` | `browser/learning`, `browser/progress`(튜토리얼 분리) |
+| 기록·보관·백업 | `js/core/records.js`, `js/core/library.js` `viewLibrary`, `js/core/ledger.js`, `js/core/backup.js` `makeBackup`·`readBackup`, `js/app/backup.js` `downloadBackup`·`restoreBackup` | `js/core/achievements.js`, UI: `js/ui/library.js`·`history.js`·`calendar.js` | K8 | `unit/library`, `unit/backup`, `unit/ledger`, `unit/achievements` | `browser/storage`, `browser/cycle` |
+| UI·디자인·화면 전환 | `index.html`, `css/*.css`, `js/ui/components.js`, `js/ui/icons.js`, `docs/DESIGN_SYSTEM.md` · 전환 `js/main.js` `showMenu`·`exitToMenu`·`goBackInApp` | `js/ui/dom.js`·`dialogs.js`·`home.js`, 기준선 `docs/ui-baseline/`, `tools/ui-baseline.mjs` | `DESIGN_SYSTEM.md`, `UI_ARCHITECTURE_*` | `unit/design-rules` | `browser/build`(가로 넘침·버튼 가운데 맞춤), `browser/pages` |
+| 배포 | `tools/build.mjs` `build`·`replaceOnce`, `js/bundle.js`, `package.json` scripts | `.github/workflows/ci.yml`, `tools/app-icons.mjs` | — | `unit/build` | `browser/pages`, `browser/storage`(file:// 시험) |
+
+## 시험을 좁혀 돌리기
+
+단위: `node --test --test-name-pattern="<이름 일부>" tests/unit/<파일>.test.mjs`(이름은 한글이라 일부만 쓴다). 확인한 예:
+
+```bash
+node --test --test-name-pattern="N06|N09|N12" tests/unit/candidates.test.mjs
+node --test --test-name-pattern="Worker 힌트|설명 레퍼런스" tests/unit/hint.test.mjs
+node --test tests/unit/store.test.mjs
+```
+
+브라우저 시험은 Chromium이 필요하고 파일 하나가 크다(`browser/build` 99개). 같은 `--test-name-pattern`을 쓰되, 바꾼 곳과 닿는 이름만 고른다. 변경을 마치면 전체(`npm run test:unit`, `npm run test:browser`)를 돌린다 — 좁히기는 반복 속도를 위한 것이고 검증을 대신하지 않는다.
+
+## 검증 범위 (이 지도가 확인된 것)
+
+- 확인함: 표의 모든 파일 경로가 저장소에 존재하고, 언급한 심볼이 해당 파일에 `export`되었거나 정의되어 있다(AICO-01 CP4에서 스크립트로 대조). `unit/…`·`browser/…` 파일이 존재한다. 위 세 단위 명령은 실행해 통과했다.
+- 확인하지 않음: 브라우저 시험 이름 조각의 실행 결과, 줄 번호(일부러 적지 않는다 — 코드가 움직인다).
+- 미래 구조(AICO-03~05의 분리 등)는 적지 않는다. 파일이 나뉘면 이 표를 같은 PR에서 고친다.

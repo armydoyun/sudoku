@@ -1,0 +1,33 @@
+# 문서 색인
+
+AI는 아래 **현행** 문서에서 시작한다. HISTORY 문서는 이유·결정의 근거가 필요할 때만, 해당 절만 읽는다(파일을 옮기지 않았다 — 기존 링크·시험이 가리킨다).
+
+## 현행 (먼저 읽는다)
+
+| 문서 | 용도 |
+| --- | --- |
+| [../AGENTS.md](../AGENTS.md) | 공통 작업 규칙(단일 권위) |
+| [architecture/OVERVIEW.md](architecture/OVERVIEW.md) · [architecture/FEATURE_MAP.md](architecture/FEATURE_MAP.md) | 구조·기능별 시작점·시험 |
+| [contracts/README.md](contracts/README.md) | 핵심 계약의 위치 |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | UI 컴포넌트·조합 패턴(시험이 절 제목을 검사한다) |
+| [SOLVING_TECHNIQUES.md](SOLVING_TECHNIQUES.md) | 해법·난이도·힌트 |
+| [work/CURRENT.md](work/CURRENT.md) | 지금 하는 AICO 작업 |
+
+## 진행 중인 별도 트랙: UI 개편 (UI-01~06)
+
+[UI_ARCHITECTURE_BLUEPRINT.md](UI_ARCHITECTURE_BLUEPRINT.md)(설계) · [UI_ARCHITECTURE_HANDOFF.md](UI_ARCHITECTURE_HANDOFF.md)(진행·기준선, UI-03 대기) · [ui-baseline/](ui-baseline/). UI 작업은 이 문서들이 우선한다.
+
+## AICO
+
+[AICO_01_BLUEPRINT.md](AICO_01_BLUEPRINT.md) — AI 문맥·인수인계 개선 설계.
+
+## HISTORY (완료된 UX 검수·구현 기록 — 필요할 때만 해당 절)
+
+| 문서 | 성격 | 읽는 법 |
+| --- | --- | --- |
+| [UX_ROADMAP.md](UX_ROADMAP.md) | 개발 철학·UX 후속 순서(93줄) | 개발 철학 절만 현행 판단에 유용 |
+| [UX_IMPLEMENTATION_BLUEPRINT.md](UX_IMPLEMENTATION_BLUEPRINT.md) | UX 구현 설계(859줄). 계약 본문의 원문 | 계약 색인이 가리키는 절만 |
+| [UX_SESSION_PLAN.md](UX_SESSION_PLAN.md) | S01~S13 세션 계획·시작 프롬프트(407줄) | 새 UX 세션이 아니면 읽지 않는다 |
+| [UX_SESSION_HANDOFF.md](UX_SESSION_HANDOFF.md) | 세션별 인수인계(1131줄, 최신이 위) | 계약 결정의 이유가 필요할 때 S번호 절만 |
+
+이 파일들은 삭제·덮어쓰기 하지 않는다. 이동은 모든 참조(문서 링크·시험·도구 주석)를 검증한 뒤 별도 작업으로만 한다.
