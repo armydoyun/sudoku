@@ -1,49 +1,20 @@
 // 게임 순환과 기록(S08, UX-04): 같은 판 처음부터·다른 판·보관·삭제(4-3) · 보관함 검색·정렬·고정(4-4) · 완료 이력·즐겨찾기·재도전(6-1, 8-08)
 // · 결과 화면의 다음 행동(6-2) · 실패·포기·재완료 정책(6-3, U02) · 클래식/편안 프리셋(6-4, U08). 빌드한 한 파일 배포본을 로컬 HTTP로 연다
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
-import { chromium } from "playwright";
-import { build } from "../../tools/build.mjs";
 import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { PEERS } from "../../js/core/sudoku.js";
 import { dailyPuzzle } from "../../js/core/daily.js";
-import { launchOptions } from "../helpers/browser.mjs";
+import { singleFileSuite } from "./helpers/single-file.mjs";
 
-let dir, html, server, origin, browser;
-
-before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "sudoku-cycle-"));
-  const result = await build({ outFile: path.join(dir, "index.html") });
-  html = fs.readFileSync(result.outFile, "utf8");
-  server = http.createServer((req, res) => {
-    if (new URL(req.url ?? "/", "http://x").pathname !== "/index.html") {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch(launchOptions(chromium));
-});
-
-after(async () => {
-  await browser?.close();
-  server?.close();
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+const env = singleFileSuite("cycle");
 
 /**
  * 새 프로필로 앱을 연다. storage: 처음 한 번만 넣는 저장 키 → 값
  * @param {{ storage?: Record<string, unknown>, viewport?: { width: number, height: number }, mobile?: boolean, init?: () => void }} [o]
  */
 const openApp = async ({ storage, viewport = { width: 1280, height: 800 }, mobile = false, init } = {}) => {
-  const ctx = await browser.newContext({
+  const ctx = await env.browser.newContext({
     viewport,
     locale: "ko-KR",
     timezoneId: "Asia/Seoul",
@@ -61,7 +32,7 @@ const openApp = async ({ storage, viewport = { width: 1280, height: 800 }, mobil
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => m.type() === "error" && errors.push(m.text()));
-  await page.goto(`${origin}/index.html`);
+  await page.goto(`${env.origin}/index.html`);
   await page.locator("#mode-list .menu-row").first().waitFor();
   return { ctx, page, errors };
 };

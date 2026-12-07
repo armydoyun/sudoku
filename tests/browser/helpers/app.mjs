@@ -1,0 +1,99 @@
+// 기능별 browser 시험(home·play·hint·layout 등)이 함께 쓰는 낮은 수준 헬퍼. 같은 책임만 모았다 —
+// 특수한 열기(openOn·openHintFixture 등)와 화면별 판정 도우미는 각 시험 파일에 둔다.
+import { generatePuzzle as generate } from "../../../js/core/generator.js";
+import { serializeGame } from "../../../js/core/game.js";
+import { createPractice } from "../../../js/core/practice.js";
+
+export const SEED = 4242;
+
+/** 새 브라우저 프로필(저장소가 빈 상태)로 첫 화면을 여는 openApp을 만든다. env는 singleFileSuite의 반환값 */
+export const createOpenApp =
+  env =>
+  async ({ viewport = { width: 1280, height: 800 }, mobile = false, deviceScaleFactor = 1 } = {}) => {
+    const ctx = await env.browser.newContext({
+      viewport,
+      locale: "ko-KR",
+      deviceScaleFactor,
+      ...(mobile ? { hasTouch: true, isMobile: true } : {}),
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    const requests = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("console", m => m.type() === "error" && errors.push(m.text()));
+    page.on("request", r => requests.push(r.url()));
+    await page.goto(`${env.origin}/index.html`);
+    await page.locator("#mode-list .menu-row").first().waitFor();
+    return { ctx, page, errors, requests };
+  };
+
+/** 번호로 열기: 난이도 선택, 번호 입력, 열기 */
+export const chooseDifficulty = async (page, difficulty) => {
+  await page.locator("#open-difficulty").click();
+  await page.locator(`#open-difficulty-list [data-value="${difficulty}"]`).click();
+};
+
+export const openPuzzle = async (page, seed = SEED, difficulty = "medium") => {
+  await chooseDifficulty(page, difficulty);
+  await page.locator("#open-seed").fill(String(seed));
+  await page.locator("#open-seed-go").click();
+  await waitBoard(page);
+  return generate(seed, difficulty);
+};
+
+/** 다른 퍼즐 열기의 "직접 입력" 탭으로 바꾼다(번호로 열기 탭이 기본) */
+export const openCustomTab = page => page.locator('#open-tabs button[data-value="custom"]').click();
+
+/** 퍼즐 생성(Worker)이 끝나 판이 그려질 때까지 */
+export const waitBoard = async page => {
+  await page.locator('body[data-screen="play"]').waitFor();
+  await page.locator(".board-wrap:not(.is-loading) .cell.is-given").first().waitFor();
+};
+
+/** 힌트 탐색(Worker)이 끝나 힌트 카드가 그려질 때까지 */
+export const waitHint = page =>
+  page.waitForFunction(() => {
+    const card = document.querySelector("#hint-card");
+    const chipText = document.querySelector("#hint-chip")?.textContent?.trim();
+    const feedback = document.querySelector("#hint-feedback")?.textContent ?? "";
+    return Boolean(card && !card.hasAttribute("hidden") && chipText) && !feedback.includes("찾는 중");
+  });
+
+/** 해법 연습은 열 때마다 새 판이다 → 정해진 판이 필요한 테스트는 예제 판을 "푸는 중"으로 저장해 두고 이어서 연다 */
+export const savePractice = (page, id, sequence = 0) =>
+  page.evaluate(
+    ([key, raw]) => localStorage.setItem(key, raw),
+    [`sudoku.practice.${id}`, JSON.stringify(serializeGame(createPractice(id, sequence)))]
+  );
+
+export const boardDigits = page =>
+  page.locator(".cell").evaluateAll(cells => cells.map(c => Number(c.textContent || 0)));
+
+export const cell = (page, i) => page.locator(`.cell[data-index="${i}"]`);
+
+export const chooseTechnique = async (page, id) => {
+  await page.locator("#open-glossary").click();
+  await page.locator("#technique-search").fill(id);
+  await page.locator(`#glossary [data-technique="${id}"]`).click();
+  // 도감의 해법은 상세로 열린다(설계 §7-1) — 연습은 상세에서 명시적으로 시작한다
+  await page.locator("#technique-practice").click();
+};
+
+/** 정답을 모두 넣어 판을 끝낸다 */
+export const solveAll = async (page, { puzzle, solution }) => {
+  for (let i = 0; i < 81; i++) {
+    if (puzzle[i]) continue;
+    await cell(page, i).click();
+    await page.keyboard.press(String(solution[i]));
+  }
+  await page.locator("#result-card").waitFor();
+};
+
+export const chip = page => page.locator("#hint-chip").textContent();
+
+export const hintText = async page => (await page.locator("#hint-text").textContent()) ?? "";
+
+export const hintFeedback = async page => (await page.locator("#hint-feedback").textContent()) ?? "";
+
+/** 힌트 그림 요소 수 */
+export const overlayCount = (page, selector) => page.locator(`.hint-overlay ${selector}`).count();

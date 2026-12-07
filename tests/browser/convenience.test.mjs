@@ -1,50 +1,21 @@
 // 선택적 편의 기능(S11): 색칠 모두 지우기(8-05) · 메모 모두 지우기(8-06) · 퍼즐 문자열 복사(8-09) · 직접 입력 자동 이동(8-10).
 // 빌드한 한 파일 배포본(deploy/index.html)을 로컬 HTTP로 열어 실제 조작으로 확인한다.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
-import { chromium } from "playwright";
-import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
-import { launchOptions } from "../helpers/browser.mjs";
+import { singleFileSuite } from "./helpers/single-file.mjs";
 
 const SEED = 4242;
-let dir, html, server, origin, browser;
-
-before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "sudoku-convenience-"));
-  const result = await build({ outFile: path.join(dir, "index.html") });
-  html = fs.readFileSync(result.outFile, "utf8");
-  server = http.createServer((req, res) => {
-    if (new URL(req.url ?? "/", "http://x").pathname !== "/index.html") {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch(launchOptions(chromium));
-});
-
-after(async () => {
-  await browser?.close();
-  server?.close();
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+const env = singleFileSuite("convenience");
 
 const openApp = async ({ permissions = [] } = {}) => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "ko-KR", permissions });
+  const ctx = await env.browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "ko-KR", permissions });
   ctx.setDefaultTimeout(15_000);
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => m.type() === "error" && errors.push(m.text()));
-  await page.goto(`${origin}/index.html`);
+  await page.goto(`${env.origin}/index.html`);
   await page.locator("#mode-list .menu-row").first().waitFor();
   return { ctx, page, errors };
 };

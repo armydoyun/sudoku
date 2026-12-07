@@ -1,13 +1,8 @@
 // 학습 시스템(S09·S10): 해법 상세(7-1) · 학습 요약(7-2) · 코스 자유 연습(7-3) · 튜토리얼 처음부터(7-4)
 // · 퀴즈 세션(7-5) · 결과→해법 상세(7-6) · 단계적 힌트(5-2). 빌드한 한 파일 배포본(deploy/index.html)을 로컬 HTTP로 연다
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
-import { chromium } from "playwright";
-import { build } from "../../tools/build.mjs";
 import { serializeGame } from "../../js/core/game.js";
 import { createPractice, generatePractice, practiceScene } from "../../js/core/practice.js";
 import { COURSE } from "../../js/core/course.js";
@@ -15,39 +10,16 @@ import { SUMMARY } from "../../js/core/glossary.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { newSession } from "../../js/core/quiz-session.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
-import { launchOptions } from "../helpers/browser.mjs";
+import { singleFileSuite } from "./helpers/single-file.mjs";
 
-let dir, html, server, origin, browser;
-
-before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "sudoku-learning-"));
-  const result = await build({ outFile: path.join(dir, "index.html") });
-  html = fs.readFileSync(result.outFile, "utf8");
-  server = http.createServer((req, res) => {
-    if (new URL(req.url ?? "/", "http://x").pathname !== "/index.html") {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch(launchOptions(chromium));
-});
-
-after(async () => {
-  await browser?.close();
-  server?.close();
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+const env = singleFileSuite("learning");
 
 /**
  * 새 프로필로 앱을 연다. clock: 가짜 시계의 시작 시각(서울 시간) — 주면 시계를 멈춘 채 시작하고 테스트가 runFor로 흘린다
  * @param {{ init?: () => void, clock?: string, storage?: Record<string, unknown> }} [o]
  */
 const openApp = async ({ init, clock, storage } = {}) => {
-  const ctx = await browser.newContext({
+  const ctx = await env.browser.newContext({
     viewport: { width: 1280, height: 800 },
     locale: "ko-KR",
     timezoneId: "Asia/Seoul",
@@ -68,7 +40,7 @@ const openApp = async ({ init, clock, storage } = {}) => {
     await page.clock.install({ time: new Date(clock) });
     await page.clock.pauseAt(new Date(clock));
   }
-  await page.goto(`${origin}/index.html`);
+  await page.goto(`${env.origin}/index.html`);
   await page.locator("#mode-list .menu-row").first().waitFor();
   return { ctx, page, errors };
 };
