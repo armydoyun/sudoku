@@ -672,7 +672,8 @@ test("S03 무작위 조작 불변식: 작성 여부·투영·되돌리기·다�
       }
       const legal = legalCandidates(g);
       logicalCandidates(g).forEach((mask, i) => assert.equal(mask & ~legal[i], 0, `${label}: 논리 후보 ⊆ 가능한 후보`));
-      if (kind === 0) assert.equal(JSON.stringify([g.notes, g.noteDefined]), intent, `${label}: 숫자는 메모를 쓰지 않는다`);
+      if (kind === 0)
+        assert.equal(JSON.stringify([g.notes, g.noteDefined]), intent, `${label}: 숫자는 메모를 쓰지 않는다`);
       if (changed === false) assert.equal(whole(), before.whole, `${label}: 바뀌지 않으면 기록·다시 하기도 그대로`);
       if (changed === true) {
         const after = state();
