@@ -68,7 +68,7 @@
 | 목록 줄 | `menuRow({ index?, title, desc, meta?, onClick })` | `.menu-row` (번호 없으면 `.menu-row-stacked`) | 번호 있음: [번호 \| 이름·설명 \| 정보 \| >]. 번호 없음: [이름·설명 / 정보 \| >](첫 화면 난이도 목록, 2열 카드). 왼쪽 4px 막대가 호버·포커스에 강조색. 600px 이하에서는 정보가 설명 아래로 |
 | 도구 줄 | (정적 HTML) | `.tool-row` | [`.tool-label` \| `small.tool-meta`(늘 보임) 또는 `small.tool-note`(누를 수 없을 때 이유) \| >], 선으로만 나뉜 한 줄 |
 | 설정 한 줄 | `fieldRow({ id, label, hint, control })` (`js/ui/dom.js`) | `.field-row` | [이름 + 설명 줄 \| 조작]. 설명 줄은 비어도 자리를 차지 |
-| 대화상자 | `fillDialog(dialog, { title, body, notice, actions, closeId, tabs? })` (`js/ui/dom.js`) | `.dialog` | 위쪽 4px 강조 띠 · 제목과 닫기 · 탭 · 스크롤 몸통 · 알림 칸과 동작 |
+| 대화상자 | `fillDialog(dialog, { title, body, notice, actions, closeId, tabs?, footClose? })` (`js/ui/dom.js`) | `.dialog` | 위쪽 4px 강조 띠 · 제목과 닫기 · 탭 · 스크롤 몸통 · 알림 칸과 동작. 바닥에 동작 버튼이 둘 이상이면 `footClose: false`로 바닥 "닫기"를 빼고 머리 X가 `closeId`를 받는다(해법 퀴즈: 320px에서도 바닥이 한 줄) |
 
 ### 버튼
 
@@ -287,7 +287,9 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
 - **게임 순환과 기록**(S08, `js/ui/library.js` · `js/ui/history.js`, 순수 규칙은 `js/core/ledger.js` · `js/core/library.js`): 모두 `components.js` 부품으로만 만든다.
   - **보관함**: 검색(`textInput`) + [종류 · 난이도 · 정렬] 드롭다운, 줄은 [열기 `menuRow` | 고정 `iconButton`(aria-pressed) | 삭제 `confirmButton`]. 보이는 목록만 바꾸고 저장소에는 쓰지 않는다. 열기 줄의 `data-puzzle`은 공유 링크 해시(`linkHash`), 고정·삭제는 시도 ID(`data-pin` · `data-delete`).
   - **완료한 퍼즐**: 탭 [완료 이력 | 즐겨찾기], 줄은 [다시 풀기 | 별 토글 | 이력 삭제(`confirmButton`)]. 클래식 프리셋에서는 실수 횟수를 적지 않는다.
-  - **풀이 도구의 순환 구역**(일반 판만; 연습·튜토리얼은 숨김): 처음부터 · 다른 판 · 보관하고 메뉴로 · 삭제하고 메뉴로. 되돌릴 수 없는 둘은 `confirmButton`. 새 판 요청은 진행 중 결과 카드 버튼을 잠가 연타해도 한 번만 가고, 실패하면 `#result-status`에 알리고 다시 누를 수 있다.
+  - **UI 다듬기(S01~S12 검수 후속)**: 화면을 바꾸면(`showScreen`, `js/main.js`) 맨 위로 스크롤해 게임 머리글이 잘리지 않는다. 패드 도구 줄의 **메모 빼기**(`#note-remove`)는 숨기지 않고 쓸 수 없을 때 `disabled`로 자리를 지킨다(2×2 격자에 구멍이 나지 않게). 기록 대화상자 목록은 위쪽부터(`.library-body` `align-content: start`). 680px 이하에서는 힌트 패널 버튼의 단축키 `kbd`를 숨겨 글자가 잘리지 않는다. 좁은 화면의 힌트 카드는 포인터 종류와 상관없이 조작 줄이 화면 밖이면 보이게 스크롤한다.
+- **풀이 도구 구역**: 후보 메모 · 체크포인트 · 한꺼번에 지우기 · 퍼즐 문자열 · 이 판, 구역마다 `h3.records-subtitle` 제목. 복사 결과는 바닥 알림 칸(`.notice-slot`)에 알리고, 클립보드가 막혔을 때의 글 칸은 도움말과 같은 자리(`.copy-slot`, 한 격자 칸에 겹침)에 나타나 빈 자리를 미리 비워 두지 않는다.
+- **풀이 도구의 순환 구역**(일반 판만; 연습·튜토리얼은 숨김): 처음부터 · 다른 판 · 보관하고 메뉴로 · 삭제하고 메뉴로. 되돌릴 수 없는 둘은 `confirmButton`. 새 판 요청은 진행 중 결과 카드 버튼을 잠가 연타해도 한 번만 가고, 실패하면 `#result-status`에 알리고 다시 누를 수 있다.
   - **결과 카드의 다음 행동**(`#result-extra`): 비어 있으면 `display: none`. 출처(`ResultSource`)별 구성은 `js/core/ledger.js`의 `RESULT_EXTRAS` 한 곳에서 정한다(학습 출처는 계약만 두고 상세는 S09).
   - **프리셋**(설정 `#set-preset`: 클래식 | 편안함): 정답 기반 표시 설정 묶음. 개별 설정을 바꾸면 둘 다 눌림 해제.
 - **저장 상태**(S04, `js/ui/save-status.js`): 저장이 거절되거나 다른 탭과 저장이 엇갈리면 머리글 가운데(제목 자리)에 경고 버튼(`#save-alert`, `ghost`, `--cell-error` 글자색)이 겹쳐 뜨고 제목은 자리만 남긴다. 평소에는 `.is-invisible`로 자리만 차지해 머리글 높이·다른 버튼 위치가 바뀌지 않는다. 800px 이하는 아이콘만(접근성 이름 "저장 상태 보기"). 상태가 새로 나빠지면 대화상자 `#save-status`가 열린다: 실패면 [다시 저장 | 백업 파일 받기], 충돌이면 [백업 파일 받기 | 이 탭으로 계속 | 다른 탭 저장 불러오기](뒤의 둘은 두 번 눌러 확정). 버튼은 본문 아래 `.save-actions` 줄에 놓고 좁으면 줄을 바꾼다.
