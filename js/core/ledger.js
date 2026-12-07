@@ -324,7 +324,7 @@ export const completionSource = (g, { course = false, free = false, lesson = fal
 /**
  * 결과 화면의 보조 행동(주 버튼은 늘 각 흐름의 기존 다음 행동). level: 난이도 바꿔 풀기 · again: 같은 판 다시 ·
  * favorite: 원본 즐겨찾기 · calendar: 오늘의 퍼즐 달력
- * @type {Readonly<Record<ResultSource, ReadonlyArray<"level" | "again" | "favorite" | "calendar">>>}
+ * @type {Readonly<Record<ResultSource, ReadonlyArray<"level" | "again" | "favorite" | "calendar" | "back">>>}
  */
 export const RESULT_EXTRAS = Object.freeze({
   puzzle: ["level", "again", "favorite"],
@@ -332,7 +332,8 @@ export const RESULT_EXTRAS = Object.freeze({
   custom: ["level", "again", "favorite"],
   course: [],
   tutorial: [],
-  practice: [],
+  // 학습 출처(퀴즈·도감)에서 연 연습은 끝난 뒤 그곳으로 돌아가는 버튼을 더한다(출처가 있을 때만)
+  practice: ["back"],
 });
 
 /**

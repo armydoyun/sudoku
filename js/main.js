@@ -14,6 +14,7 @@ import { openTutorial, tutorialRow } from "./ui/tutorial.js";
 import { glossaryRow, openGlossary } from "./ui/glossary.js";
 import { openTechnique } from "./ui/technique.js";
 import { openQuiz, quizRow } from "./ui/quiz.js";
+import { normalizeSession } from "./core/quiz-session.js";
 import { openPrint } from "./ui/print.js";
 import { courseRow, openCourse, stageTitle } from "./ui/course.js";
 import {
@@ -241,6 +242,8 @@ const courseNow = () => courseProgress(course, practiced);
 
 /** 해법별 학습 요약(독립 성공 등, 설계 §7-2). "연습함"(practiced)과 따로 쌓는다 */
 let skills = normalizeSkills(loadKept(KEYS.skills));
+/** 풀던 해법 퀴즈 한 라운드(설계 §7-5). 없으면 null */
+let quiz = normalizeSession(loadKept(KEYS.quiz));
 /** 연습을 끝낸 방식(화면이 알려 준다): direct = 목표 해법으로 끝냈다. 완료 전환이 한 번만 읽는다 @type {WeakMap<Game, { direct: boolean }>} */
 const outcomeOf = new WeakMap();
 
@@ -443,6 +446,16 @@ const game = mountGame({
     isFavorite: g => isFavorite(favoritesNow(), g.puzzle.join("")),
     favorite: (g, on) => setFavorite(originalOf(g, linkHash(g)), on),
     calendar: () => showCalendar(),
+    // 퀴즈·도감에서 연 연습을 끝낸 뒤 그곳으로(완료 기록은 이미 셌고 다시 세지 않는다)
+    back: (from, technique) => {
+      showMenu();
+      if (from.kind === "quiz") showQuiz();
+      else if (technique) {
+        showGlossary();
+        showTechnique(technique, { kind: "glossary" }, "도감으로");
+      }
+    },
+    technique: id => showTechnique(id, { kind: "glossary" }, "결과로"),
   },
   manage: {
     restart: g => (g.practice ? restartPractice(g) : restartPuzzle(g)),
@@ -1538,8 +1551,27 @@ const showGlossary = () =>
     level: id => skillLevel(practiced(id), skillOf(skills, id)),
     onOpen: id => showTechnique(id, { kind: "glossary" }, "도감으로"),
   });
+/**
+ * 퀴즈 라운드를 저장한다(마지막에 바꾼 것이 남는다). 답한 문제의 판정·보기가 그대로 저장되어 새로고침해도 다시 채점하지 않는다
+ * @param {import("./core/quiz-session.js").QuizSession} next
+ */
+const saveQuiz = next => {
+  quiz = next;
+  void store.keepAsync(KEYS.quiz, async () => {
+    const out = await store.transaction(() => (leaving ? null : { writes: { [KEYS.quiz]: quiz }, value: null }));
+    return out.result;
+  });
+};
 const showQuiz = () =>
-  openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), { onPractice: id => openPractice(id, { kind: "quiz" }) });
+  openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), {
+    session: quiz,
+    save: saveQuiz,
+    onPractice: (id, round) => {
+      closeLearningDialogs();
+      openPractice(id, { kind: "quiz", round });
+    },
+    onTechnique: (id, round) => showTechnique(id, { kind: "quiz", round }, "퀴즈로"),
+  });
 const showTutorial = () =>
   openTutorial(/** @type {HTMLDialogElement} */ ($("tutorial")), {
     progress: tutorialProgress(practiced),
@@ -1661,6 +1693,7 @@ const readOtherTabs = () => {
   if (changed(KEYS.records)) records = normalizeRecords(loadKept(KEYS.records), DIFFICULTY_ORDER);
   if (changed(KEYS.course)) course = normalizeCourse(loadKept(KEYS.course));
   if (changed(KEYS.skills)) skills = normalizeSkills(loadKept(KEYS.skills));
+  if (changed(KEYS.quiz)) quiz = normalizeSession(loadKept(KEYS.quiz));
   if (changed(KEYS.library)) library = parseLibrary(loadKept(KEYS.library), finishedAttempts()).games;
   const playing = game.current;
   for (const key of new Set([KEYS.current, ...pendingPractice.keys(), ...(playing ? [slotKey(playing)] : [])])) {

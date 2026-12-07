@@ -69,19 +69,40 @@ const VIEW_SAVE_DELAY = 600;
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
- * 결과 카드의 풀이 요약: 이 판에 쓴 중급 이상 해법과 횟수(어려운 것부터 다섯 가지까지). 기초 해법만 썼으면 그렇게 말한다
+ * 결과 카드의 풀이 요약(설계 §7-6): 이 판에 쓴 중급 이상 해법과 횟수(어려운 것부터 다섯 가지까지). 기초 해법만 썼으면 그렇게 말한다.
+ * 집계 주체는 풀이기다(사용자가 쓴 해법이 아니다). 해법 이름은 공용 해법 상세로 이어지는 버튼이고, 열어 봐도 완료 기록은 그대로다.
+ * 카운트가 없는 예전 판이나 모르는 해법 ID는 요약 없이 비운다
+ * @param {HTMLElement} container
  * @param {Record<string, number> | null | undefined} counts
+ * @param {(id: string) => void} onOpen
  */
-const techniqueSummary = counts => {
-  if (!counts) return "";
+const renderTechniques = (container, counts, onOpen) => {
+  container.replaceChildren();
+  if (!counts) return;
   const used = Object.entries(counts)
-    .map(([id, n]) => ({ t: ALL_TECHNIQUE_BY_ID[id], n }))
+    .map(([id, n]) => ({ id, t: ALL_TECHNIQUE_BY_ID[id], n }))
     .filter(({ t }) => t);
-  if (!used.length) return "";
+  if (!used.length) return;
   const hard = used.filter(({ t }) => t.tier >= 2).sort((a, b) => b.t.tier - a.t.tier || b.t.score - a.t.score);
-  if (!hard.length) return "풀이기가 사용한 해법: 기초 해법만";
-  const shown = hard.slice(0, 5).map(({ t, n }) => `${t.name} ${n}번`);
-  return `풀이기가 사용한 해법: ${shown.join(" · ")}${hard.length > 5 ? ` 외 ${hard.length - 5}가지` : ""}`;
+  if (!hard.length) {
+    container.append("풀이기가 사용한 해법: 기초 해법만");
+    return;
+  }
+  container.append("풀이기가 사용한 해법: ");
+  hard.slice(0, 5).forEach(({ id, t, n }, k) => {
+    if (k) container.append(" · ");
+    container.append(
+      button({
+        label: `${t.name} ${n}번`,
+        size: "s",
+        class: "result-technique",
+        "data-technique": id,
+        "aria-description": "해법 설명과 예제를 열어요",
+        onClick: () => onOpen(id),
+      })
+    );
+  });
+  if (hard.length > 5) container.append(` 외 ${hard.length - 5}가지`);
 };
 
 /**
@@ -105,6 +126,8 @@ const techniqueSummary = counts => {
  *     isFavorite: (game: Game) => boolean,
  *     favorite: (game: Game, on: boolean) => Promise<"ok" | "full" | "failed">,
  *     calendar: () => void,
+ *     back: (origin: import("../core/learning.js").LearningOrigin, technique: string | null) => void,
+ *     technique: (id: string) => void,
  *   },
  *   manage: {
  *     restart: (game: Game) => Promise<boolean>,
@@ -1417,7 +1440,7 @@ export const mountGame = ({
             `난이도 점수 ${game.rating.score}`,
           ].join(" · ")
         : "";
-    $("result-techniques").textContent = exercise ? "" : techniqueSummary(game.rating?.counts);
+    renderTechniques($("result-techniques"), exercise ? null : game.rating?.counts, result.technique);
     $("result-achievements").textContent = achievements.length ? `새 업적: ${achievements.join(" · ")}` : "";
     const note = [];
     // 직접 입력한 퍼즐: 기록에는 넣지 않는다
@@ -1476,6 +1499,17 @@ export const mountGame = ({
       });
       items.push(pick);
     }
+    // 퀴즈·도감에서 연 연습은 그곳으로 돌아간다(기록은 이미 한 번 셌고, 돌아가도 다시 세지 않는다)
+    const from = origin.origin;
+    if (extras.includes("back") && (from?.kind === "quiz" || from?.kind === "glossary"))
+      items.push(
+        button({
+          id: "result-back",
+          label: from.kind === "quiz" ? "퀴즈로 돌아가기" : "해법 상세로",
+          icon: "arrow-left",
+          onClick: () => result.back(from, origin.technique),
+        })
+      );
     if (extras.includes("calendar"))
       items.push(button({ id: "result-calendar", label: "달력", onClick: () => result.calendar() }));
     if (extras.includes("again")) {
@@ -1550,7 +1584,7 @@ export const mountGame = ({
     $("result-summary").textContent = shown ? `${formatTime(spent)} · 실수 ${count}` : formatTime(spent);
     $("result-note").textContent = "실수 제한에 걸렸어요 · 같은 판을 처음부터 다시 풀어요";
     $("result-rating").textContent = "";
-    $("result-techniques").textContent = "";
+    $("result-techniques").replaceChildren();
     $("result-achievements").textContent = "";
     resultCard.hidden = false;
     render();

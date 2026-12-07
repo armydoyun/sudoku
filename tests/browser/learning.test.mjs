@@ -13,6 +13,7 @@ import { createPractice, generatePractice, practiceScene } from "../../js/core/p
 import { COURSE } from "../../js/core/course.js";
 import { SUMMARY } from "../../js/core/glossary.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
+import { newSession } from "../../js/core/quiz-session.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { launchOptions } from "../helpers/browser.mjs";
 
@@ -351,6 +352,382 @@ test("튜토리얼 처음부터(7-4): 단계 판만 처음 상태로 돌아가�
       "안내 유지"
     );
     assert.equal((await page.locator("#session-title").textContent()) ?? "", `따라 하며 배우기 1/4 · ${lesson.title}`);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+// ---- 해법 퀴즈 세션(S10, 설계 §7-5) ----
+
+/** 문제의 해법을 정한 저장 라운드(문제는 아직 만들기 전) */
+const quizOf = (techniques, roundId = "t1abc") => {
+  const s = newSession(roundId, "basic", 777);
+  s.picks = s.picks.map((p, i) => ({ ...p, technique: techniques[i] ?? techniques.at(-1) }));
+  return s;
+};
+/** 퀴즈 Worker 스텁: localStorage의 test.fail에 든 해법은 문제를 만들지 못하고(null), test.hold가 있으면 응답하지 않는다 */
+const stubQuizWorker = () => {
+  const Real = window.Worker;
+  window.Worker = class extends Real {
+    postMessage(msg, ...rest) {
+      if (msg?.task === "quiz") {
+        if (localStorage.getItem("test.hold")) return;
+        const fail = JSON.parse(localStorage.getItem("test.fail") ?? "[]");
+        if (fail.includes(msg.args[0].technique)) {
+          setTimeout(() => this.onmessage?.({ data: { id: msg.id, result: null } }), 0);
+          return;
+        }
+      }
+      super.postMessage(msg, ...rest);
+    }
+  };
+};
+/** 라운드의 확정된 부분(라운드 ID·문제 번호·답한 문제): 미리 만들어 두는 다음 문제의 저장은 제외한다 */
+const quizCore = async page => {
+  const q = await read(page, "sudoku.quiz");
+  return JSON.stringify({
+    round: q.roundId,
+    index: q.index,
+    finished: q.finished,
+    answered: q.items.filter(i => i.status === "answered"),
+  });
+};
+const quizOptions = page => page.locator("#quiz .quiz-option");
+const quizProgress = async page => ((await page.locator("#quiz .quiz-progress").textContent()) ?? "").trim();
+/** 지금 문제의 정답 보기를 누른다(정답은 pick의 해법) */
+const answerRight = async (page, technique) => {
+  await quizOptions(page).first().waitFor();
+  await page.locator(`#quiz .quiz-option[data-technique="${technique}"]`).click();
+};
+const answerWrong = async (page, technique) => {
+  await quizOptions(page).first().waitFor();
+  await page.locator(`#quiz .quiz-option:not([data-technique="${technique}"])`).first().click();
+};
+
+test("퀴즈 재개(7-5): 4번째 문제에서 닫았다 열면 이어서 풀고, 답한 직후 새로고침해도 정답을 다시 세지 않는다", async () => {
+  const picks = quizOf(["hidden-single"]);
+  const { ctx, page, errors } = await openApp({ storage: { "sudoku.quiz": picks } });
+  try {
+    await page.locator("#open-quiz").click();
+    for (let i = 0; i < 3; i++) {
+      await (i === 1 ? answerWrong : answerRight)(page, "hidden-single");
+      await page.locator("#quiz-next").click();
+    }
+    await quizOptions(page).first().waitFor();
+    assert.equal(await quizProgress(page), "4/10 · 맞힘 2");
+    await page.keyboard.press("Escape");
+    await page.locator("#quiz").waitFor({ state: "hidden" });
+    const saved = await read(page, "sudoku.quiz");
+    assert.equal(saved.index, 3);
+    assert.deepEqual(
+      saved.items.slice(0, 3).map(i => [i.status, i.verdict]),
+      [
+        ["answered", "right"],
+        ["answered", "wrong"],
+        ["answered", "right"],
+      ]
+    );
+    // 닫았다 열기: 4번째 문제 그대로, 점수 그대로
+    await page.locator("#open-quiz").click();
+    await quizOptions(page).first().waitFor();
+    assert.equal(await quizProgress(page), "4/10 · 맞힘 2");
+    // 4번째에 답한 직후 새로고침 → 다시 열면 답한 모양(고른 보기·해설)이 그대로이고 맞힘은 3
+    await answerRight(page, "hidden-single");
+    assert.equal(await quizProgress(page), "4/10 · 맞힘 3");
+    await page.reload();
+    await page.locator("#open-quiz").click();
+    await page.locator("#quiz .quiz-option.is-correct").waitFor();
+    assert.equal(await quizProgress(page), "4/10 · 맞힘 3");
+    assert.equal(await quizOptions(page).evaluateAll(list => list.every(b => b.disabled)), true);
+    assert.equal(await page.locator("#quiz-next").isDisabled(), false);
+    assert.ok(((await page.locator("#quiz .quiz-summary").textContent()) ?? "").length > 10);
+    const after = await read(page, "sudoku.quiz");
+    assert.equal(after.items[3].verdict, "right");
+    assert.deepEqual(
+      after.items
+        .map(i => i.status)
+        .slice(0, 5)
+        .join(),
+      "answered,answered,answered,answered,pending".replace("pending", after.items[4].status)
+    );
+    // 같은 문제를 다시 눌러도(비활성) 판정은 그대로, 다음 문제로 넘어가면 5번째
+    await page.locator("#quiz-next").click();
+    await quizOptions(page).first().waitFor();
+    assert.equal(await quizProgress(page), "5/10 · 맞힘 3");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("퀴즈 복귀(7-5·7-6): 오답에서 연습하고 퀴즈로 돌아오면 같은 문제의 피드백이고, 해법 상세에서도 돌아온다 — 기록은 한 번만", async () => {
+  const technique = "hidden-single";
+  const practice = serializeGame(createPractice(technique, 0));
+  const { ctx, page, errors } = await openApp({
+    storage: { "sudoku.quiz": quizOf([technique]), [`sudoku.practice.${technique}`]: practice },
+  });
+  try {
+    await page.locator("#open-quiz").click();
+    await answerWrong(page, technique);
+    assert.match((await page.locator("#quiz .quiz-verdict").textContent()) ?? "", /아쉬워요/);
+    // 해법 상세: 퀴즈 위에 열리고, 닫으면 같은 피드백 화면
+    await page.locator("#quiz-detail").click();
+    await page.locator("#technique .technique-detail").waitFor();
+    assert.ok(await page.locator("#quiz").isVisible());
+    await page.keyboard.press("Escape");
+    assert.match((await page.locator("#quiz .quiz-verdict").textContent()) ?? "", /아쉬워요/);
+    const before = await quizCore(page);
+    // 연습: 퀴즈 창이 닫히고 저장된 연습 판을 이어서 푼다
+    await page.locator("#quiz-practice").click();
+    await waitBoard(page);
+    assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
+    assert.equal(await quizCore(page), before, "연습 중에도 퀴즈 라운드는 그대로");
+    const [at, digit] = practiceScene(createPractice(technique, 0)).step.placements[0];
+    await cell(page, at).click();
+    await page.keyboard.press(String(digit));
+    await page.locator("#result-card:not([hidden])").waitFor();
+    const attempts = (await read(page, "sudoku.attempts")).length;
+    assert.equal(await page.locator("#result-back .btn-label").textContent(), "퀴즈로 돌아가기");
+    await page.locator("#result-back").click();
+    await page.locator('body[data-screen="menu"]').waitFor();
+    await page.locator("#quiz .quiz-option.is-wrong").waitFor();
+    assert.equal(await quizProgress(page), "1/10 · 맞힘 0");
+    assert.equal(await page.locator("#quiz-next").isDisabled(), false, "다음 문제로 자동으로 넘어가지 않는다");
+    assert.equal(await quizCore(page), before, "돌아와도 라운드·점수는 그대로");
+    assert.equal((await read(page, "sudoku.attempts")).length, attempts, "완료를 다시 세지 않는다");
+    assert.equal((await read(page, `sudoku.practice.${technique}`)).practiced, true);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("퀴즈 범위 변경(7-5): 진행이 있으면 새 라운드를 확인하고, 취소하면 그대로, 진행이 없으면 바로 바꾼다", async () => {
+  const { ctx, page, errors } = await openApp({ storage: { "sudoku.quiz": quizOf(["hidden-single"], "keep1") } });
+  try {
+    await page.locator("#open-quiz").click();
+    // 진행이 없으면 확인 없이 바꾼다
+    await quizOptions(page).first().waitFor();
+    await page.locator('#quiz-level [data-value="advanced"]').click();
+    await quizOptions(page).first().waitFor();
+    const fresh = await read(page, "sudoku.quiz");
+    assert.equal(fresh.level, "advanced");
+    assert.notEqual(fresh.roundId, "keep1");
+    // 한 문제 답한 뒤에는 확인한다
+    await answerRight(page, fresh.picks[0].technique);
+    const kept = await quizCore(page);
+    await page.locator('#quiz-level [data-value="expert"]').click();
+    await page.locator("#quiz-switch-confirm").waitFor();
+    assert.equal(await quizCore(page), kept, "묻는 동안 저장은 그대로");
+    await page.locator("#quiz-switch-cancel").click();
+    await page.locator("#quiz .quiz-option.is-correct").waitFor();
+    assert.equal(await quizCore(page), kept);
+    // 다시 바꾸려고 두 번 눌러 확정 → 새 라운드(1번 문제, 맞힘 0)
+    await page.locator('#quiz-level [data-value="expert"]').click();
+    const confirm = page.locator("#quiz-switch-confirm");
+    await confirm.click();
+    await confirm.click();
+    await quizOptions(page).first().waitFor();
+    assert.equal(await quizProgress(page), "1/10 · 맞힘 0");
+    const next = await read(page, "sudoku.quiz");
+    assert.equal(next.level, "expert");
+    assert.notEqual(next.roundId, fresh.roundId);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("퀴즈 생성 실패(7-5): 2문제를 만들지 못해도 오답이 아니고 점수 분모는 답한 8문제, 전 문제 실패도 끝낼 수 있다", async () => {
+  const hs = "hidden-single";
+  const picks = quizOf([hs, hs, hs, "x-wing", hs, hs, "swordfish", hs, hs, hs]);
+  const { ctx, page, errors } = await openApp({
+    storage: { "sudoku.quiz": picks, "test.fail": ["x-wing", "swordfish"] },
+    init: stubQuizWorker,
+  });
+  try {
+    await page.locator("#open-quiz").click();
+    for (let i = 0; i < 10; i++) {
+      const technique = picks.picks[i].technique;
+      if (technique === "x-wing" || technique === "swordfish") {
+        await page.locator("#quiz-retry").waitFor();
+        assert.match((await page.locator("#quiz .quiz-question").first().textContent()) ?? "", /만들지 못했어요/);
+        assert.equal(await page.locator("#quiz-next").isDisabled(), false);
+      } else await answerRight(page, technique);
+      await page.locator("#quiz-next").click();
+    }
+    await page.locator("#quiz .quiz-score").waitFor();
+    assert.equal(await page.locator("#quiz .quiz-score").textContent(), "8/8");
+    assert.equal(
+      await page.locator("#quiz .quiz-score-line").textContent(),
+      "10개 중 8개 답변 · 8/8 정답 · 2개 생성 불가"
+    );
+    const saved = await read(page, "sudoku.quiz");
+    assert.deepEqual(saved.items.map(i => i.status).filter(s => s === "unavailable").length, 2);
+    // 결과를 연 채 새로고침해도 같은 결과
+    await page.reload();
+    await page.locator("#open-quiz").click();
+    assert.equal(
+      await page.locator("#quiz .quiz-score-line").textContent(),
+      "10개 중 8개 답변 · 8/8 정답 · 2개 생성 불가"
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("퀴즈 전 문제 생성 실패(7-5): '채점할 문제 없음'으로 끝나고, 다시 만들기는 몇 번이든 무한 반복하지 않는다", async () => {
+  const { ctx, page, errors } = await openApp({
+    storage: { "sudoku.quiz": quizOf(["hidden-single"]), "test.fail": ["hidden-single"] },
+    init: stubQuizWorker,
+  });
+  try {
+    await page.locator("#open-quiz").click();
+    await page.locator("#quiz-retry").waitFor();
+    // 명시적으로 다시 만들어도 같은 결과: 한 번 더 시도하고 멈춘다
+    await page.locator("#quiz-retry").click();
+    await page.locator("#quiz-retry").waitFor();
+    for (let i = 0; i < 10; i++) {
+      await page.locator("#quiz-retry").waitFor();
+      await page.locator("#quiz-next").click();
+    }
+    await page.locator("#quiz .quiz-score").waitFor();
+    assert.equal(await page.locator("#quiz .quiz-score").textContent(), "–");
+    assert.equal(await page.locator("#quiz .quiz-score-line").textContent(), "채점할 문제 없음 · 10개 생성 불가");
+    assert.equal(await page.locator("#quiz .quiz-verdict").count(), 0, "0%라는 말은 없다");
+    assert.equal(
+      (await read(page, "sudoku.quiz")).items.every(i => i.status === "unavailable"),
+      true
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("퀴즈 취소(7-5, §4-6): 문제를 만드는 중에 닫으면 계산을 멈추고 실패도 오답도 기록하지 않으며, 다시 열면 이어서 만든다", async () => {
+  const { ctx, page, errors } = await openApp({
+    storage: { "sudoku.quiz": quizOf(["hidden-single"]), "test.hold": 1 },
+    init: stubQuizWorker,
+  });
+  try {
+    await page.locator("#open-quiz").click();
+    await page.locator("#quiz .quiz-loading").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#quiz").waitFor({ state: "hidden" });
+    const saved = await read(page, "sudoku.quiz");
+    assert.equal(
+      saved.items.every(i => i.status === "pending"),
+      true
+    );
+    assert.equal(saved.index, 0);
+    await page.evaluate(() => localStorage.removeItem("test.hold"));
+    await page.locator("#open-quiz").click();
+    await quizOptions(page).first().waitFor();
+    assert.equal(await quizProgress(page), "1/10 · 맞힘 0");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("퀴즈 백업(7-5): 풀던 라운드와 학습 요약이 백업에 담기고, 가져오면 그대로 이어서 푼다(없는 예전 백업은 빈 라운드)", async () => {
+  const { ctx, page, errors } = await openApp({ storage: { "sudoku.quiz": quizOf(["hidden-single"]) } });
+  try {
+    await page.locator("#open-quiz").click();
+    await answerRight(page, "hidden-single");
+    await page.keyboard.press("Escape");
+    await page.locator("#quiz").waitFor({ state: "hidden" });
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "sudoku.skills",
+        JSON.stringify({ v: 1, items: { "x-wing": { independentWins: 2, independentExamples: ["a"] } } })
+      )
+    );
+    const quiz = await quizCore(page);
+    await page.locator("#open-records").click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-export").click()]);
+    const file = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+    assert.equal(file.data["sudoku.quiz"].items[0].status, "answered");
+    assert.equal(file.data["sudoku.quiz"].roundId, "t1abc");
+    assert.equal(file.data["sudoku.skills"].items["x-wing"].independentWins, 2);
+    await page.locator("#records-close").click();
+    await page.evaluate(() => {
+      localStorage.removeItem("sudoku.quiz");
+      localStorage.removeItem("sudoku.skills");
+    });
+    await page.locator("#open-records").click();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
+    await chooser.setFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+    await page.locator("#backup-restore").waitFor();
+    await page.waitForFunction(() => !document.querySelector("#backup-restore")?.disabled);
+    await page.locator("#backup-restore").click();
+    await Promise.all([page.waitForEvent("load"), page.locator("#backup-restore").click()]);
+    await page.locator("#mode-list .menu-row").first().waitFor();
+    assert.equal(await quizCore(page), quiz);
+    await page.locator("#open-quiz").click();
+    await page.locator("#quiz .quiz-option.is-correct").waitFor();
+    assert.equal(await quizProgress(page), "1/10 · 맞힘 1");
+    // 학습 요약도 돌아왔다
+    await page.locator("#quiz-close").click();
+    await page.locator("#open-glossary").click();
+    await page.locator("#technique-search").fill("x-wing");
+    assert.match((await page.locator('#glossary [data-technique="x-wing"]').textContent()) ?? "", /독립 성공/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("결과→해법 상세(7-6): 풀이기가 사용한 해법을 눌러 상세를 열고 닫아도 완료는 다시 세지 않으며, 다음 퍼즐을 막지 않는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    const { generatePuzzle } = await import("../../js/core/generator.js");
+    const level = "hard";
+    // 기초 해법만이 아닌 판: 풀이기 요약에 중급 이상 해법이 있는 번호를 찾는다
+    let made = null;
+    for (let seed = 4000; seed < 4040 && !made; seed++) {
+      const g = generatePuzzle(seed, level);
+      if (Object.keys(g.rating?.counts ?? {}).length > 1) made = { seed, g };
+    }
+    assert.ok(made, "해법 요약이 있는 판을 찾았다");
+    await page.locator("#open-difficulty").click();
+    await page.locator(`#open-difficulty-list [data-value="${level}"]`).click();
+    await page.locator("#open-seed").fill(String(made.seed));
+    await page.locator("#open-seed-go").click();
+    await waitBoard(page);
+    for (let i = 0; i < 81; i++) {
+      if (made.g.puzzle[i]) continue;
+      await cell(page, i).click();
+      await page.keyboard.press(String(made.g.solution[i]));
+    }
+    await page.locator("#result-card:not([hidden])").waitFor();
+    const summary = page.locator("#result-techniques");
+    const text = (await summary.textContent()) ?? "";
+    assert.match(text, /^풀이기가 사용한 해법: /, "집계 주체를 밝힌다");
+    const records = await raw(page, "sudoku.records");
+    const attempts = await raw(page, "sudoku.attempts");
+    const buttons = summary.locator("button[data-technique]");
+    if (await buttons.count()) {
+      const id = await buttons.first().getAttribute("data-technique");
+      await buttons.first().click();
+      await page.locator("#technique .technique-detail").waitFor();
+      assert.equal(await page.locator("#technique .technique-detail").getAttribute("data-technique"), id);
+      await page.keyboard.press("Escape");
+      await page.locator("#technique").waitFor({ state: "hidden" });
+      assert.equal(
+        await buttons.first().evaluate(node => node === document.activeElement),
+        true,
+        "닫으면 누른 해법으로 초점이 돌아온다"
+      );
+    }
+    assert.equal(await raw(page, "sudoku.records"), records);
+    assert.equal(await raw(page, "sudoku.attempts"), attempts);
+    assert.equal(await page.locator("#result-next").isEnabled(), true);
+    await page.locator("#result-next").click();
+    await waitBoard(page);
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();

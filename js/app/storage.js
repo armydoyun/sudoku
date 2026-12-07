@@ -19,6 +19,8 @@ export const KEYS = Object.freeze({
   favorites: "sudoku.favorites",
   /** 해법별 학습 요약(독립 성공·도움 받은 성공 횟수, S09 7-2) — "연습함"(sudoku.practice.<해법>의 practiced)과 따로 쌓는다 */
   skills: "sudoku.skills",
+  /** 풀던 해법 퀴즈 한 라운드(답한 문제의 판정·보기 포함, S10 7-5) */
+  quiz: "sudoku.quiz",
   /** 판 저장본 v4로 옮기기 전의 v3 판 저장본(한 번만 남긴다, 백업에 담지 않는다) */
   legacy: "sudoku.legacy.v3",
   /** 읽기 revision { n, tab }: 저장 세션을 거친 쓰기마다 n이 늘고, tab은 쓴 탭 */
