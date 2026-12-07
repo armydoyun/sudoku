@@ -164,7 +164,7 @@ export const createTimeline = ({ onJump }) => {
   });
   element.addEventListener("blur", hideTip);
   element.addEventListener("keydown", e => {
-    if (!total) return;
+    if (!total || e.isComposing) return;
     const g = groupOf(current);
     const k = g ? groups.indexOf(g) : 0;
     /** @type {number | undefined} */
@@ -180,6 +180,7 @@ export const createTimeline = ({ onJump }) => {
     // 방향키는 게임 키(칸 옮기기)이기도 하다 → 여기서 끝낸다
     e.preventDefault();
     e.stopPropagation();
+    if (e.repeat) return;
     if (!jump(to)) showTip(current, xOf(current));
   });
 

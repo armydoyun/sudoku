@@ -112,6 +112,11 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
         set({ pad: /** @type {Settings["pad"]} */ (v) });
       },
     });
+    const digitFirst = toggle({
+      id: "set-digit-first",
+      checked: current.inputOrder === "digit",
+      onChange: on => set({ inputOrder: on ? "digit" : "cell" }),
+    });
     const autoClear = toggle({
       id: "set-autoclear",
       checked: current.autoClearNotes,
@@ -156,8 +161,14 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       fieldRow({
         id: "set-pad",
         label: "숫자 패드",
-        hint: "자동은 마우스·키보드가 있는 기기에서 숨기고 키보드로만 한다",
+        hint: "자동은 마우스·키보드 기기에서 숨겨요. 칸을 오른쪽 클릭해 숫자판을 열 수 있어요.",
         control: pad,
+      }),
+      fieldRow({
+        id: "set-digit-first",
+        label: "숫자 우선 입력",
+        hint: "숫자 키나 패드로 고른 뒤 빈칸을 눌러 적용해요. 같은 숫자나 Esc로 해제하고, 채운 칸은 칸 옆 숫자판이나 Shift+숫자로 고쳐요.",
+        control: digitFirst,
       }),
       fieldRow({
         id: "set-autoclear",

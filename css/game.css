@@ -733,7 +733,32 @@ body[data-screen="play"] .home {
   }
 }
 
-/* 숫자 패드: [1~5] [6~9 지우기] 두 줄 + 되돌리기·일시정지 줄 */
+/* 숫자 패드와 상시 조작은 한 입력 영역에 놓되 숫자 패드만 설정으로 숨긴다. */
+.input-controls,
+.play-controls {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pad:not(.is-digit-first) .active-digit {
+  display: none;
+}
+
+.active-digit {
+  grid-column: 1 / -1;
+  color: var(--accent);
+  font-size: var(--text-s);
+  font-weight: 800;
+}
+
+.hint-help {
+  margin: var(--space-1) 0 0;
+  color: var(--text-dim);
+  font-size: var(--text-s);
+}
+
+/* 숫자 패드: [1~5] [6~9 지우기] 두 줄 */
 .pad {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -754,7 +779,6 @@ body[data-screen="play"] .home {
 }
 
 .pad-tools {
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-2);
@@ -770,7 +794,6 @@ body[data-screen="play"] .home {
 }
 
 .pad-units {
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-2);
@@ -879,11 +902,11 @@ body[data-pad="hide"] .key-guide {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  body[data-pad="auto"] .pad {
+  body[data-pad="auto"] .pad:not(.is-digit-first) {
     display: none;
   }
 
-  body[data-pad="auto"] .key-guide {
+  body[data-pad="auto"]:not(:has(.pad.is-digit-first)) .key-guide {
     display: grid;
   }
 }
@@ -915,7 +938,7 @@ body[data-pad="hide"] .key-guide {
 
 /* 터치 화면의 패드에서는 키보드 단축키 표시를 뺀다(세 버튼이 좁은 폭에 들어가게) */
 @media (pointer: coarse) {
-  :is(.pad, .hint-panel) .btn kbd {
+  :is(.input-controls, .hint-panel) .btn kbd {
     display: none;
   }
 }
@@ -1550,7 +1573,7 @@ body[data-pad="hide"] .key-guide {
     overflow: clip;
   }
 
-  .stage:has(.hint-dock-pad > .hint-card:not([hidden])) :is(.pad, .key-guide) {
+  .stage:has(.hint-dock-pad > .hint-card:not([hidden])) :is(.input-controls, .key-guide) {
     visibility: hidden;
   }
 }
@@ -1894,7 +1917,7 @@ body.is-editing :is(.share-game, .print-game) {
     order: -2;
   }
 
-  .board-column > :is(.hint-dock-pad, .pad) {
+  .board-column > :is(.hint-dock-pad, .input-controls) {
     order: -1;
   }
 
@@ -1982,13 +2005,17 @@ body.is-editing :is(.share-game, .print-game) {
     grid-area: 2 / 1;
   }
 
-  .stage:not(.is-editing) :is(.hint-dock-pad, .pad) {
+  .stage:not(.is-editing) :is(.hint-dock-pad, .input-controls) {
     grid-area: 1 / 2;
     align-self: start;
   }
 
   .stage:not(.is-editing) .pad {
     width: 100%;
+  }
+
+  .stage:not(.is-editing) .candidate-tools {
+    grid-area: 3 / 1;
   }
 
   .stage:not(.is-editing) .hint-dock-pad {

@@ -41,8 +41,8 @@ import { createGrid } from "./logic/grid.js";
  * }} PlayView
  *   head: 기준 셀(-1 없음, 있으면 selection 안) · selection: 고른 칸(겹치지 않게, 고른 순서) · multi: 터치 다중 선택 모드
  *   digitFocus: 숫자 보기로 강조한 숫자(0 없음) · strip: 숫자 현황 자리의 다른 보기(숫자·메모 모드는 후보 위치 보기, 색칠 모드는 같은 색 선택)
- *   candidateMask: 후보 위치 보기로 강조한 후보(비트 d-1, 지금 화면은 하나만 쓴다 — 3-2 다중 강조의 자리)
- *   activeColor·activeDigit: 앞으로 쓸 자리(색 고르기·숫자 우선 입력 3-1). 지금은 늘 0
+ *   candidateMask: 강조 후보 비트(d-1) · candidateMap: 색칠 중에도 후보 위치 보기 맥락이 있으면 true
+ *   activeColor: 예약 필드 · activeDigit: 숫자 우선 입력에서 고른 숫자(0 없음)
  */
 
 /**
