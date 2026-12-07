@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   applyHintStep,
+  clearAllNotes,
   createGame,
   fillNotes,
   isComplete,
@@ -11,6 +12,7 @@ import {
   resetNotes,
   toggleNote,
   undo,
+  unsetNotes,
 } from "../../js/core/game.js";
 import { samplePuzzle } from "../../js/core/generator.js";
 import { nextHintStep } from "../../js/core/logic/extended.js";
@@ -180,6 +182,40 @@ test("틀린 숫자, 정답이 빠진 메모 순서로 먼저 알린다", () => 
   const cands = createGrid(g.board).cands;
   assert.ok(resetNotes(g, [noted]));
   assert.equal(g.notes[noted], cands[noted]);
+});
+
+test("메모 모두 지우기 직후(S13-F1): 빈칸을 모두 비운 판은 메모 오류가 아니라 cleared로 알리고, 한 칸이라도 메모가 있으면 기존대로", () => {
+  const g = createGame(4242, "medium");
+  const blanks = g.puzzle.flatMap((d, i) => (d ? [] : [i]));
+  // 숫자 하나를 맞게 넣은 뒤 모두 지운다 — 채운 칸의 숨은 메모도 비워진다
+  place(g, blanks[0], g.solution[blanks[0]]);
+  assert.ok(clearAllNotes(g));
+  const rest = blanks.slice(1);
+  for (const find of [findHint, findNextStep]) {
+    const h = find(g);
+    assert.equal(h?.kind, "notes");
+    assert.equal(h.cleared, true);
+    assert.deepEqual(h.cells, rest);
+  }
+  // 틀린 숫자가 먼저다
+  place(g, rest[0], (g.solution[rest[0]] % 9) + 1);
+  assert.equal(findHint(g)?.kind, "mistake");
+  undo(g);
+  // 한 칸에 정답이 든 메모를 적으면 나머지 비운 칸은 기존처럼 정답이 빠진 메모다(cleared 아님)
+  toggleNote(g, rest[0], g.solution[rest[0]]);
+  assert.deepEqual(findHint(g), { kind: "notes", cells: rest.slice(1) });
+  undo(g);
+  // 안내의 조작(빈칸 메모 해제) 뒤에는 보통 힌트가 이어진다 — 되돌리기 한 번
+  assert.ok(unsetNotes(g, rest));
+  assert.ok(["step", "next"].includes(/** @type {any} */ (findHint(g))?.kind));
+  assert.equal(findNextStep(g)?.kind, "next");
+  undo(g);
+  assert.equal(findHint(g)?.cleared, true);
+  // 빈칸이 하나도 없으면 cleared가 아니다(다 채운 판에는 힌트가 없다)
+  const full = createGame(4242, "medium");
+  for (let i = 0; i < 81; i++) if (!full.puzzle[i]) place(full, i, full.solution[i]);
+  clearAllNotes(full);
+  assert.equal(findHint(full), null);
 });
 
 test("후보 채우기: 메모하지 않은 빈칸마다 후보를 적고, 내가 지운 후보는 되살리지 않으며, 되돌리기 한 번", () => {

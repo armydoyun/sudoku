@@ -19,12 +19,12 @@ import { logicalCandidates } from "./game.js";
 
 /**
  * @typedef {{ kind: "mistake", cells: number[] }
- *   | { kind: "notes", cells: number[] }
+ *   | { kind: "notes", cells: number[], cleared?: boolean }
  *   | { kind: "step", cell: number, digit: number, scenes: Scene[], techniques: string[] }
  *   | { kind: "next", scene: Scene }
  *   | { kind: "reveal", cell: number, digit: number }
  * } Hint
- *   mistake: 틀린 숫자 · notes: 정답이 빠진 메모
+ *   mistake: 틀린 숫자 · notes: 정답이 빠진 메모(cleared: 빈칸 전부를 일부러 비워 둔 판 — 메모 모두 지우기 직후처럼 힌트가 쓸 후보가 없다)
  *   step(다음 숫자): scenes의 마지막이 cell에 digit을 확정하는 단계, 앞의 것은 그에 필요한 후보 제거. techniques는 쓴 해법 id(순서대로, 겹치지 않게)
  *   next(다음 한 수): 바로 쓸 수 있는 한 단계
  */
@@ -43,19 +43,27 @@ export const hintGrid = game => {
 };
 
 /**
- * 틀린 숫자·잘못된 메모
+ * 틀린 숫자·잘못된 메모.
+ * 빈칸이 모두 "일부러 비운 메모"(작성 + 0)이면 메모가 틀린 것이 아니라 비워 둔 판이다(메모 모두 지우기 직후) — cleared로 따로 알린다
  * @param {Game} game
  * @returns {Hint | null}
  */
 const problems = game => {
   const wrong = [];
   const notes = [];
+  let blanks = 0;
+  let cleared = 0;
   for (let i = 0; i < 81; i++) {
     if (game.puzzle[i]) continue;
     if (game.board[i] && game.board[i] !== game.solution[i]) wrong.push(i);
-    else if (!game.board[i] && game.noteDefined[i] && !(game.notes[i] & bit(game.solution[i]))) notes.push(i);
+    else if (!game.board[i]) {
+      blanks += 1;
+      if (game.noteDefined[i] && !game.notes[i]) cleared += 1;
+      if (game.noteDefined[i] && !(game.notes[i] & bit(game.solution[i]))) notes.push(i);
+    }
   }
   if (wrong.length) return { kind: "mistake", cells: wrong };
+  if (blanks && cleared === blanks) return { kind: "notes", cells: notes, cleared: true };
   if (notes.length) return { kind: "notes", cells: notes };
   return null;
 };
