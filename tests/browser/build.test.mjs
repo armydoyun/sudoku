@@ -1,15 +1,10 @@
 // 한 파일짜리 배포본을 임시 폴더에 만들고, 그 파일 하나만 제공하는 서버에서 실제 Chromium으로 연다.
 // 다른 요청은 모두 막는다 → 번들이 외부 파일 없이 혼자 도는지 확인한다.
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as bundle } from "esbuild";
-import { chromium } from "playwright";
-import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { canPlace } from "../../js/core/sudoku.js";
@@ -20,37 +15,14 @@ import { TUTORIAL } from "../../js/core/tutorial.js";
 import { COURSE, COURSE_INTRO } from "../../js/core/course.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { EASTER_MONSTER } from "../helpers/puzzles.mjs";
-import { launchOptions } from "../helpers/browser.mjs";
+import { singleFileSuite } from "./helpers/single-file.mjs";
 
 const SEED = 4242;
-let dir, html, server, origin, browser;
-
-before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "sudoku-build-"));
-  const result = await build({ outFile: path.join(dir, "index.html") });
-  html = fs.readFileSync(result.outFile, "utf8");
-  server = http.createServer((req, res) => {
-    if (new URL(req.url ?? "/", "http://x").pathname !== "/index.html") {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch(launchOptions(chromium));
-});
-
-after(async () => {
-  await browser?.close();
-  server?.close();
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+const env = singleFileSuite("build");
 
 /** 새 브라우저 프로필(저장소가 빈 상태)로 첫 화면을 연다. 오류와 바깥 요청을 모은다 */
 const openApp = async ({ viewport = { width: 1280, height: 800 }, mobile = false, deviceScaleFactor = 1 } = {}) => {
-  const ctx = await browser.newContext({
+  const ctx = await env.browser.newContext({
     viewport,
     locale: "ko-KR",
     deviceScaleFactor,
@@ -62,7 +34,7 @@ const openApp = async ({ viewport = { width: 1280, height: 800 }, mobile = false
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => m.type() === "error" && errors.push(m.text()));
   page.on("request", r => requests.push(r.url()));
-  await page.goto(`${origin}/index.html`);
+  await page.goto(`${env.origin}/index.html`);
   await page.locator("#mode-list .menu-row").first().waitFor();
   return { ctx, page, errors, requests };
 };
@@ -139,7 +111,7 @@ test("첫 화면(메뉴)이 먼저 보이고, 오류도 바깥 요청도 없다"
   assert.equal(await page.locator("#continue-game").isVisible(), false, "저장된 판이 없으면 이어서 하기가 없다");
   assert.deepEqual(errors, []);
   assert.deepEqual(
-    requests.filter(u => !u.startsWith(`${origin}/index.html`) && !u.startsWith("data:")),
+    requests.filter(u => !u.startsWith(`${env.origin}/index.html`) && !u.startsWith("data:")),
     []
   );
   await ctx.close();
@@ -1984,13 +1956,13 @@ test("힌트 범례: 그룹·역할 꼬리표에 올리거나 누르면 그 칸�
 
 /** 시계를 고정한 새 프로필로 연다(오늘의 퍼즐은 날짜로 정해진다) */
 const openOn = async (when, { hash = "", permissions = [] } = {}) => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "ko-KR" });
-  if (permissions.length) await ctx.grantPermissions(permissions, { origin });
+  const ctx = await env.browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "ko-KR" });
+  if (permissions.length) await ctx.grantPermissions(permissions, { origin: env.origin });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.clock.setFixedTime(new Date(when));
-  await page.goto(`${origin}/index.html${hash}`);
+  await page.goto(`${env.origin}/index.html${hash}`);
   await page.locator("#mode-list .menu-row").first().waitFor({ state: "attached" });
   return { ctx, page, errors };
 };
@@ -3526,7 +3498,7 @@ test("힌트 외곽선은 여섯 화면 배율에서 판 테두리와 구분선�
         }
       }
 
-      await page.goto(`${origin}/index.html`);
+      await page.goto(`${env.origin}/index.html`);
       await savePractice(page, "naked-single");
       await chooseTechnique(page, "naked-single");
       await waitBoard(page);

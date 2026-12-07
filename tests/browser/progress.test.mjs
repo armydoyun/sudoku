@@ -1,51 +1,22 @@
 // 진행 복원(S05): 탐색 맥락 복원(4-1, U06) · 보관 기준(4-2) · 일일 진행 표시와 자정(4-5, U02) · 생성 취소(4-6)
 // · 풀이 시계와 관리 창(4-7) · 튜토리얼 단계 판과 일반 연습의 분리(7-4). 빌드한 한 파일 배포본(deploy/index.html)을 로컬 HTTP로 연다
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
-import { chromium } from "playwright";
-import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { createGame, serializeGame } from "../../js/core/game.js";
 import { createPractice, generatePractice, practiceScene } from "../../js/core/practice.js";
 import { dailyLabel, dailyPuzzle } from "../../js/core/daily.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
-import { launchOptions } from "../helpers/browser.mjs";
+import { singleFileSuite } from "./helpers/single-file.mjs";
 
-let dir, html, server, origin, browser;
-
-before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "sudoku-progress-"));
-  const result = await build({ outFile: path.join(dir, "index.html") });
-  html = fs.readFileSync(result.outFile, "utf8");
-  server = http.createServer((req, res) => {
-    if (new URL(req.url ?? "/", "http://x").pathname !== "/index.html") {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch(launchOptions(chromium));
-});
-
-after(async () => {
-  await browser?.close();
-  server?.close();
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+const env = singleFileSuite("progress");
 
 /**
  * 새 프로필로 앱을 연다. clock: 가짜 시계의 시작 시각(서울 시간) — 주면 시계를 멈춘 채 시작하고 테스트가 runFor로 흘린다
  * @param {{ init?: () => void, clock?: string, storage?: Record<string, unknown> }} [o]
  */
 const openApp = async ({ init, clock, storage } = {}) => {
-  const ctx = await browser.newContext({
+  const ctx = await env.browser.newContext({
     viewport: { width: 1280, height: 800 },
     locale: "ko-KR",
     timezoneId: "Asia/Seoul",
@@ -66,7 +37,7 @@ const openApp = async ({ init, clock, storage } = {}) => {
     await page.clock.install({ time: new Date(clock) });
     await page.clock.pauseAt(new Date(clock));
   }
-  await page.goto(`${origin}/index.html`);
+  await page.goto(`${env.origin}/index.html`);
   await page.locator("#mode-list .menu-row").first().waitFor();
   return { ctx, page, errors };
 };

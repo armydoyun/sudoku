@@ -1,44 +1,17 @@
 // 저장 안정성(S04): 실제 두 탭(같은 브라우저 프로필) · 저장 실패 주입(쓰기 거절·실제 저장 공간 부족·저장소 막힘)
 // · 강제 종료로 남은 저널 · 같은 시도의 중복 완료 · 백업 가져오기 실패 · 손상된 저장값 보존
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { buffer } from "node:stream/consumers";
-import { chromium } from "playwright";
-import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
-import { launchOptions } from "../helpers/browser.mjs";
+import { singleFileSuite } from "./helpers/single-file.mjs";
 
-let dir, html, server, origin, browser;
-
-before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "sudoku-storage-"));
-  const result = await build({ outFile: path.join(dir, "index.html") });
-  html = fs.readFileSync(result.outFile, "utf8");
-  server = http.createServer((req, res) => {
-    if (new URL(req.url ?? "/", "http://x").pathname !== "/index.html") {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(html);
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch(launchOptions(chromium));
-});
-
-after(async () => {
-  await browser?.close();
-  server?.close();
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+const env = singleFileSuite("storage");
 
 /**
  * 쓰기 거절 주입: window.__faults = { all?: boolean, keys?: string[] }이면 그 키의 setItem이 QuotaExceededError를 던진다
@@ -55,7 +28,7 @@ const injectFaults = () => {
 
 /** 새 브라우저 프로필. 같은 프로필의 탭(page)들은 localStorage를 함께 쓴다 */
 const openProfile = async ({ init = injectFaults } = {}) => {
-  const ctx = await browser.newContext({
+  const ctx = await env.browser.newContext({
     viewport: { width: 1280, height: 800 },
     locale: "ko-KR",
     acceptDownloads: true,
@@ -66,7 +39,7 @@ const openProfile = async ({ init = injectFaults } = {}) => {
     const page = await ctx.newPage();
     page.on("pageerror", e => errors.push(e.message));
     page.on("console", m => m.type() === "error" && errors.push(m.text()));
-    await page.goto(`${origin}/index.html`);
+    await page.goto(`${env.origin}/index.html`);
     await page.locator("#mode-list .menu-row").first().waitFor();
     return page;
   };
@@ -180,7 +153,7 @@ test("같은 판의 두 탭 저장은 Web Lock을 기다리며, 패한 탭의 �
     await two.locator("#continue-game").click();
     await waitBoard(two);
     const blocker = await ctx.newPage();
-    await blocker.goto(`${origin}/index.html`);
+    await blocker.goto(`${env.origin}/index.html`);
     await blocker.evaluate(() => {
       void navigator.locks.request(
         "sudoku.storage",
@@ -343,7 +316,7 @@ test("Web Locks 없는 브라우저에서도 다른 탭의 진행을 읽고 오�
 });
 
 test("단일 HTML file:// 오프라인에서 Web Locks 없이도 판을 생성하고 다시 연다", async t => {
-  const ctx = await browser.newContext({ offline: true });
+  const ctx = await env.browser.newContext({ offline: true });
   try {
     await ctx.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
     const page = await ctx.newPage();
@@ -352,7 +325,7 @@ test("단일 HTML file:// 오프라인에서 Web Locks 없이도 판을 생성�
       if (/^https?:/.test(request.url())) requests.push(request.url());
     });
     try {
-      await page.goto(pathToFileURL(path.join(dir, "index.html")).href);
+      await page.goto(pathToFileURL(path.join(env.dir, "index.html")).href);
     } catch (err) {
       if (process.env.GITHUB_ACTIONS || !String(err).includes("ERR_BLOCKED_BY_ADMINISTRATOR")) throw err;
       t.skip("로컬 Chromium 관리자 정책이 file:// 탐색을 차단함");
