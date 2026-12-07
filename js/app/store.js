@@ -6,9 +6,7 @@
 //   sudoku.rev = { n, tab }은 이 세션을 거친 쓰기마다 n이 1 늘고(쓴 탭), 저널이 아직 유효한지(그 뒤에 다른 쓰기가 없었는지) 가린다
 // - 여러 키 쓰기: 저널(바꿀 글자·예상 revision)을 먼저 쓰고, 키를 쓰고, revision을 올리고, 저널을 지운다.
 //   쓰다가 거절되면 쓴 키를 되돌리고 실패를 돌려준다. 강제 종료로 저널이 남으면 다음 쓰기·다음 시작이 끝까지 다시 쓴다(멱등)
-// - 직렬화: Web Locks가 있으면 전환(transaction)을 탭 사이에서 하나씩 돌린다. 없거나 거절되면 바로 돌린다(best-effort).
-//   화면을 곧바로 바꿔야 하는 전환(lock: false)과 한 칸 저장은 잠그지 않는다 — 한 탭 안에서는 동기로 끝나고(여러 키는 저널로 한 번에),
-//   탭 사이에서는 guard가 판 칸 덮어쓰기를 막는다. 잠근 전환도 localStorage에 비교 후 쓰기(CAS)가 없어 형식적 원자성은 아니다
+// - 직렬화: Web Locks가 있으면 앱의 저장과 저널 복구를 탭 사이에서 하나씩 돌린다. 없거나 거절되면 best-effort다.
 import { KEYS, parseStored } from "./storage.js";
 
 /** @typedef {import("./storage.js").ReadResult} ReadResult */
@@ -48,8 +46,11 @@ export const createStore = ({ area, locks = null, tab }) => {
   /** 저장소가 거절했거나(failed) 다른 탭과 부딪혀(conflict) 아직 못 한 저장. 같은 id의 새 일이 앞의 일을 대신한다 */
   /** @type {Map<string, () => WriteResult | Promise<WriteResult>>} */
   const waiting = new Map();
+  /** 같은 키에 새 저장이 들어오면 앞서 대기한 저장의 결과를 무시한다 */
+  /** @type {Map<string, () => Promise<WriteResult>>} */
+  const active = new Map();
   /** 다른 탭과 부딪힌 저장의 id */
-  let conflict = /** @type {string | null} */ (null);
+  const conflicts = new Set();
   /** 차례를 기다리는 전환 수 */
   let busy = 0;
   /** 다시 쓰지 못한 저널(저장소가 거절) — 읽을 때 이 글자를 먼저 본다 */
@@ -137,7 +138,9 @@ export const createStore = ({ area, locks = null, tab }) => {
    * @returns {boolean} 남은 저널이 없는가
    */
   const recover = () => {
-    const text = raw(KEYS.journal);
+    const entry = read(KEYS.journal);
+    if (entry.state === "denied") return false;
+    const text = entry.text;
     if (text === null) {
       stuck = null;
       return true;
@@ -145,10 +148,13 @@ export const createStore = ({ area, locks = null, tab }) => {
     const j = parseStored(text).value;
     const now = revision();
     if (!isJournal(j) || !(sameRevision(now, j.expect) || sameRevision(now, j.next))) {
-      quarantine(KEYS.journal, text, "journal");
-      put(KEYS.journal, null);
+      if (!quarantine(KEYS.journal, text, "journal") || !put(KEYS.journal, null)) return false;
       stuck = null;
       return true;
+    }
+    if (sameRevision(now, j.next)) {
+      stuck = null;
+      return put(KEYS.journal, null);
     }
     for (const [key, value] of Object.entries(j.writes)) {
       if (!put(key, value)) {
@@ -156,10 +162,8 @@ export const createStore = ({ area, locks = null, tab }) => {
         return false;
       }
     }
-    put(KEYS.rev, JSON.stringify(j.next));
-    put(KEYS.journal, null);
     stuck = null;
-    return true;
+    return put(KEYS.rev, JSON.stringify(j.next)) && put(KEYS.journal, null);
   };
 
   /**
@@ -169,7 +173,10 @@ export const createStore = ({ area, locks = null, tab }) => {
   const safeToWrite = keys => {
     unsafe = unsafe.filter(hold => {
       if (!keys.includes(hold.key)) return true;
-      if (!(raw(hold.key) ?? "").includes(hold.text)) return false;
+      const r = read(hold.key);
+      if (r.state === "denied") return true;
+      if (r.text !== hold.text && !(Array.isArray(r.value) && r.value.some(v => JSON.stringify(v) === hold.text)))
+        return false;
       return !quarantine(hold.key, hold.text, hold.reason);
     });
     return !unsafe.some(hold => keys.includes(hold.key));
@@ -184,34 +191,45 @@ export const createStore = ({ area, locks = null, tab }) => {
    */
   const commit = (writes, { guard = [] } = {}) => {
     const keys = Object.keys(writes);
-    if (!area || !recover() || !safeToWrite(keys)) return "failed";
-    for (const key of guard) if (raw(key) !== seen.get(key)) return "conflict";
+    if (!area || !safeToWrite(keys)) return "failed";
+    const previous = new Map();
+    for (const key of new Set([...keys, ...guard])) {
+      const r = read(key);
+      if (r.state === "denied") return "failed";
+      previous.set(key, r.text);
+    }
+    for (const key of guard) if (previous.get(key) !== seen.get(key)) return "conflict";
     /** @type {Record<string, string | null>} */
     const texts = {};
     for (const key of keys) texts[key] = writes[key] === null ? null : JSON.stringify(writes[key]);
-    const before = keys.map(key => /** @type {const} */ ([key, raw(key)]));
+    const before = keys.map(key => /** @type {const} */ ([key, previous.get(key)]));
+    if (before.every(([key, text]) => text === texts[key])) {
+      for (const key of keys) seen.set(key, texts[key]);
+      return "ok";
+    }
+    if (read(KEYS.rev).state === "denied") return "failed";
     const expect = revision();
     const next = { n: expect.n + 1, tab };
     const journaled = keys.length > 1;
     if (journaled && !put(KEYS.journal, JSON.stringify({ expect, next, writes: texts }))) return "failed";
-    for (let i = 0; i < keys.length; i++) {
-      if (put(keys[i], texts[keys[i]])) continue;
-      // 되돌린다. 되돌리지도 못하면 저널을 남겨 다음 쓰기·다음 시작이 끝까지 쓰게 한다
-      const undone = before
-        .slice(0, i)
-        .reverse()
-        .every(([key, text]) => put(key, text));
-      if (journaled && undone) put(KEYS.journal, null);
+    let written = 0;
+    while (written < keys.length && put(keys[written], texts[keys[written]])) written++;
+    if (written !== keys.length || !put(KEYS.rev, JSON.stringify(next))) {
+      let undone = true;
+      for (const [key, text] of before.slice(0, written).reverse()) if (!put(key, text)) undone = false;
+      if (journaled && undone && !put(KEYS.journal, null))
+        put(KEYS.journal, JSON.stringify({ expect, next: expect, writes: Object.fromEntries(before) }));
       return "failed";
     }
-    put(KEYS.rev, JSON.stringify(next));
+    // revision까지 남았으면 전환은 커밋됐다. 다음 복구는 이 저널을 지우기만 한다.
     if (journaled) put(KEYS.journal, null);
     for (const key of keys) seen.set(key, texts[key]);
     return "ok";
   };
 
   /** @returns {SaveStatus} */
-  const status = () => (conflict !== null ? "conflict" : waiting.size || !area ? "failed" : busy ? "dirty" : "clean");
+  const status = () =>
+    conflicts.size ? "conflict" : waiting.size || !area ? "failed" : busy || active.size ? "dirty" : "clean";
   const notify = () => {
     const now = status();
     if (now === last) return;
@@ -221,13 +239,11 @@ export const createStore = ({ area, locks = null, tab }) => {
 
   /**
    * 전환: Web Locks 안에서(없으면 바로) 저장소의 지금 값으로 계획을 세우고 한 번에 쓴다.
-   * lock: false면 잠그지 않고 바로 쓴다(결과는 같은 작업 안의 마이크로태스크에서 받는다)
    * @template T
    * @param {Plan<T>} plan
-   * @param {{ lock?: boolean }} [o]
    * @returns {Promise<{ result: WriteResult, value: T | null }>}
    */
-  const transaction = (plan, { lock = true } = {}) => {
+  const transaction = plan => {
     const job = () => {
       try {
         if (!area || !recover()) return { result: /** @type {WriteResult} */ ("failed"), value: null };
@@ -243,10 +259,9 @@ export const createStore = ({ area, locks = null, tab }) => {
     /** @type {Promise<{ result: WriteResult, value: T | null }>} */
     let run;
     try {
-      run =
-        locks && lock
-          ? /** @type {Promise<any>} */ (locks.request(LOCK_NAME, job)).catch(() => job())
-          : Promise.resolve(job());
+      run = locks
+        ? /** @type {Promise<any>} */ (locks.request(LOCK_NAME, job)).catch(() => job())
+        : Promise.resolve(job());
     } catch {
       run = Promise.resolve(job());
     }
@@ -259,9 +274,11 @@ export const createStore = ({ area, locks = null, tab }) => {
 
   /** @param {string} id @param {() => WriteResult | Promise<WriteResult>} job @param {WriteResult} result */
   const settle = (id, job, result) => {
-    if (result === "ok") waiting.delete(id);
-    else waiting.set(id, job);
-    if (result === "conflict") conflict ??= id;
+    if (result === "ok") {
+      waiting.delete(id);
+      conflicts.delete(id);
+    } else waiting.set(id, job);
+    if (result === "conflict") conflicts.add(id);
     notify();
     return result;
   };
@@ -271,7 +288,11 @@ export const createStore = ({ area, locks = null, tab }) => {
     if (retrying) return waiting.size === 0;
     retrying = true;
     try {
-      for (const [id, job] of [...waiting]) settle(id, job, await job());
+      for (const [id, job] of [...waiting]) {
+        if (active.has(id) || waiting.get(id) !== job) continue;
+        const result = await job();
+        if (!active.has(id) && waiting.get(id) === job) settle(id, job, result);
+      }
     } finally {
       retrying = false;
     }
@@ -286,31 +307,47 @@ export const createStore = ({ area, locks = null, tab }) => {
    */
   const keep = (id, job) => {
     const result = settle(id, job, job());
-    if (result === "ok" && waiting.size && conflict === null) queueMicrotask(() => void retry());
+    if (result === "ok" && waiting.size && !conflicts.size) queueMicrotask(() => void retry());
     return result;
   };
   /**
    * keep의 전환판(완료 기록처럼 Web Locks 안에서 해야 하는 일)
    * @param {string} id @param {() => Promise<WriteResult>} job
    */
-  const keepAsync = async (id, job) => settle(id, job, await job());
+  const keepAsync = async (id, job) => {
+    active.set(id, job);
+    const result = await job();
+    if (active.get(id) === job) {
+      active.delete(id);
+      if (settle(id, job, result) === "ok" && waiting.size && !conflicts.size) queueMicrotask(() => void retry());
+    }
+    return result;
+  };
 
   return {
     tab,
     read,
-    commit,
+    /** 저널 복구와 쓰기를 직접 실행한다. 잠금 없는 저장 단위 테스트에서도 쓴다. */
+    commit: (/** @type {Record<string, unknown>} */ writes, /** @type {{ guard?: string[] }} */ options = {}) =>
+      recover() ? commit(writes, options) : "failed",
     transaction,
     keep,
     keepAsync,
     retry,
     recover,
+    /** 시작할 때 복구가 잠금을 기다리는 동안도 한 전환의 값을 함께 읽는다. */
+    previewRecovery() {
+      const j = parseStored(raw(KEYS.journal)).value;
+      if (isJournal(j) && sameRevision(revision(), j.expect) && !sameRevision(j.expect, j.next)) stuck = j.writes;
+    },
     quarantine,
     /**
      * 읽지 못한(일부만 읽힌) 원문을 따로 남긴다. 남기지 못하면 남길 때까지 그 키를 덮어쓰지 않는다
      * @param {string} key @param {string} text 키 전체 또는 그 안의 원소 하나의 원문 @param {string} reason
+     * @param {{ defer?: boolean }} [options]
      */
-    protect(key, text, reason) {
-      if (!quarantine(key, text, reason) && !unsafe.some(h => h.key === key && h.text === text))
+    protect(key, text, reason, { defer = false } = {}) {
+      if ((defer || !quarantine(key, text, reason)) && !unsafe.some(h => h.key === key && h.text === text))
         unsafe.push({ key, text, reason });
     },
     /** 저장소의 지금 글자 @param {string} key */
@@ -323,29 +360,33 @@ export const createStore = ({ area, locks = null, tab }) => {
     seen: (/** @type {string} */ key) => seen.get(key),
     revision,
     /** @param {string} id */
-    pending: id => waiting.has(id),
+    pending: id => waiting.has(id) || active.has(id),
     /** 기다리는 저장의 id들 */
     get waitingIds() {
-      return [...waiting.keys()];
+      return [...new Set([...waiting.keys(), ...active.keys()])];
     },
     /** 그 저장을 더 기다리지 않는다(사용자가 다른 쪽을 골랐다) @param {string} id */
     drop(id) {
       waiting.delete(id);
-      if (conflict === id) conflict = null;
+      active.delete(id);
+      conflicts.delete(id);
       notify();
     },
-    /** 다른 탭과 부딪혔다(판 칸이 바뀐 것을 먼저 알아챘다) @param {string} id @param {() => WriteResult} job */
+    /** 다른 탭과 부딪혔다(판 칸이 바뀐 것을 먼저 알아챘다) @param {string} id @param {() => WriteResult | Promise<WriteResult>} job */
     markConflict(id, job) {
       settle(id, job, "conflict");
     },
     /** 충돌을 풀었다(사용자가 이 탭의 판을 다시 쓰기로 했다) */
     resolve() {
-      if (conflict !== null) waiting.delete(conflict);
-      conflict = null;
+      const id = conflicts.values().next().value;
+      if (id !== undefined) {
+        waiting.delete(id);
+        conflicts.delete(id);
+      }
       notify();
     },
     get conflictId() {
-      return conflict;
+      return conflicts.values().next().value ?? null;
     },
     /** 이 탭이 새로 따로 남긴 읽지 못한 원문 수 */
     get quarantined() {

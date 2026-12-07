@@ -136,6 +136,44 @@ test("강제 종료로 남은 저널: 다음 시작이 끝까지 다시 쓰고(�
   assert.deepEqual(json(area.data, KEYS.unreadable), [{ key: KEYS.journal, reason: "journal", text: journal }]);
 });
 
+test("revision 쓰기 실패는 되돌리고, 커밋된 저널의 정리 실패는 다음 쓰기를 막는다", async () => {
+  const area = fakeArea({ [KEYS.current]: '"old"', [KEYS.library]: "[]" });
+  const s = createStore({ area, tab: "A" });
+  const writes = { [KEYS.library]: ["old"], [KEYS.current]: "new" };
+  const before = new Map(area.data);
+  area.failWhen(key => key === KEYS.rev);
+  assert.equal((await s.transaction(() => ({ writes, value: 1 }))).result, "failed");
+  assert.deepEqual(area.data, before);
+  assert.equal(s.commit({ [KEYS.current]: "single" }), "failed");
+  assert.deepEqual(area.data, before);
+
+  area.failWhen((key, op) => key === KEYS.journal && op === "remove");
+  assert.equal((await s.transaction(() => ({ writes, value: 1 }))).result, "ok");
+  const rev = area.data.get(KEYS.rev);
+  assert.equal((await s.transaction(() => ({ writes: { [KEYS.current]: "later" }, value: 2 }))).result, "failed");
+  assert.equal(area.data.get(KEYS.current), '"new"');
+  assert.equal(area.data.get(KEYS.rev), rev);
+  area.failWhen(() => false);
+  assert.equal(s.recover(), true);
+  assert.equal(s.recover(), true);
+  assert.equal(area.data.get(KEYS.rev), rev);
+  assert.equal(area.data.has(KEYS.journal), false);
+});
+
+test("실패한 전환을 되돌린 뒤 저널 제거가 거절돼도 다시 실행하지 않는다", async () => {
+  const area = fakeArea({ [KEYS.current]: '"old"', [KEYS.library]: "[]" });
+  const s = createStore({ area, tab: "A" });
+  area.failWhen((key, op) => key === KEYS.current || (key === KEYS.journal && op === "remove"));
+  const writes = { [KEYS.library]: ["old"], [KEYS.current]: "new" };
+  assert.equal((await s.transaction(() => ({ writes, value: null }))).result, "failed");
+  assert.equal(area.data.get(KEYS.library), "[]");
+  assert.ok(area.data.has(KEYS.journal));
+  area.failWhen(() => false);
+  assert.equal(s.recover(), true);
+  assert.equal(area.data.get(KEYS.current), '"old"');
+  assert.equal(area.data.get(KEYS.library), "[]");
+});
+
 test("되돌리기도 거절되면 저널을 남기고, 저장소가 다시 받으면 그 저널을 끝까지 쓴다. 그동안 읽기는 저널의 값", () => {
   const area = fakeArea({ [KEYS.current]: '"a"', [KEYS.library]: "[]" });
   const s = createStore({ area, tab: "A" });

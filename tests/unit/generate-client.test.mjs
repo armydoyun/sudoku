@@ -32,7 +32,7 @@ globalThis.Worker = FakeWorker;
 globalThis.__SUDOKU_BUNDLED__ = true;
 globalThis.__SUDOKU_GENERATOR__ = "/* worker source */";
 
-const { isAbort, requestPuzzle, requestPractice } = await import("../../js/app/generate-client.js");
+const { isAbort, requestPuzzle, requestPractice, requestHint } = await import("../../js/app/generate-client.js");
 const last = () => FakeWorker.all.at(-1);
 const settled = async promise => {
   try {
@@ -110,6 +110,25 @@ test("계산 중인 요청을 취소하면 Worker를 끝내고, 다음 요청은
   stop.abort();
 });
 
+test("대기 중인 힌트도 요청 당시 숫자와 후보를 Worker에 넘긴다", async () => {
+  const first = requestPuzzle(7, "easy");
+  const w = last();
+  const game = { board: [0], notes: [4], noteDefined: [1] };
+  const hint = requestHint("step", game);
+  game.board[0] = 3;
+  game.notes[0] = 0;
+  game.noteDefined[0] = 0;
+  w.reply(w.sent.at(-1).id, "ready");
+  await first;
+  const message = w.sent.at(-1);
+  assert.deepEqual(
+    message.args.map(({ board, notes, noteDefined }) => [board, notes, noteDefined]),
+    [[[0], [4], [1]]]
+  );
+  w.reply(message.id, null);
+  await hint;
+});
+
 test("Worker 오류(실제 실패)는 하던 요청을 이 자리에서 만들고, 그 뒤에도 이 자리에서 — 취소한 요청은 넘기지 않는다", async () => {
   const w = last();
   const failing = requestPuzzle(7, "easy");
@@ -129,4 +148,22 @@ test("Worker 오류(실제 실패)는 하던 요청을 이 자리에서 만들�
   const pending = requestPuzzle(10, "easy", stopHere.signal);
   stopHere.abort();
   assert.equal(isAbort((await settled(pending)).error), true);
+});
+
+test("Worker에 메시지를 보낼 수 없을 때 다음 요청도 멈추지 않는다", async () => {
+  const isolated = await import("../../js/app/generate-client.js?post-fault");
+  const original = FakeWorker.prototype.postMessage;
+  FakeWorker.prototype.postMessage = () => {
+    throw new Error("post failed");
+  };
+  try {
+    const results = await Promise.all([isolated.requestPuzzle(17, "easy"), isolated.requestPuzzle(18, "easy")]);
+    assert.deepEqual(
+      results.map(g => g.puzzle.length),
+      [81, 81]
+    );
+    assert.equal(last().terminated, true);
+  } finally {
+    FakeWorker.prototype.postMessage = original;
+  }
 });

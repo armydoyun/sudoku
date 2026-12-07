@@ -24,7 +24,7 @@ const TEXT = {
  * @param {{
  *   store: import("../app/store.js").Store,
  *   announce: (text: string) => void,
- *   onBackup: () => boolean,
+ *   onBackup: () => Promise<boolean>,
  *   onTakeOver: () => Promise<boolean>,
  *   onReload: () => void,
  * }} o
@@ -47,8 +47,8 @@ export const mountSaveStatus = ({ store, announce, onBackup, onTakeOver, onReloa
       id: "save-status-backup",
       label: "백업 파일 받기",
       icon: "download",
-      onClick: () => {
-        info.textContent = onBackup()
+      onClick: async () => {
+        info.textContent = (await onBackup())
           ? "백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요."
           : "백업 파일을 만들지 못했어요.";
       },
