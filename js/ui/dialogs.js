@@ -402,7 +402,7 @@ const recordsBody = ctx => {
 
 /**
  * @typedef {{
- *   onExport: () => boolean,
+ *   onExport: () => Promise<boolean>,
  *   onCheck: (text: string) => import("../core/backup.js").BackupCheck,
  *   onRestore: (data: Record<string, unknown>) => Promise<boolean>,
  * }} BackupActions
@@ -430,8 +430,8 @@ const backupSection = (actions, status) => {
     id: "backup-export",
     label: "파일로 내보내기",
     icon: "download",
-    onClick: () => {
-      status.textContent = actions.onExport()
+    onClick: async () => {
+      status.textContent = (await actions.onExport())
         ? "백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요."
         : "백업 파일을 만들지 못했어요.";
     },

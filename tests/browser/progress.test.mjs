@@ -302,6 +302,9 @@ test("풀이 시계(4-7): 풀이 10초 → 설정 20초 → 닫고 5초 = 15초,
     await page.clock.runFor(1_000);
     assert.equal(await hud(page), "00:31");
     await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await page.waitForFunction(
+      () => Math.round(JSON.parse(localStorage.getItem("sudoku.current"))?.elapsed / 1000) === 31
+    );
     assert.equal(Math.round((await read(page, "sudoku.current")).elapsed / 1000), 31);
     assert.deepEqual(errors, []);
   } finally {

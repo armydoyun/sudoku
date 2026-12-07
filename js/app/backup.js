@@ -16,13 +16,18 @@ const storedKeys = () => {
  * 지금 저장된 것으로 백업 파일을 만들어 내려받는다
  * @param {import("./store.js").Store} store
  * @param {(data: Record<string, unknown>) => void} overlay 저장하지 못한 메모리 상태를 백업에 반영한다
- * @returns {boolean} 내려받기를 시작했는가
+ * @returns {Promise<boolean>} 내려받기를 시작했는가
  */
-export const downloadBackup = (store, overlay) => {
+export const downloadBackup = async (store, overlay) => {
   try {
-    const data = Object.fromEntries(storedKeys().map(key => [key, store.read(key).value]));
-    overlay(data);
-    const backup = makeBackup(data, new Date().toISOString());
+    const snapshot = () => {
+      const data = Object.fromEntries(storedKeys().map(key => [key, store.read(key).value]));
+      overlay(data);
+      return makeBackup(data, new Date().toISOString());
+    };
+    // 다른 탭이 가져오기·완료 전환을 끝낸 뒤 읽는다. 저장소가 막혀도 이 탭의 진행은 파일로 받을 수 있다.
+    const { value } = await store.transaction(() => ({ writes: {}, value: snapshot() }));
+    const backup = value ?? snapshot();
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;

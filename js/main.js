@@ -1352,7 +1352,7 @@ const saveStatus = mountSaveStatus({
  * 다른 탭이 바꾼 것을 읽는다(storage 이벤트 · 이 탭으로 돌아올 때). 이 탭이 쓰던 판의 칸이 바뀌었으면
  * 덮어쓰지 않고 충돌로 멈춘다. 이 탭이 아직 저장하지 못한 값은 그대로 둔다
  */
-const syncOtherTabs = () => {
+const readOtherTabs = () => {
   if (leaving) return;
   const changed = (/** @type {string} */ key) => store.text(key) !== store.seen(key) && !store.pending(key);
   if (changed(KEYS.settings)) {
@@ -1385,6 +1385,14 @@ const syncOtherTabs = () => {
   }
   if (document.body.dataset.screen === "menu") refreshHome();
   refreshCalendar();
+};
+const syncOtherTabs = () => {
+  if (store.text(KEYS.journal) === null) readOtherTabs();
+  else
+    void store.transaction(() => {
+      readOtherTabs();
+      return null;
+    });
 };
 let syncQueued = false;
 window.addEventListener("storage", () => {
