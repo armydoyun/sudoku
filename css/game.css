@@ -41,9 +41,24 @@ body:not([data-screen="play"]) :is(.share-game, .print-game) {
 /* 좁은 화면: 머리글 버튼은 아이콘만(이름은 aria-label).
    버튼 넷(공유·인쇄·도움말·설정)에 이름까지 달면 약 310px라, 가운데 제목 양옆 1fr 칸에 넣으려면 폭이 800px쯤 필요하다 */
 @media (max-width: 800px) {
-  .header-actions .header-label {
+  :is(.header-actions, .save-alert) .header-label {
     display: none;
   }
+}
+
+/* 저장 경고(js/ui/save-status.js): 가운데 제목과 같은 칸에 겹쳐 둔다. 보이는 동안은 제목을 가린다 */
+.session-title,
+.save-alert {
+  grid-area: 1 / 2;
+  justify-self: center;
+}
+
+.save-alert {
+  color: var(--cell-error);
+}
+
+.save-alert:not(.is-invisible) + .session-title {
+  visibility: hidden;
 }
 
 .session-title {
