@@ -75,7 +75,8 @@ export const openQuiz = (dialog, { session: saved, save, onPractice, onTechnique
   let shown = /** @type {string | null} */ (null);
   const practice = button({
     id: "quiz-practice",
-    label: "이 해법 연습하기",
+    label: "연습하기",
+    title: "이 문제의 해법을 연습해요",
     icon: "play",
     disabled: true,
     onClick: () => {
@@ -237,7 +238,14 @@ export const openQuiz = (dialog, { session: saved, save, onPractice, onTechnique
         { class: "quiz-options", "aria-hidden": "true" },
         ...Array.from({ length: 4 }, () => button({ label: "", class: "quiz-option-skeleton", disabled: true }))
       ),
-      el("div", { class: "quiz-feedback", "aria-hidden": "true" })
+      // 해설 자리도 문제 화면과 같은 부품으로 채운다 → 문제가 와도 창 높이가 그대로다
+      el(
+        "div",
+        { class: "quiz-feedback", "aria-hidden": "true" },
+        el("p", { class: "field-help quiz-summary" }),
+        el("div", { class: "hint-text quiz-explain" }),
+        button({ label: "해법 자세히 보기", size: "s", class: "is-invisible", disabled: true })
+      )
     );
 
   /** 지금 문제 번호의 상태에 맞는 화면을 그린다 */
@@ -457,7 +465,14 @@ export const openQuiz = (dialog, { session: saved, save, onPractice, onTechnique
     {},
     el("section", { class: "field-section quiz" }, el("div", { class: "quiz-head" }, levels, progress), stage)
   );
-  fillDialog(dialog, { title: "해법 퀴즈", body, notice: status, actions: [practice, next], closeId: "quiz-close" });
+  fillDialog(dialog, {
+    title: "해법 퀴즈",
+    body,
+    notice: status,
+    actions: [practice, next],
+    closeId: "quiz-close",
+    footClose: false,
+  });
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   dialog.addEventListener(
     "close",

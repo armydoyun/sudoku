@@ -847,6 +847,7 @@ export const mountGame = ({
     id: "note-remove",
     label: "메모 빼기",
     class: "btn-toggle",
+    title: "메모 모드에서 여러 칸을 고르면 고른 숫자를 메모에서 빼요",
     "aria-pressed": "false",
     onClick: () => {
       removeNotes = !removeNotes;
@@ -1139,7 +1140,7 @@ export const mountGame = ({
     const arming = digitFirst() && !colorMode() && !multi && !multiSelectMode;
     const canRemove = multi && noteMode();
     if (!hs && !canRemove) removeNotes = false;
-    removeBtn.classList.toggle("is-invisible", !canRemove || Boolean(hs));
+    // 자리를 늘 보인다(꺼진 채) — 감추면 [되돌리기 · 다시 하기 · 전체 채우기] 줄의 오른쪽이 비어 줄이 기울어 보인다
     removeBtn.disabled = !canRemove || locked || Boolean(hs);
     removeBtn.setAttribute("aria-pressed", String(removeNotes));
     padEl.classList.toggle("is-digit-first", digitFirst());
@@ -1999,7 +2000,7 @@ export const mountGame = ({
     saveGame(game);
     showHint();
     layoutHint();
-    if (touch.matches && hintCard.parentElement === hintDocks.narrow) {
+    if (hintCard.parentElement === hintDocks.narrow) {
       const nav = $("hint-nav");
       const bounds = nav.getBoundingClientRect();
       if (bounds.top < 0 || bounds.bottom > innerHeight) {
@@ -2280,8 +2281,13 @@ export const mountGame = ({
         render();
       },
     });
-    // 퍼즐 문자열 복사(8-09): 81자리, 0은 빈칸. 후보·색·정답·시간은 담지 않는다
-    const copyNote = el("p", { class: "field-help", role: "status" });
+    // 퍼즐 문자열 복사(8-09): 81자리, 0은 빈칸. 후보·색·정답·시간은 담지 않는다.
+    // 결과는 창 아래 알림 칸에. 클립보드가 막히면 설명 글 자리에 직접 복사할 글 칸을 겹쳐 보인다(빈 자리를 따로 두지 않는다)
+    const toolsNotice = el("p", { class: "notice-slot", role: "status" });
+    const copyHelp = el("p", {
+      class: "field-help",
+      text: "81자리 숫자예요(0은 빈칸). ‘지금 숫자’를 직접 입력으로 붙여 넣으면 내가 넣은 숫자도 주어진 숫자가 돼요. 진행을 옮기려면 백업을 쓰세요.",
+    });
     const copyField = textInput({ id: "copy-fallback", readonly: "", "aria-label": "복사할 81자리 문자열" });
     copyField.classList.add("is-invisible");
     const copyAction = (/** @type {string} */ label, /** @type {string} */ id, /** @type {number[]} */ cellsToCopy) =>
@@ -2292,13 +2298,14 @@ export const mountGame = ({
           const text = cellsToCopy.join("");
           const ok = await copyText(text);
           copyField.classList.toggle("is-invisible", ok);
+          copyHelp.classList.toggle("is-invisible", !ok);
           if (!ok) {
             copyField.value = text;
             copyField.select();
           }
-          copyNote.textContent = ok
+          toolsNotice.textContent = ok
             ? "복사했어요. 0은 빈칸이에요."
-            : "복사하지 못했어요. 아래 글을 직접 복사해 주세요.";
+            : "복사하지 못했어요. 글 칸의 81자리를 직접 복사해 주세요.";
         },
       });
     const copySection = exercise
@@ -2311,12 +2318,7 @@ export const mountGame = ({
             copyAction("처음 퍼즐 복사", "copy-puzzle", g.puzzle),
             copyAction("지금 숫자 복사", "copy-board", g.board)
           ),
-          copyField,
-          copyNote,
-          el("p", {
-            class: "field-help",
-            text: "81자리 숫자예요(0은 빈칸). ‘지금 숫자’를 직접 입력으로 붙여 넣으면 내가 넣은 숫자도 주어진 숫자가 돼요. 진행을 옮기려면 백업을 쓰세요.",
-          }),
+          el("div", { class: "copy-slot" }, copyHelp, copyField),
         ];
     /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 처음부터만(다른 연습은 결과 카드의 다음 연습) */
     const manageSection = () => {
@@ -2414,14 +2416,14 @@ export const mountGame = ({
       body: el(
         "div",
         { class: "dialog-tools" },
+        // 구역마다 제목을 둔다(후보 메모 · 체크포인트 · 한꺼번에 지우기 · 퍼즐 문자열 · 이 판)
+        el("h3", { class: "records-subtitle", text: "후보 메모" }),
         fieldRow({
           id: "auto-candidates",
           label: "자동 후보 보기",
           hint: "아직 메모하지 않은 칸에 가능한 후보를 옅게 표시해요. 메모를 지워 비운 칸은 그대로 비워 둬요.",
           control: automatic,
         }),
-        el("div", { class: "actions-row" }, savePoint, restorePoint),
-        el("p", { class: "field-help", text: "체크포인트에는 현재 숫자·메모·색칠을 저장해요." }),
         el("div", { class: "actions-row" }, fillAll, fillSelection, recalculate, release),
         el("p", {
           class: "field-help",
@@ -2429,6 +2431,10 @@ export const mountGame = ({
             "전체 채우기는 아직 메모하지 않은 빈칸에 가능한 후보를 적고(지운 후보는 되살리지 않아요), " +
             "다시 계산은 선택한 빈칸의 후보를 처음부터 다시 적어요. 메모 해제는 선택한 칸을 메모하지 않은 칸으로 되돌려요.",
         }),
+        el("h3", { class: "records-subtitle", text: "체크포인트" }),
+        el("div", { class: "actions-row" }, savePoint, restorePoint),
+        el("p", { class: "field-help", text: "체크포인트에는 현재 숫자·메모·색칠을 저장해요." }),
+        el("h3", { class: "records-subtitle", text: "한꺼번에 지우기" }),
         el("div", { class: "actions-row" }, eraseColors, eraseNotes),
         el("p", {
           class: "field-help",
@@ -2439,7 +2445,7 @@ export const mountGame = ({
         ...copySection,
         ...manageSection()
       ),
-      notice: el("p", { class: "notice-slot", role: "status" }),
+      notice: toolsNotice,
       actions: [],
       closeId: "play-tools-close",
     });

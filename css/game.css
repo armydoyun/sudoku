@@ -965,6 +965,14 @@ body[data-pad="hide"] .key-guide {
   }
 }
 
+/* 좁은 창(마우스)에서도 힌트 도구는 두 칸씩이라 이름과 키캡이 함께 들어가지 않는다(선택 채우기 Shift+F가 이름을 가린다).
+   단축키는 도움말·키 설정에 그대로 있다 */
+@media (max-width: 680px) {
+  .hint-panel .btn kbd {
+    display: none;
+  }
+}
+
 /* 후보 메모: 칸 안 3×3, 숫자 자리는 늘 같다(1은 왼쪽 위) */
 .cell-notes {
   display: grid;

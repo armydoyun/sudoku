@@ -563,6 +563,16 @@ const startNew = (seed, difficulty, daily = null) => {
 };
 
 /**
+ * 화면(메뉴·게임)을 바꾼다. 다른 화면으로 넘어가면 맨 위부터 보인다 — 앞 화면의 스크롤 위치를 물려받으면
+ * 첫 화면 아래쪽(번호로 열기)에서 연 판의 머리글·계기판이 화면 밖에서 시작한다
+ * @param {"menu" | "play"} name
+ */
+const showScreen = name => {
+  if (document.body.dataset.screen !== name) window.scrollTo(0, 0);
+  document.body.dataset.screen = name;
+};
+
+/**
  * 게임 화면으로 들어간다: 만들던 판의 결과를 버리고(generation), 알림을 비우고, 보던 판을 떠나 화면을 바꾼다.
  * 제목은 부른 쪽이 정한다. 돌려준 토큰은 Worker 결과가 아직 쓸모 있는지 generateAndPlay가 확인할 때 쓴다
  */
@@ -571,7 +581,7 @@ const enterPlay = () => {
   making = new AbortController();
   notice("");
   if (document.body.dataset.screen === "play") game.leave();
-  document.body.dataset.screen = "play";
+  showScreen("play");
   return token;
 };
 
@@ -689,7 +699,7 @@ const play = async next => {
     return false;
   }
   if (!g.practice && incoming && sharedHash(incoming) === linkHash(g)) setIncoming(null);
-  document.body.dataset.screen = "play";
+  showScreen("play");
   // 따라 하며 배우기는 그 단계의 판을 푸는 동안만(단계 판은 단계 칸에서 연다 — 같은 해법의 일반 연습과 섞이지 않는다)
   const lessonAt = lessonOf(g);
   const step = lessonAt < 0 ? null : TUTORIAL[lessonAt];
@@ -809,7 +819,7 @@ const showMenu = () => {
 const exitToMenu = () => {
   nextGeneration();
   if (document.body.dataset.screen === "play") game.leave();
-  document.body.dataset.screen = "menu";
+  showScreen("menu");
   $("session-title").textContent = "";
   refreshHome();
   /** @type {HTMLElement | null} */ (
