@@ -15,11 +15,11 @@ export const BACKUP_VERSION = 2;
 const READABLE_VERSIONS = [1, 2];
 
 /**
- * 백업에 담는 저장 키: 설정·기록·진행 중인 판·단계별 코스·해법 연습(해법마다 하나)·끝낸 시도 ID·완료 이력·즐겨찾기·읽지 못해 따로 남긴 원문.
+ * 백업에 담는 저장 키: 설정·기록·진행 중인 판·단계별 코스·해법 연습(해법마다 하나)·끝낸 시도 ID·완료 이력·즐겨찾기·해법 학습 요약·읽지 못해 따로 남긴 원문.
  * 개발용 힌트 견본·저장 세션의 revision·저널 같은 다른 키는 담지 않는다
  */
 export const isBackupKey = (/** @type {string} */ key) =>
-  /^sudoku\.(settings|records|current|library|course|attempts|history|favorites|unreadable|practice\.[a-z0-9-]+|tutorial\.[a-z0-9-]+)$/.test(
+  /^sudoku\.(settings|records|current|library|course|attempts|history|favorites|skills|unreadable|practice\.[a-z0-9-]+|tutorial\.[a-z0-9-]+)$/.test(
     key
   );
 

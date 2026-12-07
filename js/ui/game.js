@@ -90,7 +90,7 @@ const techniqueSummary = counts => {
  *   onChange: (game: Game) => void,
  *   onAutoCandidates: (on: boolean) => void,
  *   onHintDetail?: (detail: "full" | "brief") => void,
- *   onWin: (game: Game) => Promise<Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
+ *   onWin: (game: Game, outcome: { direct: boolean } | null) => Promise<Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
  *     daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
  *     achievements: string[],
  *     duplicate?: boolean,
@@ -1387,13 +1387,15 @@ export const mountGame = ({
     render();
     // 완료 기록(저장 전환)이 끝난 뒤에 결과 카드를 보인다. 그사이 다른 판으로 옮겼으면 보이지 않는다
     const won = game;
-    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements, duplicate } =
-      await onWin(won);
+    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements, duplicate } = await onWin(
+      won,
+      practiceOutcome(won)
+    );
     if (game !== won) return;
     const origin = source(won);
     const showMistakes = Boolean(exercise) || getSettings().showMistakes;
     $("result-title").textContent = exercise ? "해법 적용 완료" : "완성";
-    setNextLabel(nextLabelOf(origin.kind));
+    setNextLabel(nextLabelOf(origin.kind, origin.free));
     resultShare.disabled = Boolean(exercise);
     // 클래식(오답 횟수 숨김)에서는 결과에도 실수를 적지 않고, "실수 횟수 보기"를 눌러야 보인다(설계 §6-4)
     const summary = (/** @type {boolean} */ withMistakes) =>
@@ -1562,6 +1564,12 @@ export const mountGame = ({
 
   /** @param {Game} g */
   const checkPractice = g => (exercise ? practiceProgress(g, exercise, { allowOtherTechnique: Boolean(guide) }) : null);
+  /**
+   * 연습을 끝낸 방식(설계 §7-2 practiceOutcome): direct는 목표 해법으로 끝냈다(다른 유효 해법으로 찾은 수가 아니다).
+   * 힌트를 썼는지는 판의 hints가 말한다. 연습이 아니면 null
+   * @param {Game} g
+   */
+  const practiceOutcome = g => (exercise ? { direct: !checkPractice(g)?.otherTechnique } : null);
   /** @param {Game} g */
   const goalReached = g => (exercise ? Boolean(checkPractice(g)?.complete) : isComplete(g));
 

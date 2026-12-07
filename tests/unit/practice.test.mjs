@@ -288,7 +288,8 @@ test("따라 하며 배우기(allowOtherTechnique)는 다른 유효 해법으로
   assert.equal(strict.complete, false);
   assert.equal(strict.otherTechnique, "naked-single");
   const tutorial = practiceProgress(game, scene, { allowOtherTechnique: true });
-  assert.deepEqual(tutorial, { complete: true, correction: null });
+  assert.equal(tutorial.complete, true);
+  assert.ok(tutorial.otherTechnique, "다른 해법으로 찾았으면 어떤 해법인지 함께 돌려준다(독립 성공에 세지 않는 근거)");
 });
 
 test("전문가·확장 해법은 자세히 모드에서 원리 장면을 앞에 두고 요약 모드에서는 핵심 2장면만 남긴다", () => {

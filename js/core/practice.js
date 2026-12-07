@@ -183,7 +183,8 @@ export const generatePractice = (id, seed) => {
 /**
  * 시작 판에서 선택한 해법으로 가능한 한 수와 비교한다.
  * 일부 후보만 지웠으면 그 제거를 포함하는 한 수로 힌트를 이어 간다.
- * allowOtherTechnique가 true(따라 하며 배우기)이면 다른 유효한 해법으로 찾은 수도 완료로 인정한다.
+ * allowOtherTechnique가 true(따라 하며 배우기)이면 다른 유효한 해법으로 찾은 수도 완료로 인정한다(그때 otherTechnique를 함께 돌려
+ * 목표 해법을 쓴 성공과 구분한다 — 학습 요약의 독립 성공에 세지 않는다).
  * @param {Game} game
  * @param {Scene} scene
  * @param {{ allowOtherTechnique?: boolean }} [options]
@@ -204,7 +205,7 @@ export const practiceProgress = (game, { step, cands }, { allowOtherTechnique = 
       if (game.board[entries[0]] === game.solution[entries[0]]) {
         const other = ALL_TECHNIQUES.find(t => t.id !== step.technique && t.find(grid, matchesPlacement));
         if (other) {
-          if (allowOtherTechnique) return { complete: true, correction: null };
+          if (allowOtherTechnique) return { complete: true, correction: null, otherTechnique: other.id };
           return { complete: false, correction: { kind: "mistake", cells: entries }, otherTechnique: other.id };
         }
       }
@@ -231,7 +232,7 @@ export const practiceProgress = (game, { step, cands }, { allowOtherTechnique = 
       const removedSolution = removed.some((mask, cell) => mask & bit(game.solution[cell]));
       if (!removedSolution) {
         const other = ALL_TECHNIQUES.find(t => t.id !== step.technique && t.find(grid, exactRemoved));
-        if (other) return { complete: true, correction: null };
+        if (other) return { complete: true, correction: null, otherTechnique: other.id };
       }
     }
   }

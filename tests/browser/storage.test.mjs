@@ -620,6 +620,7 @@ test("손상된 저장값(DC-08): 기본값으로 덮기 전에 원문을 따로
   await page.locator("#open-glossary").click();
   await page.locator("#technique-search").fill("x-wing");
   await page.locator('#glossary [data-technique="x-wing"]').click();
+  await page.locator("#technique-practice").click();
   await waitBoard(page);
   const after = await read(page, "sudoku.unreadable");
   assert.ok(after.some(e => e.key === "sudoku.practice.x-wing" && e.text === JSON.stringify(future)));

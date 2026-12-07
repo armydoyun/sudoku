@@ -111,6 +111,8 @@ const chooseTechnique = async (page, id) => {
   await page.locator("#open-glossary").click();
   await page.locator("#technique-search").fill(id);
   await page.locator(`#glossary [data-technique="${id}"]`).click();
+  // 도감의 해법은 상세로 열린다(설계 §7-1) — 연습은 상세에서 명시적으로 시작한다
+  await page.locator("#technique-practice").click();
 };
 const confirmPuzzleChange = async page => {
   const confirm = page.locator("#puzzle-confirm-action");
@@ -1055,7 +1057,10 @@ test("단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 
   const stages = page.locator("#course [data-stage]");
   assert.equal(await stages.count(), COURSE.length);
   assert.equal(await stages.nth(0).isDisabled(), false);
-  assert.equal(await stages.nth(1).isDisabled(), true);
+  // 아직 열리지 않은 단계는 누를 수 있다(자유 연습, 설계 §7-3) — 잠금은 data-locked와 "자유 연습" 표시로 드러난다
+  assert.equal(await stages.nth(1).isDisabled(), false);
+  assert.equal(await stages.nth(1).getAttribute("data-locked"), "true");
+  assert.match((await stages.nth(1).textContent()) ?? "", /자유 연습/);
   assert.equal(await page.locator("#course .course-chapter").count(), 9);
   assert.equal(await stages.nth(0).evaluate(node => node === document.activeElement), true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -1077,7 +1082,7 @@ test("단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 
   await page.locator("#open-course").click();
   assert.match((await stages.nth(0).textContent()) ?? "", /완료/);
   assert.match((await stages.nth(1).textContent()) ?? "", /다음/);
-  assert.equal(await stages.nth(2).isDisabled(), true);
+  assert.equal(await stages.nth(2).getAttribute("data-locked"), "true");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1172,6 +1177,8 @@ test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴�
   await page.locator("#technique-search").fill("X Wing");
   assert.match((await page.locator('#glossary [data-technique="x-wing"] .menu-note').textContent()) ?? "", /X자/);
   await page.locator('#glossary [data-technique="x-wing"]').click();
+  assert.ok(await page.locator("#technique").isVisible(), "누르면 연습 판이 아니라 해법 상세가 열린다");
+  await page.locator("#technique-practice").click();
   await waitBoard(page);
   assert.match((await page.locator("#session-title").textContent()) ?? "", /X-Wing/);
   await page.keyboard.press("Escape");

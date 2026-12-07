@@ -4,6 +4,7 @@ import { el, fillDialog } from "./dom.js";
 import { KEYS, load, save } from "../app/storage.js";
 import { GLOSSARY_GROUPS, NAME_NOTE, SUMMARY } from "../core/glossary.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
+import { SKILL_LABEL } from "../core/skills.js";
 
 /** 이름(영어 이름이 다르면 함께): "히든 싱글 · Hidden Single" */
 const nameOf = (/** @type {string} */ id) => {
@@ -36,16 +37,18 @@ export const glossaryRow = (done, onOpen) =>
   menuRow({
     id: "open-glossary",
     title: "해법 도감",
-    desc: `해법 ${TOTAL}가지를 한 줄 요약으로 · 누르면 바로 연습`,
+    desc: `해법 ${TOTAL}가지의 설명과 예제 · 눌러서 읽고 연습해요`,
     meta: `${done}/${TOTAL}`,
     onClick: onOpen,
   });
 
 /**
  * @param {HTMLDialogElement} dialog
- * @param {{ practiced: (id: string) => boolean, onPractice: (id: string) => void }} o
+ * @param {{ practiced: (id: string) => boolean, level: (id: string) => import("../core/skills.js").SkillLevel,
+ *   onOpen: (id: string) => void }} o
+ *   level: 학습 단계(미학습·연습함·독립 성공·익숙함) · onOpen: 해법 상세를 연다(연습은 상세에서 명시적으로 시작한다)
  */
-export const openGlossary = (dialog, { practiced, onPractice }) => {
+export const openGlossary = (dialog, { practiced, level, onOpen }) => {
   const search = textInput({
     id: "technique-search",
     type: "search",
@@ -76,12 +79,11 @@ export const openGlossary = (dialog, { practiced, onPractice }) => {
             title: nameOf(id),
             desc: SUMMARY[id],
             note: `이름 · ${NAME_NOTE[id]}`,
-            meta: [query ? groupName(group) : "", practiced(id) ? "연습함" : ""].filter(Boolean).join(" · "),
+            meta: [query ? groupName(group) : "", level(id) === "none" ? "" : SKILL_LABEL[level(id)]]
+              .filter(Boolean)
+              .join(" · "),
             "data-technique": id,
-            onClick: () => {
-              dialog.close();
-              onPractice(id);
-            },
+            onClick: () => onOpen(id),
           })
         )
     );

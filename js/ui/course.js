@@ -29,9 +29,11 @@ export const courseRow = (progress, onOpen) =>
   });
 
 /**
- * 단계 지도: 장(난이도)마다 단계 목록. 끝낸 단계는 "완료", 아직 열리지 않은 단계는 자물쇠(누를 수 없다)
+ * 단계 지도: 장(난이도)마다 단계 목록. 끝낸 단계는 "완료", 아직 열리지 않은 단계는 "자유 연습"(설계 §7-3):
+ * 순서와 추천은 그대로이고, 잠긴 단계도 미리 해 볼 수 있다(끝내도 앞 단계는 완료로 바뀌지 않는다)
  * @param {HTMLDialogElement} dialog
- * @param {{ progress: CourseProgress, onPick: (index: number) => void }} o
+ * @param {{ progress: CourseProgress, onPick: (index: number, free: boolean) => void }} o
+ *   onPick의 free: 아직 열리지 않은 단계를 골랐다(해법 익히기는 상세를 이 목록 위에 열 수 있게 창을 닫지 않는다)
  */
 export const openCourse = (dialog, { progress, onPick }) => {
   /** @type {HTMLButtonElement[]} */
@@ -61,12 +63,13 @@ export const openCourse = (dialog, { progress, onPick }) => {
               s.kind === "practice"
                 ? "이 장부터 쓰는 해법을 연습 판에서 익혀요"
                 : `No. ${s.seed} · ${DIFFICULTY_INFO[s.difficulty].desc}`,
-            meta: progress.done[i] ? "완료" : i === progress.open ? "다음" : "",
-            disabled: i > progress.open,
+            meta: progress.done[i] ? "완료" : i === progress.open ? "다음" : i > progress.open ? "자유 연습" : "",
             "data-stage": String(i + 1),
+            ...(i > progress.open && !progress.done[i] ? { "data-locked": "true" } : {}),
             onClick: () => {
-              dialog.close();
-              onPick(i);
+              const free = i > progress.open && !progress.done[i];
+              if (!free || s.kind !== "practice") dialog.close();
+              onPick(i, free);
             },
           });
           rows.push(row);
@@ -83,7 +86,7 @@ export const openCourse = (dialog, { progress, onPick }) => {
       { class: "field-section course" },
       el("p", {
         class: "field-help",
-        text: "장마다 그 난이도에서 새로 쓰는 해법을 연습 판에서 익힌 뒤, 정해진 번호의 퍼즐을 풀어요. 앞 단계를 끝내야 다음 단계가 열리고, 한 단계를 마치면 결과 카드의 ‘다음 퍼즐’로 다음 단계가 열려요. 코스 퍼즐도 기록에 들어가요.",
+        text: "장마다 그 난이도에서 새로 쓰는 해법을 연습 판에서 익힌 뒤, 정해진 번호의 퍼즐을 풀어요. 앞 단계를 끝내야 다음 단계가 열리고, 한 단계를 마치면 결과 카드의 ‘다음 퍼즐’로 다음 단계가 열려요. 코스 퍼즐도 기록에 들어가요. 아직 열리지 않은 단계는 ‘자유 연습’으로 미리 해 볼 수 있어요. 끝내면 그 단계는 완료로 적히지만 앞 단계는 그대로예요.",
       }),
       ...chapters
     )

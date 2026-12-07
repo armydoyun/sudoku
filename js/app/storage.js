@@ -17,6 +17,8 @@ export const KEYS = Object.freeze({
   history: "sudoku.history",
   /** 완료한 퍼즐의 즐겨찾기(원본 격자 기준, S08 8-08) — 이력 정리·보관함과 독립 */
   favorites: "sudoku.favorites",
+  /** 해법별 학습 요약(독립 성공·도움 받은 성공 횟수, S09 7-2) — "연습함"(sudoku.practice.<해법>의 practiced)과 따로 쌓는다 */
+  skills: "sudoku.skills",
   /** 판 저장본 v4로 옮기기 전의 v3 판 저장본(한 번만 남긴다, 백업에 담지 않는다) */
   legacy: "sudoku.legacy.v3",
   /** 읽기 revision { n, tab }: 저장 세션을 거친 쓰기마다 n이 늘고, tab은 쓴 탭 */
