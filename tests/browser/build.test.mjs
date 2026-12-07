@@ -4203,11 +4203,17 @@ test("힌트를 찾는 중에 숫자를 넣으면 진행 중인 요청이 취소
   }
 });
 
-test("힌트(S03): 찾는 동안 숫자나 메모를 바꾸면 늦게 온 Worker 응답은 버리고 힌트 횟수에도 넣지 않는다", async () => {
+test("힌트(S03·S05): 찾는 동안 숫자나 메모를 바꾸면 요청을 취소해(Worker 종료) 늦은 응답이 오지 않고 힌트 횟수에도 넣지 않는다", async () => {
   const { ctx, page, errors } = await openApp();
-  // 힌트 요청은 테스트가 놓아줄 때까지 Worker에 보내지 않는다 → 응답이 판을 바꾼 뒤에 온다
+  // 힌트 요청은 테스트가 놓아줄 때까지 Worker에 보내지 않는다 → 판을 바꾼 뒤에야 보낼 수 있다.
+  // S05(4-6): 판을 바꾸면 그 요청을 취소하고 계산 중인 Worker를 끝낸다 — 끝낸 Worker에 보낸 요청은 답이 오지 않는다
   await page.addInitScript(() => {
     const post = Worker.prototype.postMessage;
+    const terminate = Worker.prototype.terminate;
+    Worker.prototype.terminate = function () {
+      window.__terminated = (window.__terminated ?? 0) + 1;
+      return terminate.call(this);
+    };
     Worker.prototype.postMessage = function (message, ...args) {
       if (message?.task !== "hint" && message?.task !== "nextStep") return post.call(this, message, ...args);
       this.addEventListener("message", e => {
@@ -4222,9 +4228,13 @@ test("힌트(S03): 찾는 동안 숫자나 메모를 바꾸면 늦게 온 Worker
   const [a, b] = puzzle.flatMap((d, i) => (d ? [] : [i]));
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "null"));
   const feedback = page.locator("#hint-feedback");
-  const answer = async (/** @type {number} */ n) => {
+  const counts = () => page.evaluate(() => [window.__terminated ?? 0, window.__hintAnswers ?? 0]);
+  /** 붙잡아 둔 요청을 놓아준다. 취소된 요청은 끝낸 Worker로 가므로 답이 오지 않는다 */
+  const releaseCancelled = async (/** @type {number} */ terminated, /** @type {number} */ answers) => {
+    await page.waitForFunction(n => (window.__terminated ?? 0) >= n, terminated);
     await page.evaluate(() => window.dispatchEvent(new Event("test-hint-answer")));
-    await page.waitForFunction(n => (window.__hintAnswers ?? 0) >= n, n);
+    await page.waitForTimeout(400);
+    assert.deepEqual(await counts(), [terminated, answers], "취소한 요청의 답은 오지 않는다");
   };
 
   // 다음 숫자를 찾는 중에 숫자를 넣었다
@@ -4232,7 +4242,7 @@ test("힌트(S03): 찾는 동안 숫자나 메모를 바꾸면 늦게 온 Worker
   await page.keyboard.press("h");
   await feedback.filter({ hasText: "찾는 중" }).waitFor();
   await page.keyboard.press(String(solution[a]));
-  await answer(1);
+  await releaseCancelled(1, 0);
   assert.equal(await page.locator("#hint-card").isHidden(), true, "늦은 힌트를 띄우지 않는다");
   assert.doesNotMatch((await feedback.textContent()) ?? "", /찾는 중/);
   assert.deepEqual([(await saved()).hints, (await saved()).board[a]], [0, String(solution[a])]);
@@ -4245,16 +4255,18 @@ test("힌트(S03): 찾는 동안 숫자나 메모를 바꾸면 늦게 온 Worker
   await page.keyboard.press("n");
   await page.keyboard.press(String([1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => canPlace(board, b, d))));
   await page.keyboard.press("n");
-  await answer(2);
+  await releaseCancelled(2, 0);
   assert.equal(await page.locator("#hint-card").isHidden(), true);
   assert.equal((await saved()).hints, 0);
   assert.equal((await saved()).noteDefined[b], "1", "메모는 그대로 남는다");
 
-  // 판을 바꾸지 않으면 같은 경로로 온 응답이 힌트가 된다(위 확인이 헛돌지 않는다)
+  // 판을 바꾸지 않으면 같은 경로로 온 응답이 힌트가 된다(새로 띄운 Worker — 위 확인이 헛돌지 않는다)
   await page.keyboard.press("h");
   await feedback.filter({ hasText: "찾는 중" }).waitFor();
-  await answer(3);
+  await page.evaluate(() => window.dispatchEvent(new Event("test-hint-answer")));
+  await page.waitForFunction(() => (window.__hintAnswers ?? 0) >= 1);
   await waitHint(page);
+  assert.deepEqual(await counts(), [2, 1]);
   assert.equal((await saved()).hints, 1);
   assert.deepEqual(errors, []);
   await ctx.close();
