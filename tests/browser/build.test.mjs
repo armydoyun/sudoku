@@ -4449,3 +4449,69 @@ test("S07 키 반복: 이동만 반복하고 버튼 Space·Ctrl+Z·대화상자 
   await page.locator("#settings-close").click();
   assert.equal(await page.locator("#color-mode").getAttribute("aria-pressed"), "true");
 });
+
+test("S07 숫자 우선 마우스: 드래그·취소·오른쪽 클릭에는 쓰지 않고 채운 칸은 명시적으로 고친다", async t => {
+  const { ctx, page } = await openApp();
+  t.after(() => ctx.close());
+  const { puzzle } = await openPuzzle(page);
+  const [a, b, c] = puzzle.flatMap((digit, i) => (digit ? [] : [i]));
+  const given = puzzle.findIndex(digit => digit);
+  await page.locator("#open-settings").click();
+  await page.locator("#set-digit-first").click();
+  await page.locator("#settings-close").click();
+  await page.keyboard.press("Digit1");
+  const start = await cell(page, a).boundingBox();
+  const end = await cell(page, b).boundingBox();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await cell(page, a).textContent(), "");
+  assert.equal(await cell(page, b).textContent(), "");
+  assert.equal(await page.locator(".cell.is-selected").count(), 2);
+  await page.keyboard.press("Escape"); // 활성 숫자만 취소
+  assert.equal(await page.locator(".cell.is-selected").count(), 2);
+  assert.equal(await page.locator('#pad [data-value="1"]').getAttribute("aria-pressed"), null);
+  await page.keyboard.press("Escape"); // 다중 선택 해제
+  await page.keyboard.press("Digit1");
+  await page.mouse.down();
+  await cell(page, b).dispatchEvent("pointercancel", { pointerId: 1, pointerType: "mouse" });
+  await page.mouse.up();
+  assert.equal(await cell(page, b).textContent(), "");
+  await cell(page, given).click();
+  assert.equal(await cell(page, given).textContent(), String(puzzle[given]));
+  await cell(page, c).click({ button: "right" });
+  assert.equal(await cell(page, c).textContent(), "");
+  await page.keyboard.press("Escape");
+  await cell(page, a).click();
+  assert.equal(await cell(page, a).textContent(), "1");
+  await page.keyboard.press("Digit2");
+  await cell(page, a).click();
+  assert.equal(await cell(page, a).textContent(), "1");
+  await page.keyboard.press("Enter");
+  assert.equal(await cell(page, a).textContent(), "2");
+  await page.locator("#undo").click();
+  assert.equal(await cell(page, a).textContent(), "1");
+});
+
+test("S07 숫자 현황: 실수 표시가 꺼졌을 때 중복 9개와 초과 10개도 배치 수만 보인다", async t => {
+  const { ctx, page } = await openApp();
+  t.after(() => ctx.close());
+  const { puzzle } = await openPuzzle(page);
+  const chip = page.locator('#digit-strip [data-digit="1"]');
+  await page.locator("#open-settings").click();
+  await page.locator("#set-mistakes").click();
+  await page.locator('#set-mistakes-list [data-value="off"]').click();
+  await page.locator("#settings-close").click();
+  let count = puzzle.filter(digit => digit === 1).length;
+  for (const at of puzzle.flatMap((digit, i) => (digit ? [] : [i])).slice(0, 10 - count)) {
+    await cell(page, at).click();
+    await page.keyboard.press("Digit1");
+    count += 1;
+    assert.equal(await chip.locator(".btn-meta").textContent(), `${count}/9`);
+    assert.equal(await chip.getAttribute("aria-label"), `1, ${count}개 배치, 위치 강조`);
+  }
+  assert.equal(await chip.locator(".btn-meta svg").count(), 0);
+  await chip.click();
+  assert.equal(await page.locator(".cell.is-digit-focus").count(), 10);
+});
