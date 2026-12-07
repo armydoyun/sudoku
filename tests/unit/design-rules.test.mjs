@@ -261,3 +261,54 @@ test("컴포넌트: 브라우저 확인창(window.confirm·alert·prompt)을 쓰
     );
   assert.deepEqual(uses, []);
 });
+
+// ---- 정합성: components.js · docs/DESIGN_SYSTEM.md · AGENTS.md (UI-02) ----
+const readRoot = file => fs.readFileSync(path.join(ROOT, file), "utf8");
+const COMPONENTS_SOURCE = readRoot("js/ui/components.js");
+const EXPORTED_COMPONENTS = [
+  ...COMPONENTS_SOURCE.matchAll(/^export const (\w+)/gm),
+  ...[...COMPONENTS_SOURCE.matchAll(/^export \{([^}]*)\} from/gm)].flatMap(m =>
+    m[1].split(",").map(n => [null, n.trim()])
+  ),
+].map(m => m[1]);
+
+test("정합성: components.js가 내보내는 컴포넌트는 DESIGN_SYSTEM.md에 모두 적혀 있다", () => {
+  assert.ok(EXPORTED_COMPONENTS.includes("button") && EXPORTED_COMPONENTS.length >= 10);
+  const doc = readRoot("docs/DESIGN_SYSTEM.md");
+  assert.deepEqual(
+    EXPORTED_COMPONENTS.filter(name => !new RegExp(`\\b${name}\\b`).test(doc)),
+    []
+  );
+});
+
+test("정합성: AGENTS.md가 예로 든 import는 실제로 있고, 화면 조합 패턴 절로 이어진다", () => {
+  const agents = readRoot("AGENTS.md");
+  const named = /import \{([^}]*)\} from "\.\/components\.js"/
+    .exec(agents)?.[1]
+    .split(",")
+    .map(s => s.trim());
+  assert.ok(named && named.length >= 5);
+  assert.deepEqual(
+    named.filter(name => !EXPORTED_COMPONENTS.includes(name)),
+    []
+  );
+  assert.match(agents, /화면 조합 패턴/);
+  assert.match(readRoot("docs/DESIGN_SYSTEM.md"), /^### 화면 조합 패턴 \(P01–P08\)$/m);
+});
+
+test("정합성: 화면 조합 패턴 P01~P08은 모두 결정이 적혀 있고, 구현이라면 실제 코드가 있다", () => {
+  const rows = [...readRoot("docs/DESIGN_SYSTEM.md").matchAll(/^\| (P0\d) \| ([^|]+) \| ([^|]+) \|(.*)$/gm)];
+  assert.deepEqual(
+    rows.map(m => m[1]),
+    ["P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08"]
+  );
+  const decisions = ["조합", "로컬", "승격 예정", "보류", "기각", "구현"];
+  for (const [, id, , decision, rest] of rows) {
+    assert.ok(decisions.includes(decision.trim()), `${id}: ${decision.trim()}`);
+    if (decision.trim() === "구현")
+      assert.ok(
+        EXPORTED_COMPONENTS.some(name => rest.includes(`\`${name}\``)),
+        `${id}: 구현인데 components.js 코드가 없다`
+      );
+  }
+});

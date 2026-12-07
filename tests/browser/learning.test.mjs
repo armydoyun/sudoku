@@ -418,6 +418,8 @@ test("퀴즈 재개(7-5): 4번째 문제에서 닫았다 열면 이어서 풀고
     assert.equal(await quizProgress(page), "4/10 · 맞힘 2");
     await page.keyboard.press("Escape");
     await page.locator("#quiz").waitFor({ state: "hidden" });
+    // 다음 문제로 넘어간 저장은 클릭 뒤 비동기 → 저장소에 index 3이 적힐 때까지 기다린 뒤 읽는다
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("sudoku.quiz") ?? "null")?.index === 3);
     const saved = await read(page, "sudoku.quiz");
     assert.equal(saved.index, 3);
     assert.deepEqual(
@@ -516,6 +518,10 @@ test("퀴즈 범위 변경(7-5): 진행이 있으면 새 라운드를 확인하�
     assert.notEqual(fresh.roundId, "keep1");
     // 한 문제 답한 뒤에는 확인한다
     await answerRight(page, fresh.picks[0].technique);
+    // 답이 저장소에 적힐 때까지 기다린 뒤의 값을 "묻는 동안 그대로"의 기준으로 삼는다(저장은 클릭 뒤 비동기)
+    await page.waitForFunction(() =>
+      JSON.parse(localStorage.getItem("sudoku.quiz") ?? "null")?.items?.some(i => i.status === "answered")
+    );
     const kept = await quizCore(page);
     await page.locator('#quiz-level [data-value="expert"]').click();
     await page.locator("#quiz-switch-confirm").waitFor();

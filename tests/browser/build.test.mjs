@@ -2399,6 +2399,8 @@ test("직접 입력: 판에 넣고 검사 — 겹침·여러 해는 이유를 �
   await cell(page, clues[0]).click();
   await page.keyboard.press(String(made.puzzle[clues[0]]));
   await page.locator("#edit-check").click();
+  // 편집 판도 data-screen="play"이고 주어진 칸이 있어 waitBoard만으로는 검사·난이도 분석(Worker)이 끝났는지 알 수 없다 → 제목이 바뀔 때까지 기다린다
+  await page.waitForFunction(() => document.querySelector("#session-title")?.textContent === "직접 입력 · 보통");
   await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), "직접 입력 · 보통");
   assert.deepEqual(await boardDigits(page), made.puzzle);
@@ -2531,6 +2533,55 @@ for (const [viewport, mobile] of [
     await page.keyboard.press("z");
     await solveAll(page, generate(2241910108, "easy"));
     assert.deepEqual(await audit(), []);
+    await ctx.close();
+  });
+}
+
+// 작업 중 상태 변화는 판의 위치·크기를 바꾸지 않는다 — UI 기준선(docs/UI_ARCHITECTURE_HANDOFF.md)에서 7개 화면 크기 모두 0px였다
+for (const [viewport, mobile] of [
+  [{ width: 1280, height: 800 }, false],
+  [{ width: 390, height: 844 }, true],
+  [{ width: 844, height: 390 }, true],
+]) {
+  test(`${viewport.width}×${viewport.height}${mobile ? " 터치" : ""}: 숫자·메모·색칠·후보 위치·다중 선택·힌트를 바꿔도 판의 문서 좌표와 크기가 그대로다`, async () => {
+    const { ctx, page } = await openApp({ viewport, mobile });
+    const puzzle = await openPuzzle(page);
+    const rect = () =>
+      page.locator("#board").evaluate(b => {
+        const r = b.getBoundingClientRect();
+        return [r.x + window.scrollX, r.y + window.scrollY, r.width, r.height];
+      });
+    const base = await rect();
+    const empty = puzzle.puzzle.indexOf(0);
+    const steps = /** @type {Array<[string, () => Promise<unknown>]>} */ ([
+      ["칸 선택", () => cell(page, empty).click()],
+      ["숫자 입력", () => page.keyboard.press("3")],
+      ["메모 모드 켜기", () => page.keyboard.press("n")],
+      ["메모 입력", () => page.keyboard.press("4")],
+      ["메모 모드 끄기", () => page.keyboard.press("n")],
+      ["색칠 모드 켜기", () => page.keyboard.press("k")],
+      ["색칠 모드 끄기", () => page.keyboard.press("k")],
+      ["후보 위치 켜기", () => page.keyboard.press("v")],
+      ["후보 위치 끄기", () => page.keyboard.press("v")],
+      ["다중 선택 도구", () => page.locator("#play-controls button", { hasText: "다중 선택" }).click()],
+      [
+        "힌트 열기",
+        async () => {
+          await page.keyboard.press("h");
+          await waitHint(page);
+        },
+      ],
+      ["힌트 닫기", () => page.keyboard.press("Escape")],
+    ]);
+    for (const [name, act] of steps) {
+      await act();
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const now = await rect();
+      assert.ok(
+        now.every((v, i) => Math.abs(v - base[i]) <= 1),
+        `${name}: 판이 움직였다 ${base.map(v => v.toFixed(1))} → ${now.map(v => v.toFixed(1))}`
+      );
+    }
     await ctx.close();
   });
 }
