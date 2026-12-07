@@ -583,6 +583,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await chooseTechnique(page, "x-wing");
+  await waitBoard(page);
   assert.doesNotMatch((await cell(page, 32).getAttribute("aria-label")) ?? "", /메모[^,]*\b7\b/);
   await page.locator("#hint-step").click();
   assert.match((await page.locator("#hint-chip").textContent()) ?? "", /X-Wing/);
@@ -604,6 +605,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   );
   await page.locator("#go-home").click();
   await page.locator("#continue-game").click();
+  await waitBoard(page);
   assert.equal(await cell(page, target).textContent(), String(solution[target]));
   await ctx.close();
 });
@@ -1016,6 +1018,7 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
     .getByRole("button", { name: "삭제" });
   await discard.click();
   await page.getByRole("button", { name: "정말 삭제" }).click();
+  await page.locator("#library .notice-slot", { hasText: "판을 삭제했어요" }).waitFor();
   await page.locator("#library-close").click();
 
   // 기록 대화상자: 요약과 난이도별 [최고 | 힌트 없이 | 평균 | 완료]

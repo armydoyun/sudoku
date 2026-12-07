@@ -156,7 +156,7 @@ const storedCurrent = loadKept(KEYS.current);
 const restoredCurrent = restoreStored(storedCurrent, KEYS.current);
 /** 현재 칸의 판(이어서 하기). 이미 끝낸 시도면 잇지 않는다 @type {Game | null} */
 let saved = restoredCurrent && !isFinished(startDone, restoredCurrent) ? restoredCurrent : null;
-let { games: library, keep: unreadable } = parseLibrary(loadKept(KEYS.library), startDone);
+let library = parseLibrary(loadKept(KEYS.library), startDone).games;
 // 읽지 못한 진행 중인 판은 보관함 원소로 옮겨 두어, 새 판이 현재 칸을 덮어써도 사라지지 않게 한다
 if (storedCurrent !== null && !restoredCurrent)
   void store
@@ -169,7 +169,7 @@ if (storedCurrent !== null && !restoredCurrent)
       return { writes: { [KEYS.library]: libraryValue(lib.games, lib.keep) }, value: lib };
     })
     .then(({ result, value }) => {
-      if (result === "ok" && value) ({ games: library, keep: unreadable } = value);
+      if (result === "ok" && value) library = value.games;
     });
 
 applyScheme(settings.scheme);
@@ -553,7 +553,7 @@ const play = async next => {
   if (token !== generation) return false;
   if (!g) {
     exitToMenu();
-    if (store.status === "conflict") saveStatus.open();
+    if (store.conflictId !== null) saveStatus.open();
     else notice("진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요.");
     return false;
   }
@@ -879,18 +879,18 @@ const activatePuzzle = async (g, { force = false, token = generation } = {}) => 
     lib.games.delete(key);
     return {
       writes: { [KEYS.library]: libraryValue(lib.games, lib.keep), [KEYS.current]: serializeGame(next) },
-      value: { next, lib, mustKeep },
+      value: { next, lib, mustKeep, basis: current.text },
     };
   });
   if (leaving || token !== generation || (result === "ok" && !value)) return null;
   if (result !== "ok" || !value) {
     const denied = store.read(KEYS.current).state === "denied";
     if (force || (value ? value.mustKeep : !denied)) return null;
-    store.note(KEYS.current, store.text(KEYS.current));
+    store.note(KEYS.current, value?.basis ?? null);
     persistGame(value?.next ?? g);
     return saved;
   }
-  ({ games: library, keep: unreadable } = value.lib);
+  library = value.lib.games;
   saved = value.next;
   store.drop(KEYS.current);
   return value.next;
@@ -918,20 +918,20 @@ const activatePractice = async (g, token = generation, force = false) => {
     const origin = originOf.get(g);
     if (origin) originOf.set(next, origin);
     keepSlotText(key, slot);
-    return { writes: { [key]: slotValue(next) }, value: next };
+    return { writes: { [key]: slotValue(next) }, value: { next, basis: slot.text } };
   });
   if (leaving || token !== generation || (result === "ok" && !value)) return null;
   if (result !== "ok") {
     // 칸의 원문을 지키지 못했으면 열지 않는다. 쓰기만 거절됐거나 저장소가 막혔으면 메모리로 연다(저장은 다시 저장을 기다린다)
     if (force || (!value && store.read(key).state !== "denied")) return null;
-    store.note(key, store.text(key));
-    const next = value ?? g;
+    store.note(key, value?.basis ?? null);
+    const next = value?.next ?? g;
     persistGame(next);
     return next;
   }
   pendingPractice.delete(key);
   store.drop(key);
-  return value;
+  return value?.next ?? null;
 };
 
 /**
@@ -1032,7 +1032,7 @@ const finishGame = async (g, stage) => {
     if (out.result === "ok" && out.value) {
       records = out.value.score.records;
       course = out.value.score.course;
-      if (out.value.lib) ({ games: library, keep: unreadable } = out.value.lib);
+      if (out.value.lib) library = out.value.lib.games;
       first ??= out.value.score;
       pendingFinishes.delete(id);
     }
@@ -1074,7 +1074,7 @@ const deleteSaved = async g => {
     return { writes, value: { lib, next } };
   });
   if (result !== "ok" || !value) return false;
-  ({ games: library, keep: unreadable } = value.lib);
+  library = value.lib.games;
   if (value.next) records = value.next;
   if (saved && saved.attemptId === g.attemptId) {
     saved = null;
@@ -1292,7 +1292,8 @@ const exportBackup = () => {
   return downloadBackup(store, data => {
     const current = data[KEYS.current];
     if (current != null && !restoreGame(current, DIFFICULTY_ORDER)) {
-      const lib = Array.isArray(data[KEYS.library]) ? data[KEYS.library] : [];
+      const storedLibrary = data[KEYS.library];
+      const lib = Array.isArray(storedLibrary) ? storedLibrary : [];
       if (!lib.some(raw => JSON.stringify(raw) === JSON.stringify(current))) data[KEYS.library] = [...lib, current];
       delete data[KEYS.current];
     }
@@ -1345,8 +1346,7 @@ const syncOtherTabs = () => {
   }
   if (changed(KEYS.records)) records = normalizeRecords(loadKept(KEYS.records), DIFFICULTY_ORDER);
   if (changed(KEYS.course)) course = normalizeCourse(loadKept(KEYS.course));
-  if (changed(KEYS.library))
-    ({ games: library, keep: unreadable } = parseLibrary(loadKept(KEYS.library), finishedAttempts()));
+  if (changed(KEYS.library)) library = parseLibrary(loadKept(KEYS.library), finishedAttempts()).games;
   const playing = game.current;
   for (const key of new Set([KEYS.current, ...pendingPractice.keys(), ...(playing ? [slotKey(playing)] : [])])) {
     if (store.text(key) === store.seen(key)) continue;

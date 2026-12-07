@@ -6,10 +6,13 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { buffer } from "node:stream/consumers";
 import { chromium } from "playwright";
 import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
-import { createGame, serializeGame } from "../../js/core/game.js";
+import { createGame, place, serializeGame } from "../../js/core/game.js";
+import { TUTORIAL } from "../../js/core/tutorial.js";
 import { launchOptions } from "../helpers/browser.mjs";
 
 let dir, html, server, origin, browser;
@@ -207,6 +210,110 @@ test("같은 판의 두 탭 저장은 Web Lock을 기다리며, 패한 탭의 �
     assert.equal(await cell(two, cells[1]).textContent(), String(made.solution[cells[1]]));
     assert.equal((await read(one, "sudoku.rev")).n, previousRev.n + 1);
     assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("같은 마지막 수의 완료 요청을 두 탭이 잠금 안에서 차례로 기록한다", async () => {
+  const { ctx, tab, errors } = await openProfile();
+  try {
+    const one = await tab();
+    const made = generate(4242, "easy");
+    const blanks = made.puzzle.flatMap((d, i) => (d ? [] : [i]));
+    const last = blanks.pop();
+    const g = createGame(4242, "easy");
+    for (const i of blanks) place(g, i, made.solution[i]);
+    await one.evaluate(save => localStorage.setItem("sudoku.current", JSON.stringify(save)), serializeGame(g));
+    const two = await tab();
+    await Promise.all(
+      [one, two].map(async page => {
+        await page.locator("#continue-game").click();
+        await waitBoard(page);
+      })
+    );
+    const blocker = await tab();
+    await blocker.evaluate(() => {
+      void navigator.locks.request(
+        "sudoku.storage",
+        () => new Promise(resolve => Object.assign(window, { releaseStorageLock: resolve }))
+      );
+    });
+    await blocker.waitForFunction(() => typeof window.releaseStorageLock === "function");
+    for (const page of [one, two]) {
+      await cell(page, last).click();
+      await page.keyboard.press(String(made.solution[last]));
+    }
+    assert.equal(await read(blocker, "sudoku.records"), null);
+    const { pending } = await blocker.evaluate(() => navigator.locks.query());
+    assert.equal(pending.length, 2);
+    await blocker.close();
+    await Promise.all([one, two].map(page => page.locator("#result-card:not([hidden])").waitFor()));
+    assert.equal((await read(one, "sudoku.records")).levels.easy.wins, 1);
+    assert.equal((await read(one, "sudoku.attempts")).done.length, 1);
+    assert.equal(await read(one, "sudoku.current"), null);
+    assert.match(await two.locator("#result-note").textContent(), /이미 기록한 판/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("저장하지 못한 단계 판 두 개의 진행을 각각 백업하고 다시 연다", async () => {
+  const { ctx, tab, errors } = await openProfile();
+  try {
+    const page = await tab();
+    const keys = TUTORIAL.slice(0, 2).map(lesson => `sudoku.tutorial.${lesson.id}`);
+    const openLesson = async index => {
+      await page.locator("#open-tutorial").click();
+      await page.locator("#tutorial [data-lesson]").nth(index).click();
+      await waitBoard(page);
+    };
+    const marked = [];
+    for (const index of keys.keys()) {
+      await openLesson(index);
+      const i = Number(await page.locator(".cell:not(.is-given)").first().getAttribute("data-index"));
+      marked.push(i);
+      await faults(page, { keys });
+      await cell(page, i).click();
+      await page.locator("#color-mode").click();
+      await page.keyboard.press(String(index + 1));
+      if (index === 0) await page.locator("#save-status[open]").waitFor();
+      else await page.locator("#save-alert").click();
+      await page.locator("#save-status-close").click();
+      await page.locator("#go-home").click();
+      await page.locator('body[data-screen="menu"]').waitFor();
+    }
+    await page.locator("#save-alert").click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#save-status-backup").click()]);
+    const data = JSON.parse((await buffer(await download.createReadStream())).toString()).data;
+    for (const [index, key] of keys.entries()) assert.equal(data[key].colors[marked[index]], String(index + 1));
+    await page.locator("#save-status-close").click();
+    await openLesson(0);
+    assert.equal(await cell(page, marked[0]).evaluate(el => el.classList.contains("has-mark")), true);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("단일 HTML file:// 오프라인에서 Web Locks 없이도 판을 생성하고 다시 연다", async () => {
+  const ctx = await browser.newContext({ offline: true });
+  try {
+    await ctx.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
+    const page = await ctx.newPage();
+    const requests = [];
+    page.on("request", request => {
+      if (/^https?:/.test(request.url())) requests.push(request.url());
+    });
+    await page.goto(pathToFileURL(path.join(dir, "index.html")).href);
+    const made = await openPuzzle(page, 4242, "easy");
+    const i = await placeAnswer(page, made);
+    await page.reload();
+    await page.locator("#continue-game").click();
+    await waitBoard(page);
+    assert.equal(await cell(page, i).textContent(), String(made.solution[i]));
+    assert.deepEqual(requests, []);
   } finally {
     await ctx.close();
   }
