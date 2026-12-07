@@ -733,7 +733,30 @@ body[data-screen="play"] .home {
   }
 }
 
-/* 숫자 패드: [1~5] [6~9 지우기] 두 줄 + 되돌리기·일시정지 줄 */
+/* 숫자 패드와 상시 조작은 한 입력 영역에 놓되 숫자 패드만 설정으로 숨긴다. */
+.input-controls,
+.play-controls {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pad:not(.is-digit-first) .active-digit {
+  display: none;
+}
+
+.active-digit {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--accent);
+  font-size: var(--text-s);
+  font-weight: 800;
+}
+
+/* 숫자 패드: [1~5] [6~9 지우기] 두 줄 */
 .pad {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -754,23 +777,33 @@ body[data-screen="play"] .home {
 }
 
 .pad-tools {
-  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
-/* [메모 | 다중 선택] / [되돌리기 · 다시 하기 | 일시정지]: 이름 있는 버튼은 두 칸, 아이콘 버튼은 한 칸 */
-.pad-tools > :not(.pad-history) {
+/* 메모·다중 선택·정지 / 되돌리기·다시 하기·메모 빼기 */
+.pad-tools > .btn {
+  --btn-px: var(--space-1);
   grid-column: span 2;
 }
 
 .pad-tools > .pad-history {
+  grid-column: span 1;
   aspect-ratio: auto;
 }
 
+@media (max-width: 680px), (pointer: coarse) {
+  .pad-tools > .btn > :is(.icon, kbd) {
+    display: none;
+  }
+
+  .pad-tools > .pad-history > .icon {
+    display: block;
+  }
+}
+
 .pad-units {
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-2);
@@ -879,11 +912,11 @@ body[data-pad="hide"] .key-guide {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  body[data-pad="auto"] .pad {
+  body[data-pad="auto"] .pad:not(.is-digit-first) {
     display: none;
   }
 
-  body[data-pad="auto"] .key-guide {
+  body[data-pad="auto"]:not(:has(.pad.is-digit-first)) .key-guide {
     display: grid;
   }
 }
@@ -915,7 +948,7 @@ body[data-pad="hide"] .key-guide {
 
 /* 터치 화면의 패드에서는 키보드 단축키 표시를 뺀다(세 버튼이 좁은 폭에 들어가게) */
 @media (pointer: coarse) {
-  :is(.pad, .hint-panel) .btn kbd {
+  :is(.input-controls, .hint-panel) .btn kbd {
     display: none;
   }
 }
@@ -957,6 +990,7 @@ body[data-pad="hide"] .key-guide {
   background: var(--accent);
   border-radius: var(--radius-s);
   font-weight: 800;
+  opacity: 1;
 }
 
 /* 만드는 중 카드: 판 위에 뜬다. .board-wrap.is-loading일 때만 보인다 */
@@ -999,7 +1033,7 @@ body[data-pad="hide"] .key-guide {
   gap: var(--space-1);
 }
 
-/* 넓은 화면의 오른쪽 칸(240px)에서는 보조 도구 버튼을 한 줄씩(이름과 키캡이 겹치지 않게). 좁으면 두 칸 격자로 */
+/* 오른쪽 칸에서는 보조 도구의 이름과 키캡에 한 줄씩 쓴다. */
 .hint-buttons > :is(.hint-fill, #color-mode, #strip-mode, #open-play-tools) {
   grid-column: 1 / -1;
 }
@@ -1549,7 +1583,7 @@ body[data-pad="hide"] .key-guide {
     overflow: clip;
   }
 
-  .stage:has(.hint-dock-pad > .hint-card:not([hidden])) :is(.pad, .key-guide) {
+  .stage:has(.hint-dock-pad > .hint-card:not([hidden])) :is(.input-controls, .key-guide) {
     visibility: hidden;
   }
 }
@@ -1633,7 +1667,7 @@ body[data-pad="hide"] .key-guide {
   outline-offset: -1.5px;
 }
 
-/* 숫자 현황(1~9): 판과 같은 폭의 아홉 칸. 남은 개수는 숫자 아래, 9개를 다 채운 숫자는 흐리게(체크) */
+/* 숫자 현황(1~9): 판과 같은 폭의 아홉 칸. 배치 수는 숫자 아래에 표시한다. */
 .digit-strip {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -1651,23 +1685,17 @@ body[data-pad="hide"] .key-guide {
   color: var(--text-dim);
 }
 
-.digit-chip.is-done:not([aria-pressed="true"]) {
-  background: var(--surface-2);
-  color: var(--text-dim);
-}
-
-.digit-chip.is-done > .btn-meta {
-  color: var(--accent);
-}
-
 /* 후보 위치 보기 모드: 숫자 현황과 구분되도록 강조색 테두리·바탕으로 전환 */
-.digit-strip.is-candidate-mode .digit-chip:not(.is-done):not([aria-pressed="true"]) {
+.digit-strip.is-candidate-mode .digit-chip:not([aria-pressed="true"]) {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
   background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
 }
 
-.digit-strip.is-candidate-mode .digit-chip:not(.is-done) > .btn-meta {
-  color: var(--accent);
+.candidate-tools {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* ---- 힌트 글의 위치 이름(칸·행·열·상자): 점선 밑줄, 올리거나 누르면 판에서 그 자리를 보인다 ---- */
@@ -1755,6 +1783,8 @@ body[data-pad="hide"] .key-guide {
 /* 숫자 현황과 색 견본은 한 자리에 겹쳐 두고 하나만 보인다(.is-invisible) → 판 아래 자리가 흔들리지 않는다 */
 .strip-slot {
   display: grid;
+  align-content: start;
+  gap: var(--space-2);
 }
 
 .strip-slot > :is(.digit-strip, .color-strip) {
@@ -1900,7 +1930,7 @@ body.is-editing :is(.share-game, .print-game) {
     order: -2;
   }
 
-  .board-column > :is(.hint-dock-pad, .pad) {
+  .board-column > :is(.hint-dock-pad, .input-controls) {
     order: -1;
   }
 
@@ -1980,6 +2010,10 @@ body.is-editing :is(.share-game, .print-game) {
     grid-column: 2;
   }
 
+  .stage:not(.is-editing) .board-column {
+    grid-template-rows: var(--board-size) auto;
+  }
+
   .stage:not(.is-editing) .board-wrap {
     grid-area: 1 / 1;
   }
@@ -1988,13 +2022,17 @@ body.is-editing :is(.share-game, .print-game) {
     grid-area: 2 / 1;
   }
 
-  .stage:not(.is-editing) :is(.hint-dock-pad, .pad) {
-    grid-area: 1 / 2;
+  .stage:not(.is-editing) :is(.hint-dock-pad, .input-controls) {
+    grid-area: 1 / 2 / span 2;
     align-self: start;
   }
 
   .stage:not(.is-editing) .pad {
     width: 100%;
+  }
+
+  .stage:not(.is-editing) .hint-panel {
+    grid-row: 2;
   }
 
   .stage:not(.is-editing) .hint-dock-pad {

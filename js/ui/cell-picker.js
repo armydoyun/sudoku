@@ -14,9 +14,9 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 /**
  * @param {HTMLElement} host 판을 품은 자리(.board-wrap, position: relative)
  * @param {{ colors: number, onDigit: (n: number) => void, onErase: () => void, onNoteMode: () => void,
- *   onColor: (c: number) => void, state: () => { mode: PickerMode, notes: number, noteLocked: boolean } }} o
+ *   onColor: (c: number) => void, state: () => { mode: PickerMode, noteKeys: { pressed: string, label: string }[], noteLocked: boolean } }} o
  *   onDigit: 숫자 넣기(메모 모드면 메모 켜고 끄기) · onErase: 지우기(색칠 모드는 색 지우기) · onNoteMode: 메모 모드 바꾸기
- *   state: 지금 모드와 기준 칸의 메모(눌린 모양), 메모 모드를 바꿀 수 없는가
+ *   state: 지금 모드와 선택한 칸의 메모 상태, 메모 모드를 바꿀 수 없는가
  */
 export const createCellPicker = (host, { colors, onDigit, onErase, onNoteMode, onColor, state }) => {
   const digitKeys = DIGITS.map(n =>
@@ -87,16 +87,19 @@ export const createCellPicker = (host, { colors, onDigit, onErase, onNoteMode, o
   let open = false;
 
   const refresh = () => {
-    const { mode, notes, noteLocked } = state();
+    const { mode, noteKeys, noteLocked } = state();
     root.dataset.mode = mode;
     const eraseLabel = mode === "note" ? "후보 메모 지우기" : "지우기";
     eraseKey.setAttribute("aria-label", eraseLabel);
     eraseKey.title = eraseLabel;
     noteKey.setAttribute("aria-pressed", String(mode === "note"));
     noteKey.disabled = noteLocked;
-    digitKeys.forEach((key, k) =>
-      key.setAttribute("aria-pressed", String(mode === "note" && Boolean(notes & (1 << k))))
-    );
+    digitKeys.forEach((key, k) => {
+      const note = noteKeys[k];
+      key.setAttribute("aria-pressed", note?.pressed ?? "false");
+      key.setAttribute("aria-label", note?.label ?? String(k + 1));
+      key.title = note?.label ?? "";
+    });
   };
 
   const close = () => {

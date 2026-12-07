@@ -695,23 +695,23 @@ test("새 판 생성이 실패하거나 취소되면 이전 진행과 연속 기
   await ctx.close();
 });
 
-test("숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, 누르면 그 숫자 칸을 강조하고 다시 누르면 끈다", async () => {
+test("숫자 현황: 배치 수를 보이고, 누르면 그 숫자 칸을 강조하고 다시 누르면 끈다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle, solution } = await openPuzzle(page);
   const chip = d => page.locator(`#digit-strip .digit-chip[data-digit="${d}"]`);
   const where = (board, d) => board.flatMap((v, i) => (v === d ? [i] : []));
   const indices = selector =>
     page.locator(selector).evaluateAll(cs => cs.map(c => Number(c.getAttribute("data-index"))).sort((a, b) => a - b));
-  // 숫자 1을 정답대로 다 채운다 → 체크
+  // 숫자 1을 9개 놓아도 배치 수만 나타난다.
   const d = 1;
-  assert.equal(await chip(d).locator(".btn-meta").textContent(), String(9 - where(puzzle, d).length));
+  assert.equal(await chip(d).locator(".btn-meta").textContent(), `${where(puzzle, d).length}/9`);
   for (const i of where(solution, d).filter(i => !puzzle[i])) {
     await cell(page, i).click();
     await page.keyboard.press(String(d));
   }
-  assert.ok(await chip(d).evaluate(b => b.classList.contains("is-done")));
-  assert.equal(await chip(d).locator(".btn-meta svg.icon").count(), 1);
-  assert.match((await chip(d).getAttribute("aria-label")) ?? "", /9개 모두/);
+  assert.equal(await chip(d).locator(".btn-meta").textContent(), "9/9");
+  assert.equal(await chip(d).locator(".btn-meta svg.icon").count(), 0);
+  assert.match((await chip(d).getAttribute("aria-label")) ?? "", /9개 배치/);
 
   // 다른 숫자를 누르면 그 숫자가 놓인 칸이 강조되고, 선택은 그대로다(강조는 보기 전용 상태)
   const e = 2;
@@ -4343,4 +4343,175 @@ test("힌트(S03, 5-5): 틀린 숫자 여러 개를 힌트로 지우면 되돌�
   );
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("S07 숫자 우선: 세 번 탭으로 메모하고 재탭·다중 선택·정지와 재개에서 안전하게 동작한다", async t => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  t.after(() => ctx.close());
+  const { puzzle } = await openPuzzle(page);
+  const targets = puzzle.flatMap((d, i) => (!d && canPlace(puzzle, i, 1) ? [i] : []));
+  const [a, b, c, d] = targets;
+  const key = page.locator('#pad [data-value="1"]');
+  await page.locator("#open-settings").tap();
+  await page.locator("#set-digit-first").tap();
+  await page.locator("#settings-close").tap();
+  await page.locator("#note-mode").tap();
+  await key.tap();
+  assert.equal(await key.getAttribute("aria-pressed"), "true");
+  for (const at of [a, b, c]) {
+    await cell(page, at).tap();
+    assert.equal((await cell(page, at).locator(".note").allTextContents()).join(""), "1");
+  }
+  await key.tap();
+  await cell(page, d).tap();
+  assert.equal(await cell(page, d).textContent(), "");
+  await key.tap();
+  await page.locator("#multi-select").tap();
+  await cell(page, a).tap();
+  assert.equal((await cell(page, a).locator(".note").allTextContents()).join(""), "1");
+  await page.locator("#multi-select").tap();
+  await page.locator("#pause").tap();
+  assert.equal(await page.locator("#board").getAttribute("aria-hidden"), "true");
+  await page.locator("#resume").tap();
+  assert.equal(await key.getAttribute("aria-pressed"), "true");
+  await page.reload();
+  await page.locator("#continue-game").tap();
+  await waitBoard(page);
+  assert.equal(await key.getAttribute("aria-pressed"), "false");
+});
+
+test("S07 후보 합집합과 혼합 메모: 힌트에서 돌아와도 강조와 선택을 보존하고 1 Undo로 복구한다", async t => {
+  const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  t.after(() => ctx.close());
+  const { puzzle } = await openPuzzle(page);
+  const [a, b] = puzzle.flatMap((d, i) => (!d && canPlace(puzzle, i, 1) && canPlace(puzzle, i, 3) ? [i] : []));
+  const chip = n => page.locator(`#digit-strip [data-digit="${n}"]`);
+  const key = page.locator('#pad [data-value="1"]');
+  await page.locator("#note-mode").tap();
+  await cell(page, a).tap();
+  await key.tap();
+  await cell(page, b).tap();
+  await page.locator('#pad [data-value="3"]').tap();
+  await page.locator("#strip-mode").tap();
+  await page.locator("#candidate-multi").tap();
+  for (const n of [1, 3]) if ((await chip(n).getAttribute("aria-pressed")) !== "true") await chip(n).tap();
+  assert.deepEqual((await page.locator(".note.is-inspected").allTextContents()).sort(), ["1", "3"]);
+  await page.locator("#candidate-select").tap();
+  assert.equal(await page.locator(".cell.is-selected").count(), 2);
+  assert.equal(await key.getAttribute("aria-pressed"), "mixed");
+  await page.locator("#hint-step").tap();
+  await waitHint(page);
+  await page.getByRole("button", { name: "힌트 닫기" }).tap();
+  assert.equal(await page.locator(".cell.is-selected").count(), 2);
+  assert.equal(await chip(1).getAttribute("aria-pressed"), "true");
+  assert.equal(await chip(3).getAttribute("aria-pressed"), "true");
+  assert.equal(await key.getAttribute("aria-pressed"), "mixed");
+  await key.tap();
+  assert.equal(await key.getAttribute("aria-pressed"), "true");
+  await page.locator("#note-remove").tap();
+  await key.tap();
+  assert.equal(await key.getAttribute("aria-pressed"), "false");
+  await page.locator("#undo").tap();
+  assert.equal(await key.getAttribute("aria-pressed"), "true");
+});
+
+test("S07 키 반복: 이동만 반복하고 버튼 Space·Ctrl+Z·대화상자 포커스를 지킨다", async t => {
+  const { ctx, page } = await openApp();
+  t.after(() => ctx.close());
+  const { puzzle, solution } = await openPuzzle(page);
+  const at = puzzle.indexOf(0);
+  const held = async key => {
+    await page.keyboard.down(key);
+    await page.keyboard.down(key);
+    await page.keyboard.up(key);
+  };
+  assert.equal(await page.locator("#pad").isVisible(), false);
+  assert.equal(await page.locator("#note-mode").isVisible(), true);
+  await held("n");
+  assert.equal(await page.locator("#note-mode").getAttribute("aria-pressed"), "true");
+  await page.locator("#note-mode").focus();
+  await held("Space");
+  assert.equal(await page.locator("#note-mode").getAttribute("aria-pressed"), "false");
+  await cell(page, at).click();
+  await held("ArrowRight");
+  assert.equal(await cell(page, at + 2).getAttribute("aria-selected"), "true");
+  await cell(page, at).click();
+  await page.keyboard.press(String(solution[at]));
+  await page.keyboard.press("k");
+  await page.keyboard.press("1");
+  await page.keyboard.down("Control");
+  await held("z");
+  await page.keyboard.up("Control");
+  assert.equal(await cell(page, at).textContent(), String(solution[at]));
+  assert.equal(await cell(page, at).evaluate(c => c.classList.contains("has-mark")), false);
+  await page.locator("#open-settings").click();
+  await held("k");
+  await page.locator("#settings-close").click();
+  assert.equal(await page.locator("#color-mode").getAttribute("aria-pressed"), "true");
+});
+
+test("S07 숫자 우선 마우스: 드래그·취소·오른쪽 클릭에는 쓰지 않고 채운 칸은 명시적으로 고친다", async t => {
+  const { ctx, page } = await openApp();
+  t.after(() => ctx.close());
+  const { puzzle } = await openPuzzle(page);
+  const [a, b, c] = puzzle.flatMap((digit, i) => (digit ? [] : [i]));
+  const given = puzzle.findIndex(digit => digit);
+  await page.locator("#open-settings").click();
+  await page.locator("#set-digit-first").click();
+  await page.locator("#settings-close").click();
+  await page.keyboard.press("Digit1");
+  const start = await cell(page, a).boundingBox();
+  const end = await cell(page, b).boundingBox();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await cell(page, a).textContent(), "");
+  assert.equal(await cell(page, b).textContent(), "");
+  assert.equal(await page.locator(".cell.is-selected").count(), 2);
+  await page.keyboard.press("Escape"); // 활성 숫자만 취소
+  assert.equal(await page.locator(".cell.is-selected").count(), 2);
+  assert.equal(await page.locator('#pad [data-value="1"]').getAttribute("aria-pressed"), null);
+  await page.keyboard.press("Escape"); // 다중 선택 해제
+  await page.keyboard.press("Digit1");
+  await page.mouse.down();
+  await cell(page, b).dispatchEvent("pointercancel", { pointerId: 1, pointerType: "mouse" });
+  await page.mouse.up();
+  assert.equal(await cell(page, b).textContent(), "");
+  await cell(page, given).click();
+  assert.equal(await cell(page, given).textContent(), String(puzzle[given]));
+  await cell(page, c).click({ button: "right" });
+  assert.equal(await cell(page, c).textContent(), "");
+  await page.keyboard.press("Escape");
+  await cell(page, a).click();
+  assert.equal(await cell(page, a).textContent(), "1");
+  await page.keyboard.press("Digit2");
+  await cell(page, a).click();
+  assert.equal(await cell(page, a).textContent(), "1");
+  await page.keyboard.press("Enter");
+  assert.equal(await cell(page, a).textContent(), "2");
+  await page.locator("#undo").click();
+  assert.equal(await cell(page, a).textContent(), "1");
+});
+
+test("S07 숫자 현황: 실수 표시가 꺼졌을 때 중복 9개와 초과 10개도 배치 수만 보인다", async t => {
+  const { ctx, page } = await openApp();
+  t.after(() => ctx.close());
+  const { puzzle } = await openPuzzle(page);
+  const chip = page.locator('#digit-strip [data-digit="1"]');
+  await page.locator("#open-settings").click();
+  await page.locator("#set-mistakes").click();
+  await page.locator('#set-mistakes-list [data-value="off"]').click();
+  await page.locator("#settings-close").click();
+  let count = puzzle.filter(digit => digit === 1).length;
+  for (const at of puzzle.flatMap((digit, i) => (digit ? [] : [i])).slice(0, 10 - count)) {
+    await cell(page, at).click();
+    await page.keyboard.press("Digit1");
+    count += 1;
+    assert.equal(await chip.locator(".btn-meta").textContent(), `${count}/9`);
+    assert.equal(await chip.getAttribute("aria-label"), `1, ${count}개 배치, 위치 강조`);
+  }
+  assert.equal(await chip.locator(".btn-meta svg").count(), 0);
+  await chip.click();
+  assert.equal(await page.locator(".cell.is-digit-focus").count(), 10);
 });

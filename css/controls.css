@@ -898,3 +898,10 @@
 body.touch-on :is(.btn, .choice > button, .segmented > button, .select, .text-input, .tool-row, .key-slot) {
   --touch-min: var(--control-h-touch);
 }
+
+/* 일부 선택 칸에만 있는 후보는 색과 함께 밑줄로 구분한다. */
+.btn-toggle[aria-pressed="mixed"] > .btn-label {
+  color: var(--accent);
+  text-decoration: underline dashed;
+  text-underline-offset: var(--space-1);
+}

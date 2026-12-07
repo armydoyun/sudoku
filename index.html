@@ -134,8 +134,8 @@
             <!-- 힌트: 다음 숫자(확정까지의 근거를 장면으로) · 다음 한 수(지금 쓸 수 있는 해법 하나). 설명은 판 위 그림 -->
             <section id="hint-panel" class="hint-panel" aria-label="힌트">
               <div class="hint-buttons">
-                <button id="hint" class="btn btn-small" type="button"><span class="btn-label">다음 숫자</span><kbd></kbd></button>
-                <button id="hint-step" class="btn btn-small" type="button"><span class="btn-label">다음 한 수</span><kbd></kbd></button>
+                <button id="hint" aria-description="숫자 확정에 이르는 근거를 찾아요" class="btn btn-small" type="button"><span class="btn-label">다음 숫자</span><kbd></kbd></button>
+                <button id="hint-step" aria-description="지금 쓸 해법 하나를 찾아요. 후보를 지울 수도 있어요" class="btn btn-small" type="button"><span class="btn-label">다음 한 수</span><kbd></kbd></button>
                 <button id="fill-notes" class="btn btn-small hint-fill" type="button"><span data-icon="edit"></span><span class="btn-label">선택 채우기</span><kbd></kbd></button>
                 <!-- 색칠 모드: 숫자 현황 자리에 색 견본 줄, 숫자 키 1–6은 고른 칸에 색, 0은 지우기 -->
                 <button id="color-mode" class="btn btn-small btn-toggle" type="button" aria-pressed="false"><span data-icon="paint"></span><span class="btn-label">색칠</span><kbd></kbd></button>
@@ -178,17 +178,21 @@
               </div>
             </div>
           </div>
-          <!-- 숫자 현황: 1~9마다 남은 개수, 9개를 다 채운 숫자는 흐리게. 누르면 그 숫자가 놓인 칸을 모두 선택 -->
+          <!-- 숫자 현황: 1~9 배치 수와 위치 강조 -->
           <!-- 숫자 현황과 색 견본은 같은 자리(색칠 모드일 때만 색 견본) -->
           <div class="strip-slot">
             <div id="digit-strip" class="digit-strip" role="group" aria-label="숫자 현황"></div>
             <div id="color-strip" class="color-strip is-invisible" role="group" aria-label="색 견본"></div>
+            <div id="candidate-tools" class="candidate-tools is-invisible" role="group" aria-label="후보 강조 도구"></div>
           </div>
           <!-- 직접 입력(편집) 중에만: [비우기 | 검사하고 시작] -->
           <div id="edit-bar" class="edit-bar" role="group" aria-label="직접 입력"></div>
           <!-- 좁은 화면에서 힌트 설명 카드가 머무는 자리: 숫자 패드 위에 겹쳐 놓는다(힌트를 보는 동안 패드는 쓰지 않는다) -->
           <div id="hint-dock-pad" class="hint-dock hint-dock-pad"></div>
-          <div id="pad" class="pad" aria-label="숫자 입력"></div>
+          <div id="input-controls" class="input-controls">
+            <div id="pad" class="pad" role="group" aria-label="숫자 입력"></div>
+            <div id="play-controls" class="play-controls" role="group" aria-label="기본 조작"></div>
+          </div>
           <section id="hint-card" class="hint-card" aria-labelledby="hint-chip" hidden>
             <div id="hint-head" class="hint-head"><h2 id="hint-chip" class="hint-chip"></h2><span id="hint-dots" class="num"></span></div>
             <div id="hint-text" class="hint-text" tabindex="0"></div>
