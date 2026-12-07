@@ -230,7 +230,7 @@ test("U02: 일일 퍼즐 → 다른 판(일반) → 메뉴 → 일일 재개: �
       !document.querySelector("#session-title").textContent.includes("오늘의 퍼즐")
   );
   await page.locator(".board-wrap:not(.is-loading) .cell.is-given").first().waitFor();
-  await until(page, "sudoku.library", v => Array.isArray(v) && v.some(x => x.daily === today()));
+  await until(page, "sudoku.library", (v, day) => Array.isArray(v) && v.some(x => x.daily === day), today());
   const library = await read(page, "sudoku.library");
   const kept = library.find(x => x.daily === today());
   assert.equal(kept.attemptId, dailyAttempt, "같은 시도로 보관된다");
@@ -524,8 +524,9 @@ test("일일 결과(6-2): 주 버튼은 일반 퍼즐, 달력 접근, 더 빠른
   await page.locator("#calendar[open]").waitFor();
   await page.keyboard.press("Escape");
   await page.locator("#result-again").click();
+  await page.locator("#result-card").waitFor({ state: "hidden" });
   await waitBoard(page);
-  assert.notEqual((await read(page, "sudoku.current")).attemptId, "almost-" + p.seed);
+  await until(page, "sudoku.current", (v, id) => v !== null && v.attemptId !== id, "almost-" + p.seed);
   await ctx.close();
 });
 
