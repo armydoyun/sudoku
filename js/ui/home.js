@@ -164,12 +164,13 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
    * @param {{
    *   records: Records,
    *   saved: null | { difficulty: Difficulty, seed: number, left: number, total: number, elapsed: number, daily: string | null, custom: boolean, puzzle: number[] },
-   *   daily: { key: string, difficulty: Difficulty, done: number | null, streak: number },
+   *   daily: { key: string, difficulty: Difficulty, done: number | null, streak: number, playing: boolean },
    * }} state
+   *   daily.playing: 오늘 판을 푸는 중이다(현재 칸이든 보관함이든 — 다 푼 뒤 다시 푸는 중이어도)
    */
   const update = ({ records, saved, daily }) => {
-    // 오늘의 퍼즐: 완료 여부(완료 시간 · 푸는 중 · 아직)와 연속 일수를 배지로 나란히
-    const playing = saved?.daily === daily.key;
+    // 오늘의 퍼즐(설계 §4-5): 아직 · 푸는 중 · 완료 · 완료 뒤 다시 푸는 중. 완료 표시는 다시 풀어도 지우지 않는다
+    const playing = daily.playing;
     const done = daily.done !== null;
     dailyInfo.textContent = `${dailyLabel(daily.key)} · ${levelName(daily.difficulty)}`;
     dailyBadges.replaceChildren(
@@ -181,9 +182,10 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
             el("span", { class: "num", text: `완료 ${formatTime(/** @type {number} */ (daily.done))}` })
           )
         : el("span", { class: "badge is-soft", text: playing ? "푸는 중" : "아직 안 풀었어요" }),
+      ...(done && playing ? [el("span", { class: "badge is-soft", text: "다시 푸는 중" })] : []),
       ...(daily.streak > 0 ? [el("span", { class: "badge is-soft num", text: `연속 ${daily.streak}일` })] : [])
     );
-    dailyAction.textContent = done ? "다시 풀기" : playing ? "이어서 풀기" : "풀기";
+    dailyAction.textContent = playing ? "이어서 풀기" : done ? "다시 풀기" : "풀기";
     dailyButton.dataset.done = done ? "1" : "";
     // 진행 중인 판이 없으면 오늘의 퍼즐이 첫 화면의 주 동작이다(주 버튼은 늘 하나)
     dailyButton.classList.toggle("btn-primary", !saved);

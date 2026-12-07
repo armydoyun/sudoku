@@ -22,6 +22,7 @@ import {
   isComplete,
   logicalCandidates,
   noteDigits,
+  normalizeView,
   noteRevision,
   outOfMistakes,
   paintCells,
@@ -45,7 +46,8 @@ import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 import { cellName, josa } from "../core/logic/grid.js";
-import { requestHint } from "../app/generate-client.js";
+import { isAbort, requestHint } from "../app/generate-client.js";
+import { createClock } from "../app/clock.js";
 import { techniqueName, techniqueTier } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
@@ -58,6 +60,9 @@ import { createTimeline } from "./hint-timeline.js";
 import { createCellPicker } from "./cell-picker.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
+/** @typedef {import("../core/game.js").PlayView} PlayView */
+/** 선택·모드만 바꿨을 때 판을 저장하기까지 기다리는 시간(ms): 드래그·연속 이동마다 쓰지 않고 멈춘 뒤 한 번 */
+const VIEW_SAVE_DELAY = 600;
 /** @typedef {import("../app/settings.js").Settings} Settings */
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -149,25 +154,53 @@ export const mountGame = ({
   };
   /** 지금 화면에 보이는 메모(칸마다 비트) @param {Game} g */
   const shownNotes = g => displayedNotes(g, noteView());
-  /** 바뀐 판을 저장한다(편집 중에는 하지 않는다) @param {Game} g */
+  /**
+   * 바뀐 판을 저장한다(편집 중에는 하지 않는다). 지금 탐색 맥락(선택·모드·강조)을 판에 적어 함께 저장한다(설계 §4-1)
+   * @param {Game} g
+   */
   const saveGame = g => {
-    if (!editing) onChange(g);
+    if (editing) return;
+    if (g === game) {
+      const view = normalizeView(captureView());
+      if (view) g.view = view;
+      else delete g.view;
+      savedView = JSON.stringify(view);
+      clearTimeout(viewTimer);
+    }
+    onChange(g);
+  };
+  /** 마지막으로 저장한 탐색 맥락(JSON) — 같으면 다시 쓰지 않는다 */
+  let savedView = "";
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let viewTimer;
+  /** 선택·모드만 바뀌었으면 잠시 뒤 한 번 저장한다(판 기록은 그대로 — 되돌리기 기록이 생기지 않는다) */
+  const queueViewSave = () => {
+    if (!game || editing || finished) return;
+    if (JSON.stringify(normalizeView(captureView())) === savedView) return;
+    const g = game;
+    clearTimeout(viewTimer);
+    viewTimer = setTimeout(() => {
+      if (game === g && !editing && !finished) saveGame(g);
+    }, VIEW_SAVE_DELAY);
   };
   /** @type {null | { pointerId: number, start: number, moved: boolean, toggleOff: boolean }} */
   let drag = null;
   let suppressClick = false;
   /** 마지막으로 판을 누른 포인터 종류(mouse·pen·touch): 칸 옆 숫자판은 마우스에서만 */
   let lastPointer = "";
-  /** 시간이 흐르기 시작한 시각(performance.now). 멈춰 있으면 null */
-  let runningSince = /** @type {number | null} */ (null);
+  /** 풀이 시계: 멈춘 이유(js/app/clock.js)가 하나도 없을 때만 흐른다. 판이 없으면 idle */
+  const clock = createClock(() => performance.now());
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let ticker;
+  /** 진행 중인 힌트 탐색 요청의 취소(닫거나 판이 바뀌면 Worker 계산도 멈춘다) @type {AbortController | null} */
+  let hintAbort = null;
   /** @typedef {import("../core/logic/step.js").Visual} Visual */
   /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][], part?: { title: string, detail: string } }} HintFrame */
   /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
   /**
-   * @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, revision: string, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }}
+   * @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, revision: string, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, selection: { head: number, cells: number[] }, view: PlayView, showEvidence: boolean }}
    *   revision: 힌트를 찾은 판의 숫자·메모 의도(noteRevision). 적용할 때 달라져 있으면 적용하지 않는다
+   *   view: 힌트를 열기 직전의 탐색 맥락 — 힌트를 보는 중 떠나도 이것을 저장한다(5-4가 닫을 때 되돌리는 데도 쓴다)
    */
   let hs = null;
   /** 진행 중인 힌트 탐색 요청 번호(취소·상태 변경 시 증가해 늦은 결과를 버린다) */
@@ -540,6 +573,39 @@ export const mountGame = ({
     }
     render();
   };
+  /**
+   * 지금 탐색 맥락(저장할 PlayView 모양). 힌트를 보는 중이면 힌트를 열기 직전의 맥락이다
+   * @returns {PlayView}
+   */
+  const captureView = () =>
+    hs
+      ? hs.view
+      : {
+          head: selected,
+          selection: [...selection],
+          mode: colorMode ? "color" : noteMode ? "note" : "value",
+          multi: multiSelectMode,
+          digitFocus,
+          strip: colorMode ? pickingColor : candidateDigit !== null,
+          candidateMask: candidateDigit ? 1 << (candidateDigit - 1) : 0,
+          activeColor: 0,
+          activeDigit: 0,
+        };
+  /**
+   * 저장한 탐색 맥락을 되돌린다(이어서 풀 때). 이 판에서 쓸 수 없는 모드는 빼고 되돌린다 — 후보 제거 연습은 늘 메모 모드
+   * @param {PlayView} view normalizeView를 거친 값
+   */
+  const applyView = view => {
+    selection = new Set(view.selection);
+    selected = view.head;
+    colorMode = view.mode === "color";
+    noteMode = eliminates() || view.mode === "note";
+    multiSelectMode = view.multi;
+    digitFocus = view.digitFocus;
+    pickingColor = colorMode && view.strip;
+    // 후보 위치 보기: 강조한 후보 중 가장 작은 숫자(지금 화면은 하나만 보인다). 0이면 볼 후보를 고르는 중
+    candidateDigit = !colorMode && view.strip ? (DIGITS.find(d => view.candidateMask & (1 << (d - 1))) ?? 0) : null;
+  };
   stripMode.addEventListener("click", () => toggleStripMode());
   toolsBtn.addEventListener("click", () => openTools());
   const stripModeLabel = /** @type {HTMLElement} */ (stripMode.querySelector(".btn-label"));
@@ -667,25 +733,40 @@ export const mountGame = ({
   );
   if (hintPanel.parentElement === padEl) padEl.insertBefore(hintPanel, padEl.querySelector(".pad-tools"));
 
-  const elapsed = () => (game ? game.elapsed + (runningSince === null ? 0 : performance.now() - runningSince) : 0);
+  const elapsed = () => (game ? game.elapsed + clock.peek() : 0);
 
   const renderTime = () => {
     $("hud-time").textContent = formatTime(elapsed());
   };
 
-  /** 시간을 game.elapsed에 모으고 멈춘다 */
-  const stopClock = () => {
-    if (game && runningSince !== null) game.elapsed += performance.now() - runningSince;
-    runningSince = null;
-    clearInterval(ticker);
-    ticker = undefined;
+  /** 흐른 시간을 지금 판의 elapsed에 모은다(편집 판은 세지 않는다) */
+  const bankTime = () => {
+    const spent = clock.take();
+    if (game && !editing) game.elapsed += spent;
   };
-
-  const startClock = () => {
-    if (runningSince !== null || !game || paused || finished) return;
-    runningSince = performance.now();
-    ticker = setInterval(renderTime, 250);
+  /** 시계가 흐를 때만 HUD를 갱신한다 */
+  const syncTicker = () => {
+    if (clock.running && ticker === undefined) ticker = setInterval(renderTime, 250);
+    else if (!clock.running && ticker !== undefined) {
+      clearInterval(ticker);
+      ticker = undefined;
+    }
   };
+  /** 멈춘 이유를 더한다(흐르던 시간은 지금 판에 모은다) @param {import("../app/clock.js").HoldReason} reason */
+  const holdClock = reason => {
+    clock.hold(reason);
+    bankTime();
+    syncTicker();
+  };
+  /** 멈춘 이유를 뺀다. 다른 이유가 남아 있으면 그대로 멈춰 있다 @param {import("../app/clock.js").HoldReason} reason */
+  const releaseClock = reason => {
+    clock.release(reason);
+    syncTicker();
+  };
+  /** 판이 없거나 풀 수 없는 상태(만드는 중·편집·완료·떠남) */
+  const stopClock = () => holdClock("idle");
+  /** 관리 창(설정·도움말·기록·인쇄 등)이 열려 시계가 멈춘 동안: 판의 숫자·후보를 보이지 않는다(접근성 트리에서도 뺀다) */
+  const covered = () => clock.holds("dialog") || clock.holds("print");
 
   /**
    * 칸 안 3×3 메모 격자. 자리는 늘 같고(1은 왼쪽 위, 9는 오른쪽 아래) 꺼진 숫자는 빈 칸이다.
@@ -819,8 +900,11 @@ export const mountGame = ({
     renderKeys(settings.keymap);
     const locked = finished || paused;
     toolsBtn.disabled = stripMode.disabled = locked || Boolean(hs) || editing;
-    boardEl.inert = locked;
-    if (locked) boardEl.setAttribute("aria-hidden", "true");
+    // 관리 창이 열려 시계가 멈춘 동안에는 판을 가리고 접근성 트리에서도 뺀다(창을 닫으면 그대로 돌아온다)
+    const hidden = locked || (covered() && !editing);
+    boardWrap.classList.toggle("is-covered", covered() && !editing && !locked);
+    boardEl.inert = hidden;
+    if (hidden) boardEl.setAttribute("aria-hidden", "true");
     else boardEl.removeAttribute("aria-hidden");
     // 다 푼 판: 결과 카드 뒤에 색칠이 남아 보이지 않게(css: .board.is-finished .cell-mark)
     boardEl.classList.toggle("is-finished", finished);
@@ -855,6 +939,7 @@ export const mountGame = ({
     eraseKey.disabled ||= pickingColor;
     noteBtn.disabled ||= editing || eliminates();
     renderHintNav(locked);
+    queueViewSave();
   };
 
   /**
@@ -1226,6 +1311,8 @@ export const mountGame = ({
   /** 진행 중인 힌트 탐색 요청을 무효로 만들고 찾는 중 표시를 지운다 */
   const cancelHintRequest = () => {
     if (findingHintType === null) return;
+    hintAbort?.abort();
+    hintAbort = null;
     hintTicket += 1;
     findingHintType = null;
     if (hintFeedback.textContent === "힌트를 찾는 중…") hintFeedback.textContent = "";
@@ -1487,6 +1574,7 @@ export const mountGame = ({
       scenes: hint.kind === "step" ? hint.scenes : hint.kind === "next" ? [hint.scene] : [],
       scene: 0,
       selection: hs?.selection ?? { head: selected, cells: [...selection] },
+      view: captureView(),
       showEvidence: true,
     };
     drag = null;
@@ -1532,8 +1620,9 @@ export const mountGame = ({
       findingHintType = type;
       hintFeedback.textContent = "힌트를 찾는 중…";
       render();
+      hintAbort = new AbortController();
       try {
-        const hint = await requestHint(type, targetGame);
+        const hint = await requestHint(type, targetGame, hintAbort.signal);
         if (
           ticket !== hintTicket ||
           game !== targetGame ||
@@ -1556,8 +1645,9 @@ export const mountGame = ({
           return;
         }
         applyFoundHint(type, hint);
-      } catch {
-        if (ticket !== hintTicket) return;
+      } catch (err) {
+        // 취소(닫기·판 바꾸기)는 실패가 아니다 — 취소한 쪽이 이미 표시를 정리했다
+        if (ticket !== hintTicket || isAbort(err)) return;
         findingHintType = null;
         hintFeedback.textContent = "힌트를 찾지 못했어요. 다시 시도해 주세요.";
         render();
@@ -1815,7 +1905,7 @@ export const mountGame = ({
   const pause = () => {
     if (!game || paused || finished || editing) return;
     cancelHintRequest();
-    stopClock();
+    holdClock("pause");
     paused = true;
     pauseCard.hidden = false;
     saveGame(game);
@@ -1827,7 +1917,7 @@ export const mountGame = ({
     if (!game || !paused) return;
     paused = false;
     pauseCard.hidden = true;
-    startClock();
+    releaseClock("pause");
     if (hs) showHint();
     else {
       render();
@@ -1856,9 +1946,12 @@ export const mountGame = ({
     else onNext(game);
   });
 
-  // 다른 탭·앱으로 가면 시간을 멈춘다(돌아오면 일시정지 카드)
+  // 다른 탭·앱으로 가면 시간을 멈춘다(흐르던 중이었으면 돌아왔을 때 일시정지 카드). 숨은 동안은 다른 이유가 풀려도 흐르지 않는다
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && runningSince !== null) pause();
+    if (document.hidden) {
+      if (clock.running) pause();
+      holdClock("hidden");
+    } else releaseClock("hidden");
   });
 
   /** 키 배치는 설정이 바뀔 때만 다시 만든다 */
@@ -2031,10 +2124,12 @@ export const mountGame = ({
       lastHintState = "";
       clearHint();
       game = null;
+      clearTimeout(viewTimer);
       headerShare.disabled = false;
       headerPrint.disabled = true;
       setSingleSelection(-1);
       paused = false;
+      releaseClock("pause");
       finished = false;
       failed = false;
       noteMode = false;
@@ -2112,6 +2207,7 @@ export const mountGame = ({
       stageEl.classList.add("is-editing");
       document.body.classList.add("is-editing");
       paused = false;
+      releaseClock("pause");
       finished = false;
       failed = false;
       noteMode = false;
@@ -2151,10 +2247,12 @@ export const mountGame = ({
       stopClock();
       lastHintState = "";
       game = next;
+      clearTimeout(viewTimer);
       exercise = practiceScene(next);
       headerShare.disabled = Boolean(exercise);
       headerPrint.disabled = false;
       paused = false;
+      releaseClock("pause");
       finished = false;
       failed = false;
       noteMode = eliminates();
@@ -2168,10 +2266,14 @@ export const mountGame = ({
       resultCard.hidden = true;
       clearHint();
       if (exercise && goalReached(game)) return finish();
-      startClock();
-      // 첫 빈칸을 골라 둔다 → 키보드로 바로 숫자를 넣을 수 있다
-      const first = game.board.indexOf(0);
-      setSingleSelection(first < 0 ? 0 : first);
+      releaseClock("idle");
+      // 이어서 푸는 판은 마지막 탐색 맥락(선택·모드·강조)으로, 처음 여는 판은 첫 빈칸을 골라 둔다 → 키보드로 바로 숫자를 넣을 수 있다
+      if (next.view) applyView(next.view);
+      else {
+        const first = game.board.indexOf(0);
+        setSingleSelection(first < 0 ? 0 : first);
+      }
+      savedView = JSON.stringify(normalizeView(captureView()));
       render();
       cells[selected].focus({ preventScroll: true });
     },
@@ -2187,14 +2289,28 @@ export const mountGame = ({
       }
       stopClock();
       if (game && !finished) saveGame(game);
+      clearTimeout(viewTimer);
     },
     /** 지금까지 흐른 시간을 모아 저장하고, 흐르던 중이면 계속 흐르게 한다(창을 닫을 때) */
     persist() {
       if (!game || finished || editing) return;
-      const running = runningSince !== null;
-      stopClock();
+      bankTime();
       saveGame(game);
-      if (running) startClock();
+    },
+    /**
+     * 관리 창·인쇄가 열린 동안 시계를 멈추고 판을 가린다(설계 §4-7). 이유마다 따로 넣고 빼므로 겹쳐 열어도, 그사이 일시정지해도 맞는다
+     * @param {"dialog" | "print"} reason
+     */
+    hold(reason) {
+      if (clock.holds(reason)) return;
+      holdClock(reason);
+      render();
+    },
+    /** @param {"dialog" | "print"} reason */
+    release(reason) {
+      if (!clock.holds(reason)) return;
+      releaseClock(reason);
+      render();
     },
     /**
      * 브라우저·휴대폰 뒤로가기 한 번: Esc처럼 한 단계 물러난다. 힌트 닫기 → 다중 선택 해제 → 숫자 강조 끄기 → 일시정지.

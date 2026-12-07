@@ -82,6 +82,8 @@ export const openQuiz = (dialog, { onPractice }) => {
 
   /** 판을 새로 시작할 때마다 바뀐다(범위를 바꾸면 만들던 문제는 버린다) */
   let roundToken = 0;
+  /** 이번 판의 문제 만들기 취소(설계 §4-6): 범위를 바꾸거나 창을 닫으면 Worker 계산도 멈춘다. 취소는 실패로 세지 않는다 */
+  let making = new AbortController();
   /** @type {Map<number, Promise<import("../core/quiz.js").QuizQuestion | null>>} 문제 번호 → 만드는 중인 문제 */
   let made = new Map();
   /** 문제 i를 만든다(Worker). 만들 수 없는 판이면 같은 해법의 다른 판으로 몇 번 더 @param {number} i */
@@ -92,13 +94,15 @@ export const openQuiz = (dialog, { onPractice }) => {
     const roundSeed = seed;
     const roundLevel = level;
     const pick = round[i];
+    const signal = making.signal;
     const promise = (async () => {
       for (let k = 0; k < 5; k++) {
         if (token !== roundToken) return null;
         const q = await requestQuiz(
           { technique: pick.technique, seed: pick.seed + k * 7919 },
           roundSeed + i * 101 + k,
-          roundLevel
+          roundLevel,
+          signal
         );
         if (token !== roundToken) return null;
         if (q) return q;
@@ -113,6 +117,8 @@ export const openQuiz = (dialog, { onPractice }) => {
     seed = 1 + Math.floor(Math.random() * 0x7fffffff);
     round = quizRound(seed, level);
     roundToken += 1;
+    making.abort();
+    making = new AbortController();
     made = new Map();
     index = 0;
     correct = 0;
@@ -256,9 +262,15 @@ export const openQuiz = (dialog, { onPractice }) => {
   );
   fillDialog(dialog, { title: "해법 퀴즈", body, notice: status, actions: [practice, next], closeId: "quiz-close" });
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  dialog.addEventListener("close", () => opener?.isConnected && opener.focus({ preventScroll: true }), {
-    once: true,
-  });
+  dialog.addEventListener(
+    "close",
+    () => {
+      roundToken += 1;
+      making.abort();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    },
+    { once: true }
+  );
   dialog.showModal();
   start();
 };
