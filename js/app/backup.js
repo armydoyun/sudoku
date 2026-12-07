@@ -1,6 +1,6 @@
 // 백업 파일 내보내기·가져오기(이 브라우저의 저장소 ↔ JSON 파일). 파일 모양과 검사는 js/core/backup.js.
 import { backupFileName, isBackupKey, makeBackup } from "../core/backup.js";
-import { load, save } from "./storage.js";
+import { KEYS, load, save } from "./storage.js";
 
 /** 저장소에서 백업에 담을 키들 */
 const storedKeys = () => {
@@ -47,4 +47,22 @@ export const restoreBackup = data => {
     }
   }
   return true;
+};
+
+/**
+ * 판 저장본 v4로 처음 다시 쓰기 전에, 예전(v3) 판 저장본(진행 중·보관함·해법 연습)을 한 번만 따로 남긴다.
+ * 바뀐 메모 규칙으로 옮기다 문제가 생겨도 원래 값을 되찾을 수 있게 — 이미 남겼으면 다시 쓰지 않는다(백업에 담지 않는 키)
+ * @returns {boolean} 새로 남겼는가
+ */
+export const preserveLegacySaves = () => {
+  if (load(KEYS.legacy) !== null) return false;
+  /** @type {Record<string, unknown>} */
+  const data = {};
+  for (const key of storedKeys()) {
+    if (key !== KEYS.current && key !== KEYS.library && !key.startsWith(`${KEYS.practice}.`)) continue;
+    const value = load(key);
+    const games = Array.isArray(value) ? value : [value];
+    if (games.some(g => g && typeof g === "object" && /** @type {{ v?: unknown }} */ (g).v === 3)) data[key] = value;
+  }
+  return Object.keys(data).length > 0 && save(KEYS.legacy, { savedAt: new Date().toISOString(), data });
 };

@@ -1,21 +1,27 @@
 // 백업 파일: 이 브라우저에 저장한 것(설정·기록·진행 중인 판·해법 연습 진행)을 JSON 파일 하나로 내보내고 다시 가져온다.
 // 서버 없이 파일로만 옮긴다 — 브라우저 데이터를 지우거나 기기를 바꿀 때 기록을 지키는 길. 순수 JS(파일·저장소는 js/app/backup.js).
 //
-// 파일 모양: { app: "sudoku", version: 1, savedAt: "2026-12-03T08:00:00.000Z", data: { "sudoku.records": {…}, … } }
+// 파일 모양: { app: "sudoku", version: 2, savedAt: "2026-12-03T08:00:00.000Z", data: { "sudoku.records": {…}, … } }
 // 값은 저장소에 있던 그대로 담고, 가져온 뒤 처음 읽을 때 늘 하던 대로 바로잡는다(normalizeSettings·normalizeRecords·restoreGame).
+// 버전 2: 판 저장본 v4(메모 작성 여부 noteDefined). 예전 앱은 버전 2를 "더 새로운 버전"으로 거절하고, 이 앱은 버전 1도 읽는다.
+// 가져오기 전에 담긴 판(진행 중·보관함·해법 연습)을 모두 복원해 보고, 하나라도 읽을 수 없으면 아무것도 바꾸지 않는다.
+import { restoreGame } from "./game.js";
 import { normalizeRecords, totalWins } from "./records.js";
 
 export const BACKUP_APP = "sudoku";
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
+/** 읽을 수 있는 백업 버전(1: 판 저장본 v3 시절) */
+const READABLE_VERSIONS = [1, 2];
 
 /** 백업에 담는 저장 키: 설정·기록·진행 중인 판·단계별 코스·해법 연습(해법마다 하나). 개발용 힌트 견본 같은 다른 키는 담지 않는다 */
 export const isBackupKey = (/** @type {string} */ key) =>
   /^sudoku\.(settings|records|current|library|course|practice\.[a-z0-9-]+)$/.test(key);
 
 /** @typedef {{ app: string, version: number, savedAt: string, data: Record<string, unknown> }} Backup */
+/** @typedef {"json" | "app" | "version" | "empty" | "game"} BackupReason */
 /**
  * @typedef {{ ok: true, data: Record<string, unknown>, savedAt: string, wins: number, practice: number }
- *   | { ok: false, reason: "json" | "app" | "version" | "empty" }} BackupCheck
+ *   | { ok: false, reason: BackupReason }} BackupCheck
  *   wins: 백업의 완료 판 수 · practice: 진행이 담긴 해법 연습 수(가져오기 전에 무엇을 바꾸는지 보이려고)
  */
 
@@ -57,12 +63,13 @@ export const readBackup = (text, difficulties) => {
     return { ok: false, reason: "json" };
   }
   if (!raw || typeof raw !== "object" || raw.app !== BACKUP_APP) return { ok: false, reason: "app" };
-  if (raw.version !== BACKUP_VERSION) return { ok: false, reason: "version" };
+  if (!READABLE_VERSIONS.includes(raw.version)) return { ok: false, reason: "version" };
   const src = raw.data && typeof raw.data === "object" && !Array.isArray(raw.data) ? raw.data : {};
   const data = Object.fromEntries(
     Object.entries(src).filter(([key, value]) => isBackupKey(key) && value !== null && value !== undefined)
   );
   if (!Object.keys(data).length) return { ok: false, reason: "empty" };
+  if (!gamesReadable(data, difficulties)) return { ok: false, reason: "game" };
   return {
     ok: true,
     data,
@@ -72,11 +79,28 @@ export const readBackup = (text, difficulties) => {
   };
 };
 
+/**
+ * 백업에 담긴 판을 모두 복원할 수 있는가: 진행 중인 판, 보관함의 판들, 해법 연습의 푸는 중인 판
+ * (해법 연습의 끝낸 표시 { next, practiced }는 판이 아니다)
+ * @param {Record<string, unknown>} data
+ * @param {ReadonlyArray<string>} difficulties
+ */
+const gamesReadable = (data, difficulties) =>
+  Object.entries(data).every(([key, value]) => {
+    if (key === "sudoku.current") return restoreGame(value, difficulties) !== null;
+    if (key === "sudoku.library")
+      return Array.isArray(value) && value.every(raw => restoreGame(raw, difficulties) !== null);
+    if (key.startsWith("sudoku.practice.") && value && typeof value === "object" && "puzzle" in value)
+      return restoreGame(value, difficulties) !== null;
+    return true;
+  });
+
 /** 가져올 수 없는 이유를 사람 말로 */
-export const backupProblem = (/** @type {"json" | "app" | "version" | "empty"} */ reason) =>
+export const backupProblem = (/** @type {BackupReason} */ reason) =>
   ({
     json: "백업 파일을 읽을 수 없어요. 이 게임에서 내보낸 .json 파일인지 확인해 주세요.",
     app: "이 게임의 백업 파일이 아니에요.",
     version: "이 백업은 더 새로운 버전에서 만든 파일이에요. 게임을 새로 고친 뒤 다시 가져와 주세요.",
     empty: "백업 파일에 가져올 기록이 없어요.",
+    game: "백업 파일의 판 가운데 읽을 수 없는 것이 있어 가져오지 않았어요. 지금 저장된 것은 그대로예요.",
   })[reason];

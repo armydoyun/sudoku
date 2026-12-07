@@ -8,6 +8,8 @@ export const KEYS = Object.freeze({
   practice: "sudoku.practice",
   techniqueTier: "sudoku.techniqueTier",
   course: "sudoku.course",
+  /** 판 저장본 v4로 옮기기 전의 v3 판 저장본(한 번만 남긴다, 백업에 담지 않는다) */
+  legacy: "sudoku.legacy.v3",
 });
 
 /**
