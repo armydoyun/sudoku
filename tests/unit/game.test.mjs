@@ -23,6 +23,7 @@ import {
   place,
   redo,
   restartGame,
+  restoreDropped,
   restoreGame,
   restoreCheckpoint,
   saveCheckpoint,
@@ -349,6 +350,27 @@ test("저장·복원하면 같은 판이 되고, 어긋난 저장본은 버린�
   assert.deepEqual(restoreGame({ ...raw, history: [[0, 99], "x"] }, DIFFS)?.history, []);
   assert.deepEqual(restoreGame({ ...raw, future: [[0, 99], "x"] }, DIFFS)?.future, []);
   assert.deepEqual(restoreGame({ ...raw, future: undefined }, DIFFS)?.future, [], "다시 하기가 없던 저장본도 열린다");
+});
+
+test("일부만 읽힌 저장본(DC-08): 고쳐 쓰면 사라질 부분을 알려 준다 — 원문을 따로 남길지 정하는 기준", () => {
+  const g = createGame(99, "medium");
+  const empty = g.puzzle.indexOf(0);
+  place(g, empty, 4);
+  g.attemptId = "a-1";
+  const raw = JSON.parse(JSON.stringify(serializeGame(g)));
+  const dropped = (/** @type {Record<string, unknown>} */ r) => {
+    const back = restoreGame(r, DIFFS);
+    assert.ok(back);
+    return restoreDropped(r, back);
+  };
+  assert.deepEqual(dropped(raw), [], "온전한 저장본");
+  assert.deepEqual(dropped({ ...raw, history: [[0, 99], "x"] }), ["history"]);
+  assert.deepEqual(dropped({ ...raw, future: "x" }), ["future"]);
+  assert.deepEqual(dropped({ ...raw, notes: [1, 2] }), ["notes"]);
+  assert.deepEqual(dropped({ ...raw, colors: "9".repeat(81) }), ["colors"]);
+  assert.deepEqual(dropped({ ...raw, attemptId: "bad id!" }), ["attemptId"]);
+  assert.deepEqual(dropped({ ...raw, checkpoint: null }), [], "체크포인트가 없는 저장본");
+  assert.deepEqual(dropped({ ...raw, future: undefined, colors: undefined }), [], "예전 저장본에 없던 칸");
 });
 
 test("기록: 첫 완료와 더 빠른 완료만 최고 기록이 된다", () => {
