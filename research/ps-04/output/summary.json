@@ -1,0 +1,2693 @@
+{
+  "baseline": {
+    "cases": 44,
+    "originalFrames": 1546,
+    "P": {
+      "frames": 1224,
+      "improved": 0,
+      "atLeast25": 13,
+      "hidden": 429,
+      "requirements": 2356,
+      "depthP95": 23,
+      "coverageP95": 26,
+      "increases": {
+        "hidden": 0,
+        "blockers": 0,
+        "depth": 0,
+        "peakCoverage": 0
+      }
+    },
+    "policies": {
+      "C512": {
+        "short": {
+          "frames": 938,
+          "improved": 43,
+          "atLeast25": 38,
+          "hidden": 505,
+          "requirements": 1657,
+          "depthP95": 17,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 25,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 5
+          }
+        },
+        "strict": {
+          "frames": 1156,
+          "improved": 15,
+          "atLeast25": 23,
+          "hidden": 396,
+          "requirements": 2180,
+          "depthP95": 22,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 8539,
+          "replay": 10588,
+          "supports": 312370,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 541,
+          "deletions": 0
+        },
+        "stages": {
+          "C": {
+            "states": 19127,
+            "supports": 312370,
+            "exhausted": 27,
+            "framesSaved": 286
+          },
+          "S": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 5.645989999999983,
+        "searchPlusValidationMsP95": 5.715024000000085,
+        "searchValidationQualityMsP95": 8.326976000000002,
+        "qualityMsP95": 2.742439000000104,
+        "strictStage": {
+          "P": 29,
+          "C": 15,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CS512": {
+        "short": {
+          "frames": 949,
+          "improved": 43,
+          "atLeast25": 38,
+          "hidden": 517,
+          "requirements": 1685,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 26,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 5
+          }
+        },
+        "strict": {
+          "frames": 1155,
+          "improved": 15,
+          "atLeast25": 23,
+          "hidden": 395,
+          "requirements": 2179,
+          "depthP95": 22,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 7533,
+          "replay": 10185,
+          "supports": 271414,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 481,
+          "deletions": 113
+        },
+        "stages": {
+          "C": {
+            "states": 16535,
+            "supports": 271414,
+            "exhausted": 28,
+            "framesSaved": 270
+          },
+          "S": {
+            "states": 1183,
+            "supports": 0,
+            "exhausted": 4,
+            "framesSaved": 5
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 4.632602000000134,
+        "searchPlusValidationMsP95": 4.684831000000486,
+        "searchValidationQualityMsP95": 7.326296999999954,
+        "qualityMsP95": 3.041209999999978,
+        "strictStage": {
+          "P": 29,
+          "C": 14,
+          "S": 1,
+          "A": 0
+        }
+      },
+      "CSA50512": {
+        "short": {
+          "frames": 970,
+          "improved": 42,
+          "atLeast25": 38,
+          "hidden": 537,
+          "requirements": 1723,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 25,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 4
+          }
+        },
+        "strict": {
+          "frames": 1156,
+          "improved": 15,
+          "atLeast25": 23,
+          "hidden": 397,
+          "requirements": 2180,
+          "depthP95": 22,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 8586,
+          "replay": 10637,
+          "supports": 286131,
+          "splitTrials": 153,
+          "splitOptions": 938,
+          "completedSplits": 4,
+          "trials": 766,
+          "deletions": 81
+        },
+        "stages": {
+          "C": {
+            "states": 13847,
+            "supports": 222260,
+            "exhausted": 28,
+            "framesSaved": 248
+          },
+          "S": {
+            "states": 836,
+            "supports": 0,
+            "exhausted": 7,
+            "framesSaved": 2
+          },
+          "A": {
+            "states": 4540,
+            "supports": 63871,
+            "exhausted": 21,
+            "framesSaved": 4
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 5.865971999999999,
+        "searchPlusValidationMsP95": 5.956990000000019,
+        "searchValidationQualityMsP95": 9.665287000000262,
+        "qualityMsP95": 3.3225539999998546,
+        "strictStage": {
+          "P": 29,
+          "C": 14,
+          "S": 1,
+          "A": 0
+        }
+      },
+      "CSA75512": {
+        "short": {
+          "frames": 952,
+          "improved": 43,
+          "atLeast25": 38,
+          "hidden": 519,
+          "requirements": 1689,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 26,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 5
+          }
+        },
+        "strict": {
+          "frames": 1155,
+          "improved": 15,
+          "atLeast25": 23,
+          "hidden": 395,
+          "requirements": 2179,
+          "depthP95": 22,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 8605,
+          "replay": 10618,
+          "supports": 300154,
+          "splitTrials": 92,
+          "splitOptions": 942,
+          "completedSplits": 0,
+          "trials": 671,
+          "deletions": 79
+        },
+        "stages": {
+          "C": {
+            "states": 16535,
+            "supports": 271414,
+            "exhausted": 28,
+            "framesSaved": 270
+          },
+          "S": {
+            "states": 822,
+            "supports": 0,
+            "exhausted": 7,
+            "framesSaved": 2
+          },
+          "A": {
+            "states": 1866,
+            "supports": 28740,
+            "exhausted": 21,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 6.495372999999972,
+        "searchPlusValidationMsP95": 6.5718389999999545,
+        "searchValidationQualityMsP95": 8.45880599999964,
+        "qualityMsP95": 3.4781089999996766,
+        "strictStage": {
+          "P": 29,
+          "C": 14,
+          "S": 1,
+          "A": 0
+        }
+      },
+      "C1024": {
+        "short": {
+          "frames": 921,
+          "improved": 43,
+          "atLeast25": 38,
+          "hidden": 512,
+          "requirements": 1620,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 26,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 6
+          }
+        },
+        "strict": {
+          "frames": 1158,
+          "improved": 14,
+          "atLeast25": 23,
+          "hidden": 396,
+          "requirements": 2192,
+          "depthP95": 23,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 12523,
+          "replay": 15624,
+          "supports": 486165,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 731,
+          "deletions": 0
+        },
+        "stages": {
+          "C": {
+            "states": 28147,
+            "supports": 486165,
+            "exhausted": 13,
+            "framesSaved": 303
+          },
+          "S": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 10.112461999999994,
+        "searchPlusValidationMsP95": 10.211972000000003,
+        "searchValidationQualityMsP95": 12.839366999999982,
+        "qualityMsP95": 2.694596000000047,
+        "strictStage": {
+          "P": 30,
+          "C": 14,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CS1024": {
+        "short": {
+          "frames": 919,
+          "improved": 43,
+          "atLeast25": 38,
+          "hidden": 511,
+          "requirements": 1616,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 26,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 6
+          }
+        },
+        "strict": {
+          "frames": 1158,
+          "improved": 14,
+          "atLeast25": 23,
+          "hidden": 396,
+          "requirements": 2192,
+          "depthP95": 23,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 11090,
+          "replay": 15017,
+          "supports": 421274,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 666,
+          "deletions": 132
+        },
+        "stages": {
+          "C": {
+            "states": 24736,
+            "supports": 421274,
+            "exhausted": 16,
+            "framesSaved": 299
+          },
+          "S": {
+            "states": 1371,
+            "supports": 0,
+            "exhausted": 1,
+            "framesSaved": 6
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 7.522932999999739,
+        "searchPlusValidationMsP95": 7.632477999999537,
+        "searchValidationQualityMsP95": 10.569801999999527,
+        "qualityMsP95": 2.848396000000321,
+        "strictStage": {
+          "P": 30,
+          "C": 14,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CSA501024": {
+        "short": {
+          "frames": 907,
+          "improved": 43,
+          "atLeast25": 39,
+          "hidden": 494,
+          "requirements": 1586,
+          "depthP95": 17,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 23,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 7
+          }
+        },
+        "strict": {
+          "frames": 1155,
+          "improved": 15,
+          "atLeast25": 23,
+          "hidden": 395,
+          "requirements": 2179,
+          "depthP95": 22,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 13596,
+          "replay": 17056,
+          "supports": 455982,
+          "splitTrials": 274,
+          "splitOptions": 932,
+          "completedSplits": 24,
+          "trials": 1245,
+          "deletions": 113
+        },
+        "stages": {
+          "C": {
+            "states": 20026,
+            "supports": 329008,
+            "exhausted": 20,
+            "framesSaved": 286
+          },
+          "S": {
+            "states": 1152,
+            "supports": 0,
+            "exhausted": 4,
+            "framesSaved": 5
+          },
+          "A": {
+            "states": 9474,
+            "supports": 126974,
+            "exhausted": 20,
+            "framesSaved": 26
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 11.120422999999846,
+        "searchPlusValidationMsP95": 11.216187999999875,
+        "searchValidationQualityMsP95": 13.721908000000042,
+        "qualityMsP95": 3.8125239999999394,
+        "strictStage": {
+          "P": 29,
+          "C": 14,
+          "S": 1,
+          "A": 0
+        }
+      },
+      "CSA751024": {
+        "short": {
+          "frames": 919,
+          "improved": 43,
+          "atLeast25": 38,
+          "hidden": 513,
+          "requirements": 1615,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 26,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 6
+          }
+        },
+        "strict": {
+          "frames": 1158,
+          "improved": 14,
+          "atLeast25": 23,
+          "hidden": 396,
+          "requirements": 2192,
+          "depthP95": 23,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 13542,
+          "replay": 17332,
+          "supports": 486386,
+          "splitTrials": 160,
+          "splitOptions": 939,
+          "completedSplits": 10,
+          "trials": 1045,
+          "deletions": 121
+        },
+        "stages": {
+          "C": {
+            "states": 24736,
+            "supports": 421274,
+            "exhausted": 16,
+            "framesSaved": 299
+          },
+          "S": {
+            "states": 1208,
+            "supports": 0,
+            "exhausted": 2,
+            "framesSaved": 4
+          },
+          "A": {
+            "states": 4930,
+            "supports": 65112,
+            "exhausted": 21,
+            "framesSaved": 2
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 10.74640800000003,
+        "searchPlusValidationMsP95": 10.849423999999999,
+        "searchValidationQualityMsP95": 13.20199500000001,
+        "qualityMsP95": 2.833734000000277,
+        "strictStage": {
+          "P": 30,
+          "C": 14,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "C2048": {
+        "short": {
+          "frames": 917,
+          "improved": 43,
+          "atLeast25": 38,
+          "hidden": 510,
+          "requirements": 1610,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 27,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 6
+          }
+        },
+        "strict": {
+          "frames": 1158,
+          "improved": 14,
+          "atLeast25": 23,
+          "hidden": 396,
+          "requirements": 2192,
+          "depthP95": 23,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 13678,
+          "replay": 17335,
+          "supports": 543572,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 780,
+          "deletions": 0
+        },
+        "stages": {
+          "C": {
+            "states": 31013,
+            "supports": 543572,
+            "exhausted": 0,
+            "framesSaved": 307
+          },
+          "S": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 12.993088000000057,
+        "searchPlusValidationMsP95": 13.087841000000026,
+        "searchValidationQualityMsP95": 15.639141999999936,
+        "qualityMsP95": 2.555826999999965,
+        "strictStage": {
+          "P": 30,
+          "C": 14,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CS2048": {
+        "short": {
+          "frames": 911,
+          "improved": 43,
+          "atLeast25": 38,
+          "hidden": 506,
+          "requirements": 1599,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 27,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 6
+          }
+        },
+        "strict": {
+          "frames": 1158,
+          "improved": 14,
+          "atLeast25": 23,
+          "hidden": 396,
+          "requirements": 2192,
+          "depthP95": 23,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 13665,
+          "replay": 18902,
+          "supports": 543245,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 780,
+          "deletions": 152
+        },
+        "stages": {
+          "C": {
+            "states": 30976,
+            "supports": 543245,
+            "exhausted": 1,
+            "framesSaved": 307
+          },
+          "S": {
+            "states": 1591,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 6
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 13.028181000000018,
+        "searchPlusValidationMsP95": 13.123826000000008,
+        "searchValidationQualityMsP95": 15.810100000000034,
+        "qualityMsP95": 3.0488510000000133,
+        "strictStage": {
+          "P": 30,
+          "C": 14,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CSA502048": {
+        "short": {
+          "frames": 892,
+          "improved": 43,
+          "atLeast25": 39,
+          "hidden": 497,
+          "requirements": 1555,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 23,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 9
+          }
+        },
+        "strict": {
+          "frames": 1158,
+          "improved": 14,
+          "atLeast25": 23,
+          "hidden": 396,
+          "requirements": 2192,
+          "depthP95": 23,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 22178,
+          "replay": 27156,
+          "supports": 754475,
+          "splitTrials": 462,
+          "splitOptions": 939,
+          "completedSplits": 63,
+          "trials": 1978,
+          "deletions": 147
+        },
+        "stages": {
+          "C": {
+            "states": 28147,
+            "supports": 486165,
+            "exhausted": 13,
+            "framesSaved": 303
+          },
+          "S": {
+            "states": 1534,
+            "supports": 0,
+            "exhausted": 1,
+            "framesSaved": 6
+          },
+          "A": {
+            "states": 19653,
+            "supports": 268310,
+            "exhausted": 15,
+            "framesSaved": 23
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 19.480888999999934,
+        "searchPlusValidationMsP95": 19.60073999999986,
+        "searchValidationQualityMsP95": 22.960149999999885,
+        "qualityMsP95": 3.3159749999999804,
+        "strictStage": {
+          "P": 30,
+          "C": 14,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CSA752048": {
+        "short": {
+          "frames": 890,
+          "improved": 43,
+          "atLeast25": 39,
+          "hidden": 491,
+          "requirements": 1552,
+          "depthP95": 18,
+          "coverageP95": 19,
+          "increases": {
+            "hidden": 23,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 9
+          }
+        },
+        "strict": {
+          "frames": 1158,
+          "improved": 14,
+          "atLeast25": 23,
+          "hidden": 396,
+          "requirements": 2192,
+          "depthP95": 23,
+          "coverageP95": 25,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 22265,
+          "replay": 27394,
+          "supports": 771932,
+          "splitTrials": 431,
+          "splitOptions": 939,
+          "completedSplits": 57,
+          "trials": 1932,
+          "deletions": 152
+        },
+        "stages": {
+          "C": {
+            "states": 30976,
+            "supports": 543245,
+            "exhausted": 1,
+            "framesSaved": 307
+          },
+          "S": {
+            "states": 1591,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 6
+          },
+          "A": {
+            "states": 17092,
+            "supports": 228687,
+            "exhausted": 15,
+            "framesSaved": 21
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 18.03675000000021,
+        "searchPlusValidationMsP95": 18.12964000000011,
+        "searchValidationQualityMsP95": 22.001795000000584,
+        "qualityMsP95": 3.8248029999999744,
+        "strictStage": {
+          "P": 30,
+          "C": 14,
+          "S": 0,
+          "A": 0
+        }
+      }
+    }
+  },
+  "holdout": {
+    "cases": 121,
+    "originalFrames": 4525,
+    "P": {
+      "frames": 3744,
+      "improved": 0,
+      "atLeast25": 19,
+      "hidden": 1325,
+      "requirements": 7890,
+      "depthP95": 24,
+      "coverageP95": 26,
+      "increases": {
+        "hidden": 0,
+        "blockers": 0,
+        "depth": 0,
+        "peakCoverage": 0
+      }
+    },
+    "policies": {
+      "C512": {
+        "short": {
+          "frames": 3077,
+          "improved": 111,
+          "atLeast25": 84,
+          "hidden": 1535,
+          "requirements": 5994,
+          "depthP95": 20,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 68,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 13
+          }
+        },
+        "strict": {
+          "frames": 3591,
+          "improved": 37,
+          "atLeast25": 37,
+          "hidden": 1263,
+          "requirements": 7451,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 23908,
+          "replay": 30105,
+          "supports": 879116,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 1735,
+          "deletions": 0
+        },
+        "stages": {
+          "C": {
+            "states": 54013,
+            "supports": 879116,
+            "exhausted": 79,
+            "framesSaved": 667
+          },
+          "S": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 5.12098799999967,
+        "searchPlusValidationMsP95": 5.242906999999832,
+        "searchValidationQualityMsP95": 7.099421999999322,
+        "qualityMsP95": 2.4098349999994753,
+        "strictStage": {
+          "P": 84,
+          "C": 37,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CS512": {
+        "short": {
+          "frames": 3079,
+          "improved": 111,
+          "atLeast25": 84,
+          "hidden": 1539,
+          "requirements": 6025,
+          "depthP95": 20,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 65,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 13
+          }
+        },
+        "strict": {
+          "frames": 3568,
+          "improved": 40,
+          "atLeast25": 39,
+          "hidden": 1265,
+          "requirements": 7405,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 19869,
+          "replay": 29470,
+          "supports": 711651,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 1484,
+          "deletions": 488
+        },
+        "stages": {
+          "C": {
+            "states": 44681,
+            "supports": 711651,
+            "exhausted": 87,
+            "framesSaved": 648
+          },
+          "S": {
+            "states": 4658,
+            "supports": 0,
+            "exhausted": 15,
+            "framesSaved": 17
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 4.650932999999895,
+        "searchPlusValidationMsP95": 4.713026999999784,
+        "searchValidationQualityMsP95": 6.3421869999965566,
+        "qualityMsP95": 2.635786000000735,
+        "strictStage": {
+          "P": 81,
+          "C": 35,
+          "S": 5,
+          "A": 0
+        }
+      },
+      "CSA50512": {
+        "short": {
+          "frames": 3056,
+          "improved": 110,
+          "atLeast25": 86,
+          "hidden": 1523,
+          "requirements": 5972,
+          "depthP95": 20,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 64,
+            "blockers": 0,
+            "depth": 3,
+            "peakCoverage": 18
+          }
+        },
+        "strict": {
+          "frames": 3572,
+          "improved": 36,
+          "atLeast25": 37,
+          "hidden": 1252,
+          "requirements": 7406,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 24828,
+          "replay": 31389,
+          "supports": 754683,
+          "splitTrials": 598,
+          "splitOptions": 3313,
+          "completedSplits": 57,
+          "trials": 2675,
+          "deletions": 365
+        },
+        "stages": {
+          "C": {
+            "states": 34291,
+            "supports": 545062,
+            "exhausted": 91,
+            "framesSaved": 611
+          },
+          "S": {
+            "states": 3458,
+            "supports": 0,
+            "exhausted": 32,
+            "framesSaved": 11
+          },
+          "A": {
+            "states": 18468,
+            "supports": 209621,
+            "exhausted": 84,
+            "framesSaved": 66
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 5.513316000000486,
+        "searchPlusValidationMsP95": 5.560787000000346,
+        "searchValidationQualityMsP95": 7.702777999999853,
+        "qualityMsP95": 3.1102329999994254,
+        "strictStage": {
+          "P": 85,
+          "C": 30,
+          "S": 2,
+          "A": 4
+        }
+      },
+      "CSA75512": {
+        "short": {
+          "frames": 3070,
+          "improved": 112,
+          "atLeast25": 87,
+          "hidden": 1540,
+          "requirements": 6003,
+          "depthP95": 20,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 66,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 14
+          }
+        },
+        "strict": {
+          "frames": 3566,
+          "improved": 39,
+          "atLeast25": 40,
+          "hidden": 1261,
+          "requirements": 7399,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 24164,
+          "replay": 32074,
+          "supports": 799244,
+          "splitTrials": 334,
+          "splitOptions": 3320,
+          "completedSplits": 16,
+          "trials": 2251,
+          "deletions": 376
+        },
+        "stages": {
+          "C": {
+            "states": 44681,
+            "supports": 711651,
+            "exhausted": 87,
+            "framesSaved": 648
+          },
+          "S": {
+            "states": 3479,
+            "supports": 0,
+            "exhausted": 29,
+            "framesSaved": 11
+          },
+          "A": {
+            "states": 8078,
+            "supports": 87593,
+            "exhausted": 85,
+            "framesSaved": 15
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 5.204299999999421,
+        "searchPlusValidationMsP95": 5.276920000000246,
+        "searchValidationQualityMsP95": 7.694964999996955,
+        "qualityMsP95": 2.84173600000031,
+        "strictStage": {
+          "P": 82,
+          "C": 34,
+          "S": 3,
+          "A": 2
+        }
+      },
+      "C1024": {
+        "short": {
+          "frames": 3028,
+          "improved": 111,
+          "atLeast25": 86,
+          "hidden": 1547,
+          "requirements": 5857,
+          "depthP95": 19,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 71,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 13
+          }
+        },
+        "strict": {
+          "frames": 3605,
+          "improved": 34,
+          "atLeast25": 35,
+          "hidden": 1265,
+          "requirements": 7483,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 35366,
+          "replay": 47115,
+          "supports": 1396123,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 2333,
+          "deletions": 0
+        },
+        "stages": {
+          "C": {
+            "states": 82481,
+            "supports": 1396123,
+            "exhausted": 32,
+            "framesSaved": 716
+          },
+          "S": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 8.879746999999043,
+        "searchPlusValidationMsP95": 8.965020999999979,
+        "searchValidationQualityMsP95": 10.963786000000255,
+        "qualityMsP95": 2.409298999999919,
+        "strictStage": {
+          "P": 87,
+          "C": 34,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CS1024": {
+        "short": {
+          "frames": 3014,
+          "improved": 111,
+          "atLeast25": 86,
+          "hidden": 1526,
+          "requirements": 5838,
+          "depthP95": 18,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 67,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 12
+          }
+        },
+        "strict": {
+          "frames": 3573,
+          "improved": 38,
+          "atLeast25": 38,
+          "hidden": 1260,
+          "requirements": 7422,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 31258,
+          "replay": 47104,
+          "supports": 1202746,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 2142,
+          "deletions": 660
+        },
+        "stages": {
+          "C": {
+            "states": 71854,
+            "supports": 1202746,
+            "exhausted": 52,
+            "framesSaved": 705
+          },
+          "S": {
+            "states": 6508,
+            "supports": 0,
+            "exhausted": 3,
+            "framesSaved": 25
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 7.822780000000421,
+        "searchPlusValidationMsP95": 7.946716000000379,
+        "searchValidationQualityMsP95": 10.125778000000537,
+        "qualityMsP95": 2.7547580000009475,
+        "strictStage": {
+          "P": 83,
+          "C": 33,
+          "S": 5,
+          "A": 0
+        }
+      },
+      "CSA501024": {
+        "short": {
+          "frames": 2978,
+          "improved": 112,
+          "atLeast25": 91,
+          "hidden": 1462,
+          "requirements": 5761,
+          "depthP95": 19,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 58,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 20
+          }
+        },
+        "strict": {
+          "frames": 3516,
+          "improved": 44,
+          "atLeast25": 42,
+          "hidden": 1243,
+          "requirements": 7265,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 44559,
+          "replay": 55199,
+          "supports": 1368444,
+          "splitTrials": 1189,
+          "splitOptions": 3301,
+          "completedSplits": 161,
+          "trials": 4850,
+          "deletions": 502
+        },
+        "stages": {
+          "C": {
+            "states": 55729,
+            "supports": 924272,
+            "exhausted": 71,
+            "framesSaved": 667
+          },
+          "S": {
+            "states": 4727,
+            "supports": 0,
+            "exhausted": 14,
+            "framesSaved": 18
+          },
+          "A": {
+            "states": 39302,
+            "supports": 444172,
+            "exhausted": 74,
+            "framesSaved": 81
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 10.776713999999629,
+        "searchPlusValidationMsP95": 10.877485999999408,
+        "searchValidationQualityMsP95": 13.121821000000637,
+        "qualityMsP95": 3.28137500000048,
+        "strictStage": {
+          "P": 77,
+          "C": 33,
+          "S": 3,
+          "A": 8
+        }
+      },
+      "CSA751024": {
+        "short": {
+          "frames": 2969,
+          "improved": 112,
+          "atLeast25": 92,
+          "hidden": 1489,
+          "requirements": 5714,
+          "depthP95": 19,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 62,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 16
+          }
+        },
+        "strict": {
+          "frames": 3531,
+          "improved": 41,
+          "atLeast25": 42,
+          "hidden": 1247,
+          "requirements": 7301,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 43165,
+          "replay": 57544,
+          "supports": 1442641,
+          "splitTrials": 767,
+          "splitOptions": 3286,
+          "completedSplits": 98,
+          "trials": 4134,
+          "deletions": 566
+        },
+        "stages": {
+          "C": {
+            "states": 71854,
+            "supports": 1202746,
+            "exhausted": 52,
+            "framesSaved": 705
+          },
+          "S": {
+            "states": 5547,
+            "supports": 0,
+            "exhausted": 13,
+            "framesSaved": 23
+          },
+          "A": {
+            "states": 23308,
+            "supports": 239895,
+            "exhausted": 79,
+            "framesSaved": 47
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 9.914243999999599,
+        "searchPlusValidationMsP95": 10.077038999999786,
+        "searchValidationQualityMsP95": 11.768068999999741,
+        "qualityMsP95": 3.1725449999994453,
+        "strictStage": {
+          "P": 80,
+          "C": 32,
+          "S": 4,
+          "A": 5
+        }
+      },
+      "C2048": {
+        "short": {
+          "frames": 3020,
+          "improved": 111,
+          "atLeast25": 86,
+          "hidden": 1535,
+          "requirements": 5849,
+          "depthP95": 19,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 72,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 13
+          }
+        },
+        "strict": {
+          "frames": 3609,
+          "improved": 33,
+          "atLeast25": 35,
+          "hidden": 1265,
+          "requirements": 7494,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 38913,
+          "replay": 53066,
+          "supports": 1598775,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 2472,
+          "deletions": 0
+        },
+        "stages": {
+          "C": {
+            "states": 91979,
+            "supports": 1598775,
+            "exhausted": 0,
+            "framesSaved": 724
+          },
+          "S": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 11.915030999999544,
+        "searchPlusValidationMsP95": 12.004155999999057,
+        "searchValidationQualityMsP95": 14.174608999999691,
+        "qualityMsP95": 2.239969000000201,
+        "strictStage": {
+          "P": 88,
+          "C": 33,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CS2048": {
+        "short": {
+          "frames": 2993,
+          "improved": 111,
+          "atLeast25": 87,
+          "hidden": 1517,
+          "requirements": 5797,
+          "depthP95": 19,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 68,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 13
+          }
+        },
+        "strict": {
+          "frames": 3576,
+          "improved": 37,
+          "atLeast25": 38,
+          "hidden": 1262,
+          "requirements": 7426,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 38669,
+          "replay": 59729,
+          "supports": 1581366,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 2464,
+          "deletions": 716
+        },
+        "stages": {
+          "C": {
+            "states": 91307,
+            "supports": 1581366,
+            "exhausted": 3,
+            "framesSaved": 724
+          },
+          "S": {
+            "states": 7091,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 27
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 12.25775799999974,
+        "searchPlusValidationMsP95": 12.345840999998472,
+        "searchValidationQualityMsP95": 14.534982999999556,
+        "qualityMsP95": 2.757869000000028,
+        "strictStage": {
+          "P": 84,
+          "C": 32,
+          "S": 5,
+          "A": 0
+        }
+      },
+      "CSA502048": {
+        "short": {
+          "frames": 2914,
+          "improved": 112,
+          "atLeast25": 94,
+          "hidden": 1465,
+          "requirements": 5599,
+          "depthP95": 18,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 58,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 26
+          }
+        },
+        "strict": {
+          "frames": 3537,
+          "improved": 41,
+          "atLeast25": 41,
+          "hidden": 1253,
+          "requirements": 7327,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 75377,
+          "replay": 93897,
+          "supports": 2338321,
+          "splitTrials": 2027,
+          "splitOptions": 3285,
+          "completedSplits": 343,
+          "trials": 7824,
+          "deletions": 699
+        },
+        "stages": {
+          "C": {
+            "states": 82568,
+            "supports": 1398400,
+            "exhausted": 31,
+            "framesSaved": 718
+          },
+          "S": {
+            "states": 6917,
+            "supports": 0,
+            "exhausted": 1,
+            "framesSaved": 26
+          },
+          "A": {
+            "states": 79789,
+            "supports": 939921,
+            "exhausted": 55,
+            "framesSaved": 86
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 18.886390000001484,
+        "searchPlusValidationMsP95": 18.983727000002546,
+        "searchValidationQualityMsP95": 21.271483999997145,
+        "qualityMsP95": 3.291030000000319,
+        "strictStage": {
+          "P": 80,
+          "C": 31,
+          "S": 5,
+          "A": 5
+        }
+      },
+      "CSA752048": {
+        "short": {
+          "frames": 2910,
+          "improved": 112,
+          "atLeast25": 94,
+          "hidden": 1455,
+          "requirements": 5587,
+          "depthP95": 19,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 58,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 24
+          }
+        },
+        "strict": {
+          "frames": 3537,
+          "improved": 41,
+          "atLeast25": 41,
+          "hidden": 1253,
+          "requirements": 7327,
+          "depthP95": 24,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 75149,
+          "replay": 95627,
+          "supports": 2402003,
+          "splitTrials": 1863,
+          "splitOptions": 3283,
+          "completedSplits": 320,
+          "trials": 7540,
+          "deletions": 716
+        },
+        "stages": {
+          "C": {
+            "states": 91307,
+            "supports": 1581366,
+            "exhausted": 3,
+            "framesSaved": 724
+          },
+          "S": {
+            "states": 7091,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 27
+          },
+          "A": {
+            "states": 72378,
+            "supports": 820637,
+            "exhausted": 59,
+            "framesSaved": 83
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 17.592298000000483,
+        "searchPlusValidationMsP95": 17.698389000000134,
+        "searchValidationQualityMsP95": 20.442415999999866,
+        "qualityMsP95": 3.352193000000625,
+        "strictStage": {
+          "P": 80,
+          "C": 31,
+          "S": 5,
+          "A": 5
+        }
+      }
+    }
+  },
+  "all": {
+    "cases": 165,
+    "originalFrames": 6071,
+    "P": {
+      "frames": 4968,
+      "improved": 0,
+      "atLeast25": 32,
+      "hidden": 1754,
+      "requirements": 10246,
+      "depthP95": 24,
+      "coverageP95": 26,
+      "increases": {
+        "hidden": 0,
+        "blockers": 0,
+        "depth": 0,
+        "peakCoverage": 0
+      }
+    },
+    "policies": {
+      "C512": {
+        "short": {
+          "frames": 4015,
+          "improved": 154,
+          "atLeast25": 122,
+          "hidden": 2040,
+          "requirements": 7651,
+          "depthP95": 20,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 93,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 18
+          }
+        },
+        "strict": {
+          "frames": 4747,
+          "improved": 52,
+          "atLeast25": 60,
+          "hidden": 1659,
+          "requirements": 9631,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 32447,
+          "replay": 40693,
+          "supports": 1191486,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 2276,
+          "deletions": 0
+        },
+        "stages": {
+          "C": {
+            "states": 73140,
+            "supports": 1191486,
+            "exhausted": 106,
+            "framesSaved": 953
+          },
+          "S": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 5.233578000000023,
+        "searchPlusValidationMsP95": 5.340519000000029,
+        "searchValidationQualityMsP95": 7.540198000000146,
+        "qualityMsP95": 2.4678340000009484,
+        "strictStage": {
+          "P": 113,
+          "C": 52,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CS512": {
+        "short": {
+          "frames": 4028,
+          "improved": 154,
+          "atLeast25": 122,
+          "hidden": 2056,
+          "requirements": 7710,
+          "depthP95": 20,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 91,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 18
+          }
+        },
+        "strict": {
+          "frames": 4723,
+          "improved": 55,
+          "atLeast25": 62,
+          "hidden": 1660,
+          "requirements": 9584,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 27402,
+          "replay": 39655,
+          "supports": 983065,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 1965,
+          "deletions": 601
+        },
+        "stages": {
+          "C": {
+            "states": 61216,
+            "supports": 983065,
+            "exhausted": 115,
+            "framesSaved": 918
+          },
+          "S": {
+            "states": 5841,
+            "supports": 0,
+            "exhausted": 19,
+            "framesSaved": 22
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 4.650932999999895,
+        "searchPlusValidationMsP95": 4.713026999999784,
+        "searchValidationQualityMsP95": 7.061086000000159,
+        "qualityMsP95": 3.0038230000000112,
+        "strictStage": {
+          "P": 110,
+          "C": 49,
+          "S": 6,
+          "A": 0
+        }
+      },
+      "CSA50512": {
+        "short": {
+          "frames": 4026,
+          "improved": 152,
+          "atLeast25": 124,
+          "hidden": 2060,
+          "requirements": 7695,
+          "depthP95": 20,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 89,
+            "blockers": 0,
+            "depth": 3,
+            "peakCoverage": 22
+          }
+        },
+        "strict": {
+          "frames": 4728,
+          "improved": 51,
+          "atLeast25": 60,
+          "hidden": 1649,
+          "requirements": 9586,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 33414,
+          "replay": 42026,
+          "supports": 1040814,
+          "splitTrials": 751,
+          "splitOptions": 4251,
+          "completedSplits": 61,
+          "trials": 3441,
+          "deletions": 446
+        },
+        "stages": {
+          "C": {
+            "states": 48138,
+            "supports": 767322,
+            "exhausted": 119,
+            "framesSaved": 859
+          },
+          "S": {
+            "states": 4294,
+            "supports": 0,
+            "exhausted": 39,
+            "framesSaved": 13
+          },
+          "A": {
+            "states": 23008,
+            "supports": 273492,
+            "exhausted": 105,
+            "framesSaved": 70
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 5.658819999999878,
+        "searchPlusValidationMsP95": 5.736006999999972,
+        "searchValidationQualityMsP95": 8.143427999999403,
+        "qualityMsP95": 3.1153710000007777,
+        "strictStage": {
+          "P": 114,
+          "C": 44,
+          "S": 3,
+          "A": 4
+        }
+      },
+      "CSA75512": {
+        "short": {
+          "frames": 4022,
+          "improved": 155,
+          "atLeast25": 125,
+          "hidden": 2059,
+          "requirements": 7692,
+          "depthP95": 20,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 92,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 19
+          }
+        },
+        "strict": {
+          "frames": 4721,
+          "improved": 54,
+          "atLeast25": 63,
+          "hidden": 1656,
+          "requirements": 9578,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 32769,
+          "replay": 42692,
+          "supports": 1099398,
+          "splitTrials": 426,
+          "splitOptions": 4262,
+          "completedSplits": 16,
+          "trials": 2922,
+          "deletions": 455
+        },
+        "stages": {
+          "C": {
+            "states": 61216,
+            "supports": 983065,
+            "exhausted": 115,
+            "framesSaved": 918
+          },
+          "S": {
+            "states": 4301,
+            "supports": 0,
+            "exhausted": 36,
+            "framesSaved": 13
+          },
+          "A": {
+            "states": 9944,
+            "supports": 116333,
+            "exhausted": 106,
+            "framesSaved": 15
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 5.486380000000054,
+        "searchPlusValidationMsP95": 5.55996099999993,
+        "searchValidationQualityMsP95": 8.04639600000155,
+        "qualityMsP95": 2.982908999999381,
+        "strictStage": {
+          "P": 111,
+          "C": 48,
+          "S": 4,
+          "A": 2
+        }
+      },
+      "C1024": {
+        "short": {
+          "frames": 3949,
+          "improved": 154,
+          "atLeast25": 124,
+          "hidden": 2059,
+          "requirements": 7477,
+          "depthP95": 19,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 97,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 19
+          }
+        },
+        "strict": {
+          "frames": 4763,
+          "improved": 48,
+          "atLeast25": 58,
+          "hidden": 1661,
+          "requirements": 9675,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 47889,
+          "replay": 62739,
+          "supports": 1882288,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 3064,
+          "deletions": 0
+        },
+        "stages": {
+          "C": {
+            "states": 110628,
+            "supports": 1882288,
+            "exhausted": 45,
+            "framesSaved": 1019
+          },
+          "S": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 9.495882999999594,
+        "searchPlusValidationMsP95": 9.591245000000072,
+        "searchValidationQualityMsP95": 11.78607799999918,
+        "qualityMsP95": 2.4907490000005055,
+        "strictStage": {
+          "P": 117,
+          "C": 48,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CS1024": {
+        "short": {
+          "frames": 3933,
+          "improved": 154,
+          "atLeast25": 124,
+          "hidden": 2037,
+          "requirements": 7454,
+          "depthP95": 18,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 93,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 18
+          }
+        },
+        "strict": {
+          "frames": 4731,
+          "improved": 52,
+          "atLeast25": 61,
+          "hidden": 1656,
+          "requirements": 9614,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 42348,
+          "replay": 62121,
+          "supports": 1624020,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 2808,
+          "deletions": 792
+        },
+        "stages": {
+          "C": {
+            "states": 96590,
+            "supports": 1624020,
+            "exhausted": 68,
+            "framesSaved": 1004
+          },
+          "S": {
+            "states": 7879,
+            "supports": 0,
+            "exhausted": 4,
+            "framesSaved": 31
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 7.822780000000421,
+        "searchPlusValidationMsP95": 7.946716000000379,
+        "searchValidationQualityMsP95": 10.409560999998575,
+        "qualityMsP95": 2.844779999999446,
+        "strictStage": {
+          "P": 113,
+          "C": 47,
+          "S": 5,
+          "A": 0
+        }
+      },
+      "CSA501024": {
+        "short": {
+          "frames": 3885,
+          "improved": 155,
+          "atLeast25": 130,
+          "hidden": 1956,
+          "requirements": 7347,
+          "depthP95": 19,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 81,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 27
+          }
+        },
+        "strict": {
+          "frames": 4671,
+          "improved": 59,
+          "atLeast25": 65,
+          "hidden": 1638,
+          "requirements": 9444,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 58155,
+          "replay": 72255,
+          "supports": 1824426,
+          "splitTrials": 1463,
+          "splitOptions": 4233,
+          "completedSplits": 185,
+          "trials": 6095,
+          "deletions": 615
+        },
+        "stages": {
+          "C": {
+            "states": 75755,
+            "supports": 1253280,
+            "exhausted": 91,
+            "framesSaved": 953
+          },
+          "S": {
+            "states": 5879,
+            "supports": 0,
+            "exhausted": 18,
+            "framesSaved": 23
+          },
+          "A": {
+            "states": 48776,
+            "supports": 571146,
+            "exhausted": 94,
+            "framesSaved": 107
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 10.877745999998297,
+        "searchPlusValidationMsP95": 10.963284999997995,
+        "searchValidationQualityMsP95": 13.165302999999767,
+        "qualityMsP95": 3.4962209999998777,
+        "strictStage": {
+          "P": 106,
+          "C": 47,
+          "S": 4,
+          "A": 8
+        }
+      },
+      "CSA751024": {
+        "short": {
+          "frames": 3888,
+          "improved": 155,
+          "atLeast25": 130,
+          "hidden": 2002,
+          "requirements": 7329,
+          "depthP95": 18,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 88,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 22
+          }
+        },
+        "strict": {
+          "frames": 4689,
+          "improved": 55,
+          "atLeast25": 65,
+          "hidden": 1643,
+          "requirements": 9493,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 56707,
+          "replay": 74876,
+          "supports": 1929027,
+          "splitTrials": 927,
+          "splitOptions": 4225,
+          "completedSplits": 108,
+          "trials": 5179,
+          "deletions": 687
+        },
+        "stages": {
+          "C": {
+            "states": 96590,
+            "supports": 1624020,
+            "exhausted": 68,
+            "framesSaved": 1004
+          },
+          "S": {
+            "states": 6755,
+            "supports": 0,
+            "exhausted": 15,
+            "framesSaved": 27
+          },
+          "A": {
+            "states": 28238,
+            "supports": 305007,
+            "exhausted": 100,
+            "framesSaved": 49
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 10.030452999999397,
+        "searchPlusValidationMsP95": 10.11071499999889,
+        "searchValidationQualityMsP95": 12.332488999999441,
+        "qualityMsP95": 3.1725449999994453,
+        "strictStage": {
+          "P": 110,
+          "C": 46,
+          "S": 4,
+          "A": 5
+        }
+      },
+      "C2048": {
+        "short": {
+          "frames": 3937,
+          "improved": 154,
+          "atLeast25": 124,
+          "hidden": 2045,
+          "requirements": 7459,
+          "depthP95": 19,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 99,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 19
+          }
+        },
+        "strict": {
+          "frames": 4767,
+          "improved": 47,
+          "atLeast25": 58,
+          "hidden": 1661,
+          "requirements": 9686,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 52591,
+          "replay": 70401,
+          "supports": 2142347,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 3252,
+          "deletions": 0
+        },
+        "stages": {
+          "C": {
+            "states": 122992,
+            "supports": 2142347,
+            "exhausted": 0,
+            "framesSaved": 1031
+          },
+          "S": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 12.61260399999992,
+        "searchPlusValidationMsP95": 12.758604999999989,
+        "searchValidationQualityMsP95": 14.97161799999958,
+        "qualityMsP95": 2.3875660000003336,
+        "strictStage": {
+          "P": 118,
+          "C": 47,
+          "S": 0,
+          "A": 0
+        }
+      },
+      "CS2048": {
+        "short": {
+          "frames": 3904,
+          "improved": 154,
+          "atLeast25": 125,
+          "hidden": 2023,
+          "requirements": 7396,
+          "depthP95": 19,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 95,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 19
+          }
+        },
+        "strict": {
+          "frames": 4734,
+          "improved": 51,
+          "atLeast25": 61,
+          "hidden": 1658,
+          "requirements": 9618,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 52334,
+          "replay": 78631,
+          "supports": 2124611,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "trials": 3244,
+          "deletions": 868
+        },
+        "stages": {
+          "C": {
+            "states": 122283,
+            "supports": 2124611,
+            "exhausted": 4,
+            "framesSaved": 1031
+          },
+          "S": {
+            "states": 8682,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 33
+          },
+          "A": {
+            "states": 0,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 0
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 12.387002999999822,
+        "searchPlusValidationMsP95": 12.472442000000228,
+        "searchValidationQualityMsP95": 14.980925999998362,
+        "qualityMsP95": 2.970191000000341,
+        "strictStage": {
+          "P": 114,
+          "C": 46,
+          "S": 5,
+          "A": 0
+        }
+      },
+      "CSA502048": {
+        "short": {
+          "frames": 3806,
+          "improved": 155,
+          "atLeast25": 133,
+          "hidden": 1962,
+          "requirements": 7154,
+          "depthP95": 18,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 81,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 35
+          }
+        },
+        "strict": {
+          "frames": 4695,
+          "improved": 55,
+          "atLeast25": 64,
+          "hidden": 1649,
+          "requirements": 9519,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 97555,
+          "replay": 121053,
+          "supports": 3092796,
+          "splitTrials": 2489,
+          "splitOptions": 4224,
+          "completedSplits": 406,
+          "trials": 9802,
+          "deletions": 846
+        },
+        "stages": {
+          "C": {
+            "states": 110715,
+            "supports": 1884565,
+            "exhausted": 44,
+            "framesSaved": 1021
+          },
+          "S": {
+            "states": 8451,
+            "supports": 0,
+            "exhausted": 2,
+            "framesSaved": 32
+          },
+          "A": {
+            "states": 99442,
+            "supports": 1208231,
+            "exhausted": 70,
+            "framesSaved": 109
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 19.065275999999358,
+        "searchPlusValidationMsP95": 19.171175999998013,
+        "searchValidationQualityMsP95": 21.37373800000023,
+        "qualityMsP95": 3.3159749999999804,
+        "strictStage": {
+          "P": 110,
+          "C": 45,
+          "S": 5,
+          "A": 5
+        }
+      },
+      "CSA752048": {
+        "short": {
+          "frames": 3800,
+          "improved": 155,
+          "atLeast25": 133,
+          "hidden": 1946,
+          "requirements": 7139,
+          "depthP95": 19,
+          "coverageP95": 23,
+          "increases": {
+            "hidden": 81,
+            "blockers": 0,
+            "depth": 2,
+            "peakCoverage": 33
+          }
+        },
+        "strict": {
+          "frames": 4695,
+          "improved": 55,
+          "atLeast25": 64,
+          "hidden": 1649,
+          "requirements": 9519,
+          "depthP95": 24,
+          "coverageP95": 24,
+          "increases": {
+            "hidden": 0,
+            "blockers": 0,
+            "depth": 0,
+            "peakCoverage": 0
+          }
+        },
+        "work": {
+          "propagation": 97414,
+          "replay": 123021,
+          "supports": 3173935,
+          "splitTrials": 2294,
+          "splitOptions": 4222,
+          "completedSplits": 377,
+          "trials": 9472,
+          "deletions": 868
+        },
+        "stages": {
+          "C": {
+            "states": 122283,
+            "supports": 2124611,
+            "exhausted": 4,
+            "framesSaved": 1031
+          },
+          "S": {
+            "states": 8682,
+            "supports": 0,
+            "exhausted": 0,
+            "framesSaved": 33
+          },
+          "A": {
+            "states": 89470,
+            "supports": 1049324,
+            "exhausted": 74,
+            "framesSaved": 104
+          }
+        },
+        "fallbacks": 0,
+        "searchMsP95": 17.97269299999971,
+        "searchPlusValidationMsP95": 18.123018999999886,
+        "searchValidationQualityMsP95": 21.36533800000052,
+        "qualityMsP95": 3.539776999999958,
+        "strictStage": {
+          "P": 110,
+          "C": 45,
+          "S": 5,
+          "A": 5
+        }
+      }
+    }
+  }
+}

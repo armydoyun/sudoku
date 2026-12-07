@@ -1,0 +1,224 @@
+{
+  "baseline": {
+    "CSA752048": {
+      "searchMsP95": 23.882228999999995,
+      "searchPlusValidationMsP95": 24.002590999999995,
+      "searchValidationQualityMsP95": 27.212273000000096,
+      "qualityMsP95": 3.7613440000000082
+    },
+    "CSA502048": {
+      "searchMsP95": 20.669262999999987,
+      "searchPlusValidationMsP95": 21.005449999999982,
+      "searchValidationQualityMsP95": 26.462282000000002,
+      "qualityMsP95": 3.5828950000000077
+    },
+    "CS2048": {
+      "searchMsP95": 14.474297000000206,
+      "searchPlusValidationMsP95": 14.63644099999999,
+      "searchValidationQualityMsP95": 17.594052999999917,
+      "qualityMsP95": 3.0999769999998534
+    },
+    "C2048": {
+      "searchMsP95": 15.314378000000488,
+      "searchPlusValidationMsP95": 15.43454900000097,
+      "searchValidationQualityMsP95": 19.654496000001473,
+      "qualityMsP95": 2.9658349999999984
+    },
+    "CSA751024": {
+      "searchMsP95": 11.084863000000013,
+      "searchPlusValidationMsP95": 11.194158000000016,
+      "searchValidationQualityMsP95": 14.37736000000001,
+      "qualityMsP95": 3.427961999999752
+    },
+    "CSA501024": {
+      "searchMsP95": 11.392057000000023,
+      "searchPlusValidationMsP95": 11.495383000000004,
+      "searchValidationQualityMsP95": 14.442067999999978,
+      "qualityMsP95": 3.7852709999997387
+    },
+    "CS1024": {
+      "searchMsP95": 8.701557000000008,
+      "searchPlusValidationMsP95": 8.791461999999996,
+      "searchValidationQualityMsP95": 11.504205000000184,
+      "qualityMsP95": 2.861256000000026
+    },
+    "C1024": {
+      "searchMsP95": 9.546713000000068,
+      "searchPlusValidationMsP95": 9.640093999999976,
+      "searchValidationQualityMsP95": 11.588212000000112,
+      "qualityMsP95": 2.947997999999984
+    },
+    "CSA75512": {
+      "searchMsP95": 6.152331000000004,
+      "searchPlusValidationMsP95": 6.2443099999999845,
+      "searchValidationQualityMsP95": 8.232530999999994,
+      "qualityMsP95": 3.0174919999999474
+    },
+    "CSA50512": {
+      "searchMsP95": 5.436261000000002,
+      "searchPlusValidationMsP95": 5.523383000000024,
+      "searchValidationQualityMsP95": 7.656501000000162,
+      "qualityMsP95": 3.3131280000002334
+    },
+    "CS512": {
+      "searchMsP95": 4.8715799999999945,
+      "searchPlusValidationMsP95": 5.051760000000002,
+      "searchValidationQualityMsP95": 7.520035000000462,
+      "qualityMsP95": 2.93554899999981
+    },
+    "C512": {
+      "searchMsP95": 5.32947999999999,
+      "searchPlusValidationMsP95": 5.4145679999999174,
+      "searchValidationQualityMsP95": 8.30403699999988,
+      "qualityMsP95": 2.661124999999629
+    }
+  },
+  "holdout": {
+    "CSA752048": {
+      "searchMsP95": 19.010981000000356,
+      "searchPlusValidationMsP95": 19.156510000000708,
+      "searchValidationQualityMsP95": 22.186581999998452,
+      "qualityMsP95": 3.3255269999999655
+    },
+    "CSA502048": {
+      "searchMsP95": 19.71262899999965,
+      "searchPlusValidationMsP95": 19.824467999999797,
+      "searchValidationQualityMsP95": 23.738562000000456,
+      "qualityMsP95": 3.4387619999997696
+    },
+    "CS2048": {
+      "searchMsP95": 11.70730199999889,
+      "searchPlusValidationMsP95": 11.793150999999853,
+      "searchValidationQualityMsP95": 14.160423000000264,
+      "qualityMsP95": 2.9178869999996095
+    },
+    "C2048": {
+      "searchMsP95": 12.250552000000425,
+      "searchPlusValidationMsP95": 12.350263000000268,
+      "searchValidationQualityMsP95": 14.630186000000322,
+      "qualityMsP95": 2.430586999999832
+    },
+    "CSA751024": {
+      "searchMsP95": 9.653512000000774,
+      "searchPlusValidationMsP95": 9.725099999999657,
+      "searchValidationQualityMsP95": 11.906520000000455,
+      "qualityMsP95": 3.0947639999994863
+    },
+    "CSA501024": {
+      "searchMsP95": 9.970825000000332,
+      "searchPlusValidationMsP95": 10.031546000000162,
+      "searchValidationQualityMsP95": 12.676653000000442,
+      "qualityMsP95": 3.226972000000387
+    },
+    "CS1024": {
+      "searchMsP95": 7.833574999998746,
+      "searchPlusValidationMsP95": 7.8911019999995915,
+      "searchValidationQualityMsP95": 9.892315000000963,
+      "qualityMsP95": 2.8253620000004958
+    },
+    "C1024": {
+      "searchMsP95": 9.715249000000767,
+      "searchPlusValidationMsP95": 9.816070999999283,
+      "searchValidationQualityMsP95": 12.153843000000052,
+      "qualityMsP95": 2.47658599999977
+    },
+    "CSA75512": {
+      "searchMsP95": 5.644645999999739,
+      "searchPlusValidationMsP95": 5.7666849999995975,
+      "searchValidationQualityMsP95": 7.851932000001398,
+      "qualityMsP95": 2.597899000000325
+    },
+    "CSA50512": {
+      "searchMsP95": 5.681540999999925,
+      "searchPlusValidationMsP95": 6.256337000000713,
+      "searchValidationQualityMsP95": 8.214982000001328,
+      "qualityMsP95": 3.002694999999221
+    },
+    "CS512": {
+      "searchMsP95": 4.910428999999567,
+      "searchPlusValidationMsP95": 4.955297000000428,
+      "searchValidationQualityMsP95": 7.610541000000012,
+      "qualityMsP95": 2.8488579999993817
+    },
+    "C512": {
+      "searchMsP95": 6.140884000000369,
+      "searchPlusValidationMsP95": 6.212021000001187,
+      "searchValidationQualityMsP95": 7.9619919999995545,
+      "qualityMsP95": 2.488188999999693
+    }
+  },
+  "all": {
+    "CSA752048": {
+      "searchMsP95": 19.965296000000308,
+      "searchPlusValidationMsP95": 20.068562000000384,
+      "searchValidationQualityMsP95": 22.823953000000074,
+      "qualityMsP95": 3.3560360000010405
+    },
+    "CSA502048": {
+      "searchMsP95": 20.23106100000041,
+      "searchPlusValidationMsP95": 20.343941000000086,
+      "searchValidationQualityMsP95": 23.79584799999975,
+      "qualityMsP95": 3.4754329999999527
+    },
+    "CS2048": {
+      "searchMsP95": 12.26750600000014,
+      "searchPlusValidationMsP95": 12.348017000000254,
+      "searchValidationQualityMsP95": 15.129918000000544,
+      "qualityMsP95": 2.9591490000002523
+    },
+    "C2048": {
+      "searchMsP95": 13.77398600000015,
+      "searchPlusValidationMsP95": 13.890471999999136,
+      "searchValidationQualityMsP95": 16.487855999999738,
+      "qualityMsP95": 2.768185999999787
+    },
+    "CSA751024": {
+      "searchMsP95": 9.898612999999386,
+      "searchPlusValidationMsP95": 9.996180999999979,
+      "searchValidationQualityMsP95": 12.768303000000287,
+      "qualityMsP95": 3.2015249999985826
+    },
+    "CSA501024": {
+      "searchMsP95": 10.904351000000133,
+      "searchPlusValidationMsP95": 10.999805000000379,
+      "searchValidationQualityMsP95": 13.211600000000544,
+      "qualityMsP95": 3.373819000000367
+    },
+    "CS1024": {
+      "searchMsP95": 8.08470699999998,
+      "searchPlusValidationMsP95": 8.167561999999634,
+      "searchValidationQualityMsP95": 10.51501400000052,
+      "qualityMsP95": 2.861256000000026
+    },
+    "C1024": {
+      "searchMsP95": 9.715249000000767,
+      "searchPlusValidationMsP95": 9.816070999999283,
+      "searchValidationQualityMsP95": 12.153843000000052,
+      "qualityMsP95": 2.5429819999990286
+    },
+    "CSA75512": {
+      "searchMsP95": 5.72873299999992,
+      "searchPlusValidationMsP95": 5.804647000000841,
+      "searchValidationQualityMsP95": 7.938797999999224,
+      "qualityMsP95": 2.6313989999999876
+    },
+    "CSA50512": {
+      "searchMsP95": 5.67226699999992,
+      "searchPlusValidationMsP95": 5.76922399999998,
+      "searchValidationQualityMsP95": 8.196265000000494,
+      "qualityMsP95": 3.156591999999364
+    },
+    "CS512": {
+      "searchMsP95": 4.910428999999567,
+      "searchPlusValidationMsP95": 5.051760000000002,
+      "searchValidationQualityMsP95": 7.610541000000012,
+      "qualityMsP95": 2.93554899999981
+    },
+    "C512": {
+      "searchMsP95": 5.948324000000866,
+      "searchPlusValidationMsP95": 6.014374000000316,
+      "searchValidationQualityMsP95": 7.97545799999898,
+      "qualityMsP95": 2.6178800000000138
+    }
+  }
+}

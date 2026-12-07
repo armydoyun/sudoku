@@ -1,0 +1,21 @@
+{
+  "cases": 165,
+  "plans": 1980,
+  "replays": 7530,
+  "seedReplays": 165,
+  "controls": [
+    "state-counter-overflow",
+    "support-counter-overflow",
+    "wrong-stage-ceiling",
+    "wrong-root",
+    "duplicate-branch",
+    "false-terminal",
+    "wrong-quality-selection"
+  ],
+  "limitations": [
+    "coverage not independently rendered",
+    "counters checked from recorded values not independently instrumented",
+    "only checkpoint alternatives checked, not all discarded candidates",
+    "no browser or human validation"
+  ]
+}
