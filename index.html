@@ -134,16 +134,14 @@
             <!-- 힌트: 다음 숫자(확정까지의 근거를 장면으로) · 다음 한 수(지금 쓸 수 있는 해법 하나). 설명은 판 위 그림 -->
             <section id="hint-panel" class="hint-panel" aria-label="힌트">
               <div class="hint-buttons">
-                <button id="hint" aria-describedby="hint-help" class="btn btn-small" type="button"><span class="btn-label">다음 숫자</span><kbd></kbd></button>
-                <button id="hint-step" aria-describedby="hint-help" class="btn btn-small" type="button"><span class="btn-label">다음 한 수</span><kbd></kbd></button>
-                <button id="fill-all" class="btn btn-small hint-fill" type="button"><span data-icon="edit"></span><span class="btn-label">전체 채우기</span><kbd></kbd></button>
+                <button id="hint" aria-description="숫자 확정에 이르는 근거를 찾아요" class="btn btn-small" type="button"><span class="btn-label">다음 숫자</span><kbd></kbd></button>
+                <button id="hint-step" aria-description="지금 쓸 해법 하나를 찾아요. 후보를 지울 수도 있어요" class="btn btn-small" type="button"><span class="btn-label">다음 한 수</span><kbd></kbd></button>
                 <button id="fill-notes" class="btn btn-small hint-fill" type="button"><span data-icon="edit"></span><span class="btn-label">선택 채우기</span><kbd></kbd></button>
                 <!-- 색칠 모드: 숫자 현황 자리에 색 견본 줄, 숫자 키 1–6은 고른 칸에 색, 0은 지우기 -->
                 <button id="color-mode" class="btn btn-small btn-toggle" type="button" aria-pressed="false"><span data-icon="paint"></span><span class="btn-label">색칠</span><kbd></kbd></button>
                 <button id="strip-mode" class="btn btn-small btn-toggle" type="button" aria-pressed="false"><span data-icon="hash"></span><span class="btn-label">후보 위치 보기</span><kbd></kbd></button>
                 <button id="open-play-tools" class="btn btn-small" type="button"><span data-icon="sliders"></span><span class="btn-label">풀이 도구</span><kbd></kbd></button>
               </div>
-              <p id="hint-help" class="hint-help">다음 숫자는 숫자 확정에 이르는 근거를, 다음 한 수는 지금 쓸 해법 하나를 찾아요. 한 수는 후보를 지우는 것일 수도 있어요.</p>
             </section>
           </div>
           <!-- 넓은 화면에서 힌트 설명 카드가 머무는 자리: 키보드 안내 위에 겹쳐 놓는다(js/ui/game.js layoutHint) -->
@@ -185,8 +183,8 @@
           <div class="strip-slot">
             <div id="digit-strip" class="digit-strip" role="group" aria-label="숫자 현황"></div>
             <div id="color-strip" class="color-strip is-invisible" role="group" aria-label="색 견본"></div>
+            <div id="candidate-tools" class="candidate-tools is-invisible" role="group" aria-label="후보 강조 도구"></div>
           </div>
-          <div id="candidate-tools" class="candidate-tools is-invisible" role="group" aria-label="후보 강조 도구"></div>
           <!-- 직접 입력(편집) 중에만: [비우기 | 검사하고 시작] -->
           <div id="edit-bar" class="edit-bar" role="group" aria-label="직접 입력"></div>
           <!-- 좁은 화면에서 힌트 설명 카드가 머무는 자리: 숫자 패드 위에 겹쳐 놓는다(힌트를 보는 동안 패드는 쓰지 않는다) -->

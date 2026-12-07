@@ -220,7 +220,6 @@ export const mountGame = ({
   let ghosted = new Set();
   const hintBtn = /** @type {HTMLButtonElement} */ ($("hint"));
   const stepBtn = /** @type {HTMLButtonElement} */ ($("hint-step"));
-  const fillAllBtn = /** @type {HTMLButtonElement} */ ($("fill-all"));
   const fillBtn = /** @type {HTMLButtonElement} */ ($("fill-notes"));
   const hintCard = $("hint-card");
   const hintText = $("hint-text");
@@ -829,9 +828,25 @@ export const mountGame = ({
     onClick: () => doRedo(),
   });
   const pauseBtn = button({ id: "pause", label: "일시정지", icon: "pause", kbd: " ", onClick: () => pause() });
-  padEl.append(el("div", { id: "active-digit", class: "active-digit is-invisible" }), ...padKeys, eraseKey);
+  const fillAllBtn = button({
+    id: "fill-all",
+    label: "전체 채우기",
+    kbd: " ",
+    onClick: () => doFill(false),
+  });
+  const applyDigitBtn = button({
+    id: "apply-active-digit",
+    label: "고른 칸에 적용",
+    size: "s",
+    onClick: () => input(activeDigit),
+  });
+  padEl.append(
+    el("div", { class: "active-digit" }, el("span", { id: "active-digit" }), applyDigitBtn),
+    ...padKeys,
+    eraseKey
+  );
   playControls.append(
-    el("div", { class: "pad-tools" }, noteBtn, multiBtn, undoBtn, redoBtn, pauseBtn, removeBtn),
+    el("div", { class: "pad-tools" }, noteBtn, multiBtn, pauseBtn, undoBtn, redoBtn, fillAllBtn, removeBtn),
     el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn, allBtn)
   );
 
@@ -1036,8 +1051,9 @@ export const mountGame = ({
     removeBtn.disabled = !canRemove || locked || Boolean(hs);
     removeBtn.setAttribute("aria-pressed", String(removeNotes));
     padEl.classList.toggle("is-digit-first", digitFirst());
-    $("active-digit").textContent = activeDigit ? `입력 숫자 ${activeDigit}` : "입력 숫자 고르기";
-    $("active-digit").classList.toggle("is-invisible", !arming || Boolean(hs) || locked);
+    $("active-digit").textContent =
+      activeDigit && arming && !hs && !locked ? `입력 숫자 ${activeDigit}` : "입력 숫자 고르기";
+    applyDigitBtn.disabled = !arming || Boolean(hs) || locked || !activeDigit || selected < 0;
     toolsBtn.disabled = stripMode.disabled = locked || Boolean(hs) || editing;
     // 관리 창이 열려 시계가 멈춘 동안에는 판을 가리고 접근성 트리에서도 뺀다(창을 닫으면 그대로 돌아온다)
     const hidden = locked || (covered() && !editing);
@@ -1396,8 +1412,8 @@ export const mountGame = ({
   /** @param {number} digit @param {boolean} invert */
   const enterDigit = (digit, invert = false) => {
     if (!game || paused || finished || hs) return;
-    if (!digit || !digitFirst() || colorMode() || selection.size > 1 || multiSelectMode) return input(digit, invert);
-    if (invert) return input(digit, false, true);
+    if (!digit || invert || !digitFirst() || colorMode() || selection.size > 1 || multiSelectMode)
+      return input(digit, invert);
     activeDigit = activeDigit === digit ? 0 : digit;
     render();
     announce(activeDigit ? `${activeDigit} 선택. 빈칸을 눌러 적용해요` : "입력할 숫자 선택을 해제했어요");
@@ -1409,9 +1425,8 @@ export const mountGame = ({
    * 메모 모드에서 Shift+숫자는 고른 칸 모두에서 그 숫자를 뺀다(일부 칸에만 보여도 넣지 않는 명시적 제거).
    * @param {number} value
    * @param {boolean} [invert] 이번 한 번만 반대 모드로(Shift+숫자)
-   * @param {boolean} [direct] 숫자 우선에서 선택 칸에 현재 모드로 명시 입력
    */
-  const input = (value, invert = false, direct = false) => {
+  const input = (value, invert = false) => {
     if (!game || paused || finished || hs || selected < 0) return;
     // 색칠 모드: 1–6은 색, 0(지우기)은 색 지우기, 7–9는 쓰지 않는다
     if (colorMode() && !invert) {
@@ -1421,11 +1436,11 @@ export const mountGame = ({
       return;
     }
     const multi = selection.size > 1;
-    const asNote = !editing && (eliminates() || (!colorMode() && noteMode() !== (value !== 0 && !direct && invert)));
+    const asNote = !editing && (eliminates() || (!colorMode() && noteMode() !== (value !== 0 && invert)));
     const view = noteView();
     let changed = false;
     if (value === 0) changed = clearCells(game, selection, selected, { notesOnly: asNote, ...view });
-    else if (multi && !editing && (noteMode() || eliminates()) && ((!direct && invert) || removeNotes))
+    else if (multi && !editing && (noteMode() || eliminates()) && (invert || removeNotes))
       changed = setNotes(game, selection, value, false, selected, view);
     else if (multi && !asNote) {
       announce("여러 칸을 고른 상태에서는 메모나 지우기만 할 수 있어요");
@@ -2039,7 +2054,6 @@ export const mountGame = ({
 
   hintBtn.addEventListener("click", () => hintForward("digit"));
   stepBtn.addEventListener("click", () => hintForward("step"));
-  fillAllBtn.addEventListener("click", () => doFill(false));
   fillBtn.addEventListener("click", () => doFill(true));
 
   /** 되돌리기·다시 하기: 바뀐 조작의 중심 칸으로 옮겨 간다(힌트를 보던 중이면 선택은 그대로)
@@ -2203,15 +2217,30 @@ export const mountGame = ({
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
     const moving = action === "UP" || action === "DOWN" || action === "LEFT" || action === "RIGHT";
     if (e.repeat && (hs || !moving)) {
-      if ((digit || action || e.key === "Escape") && !(hs && moving)) e.preventDefault();
+      if ((digit || action || e.key === "Escape" || (target?.closest(".cell") && e.key === "Enter")) && !(hs && moving))
+        e.preventDefault();
       return;
     }
-    if (digit) enterDigit(Number(digit[1]), e.shiftKey);
+    if (
+      target?.closest(".cell") &&
+      (e.code === "Enter" || e.code === "NumpadEnter") &&
+      digitFirst() &&
+      activeDigit &&
+      !colorMode() &&
+      selection.size === 1 &&
+      !multiSelectMode &&
+      !hs
+    )
+      input(activeDigit);
+    else if (digit) enterDigit(Number(digit[1]), e.shiftKey);
     else if (e.key === "Escape") {
       if (hs || findingHintType !== null) closeHint();
       else if (colorMode()) setColorMode(false);
-      else if (digitFirst() && activeDigit) enterDigit(activeDigit);
-      else if (candidateMask !== null) toggleStripMode();
+      else if (digitFirst() && activeDigit) {
+        activeDigit = 0;
+        render();
+        announce("입력할 숫자 선택을 해제했어요");
+      } else if (candidateMask !== null) toggleStripMode();
       else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
       else if (digitFocus) clearDigitFocus();
       else onHome();
@@ -2334,6 +2363,7 @@ export const mountGame = ({
       for (const b of [
         ...padKeys,
         eraseKey,
+        applyDigitBtn,
         noteBtn,
         multiBtn,
         rowBtn,

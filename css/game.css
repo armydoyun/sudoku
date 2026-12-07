@@ -747,15 +747,13 @@ body[data-screen="play"] .home {
 
 .active-digit {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   color: var(--accent);
   font-size: var(--text-s);
   font-weight: 800;
-}
-
-.hint-help {
-  margin: var(--space-1) 0 0;
-  color: var(--text-dim);
-  font-size: var(--text-s);
 }
 
 /* 숫자 패드: [1~5] [6~9 지우기] 두 줄 */
@@ -780,17 +778,29 @@ body[data-screen="play"] .home {
 
 .pad-tools {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
-/* [메모 | 다중 선택] / [되돌리기 · 다시 하기 | 일시정지]: 이름 있는 버튼은 두 칸, 아이콘 버튼은 한 칸 */
-.pad-tools > :not(.pad-history) {
+/* 메모·다중 선택·정지 / 되돌리기·다시 하기·메모 빼기 */
+.pad-tools > .btn {
+  --btn-px: var(--space-1);
   grid-column: span 2;
 }
 
 .pad-tools > .pad-history {
+  grid-column: span 1;
   aspect-ratio: auto;
+}
+
+@media (max-width: 680px), (pointer: coarse) {
+  .pad-tools > .btn > :is(.icon, kbd) {
+    display: none;
+  }
+
+  .pad-tools > .pad-history > .icon {
+    display: block;
+  }
 }
 
 .pad-units {
@@ -1023,7 +1033,7 @@ body[data-pad="hide"] .key-guide {
   gap: var(--space-1);
 }
 
-/* 넓은 화면의 오른쪽 칸(240px)에서는 보조 도구 버튼을 한 줄씩(이름과 키캡이 겹치지 않게). 좁으면 두 칸 격자로 */
+/* 오른쪽 칸에서는 보조 도구의 이름과 키캡에 한 줄씩 쓴다. */
 .hint-buttons > :is(.hint-fill, #color-mode, #strip-mode, #open-play-tools) {
   grid-column: 1 / -1;
 }
@@ -1682,6 +1692,7 @@ body[data-pad="hide"] .key-guide {
 }
 
 .candidate-tools {
+  grid-area: 2 / 1;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -1772,6 +1783,8 @@ body[data-pad="hide"] .key-guide {
 /* 숫자 현황과 색 견본은 한 자리에 겹쳐 두고 하나만 보인다(.is-invisible) → 판 아래 자리가 흔들리지 않는다 */
 .strip-slot {
   display: grid;
+  align-content: start;
+  gap: var(--space-2);
 }
 
 .strip-slot > :is(.digit-strip, .color-strip) {
@@ -1997,6 +2010,10 @@ body.is-editing :is(.share-game, .print-game) {
     grid-column: 2;
   }
 
+  .stage:not(.is-editing) .board-column {
+    grid-template-rows: var(--board-size) auto;
+  }
+
   .stage:not(.is-editing) .board-wrap {
     grid-area: 1 / 1;
   }
@@ -2006,7 +2023,7 @@ body.is-editing :is(.share-game, .print-game) {
   }
 
   .stage:not(.is-editing) :is(.hint-dock-pad, .input-controls) {
-    grid-area: 1 / 2;
+    grid-area: 1 / 2 / span 2;
     align-self: start;
   }
 
@@ -2014,8 +2031,8 @@ body.is-editing :is(.share-game, .print-game) {
     width: 100%;
   }
 
-  .stage:not(.is-editing) .candidate-tools {
-    grid-area: 3 / 1;
+  .stage:not(.is-editing) .hint-panel {
+    grid-row: 2;
   }
 
   .stage:not(.is-editing) .hint-dock-pad {
