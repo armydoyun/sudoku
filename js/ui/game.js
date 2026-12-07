@@ -2204,9 +2204,8 @@ export const mountGame = ({
       }
       return;
     }
-    if (hs && target?.closest('[role="radiogroup"], [role="slider"]')) return;
     if (hs && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
-      if (e.repeat) return;
+      if (e.repeat || target?.closest('[role="radiogroup"], [role="slider"]')) return;
       e.preventDefault();
       if (e.key === "ArrowLeft") hintBack();
       else if (e.key === "ArrowRight" && !atLastHintFrame()) goToFrame(hs.scene + 1);
