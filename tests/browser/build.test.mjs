@@ -1036,6 +1036,7 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   await page.locator("#records-reset").click();
   assert.equal(await page.locator("#records-reset").getAttribute("data-armed"), "1");
   await page.locator("#records-reset").click();
+  await page.locator("#records .notice-slot", { hasText: "기록을 지웠어요" }).waitFor();
   assert.equal(await level("easy", "wins").textContent(), "완료 0회");
   assert.equal(await stat("streak-best"), "0판");
   await page.locator("#records-close").click();
@@ -1240,6 +1241,7 @@ test("백업: 파일로 내보내고, 다른 기록 위에 가져오면 두 번 
   // 기록을 지운 뒤, 다른 게임의 백업이면 이유를 알리고 바꾸기는 그대로 막힌다
   await page.locator("#records-reset").click();
   await page.locator("#records-reset").click();
+  await page.locator("#records .notice-slot", { hasText: "기록을 지웠어요" }).waitFor();
   await page.evaluate(() => localStorage.removeItem("sudoku.library"));
   const pick = async (name, text) => {
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
@@ -2605,6 +2607,7 @@ test("메모: N으로 메모 모드, Shift+숫자는 이번만 반대 모드, �
   assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
   await page.reload();
   await page.locator("#continue-game").click();
+  await waitBoard(page);
   assert.ok((await cell(page, b).locator(".note").allTextContents()).includes(String(v)));
   await ctx.close();
 });
@@ -2868,6 +2871,7 @@ test("전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만
   await page.keyboard.press("Escape");
   await page.reload();
   await page.locator("#continue-game").click();
+  await waitBoard(page);
   assert.deepEqual(await boardDigits(page), generate(31, "expert").puzzle);
   assert.deepEqual(errors, []);
   await ctx.close();
