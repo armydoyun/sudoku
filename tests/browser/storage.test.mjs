@@ -203,12 +203,20 @@ test("같은 판의 두 탭 저장은 Web Lock을 기다리며, 패한 탭의 �
     assert.ok(pending.length >= 2, "두 탭 모두 저장 잠금을 기다린다");
     assert.deepEqual(await read(blocker, "sudoku.current"), previous);
     await blocker.close();
-    await two.locator("#save-status[open]").waitFor();
-    const current = await read(one, "sudoku.current");
-    assert.equal(current.board[cells[0]], String(made.solution[cells[0]]));
-    assert.equal(current.board[cells[1]], "0");
-    assert.equal(await cell(two, cells[1]).textContent(), String(made.solution[cells[1]]));
-    assert.equal((await read(one, "sudoku.rev")).n, previousRev.n + 1);
+    const loser = await Promise.any(
+      [one, two].map(async (page, i) => {
+        await page.locator("#save-status[open]").waitFor();
+        return i;
+      })
+    );
+    const loserPage = [one, two][loser];
+    const current = await read(loserPage, "sudoku.current");
+    const wonCell = cells[1 - loser];
+    const lostCell = cells[loser];
+    assert.equal(current.board[wonCell], String(made.solution[wonCell]));
+    assert.equal(current.board[lostCell], "0");
+    assert.equal(await cell(loserPage, lostCell).textContent(), String(made.solution[lostCell]));
+    assert.equal((await read(loserPage, "sudoku.rev")).n, previousRev.n + 1);
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();
@@ -253,7 +261,8 @@ test("같은 마지막 수를 동시에 완료하거나 오래된 탭에서 완�
     assert.equal((await read(one, "sudoku.records")).levels.easy.wins, 1);
     assert.equal((await read(one, "sudoku.attempts")).done.length, 1);
     assert.equal(await read(one, "sudoku.current"), null);
-    assert.match(await two.locator("#result-note").textContent(), /이미 기록한 판/);
+    const results = await Promise.all([one, two].map(page => page.locator("#result-note").textContent()));
+    assert.equal(results.filter(text => /이미 기록한 판/.test(text)).length, 1);
     await one.evaluate(() => {
       const done = Array.from({ length: 50 }, (_, i) => `new-${i}`);
       localStorage.setItem("sudoku.attempts", JSON.stringify({ done }));
