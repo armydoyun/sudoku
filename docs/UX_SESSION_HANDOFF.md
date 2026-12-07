@@ -2,7 +2,7 @@
 
 [설계서](./UX_IMPLEMENTATION_BLUEPRINT.md)(원문 변경 금지, SHA-256 `257b3091…6f9a`)와 [세션 계획](./UX_SESSION_PLAN.md)을 따르는 세션별 기록이다. 최신 요약을 위에 두고, 세션 기록은 아래에 시간 역순으로 쌓는다. 설계와 다른 판단은 "설계 변경 권고(DC)"로 따로 적고 원문은 고치지 않는다.
 
-## S08 — 게임 순환 및 기록 개선 (STATUS_PLACEHOLDER)
+## S08 — 게임 순환 및 기록 개선 (완료)
 
 - BASE_HEAD `383c67b`(main, S07 #93 병합 포함). 브랜치 `claude/stoic-gauss-6hg76l`, [Draft PR #94](https://github.com/armydoyun/sudoku/pull/94). RESULT_HEAD는 PR 본문에 적는다(문서 커밋이 HEAD를 바꾸므로 여기에는 적지 않는다).
 - 범위: UX-04 4-3(처음부터·다른 판·보관·삭제), 4-4(보관함 검색·정렬·고정), 6-1(완료 이력·즐겨찾기·8-08), 6-2(결과 화면 다음 행동), 6-3(실패·포기·재도전·연속 정책), 6-4(클래식/편안 프리셋).
@@ -25,9 +25,9 @@
 
 ### 검사
 
-- 단위: 로컬 `npm run test:unit` 통과(ledger 18건·library·settings·backup 추가). `eslint`·`tsc`·`prettier --check` 0건, 빌드 성공.
+- 단위: 로컬 `npm run test:unit` 346/346 통과(ledger 18건·library·settings·backup 추가). `eslint`·`tsc`·`prettier --check` 0건, 빌드 성공.
 - 브라우저: 신규 `tests/browser/cycle.test.mjs` 15건(처음부터·분석만 한 판의 연속 유지·U02 일일 왕복·생성 실패(Worker 스텁)·보관/삭제·보관함 검색/정렬/고정(저장 호출 0)·완료→이력·시도 ID·기록 한 전환·같은 판 다시·이력 삭제·500건 정리·일일 결과·실수 제한 실패와 재완료·U08 클래식 정답/오답 DOM 동일·결과의 실수 횟수 보기·320/390/1280 가로 넘침). 기존 8건의 실패는 원인별로 고쳤다: 도구 목록에 "완료한 퍼즐" 추가, 보관함 줄 선택자 복원, 비동기 전환 대기 3곳.
-- 최종 검사 결과와 CI는 PR 본문 체크리스트에 적는다.
+- 로컬 전체 브라우저 144/144 통과(기능 HEAD `f5b4579` 기준). 같은 HEAD의 CI(lint·unit·browser·build·all checks pass) 성공. 이후 커밋은 문서만 바꾼다. 최종 HEAD의 CI는 PR 본문에 적는다.
 
 ### 미검증·남은 일
 
