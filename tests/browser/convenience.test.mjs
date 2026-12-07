@@ -167,3 +167,24 @@ test("직접 입력 자동 이동(8-10): 숫자를 넣으면 다음 칸으로, �
     await ctx.close();
   }
 });
+
+test("풀이 도구(S12): 짧은 가로 화면에서도 줄이 눌려 잘리지 않고, 안에서 스크롤해 모든 도구에 닿는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openPuzzle(page);
+    await openTools(page);
+    const clipped = await page.evaluate(
+      () =>
+        [...document.querySelectorAll("#play-tools .field-row")].filter(r => r.scrollHeight > r.clientHeight + 1).length
+    );
+    assert.equal(clipped, 0, "설정 줄이 대화상자 높이에 눌려 잘리지 않는다");
+    const last = page.locator("#favorite-puzzle");
+    await last.scrollIntoViewIfNeeded();
+    assert.equal(await last.isVisible(), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
