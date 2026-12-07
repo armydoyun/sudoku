@@ -1,0 +1,23 @@
+{
+  "cases": 165,
+  "replays": 1815,
+  "newProofs": 1485,
+  "controls": [
+    "wrong-root-assumption",
+    "swap-branch",
+    "duplicate-branch",
+    "false-terminal",
+    "changed-split-unit",
+    "state-budget-overrun",
+    "support-budget-overrun"
+  ],
+  "verified": [
+    "replay",
+    "fixed-prefix/branch contract",
+    "budget counters bounds",
+    "frame count",
+    "evidence requirements",
+    "hidden count",
+    "nonincreasing frames across budgets"
+  ]
+}
