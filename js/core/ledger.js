@@ -340,7 +340,7 @@ export const RESULT_EXTRAS = Object.freeze({
  * @param {ResultSource} kind
  */
 export const nextLabelOf = (kind, free = false) =>
-  kind === "course" && free
+  free
     ? "코스 목록으로"
     : kind === "practice"
       ? "다음 연습"

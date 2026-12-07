@@ -118,6 +118,8 @@ export const openTechnique = (dialog, { id, practiced, progress, onPractice, ret
   dialog.addEventListener(
     "close",
     () => {
+      // 예제 판(.cell)을 남기지 않는다: 같은 화면의 다른 판과 칸 선택자가 겹치지 않게
+      dialog.replaceChildren();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     },
     { once: true }

@@ -2172,7 +2172,7 @@ export const mountGame = ({
         render();
       },
     });
-    /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 자기 흐름(새 예제)이 따로 있다 */
+    /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 처음부터만(다른 연습은 결과 카드의 다음 연습) */
     const manageSection = () => {
       const fail = (/** @type {string} */ text) => {
         dialog.close();
@@ -2182,8 +2182,8 @@ export const mountGame = ({
       const restartAction = async () => {
         dialog.close();
         if (await manage.restart(g)) {
-          api.start(g);
-          announce("같은 판을 처음부터 다시 풀어요");
+          api.start(g, exercise ? { guide, intro } : undefined);
+          announce(exercise ? "이 연습을 처음부터 다시 해요" : "같은 판을 처음부터 다시 풀어요");
         } else fail("처음부터 다시 풀지 못했어요. 지금 판은 그대로예요.");
       };
       const restart = hasProgress(g)
@@ -2195,6 +2195,16 @@ export const mountGame = ({
             onConfirm: restartAction,
           })
         : button({ id: "restart-puzzle", label: "처음부터 다시", icon: "restart", onClick: restartAction });
+      // 해법 연습·따라 하며 배우기 단계: 그 판(고정 예제)만 처음부터. 다른 칸의 진행·기록은 건드리지 않는다
+      if (exercise)
+        return [
+          el("h3", { class: "records-subtitle", text: "이 연습" }),
+          el("div", { class: "actions-row" }, restart),
+          el("p", {
+            class: "field-help",
+            text: "처음부터 다시는 이 연습 판만 처음 상태로 되돌려요. 같은 해법의 다른 연습이나 기록에는 영향이 없어요.",
+          }),
+        ];
       const other = button({
         id: "other-puzzle",
         label: g.daily ? "일반 퍼즐로 바꾸기" : "같은 난이도의 다른 판",
@@ -2273,7 +2283,7 @@ export const mountGame = ({
             "전체 채우기는 아직 메모하지 않은 빈칸에 가능한 후보를 적고(지운 후보는 되살리지 않아요), " +
             "다시 계산은 선택한 빈칸의 후보를 처음부터 다시 적어요. 메모 해제는 선택한 칸을 메모하지 않은 칸으로 되돌려요.",
         }),
-        ...(exercise ? [] : manageSection())
+        ...manageSection()
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),
       actions: [],

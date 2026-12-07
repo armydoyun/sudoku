@@ -445,7 +445,7 @@ const game = mountGame({
     calendar: () => showCalendar(),
   },
   manage: {
-    restart: g => restartPuzzle(g),
+    restart: g => (g.practice ? restartPractice(g) : restartPuzzle(g)),
     other: g => switchToNew(randomSeed(), g.difficulty),
     archive: g => archiveToMenu(g),
     discard: g => discardToMenu(g),
@@ -1251,6 +1251,20 @@ const restartPuzzle = async g => {
   g.attemptId = next.attemptId;
   g.lastPlayedAt = next.lastPlayedAt;
   storedAttempts.add(g);
+  return true;
+};
+
+/**
+ * 해법 연습·따라 하며 배우기 단계를 그 판의 처음부터 다시(설계 §7-4): 판을 처음 상태로 되돌리고 새 시도 ID를 받는다.
+ * 그 판의 칸만 다시 쓰고(같은 단계 칸·해법 연습 칸), 다른 칸·일반 기록·"연습함" 표시는 그대로다
+ * @param {Game} g
+ * @returns {Promise<boolean>}
+ */
+const restartPractice = async g => {
+  if (!g.practice || discarded.has(g)) return false;
+  restartGame(g);
+  g.attemptId = newAttemptId();
+  persistGame(g);
   return true;
 };
 

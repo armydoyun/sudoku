@@ -8,11 +8,13 @@ import {
   abandonRecords,
   addFavorite,
   addHistory,
+  completionSource,
   favoritesValue,
   gameFromOriginal,
   historyValue,
   isFavorite,
   logsHistory,
+  nextLabelOf,
   normalizeFavorites,
   normalizeHistory,
   originalOf,
@@ -340,4 +342,20 @@ test("createGame 외부 호출과 같은 모양: 원본에서 만든 판은 저�
   const g = moved(50);
   const clone = gameFromOriginal(originalOf(g, key(g)));
   assert.ok(restoreGame(serializeGame(clone), LEVELS));
+});
+
+test("완료 출처(S09): 코스 자유 연습은 정규 다음 단계가 아니라 코스 목록으로 돌아가는 이름을 쓴다", () => {
+  const practice = createGame(1, "easy", { practice: "hidden-single" });
+  const free = completionSource(practice, { course: true, free: true, origin: { kind: "course", stage: 4 } });
+  assert.equal(free.kind, "practice");
+  assert.equal(free.free, true);
+  assert.equal(nextLabelOf(free.kind, free.free), "코스 목록으로");
+  assert.equal(completionSource(practice, { course: true, origin: { kind: "course", stage: 4 } }).free, false);
+  // 코스가 아닌 곳에서 열었으면 자유 연습이 아니다
+  assert.equal(completionSource(practice, { free: true }).free, false);
+  assert.equal(nextLabelOf("practice"), "다음 연습");
+  assert.equal(nextLabelOf("course"), "다음 퍼즐");
+  const puzzle = createGame(2, "intro");
+  assert.equal(completionSource(puzzle, { course: true, free: true }).kind, "course");
+  assert.equal(completionSource(puzzle, { course: true, free: true }).free, true);
 });

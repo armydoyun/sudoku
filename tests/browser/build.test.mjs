@@ -498,6 +498,8 @@ test("해법 도감: 좁은 화면에서 등급과 전체 검색으로 해법을
   await search.press("ArrowDown");
   assert.ok(await rows.first().evaluate(node => node === document.activeElement));
   await page.keyboard.press("Enter");
+  // Enter도 연습이 아니라 해법 상세를 연다(설계 §7-1) — 연습은 상세의 "연습하기"로
+  await page.locator("#technique-practice").click();
   await picker.waitFor({ state: "hidden" });
   await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · ALS 체인");
