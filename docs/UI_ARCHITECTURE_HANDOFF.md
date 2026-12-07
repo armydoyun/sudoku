@@ -3,12 +3,12 @@
 [UI Architecture 설계서](./UI_ARCHITECTURE_BLUEPRINT.md) §13.4 형식의 세션별 기록. 최신을 위에 둔다. 기존 UX 기록([UX_SESSION_HANDOFF.md](./UX_SESSION_HANDOFF.md))과 [로드맵](./UX_ROADMAP.md)은 덮어쓰지 않는다.
 기준선 자료는 [`docs/ui-baseline/`](./ui-baseline/)(대표 화면 PNG + `baseline.json`)이고, 같은 조건으로 `node tools/ui-baseline.mjs --shots`를 다시 돌려 만든다.
 
-## UI-02 — 디자인 시스템의 상위 조합 패턴 (IMPLEMENTED, 최종 판정은 CI 뒤 아래 "검사 결과"에 기록)
+## UI-02 — 디자인 시스템의 상위 조합 패턴 (PASS)
 
 ```text
 SESSION: UI-02 (UI-01과 같은 대화·같은 PR. UI-01은 별도 커밋 ac91af5로 분리)
-STATUS: IMPLEMENTED
-BASE_HEAD: ac91af5 (UI-01) / BRANCH: claude/zealous-bohr-5xd5ac / PR: #100 (Draft) / 작업 트리: 커밋 전 UI-02 변경만
+STATUS: PASS (제품 코드 무변경 · 검증 HEAD b890798, 이후 커밋은 이 기록 갱신뿐)
+BASE_HEAD: ac91af5 (UI-01) / RESULT_HEAD: b890798 + 기록 커밋 / BRANCH: claude/zealous-bohr-5xd5ac / PR: #100 / 작업 트리: 깨끗함
 범위 및 설계 ID: P01~P08 실수요 검토, §2.3 상태 안정성 명료화, DESIGN_SYSTEM.md·AGENTS.md·디자인 규칙 테스트 정합성
 ```
 
@@ -42,6 +42,15 @@ P01~P08 각각의 소비처를 UI-01 기능 이동표와 기존 코드에서 세
 ### 변경 파일
 
 `docs/DESIGN_SYSTEM.md`(조합 패턴 절·약속 3·슬라이더·검사 목록) · `AGENTS.md`(상태 안정성 문장·UI 문서 링크) · `tests/unit/design-rules.test.mjs` · `tests/browser/build.test.mjs` · 이 문서.
+
+### 검사 결과 (CI HEAD b890798)
+
+- 로컬: `eslint --max-warnings=0` · `tsc` · `prettier --check` 0건, 단위 369/369, 브라우저 171/171(UI-01 HEAD 168 + 판 좌표 3), 빌드 444.6 KB(제품 코드 무변경이라 UI-01 이전과 같음).
+- CI: `1d23218`까지 browser가 실패했다. 제품 코드가 무관한 **시험 경합**이었고 로컬에서는 재현되지 않았다(같은 시험 20회 병렬 부하·전체 171/171 통과).
+  - `ac91af5`: 직접 입력 "판에 넣고 검사"(편집 판도 `data-screen="play"`라 `waitBoard`가 분석 완료를 보장하지 않음), 퀴즈 범위 변경(답 저장 전 값을 기준으로 잡음)
+  - `1d23218`: 퀴즈 재개(닫기 직후 "다음 문제" 저장 전 index를 읽음)
+  - 각각 저장·분석 완료를 기다리는 `waitForFunction`을 더했다. 단언·타임아웃·허용 목록은 그대로. 원인은 CI 로그의 읽는 시점 차이로 **추정**이며 재현·증명은 못 했다. `b890798`에서 all checks pass.
+  - 같은 모양(저장 직후 `read`)의 시험이 `learning.test.mjs`에 더 있다(약 447·539·572·626행). 실패한 것만 고쳤고 나머지는 UI-06에서 간헐 실패 점검 대상으로 남긴다.
 
 ### 실제 화면·접근성 검증과 미검증
 
