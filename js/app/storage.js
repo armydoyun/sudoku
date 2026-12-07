@@ -13,6 +13,10 @@ export const KEYS = Object.freeze({
   course: "sudoku.course",
   /** 끝낸 풀이 시도 ID(최근 것만) — 같은 시도의 완료를 두 번 세지 않는다 */
   attempts: "sudoku.attempts",
+  /** 완료 이력(최근 시도 요약, S08 6-1) — 집계(sudoku.records)와 별개이며 지워도 집계·업적·끝낸 시도 ID는 그대로 */
+  history: "sudoku.history",
+  /** 완료한 퍼즐의 즐겨찾기(원본 격자 기준, S08 8-08) — 이력 정리·보관함과 독립 */
+  favorites: "sudoku.favorites",
   /** 판 저장본 v4로 옮기기 전의 v3 판 저장본(한 번만 남긴다, 백업에 담지 않는다) */
   legacy: "sudoku.legacy.v3",
   /** 읽기 revision { n, tab }: 저장 세션을 거친 쓰기마다 n이 늘고, tab은 쓴 탭 */

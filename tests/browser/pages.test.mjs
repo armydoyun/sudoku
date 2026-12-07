@@ -101,6 +101,11 @@ test("한 번 연 뒤에는 서버 장애·오프라인에서도 열리고, 이�
     const empty = puzzle.indexOf(0);
     await offline.locator(`.cell[data-index="${empty}"]`).click();
     await offline.keyboard.press(String(solution[empty]));
+    // 저장은 비동기 전환이라, 적힌 것을 확인한 뒤 다시 연다
+    await offline.waitForFunction(
+      ([at, digit]) => JSON.parse(localStorage.getItem("sudoku.current") ?? "{}").board?.[at] === digit,
+      [empty, String(solution[empty])]
+    );
     await offline.reload();
     await menuReady(offline);
     await offline.locator("#continue-game").click();

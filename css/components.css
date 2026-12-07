@@ -63,8 +63,20 @@
 
 .library-entry {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
+  gap: var(--space-2);
+}
+
+/* 보관함·완료한 퍼즐: 위에 검색·필터, 아래에 목록 */
+.library-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.library-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: var(--space-2);
 }
 

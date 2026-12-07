@@ -2,11 +2,13 @@
 import { EASTER_MESSAGE, EASTER_MONSTER, watchTaps } from "./ui/easter-egg.js";
 import { hydrateIcons } from "./ui/icons.js";
 import { byId as $, el, fillDialog } from "./ui/dom.js";
-import { confirmButton, menuRow } from "./ui/components.js";
+import { confirmButton } from "./ui/components.js";
 import { mountHome } from "./ui/home.js";
 import { DIFFICULTY_ORDER, levelName, practiceTitle, puzzleName, titleParts } from "./ui/puzzle-names.js";
 import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
+import { openLibrary } from "./ui/library.js";
+import { openHistory } from "./ui/history.js";
 import { openCalendar } from "./ui/calendar.js";
 import { openTutorial, tutorialRow } from "./ui/tutorial.js";
 import { glossaryRow, openGlossary } from "./ui/glossary.js";
@@ -19,7 +21,6 @@ import {
   courseProgress,
   coursePuzzleIndex,
   isCourseGame,
-  markCourse,
   normalizeCourse,
 } from "./core/course.js";
 import { TUTORIAL, lessonExample, tutorialProgress } from "./core/tutorial.js";
@@ -30,7 +31,7 @@ import { ATTEMPTS_KEEP, addAttempt, ensureAttempt, newAttemptId, normalizeAttemp
 import { mountSaveStatus } from "./ui/save-status.js";
 import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
-import { breakStreak, dailyStreakOn, normalizeRecords, recordDaily, recordWin } from "./core/records.js";
+import { dailyStreakOn, normalizeRecords } from "./core/records.js";
 import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
 import { todayKey } from "./app/daily-date.js";
 import { linkHash, linkUrl, parseLink, shareLink, takeLink } from "./app/links.js";
@@ -41,12 +42,30 @@ import {
   blankCount,
   createGame,
   emptyCount,
-  hasMoves,
   hasProgress,
+  restartGame,
   restoreDropped,
   restoreGame,
   serializeGame,
 } from "./core/game.js";
+import {
+  abandonRecords,
+  addFavorite,
+  addHistory,
+  completionSource,
+  favoritesValue,
+  gameFromOriginal,
+  historyValue,
+  isFavorite,
+  logsHistory,
+  normalizeFavorites,
+  normalizeHistory,
+  originalOf,
+  removeFavorite,
+  removeHistory,
+  scoreWin as scoreLedger,
+  summarizeAttempt,
+} from "./core/ledger.js";
 import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName, techniqueTier } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
@@ -277,6 +296,14 @@ const markPracticed = (read, writes, id, preserve = true) => {
 const pendingPractice = new Map();
 /** 저장소에 들어간 시도는 완료 시 현재 칸이나 보관함에서 같은 ID를 확인할 수 있다. @type {WeakSet<Game>} */
 const storedAttempts = new WeakSet();
+/** 지운 판: 화면을 떠나며 저장하는 길이 되살리지 않게 한다(삭제 후 메뉴) @type {WeakSet<Game>} */
+const discarded = new WeakSet();
+/** 이 탭이 끝낸 판 수: 저장 거절로 미뤄진 연속 끊기가 그 뒤에 기록한 완료를 지우지 않게 한다 */
+let winEpoch = 0;
+/** 플레이·편집·보관한 때를 판에 적는다(보관함 정렬용, 해법 연습은 보관함이 없다). 목록을 보는 것은 적지 않는다 @param {Game} g */
+const stampPlayed = g => {
+  if (!g.practice) g.lastPlayedAt = Date.now();
+};
 /** 다시 열기 직전: 더 쓰지 않는다(창을 닫을 때의 저장이 방금 바꾼 저장을 덮지 않게) */
 let leaving = false;
 
@@ -286,7 +313,7 @@ let leaving = false;
  * @param {Game} g
  */
 const persistGame = g => {
-  if (leaving) return;
+  if (leaving || discarded.has(g)) return;
   const key = slotKey(g);
   if (g.practice) pendingPractice.set(key, g);
   else saved = g;
@@ -335,7 +362,10 @@ const home = mountHome({
 
 const game = mountGame({
   getSettings: () => settings,
-  onChange: persistGame,
+  onChange: g => {
+    stampPlayed(g);
+    persistGame(g);
+  },
   onAutoCandidates: on => {
     settings = { ...settings, autoCandidates: on };
     saveSettings();
@@ -378,9 +408,29 @@ const game = mountGame({
     // 따라 하며 배우기: 다음 단계로, 마지막 단계 다음은 입문 퍼즐
     const at = lessonOf(g);
     if (at >= 0) return at + 1 < TUTORIAL.length ? startLesson(at + 1) : startNew(randomSeed(), "intro");
-    return g.practice
-      ? startPractice(g.practice, { fresh: true, origin: originOf.get(g) ?? null })
-      : startNew(randomSeed(), g.difficulty);
+    if (g.practice) return startPractice(g.practice, { fresh: true, origin: originOf.get(g) ?? null });
+    // 일반·일일·직접 입력: 새 판을 먼저 만들고 바꾼다 — 만들지 못해도 결과 화면이 그대로 남는다(설계 §6-2)
+    return switchToNew(randomSeed(), g.difficulty);
+  },
+  source: g =>
+    completionSource(g, {
+      course: courseStep !== null && isCourseGame(courseStep, g),
+      lesson: lessonOf(g) >= 0,
+      origin: originOf.get(g) ?? null,
+    }),
+  onFail: g => failedAttempt(g),
+  result: {
+    level: difficulty => switchToNew(randomSeed(), difficulty),
+    again: g => playOriginal(originalOf(g, linkHash(g))),
+    isFavorite: g => isFavorite(favoritesNow(), g.puzzle.join("")),
+    favorite: (g, on) => setFavorite(originalOf(g, linkHash(g)), on),
+    calendar: () => showCalendar(),
+  },
+  manage: {
+    restart: g => restartPuzzle(g),
+    other: g => switchToNew(randomSeed(), g.difficulty),
+    archive: g => archiveToMenu(g),
+    discard: g => discardToMenu(g),
   },
   onCustom: check => startCustom(check),
   announce,
@@ -411,6 +461,8 @@ const refreshHome = () => {
   const doneThisMonth = monthDays(key.slice(0, 7)).filter(k => records.daily.done[k]).length;
   const savedCount = library.size + Number(Boolean(saved && !library.has(linkHash(saved))));
   $("library-meta").textContent = savedCount ? `${savedCount}판` : "";
+  const finishedCount = historyNow().items.length;
+  $("history-meta").textContent = finishedCount ? `${finishedCount}판` : "";
   $("calendar-meta").textContent = doneThisMonth ? `이번 달 ${doneThisMonth}일` : "";
   $("tutorial-row").replaceChildren(tutorialRow(tutorialProgress(practiced), showTutorial));
   $("course-row").replaceChildren(courseRow(courseNow(), showCourse));
@@ -521,18 +573,63 @@ const generateNew = (seed, difficulty, daily) => {
   announce(`${levelName(difficulty)} 퍼즐 ${seed}번을 만드는 중`);
   return generateAndPlay(
     token,
-    async signal => {
-      const made = await requestPuzzle(seed, difficulty, signal);
-      const { tier, score, hardest, hardCount, counts } = made.rating;
-      return createGame(seed, difficulty, {
-        puzzle: made.puzzle,
-        solution: made.solution,
-        rating: { tier, score, hardest, hardCount, counts },
-        daily,
-      });
-    },
+    signal => makePuzzle(seed, difficulty, daily, signal),
     "퍼즐을 만들지 못했어요. 다른 번호로 다시 시도해 주세요."
   );
+};
+
+/**
+ * Worker에서 퍼즐을 만들어 판으로 돌려준다(화면은 건드리지 않는다)
+ * @param {number} seed @param {Difficulty} difficulty @param {string | null} daily @param {AbortSignal | undefined} signal
+ */
+const makePuzzle = async (seed, difficulty, daily, signal) => {
+  const made = await requestPuzzle(seed, difficulty, signal);
+  const { tier, score, hardest, hardCount, counts } = made.rating;
+  return createGame(seed, difficulty, {
+    puzzle: made.puzzle,
+    solution: made.solution,
+    rating: { tier, score, hardest, hardCount, counts },
+    daily,
+  });
+};
+
+/**
+ * 결과 화면·풀이 도구에서 새 판으로: 새 판을 먼저 만들고, 만든 뒤에만 화면을 바꾼다(설계 §4-3·§6-2).
+ * 만들지 못하면 지금 화면(결과·진행 중인 판)이 그대로이고 false. 다른 판·메뉴로 가서 취소됐으면 이미 화면이 바뀌었으니 true
+ * @param {number} seed @param {Difficulty} difficulty
+ * @returns {Promise<boolean>}
+ */
+const switchToNew = async (seed, difficulty) => {
+  const token = nextGeneration();
+  making = new AbortController();
+  try {
+    const next = await makePuzzle(seed, difficulty, null, making.signal);
+    if (token !== generation) return true;
+    enterPlay();
+    return (await play(next)) || token !== generation;
+  } catch (err) {
+    return token !== generation || isAbort(err);
+  }
+};
+
+/**
+ * 완료 이력·즐겨찾기·결과의 "같은 판 다시": 원본 격자로 새 시도를 연다(생성기를 부르지 않는다).
+ * 같은 판의 진행이 있으면 새로 만들지 않고 이어서 푼다(진행을 먼저 보호). 같은 번호의 다른 원본이 진행 중이면 열지 않는다
+ * @param {import("./core/ledger.js").Original} original
+ * @returns {Promise<boolean>} 열었는가
+ */
+const playOriginal = async original => {
+  const next = gameFromOriginal(original);
+  if (!next) return false;
+  if (next.daily && isFutureDaily(next.daily)) return false;
+  const there = findSaved(linkHash(next));
+  if (there) {
+    if (there.puzzle.join("") !== original.puzzle) return false;
+    resumeSaved(there);
+    return true;
+  }
+  nextGeneration();
+  return play(next);
 };
 
 /**
@@ -958,32 +1055,13 @@ const activatePractice = async (g, token = generation, force = false) => {
  * @param {{ records: import("./core/records.js").Records, course: ReturnType<typeof normalizeCourse>, done: string[] }} now
  * @param {boolean} [expired]
  */
-const scoreWin = (g, stage, now, expired = false) => {
-  const duplicate = expired || now.done.includes(g.attemptId ?? "");
-  let next = now.records;
-  let nextCourse = now.course;
-  /** @type {ReturnType<typeof recordWin> | null} */
-  let win = null;
-  /** @type {null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number }} */
-  let daily = null;
-  if (!duplicate && !g.custom && !g.practice) {
-    if (stage !== null) nextCourse = markCourse(nextCourse, stage);
-    win = recordWin(next, g.difficulty, g.elapsed, g.hints, g.mistakes);
-    next = win.records;
-    if (g.daily && g.daily <= todayKey()) {
-      const d = recordDaily(next, g.daily, g.elapsed);
-      next = d.records;
-      daily = { key: g.daily, first: d.first, isBest: d.isBest, previous: d.previous, streak: d.streak };
-    }
-  }
-  return { duplicate, win, daily, records: next, course: nextCourse };
-};
+const scoreWin = (g, stage, now, expired = false) => scoreLedger(g, stage, now, { expired, today: todayKey() });
 
 /**
  * @param {Game} g @param {number | null} stage
  * @param {(key: string) => import("./app/storage.js").ReadResult} read
  */
-const planFinish = (g, stage, read, preserve = true) => {
+const planFinish = (g, stage, read, preserve = true, completedAt = Date.now()) => {
   const id = g.attemptId ?? "";
   const key = linkHash(g);
   const done = normalizeAttempts(read(KEYS.attempts).value);
@@ -1005,6 +1083,11 @@ const planFinish = (g, stage, read, preserve = true) => {
   if (!score.duplicate) writes[KEYS.attempts] = addAttempt(done, id);
   if (score.win) writes[KEYS.records] = score.records;
   if (score.course !== now.course) writes[KEYS.course] = score.course;
+  // 완료 이력(설계 §6-1): 새로 센 완료만, 기록·끝낸 시도 ID·진행 삭제와 같은 전환에 적는다. 해법 연습은 학습 기록이라 제외
+  if (logsHistory(g, score))
+    writes[KEYS.history] = historyValue(
+      addHistory(normalizeHistory(read(KEYS.history).value), summarizeAttempt(g, key, completedAt))
+    );
   // 이 시도의 판만 지운다(그 칸에 다른 탭이 다른 판을 넣었으면 그대로 둔다)
   if (lessonOf(g) >= 0) {
     // 따라 하며 배우기 단계: 그 단계의 판만 지우고(이 시도의 판이면), 일반 연습 칸에는 "끝냈다" 표시만 더한다(그 칸의 판은 그대로)
@@ -1030,7 +1113,7 @@ const planFinish = (g, stage, read, preserve = true) => {
   return { writes, value: { score, lib } };
 };
 
-/** @type {Map<string, {game: Game, stage: number | null}>} */
+/** @type {Map<string, {game: Game, stage: number | null, completedAt: number}>} */
 const pendingFinishes = new Map();
 
 /**
@@ -1041,12 +1124,16 @@ const pendingFinishes = new Map();
  */
 const finishGame = async (g, stage) => {
   const id = g.attemptId ?? "";
-  pendingFinishes.set(id, { game: g, stage });
+  const completedAt = Date.now();
+  pendingFinishes.set(id, { game: g, stage, completedAt });
   /** @type {ReturnType<typeof scoreWin> | null} */
   let first = null;
   const job = async () => {
-    const out = await store.transaction(read => (leaving ? null : planFinish(g, stage, key => readIn(read, key))));
+    const out = await store.transaction(read =>
+      leaving ? null : planFinish(g, stage, key => readIn(read, key), true, completedAt)
+    );
     if (out.result === "ok" && out.value) {
+      winEpoch++;
       records = out.value.score.records;
       course = out.value.score.course;
       if (out.value.lib) library = out.value.lib.games;
@@ -1086,7 +1173,10 @@ const deleteSaved = async g => {
     const stored = restoreStored(raw, KEYS.current);
     if (stored?.attemptId === g.attemptId) writes[KEYS.current] = null;
     if (!Object.keys(writes).length) return null;
-    const next = hasMoves(g) ? breakStreak(normalizeRecords(readIn(read, KEYS.records).value, DIFFICULTY_ORDER)) : null;
+    // 값·메모를 손댄 일반·일일 판을 지우면 연속 완료가 끊긴다(직접 입력·연습·분석/색칠만 한 판은 그대로 — 설계 §6-3)
+    const before = normalizeRecords(readIn(read, KEYS.records).value, DIFFICULTY_ORDER);
+    const after = abandonRecords(before, g, "discard");
+    const next = after === before ? null : after;
     if (next) writes[KEYS.records] = next;
     return { writes, value: { lib, next } };
   });
@@ -1100,58 +1190,182 @@ const deleteSaved = async g => {
   return true;
 };
 
+// ---- 보관·삭제·다시 시작·고정 (설계 §4-3·§4-4) ----
+
+/**
+ * 같은 판을 처음부터: 원본 격자로 새 시도를 만든다(시간·실수·힌트·메모·색·되돌리기·체크포인트·탐색 맥락을 처음으로).
+ * 값·메모를 손댄 일반·일일 판은 연속 완료도 끊긴다(§6-3) — 새 판의 저장과 기록은 같은 전환 하나로 쓴다.
+ * 쓰지 못하면(거절·충돌) 판은 그대로이고 false
+ * @param {Game} g
+ * @returns {Promise<boolean>}
+ */
+const restartPuzzle = async g => {
+  const next = restoreGame(serializeGame(g), DIFFICULTY_ORDER);
+  if (!next || g.practice || saved !== g) return false;
+  restartGame(next);
+  next.attemptId = newAttemptId();
+  stampPlayed(next);
+  const { result, value } = await store.transaction(read => {
+    if (leaving || saved !== g) return null;
+    const stored = normalizeRecords(readIn(read, KEYS.records).value, DIFFICULTY_ORDER);
+    const after = abandonRecords(stored, g, "restart");
+    /** @type {Record<string, unknown>} */
+    const writes = { [KEYS.current]: serializeGame(next) };
+    if (after !== stored) writes[KEYS.records] = after;
+    return { writes, guard: [KEYS.current], value: after };
+  });
+  if (result !== "ok" || !value) return false;
+  records = value;
+  restartGame(g);
+  g.attemptId = next.attemptId;
+  g.lastPlayedAt = next.lastPlayedAt;
+  storedAttempts.add(g);
+  return true;
+};
+
+/**
+ * 실수 제한에 걸렸다(판은 화면이 이미 처음으로 되돌렸다): 새 시도 ID를 붙이고 연속 완료를 한 번 끊는다(§6-3).
+ * 같은 판을 처음부터 다시 풀 때 이 시도의 실패가 다시 세어지지 않는다 — 시도가 다르다.
+ * 저장소가 거절하면 이 탭의 기록은 바로 바뀌고, 저장은 다시 저장에서 이어 간다(그 뒤에 끝낸 판이 있으면 건너뛴다)
+ * @param {Game} g
+ */
+const failedAttempt = g => {
+  g.attemptId = newAttemptId();
+  const failedRecords = abandonRecords(records, g, "fail");
+  if (failedRecords === records) return;
+  records = failedRecords;
+  const epoch = winEpoch;
+  void store.keepAsync(`fail:${g.attemptId}`, async () => {
+    if (epoch !== winEpoch) return "ok";
+    const out = await store.transaction(read => {
+      const stored = normalizeRecords(readIn(read, KEYS.records).value, DIFFICULTY_ORDER);
+      const after = abandonRecords(stored, g, "fail");
+      return after === stored ? null : { writes: { [KEYS.records]: after }, value: null };
+    });
+    return out.result;
+  });
+};
+
+/**
+ * 보관하고 메뉴로: 지금 판을 저장하고(마지막 플레이 시각 갱신) 메뉴로 간다. 확인은 없다. 저장하지 못하면 판 화면에 남는다
+ * @param {Game} g
+ * @returns {Promise<boolean>}
+ */
+const archiveToMenu = async g => {
+  stampPlayed(g);
+  game.persist();
+  if (saved === g && (await saveSlot(g)) !== "ok") return false;
+  exitToMenu();
+  return true;
+};
+
+/**
+ * 삭제하고 메뉴로(UI가 두 번 눌러 확정한 뒤): 이 판의 현재 칸·보관함 판을 지운다. 지운 판은 화면을 떠나며 다시 저장되지 않는다.
+ * 지우지 못하면 판은 그대로이고 false
+ * @param {Game} g
+ * @returns {Promise<boolean>}
+ */
+const discardToMenu = async g => {
+  if (!(await deleteSaved(g))) return false;
+  discarded.add(g);
+  exitToMenu();
+  return true;
+};
+
+/** 저장소의 즐겨찾기(읽을 때마다 저장소의 지금 값) */
+const favoritesNow = () => normalizeFavorites(store.read(KEYS.favorites).value);
+const historyNow = () => normalizeHistory(store.read(KEYS.history).value);
+
+/**
+ * 원본 퍼즐을 즐겨찾기에 넣거나 뺀다(보관함 고정·집계·이력과 독립)
+ * @param {import("./core/ledger.js").Original} original @param {boolean} on
+ * @returns {Promise<"ok" | "full" | "failed">}
+ */
+const setFavorite = async (original, on) => {
+  const { result, value } = await store.transaction(read => {
+    const now = normalizeFavorites(readIn(read, KEYS.favorites).value);
+    const next = on ? addFavorite(now, original, Date.now()) : removeFavorite(now, original.puzzle);
+    return next ? { writes: { [KEYS.favorites]: favoritesValue(next) }, value: "ok" } : { writes: {}, value: "full" };
+  });
+  return result === "ok" ? /** @type {"ok" | "full"} */ (value ?? "ok") : "failed";
+};
+
+/** @param {string} attemptId */
+const removeFromHistory = async attemptId => {
+  const { result } = await store.transaction(read => ({
+    writes: {
+      [KEYS.history]: historyValue(removeHistory(normalizeHistory(readIn(read, KEYS.history).value), attemptId)),
+    },
+    value: null,
+  }));
+  return result === "ok";
+};
+
+/**
+ * 보관함에서 판을 고정하거나 푼다(마지막 플레이 시각은 바꾸지 않는다)
+ * @param {Game} g @param {boolean} on
+ * @returns {Promise<boolean>}
+ */
+const pinGame = async (g, on) => {
+  if (saved && saved.attemptId === g.attemptId) {
+    const prior = saved.pinned;
+    const setPin = (/** @type {boolean | undefined} */ value) => {
+      if (value) saved.pinned = true;
+      else delete saved.pinned;
+    };
+    setPin(on);
+    if ((await saveSlot(saved)) === "ok") return true;
+    setPin(prior);
+    return false;
+  }
+  const { result, value } = await store.transaction(read => {
+    const lib = parseLibrary(readIn(read, KEYS.library).value, new Set(normalizeAttempts(read(KEYS.attempts).value)));
+    const target = [...lib.games.values()].find(x => x.attemptId === g.attemptId);
+    if (!target) return null;
+    if (on) target.pinned = true;
+    else delete target.pinned;
+    return { writes: { [KEYS.library]: libraryValue(lib.games, lib.keep) }, value: lib };
+  });
+  if (result !== "ok" || !value) return false;
+  library = value.games;
+  if (on) g.pinned = true;
+  else delete g.pinned;
+  return true;
+};
+
 const showLibrary = () => {
   const dialog = /** @type {HTMLDialogElement} */ ($("library"));
-  const info = el("p", { class: "notice-slot", role: "status" });
-  const draw = () => {
-    const entries = [...library.values()].reverse().filter(g => g.daily === null || !isFutureDaily(g.daily));
-    if (saved && (!saved.daily || !isFutureDaily(saved.daily))) entries.unshift(saved);
-    const seen = new Set();
-    const rows = entries.flatMap(g => {
-      const key = linkHash(g);
-      if (seen.has(key)) return [];
-      seen.add(key);
-      const open = menuRow({
-        title: puzzleName(g),
-        desc: `남은 ${emptyCount(g)}칸 · ${formatTime(g.elapsed)}`,
-        meta: saved === g ? "마지막 판" : undefined,
-        "data-puzzle": key,
-        onClick: () => {
-          dialog.close();
-          resumeSaved(g);
-        },
-      });
-      const discard = confirmButton({
-        label: "삭제",
-        confirmLabel: "정말 삭제",
-        onConfirm: async () => {
-          if (!(await deleteSaved(g))) {
-            info.textContent = "저장소에서 판을 지우지 못했어요.";
-            return;
-          }
-          refreshHome();
-          info.textContent = "판을 삭제했어요.";
-          draw();
-          $("library-close").focus();
-        },
-      });
-      return [el("div", { class: "library-entry" }, open, discard)];
-    });
-    fillDialog(dialog, {
-      title: "퍼즐 보관함",
-      body: el(
-        "div",
-        { class: "menu-list" },
-        ...(rows.length ? rows : [el("p", { class: "field-help", text: "보관한 판이 없어요." })])
-      ),
-      notice: info,
-      actions: [],
-      closeId: "library-close",
-    });
-  };
-  draw();
-  dialog.showModal();
+  openLibrary(dialog, {
+    games: () => {
+      const entries = [...library.values()].reverse().filter(g => g.daily === null || !isFutureDaily(g.daily));
+      if (saved && (!saved.daily || !isFutureDaily(saved.daily))) entries.unshift(saved);
+      return entries;
+    },
+    isLast: g => saved === g,
+    onOpen: g => resumeSaved(g),
+    onDelete: async g => {
+      if (!(await deleteSaved(g))) return false;
+      refreshHome();
+      return true;
+    },
+    onPin: async (g, on) => {
+      const ok = await pinGame(g, on);
+      if (ok) refreshHome();
+      return ok;
+    },
+  });
 };
+
+const showHistory = (start = "history") =>
+  openHistory(/** @type {HTMLDialogElement} */ ($("history")), {
+    start: /** @type {"history" | "favorites"} */ (start),
+    history: () => historyNow().items,
+    favorites: () => favoritesNow().items,
+    showMistakes: settings.showMistakes,
+    onPlay: original => playOriginal(original),
+    onFavorite: setFavorite,
+    onRemoveHistory: removeFromHistory,
+  });
 
 // ---- 직접 입력 ----
 /** @param {Extract<import("./core/custom.js").CustomCheck, { ok: true }>} check @param {() => void} [accepted] */
@@ -1294,6 +1508,7 @@ $("open-settings").addEventListener("click", showSettings);
 $("open-help").addEventListener("click", showHelp);
 $("open-records").addEventListener("click", showRecords);
 $("open-library").addEventListener("click", showLibrary);
+$("open-history").addEventListener("click", () => showHistory());
 $("open-calendar").addEventListener("click", showCalendar);
 
 // 창을 닫거나 다른 곳으로 가기 전에 진행 중인 판(흐른 시간 포함)을 저장한다
@@ -1318,8 +1533,14 @@ const exportBackup = () => {
     if (store.pending(KEYS.current) && saved) data[KEYS.current] = serializeGame(saved);
     for (const [key, g] of pendingPractice) if (store.pending(key)) data[key] = slotValue(g);
     // 완료가 실패한 경우 지금 디스크 기록을 기준으로 백업 안에서만 전환을 재생한다.
-    for (const { game: won, stage } of pendingFinishes.values()) {
-      const { writes } = planFinish(won, stage, key => parseStored(JSON.stringify(data[key]) ?? null), false);
+    for (const { game: won, stage, completedAt } of pendingFinishes.values()) {
+      const { writes } = planFinish(
+        won,
+        stage,
+        key => parseStored(JSON.stringify(data[key]) ?? null),
+        false,
+        completedAt
+      );
       Object.assign(data, writes);
     }
   });

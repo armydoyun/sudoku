@@ -68,6 +68,8 @@ import { createGrid } from "./logic/grid.js";
  *   practiceCandidates: number[] | null,
  *   attemptId?: string,
  *   view?: PlayView,
+ *   lastPlayedAt?: number,
+ *   pinned?: boolean,
  * }} Game
  *   rating: 생성기가 잰 난이도(가장 어려운 해법의 등급·점수)
  *   notes: 칸마다 남겨 둔 후보 메모 의도(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
@@ -82,6 +84,8 @@ import { createGrid } from "./logic/grid.js";
  *   practiceCandidates: 이전 풀이로 정리된 연습 시작 후보. 일반 후보로 시작하면 null
  *   attemptId: 한 번의 풀이 시도 ID(발급은 저장 계층 — 여기서는 저장·복원 때 그대로 둔다)
  *   view: 마지막 탐색 맥락(화면이 저장할 때 적는다). 처음 만든 판에는 없다
+ *   lastPlayedAt: 마지막으로 플레이·편집·보관한 때(ms, 앱이 시계를 준다 — 보관함 정렬용). 없던 예전 판에는 없다(미상)
+ *   pinned: 보관함 맨 위에 고정했는가(S08 4-4). 완료 즐겨찾기와는 별개
  *   colors: 칸마다 색칠(0 없음, 1~COLORS)
  */
 
@@ -656,6 +660,8 @@ export const serializeGame = game => ({
   ...(game.practiceCandidates ? { practiceCandidates: game.practiceCandidates.slice() } : {}),
   ...(game.attemptId ? { attemptId: game.attemptId } : {}),
   ...(game.view ? { view: { ...game.view, selection: game.view.selection.slice() } } : {}),
+  ...(game.lastPlayedAt ? { lastPlayedAt: game.lastPlayedAt } : {}),
+  ...(game.pinned ? { pinned: true } : {}),
 });
 
 const VIEW_MODES = /** @type {const} */ (["value", "note", "color"]);
@@ -713,6 +719,23 @@ const techniqueCounts = raw => {
     ([id, n]) => /^[a-z0-9-]{1,40}$/.test(id) && Number.isInteger(n) && n > 0 && n < 1000
   );
   return entries.length ? Object.fromEntries(entries) : null;
+};
+
+/**
+ * 저장된 난이도 평가(기록·이력·즐겨찾기·판 저장본이 같은 모양으로 읽는다). 점수가 없으면 null
+ * @param {unknown} raw
+ * @returns {Rating | null}
+ */
+export const normalizeRating = raw => {
+  const r = /** @type {Record<string, any> | null} */ (raw && typeof raw === "object" ? raw : null);
+  if (!r || !Number.isFinite(r.score)) return null;
+  return {
+    tier: Number(r.tier) || 0,
+    score: r.score,
+    hardest: typeof r.hardest === "string" ? r.hardest : null,
+    hardCount: Number.isInteger(r.hardCount) && r.hardCount > 0 ? r.hardCount : null,
+    counts: techniqueCounts(r.counts),
+  };
 };
 
 /**
@@ -797,16 +820,7 @@ export const restoreGame = (raw, difficulties) => {
       return null;
     practiceCandidates = masks.slice();
   }
-  const rating =
-    r.rating && typeof r.rating === "object" && Number.isFinite(r.rating.score)
-      ? {
-          tier: Number(r.rating.tier) || 0,
-          score: r.rating.score,
-          hardest: typeof r.rating.hardest === "string" ? r.rating.hardest : null,
-          hardCount: Number.isInteger(r.rating.hardCount) && r.rating.hardCount > 0 ? r.rating.hardCount : null,
-          counts: techniqueCounts(r.rating.counts),
-        }
-      : null;
+  const rating = normalizeRating(r.rating);
   const game = createGame(r.seed, r.difficulty, {
     puzzle,
     solution: solved.solution,
@@ -880,6 +894,8 @@ export const restoreGame = (raw, difficulties) => {
   if (typeof r.attemptId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(r.attemptId)) game.attemptId = r.attemptId;
   const view = normalizeView(r.view);
   if (view) game.view = view;
+  if (Number.isFinite(r.lastPlayedAt) && r.lastPlayedAt > 0) game.lastPlayedAt = Math.round(r.lastPlayedAt);
+  if (r.pinned === true) game.pinned = true;
   return game;
 };
 

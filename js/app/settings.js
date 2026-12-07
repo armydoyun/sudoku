@@ -11,6 +11,7 @@ import { DEFAULT_KEYMAP, sanitizeKeymap } from "../input/keymap.js";
  *   scheme: Scheme,
  *   mistakes: MistakeMode,
  *   mistakeLimit: MistakeLimit,
+ *   showMistakes: boolean,
  *   highlightSame: boolean,
  *   showTimer: boolean,
  *   pad: PadMode,
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   scheme: "system",
   mistakes: "conflicts",
   mistakeLimit: 0,
+  showMistakes: true,
   highlightSame: true,
   showTimer: true,
   pad: "auto",
@@ -53,6 +55,7 @@ export const normalizeSettings = raw => {
     scheme: SCHEMES.includes(r.scheme) ? r.scheme : DEFAULT_SETTINGS.scheme,
     mistakes: MISTAKE_MODES.includes(r.mistakes) ? r.mistakes : DEFAULT_SETTINGS.mistakes,
     mistakeLimit: MISTAKE_LIMITS.includes(r.mistakeLimit) ? r.mistakeLimit : DEFAULT_SETTINGS.mistakeLimit,
+    showMistakes: typeof r.showMistakes === "boolean" ? r.showMistakes : DEFAULT_SETTINGS.showMistakes,
     highlightSame: typeof r.highlightSame === "boolean" ? r.highlightSame : DEFAULT_SETTINGS.highlightSame,
     showTimer: typeof r.showTimer === "boolean" ? r.showTimer : DEFAULT_SETTINGS.showTimer,
     pad: PAD_MODES.includes(r.pad) ? r.pad : DEFAULT_SETTINGS.pad,
@@ -63,6 +66,61 @@ export const normalizeSettings = raw => {
     keymap: sanitizeKeymap(r.keymap),
   };
 };
+
+/**
+ * 프리셋(설계 §6-4): 정답과 이어지는 설정 다섯 가지를 한 번에 맞춘다. 새 난이도가 아니라 설정 묶음이다.
+ * 키 배치·테마·타이머처럼 상관없는 설정은 건드리지 않는다. 어느 프리셋인지는 저장하지 않고 설정에서 읽는다.
+ * - classic(클래식): 정답 기반 표시·오답 횟수·실수 제한·자동 후보·메모 자동 정리를 모두 끈다
+ * - comfort(편안함): 기존 기본값(겹치는 숫자만 표시, 메모 자동 정리 켬, 제한 없음)
+ */
+export const PRESETS = Object.freeze({
+  classic: Object.freeze({
+    mistakes: "off",
+    showMistakes: false,
+    mistakeLimit: 0,
+    autoCandidates: false,
+    autoClearNotes: false,
+  }),
+  comfort: Object.freeze({
+    mistakes: DEFAULT_SETTINGS.mistakes,
+    showMistakes: DEFAULT_SETTINGS.showMistakes,
+    mistakeLimit: DEFAULT_SETTINGS.mistakeLimit,
+    autoCandidates: DEFAULT_SETTINGS.autoCandidates,
+    autoClearNotes: DEFAULT_SETTINGS.autoClearNotes,
+  }),
+});
+
+/** @typedef {keyof typeof PRESETS} PresetId */
+
+/** @param {Settings} settings @param {PresetId} id @returns {Settings} */
+export const applyPreset = (settings, id) => ({ ...settings, ...PRESETS[id] });
+
+/**
+ * 지금 설정과 같은 프리셋(없으면 개별 설정)
+ * @param {Settings} settings
+ * @returns {PresetId | "custom"}
+ */
+export const presetOf = settings => {
+  for (const id of /** @type {PresetId[]} */ (Object.keys(PRESETS))) {
+    const preset = /** @type {Record<string, unknown>} */ (PRESETS[id]);
+    if (
+      Object.entries(preset).every(([key, value]) => /** @type {Record<string, unknown>} */ (settings)[key] === value)
+    )
+      return id;
+  }
+  return "custom";
+};
+
+/**
+ * 설정 조합의 의미 안내(없으면 빈 글). 실수 표시를 꺼도 실수 제한이 있으면 제한에 닿는 순간 정답과 다른 숫자였다는 사실이 드러난다
+ * @param {Settings} settings
+ */
+export const mistakeAdvice = settings =>
+  settings.mistakeLimit > 0 && settings.mistakes === "off"
+    ? "실수 표시를 꺼도 실수 제한에 닿으면 판이 끝나서, 그때 정답과 다른 숫자를 넣었다는 사실이 드러나요. 정답 없이 풀려면 실수 제한을 없음으로 두세요."
+    : settings.mistakeLimit > 0 && !settings.showMistakes
+      ? "오답 횟수를 숨겨도 실수 제한에 닿으면 판이 끝나요."
+      : "";
 
 /**
  * 숫자 패드 표시를 body[data-pad]로 건다(css/game.css가 "auto"일 때 기기 종류를 본다)

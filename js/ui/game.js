@@ -4,7 +4,8 @@
 // 힌트 두 가지(설명은 판 위 그림 — js/ui/hint-overlay.js):
 //   다음 숫자(H): 1) 확정할 수 있는 칸과 필요한 해법 2) 근거를 장면으로 하나씩(H 다음, Shift+H 이전) 3) 넣기
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
-import { button, confirmButton, iconButton, toggle } from "./components.js";
+import { button, confirmButton, dropdown, iconButton, toggle } from "./components.js";
+import { RESULT_EXTRAS, nextLabelOf } from "../core/ledger.js";
 import { checkCustom, customProblem } from "../core/custom.js";
 import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
@@ -18,6 +19,7 @@ import {
   errorCells,
   fillNotes,
   createGame,
+  hasProgress,
   isComplete,
   logicalCandidates,
   noteDigits,
@@ -39,7 +41,7 @@ import {
   unsetNotes,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
-import { levelName } from "./puzzle-names.js";
+import { DIFFICULTY_ORDER, levelName } from "./puzzle-names.js";
 import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
@@ -94,7 +96,22 @@ const techniqueSummary = counts => {
  *     duplicate?: boolean,
  *   }>,
  *   onHome: () => void,
- *   onNext: (game: Game) => void,
+ *   onNext: (game: Game) => void | boolean | Promise<boolean | void>,
+ *   source: (game: Game) => import("../core/ledger.js").CompletionSource,
+ *   onFail: (game: Game) => void,
+ *   result: {
+ *     level: (difficulty: import("../core/generator.js").Level) => Promise<boolean>,
+ *     again: (game: Game) => Promise<boolean>,
+ *     isFavorite: (game: Game) => boolean,
+ *     favorite: (game: Game, on: boolean) => Promise<"ok" | "full" | "failed">,
+ *     calendar: () => void,
+ *   },
+ *   manage: {
+ *     restart: (game: Game) => Promise<boolean>,
+ *     other: (game: Game) => Promise<boolean>,
+ *     archive: (game: Game) => Promise<boolean>,
+ *     discard: (game: Game) => Promise<boolean>,
+ *   },
  *   onCustom: (check: Extract<import("../core/custom.js").CustomCheck, { ok: true }>) => void,
  *   announce: (text: string) => void,
  * }} o
@@ -107,6 +124,10 @@ export const mountGame = ({
   onWin,
   onHome,
   onNext,
+  source,
+  onFail,
+  result,
+  manage,
   onCustom,
   announce,
 }) => {
@@ -230,6 +251,49 @@ export const mountGame = ({
   const headerPrint = /** @type {HTMLButtonElement} */ ($("print-game"));
   const resultShare = /** @type {HTMLButtonElement} */ ($("result-share"));
   const resultNext = $("result-next");
+  const resultExtra = $("result-extra");
+  const resultStatus = $("result-status");
+  /** 결과 카드의 새 판 요청이 진행 중이다(연타해도 한 번만 — 설계 §6-2) */
+  let resultBusy = false;
+  /**
+   * 결과 카드의 모든 버튼을 잠그거나(on) 풀어 준다. 이미 꺼져 있던 버튼(공유 등)은 풀 때도 꺼진 채로 둔다
+   * @param {boolean} on
+   */
+  const lockResult = on => {
+    for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (resultCard.querySelectorAll("button"))) {
+      if (on && !b.disabled) {
+        b.dataset.locked = "1";
+        b.disabled = true;
+      } else if (!on && b.dataset.locked) {
+        b.disabled = false;
+        delete b.dataset.locked;
+      }
+    }
+  };
+  /**
+   * 결과 카드에서 새 판·같은 판을 요청한다. 진행 중에는 버튼이 잠겨 연타해도 한 번만 가고,
+   * 못 열면 결과 화면과 기록을 그대로 두고 알린 뒤 다시 누를 수 있다
+   * @param {() => boolean | void | Promise<boolean | void>} fn @param {string} failText @param {HTMLElement} back 실패하면 포커스를 돌려줄 곳
+   */
+  const runResult = async (fn, failText, back) => {
+    if (resultBusy || !game) return;
+    resultBusy = true;
+    lockResult(true);
+    resultStatus.textContent = "";
+    let ok = true;
+    try {
+      ok = (await fn()) !== false;
+    } catch {
+      ok = false;
+    }
+    resultBusy = false;
+    lockResult(false);
+    if (!ok && !resultCard.hidden) {
+      resultStatus.textContent = failText;
+      announce(failText);
+      back.focus();
+    }
+  };
   /** 결과 카드 다음 버튼 이름(다음 퍼즐 · 다음 연습 · 다시 풀기) */
   const setNextLabel = (/** @type {string} */ text) => {
     /** @type {HTMLElement} */ (resultNext.querySelector(".btn-label")).textContent = text;
@@ -1013,6 +1077,8 @@ export const mountGame = ({
     $("hud-left").textContent = exercise ? "한 수" : String(emptyCount(g));
     const limit = exercise ? 0 : settings.mistakeLimit;
     $("hud-mistakes").textContent = limit ? `${g.mistakes}/${limit}` : String(g.mistakes);
+    // 오답 횟수 숨기기(클래식): 칸은 남겨 두고 숫자만 가린다. 내부 집계와 기록은 그대로다(설계 §6-4)
+    $("hud-mistakes").closest("div")?.classList.toggle("is-invisible", !settings.showMistakes);
     $("hud-time").closest("div")?.classList.toggle("is-invisible", !settings.showTimer);
     renderTime();
     noteBtn.setAttribute("aria-pressed", String(noteMode()));
@@ -1324,11 +1390,17 @@ export const mountGame = ({
     const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements, duplicate } =
       await onWin(won);
     if (game !== won) return;
+    const origin = source(won);
+    const showMistakes = Boolean(exercise) || getSettings().showMistakes;
     $("result-title").textContent = exercise ? "해법 적용 완료" : "완성";
-    setNextLabel(exercise ? "다음 연습" : "다음 퍼즐");
+    setNextLabel(nextLabelOf(origin.kind));
     resultShare.disabled = Boolean(exercise);
-    $("result-summary").textContent =
-      `${formatTime(game.elapsed)} · 실수 ${game.mistakes}` + (game.hints ? ` · 힌트 ${game.hints}` : "");
+    // 클래식(오답 횟수 숨김)에서는 결과에도 실수를 적지 않고, "실수 횟수 보기"를 눌러야 보인다(설계 §6-4)
+    const summary = (/** @type {boolean} */ withMistakes) =>
+      `${formatTime(game?.elapsed ?? 0)}${withMistakes ? ` · 실수 ${game?.mistakes ?? 0}` : ""}` +
+      (game?.hints ? ` · 힌트 ${game.hints}` : "");
+    $("result-summary").textContent = summary(showMistakes);
+    renderResultExtras(won, origin, showMistakes ? null : () => ($("result-summary").textContent = summary(true)));
     const hardest = game.rating?.hardest ? ALL_TECHNIQUE_BY_ID[game.rating.hardest] : null;
     // 마스터: 가장 어려운 해법은 힌트용 확장 해법이고, 횟수는 확장 해법을 쓴 횟수
     const hardGroup = game.difficulty === "master" ? "확장" : hardest ? TIER_NAMES[hardest.tier] : "";
@@ -1376,6 +1448,81 @@ export const mountGame = ({
   };
 
   /**
+   * 결과 카드의 보조 행동(설계 §6-2): 난이도 바꿔 풀기 · 달력 · 같은 판 다시 · 즐겨찾기 · (오답 횟수를 숨긴 판의) 실수 횟수 보기.
+   * 어떤 행동이 있는지는 흐름(core/ledger.js RESULT_EXTRAS)이 정한다 — 코스·배우기·연습은 기존 다음 행동만 둔다
+   * @param {Game} g @param {import("../core/ledger.js").CompletionSource} origin @param {null | (() => void)} reveal
+   */
+  const renderResultExtras = (g, origin, reveal) => {
+    resultBusy = false;
+    lockResult(false);
+    resultStatus.textContent = "";
+    /** @type {HTMLElement[]} */
+    const items = [];
+    const extras = RESULT_EXTRAS[origin.kind];
+    if (extras.includes("level")) {
+      const pick = dropdown({
+        id: "result-level",
+        label: "난이도 바꿔 풀기",
+        options: [
+          { value: "", label: "난이도 바꾸기" },
+          ...DIFFICULTY_ORDER.map(value => ({ value, label: levelName(value) })),
+        ],
+        value: "",
+        onChange: value => {
+          if (value) void runResult(() => result.level(value), "새 퍼즐을 만들지 못했어요. 다시 골라 주세요.", pick);
+        },
+      });
+      items.push(pick);
+    }
+    if (extras.includes("calendar"))
+      items.push(button({ id: "result-calendar", label: "달력", onClick: () => result.calendar() }));
+    if (extras.includes("again")) {
+      const again = button({
+        id: "result-again",
+        label: "같은 판 다시",
+        icon: "restart",
+        onClick: () => void runResult(() => result.again(g), "같은 판을 열지 못했어요.", again),
+      });
+      items.push(again);
+    }
+    if (extras.includes("favorite")) {
+      const star = button({
+        id: "result-favorite",
+        label: "즐겨찾기",
+        icon: "star",
+        class: "btn-toggle",
+        "aria-pressed": String(result.isFavorite(g)),
+        onClick: async () => {
+          const on = star.getAttribute("aria-pressed") !== "true";
+          const done = await result.favorite(g, on);
+          if (done === "ok") star.setAttribute("aria-pressed", String(on));
+          resultStatus.textContent =
+            done === "ok"
+              ? on
+                ? "즐겨찾기에 넣었어요. 원본 퍼즐이 보존돼요."
+                : "즐겨찾기를 해제했어요."
+              : done === "full"
+                ? "즐겨찾기가 가득 찼어요."
+                : "저장소에 쓰지 못했어요.";
+        },
+      });
+      items.push(star);
+    }
+    if (reveal) {
+      const show = button({
+        id: "result-reveal",
+        label: "실수 횟수 보기",
+        onClick: () => {
+          reveal();
+          show.disabled = true;
+        },
+      });
+      items.push(show);
+    }
+    resultExtra.replaceChildren(...items);
+  };
+
+  /**
    * 실수 제한에 걸렸다: 판을 처음으로 되돌려 저장하고(메뉴의 이어서 하기도 처음부터) 결과 카드에 "다시 풀기"
    */
   const fail = () => {
@@ -1389,18 +1536,27 @@ export const mountGame = ({
     drag = null;
     setSingleSelection(-1);
     restartGame(game);
+    // 새 시도로 다시 시작한다: 연속 완료를 한 번 끊고(설계 §6-3) 이 시도의 실패가 다시 세어지지 않는다
+    onFail(game);
     saveGame(game);
-    $("result-title").textContent = `실수 ${count}번`;
+    const shown = getSettings().showMistakes;
+    $("result-title").textContent = shown ? `실수 ${count}번` : "실수 제한";
     setNextLabel("다시 풀기");
     resultShare.disabled = true;
-    $("result-summary").textContent = `${formatTime(spent)} · 실수 ${count}`;
+    resultExtra.replaceChildren();
+    resultStatus.textContent = "";
+    $("result-summary").textContent = shown ? `${formatTime(spent)} · 실수 ${count}` : formatTime(spent);
     $("result-note").textContent = "실수 제한에 걸렸어요 · 같은 판을 처음부터 다시 풀어요";
     $("result-rating").textContent = "";
     $("result-techniques").textContent = "";
     $("result-achievements").textContent = "";
     resultCard.hidden = false;
     render();
-    announce(`실수 ${count}번. 같은 판을 처음부터 다시 풀 수 있어요`);
+    announce(
+      shown
+        ? `실수 ${count}번. 같은 판을 처음부터 다시 풀 수 있어요`
+        : "실수 제한. 같은 판을 처음부터 다시 풀 수 있어요"
+    );
     resultNext.focus();
   };
 
@@ -2008,6 +2164,87 @@ export const mountGame = ({
         render();
       },
     });
+    /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 자기 흐름(새 예제)이 따로 있다 */
+    const manageSection = () => {
+      const fail = (/** @type {string} */ text) => {
+        dialog.close();
+        clearHint(text);
+        announce(text);
+      };
+      const restartAction = async () => {
+        dialog.close();
+        if (await manage.restart(g)) {
+          api.start(g);
+          announce("같은 판을 처음부터 다시 풀어요");
+        } else fail("처음부터 다시 풀지 못했어요. 지금 판은 그대로예요.");
+      };
+      const restart = hasProgress(g)
+        ? confirmButton({
+            id: "restart-puzzle",
+            label: "처음부터 다시",
+            confirmLabel: "정말 처음부터",
+            icon: "restart",
+            onConfirm: restartAction,
+          })
+        : button({ id: "restart-puzzle", label: "처음부터 다시", icon: "restart", onClick: restartAction });
+      const other = button({
+        id: "other-puzzle",
+        label: g.daily ? "일반 퍼즐로 바꾸기" : "같은 난이도의 다른 판",
+        onClick: async () => {
+          dialog.close();
+          clearHint("새 퍼즐을 만드는 중…");
+          if (!(await manage.other(g))) fail("새 퍼즐을 만들지 못했어요. 지금 판은 그대로예요.");
+        },
+      });
+      const archive = button({
+        id: "archive-puzzle",
+        label: "보관하고 메뉴로",
+        onClick: async () => {
+          dialog.close();
+          if (!(await manage.archive(g))) fail("보관하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
+        },
+      });
+      const discard = confirmButton({
+        id: "discard-puzzle",
+        label: "삭제하고 메뉴로",
+        confirmLabel: "정말 삭제",
+        onConfirm: async () => {
+          dialog.close();
+          if (!(await manage.discard(g))) fail("판을 지우지 못했어요. 지금 판은 그대로예요.");
+        },
+      });
+      const liked = result.isFavorite(g);
+      const favorite = button({
+        id: "favorite-puzzle",
+        label: "즐겨찾기",
+        icon: "star",
+        class: "btn-toggle",
+        "aria-pressed": String(liked),
+        onClick: async () => {
+          const done = await result.favorite(g, !liked);
+          dialog.close();
+          const text =
+            done === "ok"
+              ? liked
+                ? "즐겨찾기를 해제했어요."
+                : "원본 퍼즐을 즐겨찾기에 넣었어요."
+              : done === "full"
+                ? "즐겨찾기가 가득 찼어요."
+                : "즐겨찾기를 저장하지 못했어요.";
+          clearHint(text);
+          announce(text);
+        },
+      });
+      return [
+        el("h3", { class: "records-subtitle", text: "이 판" }),
+        el("div", { class: "actions-row" }, restart, other),
+        el("div", { class: "actions-row" }, archive, discard, favorite),
+        el("p", {
+          class: "field-help",
+          text: "처음부터 다시는 같은 퍼즐을 새 시도로 시작해요(기록에 들어간 완료는 그대로). 값·메모를 손댄 판을 다시 시작하거나 삭제하면 연속 완료 기록이 끊겨요. 보관은 확인 없이 저장해요.",
+        }),
+      ];
+    };
     fillDialog(dialog, {
       title: "풀이 도구",
       body: el(
@@ -2027,7 +2264,8 @@ export const mountGame = ({
           text:
             "전체 채우기는 아직 메모하지 않은 빈칸에 가능한 후보를 적고(지운 후보는 되살리지 않아요), " +
             "다시 계산은 선택한 빈칸의 후보를 처음부터 다시 적어요. 메모 해제는 선택한 칸을 메모하지 않은 칸으로 되돌려요.",
-        })
+        }),
+        ...(exercise ? [] : manageSection())
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),
       actions: [],
@@ -2121,7 +2359,12 @@ export const mountGame = ({
   $("result-next").addEventListener("click", () => {
     if (!game) return;
     if (failed) api.start(game);
-    else onNext(game);
+    else
+      void runResult(
+        () => onNext(/** @type {Game} */ (game)),
+        "새 퍼즐을 만들지 못했어요. 다시 눌러 주세요.",
+        resultNext
+      );
   });
 
   // 다른 탭·앱으로 가면 시간을 멈춘다(흐르던 중이었으면 돌아왔을 때 일시정지 카드). 숨은 동안은 다른 이유가 풀려도 흐르지 않는다
