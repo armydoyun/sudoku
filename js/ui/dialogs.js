@@ -169,6 +169,11 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       checked: current.hintStaged,
       onChange: on => set({ hintStaged: on }),
     });
+    const editAdvance = toggle({
+      id: "set-edit-advance",
+      checked: current.editAdvance,
+      onChange: on => set({ editAdvance: on }),
+    });
     const timer = toggle({
       id: "set-timer",
       checked: current.showTimer,
@@ -230,6 +235,12 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
         label: "숫자 우선 입력",
         hint: "숫자 키나 패드로 고른 뒤 빈칸을 눌러 적용해요. 같은 숫자나 Esc로 해제해요. 채운 칸은 고른 칸에 적용 버튼이나 Enter로 고쳐요.",
         control: digitFirst,
+      }),
+      fieldRow({
+        id: "set-edit-advance",
+        label: "직접 입력 자동 이동",
+        hint: "직접 입력에서 숫자를 넣으면 다음 칸으로 가요. 마지막 칸에서 멈추고, 지우기·붙여넣기·되돌리기에서는 움직이지 않아요.",
+        control: editAdvance,
       }),
       fieldRow({
         id: "set-autoclear",

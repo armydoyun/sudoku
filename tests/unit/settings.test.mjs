@@ -30,6 +30,7 @@ test("설정: 모르는 값은 기본값으로", () => {
       autoCandidates: false,
       hintDetail: "full",
       hintStaged: false,
+      editAdvance: true,
       keymap: DEFAULT_SETTINGS.keymap,
     }
   );
@@ -42,6 +43,9 @@ test("설정: 모르는 값은 기본값으로", () => {
   assert.equal(normalizeSettings({ hintDetail: "short" }).hintDetail, "full");
   assert.equal(normalizeSettings({ hintStaged: true }).hintStaged, true);
   assert.equal(normalizeSettings({ hintStaged: "true" }).hintStaged, false, "기본은 꺼짐(선택)");
+  assert.equal(normalizeSettings({}).editAdvance, true, "직접 입력 자동 이동 기본은 켜짐");
+  assert.equal(normalizeSettings({ editAdvance: false }).editAdvance, false);
+  assert.equal(normalizeSettings({ editAdvance: "no" }).editAdvance, true);
   assert.equal(normalizeSettings({ mistakeLimit: 3 }).mistakeLimit, 3);
   assert.equal(normalizeSettings({ mistakeLimit: 4 }).mistakeLimit, 0, "정해진 횟수만");
   assert.equal(normalizeSettings({ mistakeLimit: "3" }).mistakeLimit, 0);

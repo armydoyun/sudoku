@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   MAX_SEED,
   applyHintStep,
+  clearAllColors,
+  clearAllNotes,
   blankCount,
   clearCells,
   createGame,
@@ -18,6 +20,7 @@ import {
   hasMoves,
   hasProgress,
   isSeed,
+  legalCandidates,
   isComplete,
   outOfMistakes,
   place,
@@ -633,4 +636,49 @@ test("실수 제한: 정한 횟수에 닿으면 끝나고, 다시 풀면 처음 
   assert.deepEqual(g.noteDefined, Array(81).fill(0), "일반 판은 모든 칸이 아직 메모하지 않은 칸");
   assert.deepEqual(g.colors, Array(81).fill(0));
   assert.deepEqual([g.history, g.future, g.elapsed, g.mistakes, g.hints], [[], [], 0, 0, 0]);
+});
+
+// ---- S11 8-05·8-06: 색칠·메모 모두 지우기 ----
+test("clearAllColors: 색만 지우고 되돌리기 한 번으로 돌아오며 색이 없으면 기록하지 않는다", () => {
+  const g = createGame(7, "easy");
+  assert.equal(clearAllColors(g), false);
+  const blank = g.puzzle.flatMap((d, i) => (d ? [] : [i]));
+  paintCells(g, [blank[0], blank[1], g.puzzle.findIndex(Boolean)], 2);
+  place(g, blank[2], 1);
+  const board = [...g.board];
+  const depth = g.history.length;
+  assert.equal(clearAllColors(g), true);
+  assert.ok(g.colors.every(c => c === 0));
+  assert.deepEqual(g.board, board);
+  assert.equal(g.history.length, depth + 1);
+  undo(g);
+  assert.equal(g.colors.filter(Boolean).length, 3);
+});
+
+test("clearAllNotes: 숨은 메모까지 일부러 비운 상태로, 숫자·색은 그대로, 되돌리기 한 번", () => {
+  const g = createGame(7, "easy");
+  const blank = g.puzzle.flatMap((d, i) => (d ? [] : [i]));
+  assert.ok(toggleNote(g, blank[0], noteDigits(legalCandidates(g)[blank[0]])[0]));
+  place(g, blank[1], 1); // 숫자를 채운 칸
+  paintCells(g, [blank[0]], 3);
+  const board = [...g.board];
+  assert.equal(clearAllNotes(g), true);
+  assert.deepEqual(g.board, board);
+  assert.equal(g.colors[blank[0]], 3);
+  for (const i of blank) {
+    assert.equal(g.notes[i], 0);
+    assert.equal(g.noteDefined[i], 1, "자동 후보도 다시 나타나지 않는다");
+  }
+  for (let i = 0; i < 81; i++) if (g.puzzle[i]) assert.equal(g.noteDefined[i], 0, "주어진 칸은 건드리지 않는다");
+  assert.equal(clearAllNotes(g), false, "이미 모두 비었으면 기록하지 않는다");
+  undo(g);
+  assert.equal(g.noteDefined[blank[0]], 1);
+  assert.notEqual(g.notes[blank[0]], 0);
+  assert.equal(g.noteDefined[blank[2]], 0);
+});
+
+test("clearAllNotes: 해법 연습 판은 시작 후보를 지키려 바꾸지 않는다", () => {
+  const g = createGame(7, "easy");
+  g.practiceCandidates = g.board.map(() => 0b111111111);
+  assert.equal(clearAllNotes(g), false);
 });

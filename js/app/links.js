@@ -75,3 +75,17 @@ export const shareLink = async ({ title, text, url }) => {
     return "failed";
   }
 };
+
+/**
+ * 글을 클립보드에 복사한다. 실제로 복사됐을 때만 true(file:// 등에서 거부되면 false)
+ * @param {string} text
+ * @returns {Promise<boolean>}
+ */
+export const copyText = async text => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
