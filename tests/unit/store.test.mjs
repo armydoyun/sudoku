@@ -11,7 +11,7 @@ import {
   newAttemptId,
   normalizeAttempts,
 } from "../../js/app/attempt.js";
-import { createGame, place } from "../../js/core/game.js";
+import { createGame, place, serializeGame } from "../../js/core/game.js";
 
 /**
  * 시험용 localStorage: fail(key, op)가 true면 그 쓰기를 거절한다(QuotaExceededError 흉내)
@@ -62,7 +62,8 @@ const fakeLocks = () => {
   };
 };
 
-const json = (/** @type {Map<string, string>} */ data, /** @type {string} */ key) => JSON.parse(data.get(key) ?? "null");
+const json = (/** @type {Map<string, string>} */ data, /** @type {string} */ key) =>
+  JSON.parse(data.get(key) ?? "null");
 
 test("한 칸 저장: 쓰면 revision이 늘고, 다른 탭이 그 칸을 바꿨으면 덮어쓰지 않고 충돌(guard)", () => {
   const area = fakeArea();
@@ -255,19 +256,21 @@ test("읽지 못한 원문: 같은 것은 한 번만, 최근 것만 남긴다. �
   assert.deepEqual(json(full.data, KEYS.unreadable), [{ key: KEYS.records, reason: "json", text: "{bad" }]);
 });
 
-test("시도 ID: 새 판은 새 ID, 예전 저장본은 저장본으로 정한 같은 ID. 끝낸 ID는 최근 것만 한 번씩", () => {
+test("시도 ID: 새 판은 새 ID, 예전 저장본은 그 원문으로 정한 같은 ID. 끝낸 ID는 최근 것만 한 번씩", () => {
   const a = newAttemptId();
   assert.match(a, /^[A-Za-z0-9_-]{1,64}$/);
   assert.notEqual(newAttemptId(), a);
   const g = createGame(7, "easy");
-  const legacy = legacyAttemptId(g);
+  const raw = JSON.parse(JSON.stringify(serializeGame(g)));
+  const legacy = legacyAttemptId(raw);
   assert.match(legacy, /^legacy-[0-9a-f]{16}$/);
-  // 같은 판(진행이 달라도) → 같은 ID, 다른 판 → 다른 ID
+  // 같은 저장본 → 같은 ID(두 탭이 같은 예전 판을 읽어도 같은 시도). 같은 퍼즐이라도 다르게 저장된 판 → 다른 ID
+  assert.equal(legacyAttemptId(JSON.parse(JSON.stringify(raw))), legacy);
   const moved = createGame(7, "easy");
   place(moved, moved.puzzle.indexOf(0), 1);
-  assert.equal(legacyAttemptId(moved), legacy);
-  assert.notEqual(legacyAttemptId(createGame(8, "easy")), legacy);
-  assert.equal(ensureAttempt(g, true).attemptId, legacy);
+  assert.notEqual(legacyAttemptId(serializeGame(moved)), legacy);
+  assert.notEqual(legacyAttemptId(serializeGame(createGame(8, "easy"))), legacy);
+  assert.equal(ensureAttempt(g, raw).attemptId, legacy);
   assert.equal(ensureAttempt(g).attemptId, legacy, "이미 있으면 그대로");
   assert.notEqual(ensureAttempt(createGame(7, "easy")).attemptId, legacy, "새 판은 새 ID");
 

@@ -62,6 +62,11 @@ import { downloadBackup, preserveLegacySaves, restoreBackup } from "./app/backup
  */
 const store = createStore({ area: storageArea(), locks: navigator.locks ?? null, tab: newAttemptId() });
 store.recover();
+/**
+ * 화면을 곧바로 바꾸는 전환(판 열기·해법 연습 칸·삭제·기록 지우기)은 Web Locks를 기다리지 않는다: 한 탭 안에서는 동기·저널로 한 번에 쓰고,
+ * 탭 사이에서 같은 순간에 겹친 전환은 best-effort다. 완료 기록·백업 가져오기·이 탭으로 계속은 잠가서 하나씩 한다
+ */
+const immediate = { lock: false };
 
 /**
  * 저장된 값을 읽고, 이 탭이 읽은 글자로 적어 둔다(다른 탭의 변경을 알아보는 기준).
@@ -101,7 +106,7 @@ const restoreStored = (raw, key) => {
   if (!g) return null;
   const dropped = restoreDropped(raw, g);
   if (dropped.length) store.protect(key, JSON.stringify(raw), `dropped:${dropped.join(",")}`);
-  return ensureAttempt(g, true);
+  return ensureAttempt(g, raw);
 };
 
 /** 끝낸 풀이 시도 ID(저장소의 지금 값) */
@@ -714,30 +719,33 @@ const findSaved = key => (saved && linkHash(saved) === key ? saved : library.get
 const activatePuzzle = async (g, force = false) => {
   const key = linkHash(g);
   const unsaved = store.pending(KEYS.current) && saved ? saved : null;
-  const { result, value } = await store.transaction(read => {
-    const done = new Set(normalizeAttempts(readIn(read, KEYS.attempts).value));
-    const lib = parseLibrary(readIn(read, KEYS.library).value, done);
-    const raw = readIn(read, KEYS.current).value;
-    const stored = restoreStored(raw, KEYS.current);
-    let mustKeep = false;
-    if (raw !== null && !stored && !lib.keep.some(e => JSON.stringify(e) === JSON.stringify(raw))) {
-      lib.keep.push(raw);
-      mustKeep = true;
-    }
-    const live = stored && !isFinished(done, stored) ? stored : null;
-    for (const out of [live, unsaved]) {
-      if (!out || linkHash(out) === key || !hasProgress(out)) continue;
-      lib.games.set(linkHash(out), out);
-      mustKeep = true;
-    }
-    const fresher = live && linkHash(live) === key ? live : lib.games.get(key);
-    const next = force ? g : unsaved && linkHash(unsaved) === key ? unsaved : (fresher ?? g);
-    lib.games.delete(key);
-    return {
-      writes: { [KEYS.library]: libraryValue(lib.games, lib.keep), [KEYS.current]: serializeGame(next) },
-      value: { next, lib, mustKeep },
-    };
-  });
+  const { result, value } = await store.transaction(
+    read => {
+      const done = new Set(normalizeAttempts(readIn(read, KEYS.attempts).value));
+      const lib = parseLibrary(readIn(read, KEYS.library).value, done);
+      const raw = readIn(read, KEYS.current).value;
+      const stored = restoreStored(raw, KEYS.current);
+      let mustKeep = false;
+      if (raw !== null && !stored && !lib.keep.some(e => JSON.stringify(e) === JSON.stringify(raw))) {
+        lib.keep.push(raw);
+        mustKeep = true;
+      }
+      const live = stored && !isFinished(done, stored) ? stored : null;
+      for (const out of [live, unsaved]) {
+        if (!out || linkHash(out) === key || !hasProgress(out)) continue;
+        lib.games.set(linkHash(out), out);
+        mustKeep = true;
+      }
+      const fresher = live && linkHash(live) === key ? live : lib.games.get(key);
+      const next = force ? g : unsaved && linkHash(unsaved) === key ? unsaved : (fresher ?? g);
+      lib.games.delete(key);
+      return {
+        writes: { [KEYS.library]: libraryValue(lib.games, lib.keep), [KEYS.current]: serializeGame(next) },
+        value: { next, lib, mustKeep },
+      };
+    },
+    { lock: force }
+  );
   if (result !== "ok" || !value) {
     const denied = store.read(KEYS.current).state === "denied";
     if (force || (value ? value.mustKeep : !denied)) return null;
@@ -761,7 +769,7 @@ const activatePractice = async g => {
   const { result, value } = await store.transaction(read => {
     keepSlotText(key, readIn(read, key));
     return { writes: { [key]: slotValue(g) }, value: g };
-  });
+  }, immediate);
   if (result !== "ok") {
     // 칸의 원문을 지키지 못했으면 열지 않는다. 쓰기만 거절됐거나 저장소가 막혔으면 메모리로 연다(저장은 다시 저장을 기다린다)
     if (!value && store.read(key).state !== "denied") return null;
@@ -831,15 +839,16 @@ const finishGame = async (g, stage) => {
       if (g.practice) {
         const slot = readIn(read, slotKey(g));
         const there = restoreGame(slot.value, DIFFICULTY_ORDER);
-        if (there && ensureAttempt(there, true).attemptId !== id)
+        if (there && ensureAttempt(there, slot.value).attemptId !== id)
           writes[slotKey(g)] = { .../** @type {object} */ (slot.value), practiced: true };
         else {
           keepSlotText(slotKey(g), slot);
           writes[slotKey(g)] = { next: (g.seed + 1) >>> 0, practiced: true };
         }
       } else {
-        const stored = restoreGame(readIn(read, KEYS.current).value, DIFFICULTY_ORDER);
-        if (stored && ensureAttempt(stored, true).attemptId === id) writes[KEYS.current] = null;
+        const raw = readIn(read, KEYS.current).value;
+        const stored = restoreGame(raw, DIFFICULTY_ORDER);
+        if (stored && ensureAttempt(stored, raw).attemptId === id) writes[KEYS.current] = null;
         lib = parseLibrary(readIn(read, KEYS.library).value, new Set(done));
         if (lib.games.get(key)?.attemptId === id) {
           lib.games.delete(key);
@@ -881,12 +890,10 @@ const deleteSaved = async g => {
     if (lib.games.delete(key)) writes[KEYS.library] = libraryValue(lib.games, lib.keep);
     const stored = restoreGame(readIn(read, KEYS.current).value, DIFFICULTY_ORDER);
     if (stored && linkHash(stored) === key) writes[KEYS.current] = null;
-    const next = hasMoves(g)
-      ? breakStreak(normalizeRecords(readIn(read, KEYS.records).value, DIFFICULTY_ORDER))
-      : null;
+    const next = hasMoves(g) ? breakStreak(normalizeRecords(readIn(read, KEYS.records).value, DIFFICULTY_ORDER)) : null;
     if (next) writes[KEYS.records] = next;
     return { writes, value: { lib, next } };
-  });
+  }, immediate);
   if (result !== "ok" || !value) return false;
   ({ games: library, keep: unreadable } = value.lib);
   if (value.next) records = value.next;
@@ -980,9 +987,9 @@ const startEditor = (board, message = "") => {
 };
 
 /** 붙여 넣은 판·링크의 판: 통과하면 시작, 아니면 편집 화면에서 고친다. @param {number[]} board @param {() => void} [accepted] */
-const openCustomBoard = (board, accepted) => {
+const openCustomBoard = async (board, accepted) => {
   const check = checkCustom(board);
-  if (check.ok) startCustom(check, accepted);
+  if (check.ok) await startCustom(check, accepted);
   else {
     if (incoming?.kind === "grid" && incoming.board.join("") === board.join("")) setIncoming(null);
     startEditor(board, customProblem(check));
@@ -1009,7 +1016,7 @@ const showRecords = () =>
     achievementContext(),
     async () => {
       const empty = normalizeRecords(null, DIFFICULTY_ORDER);
-      const { result } = await store.transaction(() => ({ writes: { [KEYS.records]: empty }, value: null }));
+      const { result } = await store.transaction(() => ({ writes: { [KEYS.records]: empty }, value: null }), immediate);
       if (result !== "ok") return null;
       records = empty;
       refreshHome();
@@ -1067,8 +1074,8 @@ const showCalendar = () =>
 
 $("go-home").addEventListener("click", showMenu);
 // 이스터 에그: 로고를 빠르게 일곱 번 누르면 Easter Monster(직접 입력 판으로 열고, 풀던 판이 있으면 이어서)
-watchTaps($("go-home"), () => {
-  openCustomBoard([...EASTER_MONSTER].map(Number));
+watchTaps($("go-home"), async () => {
+  await openCustomBoard([...EASTER_MONSTER].map(Number));
   game.notify(EASTER_MESSAGE);
 });
 $("open-settings").addEventListener("click", showSettings);

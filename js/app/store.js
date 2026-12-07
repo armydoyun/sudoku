@@ -6,8 +6,9 @@
 //   sudoku.rev = { n, tab }은 이 세션을 거친 쓰기마다 n이 1 늘고(쓴 탭), 저널이 아직 유효한지(그 뒤에 다른 쓰기가 없었는지) 가린다
 // - 여러 키 쓰기: 저널(바꿀 글자·예상 revision)을 먼저 쓰고, 키를 쓰고, revision을 올리고, 저널을 지운다.
 //   쓰다가 거절되면 쓴 키를 되돌리고 실패를 돌려준다. 강제 종료로 저널이 남으면 다음 쓰기·다음 시작이 끝까지 다시 쓴다(멱등)
-// - 직렬화: Web Locks가 있으면 전환(transaction)을 탭 사이에서 하나씩 돌린다. 없으면 바로 돌린다(best-effort).
-//   한 칸 저장(write)은 잠그지 않는다 — 한 탭 안에서는 동기로 끝나고, 탭 사이는 guard로 덮어쓰기를 막는다
+// - 직렬화: Web Locks가 있으면 전환(transaction)을 탭 사이에서 하나씩 돌린다. 없거나 거절되면 바로 돌린다(best-effort).
+//   화면을 곧바로 바꿔야 하는 전환(lock: false)과 한 칸 저장은 잠그지 않는다 — 한 탭 안에서는 동기로 끝나고(여러 키는 저널로 한 번에),
+//   탭 사이에서는 guard가 판 칸 덮어쓰기를 막는다. 잠근 전환도 localStorage에 비교 후 쓰기(CAS)가 없어 형식적 원자성은 아니다
 import { KEYS, parseStored } from "./storage.js";
 
 /** @typedef {import("./storage.js").ReadResult} ReadResult */
@@ -108,7 +109,8 @@ export const createStore = ({ area, locks = null, tab }) => {
     const stored = parseStored(raw(KEYS.unreadable));
     const list = Array.isArray(stored.value) ? stored.value : [];
     if (list.some(e => e && e.key === key && e.text === text)) return true;
-    if (stored.state === "corrupt" && stored.text !== null) list.push({ key: KEYS.unreadable, reason: "json", text: stored.text });
+    if (stored.state === "corrupt" && stored.text !== null)
+      list.push({ key: KEYS.unreadable, reason: "json", text: stored.text });
     return put(KEYS.unreadable, JSON.stringify([...list, { key, reason, text }].slice(-UNREADABLE_KEEP)));
   };
 
@@ -205,8 +207,7 @@ export const createStore = ({ area, locks = null, tab }) => {
   };
 
   /** @returns {SaveStatus} */
-  const status = () =>
-    conflict !== null ? "conflict" : waiting.size || !area ? "failed" : busy ? "dirty" : "clean";
+  const status = () => (conflict !== null ? "conflict" : waiting.size || !area ? "failed" : busy ? "dirty" : "clean");
   const notify = () => {
     const now = status();
     if (now === last) return;
@@ -215,12 +216,14 @@ export const createStore = ({ area, locks = null, tab }) => {
   };
 
   /**
-   * 전환: Web Locks 안에서(없으면 바로) 저장소의 지금 값으로 계획을 세우고 한 번에 쓴다
+   * 전환: Web Locks 안에서(없으면 바로) 저장소의 지금 값으로 계획을 세우고 한 번에 쓴다.
+   * lock: false면 잠그지 않고 바로 쓴다(결과는 같은 작업 안의 마이크로태스크에서 받는다)
    * @template T
    * @param {Plan<T>} plan
+   * @param {{ lock?: boolean }} [o]
    * @returns {Promise<{ result: WriteResult, value: T | null }>}
    */
-  const transaction = plan => {
+  const transaction = (plan, { lock = true } = {}) => {
     const job = () => {
       try {
         if (!area || !recover()) return { result: /** @type {WriteResult} */ ("failed"), value: null };
@@ -236,9 +239,10 @@ export const createStore = ({ area, locks = null, tab }) => {
     /** @type {Promise<{ result: WriteResult, value: T | null }>} */
     let run;
     try {
-      run = locks
-        ? /** @type {Promise<any>} */ (locks.request(LOCK_NAME, job)).catch(() => job())
-        : Promise.resolve(job());
+      run =
+        locks && lock
+          ? /** @type {Promise<any>} */ (locks.request(LOCK_NAME, job)).catch(() => job())
+          : Promise.resolve(job());
     } catch {
       run = Promise.resolve(job());
     }

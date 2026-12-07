@@ -52,7 +52,11 @@ const injectFaults = () => {
 
 /** 새 브라우저 프로필. 같은 프로필의 탭(page)들은 localStorage를 함께 쓴다 */
 const openProfile = async ({ init = injectFaults } = {}) => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "ko-KR", acceptDownloads: true });
+  const ctx = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    locale: "ko-KR",
+    acceptDownloads: true,
+  });
   await ctx.addInitScript(init);
   const errors = [];
   const tab = async () => {
@@ -95,7 +99,7 @@ const solveAll = async (page, made) => {
   await page.locator("#result-card:not([hidden])").waitFor();
 };
 const read = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? "null"), key);
-const faults = (page, f) => page.evaluate(v => (/** @type {any} */ (window).__faults = v), f);
+const faults = (page, f) => page.evaluate(v => /** @type {any} */ (window.__faults = v), f);
 const press = async locator => {
   await locator.click();
   await locator.click();
@@ -274,7 +278,11 @@ test("저장소가 막힌 브라우저: 처음부터 저장 안 됨을 표시하
   });
   const page = await tab();
   await alertShows(page, "저장 안 됨");
-  assert.equal(await page.locator("#save-status").evaluate(d => d.hasAttribute("open")), false, "시작할 때는 띄우지 않는다");
+  assert.equal(
+    await page.locator("#save-status").evaluate(d => d.hasAttribute("open")),
+    false,
+    "시작할 때는 띄우지 않는다"
+  );
   const made = await openPuzzle(page, 4242, "easy");
   const at = await placeAnswer(page, made, 0);
   await page.locator("#save-alert").click();
@@ -366,7 +374,9 @@ test("완료 기록이 거절되면 결과는 보이고, 다시 저장할 때 �
   await faults(page, {});
   await page.locator("#save-status-retry").click();
   await page.locator("#save-status .notice-slot", { hasText: "모두 저장했어요" }).waitFor();
-  await page.locator("#save-status-retry").click();
+  // 저장했으면 대화상자는 저장한 상태로 바뀐다(다시 저장할 것이 없다)
+  assert.equal(await page.locator("#save-status-retry").count(), 0);
+  assert.match(await page.locator("#save-status-heading").textContent(), /저장했어요/);
   assert.equal((await read(page, "sudoku.records")).levels.easy.wins, 1);
   assert.equal(await read(page, "sudoku.current"), null);
   await page.reload();
@@ -421,13 +431,10 @@ test("백업 가져오기가 도중에 거절되면 아무것도 바뀌지 않�
   const { ctx, tab, errors } = await openProfile();
   const page = await tab();
   const level = { best: 61_000, cleanBest: 61_000, wins: 3, cleanWins: 3, perfectWins: 0, totalMs: 183_000, timed: 3 };
-  await page.evaluate(
-    l => {
-      localStorage.setItem("sudoku.records", JSON.stringify({ levels: { easy: l } }));
-      localStorage.setItem("sudoku.settings", JSON.stringify({ mistakeLimit: 3 }));
-    },
-    level
-  );
+  await page.evaluate(l => {
+    localStorage.setItem("sudoku.records", JSON.stringify({ levels: { easy: l } }));
+    localStorage.setItem("sudoku.settings", JSON.stringify({ mistakeLimit: 3 }));
+  }, level);
   await page.reload();
   await page.locator("#mode-list .menu-row").first().waitFor();
   const before = await page.evaluate(() => ({ ...localStorage }));

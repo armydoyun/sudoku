@@ -824,7 +824,8 @@ export const restoreDropped = (raw, game) => {
   for (const key of /** @type {const} */ (["history", "future"]))
     if (r[key] !== undefined && (!Array.isArray(r[key]) || r[key].length !== game[key].length)) out.push(key);
   if (r.checkpoint != null && !game.checkpoint) out.push("checkpoint");
-  if (r.colors !== undefined && !(typeof r.colors === "string" && game.colors.join("") === r.colors)) out.push("colors");
+  if (r.colors !== undefined && !(typeof r.colors === "string" && game.colors.join("") === r.colors))
+    out.push("colors");
   if (r.attemptId !== undefined && r.attemptId !== game.attemptId) out.push("attemptId");
   return out;
 };
