@@ -46,9 +46,9 @@ export default [
     languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: { ...globals.node } },
     rules,
   },
-  // 브라우저 테스트는 page.evaluate(() => …) 안에서 document 등 브라우저 전역을 쓴다.
+  // 브라우저 테스트와 UI 기준선 측정(tools/ui-baseline.mjs)은 page.evaluate(() => …) 안에서 document 등 브라우저 전역을 쓴다.
   {
-    files: ["tests/browser/**/*.mjs"],
+    files: ["tests/browser/**/*.mjs", "tools/ui-baseline.mjs"],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 ];

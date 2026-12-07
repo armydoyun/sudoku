@@ -1,0 +1,410 @@
+// UI 기준선 측정(docs/UI_ARCHITECTURE_BLUEPRINT.md §11.1). 제품 코드를 바꾸지 않고 배포본을 실제 Chromium으로 열어
+// 같은 퍼즐(보통 4242)·같은 설정·같은 viewport에서 노출 수·보드 좌표·넘침을 잰다. UI-03~06이 같은 조건으로 다시 돌려 비교한다.
+//   node tools/ui-baseline.mjs [--out docs/ui-baseline] [--shots]   (--shots: 대표 화면 PNG도 저장)
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { chromium } from "playwright";
+import { build } from "./build.mjs";
+import { generatePuzzle } from "../js/core/generator.js";
+import { launchOptions } from "../tests/helpers/browser.mjs";
+
+const args = process.argv.slice(2);
+const outDir = path.resolve(args.includes("--out") ? args[args.indexOf("--out") + 1] : "docs/ui-baseline");
+const shots = args.includes("--shots");
+const SEED = 4242;
+
+const VIEWPORTS = [
+  { id: "1280x800", width: 1280, height: 800 },
+  { id: "1280x720", width: 1280, height: 720 },
+  { id: "820x1180", width: 820, height: 1180 },
+  { id: "680x900", width: 680, height: 900 },
+  { id: "390x844t", width: 390, height: 844, touch: true },
+  { id: "320x568t", width: 320, height: 568, touch: true },
+  { id: "844x390t", width: 844, height: 390, touch: true },
+];
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sudoku-baseline-"));
+const { outFile } = await build({ outFile: path.join(dir, "index.html") });
+const html = fs.readFileSync(outFile, "utf8");
+const server = http.createServer((_, res) =>
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(html)
+);
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+const origin = `http://127.0.0.1:${/** @type {import("node:net").AddressInfo} */ (server.address()).port}/index.html`;
+const browser = await chromium.launch(launchOptions(chromium));
+
+/** @param {typeof VIEWPORTS[number] & { scheme?: "light" | "dark", settings?: object }} vp */
+const openApp = async vp => {
+  const ctx = await browser.newContext({
+    viewport: { width: vp.width, height: vp.height },
+    locale: "ko-KR",
+    colorScheme: vp.scheme ?? "light",
+    ...(vp.touch ? { hasTouch: true, isMobile: true } : {}),
+  });
+  const page = await ctx.newPage();
+  const errors = /** @type {string[]} */ ([]);
+  page.on("pageerror", e => errors.push(e.message));
+  if (vp.settings)
+    await page.addInitScript(s => {
+      if (!sessionStorage.getItem("seeded")) {
+        sessionStorage.setItem("seeded", "1");
+        localStorage.setItem("sudoku.settings", JSON.stringify(s));
+      }
+    }, vp.settings);
+  await page.goto(origin);
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  return { ctx, page, errors };
+};
+
+const openPuzzle = async (/** @type {import("playwright").Page} */ page) => {
+  await page.locator("#open-difficulty").click();
+  await page.locator('#open-difficulty-list [data-value="medium"]').click();
+  await page.locator("#open-seed").fill(String(SEED));
+  await page.locator("#open-seed-go").click();
+  await page.locator('body[data-screen="play"]').waitFor();
+  await page.locator(".board-wrap:not(.is-loading) .cell.is-given").first().waitFor();
+};
+
+/** 눈에 보이고 누를 수 있는 조작 요소(판 칸 제외)를 영역별로 센다. */
+const measureControls = (/** @type {import("playwright").Page} */ page, scope) =>
+  page.evaluate(root => {
+    const sel = "button, input, select, textarea, [role=button], [role=tab], [role=slider], a[href], summary";
+    const shown = e => {
+      if (e.closest("[hidden],[inert],.sr-only,.is-invisible")) return false;
+      const r = e.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return false;
+      for (let p = e; p; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (cs.visibility === "hidden" || cs.display === "none") return false;
+      }
+      return true;
+    };
+    const region = e =>
+      e.closest(".app-header")
+        ? "header"
+        : e.closest("#hint-panel")
+          ? "hint-panel"
+          : e.closest("#digit-strip")
+            ? "digit-strip"
+            : e.closest("#pad")
+              ? "pad"
+              : e.closest("#play-controls")
+                ? "play-controls"
+                : e.closest("#candidate-tools")
+                  ? "candidate-tools"
+                  : e.closest("#color-strip")
+                    ? "color-strip"
+                    : e.closest("#edit-bar")
+                      ? "edit-bar"
+                      : e.closest("#hint-card")
+                        ? "hint-card"
+                        : e.closest("dialog")
+                          ? `dialog#${e.closest("dialog").id}`
+                          : e.closest(".home-main")
+                            ? "home-main"
+                            : e.closest(".home-side")
+                              ? "home-side"
+                              : "other";
+    const rows = [...document.querySelector(root).querySelectorAll(sel)]
+      .filter(e => !e.classList.contains("cell") && shown(e))
+      .map(e => {
+        const r = e.getBoundingClientRect();
+        return {
+          region: region(e),
+          name: (e.getAttribute("aria-label") || e.textContent || e.getAttribute("placeholder") || "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 36),
+          below: r.bottom > innerHeight + 1,
+          clipped: r.right > innerWidth + 1 || r.left < -1,
+        };
+      });
+    /** @type {Record<string, number>} */
+    const byRegion = {};
+    for (const r of rows) byRegion[r.region] = (byRegion[r.region] ?? 0) + 1;
+    return {
+      total: rows.length,
+      byRegion,
+      belowFold: rows.filter(r => r.below).length,
+      clipped: rows.filter(r => r.clipped).length,
+      names: rows.map(r => `${r.region}:${r.name}`),
+    };
+  }, scope);
+
+/** 문서 기준 판 좌표(스크롤 무관) */
+const boardRect = (/** @type {import("playwright").Page} */ page) =>
+  page.evaluate(() => {
+    const r = document.querySelector("#board").getBoundingClientRect();
+    return [r.x + scrollX, r.y + scrollY, r.width, r.height].map(v => Math.round(v * 10) / 10);
+  });
+
+const layoutOf = (/** @type {import("playwright").Page} */ page) =>
+  page.evaluate(() => {
+    const visible = id => {
+      const e = document.getElementById(id);
+      return Boolean(e && e.offsetParent && getComputedStyle(e).visibility !== "hidden");
+    };
+    return {
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight,
+      overflowY: document.documentElement.scrollHeight - innerHeight,
+      overflowX: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      keyGuide: visible("key-guide"),
+      pad: visible("pad"),
+    };
+  });
+
+const waitHint = (/** @type {import("playwright").Page} */ page) =>
+  page.waitForFunction(() => {
+    const card = document.querySelector("#hint-card");
+    return (
+      Boolean(card && !card.hasAttribute("hidden") && document.querySelector("#hint-chip")?.textContent?.trim()) &&
+      !(document.querySelector("#hint-feedback")?.textContent ?? "").includes("찾는 중")
+    );
+  });
+
+// 문서(docs/UI_ARCHITECTURE_HANDOFF.md)에 싣는 대표 화면만 저장한다
+const REPRESENTATIVE = new Set([
+  "home-1280x800",
+  "home-390x844t",
+  "game-1280x800",
+  "game-1280x720",
+  "game-820x1180",
+  "game-390x844t",
+  "game-844x390t",
+  "game-320x568t",
+  "hint-1280x800",
+  "hint-390x844t",
+  "tools-1280x800",
+  "settings-1280x800",
+  "records-1280x800",
+  "library-1280x800",
+  "quiz-390x844t",
+  "result-1280x800",
+  "result-844x390t",
+  "game-1280x800-dark",
+  "game-daily-1280x800",
+  "game-practice-1280x800",
+  "game-1280x800-pad-show",
+  "save-failure-1280x800",
+]);
+const shot = async (/** @type {import("playwright").Page} */ page, name) => {
+  if (!shots || !REPRESENTATIVE.has(name)) return;
+  fs.mkdirSync(outDir, { recursive: true });
+  await page.screenshot({ path: path.join(outDir, `${name}.png`) });
+};
+
+const result = /** @type {Record<string, any>} */ ({
+  base: "UI-01 기준선",
+  puzzle: `보통 #${SEED}`,
+  browser: browser.version(),
+  viewports: {},
+});
+
+for (const vp of VIEWPORTS) {
+  const out = /** @type {Record<string, any>} */ {};
+  // 1) 홈 — 빈 프로필
+  {
+    const { ctx, page, errors } = await openApp(vp);
+    out.home = { ...(await measureControls(page, "#menu")), ...(await layoutOf(page)) };
+    out.headerHome = (await measureControls(page, ".app-header")).total;
+    // 구역이 시작하는 문서 y(스크롤을 얼마나 내려야 보이는가)
+    out.homeSectionTops = await page.evaluate(() =>
+      Object.fromEntries(
+        [
+          ["새 게임", "#new-game-title"],
+          ["난이도 목록", "#mode-list"],
+          ["다른 퍼즐 열기", "#open-other-title"],
+          ["배우기", "#practice-title"],
+          ["기록과 도구", "#tools-title"],
+        ].map(([name, sel]) => [name, Math.round(document.querySelector(sel).getBoundingClientRect().top + scrollY)])
+      )
+    );
+    await shot(page, `home-${vp.id}`);
+    // 2) 게임 기본 상태
+    await openPuzzle(page);
+    out.game = { ...(await measureControls(page, "#app")), ...(await layoutOf(page)), board: await boardRect(page) };
+    await shot(page, `game-${vp.id}`);
+    // 3) 같은 작업 안의 상태 전환 — 판 문서 좌표가 얼마나 움직이는가
+    const base = await boardRect(page);
+    /** @type {Record<string, number[]>} */
+    const moved = {};
+    const step = async (name, fn) => {
+      await fn();
+      await page.waitForTimeout(60);
+      const now = await boardRect(page);
+      moved[name] = now.map((v, i) => Math.round((v - base[i]) * 10) / 10);
+    };
+    await step("칸 선택", () => page.locator('.cell[data-index="1"]').click());
+    await step("숫자 입력", () => page.keyboard.press("3"));
+    await step("메모 모드", () => page.keyboard.press("n"));
+    await step("메모 입력", () => page.keyboard.press("4"));
+    await step("메모 모드 해제", () => page.keyboard.press("n"));
+    await step("색칠 켜기", () => page.keyboard.press("k"));
+    await step("색칠 끄기", () => page.keyboard.press("k"));
+    await step("후보 위치 켜기", () => page.keyboard.press("v"));
+    await step("후보 위치 끄기", () => page.keyboard.press("v"));
+    await step("다중 선택 도구", () => page.locator("#play-controls button", { hasText: "다중 선택" }).click());
+    await step("행 선택", () => page.keyboard.press("r"));
+    await step("힌트 열기", async () => {
+      await page.keyboard.press("h");
+      await waitHint(page);
+    });
+    out.hintOpen = { ...(await measureControls(page, "#app")), ...(await layoutOf(page)) };
+    await shot(page, `hint-${vp.id}`);
+    await step("힌트 닫기", () => page.keyboard.press("Escape"));
+    out.boardMoved = moved;
+    // 4) 풀이 도구 대화상자(IA-03)
+    await page.keyboard.press("t");
+    await page.locator("#play-tools[open]").waitFor();
+    out.playTools = await measureControls(page, "#play-tools");
+    out.playToolsOverflow = await page.evaluate(() => {
+      const b = document.querySelector("#play-tools .dialog-body");
+      return b ? b.scrollHeight - b.clientHeight : null;
+    });
+    await shot(page, `tools-${vp.id}`);
+    await page.keyboard.press("Escape");
+    // 5) 설정·기록 (IA-06/07)
+    await page.locator("#open-settings").click();
+    out.settings = await measureControls(page, "#settings");
+    out.settingsFields = await page.locator("#settings .field-row").count();
+    await shot(page, `settings-${vp.id}`);
+    await page.keyboard.press("Escape");
+    out.errors = errors;
+    await ctx.close();
+  }
+  // 6) 홈 — 진행 중인 판이 있을 때(이어서 하기 카드)
+  {
+    const { ctx, page } = await openApp(vp);
+    await openPuzzle(page);
+    await page.locator('.cell[data-index="1"]').click();
+    await page.keyboard.press("3");
+    await page.locator("#go-home").click();
+    await page.locator("#continue-game").waitFor();
+    out.homeContinue = { ...(await measureControls(page, "#menu")), ...(await layoutOf(page)) };
+    // 기록·보관함·퀴즈 대화상자
+    for (const id of ["open-records", "open-library", "open-history", "open-quiz"]) {
+      const trigger = page.locator(`#${id}`);
+      if (!(await trigger.count())) continue;
+      await trigger.click();
+      const dialogId = id.replace("open-", "");
+      await page
+        .locator(`#${dialogId}[open]`)
+        .waitFor({ timeout: 4000 })
+        .catch(() => {});
+      out[`dialog-${dialogId}`] = await measureControls(page, `#${dialogId}`);
+      await shot(page, `${dialogId}-${vp.id}`);
+      await page.keyboard.press("Escape");
+    }
+    await ctx.close();
+  }
+  // 7) 결과 카드 — 정답을 모두 넣어 완성
+  {
+    const { ctx, page } = await openApp(vp);
+    await openPuzzle(page);
+    const { puzzle, solution } = generatePuzzle(SEED, "medium");
+    for (let i = 0; i < 81; i++) {
+      if (puzzle[i]) continue;
+      await page.locator(`.cell[data-index="${i}"]`).click();
+      await page.keyboard.press(String(solution[i]));
+    }
+    await page.locator("#result-card:not([hidden])").waitFor();
+    out.result = { ...(await measureControls(page, "#result-card")), ...(await layoutOf(page)) };
+    // 카드 안 스크롤(보이지 않는 높이)과 겹친 글·버튼 쌍
+    out.resultCard = await page.evaluate(() => {
+      const card = document.querySelector("#result-card");
+      const items = [...card.querySelectorAll("p, button, .result-techniques > *")]
+        .map(e => e.getBoundingClientRect())
+        .filter(r => r.width && r.height);
+      let overlaps = 0;
+      for (let i = 0; i < items.length; i++)
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i];
+          const b = items[j];
+          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlaps++;
+        }
+      return { hiddenHeight: card.scrollHeight - card.clientHeight, overlaps };
+    });
+    out.resultText = await page.evaluate(() =>
+      document.querySelector("#result-card").innerText.replace(/\s+/g, " ").slice(0, 160)
+    );
+    await shot(page, `result-${vp.id}`);
+    await ctx.close();
+  }
+  // 이름 목록은 기준 화면(1280×800)에서만 남긴다 — 나머지는 개수만으로 비교한다
+  if (vp.id !== VIEWPORTS[0].id)
+    for (const v of Object.values(out)) if (v && typeof v === "object" && "names" in v) delete v.names;
+  result.viewports[vp.id] = out;
+}
+
+// 8) 마우스 화면에서 숫자 패드 강제 표시(1280×800, 설정 "보이기")와 다크 테마
+{
+  const { ctx, page } = await openApp({ ...VIEWPORTS[0], settings: { pad: "show" } });
+  await openPuzzle(page);
+  result.padShow1280 = {
+    ...(await measureControls(page, "#app")),
+    ...(await layoutOf(page)),
+    board: await boardRect(page),
+  };
+  await shot(page, "game-1280x800-pad-show");
+  await ctx.close();
+}
+{
+  const { ctx, page } = await openApp({ ...VIEWPORTS[0], scheme: "dark" });
+  await openPuzzle(page);
+  await shot(page, "game-1280x800-dark");
+  await ctx.close();
+}
+// 8-1) 오늘의 퍼즐과 해법 연습(도감 → 첫 해법 → 연습) 판 — 게임 화면의 출처별 차이
+for (const [name, enter] of /** @type {const} */ ([
+  ["daily", page => page.locator("#daily-puzzle").click()],
+  [
+    "practice",
+    async page => {
+      await page.locator("#open-glossary").click();
+      await page.locator("#glossary [data-technique]").first().click();
+      await page.locator("#technique-practice").click();
+    },
+  ],
+])) {
+  const { ctx, page } = await openApp(VIEWPORTS[0]);
+  await enter(page);
+  await page.locator('body[data-screen="play"]').waitFor();
+  await page.locator(".board-wrap:not(.is-loading) .cell").first().waitFor();
+  await page.waitForTimeout(300);
+  result[`${name}1280`] = {
+    ...(await measureControls(page, "#app")),
+    ...(await layoutOf(page)),
+    board: await boardRect(page),
+  };
+  await shot(page, `game-${name}-1280x800`);
+  await ctx.close();
+}
+// 9) 저장 실패(IA-05 상태 표시줄 가설): setItem이 막힌 상태
+{
+  const { ctx, page } = await openApp(VIEWPORTS[0]);
+  await openPuzzle(page);
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await page.locator('.cell[data-index="1"]').click();
+  await page.keyboard.press("3");
+  await page.waitForTimeout(400);
+  result.saveFailure = await page.evaluate(() => {
+    const b = document.getElementById("save-alert");
+    return { visible: Boolean(b && !b.classList.contains("is-invisible")), text: b?.textContent?.trim() ?? "" };
+  });
+  await shot(page, "save-failure-1280x800");
+  await ctx.close();
+}
+
+fs.mkdirSync(outDir, { recursive: true });
+fs.writeFileSync(path.join(outDir, "baseline.json"), `${JSON.stringify(result, null, 2)}\n`);
+await browser.close();
+server.close();
+fs.rmSync(dir, { recursive: true, force: true });
+console.log(`기준선 저장: ${path.relative(process.cwd(), path.join(outDir, "baseline.json"))}`);
