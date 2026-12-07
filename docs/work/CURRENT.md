@@ -10,8 +10,8 @@
 | Base SHA | `ccba8da` (main, PR #101 병합 = 설계서) |
 | 최근 검증 대상 SHA | 없음 — 정식 검사 NOT RUN. 지도의 경로·심볼·테스트 파일 존재는 스크립트로 대조(PASS), 3개 단위 시험 명령 실행(PASS) |
 | PR | [#102](https://github.com/armydoyun/sudoku/pull/102) (Draft) |
-| 완료 CP | CP0, CP1 |
-| 다음 CP | CP2 — AGENTS.md 문맥 탐색 규칙 + CLAUDE.md |
+| 완료 CP | CP0, CP1, CP2 |
+| 다음 CP | CP3 — `docs/work/ROADMAP.md`, CURRENT 정리 |
 
 ## CP0 기준선 (측정 방식과 한계 포함)
 
@@ -33,6 +33,8 @@
 
 - 결정: 서브에이전트를 쓰지 않는다(AGENTS 지시). 토큰 수치는 얻을 수 없으면 UNKNOWN으로 둔다.
 - 결정(CP1): 파일 이동 없음 — HISTORY 분류는 `docs/README.md` 색인과 읽기 정책으로만 한다. 계약은 본문을 복제하지 않고 `docs/contracts/README.md`에서 원문 절로 연결한다. 지도에 줄 번호를 적지 않는다.
-- 미완료: CP2~CP4, `docs/work/ROADMAP.md`(CP3), 효과 비교.
+- 결정(CP2): `AGENTS.md`는 추가만(+19줄, 삭제 0). 일반 순서(검사→푸시→PR)와 UI·AICO의 Push·Draft 먼저 순서를 마지막 절에 구분해 적었다. `CLAUDE.md`는 `@AGENTS.md` import 한 줄 + 안내(Claude Code가 import를 지원한다는 것은 이 세션의 규칙 로드로 확인됨, 별도 실행 검증은 NOT RUN).
+- 검증(CP2): `tests/unit/design-rules.test.mjs` 13/13 통과, prettier 통과 — 워킹트리 기준, 최종 HEAD 아님.
+- 미완료: CP3~CP4, `docs/work/ROADMAP.md`(CP3), 효과 비교.
 - 차단: 없음.
-- 다음 행동: CP2 — AGENTS.md에 문맥 탐색·AICO 실행 순서 추가, `CLAUDE.md`(`@AGENTS.md`) 생성. 기존 규칙·import 예제·절 제목 보존.
+- 다음 행동: CP3 — `docs/work/ROADMAP.md`(AICO-01~09, UI-03~06은 별도 트랙) 작성.
