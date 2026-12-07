@@ -1,0 +1,470 @@
+{
+  "baseline": {
+    "D": {
+      "peakGrowthCases": 0,
+      "casePeak": {
+        "p50": 15,
+        "p95": 26,
+        "max": 33
+      },
+      "pairCoverage": {},
+      "localIncrease": {}
+    },
+    "Conservative": {
+      "peakGrowthCases": 19,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 33
+      },
+      "pairCoverage": {
+        "p50": 13,
+        "p95": 19,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 9,
+        "max": 9
+      }
+    },
+    "Balanced": {
+      "peakGrowthCases": 22,
+      "casePeak": {
+        "p50": 19,
+        "p95": 26,
+        "max": 33
+      },
+      "pairCoverage": {
+        "p50": 12,
+        "p95": 20,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 2,
+        "p95": 10,
+        "max": 10
+      }
+    },
+    "Unrestricted": {
+      "peakGrowthCases": 23,
+      "casePeak": {
+        "p50": 20,
+        "p95": 26,
+        "max": 33
+      },
+      "pairCoverage": {
+        "p50": 12,
+        "p95": 20,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 10,
+        "max": 10
+      }
+    },
+    "Shared": {
+      "peakGrowthCases": 19,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 33
+      },
+      "pairCoverage": {
+        "p50": 11,
+        "p95": 19,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 2,
+        "p95": 9,
+        "max": 9
+      }
+    },
+    "Shared+B": {
+      "peakGrowthCases": 19,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 33
+      },
+      "pairCoverage": {
+        "p50": 12,
+        "p95": 19,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 2,
+        "p95": 9,
+        "max": 9
+      }
+    },
+    "Compact": {
+      "peakGrowthCases": 18,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 33
+      },
+      "pairCoverage": {
+        "p50": 12,
+        "p95": 19,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 2,
+        "p95": 9,
+        "max": 9
+      }
+    },
+    "Strict": {
+      "peakGrowthCases": 0,
+      "casePeak": {
+        "p50": 15,
+        "p95": 26,
+        "max": 33
+      },
+      "pairCoverage": {
+        "p50": 10,
+        "p95": 11,
+        "max": 11
+      },
+      "localIncrease": {
+        "p50": 1,
+        "p95": 1,
+        "max": 2
+      }
+    },
+    "Compact-peak": {
+      "peakGrowthCases": 0,
+      "casePeak": {
+        "p50": 15,
+        "p95": 26,
+        "max": 33
+      },
+      "pairCoverage": {
+        "p50": 10,
+        "p95": 12,
+        "max": 12
+      },
+      "localIncrease": {
+        "p50": 1,
+        "p95": 2,
+        "max": 2
+      }
+    }
+  },
+  "holdout": {
+    "D": {
+      "peakGrowthCases": 0,
+      "casePeak": {
+        "p50": 13,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {},
+      "localIncrease": {}
+    },
+    "Conservative": {
+      "peakGrowthCases": 52,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 13,
+        "p95": 19,
+        "max": 20
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 9,
+        "max": 9
+      }
+    },
+    "Balanced": {
+      "peakGrowthCases": 81,
+      "casePeak": {
+        "p50": 19,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 13,
+        "p95": 20,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 10,
+        "max": 10
+      }
+    },
+    "Unrestricted": {
+      "peakGrowthCases": 86,
+      "casePeak": {
+        "p50": 19,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 13,
+        "p95": 20,
+        "max": 23
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 10,
+        "max": 11
+      }
+    },
+    "Shared": {
+      "peakGrowthCases": 59,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 11,
+        "p95": 19,
+        "max": 23
+      },
+      "localIncrease": {
+        "p50": 2,
+        "p95": 9,
+        "max": 11
+      }
+    },
+    "Shared+B": {
+      "peakGrowthCases": 59,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 12,
+        "p95": 19,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 2,
+        "p95": 9,
+        "max": 10
+      }
+    },
+    "Compact": {
+      "peakGrowthCases": 48,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 13,
+        "p95": 19,
+        "max": 20
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 8,
+        "max": 9
+      }
+    },
+    "Strict": {
+      "peakGrowthCases": 1,
+      "casePeak": {
+        "p50": 13,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 9,
+        "p95": 12,
+        "max": 13
+      },
+      "localIncrease": {
+        "p50": 1,
+        "p95": 2,
+        "max": 3
+      }
+    },
+    "Compact-peak": {
+      "peakGrowthCases": 0,
+      "casePeak": {
+        "p50": 13,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 9,
+        "p95": 13,
+        "max": 13
+      },
+      "localIncrease": {
+        "p50": 1,
+        "p95": 3,
+        "max": 3
+      }
+    }
+  },
+  "all": {
+    "D": {
+      "peakGrowthCases": 0,
+      "casePeak": {
+        "p50": 13,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {},
+      "localIncrease": {}
+    },
+    "Conservative": {
+      "peakGrowthCases": 71,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 13,
+        "p95": 19,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 9,
+        "max": 9
+      }
+    },
+    "Balanced": {
+      "peakGrowthCases": 103,
+      "casePeak": {
+        "p50": 19,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 13,
+        "p95": 20,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 10,
+        "max": 10
+      }
+    },
+    "Unrestricted": {
+      "peakGrowthCases": 109,
+      "casePeak": {
+        "p50": 19,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 12,
+        "p95": 20,
+        "max": 23
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 10,
+        "max": 11
+      }
+    },
+    "Shared": {
+      "peakGrowthCases": 78,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 11,
+        "p95": 19,
+        "max": 23
+      },
+      "localIncrease": {
+        "p50": 2,
+        "p95": 9,
+        "max": 11
+      }
+    },
+    "Shared+B": {
+      "peakGrowthCases": 78,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 12,
+        "p95": 19,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 2,
+        "p95": 9,
+        "max": 10
+      }
+    },
+    "Compact": {
+      "peakGrowthCases": 66,
+      "casePeak": {
+        "p50": 18,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 13,
+        "p95": 19,
+        "max": 21
+      },
+      "localIncrease": {
+        "p50": 3,
+        "p95": 9,
+        "max": 9
+      }
+    },
+    "Strict": {
+      "peakGrowthCases": 1,
+      "casePeak": {
+        "p50": 13,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 9,
+        "p95": 11,
+        "max": 13
+      },
+      "localIncrease": {
+        "p50": 1,
+        "p95": 2,
+        "max": 3
+      }
+    },
+    "Compact-peak": {
+      "peakGrowthCases": 0,
+      "casePeak": {
+        "p50": 13,
+        "p95": 26,
+        "max": 38
+      },
+      "pairCoverage": {
+        "p50": 9,
+        "p95": 12,
+        "max": 13
+      },
+      "localIncrease": {
+        "p50": 1,
+        "p95": 3,
+        "max": 3
+      }
+    }
+  }
+}
