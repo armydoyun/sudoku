@@ -1,6 +1,7 @@
 // 백업 파일 내보내기·가져오기(이 브라우저의 저장소 ↔ JSON 파일). 파일 모양과 검사는 js/core/backup.js.
 import { backupFileName, isBackupKey, makeBackup } from "../core/backup.js";
 import { KEYS, load, save } from "./storage.js";
+import { UNREADABLE_KEEP } from "./store.js";
 
 /** 저장소에서 백업에 담을 키들 */
 const storedKeys = () => {
@@ -11,9 +12,14 @@ const storedKeys = () => {
   }
 };
 
-/** 지금 저장된 것으로 백업 파일을 만들어 내려받는다 @returns {boolean} 내려받기를 시작했는가 */
-export const downloadBackup = () => {
-  const backup = makeBackup(Object.fromEntries(storedKeys().map(key => [key, load(key)])), new Date().toISOString());
+/**
+ * 지금 저장된 것으로 백업 파일을 만들어 내려받는다
+ * @param {Record<string, unknown>} [unsaved] 저장하지 못하고 메모리에만 있는 값(저장소의 값 대신 담는다)
+ * @returns {boolean} 내려받기를 시작했는가
+ */
+export const downloadBackup = (unsaved = {}) => {
+  const data = { ...Object.fromEntries(storedKeys().map(key => [key, load(key)])), ...unsaved };
+  const backup = makeBackup(data, new Date().toISOString());
   try {
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
     const link = document.createElement("a");
@@ -30,23 +36,26 @@ export const downloadBackup = () => {
 };
 
 /**
- * 백업으로 바꾼다: 지금 저장된 설정·기록·진행을 지우고 백업의 것을 넣는다(다른 게임·다른 키는 건드리지 않는다)
+ * 백업으로 바꾼다: 지금 저장된 설정·기록·진행을 지우고 백업의 것을 넣는다(다른 게임·다른 키는 건드리지 않는다).
+ * 한 번의 전환(저널)으로 쓰므로 도중에 거절되거나 창이 닫혀도 반만 바뀐 채로 남지 않는다.
+ * 따로 남겨 둔 읽지 못한 원문(sudoku.unreadable)은 백업의 것과 합친다
+ * @param {import("./store.js").Store} store
  * @param {Record<string, unknown>} data
- * @returns {boolean} 모두 저장했는가
+ * @returns {Promise<boolean>} 모두 저장했는가
  */
-export const restoreBackup = data => {
-  const previous = new Map(storedKeys().map(key => [key, load(key)]));
-  const changes = [...Object.entries(data).filter(([key]) => isBackupKey(key))];
-  for (const key of previous.keys()) if (!Object.hasOwn(data, key)) changes.push([key, null]);
-  const written = [];
-  for (const [key, value] of changes) {
-    if (save(key, value)) written.push(key);
-    else {
-      for (const changed of written.reverse()) save(changed, previous.get(changed) ?? null);
-      return false;
-    }
-  }
-  return true;
+export const restoreBackup = async (store, data) => {
+  const { result } = await store.transaction(read => {
+    /** @type {Record<string, unknown>} */
+    const writes = {};
+    for (const key of storedKeys()) if (!Object.hasOwn(data, key)) writes[key] = null;
+    for (const [key, value] of Object.entries(data)) if (isBackupKey(key)) writes[key] = value;
+    const list = (/** @type {unknown} */ v) => (Array.isArray(v) ? v : []);
+    const merged = [...list(read(KEYS.unreadable).value), ...list(data[KEYS.unreadable])];
+    const unique = [...new Map(merged.map(e => [JSON.stringify(e), e])).values()];
+    writes[KEYS.unreadable] = unique.length ? unique.slice(-UNREADABLE_KEEP) : null;
+    return { writes, value: true };
+  });
+  return result === "ok";
 };
 
 /**

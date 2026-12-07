@@ -23,6 +23,8 @@
         <h1 class="logo">
           <button id="go-home" class="logo-btn" type="button" title="첫 화면으로" aria-label="Sudoku 첫 화면으로"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><rect x="4" y="4" width="7" height="7"/><rect x="12.5" y="4" width="7" height="7" opacity=".35"/><rect x="21" y="4" width="7" height="7"/><rect x="4" y="12.5" width="7" height="7" opacity=".35"/><rect x="12.5" y="12.5" width="7" height="7"/><rect x="21" y="12.5" width="7" height="7" opacity=".35"/><rect x="4" y="21" width="7" height="7"/><rect x="12.5" y="21" width="7" height="7" opacity=".35"/><rect x="21" y="21" width="7" height="7"/></g></svg><span class="logo-text">Sudoku</span></button>
         </h1>
+        <!-- 저장하지 못했거나 다른 탭과 엇갈렸을 때만 보인다(제목과 같은 자리에 겹쳐 둔다 → 머리글이 흔들리지 않는다) -->
+        <button id="save-alert" class="btn btn-ghost save-alert is-invisible" type="button" aria-label="저장 상태 보기"><span data-icon="alert"></span><span class="btn-label header-label">저장 안 됨</span></button>
         <p id="session-title" class="session-title"></p>
         <div class="header-actions">
           <!-- 게임 중에만 보인다(자리는 늘 남는다): 이 판의 링크를 공유·복사 -->
@@ -210,6 +212,7 @@
     <dialog id="help" class="dialog"></dialog>
     <dialog id="play-tools" class="dialog"></dialog>
     <dialog id="print-dialog" class="dialog"></dialog>
+    <dialog id="save-status" class="dialog"></dialog>
     <div id="print-output" aria-hidden="true"></div>
 
     <script type="module" src="./js/main.js"></script>

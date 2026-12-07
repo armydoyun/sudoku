@@ -20,10 +20,21 @@ test("백업에는 이 게임의 설정·기록·진행 중인 판·해법 연�
     "sudoku.current",
     "sudoku.library",
     "sudoku.course",
+    "sudoku.attempts",
+    "sudoku.unreadable",
     "sudoku.practice.x-wing",
   ])
     assert.ok(isBackupKey(key), key);
-  for (const key of ["sudoku.hint-preview.checked", "tetris.records", "sudoku.practice.", "sudoku.records.old"])
+  // 저장 세션의 내부 키(revision·저널)와 한 번만 남긴 v3 원본은 백업에 담지 않는다
+  for (const key of [
+    "sudoku.hint-preview.checked",
+    "tetris.records",
+    "sudoku.practice.",
+    "sudoku.records.old",
+    "sudoku.rev",
+    "sudoku.journal",
+    "sudoku.legacy.v3",
+  ])
     assert.ok(!isBackupKey(key), key);
   const backup = makeBackup(
     {
@@ -55,6 +66,7 @@ test("내보낸 파일을 그대로 다시 읽으면 같은 값이고, 무엇이
   assert.equal(check.savedAt, "2026-12-03T08:00:00.000Z");
   assert.equal(check.wins, 2);
   assert.equal(check.practice, 2);
+  assert.equal(check.unreadable, 0);
 });
 
 test("가져올 수 없는 파일은 이유를 알려 준다", () => {
@@ -73,13 +85,20 @@ test("가져올 수 없는 파일은 이유를 알려 준다", () => {
     LEVELS
   );
   assert.ok(check.ok && Object.keys(check.data).join() === "sudoku.settings");
-  // 담긴 판을 하나라도 열 수 없으면(손상·더 새로운 저장본) 아무것도 가져오지 않는다
+  // 진행 중인 판·해법 연습 판을 하나라도 열 수 없으면(손상·더 새로운 저장본) 아무것도 가져오지 않는다
   const game = serializeGame(createGame(7, "easy"));
   const withGames = (/** @type {Record<string, unknown>} */ data) =>
     reason(JSON.stringify({ app: "sudoku", version: 2, data: { "sudoku.settings": {}, ...data } }));
   assert.equal(withGames({ "sudoku.current": game, "sudoku.library": [game] }), "ok");
   assert.equal(withGames({ "sudoku.current": { ...game, v: 5 } }), "game");
-  assert.equal(withGames({ "sudoku.library": [game, { v: 3, seed: 7 }] }), "game");
+  // S04(S03-F1 ⓐ): 보관함의 읽지 못한 원소는 이 브라우저에서도 그대로 남기는 값이라, 백업에서도 그대로 옮긴다(세어 알린다).
+  // 예전에는 거절했다 → 그런 보관함이 있는 브라우저에서 내보낸 백업은 어디에도 가져올 수 없었다
+  assert.equal(withGames({ "sudoku.library": [game, { v: 3, seed: 7 }] }), "ok");
+  const kept = readBackup(
+    JSON.stringify({ app: "sudoku", version: 2, data: { "sudoku.library": [game, { v: 5, seed: 7 }, { v: 3 }] } }),
+    LEVELS
+  );
+  assert.ok(kept.ok && kept.unreadable === 2);
   assert.equal(withGames({ "sudoku.library": game }), "game", "보관함은 판 목록");
   assert.equal(withGames({ "sudoku.practice.x-wing": { ...game, board: "1".repeat(81) } }), "game");
   assert.equal(withGames({ "sudoku.practice.x-wing": { next: 2, practiced: true } }), "ok", "끝낸 표시는 판이 아니다");

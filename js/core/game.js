@@ -806,3 +806,26 @@ export const restoreGame = (raw, difficulties) => {
   if (typeof r.attemptId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(r.attemptId)) game.attemptId = r.attemptId;
   return game;
 };
+
+/**
+ * restoreGame이 모양이 틀려 버린 부분(메모·작성 여부·되돌리기 기록·체크포인트·색·시도 ID). 다 읽었으면 빈 목록.
+ * 판은 읽을 수 있는 부분으로 이어지지만, 저장 계층은 원문을 덮어쓰기 전에 따로 남긴다(DC-08)
+ * @param {unknown} raw restoreGame에 준 값
+ * @param {Game} game restoreGame이 돌려준 판
+ * @returns {string[]}
+ */
+export const restoreDropped = (raw, game) => {
+  const r = /** @type {Record<string, any>} */ (raw);
+  const masks = (/** @type {unknown} */ m) => Array.isArray(m) && m.length === CELLS && m.every(isMask);
+  /** @type {string[]} */
+  const out = [];
+  if (!masks(r.notes)) out.push("notes");
+  if (r.v === 4 && !definedFlags(r.noteDefined)) out.push("noteDefined");
+  for (const key of /** @type {const} */ (["history", "future"]))
+    if (r[key] !== undefined && (!Array.isArray(r[key]) || r[key].length !== game[key].length)) out.push(key);
+  if (r.checkpoint != null && !game.checkpoint) out.push("checkpoint");
+  if (r.colors !== undefined && !(typeof r.colors === "string" && game.colors.join("") === r.colors))
+    out.push("colors");
+  if (r.attemptId !== undefined && r.attemptId !== game.attemptId) out.push("attemptId");
+  return out;
+};

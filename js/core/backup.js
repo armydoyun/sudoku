@@ -4,7 +4,8 @@
 // 파일 모양: { app: "sudoku", version: 2, savedAt: "2026-12-03T08:00:00.000Z", data: { "sudoku.records": {…}, … } }
 // 값은 저장소에 있던 그대로 담고, 가져온 뒤 처음 읽을 때 늘 하던 대로 바로잡는다(normalizeSettings·normalizeRecords·restoreGame).
 // 버전 2: 판 저장본 v4(메모 작성 여부 noteDefined). 예전 앱은 버전 2를 "더 새로운 버전"으로 거절하고, 이 앱은 버전 1도 읽는다.
-// 가져오기 전에 담긴 판(진행 중·보관함·해법 연습)을 모두 복원해 보고, 하나라도 읽을 수 없으면 아무것도 바꾸지 않는다.
+// 가져오기 전에 담긴 판(진행 중·해법 연습)을 모두 복원해 보고, 하나라도 읽을 수 없으면 아무것도 바꾸지 않는다.
+// 보관함의 읽지 못한 원소(더 새로운 버전·손상 — 이 앱도 버리지 않고 원문 그대로 둔다)는 그대로 옮기고 개수만 알린다(S04).
 import { restoreGame } from "./game.js";
 import { normalizeRecords, totalWins } from "./records.js";
 
@@ -13,16 +14,20 @@ export const BACKUP_VERSION = 2;
 /** 읽을 수 있는 백업 버전(1: 판 저장본 v3 시절) */
 const READABLE_VERSIONS = [1, 2];
 
-/** 백업에 담는 저장 키: 설정·기록·진행 중인 판·단계별 코스·해법 연습(해법마다 하나). 개발용 힌트 견본 같은 다른 키는 담지 않는다 */
+/**
+ * 백업에 담는 저장 키: 설정·기록·진행 중인 판·단계별 코스·해법 연습(해법마다 하나)·끝낸 시도 ID·읽지 못해 따로 남긴 원문.
+ * 개발용 힌트 견본·저장 세션의 revision·저널 같은 다른 키는 담지 않는다
+ */
 export const isBackupKey = (/** @type {string} */ key) =>
-  /^sudoku\.(settings|records|current|library|course|practice\.[a-z0-9-]+)$/.test(key);
+  /^sudoku\.(settings|records|current|library|course|attempts|unreadable|practice\.[a-z0-9-]+)$/.test(key);
 
 /** @typedef {{ app: string, version: number, savedAt: string, data: Record<string, unknown> }} Backup */
 /** @typedef {"json" | "app" | "version" | "empty" | "game"} BackupReason */
 /**
- * @typedef {{ ok: true, data: Record<string, unknown>, savedAt: string, wins: number, practice: number }
+ * @typedef {{ ok: true, data: Record<string, unknown>, savedAt: string, wins: number, practice: number, unreadable: number }
  *   | { ok: false, reason: BackupReason }} BackupCheck
  *   wins: 백업의 완료 판 수 · practice: 진행이 담긴 해법 연습 수(가져오기 전에 무엇을 바꾸는지 보이려고)
+ *   unreadable: 보관함에서 읽지 못해 원문 그대로 옮기는 원소 수
  */
 
 /**
@@ -76,20 +81,22 @@ export const readBackup = (text, difficulties) => {
     savedAt: typeof raw.savedAt === "string" ? raw.savedAt : "",
     wins: totalWins(normalizeRecords(data["sudoku.records"] ?? null, difficulties)),
     practice: Object.keys(data).filter(key => key.startsWith("sudoku.practice.")).length,
+    unreadable: Array.isArray(data["sudoku.library"])
+      ? data["sudoku.library"].filter(raw => restoreGame(raw, difficulties) === null).length
+      : 0,
   };
 };
 
 /**
- * 백업에 담긴 판을 모두 복원할 수 있는가: 진행 중인 판, 보관함의 판들, 해법 연습의 푸는 중인 판
- * (해법 연습의 끝낸 표시 { next, practiced }는 판이 아니다)
+ * 백업에 담긴 판을 복원할 수 있는가: 진행 중인 판, 해법 연습의 푸는 중인 판은 모두 열려야 한다
+ * (해법 연습의 끝낸 표시 { next, practiced }는 판이 아니다). 보관함은 판 목록이기만 하면 된다 — 읽지 못한 원소는 원문 그대로 옮긴다
  * @param {Record<string, unknown>} data
  * @param {ReadonlyArray<string>} difficulties
  */
 const gamesReadable = (data, difficulties) =>
   Object.entries(data).every(([key, value]) => {
     if (key === "sudoku.current") return restoreGame(value, difficulties) !== null;
-    if (key === "sudoku.library")
-      return Array.isArray(value) && value.every(raw => restoreGame(raw, difficulties) !== null);
+    if (key === "sudoku.library") return Array.isArray(value);
     if (key.startsWith("sudoku.practice.") && value && typeof value === "object" && "puzzle" in value)
       return restoreGame(value, difficulties) !== null;
     return true;

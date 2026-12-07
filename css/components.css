@@ -487,8 +487,9 @@
   font-weight: 600;
 }
 
-/* ---- 기록: 백업 [내보내기][가져오기][바꾸기] — 좁으면 줄을 바꾼다 ---- */
-.backup-actions {
+/* ---- 기록: 백업 [내보내기][가져오기][바꾸기] · 저장 상태 [다시 저장][백업]… — 좁으면 줄을 바꾼다 ---- */
+.backup-actions,
+.save-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
