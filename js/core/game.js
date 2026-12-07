@@ -35,6 +35,7 @@ import { createGrid } from "./logic/grid.js";
  *   digitFocus: number,
  *   strip: boolean,
  *   candidateMask: number,
+ *   candidateMap?: true,
  *   activeColor: number,
  *   activeDigit: number,
  * }} PlayView
@@ -688,6 +689,7 @@ export const normalizeView = raw => {
     digitFocus: intIn(r.digitFocus, 9),
     strip: r.strip === true,
     candidateMask: intIn(r.candidateMask, ALL_NOTES),
+    ...(r.candidateMap === true ? { candidateMap: /** @type {const} */ (true) } : {}),
     activeColor: intIn(r.activeColor, COLORS),
     activeDigit: intIn(r.activeDigit, 9),
   };

@@ -957,6 +957,7 @@ body[data-pad="hide"] .key-guide {
   background: var(--accent);
   border-radius: var(--radius-s);
   font-weight: 800;
+  opacity: 1;
 }
 
 /* 만드는 중 카드: 판 위에 뜬다. .board-wrap.is-loading일 때만 보인다 */
@@ -1633,7 +1634,7 @@ body[data-pad="hide"] .key-guide {
   outline-offset: -1.5px;
 }
 
-/* 숫자 현황(1~9): 판과 같은 폭의 아홉 칸. 남은 개수는 숫자 아래, 9개를 다 채운 숫자는 흐리게(체크) */
+/* 숫자 현황(1~9): 판과 같은 폭의 아홉 칸. 배치 수는 숫자 아래에 표시한다. */
 .digit-strip {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -1651,23 +1652,16 @@ body[data-pad="hide"] .key-guide {
   color: var(--text-dim);
 }
 
-.digit-chip.is-done:not([aria-pressed="true"]) {
-  background: var(--surface-2);
-  color: var(--text-dim);
-}
-
-.digit-chip.is-done > .btn-meta {
-  color: var(--accent);
-}
-
 /* 후보 위치 보기 모드: 숫자 현황과 구분되도록 강조색 테두리·바탕으로 전환 */
-.digit-strip.is-candidate-mode .digit-chip:not(.is-done):not([aria-pressed="true"]) {
+.digit-strip.is-candidate-mode .digit-chip:not([aria-pressed="true"]) {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
   background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
 }
 
-.digit-strip.is-candidate-mode .digit-chip:not(.is-done) > .btn-meta {
-  color: var(--accent);
+.candidate-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* ---- 힌트 글의 위치 이름(칸·행·열·상자): 점선 밑줄, 올리거나 누르면 판에서 그 자리를 보인다 ---- */

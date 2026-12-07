@@ -695,23 +695,23 @@ test("새 판 생성이 실패하거나 취소되면 이전 진행과 연속 기
   await ctx.close();
 });
 
-test("숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, 누르면 그 숫자 칸을 강조하고 다시 누르면 끈다", async () => {
+test("숫자 현황: 배치 수를 보이고, 누르면 그 숫자 칸을 강조하고 다시 누르면 끈다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle, solution } = await openPuzzle(page);
   const chip = d => page.locator(`#digit-strip .digit-chip[data-digit="${d}"]`);
   const where = (board, d) => board.flatMap((v, i) => (v === d ? [i] : []));
   const indices = selector =>
     page.locator(selector).evaluateAll(cs => cs.map(c => Number(c.getAttribute("data-index"))).sort((a, b) => a - b));
-  // 숫자 1을 정답대로 다 채운다 → 체크
+  // 숫자 1을 9개 놓아도 배치 수만 나타난다.
   const d = 1;
-  assert.equal(await chip(d).locator(".btn-meta").textContent(), String(9 - where(puzzle, d).length));
+  assert.equal(await chip(d).locator(".btn-meta").textContent(), `${where(puzzle, d).length}/9`);
   for (const i of where(solution, d).filter(i => !puzzle[i])) {
     await cell(page, i).click();
     await page.keyboard.press(String(d));
   }
-  assert.ok(await chip(d).evaluate(b => b.classList.contains("is-done")));
-  assert.equal(await chip(d).locator(".btn-meta svg.icon").count(), 1);
-  assert.match((await chip(d).getAttribute("aria-label")) ?? "", /9개 모두/);
+  assert.equal(await chip(d).locator(".btn-meta").textContent(), "9/9");
+  assert.equal(await chip(d).locator(".btn-meta svg.icon").count(), 0);
+  assert.match((await chip(d).getAttribute("aria-label")) ?? "", /9개 배치/);
 
   // 다른 숫자를 누르면 그 숫자가 놓인 칸이 강조되고, 선택은 그대로다(강조는 보기 전용 상태)
   const e = 2;

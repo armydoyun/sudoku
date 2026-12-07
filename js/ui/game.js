@@ -7,7 +7,6 @@
 import { button, confirmButton, iconButton, toggle } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
 import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
-import { icon } from "./icons.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import {
   COLORS,
@@ -198,7 +197,7 @@ export const mountGame = ({
   /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][], part?: { title: string, detail: string } }} HintFrame */
   /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
   /**
-   * @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, revision: string, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, selection: { head: number, cells: number[] }, view: PlayView, showEvidence: boolean }}
+   * @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, revision: string, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, view: PlayView, showEvidence: boolean }}
    *   revision: 힌트를 찾은 판의 숫자·메모 의도(noteRevision). 적용할 때 달라져 있으면 적용하지 않는다
    *   view: 힌트를 열기 직전의 탐색 맥락 — 힌트를 보는 중 떠나도 이것을 저장한다(5-4가 닫을 때 되돌리는 데도 쓴다)
    */
@@ -516,7 +515,7 @@ export const mountGame = ({
   const { reset: resetPeek } = bindLocationPeek(boardEl, hintText, boardLines);
 
   // 숫자 현황: 누르면 그 숫자가 놓인 칸을 강조(다시 누르면 해제). 강조는 보이기만 하고 선택은 그대로 둔다.
-  // 남은 개수는 이름 아래 작게, 다 채우면 체크
+  // 숫자 아래에는 현재 판에 놓인 개수만 표시한다.
   const digitChips = DIGITS.map(n =>
     button({
       label: String(n),
@@ -526,7 +525,7 @@ export const mountGame = ({
       class: "digit-chip btn-toggle",
       "data-digit": String(n),
       "aria-pressed": "false",
-      onClick: () => (candidateDigit === null ? focusDigit(n) : inspectCandidate(n)),
+      onClick: e => (candidateMask === null ? focusDigit(n) : inspectCandidate(n, e.shiftKey)),
     })
   );
   $("digit-strip").append(...digitChips);
@@ -535,8 +534,9 @@ export const mountGame = ({
   // 색칠 모드(K, "색칠" 버튼)에서는 숫자 현황 자리에 색 견본 줄이 오고, 숫자 1–6은 고른 칸(여러 칸 가능)에 그 색을,
   // 0·지우기는 색을 지운다. 주어진 칸도 칠할 수 있고, 여러 칸의 색도 한 번에 되돌린다.
   let colorMode = false;
-  /** @type {number | null} null이면 숫자 현황, 0이면 볼 후보를 고르는 중 */
-  let candidateDigit = null;
+  /** @type {number | null} null이면 숫자 현황, 그 외에는 강조할 후보 비트 */
+  let candidateMask = null;
+  let multiCandidateFocus = false;
   /**
    * 숫자 보기로 강조한 숫자(0은 없음). 보이기만 하는 상태라 선택·입력·되돌리기 기록·저장본과 무관하고,
    * 강조할 칸은 그릴 때마다 판에서 다시 찾는다(넣거나 지우면 바로 따라간다)
@@ -551,25 +551,21 @@ export const mountGame = ({
   /** 후보 위치 보기를 켤 때 바로 강조할 숫자: 고른 칸의 숫자·첫 메모, 없으면 판의 첫 메모 숫자 @param {Game} g */
   const initialCandidateDigit = g => {
     if (selected >= 0) {
-      if (g.board[selected] && candidateCells(g, g.board[selected]).length) return g.board[selected];
+      if (g.board[selected] && candidateCells(shownNotes(g), 1 << (g.board[selected] - 1)).length)
+        return g.board[selected];
       const selNotes = noteDigits(shownNotes(g)[selected]);
       if (selNotes.length) return selNotes[0];
     }
-    for (const d of DIGITS) if (candidateCells(g, d).length) return d;
+    for (const d of DIGITS) if (candidateCells(shownNotes(g), 1 << (d - 1)).length) return d;
     return 0;
   };
   const toggleStripMode = () => {
     if (!game || editing || paused || finished || hs) return;
     if (colorMode) pickingColor = !pickingColor;
     else {
-      candidateDigit = candidateDigit === null ? initialCandidateDigit(game) : null;
-      announce(
-        candidateDigit === null
-          ? "후보 위치 보기를 껐어요"
-          : candidateDigit
-            ? `후보 위치 보기: 후보 ${candidateDigit}의 메모 ${candidateCells(game, candidateDigit).length}칸`
-            : "후보 위치 보기: 아래 숫자를 눌러 후보 위치를 확인해요"
-      );
+      candidateMask = candidateMask === null ? (1 << initialCandidateDigit(game)) >> 1 : null;
+      multiCandidateFocus = false;
+      announce(candidateMask === null ? "후보 위치 보기를 껐어요" : "후보 위치 보기: 아래 숫자로 후보를 강조해요");
     }
     render();
   };
@@ -586,8 +582,9 @@ export const mountGame = ({
           mode: colorMode ? "color" : noteMode ? "note" : "value",
           multi: multiSelectMode,
           digitFocus,
-          strip: colorMode ? pickingColor : candidateDigit !== null,
-          candidateMask: candidateDigit ? 1 << (candidateDigit - 1) : 0,
+          strip: colorMode ? pickingColor : candidateMask !== null,
+          candidateMask: candidateMask ?? 0,
+          ...(colorMode && candidateMask !== null ? { candidateMap: true } : {}),
           activeColor: 0,
           activeDigit: 0,
         };
@@ -603,9 +600,31 @@ export const mountGame = ({
     multiSelectMode = view.multi;
     digitFocus = view.digitFocus;
     pickingColor = colorMode && view.strip;
-    // 후보 위치 보기: 강조한 후보 중 가장 작은 숫자(지금 화면은 하나만 보인다). 0이면 볼 후보를 고르는 중
-    candidateDigit = !colorMode && view.strip ? (DIGITS.find(d => view.candidateMask & (1 << (d - 1))) ?? 0) : null;
+    candidateMask = view.candidateMap || (!colorMode && view.strip) || view.candidateMask ? view.candidateMask : null;
   };
+  const candidateMultiBtn = button({
+    id: "candidate-multi",
+    label: "다중 강조",
+    class: "btn-toggle",
+    size: "s",
+    "aria-pressed": "false",
+    onClick: () => {
+      multiCandidateFocus = !multiCandidateFocus;
+      render();
+    },
+  });
+  const candidateSelectBtn = button({
+    id: "candidate-select",
+    label: "후보 칸 선택",
+    size: "s",
+    onClick: () => {
+      if (!game || candidateMask === null || colorMode || paused || finished || hs) return;
+      const where = candidateCells(shownNotes(game), candidateMask);
+      if (where.length) selectMatchingCells(where);
+      announce(where.length ? `후보가 보이는 ${where.length}칸을 선택했어요` : "강조한 후보가 보이는 칸이 없어요");
+    },
+  });
+  $("candidate-tools").append(candidateMultiBtn, candidateSelectBtn);
   stripMode.addEventListener("click", () => toggleStripMode());
   toolsBtn.addEventListener("click", () => openTools());
   const stripModeLabel = /** @type {HTMLElement} */ (stripMode.querySelector(".btn-label"));
@@ -783,7 +802,7 @@ export const mountGame = ({
         let cls = "";
         if (gone & b) cls = " is-gone";
         else if (mask & b) {
-          if (d === inspected) cls = " is-inspected";
+          if (inspected & b) cls = " is-inspected";
           else if (d === same) cls = " is-same";
         }
         return el("span", { class: `note${cls}`, text: (mask | gone) & b ? String(d) : "" });
@@ -823,9 +842,9 @@ export const mountGame = ({
     const errors = errorCells(g, editing ? "conflicts" : settings.mistakes);
     const multi = selection.size > 1;
     const selValue = !multi && selected >= 0 ? g.board[selected] : 0;
-    const inspected = !colorMode && !hs && !finished && !paused ? (candidateDigit ?? 0) : 0;
+    const inspected = !colorMode && !hs && !finished && !paused ? (candidateMask ?? 0) : 0;
     // 숫자 보기 강조는 힌트·색칠·후보 위치 보기·일시정지 동안 쉬었다가 돌아오면 다시 보인다
-    const focused = !colorMode && !hs && !finished && !paused && candidateDigit === null ? digitFocus : 0;
+    const focused = !colorMode && !hs && !finished && !paused && candidateMask === null ? digitFocus : 0;
     const peers = new Set(!multi && selected >= 0 ? PEERS[selected] : []);
     const carried = carriedEliminations();
     const shown = shownNotes(g);
@@ -854,6 +873,7 @@ export const mountGame = ({
         "aria-label",
         `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
           `${notes.length ? `, ${automatic ? "자동 후보" : "메모"} ${notes.join(" ")}` : defined && !g.notes[i] ? ", 메모 비움" : ""}` +
+          `${inspected & shown[i] ? `, 강조 후보 ${noteDigits(inspected & shown[i]).join(" ")}` : ""}` +
           `${errors.has(i) ? ", 실수" : ""}` +
           `${mark ? `, 색 ${mark}` : ""}${focused && d === focused ? ", 강조" : ""}${multi && isHead ? ", 기준 셀" : ""}`
       );
@@ -888,8 +908,11 @@ export const mountGame = ({
     // 색칠 모드: 숫자 현황 자리에 색 견본(자리는 그대로)
     colorBtn.setAttribute("aria-pressed", String(colorMode));
     stripModeLabel.textContent = colorMode ? "같은 색 선택" : "후보 위치 보기";
-    stripMode.setAttribute("aria-pressed", String(colorMode ? pickingColor : candidateDigit !== null));
-    const viewingCandidates = !colorMode && !hs && !finished && !paused && candidateDigit !== null;
+    stripMode.setAttribute("aria-pressed", String(colorMode ? pickingColor : candidateMask !== null));
+    const viewingCandidates = !colorMode && !hs && !finished && !paused && candidateMask !== null;
+    $("candidate-tools").classList.toggle("is-invisible", !viewingCandidates);
+    candidateMultiBtn.disabled = candidateSelectBtn.disabled = !viewingCandidates;
+    candidateMultiBtn.setAttribute("aria-pressed", String(multiCandidateFocus));
     boardEl.classList.toggle("is-color-mode", colorMode);
     boardEl.classList.toggle("is-candidate-view", viewingCandidates);
     digitStrip.classList.toggle("is-candidate-mode", viewingCandidates);
@@ -908,7 +931,7 @@ export const mountGame = ({
     else boardEl.removeAttribute("aria-hidden");
     // 다 푼 판: 결과 카드 뒤에 색칠이 남아 보이지 않게(css: .board.is-finished .cell-mark)
     boardEl.classList.toggle("is-finished", finished);
-    renderDigits(g, locked);
+    renderDigits(g, locked, shown);
     undoBtn.disabled = finished || g.history.length === 0;
     redoBtn.disabled = finished || g.future.length === 0;
     const eraseLabel = colorMode ? "색 지우기" : noteMode ? "후보 메모 지우기" : "지우기";
@@ -943,34 +966,23 @@ export const mountGame = ({
   };
 
   /**
-   * 숫자 현황: 남은 개수(9 − 놓인 수), 9개를 다 채우면 체크와 흐린 색. 숫자 보기로 강조한 숫자는 눌린 모양
-   * @param {Game} g
-   * @param {boolean} locked
+   * 숫자 현황은 배치 수만, 후보 위치 보기는 실제 보이는 칸 수만 센다.
+   * @param {Game} g @param {boolean} locked @param {number[]} shown
    */
-  const renderDigits = (g, locked) => {
+  const renderDigits = (g, locked, shown) => {
     const placed = digitCells(g);
-    const shown = candidateDigit !== null ? shownNotes(g) : [];
     digitChips.forEach((chip, k) => {
       const d = k + 1;
-      const viewingNotes = candidateDigit !== null;
-      const count = viewingNotes ? candidateCells(g, d, shown).length : placed[d].length;
-      const remaining = viewingNotes ? count : Math.max(0, 9 - count);
-      const done = !viewingNotes && remaining === 0;
-      const empty = viewingNotes && count === 0;
+      const bit = 1 << k;
+      const viewingNotes = candidateMask !== null;
+      const count = viewingNotes ? candidateCells(shown, bit).length : placed[d].length;
       const meta = /** @type {HTMLElement} */ (chip.querySelector(".btn-meta"));
-      const text = done ? "" : viewingNotes ? `${count}칸` : String(remaining);
-      if (done ? !meta.firstElementChild : meta.textContent !== text) {
-        if (done) meta.replaceChildren(icon("check"));
-        else meta.textContent = text;
-      }
-      chip.classList.toggle("is-done", done || empty);
-      const label = viewingNotes
-        ? `후보 ${d}, ${count}칸`
-        : `${d}: ${done ? "9개 모두 놓음" : `${remaining}개 남음`}, ${digitFocus === d ? "눌러서 강조 끄기" : "눌러서 위치 강조"}`;
+      meta.textContent = viewingNotes ? `${count}칸` : `${count}/9`;
+      const label = viewingNotes ? `후보 ${d}, ${count}칸` : `${d}, ${count}개 배치, 위치 강조`;
       chip.setAttribute("aria-label", label);
       chip.title = label;
-      chip.setAttribute("aria-pressed", String(viewingNotes ? !empty && candidateDigit === d : digitFocus === d));
-      chip.disabled = locked || Boolean(hs) || empty;
+      chip.setAttribute("aria-pressed", String(viewingNotes ? Boolean(candidateMask & bit) : digitFocus === d));
+      chip.disabled = locked || Boolean(hs);
     });
   };
 
@@ -1077,18 +1089,16 @@ export const mountGame = ({
     announce(kind === "row" ? `${r + 1}행 선택` : kind === "col" ? `${c + 1}열 선택` : "상자 선택");
   };
 
-  /** 그 숫자가 메모(자동 후보 포함)로 보이는 칸 @param {Game} g @param {number} digit @param {number[]} [shown] */
-  const candidateCells = (g, digit, shown = shownNotes(g)) =>
-    shown.flatMap((mask, i) => (mask & (1 << (digit - 1)) ? [i] : []));
+  /** 강조 후보 중 하나 이상이 보이는 빈칸 @param {number[]} shown @param {number} bits */
+  const candidateCells = (shown, bits) => shown.flatMap((mask, i) => (mask & bits ? [i] : []));
 
-  /** @param {number} digit */
-  const inspectCandidate = digit => {
-    if (!game || paused || finished || hs) return;
-    candidateDigit = candidateDigit === digit ? 0 : digit;
+  /** @param {number} digit @param {boolean} extend */
+  const inspectCandidate = (digit, extend) => {
+    if (!game || paused || finished || hs || candidateMask === null) return;
+    const bit = 1 << (digit - 1);
+    candidateMask = extend || multiCandidateFocus ? candidateMask ^ bit : candidateMask === bit ? 0 : bit;
     render();
-    announce(
-      candidateDigit ? `후보 ${digit}의 메모 ${candidateCells(game, digit).length}칸` : "후보 강조를 해제했어요"
-    );
+    announce(`강조한 후보가 보이는 칸 ${candidateCells(shownNotes(game), candidateMask).length}개`);
   };
 
   /** @param {number[]} where */
@@ -1324,8 +1334,8 @@ export const mountGame = ({
     timeline.reset();
     resetPeek();
     if (hs) {
-      selected = hs.selection.head;
-      selection = new Set(hs.selection.cells);
+      selected = hs.view.head;
+      selection = new Set(hs.view.selection);
     }
     hs = null;
     ghosted = new Set();
@@ -1573,14 +1583,10 @@ export const mountGame = ({
       // 해법 단계들(장면 바의 칸은 group.scene으로 이 목록을 가리킨다. 시작 칸은 없음)
       scenes: hint.kind === "step" ? hint.scenes : hint.kind === "next" ? [hint.scene] : [],
       scene: 0,
-      selection: hs?.selection ?? { head: selected, cells: [...selection] },
       view: captureView(),
       showEvidence: true,
     };
     drag = null;
-    colorMode = false;
-    pickingColor = false;
-    candidateDigit = null;
     setSingleSelection(-1);
     if (revision !== lastHintState) {
       lastHintState = revision;
@@ -2045,6 +2051,7 @@ export const mountGame = ({
     else if (e.key === "Escape") {
       if (hs || findingHintType !== null) closeHint();
       else if (colorMode) setColorMode(false);
+      else if (candidateMask !== null) toggleStripMode();
       else if (selection.size > 1 || multiSelectMode) clearMultiSelect();
       else if (digitFocus) clearDigitFocus();
       else onHome();
@@ -2135,7 +2142,8 @@ export const mountGame = ({
       noteMode = false;
       colorMode = false;
       pickingColor = false;
-      candidateDigit = null;
+      candidateMask = null;
+      multiCandidateFocus = false;
       digitFocus = 0;
       multiSelectMode = false;
       drag = null;
@@ -2213,7 +2221,8 @@ export const mountGame = ({
       noteMode = false;
       colorMode = false;
       pickingColor = false;
-      candidateDigit = null;
+      candidateMask = null;
+      multiCandidateFocus = false;
       digitFocus = 0;
       multiSelectMode = false;
       drag = null;
@@ -2258,7 +2267,8 @@ export const mountGame = ({
       noteMode = eliminates();
       colorMode = false;
       pickingColor = false;
-      candidateDigit = null;
+      candidateMask = null;
+      multiCandidateFocus = false;
       digitFocus = 0;
       multiSelectMode = false;
       drag = null;
