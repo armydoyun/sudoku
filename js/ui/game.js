@@ -4,7 +4,7 @@
 // 힌트 두 가지(설명은 판 위 그림 — js/ui/hint-overlay.js):
 //   다음 숫자(H): 1) 확정할 수 있는 칸과 필요한 해법 2) 근거를 장면으로 하나씩(H 다음, Shift+H 이전) 3) 넣기
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
-import { button, confirmButton, dropdown, iconButton, toggle } from "./components.js";
+import { button, confirmButton, dropdown, iconButton, textInput, toggle } from "./components.js";
 import { RESULT_EXTRAS, nextLabelOf } from "../core/ledger.js";
 import { checkCustom, customProblem } from "../core/custom.js";
 import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
@@ -39,6 +39,8 @@ import {
   toggleNotes,
   undo,
   unsetNotes,
+  clearAllColors,
+  clearAllNotes,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { DIFFICULTY_ORDER, levelName } from "./puzzle-names.js";
@@ -48,6 +50,7 @@ import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 import { cellName, josa, unitName } from "../core/logic/grid.js";
 import { isAbort, requestHint } from "../app/generate-client.js";
+import { copyText } from "../app/links.js";
 import { createClock } from "../app/clock.js";
 import { techniqueName, techniqueTier } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
@@ -1655,6 +1658,9 @@ export const mountGame = ({
       }
     } else changed = place(game, selected, value);
     if (!changed) return;
+    // 직접 입력 자동 이동(8-10): 숫자를 넣었을 때만 다음 칸으로. 마지막 칸에서는 멈춘다(처음으로 돌아가 덮어쓰지 않는다)
+    if (editing && value && !multi && getSettings().editAdvance && selected < CELLS - 1)
+      setSingleSelection(selected + 1);
     const progress = checkPractice(game);
     let feedback = "";
     if (progress?.otherTechnique)
@@ -2245,6 +2251,73 @@ export const mountGame = ({
         render();
       },
     });
+    // 한꺼번에 지우기(8-05·8-06): 판 전체에 적용하고 되돌리기 한 번으로 돌아온다
+    const autoShown = getSettings().autoCandidates;
+    const hasNotes = g.puzzle.some((given, i) =>
+      given ? false : g.noteDefined[i] ? g.notes[i] !== 0 : autoShown && !g.board[i]
+    );
+    const eraseColors = button({
+      id: "clear-all-colors",
+      label: "색칠 모두 지우기",
+      disabled: !g.colors.some(Boolean),
+      onClick: () => {
+        dialog.close();
+        if (!clearAllColors(g)) return;
+        saveGame(g);
+        clearHint("모든 색칠을 지웠어요. 숫자와 메모는 그대로예요. 되돌리기로 돌아갈 수 있어요.");
+        render();
+      },
+    });
+    const eraseNotes = button({
+      id: "clear-all-notes",
+      label: "메모 모두 지우기",
+      disabled: !hasNotes || Boolean(g.practiceCandidates),
+      onClick: () => {
+        dialog.close();
+        if (!clearAllNotes(g)) return;
+        saveGame(g);
+        clearHint("모든 메모를 지웠어요. 자동 후보도 비워 둬요. 되돌리기로 돌아갈 수 있어요.");
+        render();
+      },
+    });
+    // 퍼즐 문자열 복사(8-09): 81자리, 0은 빈칸. 후보·색·정답·시간은 담지 않는다
+    const copyNote = el("p", { class: "field-help", role: "status" });
+    const copyField = textInput({ id: "copy-fallback", readonly: "", "aria-label": "복사할 81자리 문자열" });
+    copyField.classList.add("is-invisible");
+    const copyAction = (/** @type {string} */ label, /** @type {string} */ id, /** @type {number[]} */ cellsToCopy) =>
+      button({
+        id,
+        label,
+        onClick: async () => {
+          const text = cellsToCopy.join("");
+          const ok = await copyText(text);
+          copyField.classList.toggle("is-invisible", ok);
+          if (!ok) {
+            copyField.value = text;
+            copyField.select();
+          }
+          copyNote.textContent = ok
+            ? "복사했어요. 0은 빈칸이에요."
+            : "복사하지 못했어요. 아래 글을 직접 복사해 주세요.";
+        },
+      });
+    const copySection = exercise
+      ? []
+      : [
+          el("h3", { class: "records-subtitle", text: "퍼즐 문자열" }),
+          el(
+            "div",
+            { class: "actions-row" },
+            copyAction("처음 퍼즐 복사", "copy-puzzle", g.puzzle),
+            copyAction("지금 숫자 복사", "copy-board", g.board)
+          ),
+          copyField,
+          copyNote,
+          el("p", {
+            class: "field-help",
+            text: "81자리 숫자예요(0은 빈칸). ‘지금 숫자’를 직접 입력으로 붙여 넣으면 내가 넣은 숫자도 주어진 숫자가 돼요. 진행을 옮기려면 백업을 쓰세요.",
+          }),
+        ];
     /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 처음부터만(다른 연습은 결과 카드의 다음 연습) */
     const manageSection = () => {
       const fail = (/** @type {string} */ text) => {
@@ -2356,6 +2429,14 @@ export const mountGame = ({
             "전체 채우기는 아직 메모하지 않은 빈칸에 가능한 후보를 적고(지운 후보는 되살리지 않아요), " +
             "다시 계산은 선택한 빈칸의 후보를 처음부터 다시 적어요. 메모 해제는 선택한 칸을 메모하지 않은 칸으로 되돌려요.",
         }),
+        el("div", { class: "actions-row" }, eraseColors, eraseNotes),
+        el("p", {
+          class: "field-help",
+          text:
+            "색칠 모두 지우기는 색만, 메모 모두 지우기는 숫자를 채운 칸의 숨은 메모까지 비워요(자동 후보도 비워 둬요). " +
+            "자동 후보로 돌아가려면 칸을 골라 ‘선택한 메모 해제’를 쓰세요.",
+        }),
+        ...copySection,
         ...manageSection()
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),

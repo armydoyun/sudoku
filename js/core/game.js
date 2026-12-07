@@ -487,6 +487,28 @@ export const unsetNotes = (game, cells) => {
 };
 
 /**
+ * 색칠 전부 지우기(설계 8-05): 모든 칸의 색만 지운다(주어진 칸 포함). 숫자·메모는 그대로, 되돌리기 한 번.
+ * @param {Game} game
+ * @returns {boolean} 바뀌었는가
+ */
+export const clearAllColors = game => paintCells(game, game.colors.keys(), 0);
+
+/**
+ * 메모 전부 지우기(설계 8-06): 편집 가능한 모든 칸(숫자를 채운 칸의 숨은 메모 포함)의 메모를 "일부러 비운" 상태로 만든다.
+ * 숫자·색은 그대로이고 자동 후보도 다시 나타나지 않는다(되살리려면 unsetNotes). 연습 판은 시작 후보를 지키려 하지 않는다.
+ * @param {Game} game
+ * @returns {boolean} 바뀌었는가
+ */
+export const clearAllNotes = game => {
+  if (game.practiceCandidates) return false;
+  const { changes, write } = recorder(game);
+  for (let c = 0; c < CELLS; c++) if (editable(game, c)) write(c, 0);
+  if (!changes.length) return false;
+  commit(game, changes);
+  return true;
+};
+
+/**
  * 바로 앞 조작을 되돌린다
  * @param {Game} game
  * @returns {number} 되돌린 조작의 중심 칸(없으면 -1)
