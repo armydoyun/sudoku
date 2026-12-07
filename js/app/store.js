@@ -61,6 +61,8 @@ export const createStore = ({ area, locks = null, tab }) => {
   const listeners = new Set();
   /** @type {SaveStatus} */
   let last = "clean";
+  /** 이 탭이 새로 따로 남긴 읽지 못한 원문 수 */
+  let added = 0;
 
   /** @param {string} key */
   const raw = key => {
@@ -111,7 +113,9 @@ export const createStore = ({ area, locks = null, tab }) => {
     if (list.some(e => e && e.key === key && e.text === text)) return true;
     if (stored.state === "corrupt" && stored.text !== null)
       list.push({ key: KEYS.unreadable, reason: "json", text: stored.text });
-    return put(KEYS.unreadable, JSON.stringify([...list, { key, reason, text }].slice(-UNREADABLE_KEEP)));
+    if (!put(KEYS.unreadable, JSON.stringify([...list, { key, reason, text }].slice(-UNREADABLE_KEEP)))) return false;
+    added++;
+    return true;
   };
 
   /** @param {unknown} j @returns {j is { expect: Revision, next: Revision, writes: Record<string, string | null> }} */
@@ -342,6 +346,10 @@ export const createStore = ({ area, locks = null, tab }) => {
     },
     get conflictId() {
       return conflict;
+    },
+    /** 이 탭이 새로 따로 남긴 읽지 못한 원문 수 */
+    get quarantined() {
+      return added;
     },
     get status() {
       return status();

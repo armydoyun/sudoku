@@ -408,6 +408,7 @@ test("손상된 저장값(DC-08): 기본값으로 덮기 전에 원문을 따로
   assert.ok(has("sudoku.settings", "json", "{broken"));
   assert.ok(has("sudoku.records", "json", '{"levels":'));
   assert.ok(has("sudoku.current", "dropped:notes", JSON.stringify(lossy)), "일부만 읽힌 판의 원문");
+  assert.match(await page.locator("#menu-notice").textContent(), /원문을 따로 남겨 두었어요/, "조용히 넘어가지 않는다");
   // 설정을 바꾸면 기본값 위에 쓴다(원문은 따로 남아 있다)
   await page.locator("#open-settings").click();
   await page.locator('#set-mistake-limit button[data-value="3"]').click();

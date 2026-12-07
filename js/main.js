@@ -1228,6 +1228,8 @@ window.addEventListener("popstate", () => {
 });
 
 refreshHome();
+// DC-08: 읽지 못한 저장값은 덮어쓰기 전에 원문을 따로 남겼다 — 조용히 넘어가지 않고 알린다
+if (store.quarantined) notice("읽지 못한 저장값이 있어 원문을 따로 남겨 두었어요. 백업 파일에도 함께 담겨요.");
 syncBackGuard();
 const initialLink = takeLink();
 const previousLink = storedIncoming();
