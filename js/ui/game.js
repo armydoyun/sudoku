@@ -84,10 +84,11 @@ const techniqueSummary = counts => {
  *   onChange: (game: Game) => void,
  *   onAutoCandidates: (on: boolean) => void,
  *   onHintDetail?: (detail: "full" | "brief") => void,
- *   onWin: (game: Game) => Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
+ *   onWin: (game: Game) => Promise<Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
  *     daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
  *     achievements: string[],
- *   },
+ *     duplicate?: boolean,
+ *   }>,
  *   onHome: () => void,
  *   onNext: (game: Game) => void,
  *   onCustom: (check: Extract<import("../core/custom.js").CustomCheck, { ok: true }>) => void,
@@ -1065,14 +1066,19 @@ export const mountGame = ({
     announce("전체 칸 선택");
   };
 
-  const finish = () => {
+  const finish = async () => {
     if (!game) return;
     stopClock();
     finished = true;
     multiSelectMode = false;
     drag = null;
     setSingleSelection(-1);
-    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements } = onWin(game);
+    render();
+    // 완료 기록(저장 전환)이 끝난 뒤에 결과 카드를 보인다. 그사이 다른 판으로 옮겼으면 보이지 않는다
+    const won = game;
+    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements, duplicate } =
+      await onWin(won);
+    if (game !== won) return;
     $("result-title").textContent = exercise ? "해법 적용 완료" : "완성";
     setNextLabel(exercise ? "다음 연습" : "다음 퍼즐");
     resultShare.disabled = Boolean(exercise);
@@ -1115,6 +1121,8 @@ export const mountGame = ({
       );
     if (isBest && clean) note.push("힌트 없이");
     if (streak > 1) note.push(`연속 ${streak}판`);
+    // 같은 풀이 시도를 이미 기록했다(다른 탭에서 먼저 끝냈다): 기록은 한 번만 센다
+    if (duplicate) note.push("이미 기록한 판이라 기록에 다시 넣지 않아요");
     $("result-note").textContent = note.join(" · ");
     resultCard.hidden = false;
     render();

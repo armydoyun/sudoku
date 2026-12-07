@@ -404,7 +404,7 @@ const recordsBody = ctx => {
  * @typedef {{
  *   onExport: () => boolean,
  *   onCheck: (text: string) => import("../core/backup.js").BackupCheck,
- *   onRestore: (data: Record<string, unknown>) => boolean,
+ *   onRestore: (data: Record<string, unknown>) => Promise<boolean>,
  * }} BackupActions
  *   onExport: 백업 파일을 내려받는다 · onCheck: 고른 파일을 읽어 본다 · onRestore: 그 백업으로 바꾼다(성공하면 다시 연다)
  */
@@ -421,9 +421,9 @@ const backupSection = (actions, status) => {
     label: "이 백업으로 바꾸기",
     confirmLabel: "정말 바꾸기",
     disabled: true,
-    onConfirm: () => {
-      if (picked && !actions.onRestore(picked))
-        status.textContent = "백업을 저장하지 못했어요. 저장 공간을 확인해 주세요.";
+    onConfirm: async () => {
+      if (picked && !(await actions.onRestore(picked)))
+        status.textContent = "백업을 저장하지 못했어요. 지금 기록은 그대로예요. 저장 공간을 확인해 주세요.";
     },
   });
   const exportButton = button({
@@ -451,7 +451,7 @@ const backupSection = (actions, status) => {
       }
       picked = check.data;
       restore.disabled = false;
-      status.textContent = `${check.savedAt ? `${check.savedAt.slice(0, 10)}에 만든 ` : ""}백업이에요(완료 ${check.wins}판 · 해법 연습 ${check.practice}개). 지금 기록을 이 백업으로 바꾸려면 "이 백업으로 바꾸기"를 두 번 누르세요.`;
+      status.textContent = `${check.savedAt ? `${check.savedAt.slice(0, 10)}에 만든 ` : ""}백업이에요(완료 ${check.wins}판 · 해법 연습 ${check.practice}개${check.unreadable ? ` · 읽지 못하는 보관 판 ${check.unreadable}개는 그대로 옮겨요` : ""}). 지금 기록을 이 백업으로 바꾸려면 "이 백업으로 바꾸기"를 두 번 누르세요.`;
     },
   });
   return el(
@@ -469,7 +469,7 @@ const backupSection = (actions, status) => {
 /**
  * @param {HTMLDialogElement} dialog
  * @param {AchievementContext} ctx 기록과 해법 연습 진행
- * @param {() => AchievementContext} onReset 지운 뒤의 상태를 돌려준다
+ * @param {() => Promise<AchievementContext | null>} onReset 지운 뒤의 상태를 돌려준다(저장하지 못하면 null)
  * @param {BackupActions} backup
  */
 export const openRecords = (dialog, ctx, onReset, backup) => {
@@ -479,9 +479,10 @@ export const openRecords = (dialog, ctx, onReset, backup) => {
     id: "records-reset",
     label: "기록 지우기",
     confirmLabel: "정말 지우기",
-    onConfirm: () => {
-      body.firstElementChild?.replaceWith(recordsBody(onReset()));
-      status.textContent = "기록을 지웠어요.";
+    onConfirm: async () => {
+      const next = await onReset();
+      if (next) body.firstElementChild?.replaceWith(recordsBody(next));
+      status.textContent = next ? "기록을 지웠어요." : "기록을 지우지 못했어요. 저장 공간을 확인해 주세요.";
     },
   });
   fillDialog(dialog, {
