@@ -183,13 +183,15 @@ test("숫자 현황: 숫자마다 놓인 칸(주어진 칸 포함), 넣고 지�
 
 test("힌트 적용(확정 + 앞 단계 제거): 직접 정한 메모에서 빼고, 메모하지 않은 칸은 논리 후보를 먼저 적고, 한 번에 되돌린다", () => {
   const g = createGame(7, "easy");
-  const [a, b, c] = g.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 3);
+  const empties = g.puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const [a, b] = empties;
   toggleNote(g, b, 4, FREE);
   toggleNote(g, b, 6, FREE);
   const before = { notes: g.notes.slice(), defined: g.noteDefined.slice() };
   const logical = logicalCandidates(g);
-  const [x, y] = noteDigits(logical[c]);
-  assert.ok(x && y, "c에는 후보가 둘 이상 있다");
+  // 후보가 둘 이상인 메모하지 않은 칸
+  const c = /** @type {number} */ (empties.find(i => i !== a && i !== b && noteDigits(logical[i]).length >= 2));
+  const [x] = noteDigits(logical[c]);
   const absent = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => !(logical[c] & (1 << (d - 1))));
   const eliminations = [[b, 4], [b, 5], [c, x], [c, x], ...(absent ? [[c, absent]] : [])];
   assert.ok(applyHintStep(g, { placements: [[a, g.solution[a]]], eliminations }));

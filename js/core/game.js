@@ -4,7 +4,7 @@
 //   noteDefined가 0인 칸은 아직 메모를 정하지 않은 칸(notes도 0), 1인 칸은 직접 적거나 지운 칸(notes가 0이면 일부러 비운 칸).
 //   숫자를 넣고 지우는 조작은 notes·noteDefined를 바꾸지 않는다. 이웃 숫자의 영향은 legal(지금 판에서 가능한 후보)로만 계산한다.
 //   legalCandidates → displayedNotes(화면: 설정에 따라 가림·자동 후보) · logicalCandidates(힌트: 정답 대신 판과 메모 의도)
-import { CELLS, PEERS, conflicts, isSolved, solve } from "./sudoku.js";
+import { CELLS, conflicts, isSolved, solve } from "./sudoku.js";
 import { generatePuzzle } from "./generator.js";
 import { isDailyKey } from "./daily.js";
 import { ALL_TECHNIQUE_BY_ID } from "./logic/extended.js";
@@ -763,7 +763,8 @@ export const restoreGame = (raw, difficulties) => {
   };
   const current = noteSet(r.notes, r.noteDefined);
   if (current) Object.assign(game, current);
-  /** @param {unknown} c @returns {c is Change} */
+  /** @typedef {Change | [number, number, number]} StoredChange v3 저장본의 숫자·메모 원소는 작성 여부가 없는 3칸 */
+  /** @param {unknown} c @returns {c is StoredChange} */
   const validChange = c =>
     Array.isArray(c) &&
     (c.length === 2
@@ -773,7 +774,7 @@ export const restoreGame = (raw, difficulties) => {
         isDigit(c[1]) &&
         isMask(c[2]) &&
         (legacy || ((c[3] === 1 || c[3] === 0) && (c[3] === 1 || c[2] === 0))));
-  /** @param {Change} c @returns {Change} */
+  /** @param {StoredChange} c @returns {Change} */
   const upgrade = c => (c.length === 3 ? [c[0], c[1], c[2], legacyDefined(c[2], c[0])] : [...c]);
   const steps = (/** @type {unknown} */ list) =>
     (Array.isArray(list) ? list : [])
