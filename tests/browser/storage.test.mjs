@@ -168,6 +168,50 @@ test("두 탭: 다른 탭이 현재 칸을 바꾸면 덮어쓰지 않고 충돌 
   await ctx.close();
 });
 
+test("같은 판의 두 탭 저장은 Web Lock을 기다리며, 패한 탭의 진행은 메모리에 남는다", async () => {
+  const { ctx, tab, errors } = await openProfile();
+  try {
+    const one = await tab();
+    const made = await openPuzzle(one, 4242, "easy");
+    const two = await tab();
+    await two.locator("#continue-game").click();
+    await waitBoard(two);
+    const blocker = await ctx.newPage();
+    await blocker.goto(`${origin}/index.html`);
+    await blocker.evaluate(() => {
+      void navigator.locks.request(
+        "sudoku.storage",
+        () => new Promise(resolve => Object.assign(window, { releaseStorageLock: resolve }))
+      );
+    });
+    await blocker.waitForFunction(() => typeof window.releaseStorageLock === "function");
+    const previous = await read(blocker, "sudoku.current");
+    const previousRev = await read(blocker, "sudoku.rev");
+    const cells = made.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 2);
+    for (const [page, i] of [
+      [one, cells[0]],
+      [two, cells[1]],
+    ]) {
+      await cell(page, i).click();
+      await page.keyboard.press(String(made.solution[i]));
+      assert.equal(await cell(page, i).textContent(), String(made.solution[i]));
+    }
+    const { pending } = await blocker.evaluate(() => navigator.locks.query());
+    assert.ok(pending.length >= 2, "두 탭 모두 저장 잠금을 기다린다");
+    assert.deepEqual(await read(blocker, "sudoku.current"), previous);
+    await blocker.close();
+    await two.locator("#save-status[open]").waitFor();
+    const current = await read(one, "sudoku.current");
+    assert.equal(current.board[cells[0]], String(made.solution[cells[0]]));
+    assert.equal(current.board[cells[1]], "0");
+    assert.equal(await cell(two, cells[1]).textContent(), String(made.solution[cells[1]]));
+    assert.equal((await read(one, "sudoku.rev")).n, previousRev.n + 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("저장 실패: 거절되면 표시와 대화상자로 알리고, 판은 메모리에 그대로 — 백업 파일에 담고, 다시 저장하면 이어서 저장된다", async () => {
   const { ctx, tab, errors } = await openProfile();
   const page = await tab();

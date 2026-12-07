@@ -112,7 +112,14 @@ const pump = () => {
   const w = ensureWorker();
   if (!w) return runHere(job);
   running = job;
-  w.postMessage({ id: job.id, task: job.task, args: job.args });
+  try {
+    w.postMessage({ id: job.id, task: job.task, args: job.args });
+  } catch {
+    w.terminate();
+    worker = null;
+    broken = true;
+    runHere(job);
+  }
 };
 
 /** @param {Job} job */
@@ -169,9 +176,9 @@ export const requestQuiz = (pick, seed, level, signal) =>
 const pickHintGame = g => ({
   puzzle: g.puzzle,
   solution: g.solution,
-  board: g.board,
-  notes: g.notes,
-  noteDefined: g.noteDefined,
+  board: g.board.slice(),
+  notes: g.notes.slice(),
+  noteDefined: g.noteDefined.slice(),
   practiceCandidates: g.practiceCandidates,
 });
 
