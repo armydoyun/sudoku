@@ -3,12 +3,66 @@
 [UI Architecture 설계서](./UI_ARCHITECTURE_BLUEPRINT.md) §13.4 형식의 세션별 기록. 최신을 위에 둔다. 기존 UX 기록([UX_SESSION_HANDOFF.md](./UX_SESSION_HANDOFF.md))과 [로드맵](./UX_ROADMAP.md)은 덮어쓰지 않는다.
 기준선 자료는 [`docs/ui-baseline/`](./ui-baseline/)(대표 화면 PNG + `baseline.json`)이고, 같은 조건으로 `node tools/ui-baseline.mjs --shots`를 다시 돌려 만든다.
 
+## UI-02 — 디자인 시스템의 상위 조합 패턴 (IMPLEMENTED, 최종 판정은 CI 뒤 아래 "검사 결과"에 기록)
+
+```text
+SESSION: UI-02 (UI-01과 같은 대화·같은 PR. UI-01은 별도 커밋 ac91af5로 분리)
+STATUS: IMPLEMENTED
+BASE_HEAD: ac91af5 (UI-01) / BRANCH: claude/zealous-bohr-5xd5ac / PR: #100 (Draft) / 작업 트리: 커밋 전 UI-02 변경만
+범위 및 설계 ID: P01~P08 실수요 검토, §2.3 상태 안정성 명료화, DESIGN_SYSTEM.md·AGENTS.md·디자인 규칙 테스트 정합성
+```
+
+### 결론: 새 공용 컴포넌트 코드는 **0개**, 판정과 계약을 문서·테스트로 고정
+
+P01~P08 각각의 소비처를 UI-01 기능 이동표와 기존 코드에서 세어 보았다. 공용 코드는 "두 곳 이상에서 같은 구조·동작이 확인되고 그 소비 화면과 함께 시험할 수 있을 때"만 만든다. 지금 만들면 제품 화면이 쓰지 않는 추상 코드가 배포본에 남는다(설계서 §3.1·UI-02 지시). 그래서 코드 대신 **결정표 + 계약 + 승격 조건**을 `docs/DESIGN_SYSTEM.md` "화면 조합 패턴"에 두었다.
+
+| ID | 결정 | 근거(소비처 증거) |
+| --- | --- | --- |
+| P01 도구 모음 | 조합 | `segmented` + `button` + 기존 `.actions-row`·`role="group"`으로 충분. ARIA `toolbar`는 화살표 이동이 Tab 순서·판 키보드와 겹쳐 채택하지 않음 |
+| P02 맥락 패널 | 로컬 | 소비처가 게임 화면 하나 |
+| P03 탐색 레일 | **승격 예정(UI-04)** | 소비처 3곳 이상 확정(홈 탭·설정 분류·기록 하위) + 현재 `tabBar`는 `aria-pressed` 버튼 묶음일 뿐 `tablist`가 아니다(R08·§10.3과의 차이). 홈 탭과 같이 구현·시험해야 하고, 기존 소비처 3곳(설정·이력·번호 열기)과 `aria-pressed` 단언 3개를 함께 옮겨야 해서 UI-04 범위로 둠 |
+| P04 접이식 상세 | 보류 | 현재 소비처 0. UI-03 판 메뉴 또는 UI-05 결과 상세에서 필요 확인 후 |
+| P05 목록·상세 | 보류 | UI-05 보관함·이력에서. 선택 ID·빈 상태 계약만 확정 |
+| P06 보조 동작 메뉴 | 보류 | UI-03 판 메뉴 첫 소비. `dropdown` 재사용 금지(값 선택 모델)만 확정 |
+| P07 상태 표시줄 | **기각** | 새 요소 불필요: 저장 실패는 머리글 `#save-alert`가 이미 같은 자리에서 알리고 판 좌표 0px(기준선 확인), 알림은 `.notice-slot`, 시간·남은 칸은 HUD |
+| P08 명령 목록 | 조합 | `.tool-row`·`menuRow`·`confirmButton` 조합. UI-04 데이터 관리에서 JS 목록이 둘 이상이면 승격 재검토 |
+
+### 규칙 명료화 (§2.3, 사용자 지시 범위)
+
+- `AGENTS.md`와 `DESIGN_SYSTEM.md` 약속 3을 같은 문장 구조로 고쳤다: **컨트롤·작업 중 상태 변화는 판 좌표 0px**(기존 규칙 그대로), **사용자가 고른 화면 전환**(탭·접이식·상세)과 **화면 환경 변화**(크기·방향·확대)만 배치가 바뀔 수 있다. 숨은 패널은 `inert`로 탭 순서·읽기에서 뺀다.
+- `hidden`의 허용 범위(`design-rules` 원칙 2: 겹쳐 뜨는 카드·이어서 하기)는 **그대로**다. 탭·접이식 패널의 `hidden`은 첫 소비 화면과 함께 허용 목록을 근거 기록과 함께 넓힌다 — 지금 미리 넓히면 허용 목록 확대가 된다.
+- 기존 검사는 하나도 약화하지 않았다. `design-rules.test.mjs`의 기존 10개 테스트·`build.test.mjs`의 가운데 맞춤·가로 넘침 검사 무수정. tetri-sharp와 공유하는 `tokens.css`·`base.css`·`controls.css`·`components.js`·`select.js`·`dom.js`·`icons.js`는 변경 없음.
+
+### 테스트로 고정한 것
+
+- `tests/unit/design-rules.test.mjs`: ① `components.js` 내보내기(재내보내기 `dropdown` 포함)가 `DESIGN_SYSTEM.md`에 전부 적혀 있다 ② `AGENTS.md`의 import 예가 실제 내보내기이고 "화면 조합 패턴" 절로 이어진다 ③ P01~P08이 모두 허용된 결정 값을 가지며 "구현"이면 코드가 있다. 표를 고치거나 이름을 빠뜨려 시험해 둘 다 실패함을 확인한 뒤 되돌렸다.
+- 이 정합성 시험이 실제로 문서 누락 한 건을 찾았다: `guardRangeTouch`(`rangeRow`가 내부에서 부르는 터치 보호)가 문서에 없었다 → 슬라이더 항목에 추가.
+- `tests/browser/build.test.mjs`: 1280×800·390×844·844×390에서 칸 선택·숫자·메모·색칠·후보 위치·다중 선택·힌트 열고 닫기 12단계마다 판의 **문서 좌표·크기 변화 ≤ 1px**. UI-01 기준선(7개 화면 크기 모두 0px)을 하한선으로 고정한 것이다. 문서 좌표를 쓰는 이유: 좁은 화면에서 힌트를 열면 페이지가 스크롤되며 viewport 좌표만 -92px 움직이기 때문(기준선에서 확인).
+
+### 변경 파일
+
+`docs/DESIGN_SYSTEM.md`(조합 패턴 절·약속 3·슬라이더·검사 목록) · `AGENTS.md`(상태 안정성 문장·UI 문서 링크) · `tests/unit/design-rules.test.mjs` · `tests/browser/build.test.mjs` · 이 문서.
+
+### 실제 화면·접근성 검증과 미검증
+
+- 이 단계는 제품 화면을 바꾸지 않았으므로 화면 비교 대상 없음. 판 좌표 회귀는 위 새 시험이 실제 Chromium에서 3개 화면 크기로 확인한다(통과).
+- 미검증: 새 공용 컴포넌트가 없어 키보드·포커스·좁은 폭 시험은 해당 없음. P03(탭 의미)·P04·P06의 키보드·포커스 계약은 문서로만 정의됐고 **구현·시험은 첫 소비 단계에서 한다**.
+
+### 발견 · 오너 판단
+
+- 새 결함 없음. `hidden` 규칙 시험은 `.hidden =` 대입만 검사하고 `toggleAttribute("hidden")`(힌트 카드)은 보지 않는다 — 기존 한계이며 UI-02에서 건드리지 않았다(허용 목록 확대·약화 방지). 필요하면 UI-03에서 힌트 카드 이동과 함께 정비.
+- 오너 판단 필요: 없음.
+
+### 다음 세션 진입 조건
+
+이 PR 병합(최신 HEAD의 all checks pass 확인) 뒤 UI-03. UI-03의 첫 소비 패턴: P01(입력 모드·명령 묶음)·P02(맥락 패널)·P04/P06(판 메뉴, 필요 시). 설계서 §12 UI-03 종료 게이트: UI-R02~07·14와 이 문서의 기준선 비교(보이는 조작 수·접힘·판 좌표).
+
 ## UI-01 — 실행 화면 및 정보 구조 확정 (READY)
 
 ```text
 SESSION: UI-01 (UI-02와 한 대화·한 PR에서 순차 수행. 개별 세션 종료·병합 규칙의 예외는 사용자 지시)
 STATUS: READY
-BASE_HEAD: 68aad07 (main = PR #99 병합 후) / BRANCH: claude/zealous-bohr-5xd5ac / PR: 이 브랜치의 Draft PR(번호는 PR 본문) / 작업 트리: 깨끗하게 시작
+BASE_HEAD: 68aad07 (main = PR #99 병합 후) / BRANCH: claude/zealous-bohr-5xd5ac / PR: [#100](https://github.com/armydoyun/sudoku/pull/100) / 작업 트리: 깨끗하게 시작
 범위 및 설계 ID: IA-01~14 실측 확인, §5.3 기능 이동표 보완, §11.1 기준선, D01~D10 검토
 ```
 
