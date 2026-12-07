@@ -418,6 +418,8 @@ test("퀴즈 재개(7-5): 4번째 문제에서 닫았다 열면 이어서 풀고
     assert.equal(await quizProgress(page), "4/10 · 맞힘 2");
     await page.keyboard.press("Escape");
     await page.locator("#quiz").waitFor({ state: "hidden" });
+    // 다음 문제로 넘어간 저장은 클릭 뒤 비동기 → 저장소에 index 3이 적힐 때까지 기다린 뒤 읽는다
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("sudoku.quiz") ?? "null")?.index === 3);
     const saved = await read(page, "sudoku.quiz");
     assert.equal(saved.index, 3);
     assert.deepEqual(
