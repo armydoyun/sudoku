@@ -6,7 +6,7 @@
 | 기능 | 주 소유 (파일 · 심볼) | 보조 | 계약 | 국소 테스트 (`tests/`) | 통합 테스트 |
 | --- | --- | --- | --- | --- | --- |
 | 게임 세션·완료 | `js/core/game.js` `createGame`·`place`·`isComplete`·`restartGame`·`outOfMistakes` · `js/main.js` `finishGame`·`planFinish`·`startNew`·`enterPlay`·`exitToMenu` | `js/core/ledger.js` `summarizeAttempt`·`addHistory`, `js/core/records.js` `recordWin`, `js/ui/game.js` `mountGame` | K1, K9 | `unit/game`, `unit/ledger` | `browser/cycle` |
-| 선택·키보드·메모·후보 | `js/core/game.js` `legalCandidates`·`displayedNotes`·`logicalCandidates`·`toggleNote(s)`·`fillNotes` · `js/ui/game.js` `onKey`·`shownNotes` | `js/input/keymap.js` `compileKeymap`, `js/app/settings.js`(`autoCandidates`·`autoClearNotes`) | K2 | `unit/candidates`, `unit/game`, `unit/keymap`, `unit/settings` | `browser/convenience` |
+| 선택·키보드·메모·후보 | `js/core/game.js` `legalCandidates`·`displayedNotes`·`logicalCandidates`·`toggleNote(s)`·`fillNotes` · `js/ui/game.js` `onKey`·`shownNotes` | `js/input/keymap.js` `compileKeymap`, `js/app/settings.js`(`autoCandidates`·`autoClearNotes`) | K2 | `unit/candidates`, `unit/game`, `unit/keymap`, `unit/settings` | `browser/convenience`; `browser/build`: "풀이 도구: 후보 다시 계산·자동 후보", "후보 메모: 불가능한 숫자"(자동 후보·비운 칸), "다중 선택\(데스크톱\)", "다중 선택\(터치\)", "메모: N으로 메모 모드", "선택 채우기와 후보 위치 보기", "S07 숫자 우선:", "S07 숫자 우선 마우스", "S07 후보 합집합", "S07 키 반복", "후보 채우기(F)와 메모 확인" |
 | 탐색 상태·Undo·체크포인트 | `js/core/game.js` `undo`·`redo`·`saveCheckpoint`·`restoreCheckpoint`·`hasProgress` · `js/ui/game.js` `applyView` | `js/main.js`(판별 view 보관) | K3 | `unit/progress`, `unit/game` | `browser/progress` |
 | 힌트 및 설명 | `js/core/hint.js` `findHint`·`findNextStep`·`buildScenes` · `js/core/hint-explanation.js` `explainStep`·`explainStepForDetail` · `js/core/logic/`(해법별 파일, 진입 `js/core/logic/index.js`) · `js/core/game.js` `applyHintStep` | 화면: `js/ui/hint-scene.js`·`hint-overlay.js`·`hint-timeline.js`·`hint-peek.js`, `js/ui/game.js` `showHint`·`applyFoundHint`; Worker `js/workers/tasks.js` `runTask`; 견본 `js/hint-preview/main.js` | K4 + `SOLVING_TECHNIQUES.md` "힌트" | `unit/hint`, `unit/logic` | `browser/build`(힌트 이름의 시험), `browser/learning`(단계적 힌트) |
 | 저장·다중 탭·복원 | `js/app/store.js` `createStore`·`LOCK_NAME` · `js/app/storage.js` `KEYS`·`read`·`save`·`parseStored` · `js/main.js` "저장 상태(S04)" 구간(`takeOver`·`readOtherTabs`·`syncOtherTabs`·`restoreStored`) | `js/ui/save-status.js`, `js/core/game.js` `serializeGame`·`restoreGame` | K5 | `unit/store`, `unit/compat-v3`(fixtures `storage-v3`·`v4`) | `browser/storage` |
@@ -26,7 +26,7 @@ node --test --test-name-pattern="Worker 힌트|설명 레퍼런스" tests/unit/h
 node --test tests/unit/store.test.mjs
 ```
 
-브라우저 시험은 Chromium이 필요하고 파일 하나가 크다(`browser/build` 99개). 같은 `--test-name-pattern`을 쓰되, 바꾼 곳과 닿는 이름만 고른다. 변경을 마치면 전체(`npm run test:unit`, `npm run test:browser`)를 돌린다 — 좁히기는 반복 속도를 위한 것이고 검증을 대신하지 않는다.
+브라우저 시험은(괄호는 정규식이라 `\(`로 쓴다) Chromium이 필요하고 파일 하나가 크다(`browser/build` 99개). 같은 `--test-name-pattern`을 쓰되, 바꾼 곳과 닿는 이름만 고른다. 변경을 마치면 전체(`npm run test:unit`, `npm run test:browser`)를 돌린다 — 좁히기는 반복 속도를 위한 것이고 검증을 대신하지 않는다.
 
 ## 검증 범위 (이 지도가 확인된 것)
 
