@@ -13,7 +13,15 @@ import { glossaryRow, openGlossary } from "./ui/glossary.js";
 import { openQuiz, quizRow } from "./ui/quiz.js";
 import { openPrint } from "./ui/print.js";
 import { courseRow, openCourse, stageTitle } from "./ui/course.js";
-import { COURSE, courseProgress, coursePuzzleIndex, isCourseGame, markCourse, normalizeCourse } from "./core/course.js";
+import {
+  COURSE,
+  COURSE_INTRO,
+  courseProgress,
+  coursePuzzleIndex,
+  isCourseGame,
+  markCourse,
+  normalizeCourse,
+} from "./core/course.js";
 import { TUTORIAL, tutorialProgress } from "./core/tutorial.js";
 import { KEYS, load, save } from "./app/storage.js";
 import { requestPractice, requestPuzzle } from "./app/generate-client.js";
@@ -368,7 +376,9 @@ const play = g => {
       ? `${techniqueName(g.practice)} 연습을 시작합니다`
       : `${levelName(g.difficulty)} 퍼즐 ${g.seed}번을 시작합니다`
   );
-  game.start(g, { guide: step?.guide });
+  // 코스의 해법 익히기 단계: 그 해법의 도입 설명을 판 아래에 보인다
+  const stage = courseStep === null ? null : COURSE[courseStep];
+  game.start(g, { guide: step?.guide, intro: stage?.kind === "practice" ? COURSE_INTRO[stage.technique] : "" });
   return true;
 };
 

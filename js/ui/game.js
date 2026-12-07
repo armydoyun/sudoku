@@ -129,6 +129,8 @@ export const mountGame = ({
   let exercise = null;
   /** 따라 하며 배우기: 이 판에서 힌트 칸에 늘 보일 안내(없으면 해법 연습의 기본 안내) */
   let guide = "";
+  /** 단계별 코스의 해법 익히기: 해법 연습의 기본 안내 위에 보일 도입 설명(이름의 뜻 대신) */
+  let intro = "";
   const eliminates = () => Boolean(exercise?.step.eliminations.length);
   /** 바뀐 판을 저장한다(편집 중에는 하지 않는다) @param {Game} g */
   const saveGame = g => {
@@ -1206,20 +1208,24 @@ export const mountGame = ({
     ghosted = new Set();
     overlay.clear();
     hintCard.setAttribute("hidden", "");
-    // 따라 하며 배우기(guide)는 안내만. 해법 연습은 이름의 뜻을 함께
-    const note = exercise && !guide && game?.practice ? NAME_NOTE[game.practice] : "";
+    // 따라 하며 배우기(guide)는 안내만. 코스의 해법 익히기는 도입 설명과 안내, 그 밖의 해법 연습은 안내와 이름의 뜻
+    const note = exercise && !guide && !intro && game?.practice ? NAME_NOTE[game.practice] : "";
+    const task = exercise
+      ? eliminates()
+        ? "지울 후보를 모두 찾아요. 칸을 고르고 후보 숫자를 눌러 지워요."
+        : "숫자를 확정할 칸을 찾아 그 숫자를 넣어요."
+      : "";
     hintFeedback.textContent =
       text ||
-      [
-        guide ||
-          (exercise
-            ? eliminates()
-              ? "지울 후보를 모두 찾아요. 칸을 고르고 후보 숫자를 눌러 지워요."
-              : "숫자를 확정할 칸을 찾아 그 숫자를 넣어요."
-            : ""),
-        // 해법 연습: 이름의 뜻(왜 그런 이름인지)을 안내 아래 한 줄로
-        note ? `이름 · ${note}` : "",
-      ]
+      (guide
+        ? [guide]
+        : [
+            exercise ? intro : "",
+            task,
+            // 해법 연습: 이름의 뜻(왜 그런 이름인지)을 안내 아래 한 줄로
+            note ? `이름 · ${note}` : "",
+          ]
+      )
         .filter(Boolean)
         .join("\n");
   };
@@ -2063,10 +2069,12 @@ export const mountGame = ({
     },
     /**
      * @param {Game} next
-     * @param {{ guide?: string }} [options] guide: 힌트 칸에 늘 보일 안내(따라 하며 배우기)
+     * @param {{ guide?: string, intro?: string }} [options] guide: 힌트 칸에 늘 보일 안내(따라 하며 배우기) ·
+     *   intro: 해법 연습의 기본 안내 위에 늘 보일 도입 설명(단계별 코스의 해법 익히기)
      */
-    start(next, { guide: text = "" } = {}) {
+    start(next, { guide: text = "", intro: lesson = "" } = {}) {
       guide = text;
+      intro = lesson;
       editing = false;
       stageEl.classList.remove("is-editing");
       document.body.classList.remove("is-editing");
