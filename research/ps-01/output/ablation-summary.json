@@ -1,0 +1,29 @@
+{
+  "postHoc": true,
+  "deterministicRerunMatches": 165,
+  "UIndependentReplays": 165,
+  "summary": {
+    "baseline": {
+      "cases": 44,
+      "Uframes": 1058,
+      "Rframes": 1209,
+      "Nframes": 931,
+      "UbetterThanR": 39,
+      "NbetterThanU": 32,
+      "UbetterThanN": 1,
+      "equalUN": 11,
+      "UatLeast25PctReduction": 27
+    },
+    "holdout": {
+      "cases": 121,
+      "Uframes": 3240,
+      "Rframes": 3691,
+      "Nframes": 3047,
+      "UbetterThanR": 102,
+      "NbetterThanU": 64,
+      "UbetterThanN": 4,
+      "equalUN": 53,
+      "UatLeast25PctReduction": 66
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "candidates": 300,
+  "knownExclusions": 229,
+  "sha256": "6b3c2b2fb2a578b7703f9153aa68872e8ee3791d503f4cd96a213409d9e2fc4d",
+  "counts": {
+    "puzzles6_forum_hardest_1106": {
+      "quota": 90,
+      "accepted": 90,
+      "shape": 160,
+      "near": 30,
+      "nonUnique": 0,
+      "family": 9
+    },
+    "puzzles5_forum_hardest_1905_11+": {
+      "quota": 150,
+      "accepted": 150,
+      "shape": 14,
+      "near": 1,
+      "nonUnique": 0,
+      "family": 0
+    },
+    "puzzles3_magictour_top1465": {
+      "quota": 60,
+      "accepted": 60,
+      "shape": 4,
+      "near": 0,
+      "nonUnique": 0,
+      "family": 0
+    }
+  },
+  "limitations": [
+    "known archive exposures only",
+    "family/clue signatures are conservative heuristics, not genealogy",
+    "source mix is a research choice, not a population estimate",
+    "no G hint eligibility or proof-search outcome computed",
+    "not final holdout until protocol approved"
+  ]
+}
