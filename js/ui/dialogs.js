@@ -162,7 +162,7 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       fieldRow({
         id: "set-autoclear",
         label: "메모 자동 정리",
-        hint: "숫자를 넣으면 같은 줄·칸·상자 메모에서 그 숫자를 지운다",
+        hint: "같은 줄·칸·상자에 놓인 숫자는 메모에서 가린다. 지우지 않으므로 숫자를 지우면 다시 보인다",
         control: autoClear,
       }),
       fieldRow({

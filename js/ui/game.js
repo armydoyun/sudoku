@@ -14,12 +14,15 @@ import {
   applyHintStep,
   clearCells,
   digitCells,
+  displayedNotes,
   emptyCount,
   errorCells,
   fillNotes,
   createGame,
   isComplete,
+  logicalCandidates,
   noteDigits,
+  noteRevision,
   outOfMistakes,
   paintCells,
   place,
@@ -27,10 +30,13 @@ import {
   resetNotes,
   restoreCheckpoint,
   saveCheckpoint,
+  noteTargets,
+  setNotes,
   toggleNote,
   redo,
   toggleNotes,
   undo,
+  unsetNotes,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { levelName } from "./puzzle-names.js";
@@ -38,7 +44,7 @@ import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
-import { cellName, createGrid } from "../core/logic/grid.js";
+import { cellName, josa } from "../core/logic/grid.js";
 import { requestHint } from "../app/generate-client.js";
 import { techniqueName, techniqueTier } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
@@ -132,6 +138,16 @@ export const mountGame = ({
   /** 단계별 코스의 해법 익히기: 해법 연습의 기본 안내 위에 보일 도입 설명(이름의 뜻 대신) */
   let intro = "";
   const eliminates = () => Boolean(exercise?.step.eliminations.length);
+  /**
+   * 메모를 보이는 설정(판 기록과 무관하다). 자동 후보는 편집·힌트·일시정지·결과 중에는 쉰다
+   * @returns {import("../core/game.js").NoteView}
+   */
+  const noteView = () => {
+    const { autoClearNotes, autoCandidates } = getSettings();
+    return { autoClear: autoClearNotes, autoCandidates: autoCandidates && !editing && !paused && !finished && !hs };
+  };
+  /** 지금 화면에 보이는 메모(칸마다 비트) @param {Game} g */
+  const shownNotes = g => displayedNotes(g, noteView());
   /** 바뀐 판을 저장한다(편집 중에는 하지 않는다) @param {Game} g */
   const saveGame = g => {
     if (!editing) onChange(g);
@@ -148,7 +164,10 @@ export const mountGame = ({
   /** @typedef {import("../core/logic/step.js").Visual} Visual */
   /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][], part?: { title: string, detail: string } }} HintFrame */
   /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
-  /** @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }} */
+  /**
+   * @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, revision: string, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, selection: { head: number, cells: number[] }, showEvidence: boolean }}
+   *   revision: 힌트를 찾은 판의 숫자·메모 의도(noteRevision). 적용할 때 달라져 있으면 적용하지 않는다
+   */
   let hs = null;
   /** 진행 중인 힌트 탐색 요청 번호(취소·상태 변경 시 증가해 늦은 결과를 버린다) */
   let hintTicket = 0;
@@ -444,7 +463,7 @@ export const mountGame = ({
     },
     state: () => ({
       mode: colorMode ? "color" : !editing && (noteMode || eliminates()) ? "note" : "digit",
-      notes: game && selected >= 0 ? game.notes[selected] : 0,
+      notes: game && selected >= 0 ? shownNotes(game)[selected] : 0,
       noteLocked: editing || eliminates(),
     }),
   });
@@ -499,7 +518,7 @@ export const mountGame = ({
   const initialCandidateDigit = g => {
     if (selected >= 0) {
       if (g.board[selected] && candidateCells(g, g.board[selected]).length) return g.board[selected];
-      const selNotes = noteDigits(g.notes[selected]);
+      const selNotes = noteDigits(shownNotes(g)[selected]);
       if (selNotes.length) return selNotes[0];
     }
     for (const d of DIGITS) if (candidateCells(g, d).length) return d;
@@ -727,16 +746,18 @@ export const mountGame = ({
     const focused = !colorMode && !hs && !finished && !paused && candidateDigit === null ? digitFocus : 0;
     const peers = new Set(!multi && selected >= 0 ? PEERS[selected] : []);
     const carried = carriedEliminations();
-    const auto = settings.autoCandidates && !editing && !paused && !finished && !hs ? gameCandidates(g) : [];
+    const shown = shownNotes(g);
     cells.forEach((cell, i) => {
       const d = g.board[i];
       const given = g.puzzle[i] !== 0;
       const isSelected = selection.has(i);
       const isHead = i === selected;
-      // 메모에 있던 후보만 옅은 취소선으로 미리 보여 준다.
-      const gone = d ? 0 : (carried.get(i) ?? 0) & g.notes[i];
-      const manual = d ? 0 : g.notes[i] & ~gone;
-      const automatic = !d && !g.notes[i] ? (auto[i] ?? 0) : 0;
+      // 직접 정한 메모는 그 의도(자동 정리가 켜져 있으면 불가능한 것은 가린다), 아직 정하지 않은 칸은 자동 후보.
+      // 힌트 앞 단계가 지운 후보는 보이던 메모에서만 옅은 취소선으로 미리 보여 준다.
+      const defined = !d && g.noteDefined[i] === 1;
+      const gone = defined ? (carried.get(i) ?? 0) & shown[i] : 0;
+      const manual = defined ? shown[i] & ~gone : 0;
+      const automatic = defined ? 0 : shown[i];
       const notes = noteDigits(manual || automatic);
       const mark = g.colors[i];
       if (mark) cell.style.setProperty("--mark", `var(--mark-${mark})`);
@@ -744,15 +765,14 @@ export const mountGame = ({
       cell.classList.toggle("has-mark", mark > 0);
       if (d) cell.textContent = String(d);
       else if (notes.length || gone)
-        cell.replaceChildren(
-          notesGrid(manual || automatic, settings.highlightSame ? selValue : 0, gone, automatic ? 0 : inspected)
-        );
+        cell.replaceChildren(notesGrid(manual || automatic, settings.highlightSame ? selValue : 0, gone, inspected));
       else cell.textContent = "";
       cell.classList.toggle("has-auto-notes", Boolean(automatic));
       cell.setAttribute(
         "aria-label",
         `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
-          `${notes.length ? `, ${automatic ? "자동 후보" : "메모"} ${notes.join(" ")}` : ""}${errors.has(i) ? ", 실수" : ""}` +
+          `${notes.length ? `, ${automatic ? "자동 후보" : "메모"} ${notes.join(" ")}` : defined && !g.notes[i] ? ", 메모 비움" : ""}` +
+          `${errors.has(i) ? ", 실수" : ""}` +
           `${mark ? `, 색 ${mark}` : ""}${focused && d === focused ? ", 강조" : ""}${multi && isHead ? ", 기준 셀" : ""}`
       );
       cell.setAttribute("aria-selected", String(isSelected));
@@ -843,10 +863,11 @@ export const mountGame = ({
    */
   const renderDigits = (g, locked) => {
     const placed = digitCells(g);
+    const shown = candidateDigit !== null ? shownNotes(g) : [];
     digitChips.forEach((chip, k) => {
       const d = k + 1;
       const viewingNotes = candidateDigit !== null;
-      const count = viewingNotes ? candidateCells(g, d).length : placed[d].length;
+      const count = viewingNotes ? candidateCells(g, d, shown).length : placed[d].length;
       const remaining = viewingNotes ? count : Math.max(0, 9 - count);
       const done = !viewingNotes && remaining === 0;
       const empty = viewingNotes && count === 0;
@@ -970,9 +991,9 @@ export const mountGame = ({
     announce(kind === "row" ? `${r + 1}행 선택` : kind === "col" ? `${c + 1}열 선택` : "상자 선택");
   };
 
-  /** @param {Game} g @param {number} digit */
-  const candidateCells = (g, digit) =>
-    g.notes.flatMap((mask, i) => (!g.board[i] && mask & (1 << (digit - 1)) ? [i] : []));
+  /** 그 숫자가 메모(자동 후보 포함)로 보이는 칸 @param {Game} g @param {number} digit @param {number[]} [shown] */
+  const candidateCells = (g, digit, shown = shownNotes(g)) =>
+    shown.flatMap((mask, i) => (mask & (1 << (digit - 1)) ? [i] : []));
 
   /** @param {number} digit */
   const inspectCandidate = digit => {
@@ -1137,7 +1158,8 @@ export const mountGame = ({
 
   /**
    * 숫자 하나를 넣거나(숫자 모드) 메모를 켜고 끈다(메모 모드). 0은 지우기.
-   * 여러 칸을 고른 상태에서는 기준 셀의 후보 상태를 기준으로 후보 메모·지우기를 일괄 적용한다.
+   * 여러 칸을 고른 상태의 메모는 고른 칸 전체에 같은 동작을 한다: 넣을 수 있는 칸이 있으면 넣고, 모두 보이면 뺀다.
+   * 메모 모드에서 Shift+숫자는 고른 칸 모두에서 그 숫자를 뺀다(일부 칸에만 보여도 넣지 않는 명시적 제거).
    * @param {number} value
    * @param {boolean} [invert] 이번 한 번만 반대 모드로(Shift+숫자)
    */
@@ -1152,19 +1174,25 @@ export const mountGame = ({
     }
     const multi = selection.size > 1;
     const asNote = !editing && (eliminates() || (value === 0 ? noteMode : noteMode !== invert));
+    const view = noteView();
     let changed = false;
-    if (value === 0) changed = clearCells(game, selection, selected, { notesOnly: asNote });
-    else if (multi) {
-      if (asNote) changed = toggleNotes(game, selection, value, selected);
-      else {
-        announce("여러 칸을 고른 상태에서는 메모나 지우기만 할 수 있어요");
+    if (value === 0) changed = clearCells(game, selection, selected, { notesOnly: asNote, ...view });
+    else if (multi && invert && !editing && (noteMode || eliminates()))
+      changed = setNotes(game, selection, value, false, selected, view);
+    else if (multi && !asNote) {
+      announce("여러 칸을 고른 상태에서는 메모나 지우기만 할 수 있어요");
+      return;
+    } else if (asNote) {
+      const { addable, blocked } = noteTargets(game, multi ? selection : [selected], value, view);
+      changed = multi ? toggleNotes(game, selection, value, selected, view) : toggleNote(game, selected, value, view);
+      // 자동 정리가 켜져 있으면 지금 판에서 불가능한 숫자는 메모에 넣지 않는다(화면에 변화 없는 숨은 메모를 만들지 않게)
+      if (!changed && !addable.length && blocked.length) {
+        const reason = `${multi ? "고른 칸에는" : "이 칸에는"} ${josa(value, "이")} 들어갈 수 없어요`;
+        clearHint(`${reason}. 자동 정리를 끄면 메모할 수 있어요.`);
+        announce(reason);
         return;
       }
-    } else {
-      changed = asNote
-        ? toggleNote(game, selected, value)
-        : place(game, selected, value, { autoClear: getSettings().autoClearNotes });
-    }
+    } else changed = place(game, selected, value);
     if (!changed) return;
     const progress = checkPractice(game);
     let feedback = "";
@@ -1399,9 +1427,10 @@ export const mountGame = ({
     hintChip.textContent = title;
     resetPeek();
     const carried = carriedEliminations();
-    // 꼬리표는 후보가 메모에 있거나 힌트 그림에 보이는 칸을 짚는다.
+    const notes = game ? shownNotes(game) : undefined;
+    // 꼬리표는 후보가 보이는 메모에 있거나 힌트 그림에 보이는 칸을 짚는다.
     const visibleCarried = new Map(
-      [...carried].filter(([c, mask]) => ((game?.notes[c] ?? 0) & mask) !== 0 || visual.cands.some(m => m.cell === c))
+      [...carried].filter(([c, mask]) => ((notes?.[c] ?? 0) & mask) !== 0 || visual.cands.some(m => m.cell === c))
     );
     renderExplanation(hintText, text, shown, examples, visibleCarried);
     comparison.render(Boolean(plain), hs.showEvidence);
@@ -1413,7 +1442,7 @@ export const mountGame = ({
     ghosted = overlay.draw({
       visual: shown,
       cands: cands ?? [],
-      notes: game?.notes,
+      notes,
       level: cands ? "full" : "region",
       removed: carried,
     });
@@ -1439,9 +1468,11 @@ export const mountGame = ({
   const applyFoundHint = (type, hint) => {
     if (!game || !hint) return;
     const frames = hintFrames(hint, game.board);
+    const revision = noteRevision(game);
     hs = {
       type,
       hint,
+      revision,
       frames,
       groups: hintGroups(hint, frames),
       // 해법 단계들(장면 바의 칸은 group.scene으로 이 목록을 가리킨다. 시작 칸은 없음)
@@ -1455,9 +1486,8 @@ export const mountGame = ({
     pickingColor = false;
     candidateDigit = null;
     setSingleSelection(-1);
-    const stateKey = `${game.board.join("")}|${game.notes.join(",")}`;
-    if (stateKey !== lastHintState) {
-      lastHintState = stateKey;
+    if (revision !== lastHintState) {
+      lastHintState = revision;
       game.hints += 1;
     }
     saveGame(game);
@@ -1489,8 +1519,7 @@ export const mountGame = ({
         return;
       }
       const targetGame = game;
-      const boardSnap = targetGame.board.join("");
-      const notesSnap = targetGame.notes.join(",");
+      const revision = noteRevision(targetGame);
       const ticket = ++hintTicket;
       findingHintType = type;
       hintFeedback.textContent = "힌트를 찾는 중…";
@@ -1500,8 +1529,7 @@ export const mountGame = ({
         if (
           ticket !== hintTicket ||
           game !== targetGame ||
-          game.board.join("") !== boardSnap ||
-          game.notes.join(",") !== notesSnap ||
+          noteRevision(game) !== revision ||
           paused ||
           finished ||
           editing
@@ -1580,27 +1608,49 @@ export const mountGame = ({
     if (!atLastHintFrame()) return;
     const g = game;
     const h = hs.hint;
+    // 힌트를 찾은 뒤 숫자나 메모가 바뀌었으면 근거가 달라졌을 수 있다 — 적용하지 않고 다시 찾게 한다
+    if (noteRevision(g) !== hs.revision) {
+      clearHint("힌트를 찾은 뒤 판이 바뀌었어요. 힌트를 다시 눌러 주세요.");
+      render();
+      return;
+    }
     let done = "";
+    // 모든 적용은 되돌리기 한 번으로 통째로 되돌린다. 안내의 개수는 실제로 바뀐 칸·후보만 센다
     if (h.kind === "mistake") {
-      for (const c of h.cells) place(g, c, 0);
-      done = `${exercise ? "입력한" : "틀린"} 숫자를 지웠어요: ${h.cells.map(cellName).join(", ")}`;
+      const wrong = h.cells.filter(c => g.board[c] && !g.puzzle[c]);
+      clearCells(g, wrong);
+      done = `${exercise ? "입력한" : "틀린"} 숫자를 지웠어요: ${wrong.map(cellName).join(", ")}`;
     } else if (h.kind === "notes") {
-      resetNotes(g, h.cells, exercise?.cands ?? createGrid(g.board).cands);
+      resetNotes(g, h.cells);
       done = `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
-    } else if (h.kind === "step" || h.kind === "reveal") {
-      // 숫자 확정과 앞 단계의 후보 제거를 한 조작으로 기록한다.
-      const erase = h.kind === "step" ? h.scenes.flatMap(scene => scene.step.eliminations) : [];
-      const left = erase.filter(([c, d]) => g.board[c] === 0 && g.notes[c] & (1 << (d - 1))).length;
-      place(g, h.cell, h.digit, { autoClear: getSettings().autoClearNotes, erase });
-      done =
-        `넣었어요: ${cellName(h.cell)} = ${h.digit}` + (left ? ` · 앞 단계 후보 ${left}개도 메모에서 지웠어요` : "");
     } else {
-      const { step, cands } = h.scene;
-      const filled = step.eliminations.some(([c]) => !g.notes[c]);
-      applyHintStep(g, step, cands, { autoClear: getSettings().autoClearNotes });
-      done = step.placements.length
-        ? `넣었어요: ${step.placements.map(([c, d]) => `${cellName(c)} = ${d}`).join(", ")}`
-        : `후보 ${step.eliminations.length}개를 지웠어요${filled ? "(메모가 없던 칸은 후보를 채운 뒤 지웠어요)" : ""}.`;
+      // 다음 숫자: 확정과 앞 단계의 후보 제거 · 다음 한 수: 그 단계 · 답 보기: 확정만
+      const step =
+        h.kind === "next"
+          ? h.scene.step
+          : {
+              placements: /** @type {Array<[number, number]>} */ ([[h.cell, h.digit]]),
+              eliminations: h.kind === "step" ? h.scenes.flatMap(scene => scene.step.eliminations) : [],
+            };
+      // 실제로 지워지는 후보(칸 × 숫자, 겹치지 않게)와 먼저 메모로 적는 칸: applyHintStep과 같은 기준
+      const logical = logicalCandidates(g);
+      const removed = new Set(
+        step.eliminations
+          .filter(([c, d]) => !g.board[c] && (g.noteDefined[c] ? g.notes[c] : logical[c]) & (1 << (d - 1)))
+          .map(([c, d]) => c * 10 + d)
+      );
+      const written = new Set([...removed].map(key => Math.floor(key / 10)).filter(c => !g.noteDefined[c])).size;
+      applyHintStep(g, step);
+      const placed = step.placements.map(([c, d]) => `${cellName(c)} = ${d}`).join(", ");
+      const filled = written ? `(메모하지 않았던 ${written}칸은 지금 후보를 먼저 적었어요)` : "";
+      done = !placed
+        ? removed.size
+          ? `후보 ${removed.size}개를 지웠어요${filled}.`
+          : "지울 후보가 이미 메모에 없어요."
+        : `넣었어요: ${placed}` +
+          (removed.size
+            ? ` · ${h.kind === "step" ? "앞 단계 " : ""}후보 ${removed.size}개도 메모에서 지웠어요${filled}`
+            : "");
     }
     const focusWasInCard = hintCard.contains(document.activeElement);
     clearHint(done);
@@ -1615,18 +1665,11 @@ export const mountGame = ({
     if (selected >= 0) cells[selected].focus({ preventScroll: true });
   };
 
-  /** @param {Game} g */
-  const gameCandidates = g => {
-    const cands = createGrid(g.board).cands;
-    if (exercise) exercise.cands.forEach((mask, cell) => (cands[cell] &= mask));
-    return cands;
-  };
-
   const openTools = () => {
     if (!game || editing || paused || finished || hs) return;
     const g = game;
     const dialog = /** @type {HTMLDialogElement} */ ($("play-tools"));
-    const targets = [...selection].filter(i => !g.board[i]);
+    const targets = [...selection].filter(i => !g.board[i] && !g.puzzle[i]);
     const fillAll = button({
       id: "fill-all-notes",
       label: "전체 후보 채우기",
@@ -1642,9 +1685,25 @@ export const mountGame = ({
       disabled: !targets.length || eliminates(),
       onClick: () => {
         dialog.close();
-        if (!resetNotes(g, targets, gameCandidates(g))) return;
+        if (!resetNotes(g, targets)) return;
         saveGame(g);
         clearHint("선택한 칸의 후보를 다시 계산했어요.");
+        render();
+      },
+    });
+    const release = button({
+      id: "unset-notes",
+      label: "선택한 메모 해제",
+      disabled: !targets.some(i => g.noteDefined[i]) || eliminates(),
+      onClick: () => {
+        dialog.close();
+        if (!unsetNotes(g, targets)) return;
+        saveGame(g);
+        clearHint(
+          getSettings().autoCandidates
+            ? "선택한 칸의 메모를 해제했어요. 자동 후보가 다시 보여요."
+            : "선택한 칸의 메모를 해제했어요. 자동 후보 보기를 켜면 가능한 후보가 보여요."
+        );
         render();
       },
     });
@@ -1684,15 +1743,17 @@ export const mountGame = ({
         fieldRow({
           id: "auto-candidates",
           label: "자동 후보 보기",
-          hint: "직접 메모가 없는 칸에 가능한 후보를 옅게 표시해요.",
+          hint: "아직 메모하지 않은 칸에 가능한 후보를 옅게 표시해요. 메모를 지워 비운 칸은 그대로 비워 둬요.",
           control: automatic,
         }),
         el("div", { class: "actions-row" }, savePoint, restorePoint),
         el("p", { class: "field-help", text: "체크포인트에는 현재 숫자·메모·색칠을 저장해요." }),
-        el("div", { class: "actions-row" }, fillAll, recalculate),
+        el("div", { class: "actions-row" }, fillAll, recalculate, release),
         el("p", {
           class: "field-help",
-          text: "전체 채우기는 빈칸에 가능한 후보를 채우고, 다시 계산은 선택한 빈칸의 후보를 처음부터 다시 적어요.",
+          text:
+            "전체 채우기는 아직 메모하지 않은 빈칸에 가능한 후보를 적고(지운 후보는 되살리지 않아요), " +
+            "다시 계산은 선택한 빈칸의 후보를 처음부터 다시 적어요. 메모 해제는 선택한 칸을 메모하지 않은 칸으로 되돌려요.",
         })
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),
@@ -1705,7 +1766,7 @@ export const mountGame = ({
   /** 후보 채우기(F): 판 전체, Shift와 함께 누르면 선택한 칸만 */
   const doFill = (selectedOnly = false) => {
     if (!game || paused || finished || editing || eliminates()) return;
-    if (!fillNotes(game, gameCandidates(game), selectedOnly ? selection : undefined)) {
+    if (!fillNotes(game, selectedOnly ? selection : undefined)) {
       clearHint("채울 후보가 없어요.");
       return;
     }

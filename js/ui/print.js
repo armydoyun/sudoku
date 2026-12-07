@@ -1,7 +1,6 @@
 // 인쇄 미리보기와 인쇄용 페이지는 같은 퍼즐 데이터를 사용한다.
 import { requestPuzzle } from "../app/generate-client.js";
-import { MAX_SEED, noteDigits } from "../core/game.js";
-import { practiceScene } from "../core/practice.js";
+import { MAX_SEED, displayedNotes, noteDigits, practiceStartNotes } from "../core/game.js";
 import { button, dropdown, segmented, setSegmented, toggle } from "./components.js";
 import { byId, el, fieldRow, fillDialog } from "./dom.js";
 import { DIFFICULTY_ORDER, levelName, puzzleName } from "./puzzle-names.js";
@@ -171,7 +170,7 @@ const sheets = (puzzles, { worksheet, answers, current, perSheet }) => {
 
 /**
  * @param {HTMLDialogElement} dialog
- * @param {{ nextSeed: () => number, source?: { game: Game, name: string } }} config
+ * @param {{ nextSeed: () => number, source?: { game: Game, name: string, view?: import("../core/game.js").NoteView } }} config
  */
 export const openPrint = (dialog, { nextSeed, source }) => {
   const output = byId("print-output");
@@ -210,9 +209,9 @@ export const openPrint = (dialog, { nextSeed, source }) => {
   };
 
   if (source) {
-    const { game, name } = source;
-    const scene = practiceScene(game);
-    const originalNotes = game.practiceCandidates ?? (scene?.step.eliminations.length ? scene.cands : null);
+    const { game, name, view } = source;
+    // 원본: 해법 연습이면 시작 후보 메모 · 풀던 상태: 화면에 보이는 메모(자동 정리·자동 후보 설정 그대로)
+    const originalNotes = practiceStartNotes(game);
     const show = (/** @type {boolean} */ progress) => {
       current = progress;
       puzzles = [
@@ -221,7 +220,7 @@ export const openPrint = (dialog, { nextSeed, source }) => {
           puzzle: game.puzzle,
           solution: game.solution,
           board: progress ? game.board : game.puzzle,
-          notes: progress ? game.notes : originalNotes,
+          notes: progress ? displayedNotes(game, view) : originalNotes,
           colors: progress ? game.colors : undefined,
         },
       ];
