@@ -16,7 +16,7 @@ import { findHint } from "../../js/core/hint.js";
 import { dailySeed } from "../../js/core/daily.js";
 import { createPractice, practiceScene } from "../../js/core/practice.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
-import { COURSE } from "../../js/core/course.js";
+import { COURSE, COURSE_INTRO } from "../../js/core/course.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { EASTER_MONSTER } from "../helpers/puzzles.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
@@ -1069,6 +1069,36 @@ test("단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 
   assert.match((await stages.nth(0).textContent()) ?? "", /완료/);
   assert.match((await stages.nth(1).textContent()) ?? "", /다음/);
   assert.equal(await stages.nth(2).isDisabled(), true);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("단계별 코스: 해법 익히기 단계는 판 아래에 그 해법의 도입 설명을 보이고, 따로 연 해법 연습은 이름의 뜻을 보인다", async () => {
+  const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
+  const stage = COURSE.findIndex(s => s.kind === "practice");
+  const { technique } = /** @type {{ technique: string }} */ (COURSE[stage]);
+  // 앞의 퍼즐 단계를 끝낸 것으로 두면 첫 해법 익히기 단계가 열린다
+  await page.evaluate(
+    done => localStorage.setItem("sudoku.course", JSON.stringify({ done })),
+    Array.from({ length: stage }, (_, i) => i)
+  );
+  await page.reload();
+  await page.locator("#open-course").click();
+  await page.locator(`#course [data-stage="${stage + 1}"]`).click();
+  await waitBoard(page);
+  const feedback = page.locator("#hint-feedback");
+  assert.equal(await feedback.textContent(), `${COURSE_INTRO[technique]}\n숫자를 확정할 칸을 찾아 그 숫자를 넣어요.`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  // 힌트를 열었다 닫아도 도입 설명으로 돌아온다
+  await page.locator("#hint-step").click();
+  await waitHint(page);
+  await page.keyboard.press("Escape");
+  assert.equal(await feedback.textContent(), `${COURSE_INTRO[technique]}\n숫자를 확정할 칸을 찾아 그 숫자를 넣어요.`);
+  // 코스 밖에서 연 같은 해법 연습: 기본 안내와 이름의 뜻
+  await page.keyboard.press("Escape");
+  await chooseTechnique(page, technique);
+  await waitBoard(page);
+  assert.match((await feedback.textContent()) ?? "", /^숫자를 확정할 칸을 찾아 그 숫자를 넣어요\.\n이름 · /);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

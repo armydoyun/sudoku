@@ -120,7 +120,7 @@ export const NAME_NOTE = Object.freeze({
   "empty-rectangle":
     "후보가 십자 위에만 있으면 상자의 나머지 칸들은 그 숫자가 없는 빈(empty) 사각형(rectangle)이 돼요.",
   "w-wing":
-    "XY-Wing처럼 같은 후보를 가진 두 날개(wing)를 쓰는 해법이에요. 날개–링크–날개를 이으면 W자처럼 꺾인다고 외워요.",
+    "XY-Wing처럼 두 날개(wing)를 쓰지만 두 날개의 후보가 똑같아요. 날개–링크–날개를 이으면 W자처럼 꺾인다고 외워요.",
   "xy-wing": "중심이 후보 x·y를 가진 칸이고, 양쪽에 날개(wing) 두 칸을 펼친 모양이라 XY-Wing이에요.",
   "xyz-wing": "XY-Wing과 같은데 중심 칸이 날개의 z까지 x·y·z 세 후보를 가져서 XYZ-Wing이에요.",
   "unique-rectangle-1":

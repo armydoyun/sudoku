@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   COURSE,
   COURSE_CHAPTERS,
+  COURSE_INTRO,
   courseProgress,
   coursePuzzleIndex,
   isCourseGame,
@@ -79,4 +80,31 @@ test("진행: 앞 단계를 다 끝내야 다음이 열리고, 해법 연습 단
   const all = courseProgress({ done: COURSE.flatMap((s, i) => (s.kind === "puzzle" ? [i] : [])) }, () => true);
   assert.equal(all.count, COURSE.length);
   assert.equal(all.open, COURSE.length - 1);
+});
+
+test("해법 익히기 단계마다 도입 설명: 찾을 모양·이유·주의 세 줄, 이번 판의 칸·숫자는 말하지 않는다", () => {
+  const order = COURSE.flatMap(stage => (stage.kind === "practice" ? [stage.technique] : []));
+  assert.deepEqual(Object.keys(COURSE_INTRO).sort(), [...order].sort());
+  for (const id of order) {
+    const lines = COURSE_INTRO[id].split("\n");
+    assert.equal(lines.length, 3, id);
+    for (const line of lines) assert.ok(line.length >= 30 && line.length <= 140, `${id}: ${line.length}자`);
+    // 판마다 다른 연습 판에 두루 맞게: 칸 이름(3행 5열, r3c5)이나 특정 숫자를 넣지 않는다(1–9, N+1은 규칙)
+    assert.doesNotMatch(COURSE_INTRO[id], /[1-9]\s*행|[1-9]\s*열|r[1-9]c[1-9]/, id);
+    assert.doesNotMatch(COURSE_INTRO[id].replace(/1–9|N\+1/g, ""), /[0-9]/, id);
+  }
+  // 처음 쓰는 말은 코스에서 처음 나오는 단계에서 풀어 쓴다(앞 단계에서 설명 없이 쓰지 않는다)
+  for (const [term, defined] of /** @type {const} */ ([
+    [/후보/, "hidden-single"],
+    [/단위/, "naked-pair"],
+    [/서로 보|보는 칸|모두 보/, "skyscraper"],
+    [/강한 링크|약한 링크/, "x-chain"],
+    [/지느러미/, "finned-x-wing"],
+    [/ALS/, "als-xz"],
+  ]))
+    assert.equal(
+      order.find(id => term.test(COURSE_INTRO[id])),
+      defined,
+      String(term)
+    );
 });

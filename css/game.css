@@ -1166,7 +1166,7 @@ body[data-pad="hide"] .key-guide {
 }
 
 .hint-feedback {
-  /* 해법 연습: 안내 한 줄 + 이름의 뜻 한 줄 */
+  /* 해법 연습: 안내 한 줄 + 이름의 뜻 한 줄(코스의 해법 익히기는 도입 설명 세 줄 + 안내 한 줄) */
   white-space: pre-line;
 }
 
