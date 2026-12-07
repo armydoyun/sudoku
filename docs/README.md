@@ -11,7 +11,7 @@ AI는 아래 **현행** 문서에서 시작한다. HISTORY 문서는 이유·결
 | [contracts/README.md](contracts/README.md) | 핵심 계약의 위치 |
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | UI 컴포넌트·조합 패턴(시험이 절 제목을 검사한다) |
 | [SOLVING_TECHNIQUES.md](SOLVING_TECHNIQUES.md) | 해법·난이도·힌트 |
-| [work/CURRENT.md](work/CURRENT.md) | 지금 하는 AICO 작업 |
+| [work/CURRENT.md](work/CURRENT.md) · [work/ROADMAP.md](work/ROADMAP.md) | 지금 하는 AICO 작업과 계획 |
 
 ## 진행 중인 별도 트랙: UI 개편 (UI-01~06)
 

@@ -10,8 +10,8 @@
 | Base SHA | `ccba8da` (main, PR #101 병합 = 설계서) |
 | 최근 검증 대상 SHA | 없음 — 정식 검사 NOT RUN. 지도의 경로·심볼·테스트 파일 존재는 스크립트로 대조(PASS), 3개 단위 시험 명령 실행(PASS) |
 | PR | [#102](https://github.com/armydoyun/sudoku/pull/102) (Draft) |
-| 완료 CP | CP0, CP1, CP2 |
-| 다음 CP | CP3 — `docs/work/ROADMAP.md`, CURRENT 정리 |
+| 완료 CP | CP0, CP1, CP2, CP3 |
+| 다음 CP | CP4 — 변경 범위·링크·경로 검증, 필수 검사, 효과 비교 |
 
 ## CP0 기준선 (측정 방식과 한계 포함)
 
@@ -35,6 +35,7 @@
 - 결정(CP1): 파일 이동 없음 — HISTORY 분류는 `docs/README.md` 색인과 읽기 정책으로만 한다. 계약은 본문을 복제하지 않고 `docs/contracts/README.md`에서 원문 절로 연결한다. 지도에 줄 번호를 적지 않는다.
 - 결정(CP2): `AGENTS.md`는 추가만(+19줄, 삭제 0). 일반 순서(검사→푸시→PR)와 UI·AICO의 Push·Draft 먼저 순서를 마지막 절에 구분해 적었다. `CLAUDE.md`는 `@AGENTS.md` import 한 줄 + 안내(Claude Code가 import를 지원한다는 것은 이 세션의 규칙 로드로 확인됨, 별도 실행 검증은 NOT RUN).
 - 검증(CP2): `tests/unit/design-rules.test.mjs` 13/13 통과, prettier 통과 — 워킹트리 기준, 최종 HEAD 아님.
-- 미완료: CP3~CP4, `docs/work/ROADMAP.md`(CP3), 효과 비교.
+- 결정(CP3): 재개 절차 — 에이전트가 바뀌면 `git fetch`로 원격 HEAD·`git status`·`git log`와 이 파일을 먼저 본다. 로컬 미푸시 변경은 보존하고 따로 전달한다(reset·force push·임의 삭제 금지). 완료한 CP는 다시 하지 않는다. 막히면 PARTIAL/BLOCKED로 적는다.
+- 미완료: CP4(검증·효과 비교).
 - 차단: 없음.
-- 다음 행동: CP3 — `docs/work/ROADMAP.md`(AICO-01~09, UI-03~06은 별도 트랙) 작성.
+- 다음 행동: CP4 — `git diff --name-status ccba8da...HEAD`로 문서만 변경 확인, 링크·경로 대조, 필수 검사 6종을 푸시된 HEAD에서 실행, 같은 과제 A·B·C를 새 지도로 다시 수행해 비교.
