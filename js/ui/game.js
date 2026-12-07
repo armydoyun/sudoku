@@ -46,7 +46,7 @@ import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
-import { cellName, josa } from "../core/logic/grid.js";
+import { cellName, josa, unitName } from "../core/logic/grid.js";
 import { isAbort, requestHint } from "../app/generate-client.js";
 import { createClock } from "../app/clock.js";
 import { techniqueName, techniqueTier } from "../core/hint.js";
@@ -1789,9 +1789,12 @@ export const mountGame = ({
     /** @type {TimelineGroup[]} */
     const groups = [];
     let start = 0;
+    // 단계별 힌트: 해법 이름·살펴볼 곳 장면이 근거 앞에 온다(자세한 설명은 결론이 나오기 전까지 가린다)
+    stagedFrames.forEach((frame, k) => groups.push({ title: frame.title, detail: "", start: k, count: 1 }));
+    start = stagedFrames.length;
     if (hint.kind === "step") {
-      groups.push({ title: "시작", detail: `${cellName(hint.cell)}에 들어갈 숫자 찾기`, start: 0, count: 1 });
-      start = 1;
+      groups.push({ title: "시작", detail: `${cellName(hint.cell)}에 들어갈 숫자 찾기`, start, count: 1 });
+      start += 1;
     }
     const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
     scenes.forEach((scene, i) => {
@@ -1826,9 +1829,42 @@ export const mountGame = ({
   };
   /** hintFrames가 해법 단계마다 만든 장면 수(hintGroups가 쓴다) */
   let frameCounts = /** @type {number[]} */ ([]);
+  /** 단계별 힌트(설정)가 근거 앞에 둔 장면: 해법 이름 → 살펴볼 곳. 결론(숫자·지울 후보)은 들어 있지 않다 */
+  let stagedFrames = /** @type {HintFrame[]} */ ([]);
+
+  /**
+   * 5-2 단계별 힌트의 앞 장면. 기존 힌트 결과를 재사용하고 새 탐색은 하지 않는다. 장면 이름·본문·그림에는 숫자·칸·지울 후보를 담지 않는다
+   * @param {import("../core/hint.js").Hint} hint @returns {HintFrame[]}
+   */
+  const stagedIntro = hint => {
+    if ((hint.kind !== "step" && hint.kind !== "next") || !getSettings().hintStaged) return [];
+    const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
+    const names = [...new Set(scenes.map(scene => techniqueName(scene.step.technique)))].join(", ");
+    /** @type {HintFrame[]} */
+    const frames = [
+      {
+        title: "해법",
+        text: `이번 한 수는 ${names}로 찾을 수 있어요. 어디를 살펴볼지 먼저 생각해 보고, 다음 장면으로 넘어가 보세요.`,
+        visual: { units: [], cells: [], cands: [], links: [] },
+      },
+    ];
+    const units = [
+      ...new Set(
+        scenes[0].step.visual.units.filter(mark => mark.role === "focus" || mark.role === "base").map(mark => mark.unit)
+      ),
+    ];
+    if (units.length)
+      frames.push({
+        title: "살펴볼 곳",
+        text: `${units.map(unitName).join(", ")}안을 살펴보세요. 아직 숫자와 칸은 알려 주지 않아요.`,
+        visual: { units: units.map(unit => ({ unit, role: "focus" })), cells: [], cands: [], links: [] },
+      });
+    return frames;
+  };
 
   /** @param {import("../core/hint.js").Hint} hint @param {number[]} board @returns {HintFrame[]} */
   const hintFrames = (hint, board) => {
+    stagedFrames = [];
     const names = (/** @type {number[]} */ cells) => cells.map(cellName).join(", ");
     if (hint.kind === "mistake")
       return [
@@ -1858,6 +1894,7 @@ export const mountGame = ({
           visual: focusCells([hint.cell]),
         },
       ];
+    stagedFrames = stagedIntro(hint);
     const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
     const intro =
       hint.kind === "step"
@@ -1879,7 +1916,7 @@ export const mountGame = ({
       }))
     );
     frameCounts = perScene.map(frames => frames.length);
-    return [...intro, ...perScene.flat()];
+    return [...stagedFrames, ...intro, ...perScene.flat()];
   };
 
   const showHint = () => {
@@ -1901,7 +1938,9 @@ export const mountGame = ({
     comparison.element.classList.toggle("is-collapsed", !hs.frames.some(frame => resultOnly(frame.visual)));
     hintFeedback.textContent = "";
     hintDots.textContent = hs.frames.length > 1 ? `${hs.scene + 1}/${hs.frames.length}` : "";
-    timeline.render(hs.groups, hs.scene);
+    // 단계별 힌트: 결론 전에는 장면 바의 설명(툴팁·읽기)에 다음 장면의 칸·결과를 싣지 않는다
+    const concealed = stagedFrames.length > 0 && !atLastHintFrame();
+    timeline.render(concealed ? hs.groups.map(g => ({ ...g, detail: "" })) : hs.groups, hs.scene);
     ghosted = overlay.draw({
       visual: shown,
       cands: cands ?? [],

@@ -19,6 +19,7 @@ import { DEFAULT_KEYMAP, sanitizeKeymap } from "../input/keymap.js";
  *   autoClearNotes: boolean,
  *   autoCandidates: boolean,
  *   hintDetail: HintDetail,
+ *   hintStaged: boolean,
  *   keymap: import("../input/keymap.js").Keymap,
  * }} Settings
  */
@@ -36,6 +37,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   autoClearNotes: true,
   autoCandidates: false,
   hintDetail: "full",
+  hintStaged: false,
   keymap: DEFAULT_KEYMAP,
 });
 
@@ -63,6 +65,7 @@ export const normalizeSettings = raw => {
     autoClearNotes: typeof r.autoClearNotes === "boolean" ? r.autoClearNotes : DEFAULT_SETTINGS.autoClearNotes,
     autoCandidates: r.autoCandidates === true,
     hintDetail: HINT_DETAILS.includes(r.hintDetail) ? r.hintDetail : DEFAULT_SETTINGS.hintDetail,
+    hintStaged: r.hintStaged === true,
     keymap: sanitizeKeymap(r.keymap),
   };
 };

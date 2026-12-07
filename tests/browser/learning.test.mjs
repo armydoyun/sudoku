@@ -733,3 +733,98 @@ test("결과→해법 상세(7-6): 풀이기가 사용한 해법을 눌러 상�
     await ctx.close();
   }
 });
+
+// ---- 단계적 힌트(5-2): 설정으로 켜는 선택 기능. 기존 힌트 결과만 재사용한다 ----
+
+const hintSurface = page =>
+  page.evaluate(() => {
+    const card = document.querySelector("#hint-card");
+    const attrs = [...card.querySelectorAll("*"), card].flatMap(e => [
+      e.getAttribute("aria-label"),
+      e.getAttribute("title"),
+      e.getAttribute("aria-description"),
+      e.getAttribute("aria-valuetext"),
+    ]);
+    return {
+      text: card.textContent,
+      attrs: attrs.filter(Boolean).join(" | "),
+      tip: document.querySelector("#hint-timeline-tip")?.textContent ?? "",
+      apply: document.querySelector("#hint-apply")?.textContent ?? "",
+    };
+  });
+
+test("단계적 힌트(5-2): 켜면 해법 → 살펴볼 곳 → 근거 → 결론 순서이고 결론 전에는 칸·숫자·적용 버튼이 드러나지 않는다", async () => {
+  const { ctx, page, errors } = await openApp({ storage: { "sudoku.settings": { hintStaged: true } } });
+  try {
+    await page.locator("#open-tutorial").click();
+    await page.locator("#tutorial [data-lesson]").first().click();
+    await waitBoard(page);
+    const [at, digit] = lessonTarget();
+    const cellText = `${Math.floor(at / 9) + 1}행 ${(at % 9) + 1}열`;
+    const boardBefore = await page.evaluate(() =>
+      [...document.querySelectorAll(".cell")].map(c => c.textContent).join("")
+    );
+    await page.locator("#hint-step").click();
+    await waitHint(page);
+    // 1단계: 해법 이름만
+    assert.equal((await page.locator("#hint-chip").textContent()).trim(), "해법");
+    let s = await hintSurface(page);
+    assert.ok(s.text.includes("로 찾을 수 있어요"), s.text);
+    for (const part of [s.text, s.attrs, s.tip]) {
+      assert.ok(!part.includes(cellText), `칸 이름이 새면 안 된다: ${part}`);
+    }
+    assert.equal(await page.locator("#hint-apply").isDisabled(), true, "결론 전에는 적용할 수 없다");
+    assert.ok(!s.apply.includes(String(digit)) || !/넣기/.test(s.apply), s.apply);
+    assert.ok(!s.attrs.includes("넣을 숫자"), s.attrs);
+    // 2단계: 살펴볼 곳(있다면) — 칸·숫자 없이 영역만
+    await page.getByRole("button", { name: "다음 장면" }).click();
+    s = await hintSurface(page);
+    assert.ok(!s.text.includes(cellText) || /살펴보세요/.test(s.text), s.text);
+    assert.equal(await page.locator("#hint-apply").isDisabled(), true);
+    // 닫아도 판은 그대로, 힌트 횟수는 한 번
+    await page.keyboard.press("Escape");
+    const boardAfter = await page.evaluate(() =>
+      [...document.querySelectorAll(".cell")].map(c => c.textContent).join("")
+    );
+    assert.equal(boardAfter, boardBefore, "단계를 보다 닫아도 판은 바뀌지 않는다");
+    const hints = await page.evaluate(() =>
+      Object.entries(localStorage)
+        .map(([, v]) => {
+          try {
+            return JSON.parse(v)?.hints;
+          } catch {
+            return undefined;
+          }
+        })
+        .filter(h => typeof h === "number")
+    );
+    assert.ok(
+      hints.every(h => h <= 1),
+      `힌트 횟수는 한 번만: ${hints}`
+    );
+    // 다시 열어 마지막 장면까지 가면 그때 적용할 수 있다
+    await page.locator("#hint-step").click();
+    await waitHint(page);
+    await page.getByRole("button", { name: "결과로 건너뛰기" }).click();
+    assert.equal(await page.locator("#hint-apply").isDisabled(), false, "마지막 장면에서 적용");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("단계적 힌트(5-2): 꺼져 있으면(기본) 장면 구성이 그대로다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    await page.locator("#open-tutorial").click();
+    await page.locator("#tutorial [data-lesson]").first().click();
+    await waitBoard(page);
+    await page.locator("#hint-step").click();
+    await waitHint(page);
+    assert.notEqual((await page.locator("#hint-chip").textContent()).trim(), "해법", "기본은 켜지지 않는다");
+    await page.keyboard.press("Escape");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

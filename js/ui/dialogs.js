@@ -164,6 +164,11 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
         set({ hintDetail: /** @type {Settings["hintDetail"]} */ (v) });
       },
     });
+    const hintStaged = toggle({
+      id: "set-hint-staged",
+      checked: current.hintStaged,
+      onChange: on => set({ hintStaged: on }),
+    });
     const timer = toggle({
       id: "set-timer",
       checked: current.showTimer,
@@ -237,6 +242,12 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
         label: "힌트 설명",
         hint: "자세히는 근거를 단계별로, 요약은 핵심 규칙과 결론을 보여 줘요",
         control: hintDetail,
+      }),
+      fieldRow({
+        id: "set-hint-staged",
+        label: "단계별 힌트",
+        hint: "해법 이름 → 살펴볼 곳 → 근거 → 결론 순서로 한 단계씩만 보여 줘요. 결론은 마지막 장면에서만 나와요",
+        control: hintStaged,
       })
     );
   };
