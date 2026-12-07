@@ -21,6 +21,8 @@ test("백업에는 이 게임의 설정·기록·진행 중인 판·해법 연�
     "sudoku.library",
     "sudoku.course",
     "sudoku.attempts",
+    "sudoku.history",
+    "sudoku.favorites",
     "sudoku.unreadable",
     "sudoku.practice.x-wing",
   ])
@@ -31,6 +33,8 @@ test("백업에는 이 게임의 설정·기록·진행 중인 판·해법 연�
     "tetris.records",
     "sudoku.practice.",
     "sudoku.records.old",
+    "sudoku.history.old",
+    "sudoku.favorites.",
     "sudoku.rev",
     "sudoku.journal",
     "sudoku.legacy.v3",

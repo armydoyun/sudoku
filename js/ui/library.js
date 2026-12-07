@@ -4,6 +4,7 @@ import { button, confirmButton, dropdown, iconButton, menuRow, textInput } from 
 import { el, fillDialog } from "./dom.js";
 import { DEFAULT_VIEW, isFiltered, progressOf, viewLibrary } from "../core/library.js";
 import { emptyCount } from "../core/game.js";
+import { linkHash } from "../app/links.js";
 import { formatTime } from "../core/time.js";
 import { DIFFICULTY_ORDER, levelName, puzzleName } from "./puzzle-names.js";
 
@@ -103,7 +104,7 @@ export const openLibrary = (dialog, { games, isLast, onOpen, onDelete, onPin }) 
         title: puzzleName(g),
         desc: `남은 ${emptyCount(g)}칸 · ${formatTime(g.elapsed)} · 진행 ${pct}%`,
         meta: [g.pinned ? "고정" : "", isLast(g) ? "마지막 판" : ""].filter(Boolean).join(" · ") || undefined,
-        "data-puzzle": puzzleName(g),
+        "data-puzzle": linkHash(g),
         onClick: () => {
           dialog.close();
           onOpen(g);
