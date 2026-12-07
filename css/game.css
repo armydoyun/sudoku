@@ -838,6 +838,11 @@ body[data-screen="play"] .home {
   flex: 1 0 auto;
 }
 
+/* 관리 창(설정·도움말·기록·인쇄)이 열린 동안: 시계가 멈추므로 판의 숫자·후보도 가린다(js/ui/game.js covered). 자리는 그대로 */
+.board-wrap.is-covered .board {
+  visibility: hidden;
+}
+
 /* 일시정지: 판을 가린다(숫자를 보고 시간을 멈추지 못하게) */
 .pause-card {
   position: absolute;

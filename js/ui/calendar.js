@@ -18,18 +18,20 @@ const monthLabel = (/** @type {string} */ month) => {
 };
 
 /**
- * @param {HTMLDialogElement} dialog
- * @param {{
- *   today: string,
- *   records: import("../core/records.js").Records,
- *   playing: string | null,
- *   onPick: (key: string) => void,
- * }} o
- *   playing: 진행 중인 판이 오늘의 퍼즐이면 그 날짜
+ * @typedef {{ today: string, records: import("../core/records.js").Records, playing: ReadonlySet<string> }} CalendarState
+ *   playing: 푸는 중인 날짜들(현재 칸과 보관함의 오늘의 퍼즐 — 다 푼 날을 다시 푸는 중이어도)
  */
-export const openCalendar = (dialog, { today, records, playing, onPick }) => {
-  const current = today.slice(0, 7);
-  const oldest = shiftMonth(current, -CALENDAR_MONTHS_BACK);
+
+/**
+ * @param {HTMLDialogElement} dialog
+ * @param {{ state: () => CalendarState, onPick: (key: string) => void }} o
+ *   state: 그릴 때마다 읽는다(자정이 지나거나 다른 탭이 바꾸면 refresh로 다시 그린다)
+ * @returns {{ refresh: () => void }} 열려 있는 동안 지금 상태로 다시 그린다(보던 달은 그대로, 넘어간 오늘은 새로)
+ */
+export const openCalendar = (dialog, { state, onPick }) => {
+  let { today, records, playing } = state();
+  let current = today.slice(0, 7);
+  let oldest = shiftMonth(current, -CALENDAR_MONTHS_BACK);
   let month = current;
   const status = el("p", { class: "notice-slot", role: "status" });
 
@@ -66,8 +68,15 @@ export const openCalendar = (dialog, { today, records, playing, onPick }) => {
       const ms = records.daily.done[key];
       const day = Number(key.slice(8));
       const level = levelName(dailyLevel(key));
-      const state = ms ? `완료 ${formatTime(ms)}` : key === playing ? "푸는 중" : key > today ? "아직" : "안 풂";
-      const name = `${Number(key.slice(5, 7))}월 ${day}일 · ${level} · ${state}`;
+      const busy = playing.has(key);
+      const label = ms
+        ? `완료 ${formatTime(ms)}${busy ? " · 다시 푸는 중" : ""}`
+        : busy
+          ? "푸는 중"
+          : key > today
+            ? "아직"
+            : "안 풂";
+      const name = `${Number(key.slice(5, 7))}월 ${day}일 · ${level} · ${label}`;
       return button({
         label: String(day),
         size: "s",
@@ -75,7 +84,7 @@ export const openCalendar = (dialog, { today, records, playing, onPick }) => {
         "data-date": key,
         "data-done": ms ? "1" : undefined,
         "data-today": key === today ? "1" : undefined,
-        "data-playing": key === playing ? "1" : undefined,
+        "data-playing": busy ? "1" : undefined,
         "aria-label": name,
         title: name,
         disabled: key > today,
@@ -122,4 +131,16 @@ export const openCalendar = (dialog, { today, records, playing, onPick }) => {
   dialog.addEventListener("close", () => opener?.isConnected && opener.focus({ preventScroll: true }), { once: true });
   dialog.showModal();
   /** @type {HTMLElement | null} */ (dialog.querySelector(`.cal-day[data-date="${today}"]`))?.focus();
+  return {
+    refresh: () => {
+      if (!dialog.open) return;
+      const was = current;
+      ({ today, records, playing } = state());
+      current = today.slice(0, 7);
+      oldest = shiftMonth(current, -CALENDAR_MONTHS_BACK);
+      // 오늘이 있는 달을 보고 있었으면 새 오늘의 달로 따라간다
+      if (month === was) month = current;
+      render();
+    },
+  };
 };

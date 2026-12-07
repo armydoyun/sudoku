@@ -22,12 +22,13 @@ import {
   markCourse,
   normalizeCourse,
 } from "./core/course.js";
-import { TUTORIAL, tutorialProgress } from "./core/tutorial.js";
+import { TUTORIAL, lessonExample, tutorialProgress } from "./core/tutorial.js";
+import { lessonIndex, normalizeOrigin } from "./core/learning.js";
 import { KEYS, storageArea } from "./app/storage.js";
 import { createStore } from "./app/store.js";
 import { addAttempt, ensureAttempt, newAttemptId, normalizeAttempts } from "./app/attempt.js";
 import { mountSaveStatus } from "./ui/save-status.js";
-import { requestPractice, requestPuzzle } from "./app/generate-client.js";
+import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
 import { breakStreak, dailyStreakOn, normalizeRecords, recordDaily, recordWin } from "./core/records.js";
 import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
@@ -55,6 +56,7 @@ import { downloadBackup, preserveLegacySaves, restoreBackup } from "./app/backup
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
 /** @typedef {import("./core/game.js").Game} Game */
+/** @typedef {import("./core/learning.js").LearningOrigin} LearningOrigin */
 
 /**
  * 이 탭의 저장 세션(js/app/store.js): 저장 상태(clean·dirty·failed·conflict), 판 칸의 덮어쓰기 막기(guard),
@@ -166,6 +168,13 @@ const notice = (/** @type {string} */ text) => {
 /** 새 판 번호: 화면 쪽에서만 난수를 쓴다(코어는 시드만 받는다) */
 const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
 const practiceKey = (/** @type {string} */ id) => `${KEYS.practice}.${id}`;
+const tutorialKey = (/** @type {string} */ id) => `${KEYS.tutorial}.${id}`;
+/**
+ * 해법 연습 판을 연 곳(설계 §7-4 LearningOrigin). 판 객체마다 앱이 기억하고, 저장할 때 칸 값에 함께 적는다.
+ * 따라 하며 배우기 단계의 판은 일반 해법 연습 칸이 아니라 그 단계의 칸(sudoku.tutorial.<단계 ID>)에 저장한다
+ * @type {WeakMap<Game, LearningOrigin>}
+ */
+const originOf = new WeakMap();
 
 /**
  * 그 해법 연습을 한 번 이상 끝냈는가: 끝내면 practiced: true를 적고, 푸는 중인 판을 저장할 때도 그 표시를 이어 적는다.
@@ -182,10 +191,6 @@ const practiced = (/** @type {string} */ id) => {
 /** 한 번 이상 끝낸 해법 연습 수 */
 const practiceDone = () => ALL_TECHNIQUES.filter(({ id }) => practiced(id)).length;
 
-/** 따라 하며 배우기에서 지금 푸는 단계(없으면 null). 그 단계의 해법 연습 판을 푸는 동안만 */
-/** @type {number | null} */
-let lesson = null;
-
 /** 단계별 코스: 끝낸 퍼즐 단계(해법 연습 단계는 연습 진행으로 센다) */
 let course = normalizeCourse(loadKept(KEYS.course));
 /** 지금 푸는 코스 단계(없으면 null). 퍼즐 단계는 번호·난이도로 알아보고, 해법 연습 단계는 코스에서 열었을 때만 */
@@ -196,10 +201,25 @@ const courseNow = () => courseProgress(course, practiced);
 /** 업적 계산에 쓰는 지금 상태 */
 const achievementContext = () => ({ records, practiceDone: practiceDone(), practiceTotal: ALL_TECHNIQUES.length });
 
-/** 판이 저장되는 칸: 해법 연습은 그 해법의 칸, 나머지는 현재 칸 @param {Game} g */
-const slotKey = g => (g.practice ? practiceKey(g.practice) : KEYS.current);
-/** 그 칸에 쓸 값. 해법 연습은 "한 번 이상 끝냈다" 표시를 이어 적는다 @param {Game} g */
-const slotValue = g => (g.practice ? { ...serializeGame(g), practiced: practiced(g.practice) } : serializeGame(g));
+/** 따라 하며 배우기 단계의 판이면 그 단계(TUTORIAL 안 번호), 아니면 -1 @param {Game} g */
+const lessonOf = g => lessonIndex(originOf.get(g));
+/** 판이 저장되는 칸: 따라 하며 배우기 단계는 그 단계의 칸, 해법 연습은 그 해법의 칸, 나머지는 현재 칸 @param {Game} g */
+const slotKey = g => {
+  const at = lessonOf(g);
+  if (at >= 0) return tutorialKey(TUTORIAL[at].id);
+  return g.practice ? practiceKey(g.practice) : KEYS.current;
+};
+/**
+ * 그 칸에 쓸 값. 해법 연습은 "한 번 이상 끝냈다" 표시와 연 곳을, 단계 판은 예제 식별자를 이어 적는다
+ * @param {Game} g
+ */
+const slotValue = g => {
+  const origin = originOf.get(g);
+  const at = lessonOf(g);
+  if (at >= 0) return { ...serializeGame(g), example: lessonExample(TUTORIAL[at]), origin };
+  if (!g.practice) return serializeGame(g);
+  return { ...serializeGame(g), practiced: practiced(g.practice), ...(origin ? { origin } : {}) };
+};
 /** 해법 연습 칸의 "끝냈다" 표시(판이 아닌 값): { next, practiced } 또는 예전의 { seed } @param {unknown} v */
 const isPracticeMark = v =>
   Boolean(v) &&
@@ -215,7 +235,27 @@ const keepSlotText = (key, slot) => {
   if (!store.quarantine(key, slot.text, "practice")) throw new Error("unsafe");
 };
 
-/** 마지막으로 저장한 해법 연습 판(그 칸이 다른 탭과 엇갈렸을 때 이 탭의 판으로 계속하려고) @type {Game | null} */
+/**
+ * 해법 연습 칸에 "한 번 이상 끝냈다"를 적는다(이미 적혀 있으면 그대로). 칸의 푸는 중인 판·다음 예제 번호는 그대로 둔다
+ * @param {(key: string) => import("./app/storage.js").ReadResult} read @param {Record<string, unknown>} writes @param {string} id
+ */
+const markPracticed = (read, writes, id) => {
+  const key = practiceKey(id);
+  const slot = readIn(read, key);
+  const r = /** @type {Record<string, unknown> | null} */ (
+    slot.value && typeof slot.value === "object" ? slot.value : null
+  );
+  if (r?.practiced === true) return;
+  if (restoreGame(r, DIFFICULTY_ORDER)) {
+    writes[key] = { ...r, practiced: true };
+    return;
+  }
+  keepSlotText(key, slot);
+  const next = isPracticeMark(r) ? (r?.next ?? r?.seed) : 0;
+  writes[key] = { next: typeof next === "number" ? next : 0, practiced: true };
+};
+
+/** 마지막으로 저장한 해법 연습·단계 판(그 칸이 다른 탭과 엇갈렸을 때 이 탭의 판으로 계속하려고) @type {Game | null} */
 let practiceGame = null;
 /** 다시 열기 직전: 더 쓰지 않는다(창을 닫을 때의 저장이 방금 바꾼 저장을 덮지 않게) */
 let leaving = false;
@@ -295,12 +335,11 @@ const game = mountGame({
       return showMenu();
     }
     // 따라 하며 배우기: 다음 단계로, 마지막 단계 다음은 입문 퍼즐
-    if (lesson !== null && g.practice === TUTORIAL[lesson].technique) {
-      if (lesson + 1 < TUTORIAL.length) return startLesson(lesson + 1);
-      lesson = null;
-      return startNew(randomSeed(), "intro");
-    }
-    return g.practice ? startPractice(g.practice, { fresh: true }) : startNew(randomSeed(), g.difficulty);
+    const at = lessonOf(g);
+    if (at >= 0) return at + 1 < TUTORIAL.length ? startLesson(at + 1) : startNew(randomSeed(), "intro");
+    return g.practice
+      ? startPractice(g.practice, { fresh: true, origin: originOf.get(g) ?? null })
+      : startNew(randomSeed(), g.difficulty);
   },
   onCustom: check => startCustom(check),
   announce,
@@ -315,8 +354,18 @@ const placeTutorial = () => {
 compactHome.addEventListener("change", placeTutorial);
 placeTutorial();
 
+/**
+ * 푸는 중인 오늘의 퍼즐 날짜들(설계 §4-5): 현재 칸과 보관함의 판을 함께 본다(다른 판을 열어 보관함으로 간 일일 판도 "푸는 중").
+ * 끝낸 날짜(records.daily.done)와는 따로 센다 — 다 푼 날을 다시 푸는 중이면 둘 다다
+ */
+const dailyPlaying = () => new Set([saved, ...library.values()].flatMap(g => (g?.daily ? [g.daily] : [])));
+
+/** 홈·달력이 마지막으로 그린 오늘 날짜(자정·시계 변경을 알아보려고) */
+let shownDay = todayKey();
+
 const refreshHome = () => {
   const key = todayKey();
+  shownDay = key;
   const today = dailyPuzzle(key);
   const doneThisMonth = monthDays(key.slice(0, 7)).filter(k => records.daily.done[k]).length;
   const savedCount = library.size + Number(Boolean(saved && !library.has(linkHash(saved))));
@@ -343,6 +392,7 @@ const refreshHome = () => {
       difficulty: today.difficulty,
       done: records.daily.done[key] ?? null,
       streak: dailyStreakOn(records, key),
+      playing: dailyPlaying().has(key),
     },
   });
 };
@@ -367,6 +417,14 @@ let lastWin = null;
 
 /** 만들고 있는 퍼즐 표시: 메뉴로 나가거나 다른 판을 고르면 늘어나 늦게 온 결과를 버린다 */
 let generation = 0;
+/** 만들고 있는 판의 Worker 요청 취소(설계 §4-6): 다른 판을 고르거나 메뉴로 가면 계산도 멈춘다 @type {AbortController | null} */
+let making = null;
+/** 화면이 다른 판으로 넘어간다: 만들던 판의 요청을 취소하고 늦게 온 결과를 버린다 */
+const nextGeneration = () => {
+  making?.abort();
+  making = null;
+  return ++generation;
+};
 
 /**
  * 새 판: 게임 화면으로 바꾸고 Worker에서 퍼즐을 만든 뒤 시작한다
@@ -385,7 +443,8 @@ const startNew = (seed, difficulty, daily = null) => {
  * 제목은 부른 쪽이 정한다. 돌려준 토큰은 Worker 결과가 아직 쓸모 있는지 generateAndPlay가 확인할 때 쓴다
  */
 const enterPlay = () => {
-  const token = ++generation;
+  const token = nextGeneration();
+  making = new AbortController();
   notice("");
   if (document.body.dataset.screen === "play") game.leave();
   document.body.dataset.screen = "play";
@@ -396,17 +455,18 @@ const enterPlay = () => {
  * Worker에서 판을 만들어 연다. 기다리는 동안 다른 판을 고르거나 메뉴로 가면(토큰이 바뀌면) 결과를 버린다.
  * 만들지 못하면 메뉴로 돌아가 알린다
  * @param {number} token enterPlay가 돌려준 값
- * @param {() => Promise<Game | null>} make
+ * @param {(signal: AbortSignal | undefined) => Promise<Game | null>} make
  * @param {string} failText
  */
 const generateAndPlay = async (token, make, failText) => {
   try {
-    const made = await make();
+    const made = await make(making?.signal);
     if (token !== generation) return;
     if (!made) throw new Error("not made");
     await play(made);
-  } catch {
-    if (token !== generation) return;
+  } catch (err) {
+    // 취소는 실패가 아니다(다른 판·메뉴로 간 쪽이 화면을 이미 바꿨다)
+    if (token !== generation || isAbort(err)) return;
     showMenu();
     notice(failText);
   }
@@ -420,8 +480,8 @@ const generateNew = (seed, difficulty, daily) => {
   announce(`${levelName(difficulty)} 퍼즐 ${seed}번을 만드는 중`);
   return generateAndPlay(
     token,
-    async () => {
-      const made = await requestPuzzle(seed, difficulty);
+    async signal => {
+      const made = await requestPuzzle(seed, difficulty, signal);
       const { tier, score, hardest, hardCount, counts } = made.rating;
       return createGame(seed, difficulty, {
         puzzle: made.puzzle,
@@ -460,9 +520,9 @@ const play = async next => {
   }
   if (!g.practice && incoming && sharedHash(incoming) === linkHash(g)) setIncoming(null);
   document.body.dataset.screen = "play";
-  // 따라 하며 배우기는 그 단계의 해법 연습 판을 푸는 동안만(다른 판을 열면 끝난다)
-  if (lesson !== null && g.practice !== TUTORIAL[lesson].technique) lesson = null;
-  const step = lesson === null ? null : TUTORIAL[lesson];
+  // 따라 하며 배우기는 그 단계의 판을 푸는 동안만(단계 판은 단계 칸에서 연다 — 같은 해법의 일반 연습과 섞이지 않는다)
+  const lessonAt = lessonOf(g);
+  const step = lessonAt < 0 ? null : TUTORIAL[lessonAt];
   // 코스: 퍼즐 단계는 번호·난이도로 알아보고, 해법 연습 단계는 코스에서 연 그 해법일 때만
   if (g.practice) {
     if (courseStep !== null && !isCourseGame(courseStep, g)) courseStep = null;
@@ -470,8 +530,7 @@ const play = async next => {
   if (courseStep !== null)
     $("session-title").textContent =
       `단계별 코스 ${courseStep + 1}/${COURSE.length} · ${stageTitle(COURSE[courseStep])}`;
-  else if (step)
-    $("session-title").textContent = `따라 하며 배우기 ${(lesson ?? 0) + 1}/${TUTORIAL.length} · ${step.title}`;
+  else if (step) $("session-title").textContent = `따라 하며 배우기 ${lessonAt + 1}/${TUTORIAL.length} · ${step.title}`;
   else if (g.practice) $("session-title").textContent = practiceTitle(g.practice);
   else setTitle(g);
   announce(
@@ -490,28 +549,23 @@ const PRACTICE_LEVEL = /** @type {const} */ (["easy", "medium", "hard", "expert"
 
 /**
  * 해법 연습을 연다: 그 해법을 푸는 중이면 이어서, 아니면 새 판(번호마다 다른 판 — Worker에서 만든다).
- * 따라 하며 배우기는 정해 둔 예제 판을 차례로 쓴다(fixed — 안내 글과 맞춘 판)
+ * 따라 하며 배우기 단계는 여기가 아니라 startLesson(단계마다 따로 저장한 정해 둔 예제)이다
  * @param {string} id
- * @param {{ fresh?: boolean, fixed?: boolean }} [o] fresh: 이어 하지 않고 새 판(결과 카드의 다음 판)
+ * @param {{ fresh?: boolean, origin?: LearningOrigin | null }} [o] fresh: 이어 하지 않고 새 판(결과 카드의 다음 판) ·
+ *   origin: 연 곳(코스·도감·퀴즈). 없으면 저장된 판에 적힌 곳
  */
-const startPractice = (id, { fresh = false, fixed = false } = {}) => {
-  const raw = store.read(practiceKey(id)).value;
+const startPractice = (id, { fresh = false, origin = null } = {}) => {
   if (!fresh) {
+    const raw = store.read(practiceKey(id)).value;
     const previous = restoreStored(raw, practiceKey(id));
     if (previous?.practice === id && practiceScene(previous) && !isFinished(finishedAttempts(), previous)) {
-      generation++;
+      const stored = normalizeOrigin(/** @type {{ origin?: unknown }} */ (raw).origin);
+      const from = origin ?? (stored?.kind === "tutorial" ? null : stored);
+      if (from) originOf.set(previous, from);
+      nextGeneration();
       play(previous);
       return;
     }
-  }
-  if (fixed) {
-    const next = raw && typeof raw === "object" && "next" in raw ? raw.next : 0;
-    const sequence = typeof next === "number" && Number.isInteger(next) && next >= 0 && next <= MAX_SEED ? next : 0;
-    const exercise = createPractice(id, sequence);
-    if (!exercise) return;
-    generation++;
-    play(exercise);
-    return;
   }
   const token = enterPlay();
   $("session-title").textContent = practiceTitle(id);
@@ -519,9 +573,37 @@ const startPractice = (id, { fresh = false, fixed = false } = {}) => {
   announce(`${techniqueName(id)} 연습 판을 만드는 중`);
   return generateAndPlay(
     token,
-    () => requestPractice(id, randomSeed()),
+    async signal => {
+      const made = await requestPractice(id, randomSeed(), signal);
+      if (made && origin) originOf.set(made, origin);
+      return made;
+    },
     "연습 판을 만들지 못했어요. 다시 시도해 주세요."
   );
+};
+
+/**
+ * 따라 하며 배우기 한 단계: 그 단계의 칸(sudoku.tutorial.<단계 ID>)에 푸는 중인 판이 있고 지금 단계의 예제와 같으면 이어서,
+ * 아니면 정해 둔 예제를 처음부터 연다(설계 §7-4). 같은 해법의 일반 연습 칸은 읽지도 쓰지도 않는다 — 예전(v3) 연습 진행은
+ * 튜토리얼 것인지 알 수 없으므로 일반 연습으로 그대로 둔다
+ * @param {number} index
+ */
+const startLesson = index => {
+  const lesson = TUTORIAL[index];
+  const key = tutorialKey(lesson.id);
+  const raw = store.read(key).value;
+  const previous = restoreStored(raw, key);
+  const same =
+    previous?.practice === lesson.technique &&
+    /** @type {{ example?: unknown }} */ (raw).example === lessonExample(lesson) &&
+    practiceScene(previous) &&
+    !isFinished(finishedAttempts(), previous);
+  const g = same ? previous : createPractice(lesson.technique, lesson.example);
+  if (!g) return;
+  courseStep = null;
+  originOf.set(g, { kind: "tutorial", step: lesson.id });
+  nextGeneration();
+  play(g);
 };
 
 /**
@@ -543,7 +625,7 @@ const showMenu = () => {
 };
 
 const exitToMenu = () => {
-  generation++;
+  nextGeneration();
   if (document.body.dataset.screen === "play") game.leave();
   document.body.dataset.screen = "menu";
   $("session-title").textContent = "";
@@ -655,7 +737,7 @@ const reportFutureDaily = () => {
 const resumeSaved = g => {
   if (g.daily && isFutureDaily(g.daily)) return reportFutureDaily();
   if (document.body.dataset.screen === "play" && game.current === g) return;
-  generation++;
+  nextGeneration();
   play(g);
 };
 
@@ -836,7 +918,16 @@ const finishGame = async (g, stage) => {
       // 이 시도의 판만 지운다(그 칸에 다른 탭이 다른 판을 넣었으면 그대로 둔다)
       /** @type {null | ReturnType<typeof parseLibrary>} */
       let lib = null;
-      if (g.practice) {
+      if (lessonOf(g) >= 0) {
+        // 따라 하며 배우기 단계: 그 단계의 판만 지우고(이 시도의 판이면), 일반 연습 칸에는 "끝냈다" 표시만 더한다(그 칸의 판은 그대로)
+        const slot = readIn(read, slotKey(g));
+        const there = restoreGame(slot.value, DIFFICULTY_ORDER);
+        if (!there || ensureAttempt(there, slot.value).attemptId === id) {
+          keepSlotText(slotKey(g), slot);
+          if (slot.text !== null) writes[slotKey(g)] = null;
+        }
+        markPracticed(read, writes, /** @type {string} */ (g.practice));
+      } else if (g.practice) {
         const slot = readIn(read, slotKey(g));
         const there = restoreGame(slot.value, DIFFICULTY_ORDER);
         if (there && ensureAttempt(there, slot.value).attemptId !== id)
@@ -965,7 +1056,7 @@ const startCustom = async (check, accepted) => {
     accepted?.();
     return resumeSaved(previous);
   }
-  generation++;
+  nextGeneration();
   const opened = await play(
     createGame(check.seed, check.difficulty, {
       puzzle: check.puzzle,
@@ -1033,44 +1124,60 @@ const showRecords = () =>
       },
     }
   );
-/** 따라 하며 배우기 한 단계: 그 해법 연습 판을 안내와 함께 연다 */
-const startLesson = (/** @type {number} */ index) => {
-  lesson = index;
-  courseStep = null;
-  startPractice(TUTORIAL[index].technique, { fixed: true });
-};
 /** 코스 한 단계: 해법 연습 판 또는 정해진 번호의 퍼즐(손댄 그 판이 있으면 이어서) */
 const startCourse = (/** @type {number} */ index) => {
   const stage = COURSE[index];
-  lesson = null;
   courseStep = index;
-  if (stage.kind === "practice") return startPractice(stage.technique);
+  if (stage.kind === "practice") return startPractice(stage.technique, { origin: { kind: "course", stage: index } });
   return startNew(stage.seed, stage.difficulty);
 };
 const showCourse = () =>
   openCourse(/** @type {HTMLDialogElement} */ ($("course")), { progress: courseNow(), onPick: startCourse });
-/** 해법 연습을 따로 연다(배우기·코스 밖에서) */
-const openPractice = (/** @type {string} */ id) => {
-  lesson = null;
+/** 해법 연습을 따로 연다(배우기·코스 밖에서 — 도감·퀴즈) @param {string} id @param {LearningOrigin} origin */
+const openPractice = (id, origin) => {
   courseStep = null;
-  startPractice(id);
+  startPractice(id, { origin });
 };
 const showGlossary = () =>
-  openGlossary(/** @type {HTMLDialogElement} */ ($("glossary")), { practiced, onPractice: openPractice });
-const showQuiz = () => openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), { onPractice: openPractice });
+  openGlossary(/** @type {HTMLDialogElement} */ ($("glossary")), {
+    practiced,
+    onPractice: id => openPractice(id, { kind: "glossary" }),
+  });
+const showQuiz = () =>
+  openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), { onPractice: id => openPractice(id, { kind: "quiz" }) });
 const showTutorial = () =>
   openTutorial(/** @type {HTMLDialogElement} */ ($("tutorial")), {
     progress: tutorialProgress(practiced),
     onPick: startLesson,
   });
+/** 열려 있는 달력을 지금 상태로 다시 그린다(닫혀 있으면 아무것도 하지 않는다) @type {() => void} */
+let refreshCalendar = () => {};
 // 오늘의 퍼즐 달력: 지난 날짜를 골라 그날 판을 푼다(기록은 그날 것으로 남는다)
-const showCalendar = () =>
-  openCalendar(/** @type {HTMLDialogElement} */ ($("calendar")), {
-    today: todayKey(),
-    records,
-    playing: saved?.daily ?? null,
+const showCalendar = () => {
+  ({ refresh: refreshCalendar } = openCalendar(/** @type {HTMLDialogElement} */ ($("calendar")), {
+    state: () => ({ today: todayKey(), records, playing: dailyPlaying() }),
     onPick: key => startDaily(key),
-  });
+  }));
+};
+
+/**
+ * 날짜가 바뀌었으면(자정 · 기기 시계 변경) 홈과 열린 달력을 다시 그린다. 푸는 중인 판은 바꾸지 않는다(설계 §4-5).
+ * 다음 자정까지 기다리되 한 시간보다 오래 기다리지 않고(시계가 바뀌어도 늦지 않게), 탭으로 돌아올 때도 본다
+ */
+const DAY_CHECK_MAX = 60 * 60 * 1000;
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let dayTimer;
+const checkDay = () => {
+  clearTimeout(dayTimer);
+  if (todayKey() !== shownDay) {
+    if (document.body.dataset.screen === "menu") refreshHome();
+    else shownDay = todayKey();
+    refreshCalendar();
+  }
+  const now = new Date();
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  dayTimer = setTimeout(checkDay, Math.min(midnight.getTime() - now.getTime() + 1000, DAY_CHECK_MAX));
+};
 
 $("go-home").addEventListener("click", showMenu);
 // 이스터 에그: 로고를 빠르게 일곱 번 누르면 Easter Monster(직접 입력 판으로 열고, 풀던 판이 있으면 이어서)
@@ -1160,6 +1267,7 @@ const syncOtherTabs = () => {
     }
   }
   if (document.body.dataset.screen === "menu") refreshHome();
+  refreshCalendar();
 };
 let syncQueued = false;
 window.addEventListener("storage", () => {
@@ -1170,9 +1278,14 @@ window.addEventListener("storage", () => {
     syncOtherTabs();
   }, 0);
 });
-window.addEventListener("focus", syncOtherTabs);
+window.addEventListener("focus", () => {
+  syncOtherTabs();
+  checkDay();
+});
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") syncOtherTabs();
+  if (document.visibilityState !== "visible") return;
+  syncOtherTabs();
+  checkDay();
 });
 
 // ---- 브라우저·휴대폰 뒤로가기(tetri-sharp와 같은 방식) ----
@@ -1210,8 +1323,23 @@ const goBackInApp = () => {
   if (document.body.dataset.screen === "play" && !game.back()) showMenu();
 };
 
-// 화면(body[data-screen])이 바뀌거나 대화상자가 열리고 닫힐 때마다 칸을 맞춘다
-new MutationObserver(syncBackGuard).observe(document.body, {
+// ---- 풀이 시계와 관리 창(설계 §4-7) ----
+// 풀이 도구(후보 도구·체크포인트)는 풀이라 시계가 흐른다. 설정·도움말·기록·인쇄·저장 상태 같은 그 밖의 창이 하나라도 열려 있으면
+// 시계를 멈추고 판을 가린다. 창마다가 아니라 "관리 창이 열려 있는가"로 맞추므로 겹쳐 열거나 Esc로 닫아도 같다
+const SOLVING_DIALOGS = new Set(["play-tools"]);
+const syncClockHold = () => {
+  const managing = [...document.querySelectorAll("dialog[open]")].some(d => !SOLVING_DIALOGS.has(d.id));
+  if (managing) game.hold("dialog");
+  else game.release("dialog");
+};
+window.addEventListener("beforeprint", () => game.hold("print"));
+window.addEventListener("afterprint", () => game.release("print"));
+
+// 화면(body[data-screen])이 바뀌거나 대화상자가 열리고 닫힐 때마다 칸과 시계를 맞춘다
+new MutationObserver(() => {
+  syncBackGuard();
+  syncClockHold();
+}).observe(document.body, {
   subtree: true,
   attributes: true,
   attributeFilter: ["open", "data-screen"],
@@ -1228,6 +1356,7 @@ window.addEventListener("popstate", () => {
 });
 
 refreshHome();
+checkDay();
 // DC-08: 읽지 못한 저장값은 덮어쓰기 전에 원문을 따로 남겼다 — 조용히 넘어가지 않고 알린다
 if (store.quarantined) notice("읽지 못한 저장값이 있어 원문을 따로 남겨 두었어요. 백업 파일에도 함께 담겨요.");
 syncBackGuard();
