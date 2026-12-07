@@ -3,12 +3,14 @@
 //   다음 한 수(findNextStep): 지금 판에서 바로 쓸 수 있는 해법 하나(확정이든 후보 제거든)
 // 공통:
 //   1) 내가 넣은 숫자 중 정답과 다른 것이 있으면 그것부터 알린다
-//   2) 내 메모에서 정답 숫자를 지운 칸이 있으면 그것부터 알린다(잘못된 메모 위에서는 해법이 엉뚱한 결론을 낸다)
-//   3) 후보는 "판에서 계산한 후보 ∩ 내 메모"(메모가 없는 칸은 계산한 후보) → 내가 이미 지운 후보는 다시 알려 주지 않는다
+//   2) 직접 정한 메모에서 정답 숫자를 지운 칸이 있으면 그것부터 알린다(일부러 비운 칸 포함 — 잘못된 메모 위에서는 해법이 엉뚱한 결론을 낸다)
+//   3) 후보는 logicalCandidates: "판에서 가능한 후보 ∩ 내 메모 의도"(아직 메모하지 않은 칸은 가능한 후보, 해법 연습은 시작 후보와도 겹치는 것)
+//      → 내가 이미 지운 후보는 다시 알려 주지 않는다. 화면의 자동 정리·자동 후보 설정과는 무관하다
 //   4) 논리로 막히면(이 게임의 퍼즐에서는 생기지 않아야 한다) 후보가 가장 적은 칸의 답을 알려 준다
 import { CELL_UNITS, UNITS, bit, cloneGrid, createGrid, popcount } from "./logic/grid.js";
 import { applyStep } from "./logic/index.js";
 import { ALL_TECHNIQUE_BY_ID, nextTeachingStep } from "./logic/extended.js";
+import { logicalCandidates } from "./game.js";
 
 /** @typedef {import("./game.js").Game} Game */
 /** @typedef {import("./logic/step.js").Step} Step */
@@ -30,13 +32,13 @@ import { ALL_TECHNIQUE_BY_ID, nextTeachingStep } from "./logic/extended.js";
 const MAX_STEPS = 400;
 
 /**
- * 힌트가 쓰는 후보: 판에서 계산한 후보 ∩ 내 메모
+ * 힌트가 쓰는 후보: 판에서 가능한 후보 ∩ 메모 의도(logicalCandidates)
  * @param {Game} game
  * @returns {Grid}
  */
 export const hintGrid = game => {
   const g = createGrid(game.board);
-  for (let i = 0; i < 81; i++) if (!game.board[i] && game.notes[i]) g.cands[i] &= game.notes[i];
+  g.cands = logicalCandidates(game);
   return g;
 };
 
@@ -51,7 +53,7 @@ const problems = game => {
   for (let i = 0; i < 81; i++) {
     if (game.puzzle[i]) continue;
     if (game.board[i] && game.board[i] !== game.solution[i]) wrong.push(i);
-    else if (!game.board[i] && game.notes[i] && !(game.notes[i] & bit(game.solution[i]))) notes.push(i);
+    else if (!game.board[i] && game.noteDefined[i] && !(game.notes[i] & bit(game.solution[i]))) notes.push(i);
   }
   if (wrong.length) return { kind: "mistake", cells: wrong };
   if (notes.length) return { kind: "notes", cells: notes };

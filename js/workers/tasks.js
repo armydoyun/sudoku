@@ -5,7 +5,10 @@ import { findHint, findNextStep } from "../core/hint.js";
 import { generatePractice } from "../core/practice.js";
 import { quizQuestion } from "../core/quiz.js";
 
-/** @typedef {Pick<import("../core/game.js").Game, "puzzle" | "solution" | "board" | "notes">} HintGame */
+/**
+ * @typedef {Pick<import("../core/game.js").Game, "puzzle" | "solution" | "board" | "notes" | "noteDefined" | "practiceCandidates">} HintGame
+ *   힌트가 보는 판: 숫자·메모 의도·작성 여부, 해법 연습의 시작 후보(보이는 설정은 넣지 않는다)
+ */
 
 export const TASKS = Object.freeze({
   puzzle: generatePuzzle,

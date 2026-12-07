@@ -1,7 +1,14 @@
 // 한 판의 상태: 퍼즐·정답·지금 판·후보 메모·되돌리기 기록·흐른 시간. DOM 없는 순수 JS(저장·복원·테스트가 쉽도록).
+//
+// 후보 메모(docs/UX_IMPLEMENTATION_BLUEPRINT.md §1): notes는 화면에 보이는 메모가 아니라 사용자가 남긴 메모의 "의도"다.
+//   noteDefined가 0인 칸은 아직 메모를 정하지 않은 칸(notes도 0), 1인 칸은 직접 적거나 지운 칸(notes가 0이면 일부러 비운 칸).
+//   숫자를 넣고 지우는 조작은 notes·noteDefined를 바꾸지 않는다. 이웃 숫자의 영향은 legal(지금 판에서 가능한 후보)로만 계산한다.
+//   legalCandidates → displayedNotes(화면: 설정에 따라 가림·자동 후보) · logicalCandidates(힌트: 정답 대신 판과 메모 의도)
 import { CELLS, PEERS, conflicts, isSolved, solve } from "./sudoku.js";
 import { generatePuzzle } from "./generator.js";
 import { isDailyKey } from "./daily.js";
+import { ALL_TECHNIQUE_BY_ID } from "./logic/extended.js";
+import { createGrid } from "./logic/grid.js";
 
 /** @typedef {import("./generator.js").Level} Difficulty */
 /**
@@ -9,7 +16,13 @@ import { isDailyKey } from "./daily.js";
  *   hardCount: 가장 어려운 등급의 해법이 필요한 횟수 · counts: 해법 id마다 쓴 횟수(결과 카드의 풀이 요약). 예전 저장본에는 없다
  */
 /** @typedef {"conflicts" | "wrong" | "off"} MistakeMode 실수 표시: 겹치는 숫자 · 정답과 다른 숫자 · 표시 안 함 */
-/** @typedef {[number, number, number] | [number, number]} Change [칸, 이전 숫자, 이전 메모] 또는 [칸, 이전 색] */
+/** @typedef {[number, number, number, number] | [number, number]} Change [칸, 이전 숫자, 이전 메모, 이전 메모 작성 여부] 또는 [칸, 이전 색] */
+/**
+ * @typedef {{ autoClear?: boolean, autoCandidates?: boolean }} NoteView 메모를 보이는 설정(판 기록과 무관하다)
+ *   autoClear: 메모 자동 정리 — 지금 판에서 불가능한 메모를 가린다(지우지 않는다). 기본 켬
+ *   autoCandidates: 자동 후보 보기 — 아직 메모하지 않은 빈칸에 가능한 후보를 보인다. 기본 끔
+ */
+/** @typedef {{ board: number[], notes: number[], noteDefined: number[], colors: number[] }} Checkpoint */
 
 /**
  * @typedef {{
@@ -20,6 +33,7 @@ import { isDailyKey } from "./daily.js";
  *   solution: number[],
  *   board: number[],
  *   notes: number[],
+ *   noteDefined: number[],
  *   history: Change[][],
  *   future: Change[][],
  *   elapsed: number,
@@ -27,13 +41,15 @@ import { isDailyKey } from "./daily.js";
  *   hints: number,
  *   daily: string | null,
  *   colors: number[],
- *   checkpoint?: { board: number[], notes: number[], colors: number[] },
+ *   checkpoint?: Checkpoint,
  *   custom: boolean,
  *   practice: string | null,
  *   practiceCandidates: number[] | null,
+ *   attemptId?: string,
  * }} Game
  *   rating: 생성기가 잰 난이도(가장 어려운 해법의 등급·점수)
- *   notes: 칸마다 후보 메모(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
+ *   notes: 칸마다 남겨 둔 후보 메모 의도(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
+ *   noteDefined: 칸마다 메모를 정했는가(0 아직 · 1 직접 적거나 비움). 0이면 notes도 0, 주어진 칸은 늘 0
  *   history: 한 번의 조작이 바꾼 칸들 — 되돌리기는 한 조작을 통째로 되돌린다
  *   future: 되돌린 조작들(다시 하기용, 마지막에 되돌린 것이 끝). 새 조작을 하면 비운다
  *   elapsed: 흐른 시간(ms). 화면이 멈춘 동안은 늘지 않는다
@@ -42,6 +58,7 @@ import { isDailyKey } from "./daily.js";
  *   custom: 직접 입력한 퍼즐인가(번호로 만든 판이 아니다 — 기록에 넣지 않는다)
  *   practice: 해법 연습이면 해법 id, 아니면 null
  *   practiceCandidates: 이전 풀이로 정리된 연습 시작 후보. 일반 후보로 시작하면 null
+ *   attemptId: 한 번의 풀이 시도 ID(발급은 저장 계층 — 여기서는 저장·복원 때 그대로 둔다)
  *   colors: 칸마다 색칠(0 없음, 1~COLORS)
  */
 
@@ -101,6 +118,7 @@ export const createGame = (seed, difficulty, made = {}) => {
     solution,
     board: puzzle.slice(),
     notes: Array(CELLS).fill(0),
+    noteDefined: Array(CELLS).fill(0),
     history: [],
     future: [],
     elapsed: 0,
@@ -140,15 +158,79 @@ export const paintCells = (game, cells, color, head = -1) => {
 const validCell = index => Number.isInteger(index) && index >= 0 && index < CELLS;
 /** @param {Game} game @param {number} index */
 const editable = (game, index) => validCell(index) && game.puzzle[index] === 0;
+/** @param {Game} game @param {number} index 숫자가 없는 편집 가능한 칸(메모를 다룰 수 있는 칸) */
+const blankCell = (game, index) => editable(game, index) && game.board[index] === 0;
+
+/**
+ * 지금 판에서 칸마다 가능한 후보: 같은 행·열·상자에 놓인 숫자를 뺀다(채운 칸은 0).
+ * 해법 연습은 시작 후보와도 겹치는 것만 — 연습 기준보다 넓어지지 않는다. 정답은 보지 않는다.
+ * @param {Game} game
+ * @returns {number[]}
+ */
+export const legalCandidates = game => {
+  const { cands } = createGrid(game.board);
+  return game.practiceCandidates
+    ? cands.map((mask, c) => mask & /** @type {number[]} */ (game.practiceCandidates)[c])
+    : cands;
+};
+
+/**
+ * 화면에 보일 메모: 직접 정한 칸은 메모 의도(자동 정리가 켜져 있으면 불가능한 것은 가린다),
+ * 아직 정하지 않은 칸은 자동 후보 보기가 켜져 있을 때만 가능한 후보
+ * @param {Game} game
+ * @param {NoteView} [view]
+ * @param {number[]} [legal]
+ * @returns {number[]}
+ */
+export const displayedNotes = (
+  game,
+  { autoClear = true, autoCandidates = false } = {},
+  legal = legalCandidates(game)
+) =>
+  game.board.map((value, c) =>
+    value
+      ? 0
+      : game.noteDefined[c]
+        ? autoClear
+          ? game.notes[c] & legal[c]
+          : game.notes[c]
+        : autoCandidates
+          ? legal[c]
+          : 0
+  );
+
+/**
+ * 힌트가 풀이 가정으로 쓰는 후보: 직접 정한 칸은 가능한 후보 ∩ 메모 의도(비운 칸은 빈 집합), 정하지 않은 칸은 가능한 후보.
+ * 보이는 설정(자동 정리·자동 후보)과 무관하다
+ * @param {Game} game
+ * @param {number[]} [legal]
+ * @returns {number[]}
+ */
+export const logicalCandidates = (game, legal = legalCandidates(game)) =>
+  game.board.map((value, c) => (value ? 0 : game.noteDefined[c] ? legal[c] & game.notes[c] : legal[c]));
+
+/**
+ * 판의 논리 상태(숫자·메모 의도) 열쇠: 힌트를 찾은 뒤 판이 바뀌었는지, 같은 판에서 힌트를 다시 봤는지 가린다.
+ * 선택·색칠·보이는 설정은 넣지 않는다
+ * @param {Game} game
+ */
+export const noteRevision = game => `${game.board.join("")}|${game.notes.join(",")}|${game.noteDefined.join("")}`;
 
 /** 바꾸기 전 상태를 담는다(같은 칸은 한 번만) */
 const recorder = (/** @type {Game} */ game) => {
   /** @type {Change[]} */
   const changes = [];
   const touch = (/** @type {number} */ i) => {
-    if (!changes.some(c => c[0] === i)) changes.push([i, game.board[i], game.notes[i]]);
+    if (!changes.some(c => c[0] === i)) changes.push([i, game.board[i], game.notes[i], game.noteDefined[i]]);
   };
-  return { changes, touch };
+  /** 칸의 메모를 직접 정한 것으로 바꾼다 @param {number} i @param {number} mask */
+  const write = (i, mask) => {
+    if (game.noteDefined[i] && game.notes[i] === mask) return;
+    touch(i);
+    game.notes[i] = mask;
+    game.noteDefined[i] = 1;
+  };
+  return { changes, touch, write };
 };
 
 /**
@@ -163,60 +245,21 @@ const commit = (game, changes) => {
 
 /**
  * 칸에 숫자를 넣는다(0은 지우기). 주어진 칸이거나 바뀌는 것이 없으면 아무것도 하지 않는다.
- * 숫자를 넣으면 autoClear일 때 같은 줄·칸·상자의 메모에서 그 숫자를 지운다(같은 조작으로 되돌린다).
- * 지우기는 숫자가 있으면 숫자를, 없으면 그 칸의 메모를 지운다.
- * erase: 숫자를 넣으면서 함께 지울 메모 후보 [칸, 숫자](다음 숫자 힌트가 앞 단계에서 지운 후보). 메모에 있는 것만 지운다.
+ * 숫자를 넣고 바꾸고 지워도 메모 의도는 그대로다 — 이웃 칸에서 그 숫자가 가려지는 것은 화면 쪽 계산(displayedNotes)이다.
+ * 지우기는 숫자가 있으면 숫자를, 없으면 그 칸의 메모를 지운다(clearCells와 같다).
  * @param {Game} game
  * @param {number} index
  * @param {number} value
- * @param {{ autoClear?: boolean, erase?: Array<[number, number]> }} [options]
+ * @param {NoteView} [view] 지우기에서만 쓴다(보이는 것이 없으면 기록하지 않는다)
  * @returns {boolean} 바뀌었는가
  */
-export const place = (game, index, value, { autoClear = true, erase = [] } = {}) => {
+export const place = (game, index, value, view = {}) => {
   if (!editable(game, index) || !Number.isInteger(value) || value < 0 || value > 9) return false;
-  const { changes, touch } = recorder(game);
-  if (value === 0) {
-    if (game.board[index] !== 0) {
-      touch(index);
-      game.board[index] = 0;
-    } else if (game.notes[index] !== 0) {
-      touch(index);
-      game.notes[index] = 0;
-    }
-  } else if (game.board[index] !== value) {
-    touch(index);
-    game.board[index] = value;
-    if (value !== game.solution[index]) game.mistakes += 1;
-    if (autoClear)
-      for (const p of PEERS[index]) {
-        if (game.board[p] === 0 && game.notes[p] & bit(value)) {
-          touch(p);
-          game.notes[p] &= ~bit(value);
-        }
-      }
-    for (const [c, d] of erase) {
-      if (!editable(game, c) || (c !== index && game.board[c] !== 0) || !(game.notes[c] & bit(d))) continue;
-      touch(c);
-      game.notes[c] &= ~bit(d);
-    }
-  }
-  if (!changes.length) return false;
-  commit(game, changes);
-  return true;
-};
-
-/**
- * 빈칸의 후보 메모에서 숫자 하나를 켜고 끈다. 숫자가 들어 있는 칸에는 메모하지 않는다.
- * @param {Game} game
- * @param {number} index
- * @param {number} digit 1~9
- * @returns {boolean} 바뀌었는가
- */
-export const toggleNote = (game, index, digit) => {
-  if (!editable(game, index) || game.board[index] !== 0 || !Number.isInteger(digit) || digit < 1 || digit > 9)
-    return false;
-  commit(game, [[index, game.board[index], game.notes[index]]]);
-  game.notes[index] ^= bit(digit);
+  if (value === 0) return clearCells(game, [index], index, view);
+  if (game.board[index] === value) return false;
+  commit(game, [[index, game.board[index], game.notes[index], game.noteDefined[index]]]);
+  game.board[index] = value;
+  if (value !== game.solution[index]) game.mistakes += 1;
   return true;
 };
 
@@ -233,28 +276,32 @@ const orderedSelection = (cells, head) => {
 };
 
 /**
- * 여러 칸의 후보 메모를 한 번에 켜거나 끈다(되돌리기 한 번으로 통째로 되돌린다).
- * 기준 셀(head)에 그 후보가 있으면 선택한 빈칸 전체에서 지우고, 없으면 전체에 넣는다.
- * 기준 셀이 주어진 칸이거나 숫자가 들어 있으면, 선택한 빈칸이 모두 그 후보를 가졌을 때만 지운다.
+ * 여러 빈칸의 메모에 숫자 하나를 넣거나(on) 뺀다(명시적 추가·제거, 되돌리기 한 번).
+ * 보이는 메모를 기준으로 한다: 아직 메모하지 않은 칸은 지금 보이는 후보(자동 후보)를 메모로 먼저 적는다.
+ * 넣기: 이미 보이는 칸은 그대로, 자동 정리가 켜져 있으면 그 칸에서 불가능한 숫자는 넣지 않는다.
+ * 빼기: 보이는 칸에서만 — 불가능해서 가려진 메모 의도는 몰래 지우지 않는다.
  * @param {Game} game
  * @param {Iterable<number>} cells
  * @param {number} digit 1~9
+ * @param {boolean} on
  * @param {number} [head]
+ * @param {NoteView} [view]
  * @returns {boolean} 바뀌었는가
  */
-export const toggleNotes = (game, cells, digit, head = -1) => {
+export const setNotes = (game, cells, digit, on, head = -1, view = {}) => {
   if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
-  const targets = orderedSelection(cells, head).filter(c => editable(game, c) && game.board[c] === 0);
+  const targets = orderedSelection(cells, head).filter(c => blankCell(game, c));
   if (!targets.length) return false;
+  const legal = legalCandidates(game);
+  const shown = displayedNotes(game, view, legal);
   const mask = bit(digit);
-  const headValid = editable(game, head) && game.board[head] === 0 && targets.includes(head);
-  const remove = headValid ? Boolean(game.notes[head] & mask) : targets.every(c => Boolean(game.notes[c] & mask));
-  const { changes, touch } = recorder(game);
+  const { autoClear = true } = view;
+  const { changes, write } = recorder(game);
   for (const c of targets) {
-    const next = remove ? game.notes[c] & ~mask : game.notes[c] | mask;
-    if (next === game.notes[c]) continue;
-    touch(c);
-    game.notes[c] = next;
+    const has = Boolean(shown[c] & mask);
+    if (on ? has || (autoClear && !(legal[c] & mask)) : !has) continue;
+    const base = game.noteDefined[c] ? game.notes[c] : shown[c];
+    write(c, on ? base | mask : base & ~mask);
   }
   if (!changes.length) return false;
   commit(game, changes);
@@ -262,26 +309,72 @@ export const toggleNotes = (game, cells, digit, head = -1) => {
 };
 
 /**
+ * 메모에 넣을 수 있는 칸: 그 숫자가 아직 보이지 않고, 자동 정리가 켜져 있으면 지금 판에서 가능한 칸
+ * @param {Game} game @param {Iterable<number>} cells @param {number} digit @param {NoteView} [view]
+ * @returns {{ targets: number[], addable: number[], blocked: number[] }} blocked: 불가능해서 넣지 못하는 칸
+ */
+export const noteTargets = (game, cells, digit, view = {}) => {
+  const targets = [...new Set(cells)].filter(c => blankCell(game, c));
+  const legal = legalCandidates(game);
+  const shown = displayedNotes(game, view, legal);
+  const mask = bit(digit);
+  const absent = targets.filter(c => !(shown[c] & mask));
+  const { autoClear = true } = view;
+  return {
+    targets,
+    addable: absent.filter(c => !autoClear || legal[c] & mask),
+    blocked: autoClear ? absent.filter(c => !(legal[c] & mask)) : [],
+  };
+};
+
+/**
+ * 여러 빈칸의 메모에서 숫자 하나를 켜고 끈다(되돌리기 한 번). 선택 순서·기준 셀과 무관하다:
+ * 넣을 수 있는 칸이 하나라도 있으면 그 칸들에 넣고, 없으면(모두 보이거나 불가능) 보이는 칸에서 뺀다.
+ * @param {Game} game
+ * @param {Iterable<number>} cells
+ * @param {number} digit 1~9
+ * @param {number} [head] 되돌리기가 돌려줄 중심 칸
+ * @param {NoteView} [view]
+ * @returns {boolean} 바뀌었는가
+ */
+export const toggleNotes = (game, cells, digit, head = -1, view = {}) => {
+  if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
+  const { addable } = noteTargets(game, cells, digit, view);
+  return setNotes(game, cells, digit, addable.length > 0, head, view);
+};
+
+/**
+ * 빈칸 하나의 메모에서 숫자 하나를 켜고 끈다. 숫자가 들어 있는 칸에는 메모하지 않는다.
+ * @param {Game} game
+ * @param {number} index
+ * @param {number} digit 1~9
+ * @param {NoteView} [view]
+ * @returns {boolean} 바뀌었는가
+ */
+export const toggleNote = (game, index, digit, view = {}) => toggleNotes(game, [index], digit, index, view);
+
+/**
  * 여러 칸을 한 번에 지운다(되돌리기 한 번으로 통째로 되돌린다).
- * 기본은 숫자가 있으면 숫자를, 없으면 메모를 지운다. 메모 모드에서는 빈칸의 메모만 지운다.
+ * 숫자가 있으면 숫자만 지운다(메모 의도는 남아 다시 보인다). 메모 모드(notesOnly)에서는 숫자를 건드리지 않는다.
+ * 빈칸은 메모를 일부러 비운 칸이 된다 — 자동 후보도 다시 나타나지 않는다(되살리려면 unsetNotes).
+ * 이미 비어 보이는 칸(비운 칸, 자동 후보가 꺼진 정하지 않은 칸)은 기록하지 않는다.
  * @param {Game} game
  * @param {Iterable<number>} cells
  * @param {number} [head]
- * @param {{ notesOnly?: boolean }} [options]
+ * @param {{ notesOnly?: boolean } & NoteView} [options]
  * @returns {boolean} 바뀌었는가
  */
-export const clearCells = (game, cells, head = -1, { notesOnly = false } = {}) => {
-  const { changes, touch } = recorder(game);
+export const clearCells = (game, cells, head = -1, { notesOnly = false, ...view } = {}) => {
+  const { changes, touch, write } = recorder(game);
+  /** @type {number[] | null} */
+  let shown = null;
   for (const c of orderedSelection(cells, head)) {
     if (!editable(game, c)) continue;
     if (game.board[c] !== 0) {
       if (notesOnly) continue;
       touch(c);
       game.board[c] = 0;
-    } else if (game.notes[c] !== 0) {
-      touch(c);
-      game.notes[c] = 0;
-    }
+    } else if (game.noteDefined[c] ? game.notes[c] : (shown ??= displayedNotes(game, view))[c]) write(c, 0);
   }
   if (!changes.length) return false;
   commit(game, changes);
@@ -289,36 +382,26 @@ export const clearCells = (game, cells, head = -1, { notesOnly = false } = {}) =
 };
 
 /**
- * 힌트의 한 단계를 판에 적용한다(되돌리기 한 번으로 통째로 되돌린다).
- * 후보 제거는 메모에서 지운다 — 메모가 없던 칸은 힌트가 본 후보(cands)로 메모를 채운 뒤 지운다.
- * 확정은 숫자를 넣고 자동 정리가 켜져 있을 때 이웃 메모도 정리한다.
+ * 힌트의 한 단계(또는 다음 숫자의 앞 단계 제거 + 확정)를 판에 적용한다(되돌리기 한 번으로 통째로 되돌린다).
+ * 후보 제거는 메모 의도에서 뺀다. 아직 메모하지 않은 칸은 힌트가 본 논리 후보(logicalCandidates)를 먼저 메모로 적는다 —
+ * 자동 정리로 가려졌을 뿐인 메모를 지운 것으로 보지 않는다. 같은 칸의 여러 제거는 차례로 합친다.
+ * 확정은 숫자만 넣는다(이웃 메모는 화면에서 가려질 뿐 그대로다).
  * @param {Game} game
  * @param {{ placements: Array<[number, number]>, eliminations: Array<[number, number]> }} step
- * @param {number[]} cands 힌트가 본 후보(칸마다 비트)
- * @param {{ autoClear?: boolean }} [options]
  * @returns {boolean} 바뀌었는가
  */
-export const applyHintStep = (game, step, cands, { autoClear = true } = {}) => {
-  const { changes, touch } = recorder(game);
+export const applyHintStep = (game, step) => {
+  const logical = logicalCandidates(game);
+  const { changes, touch, write } = recorder(game);
   for (const [c, d] of step.eliminations) {
-    if (!editable(game, c) || game.board[c]) continue;
-    const base = game.notes[c] || cands[c];
-    const next = base & ~bit(d);
-    if (next === game.notes[c]) continue;
-    touch(c);
-    game.notes[c] = next;
+    if (!blankCell(game, c)) continue;
+    const base = game.noteDefined[c] ? game.notes[c] : logical[c];
+    if (base & bit(d)) write(c, base & ~bit(d));
   }
   for (const [c, d] of step.placements) {
     if (!editable(game, c) || game.board[c] === d) continue;
     touch(c);
     game.board[c] = d;
-    if (autoClear)
-      for (const p of PEERS[c]) {
-        if (game.board[p] === 0 && game.notes[p] & bit(d)) {
-          touch(p);
-          game.notes[p] &= ~bit(d);
-        }
-      }
   }
   if (!changes.length) return false;
   commit(game, changes);
@@ -326,39 +409,50 @@ export const applyHintStep = (game, step, cands, { autoClear = true } = {}) => {
 };
 
 /**
- * 후보 채우기: 빈칸마다 지금 판에서 가능한 후보를 메모로 적는다(되돌리기 한 번으로 되돌린다).
- * 메모가 있던 칸은 그 메모에서 이미 불가능해진 숫자만 지운다(내가 지운 후보는 되살리지 않는다).
+ * 후보 채우기: 아직 메모하지 않은 빈칸에 지금 판에서 가능한 후보를 메모로 적는다(되돌리기 한 번).
+ * 직접 정한 칸(비운 칸 포함)은 그대로 둔다 — 내가 지운 후보가 되살아나지 않는다.
  * @param {Game} game
- * @param {number[]} cands 판에서 계산한 후보(칸마다 비트)
  * @param {Iterable<number>} [cells] 채울 칸. 생략하면 판 전체
  * @returns {boolean} 바뀌었는가
  */
-export const fillNotes = (game, cands, cells = game.board.keys()) => {
-  const { changes, touch } = recorder(game);
-  for (const c of new Set(cells)) {
-    if (!editable(game, c) || game.board[c]) continue;
-    const next = game.notes[c] ? game.notes[c] & cands[c] : cands[c];
-    if (next === game.notes[c]) continue;
-    touch(c);
-    game.notes[c] = next;
-  }
+export const fillNotes = (game, cells = game.board.keys()) => {
+  const legal = legalCandidates(game);
+  const { changes, write } = recorder(game);
+  for (const c of new Set(cells)) if (blankCell(game, c) && !game.noteDefined[c] && legal[c]) write(c, legal[c]);
   if (!changes.length) return false;
   commit(game, changes);
   return true;
 };
 
 /**
- * 몇 칸의 메모를 주어진 후보로 바꾼다(잘못된 메모 고치기, 되돌리기 한 번으로 되돌린다)
+ * 후보 다시 계산: 고른 빈칸의 메모를 지금 판에서 가능한 후보로 바꾼다(내가 지운 후보도 돌아온다, 되돌리기 한 번).
+ * 힌트의 "메모 고치기"도 같은 조작이다
  * @param {Game} game
- * @param {number[]} cells
- * @param {number[]} cands 판에서 계산한 후보(칸마다 비트)
+ * @param {Iterable<number>} cells
+ * @returns {boolean} 바뀌었는가
  */
-export const resetNotes = (game, cells, cands) => {
+export const resetNotes = (game, cells) => {
+  const legal = legalCandidates(game);
+  const { changes, write } = recorder(game);
+  for (const c of new Set(cells)) if (blankCell(game, c)) write(c, legal[c]);
+  if (!changes.length) return false;
+  commit(game, changes);
+  return true;
+};
+
+/**
+ * 메모 해제: 고른 빈칸을 아직 메모하지 않은 칸으로 되돌린다(자동 후보 보기가 켜져 있으면 가능한 후보가 다시 보인다).
+ * @param {Game} game
+ * @param {Iterable<number>} cells
+ * @returns {boolean} 바뀌었는가
+ */
+export const unsetNotes = (game, cells) => {
   const { changes, touch } = recorder(game);
-  for (const c of cells) {
-    if (!editable(game, c) || game.board[c] || game.notes[c] === cands[c]) continue;
+  for (const c of new Set(cells)) {
+    if (!blankCell(game, c) || !game.noteDefined[c]) continue;
     touch(c);
-    game.notes[c] = cands[c];
+    game.notes[c] = 0;
+    game.noteDefined[c] = 0;
   }
   if (!changes.length) return false;
   commit(game, changes);
@@ -391,16 +485,18 @@ const swap = (game, from, to) => {
   if (!last) return -1;
   to.push(
     last.map(change => {
-      const [i, previous, notes] = change;
       if (change.length === 2) {
+        const [i, previous] = change;
         const color = game.colors[i];
         game.colors[i] = previous;
         return [i, color];
       }
+      const [i, digit, notes, defined] = change;
       /** @type {Change} */
-      const current = [i, game.board[i], game.notes[i]];
-      game.board[i] = previous;
+      const current = [i, game.board[i], game.notes[i], game.noteDefined[i]];
+      game.board[i] = digit;
       game.notes[i] = notes;
+      game.noteDefined[i] = defined;
       return current;
     })
   );
@@ -409,7 +505,12 @@ const swap = (game, from, to) => {
 
 /** @param {Game} game */
 export const saveCheckpoint = game => {
-  game.checkpoint = { board: [...game.board], notes: [...game.notes], colors: [...game.colors] };
+  game.checkpoint = {
+    board: [...game.board],
+    notes: [...game.notes],
+    noteDefined: [...game.noteDefined],
+    colors: [...game.colors],
+  };
 };
 
 /** 체크포인트 복원은 한 조작이다. 시간·실수·힌트 횟수는 계속 누적한다. @param {Game} game */
@@ -419,13 +520,18 @@ export const restoreCheckpoint = game => {
   /** @type {Change[]} */
   const changes = [];
   for (let i = 0; i < CELLS; i++) {
-    if (game.board[i] !== checkpoint.board[i] || game.notes[i] !== checkpoint.notes[i])
-      changes.push([i, game.board[i], game.notes[i]]);
+    if (
+      game.board[i] !== checkpoint.board[i] ||
+      game.notes[i] !== checkpoint.notes[i] ||
+      game.noteDefined[i] !== checkpoint.noteDefined[i]
+    )
+      changes.push([i, game.board[i], game.notes[i], game.noteDefined[i]]);
     if (game.colors[i] !== checkpoint.colors[i]) changes.push([i, game.colors[i]]);
   }
   if (!changes.length) return false;
   game.board = [...checkpoint.board];
   game.notes = [...checkpoint.notes];
+  game.noteDefined = [...checkpoint.noteDefined];
   game.colors = [...checkpoint.colors];
   commit(game, changes);
   return true;
@@ -442,11 +548,11 @@ export const blankCount = game => game.puzzle.filter(d => d === 0).length;
 
 /**
  * 숫자·메모를 손댄 판인가. 색칠만 한 판은 아니다 — 판을 지울 때 연속 완료가 끊기는지 정한다
- * (색칠 조작의 칸 변화는 [칸, 색] 두 칸, 숫자·메모는 [칸, 숫자, 메모] 세 칸)
+ * (색칠 조작의 칸 변화는 [칸, 색] 두 칸, 그 밖은 숫자·메모 변화)
  * @param {Game} game
  */
 export const hasMoves = game =>
-  [game.history, game.future].some(stack => stack.some(action => action.some(change => change.length === 3)));
+  [game.history, game.future].some(stack => stack.some(action => action.some(change => change.length !== 2)));
 
 /**
  * 손댄 흔적이 있는 판인가(숫자·메모·색칠·체크포인트). 다른 판으로 바꿀 때 이 판을 보관할지,
@@ -494,13 +600,14 @@ export const errorCells = (game, mode) => {
  * @param {Game} game
  */
 export const serializeGame = game => ({
-  v: 3,
+  v: 4,
   seed: game.seed,
   difficulty: game.difficulty,
   puzzle: game.puzzle.join(""),
   rating: game.rating,
   board: game.board.join(""),
   notes: game.notes.slice(),
+  noteDefined: game.noteDefined.join(""),
   history: game.history,
   future: game.future,
   elapsed: Math.round(game.elapsed),
@@ -509,9 +616,10 @@ export const serializeGame = game => ({
   daily: game.daily,
   colors: game.colors.join(""),
   custom: game.custom,
-  ...(game.checkpoint ? { checkpoint: game.checkpoint } : {}),
+  ...(game.checkpoint ? { checkpoint: { ...game.checkpoint, noteDefined: game.checkpoint.noteDefined.join("") } } : {}),
   ...(game.practice ? { practice: game.practice } : {}),
   ...(game.practiceCandidates ? { practiceCandidates: game.practiceCandidates.slice() } : {}),
+  ...(game.attemptId ? { attemptId: game.attemptId } : {}),
 });
 
 /** @param {unknown} n */
@@ -535,12 +643,36 @@ const techniqueCounts = raw => {
 };
 
 /**
- * 같은 판을 처음부터 다시 푼다(실수 제한에 걸렸을 때): 판·메모·색·되돌리기 기록·시간·실수·힌트 수를 처음으로
+ * 연습 시작 시점에 보이는 후보에서 목표 해법을 찾는다(해법 연습이 아니거나 찾지 못하면 null).
+ * 시작 후보는 practiceCandidates, 없으면 퍼즐에서 계산한 후보다
+ * @param {Game} game
+ */
+export const practiceScene = game => {
+  if (!game.practice || !Object.hasOwn(ALL_TECHNIQUE_BY_ID, game.practice)) return null;
+  const grid = createGrid(game.puzzle);
+  if (game.practiceCandidates) grid.cands = game.practiceCandidates;
+  const step = ALL_TECHNIQUE_BY_ID[game.practice].find(grid);
+  return step ? { step, cands: grid.cands } : null;
+};
+
+/**
+ * 해법 연습이 시작할 때 메모로 적어 두는 후보: 후보 제거 연습이거나 정리된 시작 후보가 있는 연습. 아니면 null
+ * @param {Game} game
+ * @param {ReturnType<typeof practiceScene>} [scene]
+ */
+export const practiceStartNotes = (game, scene = practiceScene(game)) =>
+  scene && (scene.step.eliminations.length || game.practiceCandidates) ? scene.cands : null;
+
+/**
+ * 같은 판을 처음부터 다시 푼다: 판·메모·색·되돌리기 기록·시간·실수·힌트 수를 처음으로.
+ * 일반 판은 모든 칸을 아직 메모하지 않은 칸으로, 해법 연습은 시작 후보 메모로 돌린다
  * @param {Game} game
  */
 export const restartGame = game => {
+  const start = practiceStartNotes(game);
   game.board = game.puzzle.slice();
-  game.notes = Array(CELLS).fill(0);
+  game.notes = start ? start.slice() : Array(CELLS).fill(0);
+  game.noteDefined = game.puzzle.map(d => (start && !d ? 1 : 0));
   game.colors = Array(CELLS).fill(0);
   game.history = [];
   game.future = [];
@@ -557,8 +689,14 @@ export const restartGame = game => {
  */
 export const outOfMistakes = (game, limit) => limit > 0 && game.mistakes >= limit;
 
+/** @param {unknown} s @returns {number[] | null} 81자 0/1 문자열 → 배열 */
+const definedFlags = s => (typeof s === "string" && /^[01]{81}$/.test(s) ? [...s].map(Number) : null);
+
 /**
  * 저장한 판을 복원한다. 모양이 맞지 않거나, 퍼즐의 해가 하나가 아니거나, 판이 퍼즐과 어긋나면 null.
+ * v4와 예전 v3을 읽는다. v3은 메모가 0이 아닌 칸만 직접 정한 칸으로 본다(0은 아직 메모하지 않은 칸 — 자동 정리로
+ * 사라진 후보를 추측해 되살리지 않는다). 시작 후보를 메모로 적는 해법 연습은 빈칸을 모두 직접 정한 칸으로 본다.
+ * 되돌리기 기록·체크포인트도 같은 기준으로 옮긴다. 모르는 버전(미래 저장본)은 열지 않는다.
  * @param {unknown} raw
  * @param {ReadonlyArray<string>} difficulties
  * @returns {Game | null}
@@ -566,7 +704,7 @@ export const outOfMistakes = (game, limit) => limit > 0 && game.mistakes >= limi
 export const restoreGame = (raw, difficulties) => {
   if (!raw || typeof raw !== "object") return null;
   const r = /** @type {Record<string, any>} */ (raw);
-  if (r.v !== 3 || !Number.isInteger(r.seed) || r.seed < 0 || r.seed > MAX_SEED) return null;
+  if ((r.v !== 3 && r.v !== 4) || !Number.isInteger(r.seed) || r.seed < 0 || r.seed > MAX_SEED) return null;
   if (!difficulties.includes(r.difficulty) || typeof r.board !== "string" || !/^[0-9]{81}$/.test(r.board)) return null;
   // 저장된 퍼즐: 해가 하나뿐인지 확인하고 정답을 구한다
   if (typeof r.puzzle !== "string" || !/^[0-9]{81}$/.test(r.puzzle)) return null;
@@ -608,18 +746,39 @@ export const restoreGame = (raw, difficulties) => {
   // 주어진 칸은 그대로여야 한다
   if (game.puzzle.some((d, i) => d !== 0 && board[i] !== d)) return null;
   game.board = board;
-  if (Array.isArray(r.notes) && r.notes.length === CELLS && r.notes.every(isMask))
-    game.notes = r.notes.map((n, i) => (game.puzzle[i] === 0 ? n : 0));
+  const legacy = r.v === 3;
+  // v3의 해법 연습: 시작 후보를 메모로 적는 연습이면 빈칸이 늘 직접 정한 칸이었다(지운 칸 = 일부러 비운 칸)
+  const practiceStart = legacy && practice !== null && practiceStartNotes(game) !== null;
+  /** v3 메모 하나의 작성 여부 @param {number} mask @param {number} cell */
+  const legacyDefined = (mask, cell) => (puzzle[cell] ? 0 : practiceStart || mask ? 1 : 0);
+  /**
+   * 메모·작성 여부 한 벌: 주어진 칸은 둘 다 0, 작성하지 않은 칸의 메모는 0(어긋나면 작성한 칸으로 — 메모를 버리지 않는다)
+   * @param {unknown} masks @param {unknown} flags @returns {{ notes: number[], noteDefined: number[] } | null}
+   */
+  const noteSet = (masks, flags) => {
+    if (!Array.isArray(masks) || masks.length !== CELLS || !masks.every(isMask)) return null;
+    const notes = masks.map((mask, i) => (puzzle[i] ? 0 : mask));
+    const defined = (legacy ? null : definedFlags(flags)) ?? notes.map(legacyDefined);
+    return { notes, noteDefined: defined.map((d, i) => (puzzle[i] ? 0 : d || notes[i] ? 1 : 0)) };
+  };
+  const current = noteSet(r.notes, r.noteDefined);
+  if (current) Object.assign(game, current);
   /** @param {unknown} c @returns {c is Change} */
   const validChange = c =>
     Array.isArray(c) &&
     (c.length === 2
       ? validCell(c[0]) && isColor(c[1])
-      : c.length === 3 && editable(game, c[0]) && isDigit(c[1]) && isMask(c[2]));
+      : c.length === (legacy ? 3 : 4) &&
+        editable(game, c[0]) &&
+        isDigit(c[1]) &&
+        isMask(c[2]) &&
+        (legacy || ((c[3] === 1 || c[3] === 0) && (c[3] === 1 || c[2] === 0))));
+  /** @param {Change} c @returns {Change} */
+  const upgrade = c => (c.length === 3 ? [c[0], c[1], c[2], legacyDefined(c[2], c[0])] : [...c]);
   const steps = (/** @type {unknown} */ list) =>
     (Array.isArray(list) ? list : [])
       .filter(h => Array.isArray(h) && h.length > 0 && h.every(validChange))
-      .map(h => h.map((/** @type {Change} */ c) => /** @type {Change} */ ([...c])));
+      .map(h => h.map(upgrade));
   game.history = steps(r.history);
   game.future = steps(r.future);
   game.elapsed = Number.isFinite(r.elapsed) && r.elapsed > 0 ? r.elapsed : 0;
@@ -628,19 +787,21 @@ export const restoreGame = (raw, difficulties) => {
   if (typeof r.colors === "string" && new RegExp(`^[0-${COLORS}]{81}$`).test(r.colors))
     game.colors = [...r.colors].map(Number);
   const snapshot = r.checkpoint;
+  const marks = snapshot && noteSet(snapshot.notes, snapshot.noteDefined);
   if (
-    snapshot &&
+    marks &&
     Array.isArray(snapshot.board) &&
     snapshot.board.length === CELLS &&
-    snapshot.board.every((d, i) => isDigit(d) && (!puzzle[i] || d === puzzle[i])) &&
-    Array.isArray(snapshot.notes) &&
-    snapshot.notes.length === CELLS &&
-    snapshot.notes.every((mask, i) => isMask(mask) && (!puzzle[i] || mask === 0)) &&
+    snapshot.board.every(
+      (/** @type {unknown} */ d, /** @type {number} */ i) => isDigit(d) && (!puzzle[i] || d === puzzle[i])
+    ) &&
+    snapshot.notes.every((/** @type {number} */ mask, /** @type {number} */ i) => !puzzle[i] || mask === 0) &&
     Array.isArray(snapshot.colors) &&
     snapshot.colors.length === CELLS &&
     snapshot.colors.every(isColor)
   ) {
-    game.checkpoint = { board: [...snapshot.board], notes: [...snapshot.notes], colors: [...snapshot.colors] };
+    game.checkpoint = { board: [...snapshot.board], ...marks, colors: [...snapshot.colors] };
   }
+  if (typeof r.attemptId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(r.attemptId)) game.attemptId = r.attemptId;
   return game;
 };

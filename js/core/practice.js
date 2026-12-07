@@ -1,5 +1,5 @@
 import { ALL_TECHNIQUES, ALL_TECHNIQUE_BY_ID, nextHintStep } from "./logic/extended.js";
-import { createGame } from "./game.js";
+import { createGame, practiceScene, practiceStartNotes } from "./game.js";
 import { samplePuzzle } from "./generator.js";
 import { ALL, bit, createGrid, popcount } from "./logic/grid.js";
 import { applyStep, nextStep } from "./logic/index.js";
@@ -13,14 +13,8 @@ const TIER_DIFFICULTY = /** @type {const} */ (["easy", "medium", "hard", "expert
 /** @typedef {import("./hint.js").Scene} Scene */
 /** @typedef {import("./hint.js").Hint} Hint */
 
-/** 연습 시작 시점에 보이는 후보에서 목표 해법을 찾는다. @param {Game} game */
-export const practiceScene = game => {
-  if (!game.practice || !Object.hasOwn(ALL_TECHNIQUE_BY_ID, game.practice)) return null;
-  const grid = createGrid(game.puzzle);
-  if (game.practiceCandidates) grid.cands = game.practiceCandidates;
-  const step = ALL_TECHNIQUE_BY_ID[game.practice].find(grid);
-  return step ? { step, cands: grid.cands } : null;
-};
+// 연습 시작 장면은 판의 메모 규칙(다시 하기·예전 저장본)도 쓰므로 game.js에 있다
+export { practiceScene };
 
 /** 주어진 숫자와 이전 수를 재현해 해법 직전의 판을 얻는다. */
 const checkpoint = (/** @type {import("./practice-boards.js").PracticeSource} */ source) => {
@@ -75,7 +69,12 @@ const practiceGame = (id, seed, start) => {
   });
   const scene = practiceScene(game);
   if (!scene) return null;
-  if (scene.step.eliminations.length || start.candidates) game.notes = scene.cands.slice();
+  // 후보를 지우는 연습·정리된 후보로 시작하는 연습은 시작 후보를 빈칸마다 직접 적은 메모로 둔다
+  const notes = practiceStartNotes(game, scene);
+  if (notes) {
+    game.notes = notes.slice();
+    game.noteDefined = game.puzzle.map(d => (d ? 0 : 1));
+  }
   return game;
 };
 
@@ -214,9 +213,11 @@ export const practiceProgress = (game, { step, cands }, { allowOtherTechnique = 
   }
   if (step.placements.length) return { complete: false, correction: null };
 
-  const removed = cands.map((mask, cell) => mask & ~game.notes[cell]);
+  // 메모 의도: 메모 해제로 아직 정하지 않은 칸은 시작 후보 그대로로 본다(보이는 설정과 무관하다)
+  const notes = cands.map((mask, cell) => (game.noteDefined[cell] ? game.notes[cell] : mask));
+  const removed = cands.map((mask, cell) => mask & ~notes[cell]);
   const count = removed.reduce((total, mask) => total + popcount(mask), 0);
-  const added = game.notes.some((mask, cell) => mask & ~cands[cell]);
+  const added = notes.some((mask, cell) => mask & ~cands[cell]);
   if (!added && count) {
     /** @type {import("./logic/step.js").StepFilter} */
     const includesRemoved = ({ eliminations }) =>
@@ -237,6 +238,6 @@ export const practiceProgress = (game, { step, cands }, { allowOtherTechnique = 
 
   const expected = cands.slice();
   for (const [cell, digit] of step.eliminations) expected[cell] &= ~bit(digit);
-  const changed = game.notes.flatMap((mask, cell) => (mask & ~cands[cell] || expected[cell] & ~mask ? [cell] : []));
+  const changed = notes.flatMap((mask, cell) => (mask & ~cands[cell] || expected[cell] & ~mask ? [cell] : []));
   return { complete: false, correction: changed.length ? { kind: "notes", cells: changed } : null };
 };
