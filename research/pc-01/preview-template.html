@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sudoku · PC-01 연구 미리보기</title>
+<style>
+:root{color-scheme:light;--bg:#f4f5f5;--paper:#fff;--ink:#172027;--muted:#5e6872;--line:#d9dfe3;--accent:#145d5c;--a:#155e75;--b:#9a541b;--red:#a52b2b;font:14px/1.55 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{max-width:1120px;margin:auto;padding:20px}h1{font-size:21px;margin:0 0 6px}h2{font-size:17px;margin:0 0 10px}p{margin:8px 0}small,.muted{color:var(--muted)}label{display:block;font-size:12px;font-weight:650;color:var(--muted);margin-bottom:4px}button,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:7px 11px;min-height:36px;max-width:100%;cursor:pointer}button:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible{outline:3px solid #70b7b5;outline-offset:1px}button:disabled{opacity:.4;cursor:default}button.active{background:var(--accent);color:white;border-color:var(--accent)}.controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin:18px 0}.controls select{width:100%;min-width:0}.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.layout{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:14px;align-items:start}.board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));width:100%;aspect-ratio:1;max-width:420px;border:2px solid #263640;margin:10px auto;background:#fff}.cell{position:relative;aspect-ratio:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));border-right:1px solid #d5dbe0;border-bottom:1px solid #d5dbe0;align-items:center;justify-items:center;overflow:hidden;font-size:clamp(8px,1.5vw,12px);line-height:1}.cell:nth-child(3n){border-right:2px solid #263640}.cell:nth-child(9n){border-right:0}.cell:nth-child(n+19):nth-child(-n+27),.cell:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid #263640}.cell:nth-child(n+73){border-bottom:0}.cell.unit{background:#e8eeee}.cell.target{box-shadow:inset 0 0 0 2px #17857b;background:#d4eeea}.cell.given{display:grid;place-items:center;grid-template:1fr/1fr;font-size:clamp(14px,2.5vw,24px);font-weight:650}.cand{width:100%;height:100%;display:grid;place-items:center;position:relative;color:#606c75}.cand.in{background:#c8e9e2;color:#134d49;font-weight:750}.cand.out{background:#f9e2e2;color:var(--red);text-decoration:line-through;font-weight:700}.cand.on{background:#dce9f5;color:#16456b}.cand.member-a{box-shadow:inset 0 -2px var(--a)}.cand.member-b{box-shadow:inset 0 -2px var(--b)}.cand.member-both{box-shadow:inset 0 -2px var(--a),inset 0 2px var(--b)}.legend,.toolbar,.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.legend{justify-content:center;font-size:11px;margin:8px 0}.key{padding:2px 5px;border-radius:3px;border:1px solid #ddd}.key.in{background:#c8e9e2}.key.out{background:#f9e2e2}.key.a{border-bottom:3px solid var(--a)}.key.b{border-bottom:3px solid var(--b)}.toolbar{justify-content:space-between;margin-bottom:10px}.counter{font-variant-numeric:tabular-nums;font-weight:650}.scope{display:inline-flex;font-size:12px;background:#eef2f1;border-radius:4px;padding:3px 8px;margin:0 0 7px}.fact{border:1px solid var(--line);border-radius:7px;padding:10px;margin:8px 0}.fact.a{border-left:4px solid var(--a)}.fact.b{border-left:4px solid var(--b)}.fact h3{font-size:14px;margin:0 0 4px}.premise{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:4px 7px;min-height:27px;border:1px solid var(--line);border-radius:4px;background:#f3f7f6}.premise[data-source]{color:#124e4c;text-decoration:underline;text-underline-offset:2px}.source{border-color:var(--accent);background:#f1f8f7}.req{font-size:13px;margin:5px 0;overflow-wrap:anywhere}.req strong{font-weight:650}.text{white-space:pre-wrap;overflow-wrap:anywhere}.note{border-top:1px solid var(--line);padding-top:9px;margin-top:10px;font-size:12px;color:var(--muted)}.detail-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.select-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.select-row input{min-width:0;flex:1;accent-color:var(--accent)}#jump{width:65px;font:inherit;border:1px solid var(--line);border-radius:5px;padding:5px}.nowrap{white-space:nowrap}.status{font-size:12px;margin-bottom:8px}.scope-warning{font-size:12px;color:#99541a}#sourceBack{margin-bottom:8px}.hidden{display:none!important}@media(max-width:750px){main{padding:12px}.controls{grid-template-columns:1fr 1fr}.controls>div:first-child{grid-column:1/-1}.layout{grid-template-columns:1fr}.panel{padding:10px}.board{max-width:380px}.cell{font-size:10px}.cell.given{font-size:18px}}
+</style></head>
+<body><main>
+<header><h1>Sudoku · PC-01</h1><p class="muted">실제 보존 증명 기반 연구용 미리보기. 가상 배치는 실제 판에 적용되지 않습니다.</p></header>
+<div class="controls"><div><label for="sample">연구 사례</label><select id="sample"></select></div><div><label for="mode">설명 방식</label><select id="mode"><option value="A">A · 기존 상세</option><option value="B">B · 간소화</option><option value="C">C · 추론 구성</option><option value="D">D · 근거 참조</option><option value="E" selected>E · 구성 + 근거 참조</option></select></div><div><label for="policy">구성 정책</label><select id="policy"><option value="conservative">Conservative (+0)</option><option value="balanced" selected>Balanced (+1)</option><option value="unrestricted">Unrestricted</option></select></div></div>
+<div class="layout"><section class="panel"><div class="status" id="boardStatus"></div><div id="board" class="board" role="img" aria-label="실제 후보 스냅샷 및 설명 강조"></div><div class="legend"><span class="key in">가상 배치</span><span class="key out">가상 제거</span><span class="key a">추론 A</span><span class="key b">추론 B</span></div><small>보드는 초기 후보 스냅샷에 설명 표시만 합성합니다. 분기가 바뀌어도 실제 판은 수정하지 않습니다.</small></section>
+<section class="panel"><div class="toolbar"><button id="prev">이전</button><span class="counter" id="counter"></span><button id="next">다음</button></div><div class="select-row"><input type="range" id="slider" min="1" max="1" value="1" aria-label="설명 단위 이동"><label for="jump" class="nowrap" style="margin:0">이동</label><input type="number" id="jump" min="1" value="1"></div><div id="explanation" aria-live="polite"></div></section></div>
+<p class="note">이 화면은 설명 계획의 동작과 정보 밀도를 검토하기 위한 독립형 연구 도구입니다. 제품 디자인·출시 성능·인간 이해도를 보증하지 않습니다.</p>
+</main><script>
+const data=/*__DATA__*/null;
+const $=id=>document.getElementById(id), sample=$('sample'), mode=$('mode'), policy=$('policy');
+const labels=['공통 전제 / 단일 증명','경우 1','경우 2'];
+const names=['공통 근거가 있는 추론','근거가 많이 늘어나는 추론','장거리 공통 근거 참조','중간 모순으로 병합 거부'];
+const cellName=i=>`${Math.floor(i/9)+1}행 ${i%9+1}열`, markName=([i,d])=>`${cellName(i)} = ${d}`, candName=([i,d])=>`${cellName(i)}의 ${d}`;
+const unitName=u=>u<9?`${u+1}행`:u<18?`${u-8}열`:`${u-17}번 상자`;
+const unitCells=u=>Array.from({length:81},(_,i)=>i).filter(i=>u<9?Math.floor(i/9)===u:u<18?i%9===u-9:Math.floor(i/27)*3+Math.floor(i%9/3)===u-18);
+const el=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;};
+const button=(text,handler,cls)=>{const b=el('button',text,cls);b.type='button';b.addEventListener('click',handler);return b;};
+let page=0, detail=null, source=null;
+for(const [i,d] of data.entries()){const o=el('option',`${names[i]} · ${d.id.split(':').at(-1)}`);o.value=i;sample.append(o);}
+const active=()=>data[Number(sample.value)], isOriginal=()=>mode.value==='A', canNav=()=>mode.value==='D'||mode.value==='E', isGrouped=()=>mode.value==='C'||mode.value==='E';
+const frames=()=>isOriginal()?active().original:active().pruned;
+const groups=()=>isGrouped()?active().groups[policy.value]:frames().map((_,i)=>[i]);
+const exactVisual=f=>Object.fromEntries(Object.entries(f.visual).map(([k,marks])=>[k,marks.map(mark=>({mark,members:[]}))]));
+const drawBoard=(visual,status)=>{
+    const d=active(), unitSet=new Set(visual.units.flatMap(x=>unitCells(x.mark.unit))), cells=new Set(visual.cells.map(x=>x.mark.cell));
+    const marks=new Map(visual.cands.map(x=>[`${x.mark.cell}:${x.mark.digit}`,x]));
+    const board=$('board');board.replaceChildren();$('boardStatus').textContent=status;
+    for(let i=0;i<81;i++){
+        const c=el('div',undefined,'cell');c.dataset.cell=i;
+        if(unitSet.has(i))c.classList.add('unit');if(cells.has(i))c.classList.add('target');
+        if(Number(d.board[i])){c.classList.add('given');c.textContent=d.board[i];}
+        else for(let digit=1;digit<=9;digit++){
+            const m=marks.get(`${i}:${digit}`), has=Boolean(d.candidates[i]&(1<<(digit-1))), item=el('span',has||m?String(digit):'','cand');
+            if(m){const role=m.mark.role;item.classList.add(['assumed-in','place'].includes(role)?'in':['assumed-out','off','blocked'].includes(role)?'out':'on');if(m.members.length)item.classList.add(m.members.length>1?'member-both':m.members[0]===0?'member-a':'member-b');item.title=`${candName([i,digit])} · ${role}${m.members.length?' · 추론 '+m.members.map(x=>x===0?'A':'B').join(', '):''}`;}
+            c.append(item);
+        }
+        board.append(c);
+    }
+};
+const sourceButton=(id,cls='premise')=>{const d=active(), s=d.scenes[id];const label=`${markName(s.placement)} · ${id+1}장면`;
+    if(!canNav())return el('span',markName(s.placement),cls);
+    const b=button(label,()=>{source=id;render();$('sourceBack').focus();},cls);b.dataset.source=id;return b;
+};
+const showRefs=(node,ids)=>{if(!canNav()||!ids.length)return;const cap=el('p','근거의 출처','muted'), chips=el('div',undefined,'chips');for(const id of ids)chips.append(sourceButton(id));node.append(cap,chips);};
+const scopeLabel=(id,f)=>f.part?.title??(isOriginal()?'단일 증명':labels[active().scenes[id]?.scope]??'결론');
+const showAtomic=(node,id,asSource=false)=>{const f=frames()[id], s=active().scenes[id];node.append(el('div',scopeLabel(id,f),'scope'),el('h2',`원래 장면 ${id+1}`),el('p',f.text,'text'));if(!asSource&&!isOriginal())showRefs(node,active().refs[id]??[]);drawBoard(exactVisual(f),`${asSource?'출처 확인 · ':''}${scopeLabel(id,f)} · 원래 장면 ${id+1}`);};
+const showPair=(node,ids)=>{
+    const d=active(), w=d.windows.find(x=>x.ids[0]===ids[0]);node.append(el('div',labels[w.scope],'scope'),el('h2','같은 선행 상태에서 도출되는 두 싱글'),el('p','아래 두 결과는 서로의 결과에 의존하지 않습니다. 각 추론의 근거는 별도로 확인할 수 있습니다.','muted'));
+    if(w.shared.length){const box=el('div',undefined,'chips');node.append(el('p','공통 근거','muted'));for(const id of w.shared)box.append(sourceButton(id));node.append(box);}
+    for(const [index,f] of w.facts.entries()){
+        const box=el('div',undefined,`fact ${index?'b':'a'}`), title=el('h3',`${index?'B':'A'} · ${markName(f.placement)}`);box.append(title,el('small',f.unit===null?'Naked Single':`Hidden Single · ${unitName(f.unit)}`));
+        const reqs=new Map();for(const r of f.requirements){if(!reqs.has(r.source))reqs.set(r.source,[]);reqs.get(r.source).push(r.candidate);}
+        for(const [src,removed] of reqs){const p=el('div',undefined,'req');if(w.shared.includes(src))p.append(el('strong',`${markName(d.scenes[src].placement)} (공통)`));else p.append(sourceButton(src));p.append(el('span',` → ${removed.map(candName).join(', ')} 제거`));box.append(p);}
+        box.append(el('p',`따라서 ${markName(f.placement)}.`,'req'));
+        const b=button('원래 상세 설명',()=>{detail=f.id;render();$('detailBack').focus();});b.dataset.expand=f.id;box.append(b);node.append(box);
+    }
+    const extra=ids.flatMap(id=>d.scenes[id].extraRemoved);if(extra.length)node.append(el('p','일부 가상 제거는 분기 이전의 공통 제거 표시를 유지한 것이며, 현재 싱글의 필수 근거와는 별개입니다.','note'));
+    drawBoard(w.visual,`${labels[w.scope]} · 구성된 장면 ${ids.map(x=>x+1).join(' + ')}`);
+};
+const render=()=>{
+    const g=groups();page=Math.min(Math.max(page,0),g.length-1);const ids=g[page], node=$('explanation');node.replaceChildren();
+    $('counter').textContent=`${page+1} / ${g.length} 단위`;$('slider').max=g.length;$('slider').value=page+1;$('jump').max=g.length;$('jump').value=page+1;$('prev').disabled=page===0;$('next').disabled=page===g.length-1;policy.disabled=!isGrouped();
+    if(source!==null){const b=button('현재 설명으로 돌아가기',()=>{const id=source;source=null;render();document.querySelector(`[data-source="${id}"]`)?.focus();},'active');b.id='sourceBack';node.append(b,el('p','현재 설명의 근거를 확인하는 중입니다. 가정이나 판 상태를 변경하지 않습니다.','muted'));showAtomic(node,source,true);return;}
+    if(detail!==null){const b=button('두 추론 구성으로 돌아가기',()=>{const id=detail;detail=null;render();document.querySelector(`[data-expand="${id}"]`)?.focus();});b.id='detailBack';node.append(b);showAtomic(node,detail);return;}
+    if(ids.length===2)showPair(node,ids);else showAtomic(node,ids[0]);
+};
+const changePage=x=>{page=x;detail=null;source=null;render();};
+$('prev').addEventListener('click',()=>changePage(page-1));$('next').addEventListener('click',()=>changePage(page+1));$('slider').addEventListener('input',e=>changePage(Number(e.target.value)-1));$('jump').addEventListener('change',e=>changePage(Number(e.target.value)-1));
+for(const x of [sample,mode,policy])x.addEventListener('change',()=>changePage(0));render();
+</script></body></html>
