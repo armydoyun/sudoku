@@ -2,6 +2,34 @@
 
 [설계서](./UX_IMPLEMENTATION_BLUEPRINT.md)(원문 변경 금지, SHA-256 `257b3091…6f9a`)와 [세션 계획](./UX_SESSION_PLAN.md)을 따르는 세션별 기록이다. 최신 요약을 위에 두고, 세션 기록은 아래에 시간 역순으로 쌓는다. 설계와 다른 판단은 "설계 변경 권고(DC)"로 따로 적고 원문은 고치지 않는다.
 
+## S09 — 해법 도감·튜토리얼·학습 코스 (구현 완료, 병합 대기)
+
+- SESSION: S09 / STATUS: 구현 완료(병합 전). BASE_HEAD `5aac4e1`(main, S08 #94 병합 포함). 브랜치 `claude/gallant-albattani-jmd386`, [Draft PR #95](https://github.com/armydoyun/sudoku/pull/95)(S10과 같은 PR, 커밋은 분리).
+- 범위: 7-1(해법 상세), 7-2(학습 요약·독립 성공), 7-3(코스 자유 연습), 7-4(튜토리얼 처음부터).
+
+### 채택한 계약
+
+- **해법 상세 화면**(`js/ui/technique.js`): 도감·코스·퀴즈·결과 어디서 열어도 같은 화면. 요약·예제 장면을 읽기 전용으로 보이고, "연습하기"를 눌러야 연습이 시작된다(닫기·뒤로는 시작하지 않고 저장소를 바꾸지 않는다). 도감 줄은 더 이상 바로 연습으로 가지 않는다(의도한 동작 변경).
+- **학습 출처 `LearningOrigin`**(tutorial · course · glossary · quiz): 연습 칸과 함께 저장된다. 튜토리얼 고정 예제는 `sudoku.tutorial.<단계>`, 일반 연습은 `sudoku.practice.<해법>`로 나뉜다. `practiced` 의미는 그대로다.
+- **TechniqueProgress**(`js/core/skills.js`, 저장 `sudoku.skills`, 백업 키 포함): 독립 성공 = 힌트 없이 목표 해법으로 한 수를 끝낸 것(다른 해법으로 끝내면 `otherTechnique`로 구분). 같은 예제 반복은 익숙함이 아니다. 완료 기록은 `planFinish`가 한 전환에 함께 쓴다(시도 ID 중복 시 한 번만).
+- **코스 자유 연습**: 잠긴 단계도 눌러 "자유 연습"으로 할 수 있다. 코스 완료는 기존 practiced/course-done 규칙만으로 정해지고 자유 연습이 건너뛰게 하지 않는다. 자유 연습 뒤 "코스 목록으로"로 돌아온다.
+- **연습 처음부터**(7-4): 연습 판의 "처음부터"가 같은 예제를 다시 연다. 튜토리얼과 랜덤 연습은 칸이 다르다.
+- 창이 겹칠 때(`#technique`가 `#glossary`·`#quiz`·`#course` 위) 닫을 때 내용을 비워 `.cell` 선택자가 겹치지 않게 했다.
+
+### 검사
+
+- 단위: `skills`·`quiz-session` 신규, `practice`·`progress`·`ledger` 갱신. `eslint`·`tsc`·`prettier --check` 0건.
+- 브라우저: `tests/browser/learning.test.mjs` S09 7건(50개 해법 상세 열림·읽기 전용·저장소 불변, 연습하기를 눌러야 시작, 독립/도움 받은 성공, 코스 자유 연습, 튜토리얼 처음부터 등). S09 시점 전체 151/151 통과(로컬).
+
+### 미검증·남은 일
+
+- 실물 터치·모바일 Safari·실제 스크린 리더는 미검증(Chromium 에뮬레이션만).
+- 해법 예제 장면의 내용 정확성은 기존 해법 테스트(정답 대조)가 보증하며 이 세션에서 새로 증명하지 않았다.
+
+### 다음 세션과 진입 조건
+
+- S10 기록 참고(같은 PR).
+
 ## S08 — 게임 순환 및 기록 개선 (완료)
 
 - BASE_HEAD `383c67b`(main, S07 #93 병합 포함). 브랜치 `claude/stoic-gauss-6hg76l`, [Draft PR #94](https://github.com/armydoyun/sudoku/pull/94). RESULT_HEAD는 PR 본문에 적는다(문서 커밋이 HEAD를 바꾸므로 여기에는 적지 않는다).
