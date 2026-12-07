@@ -21,6 +21,7 @@ test("설정: 모르는 값은 기본값으로", () => {
       scheme: "dark",
       mistakes: "wrong",
       mistakeLimit: 0,
+      showMistakes: true,
       highlightSame: false,
       showTimer: true,
       pad: "hide",
@@ -41,4 +42,66 @@ test("설정: 모르는 값은 기본값으로", () => {
   assert.equal(normalizeSettings({ mistakeLimit: 3 }).mistakeLimit, 3);
   assert.equal(normalizeSettings({ mistakeLimit: 4 }).mistakeLimit, 0, "정해진 횟수만");
   assert.equal(normalizeSettings({ mistakeLimit: "3" }).mistakeLimit, 0);
+});
+
+// ---- S08 6-4: 클래식/편안 프리셋과 오답 횟수 표시 ----
+import {
+  DEFAULT_SETTINGS as DEFAULTS,
+  applyPreset,
+  mistakeAdvice,
+  normalizeSettings as normalize,
+  presetOf,
+} from "../../js/app/settings.js";
+
+test("S08 프리셋: 클래식은 정답에 이어지는 설정 다섯 가지를 한 번에 끄고 무관한 설정은 건드리지 않는다", () => {
+  const custom = {
+    ...DEFAULTS,
+    scheme: "dark",
+    showTimer: false,
+    pad: "show",
+    mistakes: "wrong",
+    mistakeLimit: 5,
+    autoCandidates: true,
+  };
+  const classic = applyPreset(custom, "classic");
+  assert.equal(classic.mistakes, "off");
+  assert.equal(classic.showMistakes, false);
+  assert.equal(classic.mistakeLimit, 0);
+  assert.equal(classic.autoCandidates, false);
+  assert.equal(classic.autoClearNotes, false);
+  assert.equal(classic.scheme, "dark");
+  assert.equal(classic.showTimer, false);
+  assert.equal(classic.pad, "show");
+  assert.deepEqual(classic.keymap, custom.keymap);
+  assert.equal(presetOf(classic), "classic");
+});
+
+test("S08 프리셋: 편안함은 기존 기본 설정과 같은 값이고, 하나라도 바꾸면 개별 설정", () => {
+  const comfort = applyPreset({ ...DEFAULTS, mistakes: "off", autoClearNotes: false }, "comfort");
+  assert.equal(presetOf(DEFAULTS), "comfort");
+  assert.equal(presetOf(comfort), "comfort");
+  assert.equal(comfort.mistakes, DEFAULTS.mistakes);
+  assert.equal(comfort.autoClearNotes, DEFAULTS.autoClearNotes);
+  assert.equal(presetOf({ ...comfort, mistakeLimit: 3 }), "custom");
+  assert.equal(presetOf({ ...applyPreset(comfort, "classic"), showMistakes: true }), "custom");
+});
+
+test("S08 showMistakes: 기본 true, 예전 저장본(필드 없음)과 잘못된 값은 기본값, 켜고 끈 값은 보존", () => {
+  assert.equal(DEFAULTS.showMistakes, true);
+  assert.equal(normalize({}).showMistakes, true);
+  assert.equal(normalize({ mistakes: "wrong", mistakeLimit: 3 }).showMistakes, true);
+  assert.equal(normalize({ showMistakes: "no" }).showMistakes, true);
+  assert.equal(normalize({ showMistakes: false }).showMistakes, false);
+  // 기존 설정은 값이 바뀌지 않는다
+  const old = normalize({ mistakes: "wrong", mistakeLimit: 3, autoClearNotes: false });
+  assert.equal(old.mistakes, "wrong");
+  assert.equal(old.mistakeLimit, 3);
+  assert.equal(old.autoClearNotes, false);
+});
+
+test("S08 조합 안내: 실수 표시를 끄고 실수 제한을 두면 정답이 드러난다고 알린다", () => {
+  assert.equal(mistakeAdvice(DEFAULTS), "");
+  assert.equal(mistakeAdvice(applyPreset(DEFAULTS, "classic")), "");
+  assert.match(mistakeAdvice({ ...DEFAULTS, mistakes: "off", mistakeLimit: 3 }), /정답과 다른 숫자/);
+  assert.match(mistakeAdvice({ ...DEFAULTS, showMistakes: false, mistakeLimit: 5 }), /제한/);
 });
