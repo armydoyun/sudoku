@@ -12,6 +12,7 @@ import { chromium } from "playwright";
 import { build } from "../../tools/build.mjs";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { createGame, place, serializeGame } from "../../js/core/game.js";
+import { canPlace } from "../../js/core/sudoku.js";
 import { findHint } from "../../js/core/hint.js";
 import { dailySeed } from "../../js/core/daily.js";
 import { createPractice, practiceScene } from "../../js/core/practice.js";
@@ -751,10 +752,11 @@ test("숫자 현황: 남은 개수를 보이고, 다 채운 숫자는 체크, �
     await indices(".cell.is-selected"),
     [a, b].sort((x, y) => x - y)
   );
+  // 메모할 숫자는 두 칸 모두에 들어갈 수 있는 것(자동 정리가 켜져 있으면 불가능한 숫자는 메모하지 않는다)
   await page.keyboard.press("n");
-  await page.keyboard.press("5");
+  await page.keyboard.press(String(e));
   await page.keyboard.press("n");
-  for (const i of [a, b]) assert.ok((await cell(page, i).locator(".note").allTextContents()).includes("5"));
+  for (const i of [a, b]) assert.ok((await cell(page, i).locator(".note").allTextContents()).includes(String(e)));
   assert.deepEqual(await indices(".cell.is-digit-focus"), placed);
 
   // 힌트를 보는 동안은 감췄다가 닫으면 다시 보인다
@@ -2074,19 +2076,23 @@ test("칸 옆 숫자판: 오른쪽 클릭·더블클릭으로 칸 옆에 뜨고,
   assert.equal(await cell(page, a).textContent(), "4");
   assert.equal(await isOpen(), false);
 
-  // 더블클릭 → 메모: 숫자를 눌러도 열린 채, 켜진 후보는 눌린 모양
+  // 더블클릭 → 메모: 숫자를 눌러도 열린 채, 켜진 후보는 눌린 모양(지금 판에서 b에 들어갈 수 있는 숫자 둘)
+  const board = puzzle.slice();
+  board[a] = 4;
+  const [x, y] = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => canPlace(board, b, d));
+  assert.ok(y, "b에는 후보가 둘 이상 있다");
   await cell(page, b).dblclick();
   assert.equal(await isOpen(), true);
   await picker.locator(".picker-note").click();
-  await picker.locator('[data-value="2"]').click();
-  await picker.locator('[data-value="7"]').click();
+  await picker.locator(`[data-value="${x}"]`).click();
+  await picker.locator(`[data-value="${y}"]`).click();
   assert.equal(await isOpen(), true);
-  assert.equal(await picker.locator('[data-value="2"]').getAttribute("aria-pressed"), "true");
+  assert.equal(await picker.locator(`[data-value="${x}"]`).getAttribute("aria-pressed"), "true");
   assert.equal(
     await cell(page, b)
       .locator(".note")
       .evaluateAll(n => n.map(x => x.textContent).join("")),
-    "27"
+    `${x}${y}`
   );
   // Esc는 숫자판만 닫는다(게임 화면 그대로)
   await page.keyboard.press("Escape");
@@ -2653,21 +2659,25 @@ test("터치 휴대폰: 숫자 패드와 메모 버튼으로 플레이한다", a
   assert.ok(await page.locator("#pad").isVisible());
   assert.equal(await page.locator("#key-guide").isVisible(), false);
   const empty = puzzle.indexOf(0);
+  // 메모할 숫자: 이 칸에 들어갈 수 있는 숫자 둘(자동 정리가 켜져 있으면 불가능한 숫자는 메모하지 않는다)
+  const [x, y] = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => canPlace(puzzle, empty, d));
+  assert.ok(y);
+  const grid = Array.from({ length: 9 }, (_, k) => (k + 1 === x || k + 1 === y ? String(k + 1) : ""));
   await cell(page, empty).tap();
   await page.locator("#note-mode").tap();
   assert.equal(await page.locator("#note-mode").getAttribute("aria-pressed"), "true");
-  await page.locator('.pad .pad-key[data-value="2"]').tap();
-  await page.locator('.pad .pad-key[data-value="8"]').tap();
-  assert.deepEqual(await cell(page, empty).locator(".note").allTextContents(), ["", "2", "", "", "", "", "", "8", ""]);
+  await page.locator(`.pad .pad-key[data-value="${x}"]`).tap();
+  await page.locator(`.pad .pad-key[data-value="${y}"]`).tap();
+  assert.deepEqual(await cell(page, empty).locator(".note").allTextContents(), grid);
   await page.locator("#note-mode").tap();
   await page.locator(`.pad .pad-key[data-value="${solution[empty]}"]`).tap();
   assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
   await page.locator('.pad .pad-key[data-value="0"]').tap();
-  assert.deepEqual((await cell(page, empty).locator(".note").allTextContents()).filter(Boolean), ["2", "8"]);
+  assert.deepEqual((await cell(page, empty).locator(".note").allTextContents()).filter(Boolean), [x, y].map(String));
   await page.locator("#undo").tap();
   assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
   await page.locator("#redo").tap();
-  assert.deepEqual((await cell(page, empty).locator(".note").allTextContents()).filter(Boolean), ["2", "8"]);
+  assert.deepEqual((await cell(page, empty).locator(".note").allTextContents()).filter(Boolean), [x, y].map(String));
   assert.ok(await page.locator("#redo").isDisabled(), "더 다시 할 것이 없으면 꺼진다");
   await ctx.close();
 });
@@ -3798,17 +3808,22 @@ test("힌트 장면을 앞뒤로 이동하고 화면 크기를 바꿔도 보드�
   assert.deepEqual(await hintGridErrors(page), []);
 });
 
-test("다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고르고 기준 셀 상태로 후보 메모·지우기를 일괄 적용한다", async () => {
+test("다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고르고 후보 메모(혼합이면 넣기·모두 있으면 빼기·Shift+숫자는 빼기)·지우기를 일괄 적용한다", async () => {
   const { ctx, page } = await openApp();
   const { puzzle } = await openPuzzle(page);
   const empties = puzzle.flatMap((d, i) => (d ? [] : [i]));
-  const [a, b, c] = empties;
+  // 세 빈칸 모두에 들어갈 수 있는 숫자 d(자동 정리가 켜져 있으면 불가능한 숫자는 메모하지 않는다)
+  const d = /** @type {number} */ (
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].find(x => empties.filter(i => canPlace(puzzle, i, x)).length >= 3)
+  );
+  const [a, b, c] = empties.filter(i => canPlace(puzzle, i, d));
+  const has = async idx => (await cell(page, idx).locator(".note").allTextContents()).includes(String(d));
 
-  // a에 먼저 메모 4를 넣어 둔다
+  // a에 먼저 메모 d를 넣어 둔다
   await cell(page, a).click();
   await page.keyboard.press("n");
-  await page.keyboard.press("4");
-  assert.deepEqual((await cell(page, a).locator(".note").allTextContents()).filter(Boolean), ["4"]);
+  await page.keyboard.press(String(d));
+  assert.deepEqual((await cell(page, a).locator(".note").allTextContents()).filter(Boolean), [String(d)]);
 
   // Shift+클릭으로 b, c를 추가 → 마지막으로 조작한 c가 기준 셀(head)
   await cell(page, b).click({ modifiers: ["Shift"] });
@@ -3817,17 +3832,24 @@ test("다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고�
   assert.equal(await page.locator(".cell.is-head").getAttribute("data-index"), String(c));
   assert.equal(await page.locator("#key-guide-mode").textContent(), "메모 · 3칸");
 
-  // 기준 셀 c에 4가 없으므로 4를 누르면 세 칸 모두 4를 갖는다
-  await page.keyboard.press("4");
-  for (const idx of [a, b, c]) assert.ok((await cell(page, idx).locator(".note").allTextContents()).includes("4"));
+  // 메모 모드의 Shift+숫자는 명시적 빼기: a에만 있어도 넣지 않고 a에서 뺀다. 되돌리면 a에 돌아온다
+  await page.keyboard.press(`Shift+Digit${d}`);
+  for (const idx of [a, b, c]) assert.equal(await has(idx), false);
+  await page.keyboard.press("z");
+  assert.deepEqual([await has(a), await has(b), await has(c)], [true, false, false]);
+  assert.equal(await page.locator(".cell.is-selected").count(), 3, "되돌려도 고른 칸은 그대로");
 
-  // 이제 기준 셀 c에 4가 있으므로 4를 다시 누르면 세 칸 모두에서 4가 빠진다
-  await page.keyboard.press("4");
+  // 하나라도 없으면(혼합) 기준 셀과 상관없이 세 칸 모두 d를 갖는다
+  await page.keyboard.press(String(d));
+  for (const idx of [a, b, c]) assert.ok(await has(idx));
+
+  // 모두 있으면 d를 다시 누를 때 세 칸 모두에서 빠진다
+  await page.keyboard.press(String(d));
   for (const idx of [a, b, c]) assert.equal(await cell(page, idx).locator(".note").count(), 0);
 
   // 되돌리기 한 번으로 세 칸 모두 복원
   await page.keyboard.press("z");
-  for (const idx of [a, b, c]) assert.ok((await cell(page, idx).locator(".note").allTextContents()).includes("4"));
+  for (const idx of [a, b, c]) assert.ok(await has(idx));
 
   // 지우기 일괄 적용
   await page.keyboard.press("Delete");
@@ -3867,6 +3889,135 @@ test("다중 선택(데스크톱): Shift+클릭·드래그로 여러 칸을 고�
   assert.equal(await page.locator("body").getAttribute("data-screen"), "play");
   assert.equal(await page.locator(".cell.is-selected").count(), 1);
   await ctx.close();
+});
+
+test("후보 메모: 불가능한 숫자는 메모하지 않고 알리며, 자동 후보·비운 칸을 구분하고 메모 해제로 되돌린다", async () => {
+  const { ctx, page, errors } = await openApp();
+  const { puzzle } = await openPuzzle(page);
+  const a = puzzle.indexOf(0);
+  const z = /** @type {number} */ ([1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => !canPlace(puzzle, a, d)));
+  const label = () => cell(page, a).getAttribute("aria-label");
+  await cell(page, a).click();
+  await page.keyboard.press("n");
+  // 자동 정리(기본 켬)에서는 들어갈 수 없는 숫자를 메모하지 않고 이유를 알린다. 되돌리기 기록도 늘지 않는다
+  await page.keyboard.press(String(z));
+  assert.equal(await cell(page, a).locator(".note").count(), 0);
+  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /들어갈 수 없어요/);
+  assert.equal(await page.locator("#undo").isDisabled(), true);
+
+  // 자동 후보 보기를 켜면 메모하지 않은 칸에 가능한 후보가 보이고, 접근성 이름이 "자동 후보"
+  const tools = async () => {
+    await page.keyboard.press("t");
+    await page.locator("#play-tools[open]").waitFor();
+  };
+  await tools();
+  await page.locator("#auto-candidates").click();
+  await page.locator("#play-tools-close").click();
+  const legal = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => canPlace(puzzle, a, d)).map(String);
+  assert.deepEqual((await cell(page, a).locator(".note").allTextContents()).filter(Boolean), legal);
+  assert.ok(await cell(page, a).evaluate(n => n.classList.contains("has-auto-notes")));
+  assert.match((await label()) ?? "", /자동 후보/);
+
+  // 메모 모드 지우기는 일부러 비운 칸: 자동 후보가 다시 나타나지 않고 "메모 비움"
+  await page.keyboard.press("Delete");
+  assert.equal(await cell(page, a).locator(".note").count(), 0);
+  assert.match((await label()) ?? "", /메모 비움/);
+  assert.equal(await cell(page, a).evaluate(n => n.classList.contains("has-auto-notes")), false);
+
+  // 풀이 도구의 메모 해제: 메모하지 않은 칸으로 돌아가 자동 후보가 다시 보인다. 되돌리기로 비운 칸으로
+  await tools();
+  assert.equal(await page.locator("#unset-notes").isDisabled(), false);
+  await page.locator("#unset-notes").click();
+  assert.deepEqual((await cell(page, a).locator(".note").allTextContents()).filter(Boolean), legal);
+  assert.match((await label()) ?? "", /자동 후보/);
+  await page.keyboard.press("z");
+  assert.match((await label()) ?? "", /메모 비움/);
+  await tools();
+  assert.equal(await page.locator("#unset-notes").isDisabled(), false);
+  await page.locator("#play-tools-close").click();
+  // 저장본은 v4: 비운 칸은 작성 1 · 메모 0
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "null"));
+  assert.equal(saved.v, 4);
+  assert.deepEqual([saved.noteDefined[a], saved.notes[a]], ["1", 0]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("저장 v4 전환: v3 판은 원본을 한 번 따로 남기고 이어서 풀며, 읽지 못한 판은 보관함에 그대로 남긴다", async () => {
+  const fixture = JSON.parse(fs.readFileSync(new URL("../fixtures/storage-v3.json", import.meta.url), "utf8"));
+  const { normal } = fixture.profiles;
+  const future = { v: 5, seed: 99, note: "더 새로운 버전의 판" };
+  const { ctx, page, errors } = await openApp();
+  await page.evaluate(
+    ([current, library]) => {
+      localStorage.setItem("sudoku.current", current);
+      localStorage.setItem("sudoku.library", library);
+    },
+    [normal["sudoku.current"], JSON.stringify([...JSON.parse(normal["sudoku.library"]), future])]
+  );
+  await page.reload();
+  await page.locator("#continue-game").waitFor();
+  const read = key => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? "null"), key);
+  const legacy = await read("sudoku.legacy.v3");
+  assert.ok(legacy?.savedAt, "v3 판 저장본을 따로 남긴다");
+  assert.deepEqual(legacy.data["sudoku.current"], JSON.parse(normal["sudoku.current"]));
+  assert.equal(legacy.data["sudoku.library"].length, 4);
+  assert.equal(Object.hasOwn(legacy.data, "sudoku.settings"), false, "판 저장본만");
+
+  // v3 판을 이어서 풀면 v4로 저장된다(메모 0인 칸은 아직 메모하지 않은 칸)
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  const raw = JSON.parse(normal["sudoku.current"]);
+  const blank = [...raw.board].findIndex((d, i) => d === "0" && raw.notes[i] === 0);
+  await cell(page, blank).click();
+  await page.keyboard.press("n");
+  const d = /** @type {number} */ (
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].find(x => canPlace([...raw.board].map(Number), blank, x))
+  );
+  await page.keyboard.press(String(d));
+  const current = await read("sudoku.current");
+  assert.equal(current.v, 4);
+  assert.equal(current.noteDefined[blank], "1");
+  assert.equal(current.noteDefined.length, 81);
+
+  // 다른 퍼즐로 옮기면 풀던 판은 보관함으로 — 읽지 못한 원소는 버리지 않는다. 따로 남긴 v3 원본은 그대로
+  await page.keyboard.press("Escape");
+  await page.locator("body[data-screen='menu']").waitFor();
+  await openPuzzle(page, 777, "easy");
+  const library = await read("sudoku.library");
+  assert.ok(
+    library.some(entry => JSON.stringify(entry) === JSON.stringify(future)),
+    "읽지 못한 원소를 남긴다"
+  );
+  assert.ok(
+    library.some(entry => entry.seed === raw.seed && entry.v === 4),
+    "풀던 판은 v4로 보관"
+  );
+  assert.deepEqual((await read("sudoku.legacy.v3")).data, legacy.data, "한 번만 남긴다");
+
+  assert.deepEqual(errors, []);
+  await ctx.close();
+
+  // 읽지 못한 현재 판(새 프로필): 새 판이 현재 슬롯을 덮기 전에 보관함 원소로 옮겨 둔다
+  const other = await openApp();
+  const stranded = { ...future, seed: 100 };
+  await other.page.evaluate(raw => localStorage.setItem("sudoku.current", JSON.stringify(raw)), stranded);
+  await other.page.reload();
+  await other.page.locator("#mode-list .menu-row").first().waitFor();
+  const library2 = () => other.page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.library") ?? "[]"));
+  assert.deepEqual(await library2(), [stranded]);
+  assert.equal(await other.page.locator("#continue-game").isVisible(), false, "읽지 못한 판은 이어서 하지 않는다");
+  await openPuzzle(other.page, 778, "easy");
+  assert.equal(
+    (await other.page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "null"))).seed,
+    778
+  );
+  assert.deepEqual(await library2(), [stranded]);
+  await other.page.reload();
+  await other.page.locator("#mode-list .menu-row").first().waitFor();
+  assert.deepEqual(await library2(), [stranded], "다시 열어도 한 번만 남긴다");
+  assert.deepEqual(other.errors, []);
+  await other.ctx.close();
 });
 
 test("다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메모·지우기를 일괄 적용한다", async () => {
