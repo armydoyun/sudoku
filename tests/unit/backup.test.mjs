@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { backupFileName, backupProblem, isBackupKey, makeBackup, readBackup } from "../../js/core/backup.js";
 import { normalizeRecords, recordWin } from "../../js/core/records.js";
+import { createGame, serializeGame } from "../../js/core/game.js";
 
 const LEVELS = ["easy", "medium"];
 const records = () => {
@@ -35,7 +36,7 @@ test("백업에는 이 게임의 설정·기록·진행 중인 판·해법 연�
     "2026-12-03T08:00:00.000Z"
   );
   assert.equal(backup.app, "sudoku");
-  assert.equal(backup.version, 1);
+  assert.equal(backup.version, 2, "판 저장본 v4를 담는 백업 — 예전 앱은 더 새로운 버전으로 거절한다");
   assert.deepEqual(Object.keys(backup.data), ["sudoku.records", "sudoku.settings"]);
   assert.equal(backupFileName(backup.savedAt), "sudoku-backup-2026-12-03.json");
 });
@@ -43,7 +44,7 @@ test("백업에는 이 게임의 설정·기록·진행 중인 판·해법 연�
 test("내보낸 파일을 그대로 다시 읽으면 같은 값이고, 무엇이 들었는지 센다", () => {
   const stored = {
     "sudoku.records": records(),
-    "sudoku.library": [{ v: 3, seed: 7 }],
+    "sudoku.library": [serializeGame(createGame(7, "easy"))],
     "sudoku.practice.x-wing": { next: 3 },
     "sudoku.practice.aic": { next: 1 },
   };
@@ -64,7 +65,7 @@ test("가져올 수 없는 파일은 이유를 알려 준다", () => {
   assert.equal(reason("{not json"), "json");
   assert.equal(reason(JSON.stringify({ app: "tetri-sharp", version: 1, data: {} })), "app");
   assert.equal(reason(JSON.stringify([1, 2])), "app");
-  assert.equal(reason(JSON.stringify({ app: "sudoku", version: 2, data: { "sudoku.records": {} } })), "version");
+  assert.equal(reason(JSON.stringify({ app: "sudoku", version: 3, data: { "sudoku.records": {} } })), "version");
   assert.equal(reason(JSON.stringify({ app: "sudoku", version: 1, data: { "other.key": 1 } })), "empty");
   // 모르는 키는 버리고 아는 키만 가져온다
   const check = readBackup(
@@ -72,5 +73,16 @@ test("가져올 수 없는 파일은 이유를 알려 준다", () => {
     LEVELS
   );
   assert.ok(check.ok && Object.keys(check.data).join() === "sudoku.settings");
-  for (const r of /** @type {const} */ (["json", "app", "version", "empty"])) assert.ok(backupProblem(r).length > 5);
+  // 담긴 판을 하나라도 열 수 없으면(손상·더 새로운 저장본) 아무것도 가져오지 않는다
+  const game = serializeGame(createGame(7, "easy"));
+  const withGames = (/** @type {Record<string, unknown>} */ data) =>
+    reason(JSON.stringify({ app: "sudoku", version: 2, data: { "sudoku.settings": {}, ...data } }));
+  assert.equal(withGames({ "sudoku.current": game, "sudoku.library": [game] }), "ok");
+  assert.equal(withGames({ "sudoku.current": { ...game, v: 5 } }), "game");
+  assert.equal(withGames({ "sudoku.library": [game, { v: 3, seed: 7 }] }), "game");
+  assert.equal(withGames({ "sudoku.library": game }), "game", "보관함은 판 목록");
+  assert.equal(withGames({ "sudoku.practice.x-wing": { ...game, board: "1".repeat(81) } }), "game");
+  assert.equal(withGames({ "sudoku.practice.x-wing": { next: 2, practiced: true } }), "ok", "끝낸 표시는 판이 아니다");
+  for (const r of /** @type {const} */ (["json", "app", "version", "empty", "game"]))
+    assert.ok(backupProblem(r).length > 5);
 });

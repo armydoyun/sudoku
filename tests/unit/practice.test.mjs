@@ -66,7 +66,7 @@ for (const { id, find } of ALL_TECHNIQUES) {
           return ++checked === 32;
         });
       }
-      applyHintStep(game, scene.step, scene.cands);
+      applyHintStep(game, scene.step);
       assert.deepEqual(practiceProgress(game, scene), { complete: true, correction: null });
       assert.ok(game.board.includes(0));
     }
@@ -145,7 +145,7 @@ test("후보 제거 연습은 목표 후보와 함께 다른 후보를 지우면
   const [[cell, digit]] = scene.step.eliminations;
   const other = digitsOf(game.notes[cell]).find(candidate => candidate !== digit);
   toggleNote(game, cell, other);
-  applyHintStep(game, scene.step, scene.cands);
+  applyHintStep(game, scene.step);
   const restored = restoreGame(serializeGame(game), ["hard"]);
   assert.equal(restored.practice, "x-wing");
   assert.deepEqual(practiceProgress(restored, scene), {

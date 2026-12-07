@@ -97,6 +97,8 @@ const pickHintGame = g => ({
   solution: g.solution,
   board: g.board,
   notes: g.notes,
+  noteDefined: g.noteDefined,
+  practiceCandidates: g.practiceCandidates,
 });
 
 /**

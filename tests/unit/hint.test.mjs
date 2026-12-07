@@ -33,6 +33,12 @@ import {
 import { EASTER_MONSTER } from "../helpers/puzzles.mjs";
 import { DEFAULT_KEYMAP, sanitizeKeymap } from "../../js/input/keymap.js";
 
+/** 빈칸마다 메모를 직접 적은 판으로 만든다(풀이기 후보를 그대로 내 메모로) @param {import("../../js/core/game.js").Game} game @param {number[]} cands */
+const writeNotes = (game, cands) => {
+  game.notes = [...cands];
+  game.noteDefined = game.board.map(v => (v ? 0 : 1));
+};
+
 test("막힌 판에서도 답 공개 전에 후보 제거와 한 번의 되돌리기를 제공한다", () => {
   for (const [seed, moves] of [
     [101, 18],
@@ -42,12 +48,12 @@ test("막힌 판에서도 답 공개 전에 후보 제거와 한 번의 되돌�
     const grid = createGrid(puzzle);
     for (let move = 0; move < moves; move++) applyStep(grid, nextHintStep(grid).step);
     const game = createGame(seed, "expert-plus", { puzzle: grid.values, solution });
-    game.notes = [...grid.cands];
+    writeNotes(game, grid.cands);
     const next = findNextStep(game);
     assert.equal(next.kind, "next");
     assert.ok(["death-blossom", "forcing-chain"].includes(next.scene.step.technique));
     assert.ok(["next", "step"].includes(findHint(game).kind));
-    assert.ok(applyHintStep(game, next.scene.step, next.scene.cands));
+    assert.ok(applyHintStep(game, next.scene.step));
     const [[cell, digit]] = next.scene.step.eliminations;
     assert.equal(game.notes[cell] & bit(digit), 0);
     undo(game);
@@ -63,8 +69,11 @@ test("Easter Monster: 두 게임 힌트 모두 답 보기 없이 직접 입력 �
     for (let move = 0; move < 200 && !isComplete(game); move++) {
       const hint = getHint(game);
       assert.ok(hint?.kind === "next" || hint?.kind === "step", `${getHint.name} ${move}: ${hint?.kind}`);
-      if (hint.kind === "next") assert.ok(applyHintStep(game, hint.scene.step, hint.scene.cands));
-      else place(game, hint.cell, hint.digit, { erase: hint.scenes.flatMap(({ step }) => step.eliminations) });
+      if (hint.kind === "next") assert.ok(applyHintStep(game, hint.scene.step));
+      else {
+        const eliminations = hint.scenes.flatMap(({ step }) => step.eliminations);
+        assert.ok(applyHintStep(game, { placements: [[hint.cell, hint.digit]], eliminations }));
+      }
     }
     assert.ok(isComplete(game), getHint.name);
     assert.deepEqual(game.board, solution);
@@ -115,7 +124,7 @@ for (const level of /** @type {const} */ (["easy", "medium", "hard", "expert"]))
       for (const [c, d] of step.placements) assert.equal(g.solution[c], d);
       for (const [c, d] of step.eliminations) assert.notEqual(g.solution[c], d);
       used.add(TECHNIQUE_BY_ID[step.technique].tier);
-      assert.ok(applyHintStep(g, step, h.scene.cands), "판이나 메모가 바뀐다");
+      assert.ok(applyHintStep(g, step), "판이나 메모가 바뀐다");
     }
     assert.ok(isComplete(g));
     assert.equal(Math.max(...used), TIER[level]);
@@ -133,11 +142,15 @@ test("다음 한 수는 내 메모를 따른다: 이미 지운 후보는 다시 
   const first = findNextStep(g);
   assert.ok(first?.kind === "next" && first.scene.step.eliminations.length);
   if (first?.kind !== "next") return;
-  const before = { notes: g.notes.slice(), history: g.history.length };
-  applyHintStep(g, first.scene.step, first.scene.cands);
-  // 메모가 없던 칸은 힌트가 본 후보로 채운 뒤 지웠다
+  const before = { notes: g.notes.slice(), defined: g.noteDefined.slice(), history: g.history.length };
+  applyHintStep(g, first.scene.step);
+  // 메모하지 않았던 칸은 힌트가 본 후보(논리 후보)를 메모로 적은 뒤 지웠다
   for (const [c, d] of first.scene.step.eliminations) {
-    assert.ok(g.notes[c], "메모가 생겼다");
+    assert.equal(g.noteDefined[c], 1, "메모가 생겼다");
+    assert.equal(
+      g.notes[c],
+      first.scene.cands[c] & ~first.scene.step.eliminations.filter(([x]) => x === c).reduce((m, [, y]) => m | bit(y), 0)
+    );
     assert.equal(g.notes[c] & bit(d), 0, "지운 후보");
   }
   assert.equal(g.history.length, before.history + 1);
@@ -148,7 +161,7 @@ test("다음 한 수는 내 메모를 따른다: 이미 지운 후보는 다시 
     "같은 제거를 되풀이하지 않는다"
   );
   undo(g);
-  assert.deepEqual(g.notes, before.notes);
+  assert.deepEqual({ notes: g.notes, defined: g.noteDefined }, { notes: before.notes, defined: before.defined });
 });
 
 test("틀린 숫자, 정답이 빠진 메모 순서로 먼저 알린다", () => {
@@ -158,31 +171,32 @@ test("틀린 숫자, 정답이 빠진 메모 순서로 먼저 알린다", () => 
   place(g, right, g.solution[right]);
   // 정답이 빠진 메모
   const other = (g.solution[noted] % 9) + 1;
-  toggleNote(g, noted, other);
+  toggleNote(g, noted, other, { autoClear: false });
   assert.deepEqual(findHint(g), { kind: "notes", cells: [noted] });
   assert.deepEqual(findNextStep(g), { kind: "notes", cells: [noted] });
   place(g, wrong, (g.solution[wrong] % 9) + 1);
   assert.deepEqual(findHint(g), { kind: "mistake", cells: [wrong] });
   // 메모 고치기: 판에서 계산한 후보로
   const cands = createGrid(g.board).cands;
-  assert.ok(resetNotes(g, [noted], cands));
+  assert.ok(resetNotes(g, [noted]));
   assert.equal(g.notes[noted], cands[noted]);
 });
 
-test("후보 채우기: 빈칸마다 후보를 적고, 내가 지운 후보는 되살리지 않으며, 되돌리기 한 번", () => {
+test("후보 채우기: 메모하지 않은 빈칸마다 후보를 적고, 내가 지운 후보는 되살리지 않으며, 되돌리기 한 번", () => {
   const g = createGame(9, "easy");
   const empty = g.puzzle.indexOf(0);
   const cands = createGrid(g.board).cands;
   const keep = cands[empty] & -cands[empty]; // 가장 작은 후보 하나만 남긴 메모
   for (let d = 1; d <= 9; d++) if (keep & bit(d)) toggleNote(g, empty, d);
   const history = g.history.length;
-  assert.ok(fillNotes(g, cands));
+  assert.ok(fillNotes(g));
   assert.equal(g.history.length, history + 1);
   assert.equal(g.notes[empty], keep, "메모가 있던 칸은 그대로");
   g.board.forEach((v, i) => !v && i !== empty && assert.equal(g.notes[i], cands[i]));
-  assert.equal(fillNotes(g, cands), false, "더 채울 것이 없다");
+  assert.equal(fillNotes(g), false, "더 채울 것이 없다");
   undo(g);
   assert.equal(g.notes.filter(Boolean).length, 1);
+  assert.equal(g.noteDefined.filter(Boolean).length, 1);
 });
 
 test("다 채운 판에는 힌트가 없다", () => {
@@ -214,7 +228,7 @@ test("기존 해법이 막힌 직접 입력 판에서 추가 해법을 논리 �
   assert.equal(original.solved, false);
   const game = createGame(1, "expert", { puzzle, solution, custom: true });
   game.board = original.grid.values;
-  game.notes = original.grid.cands;
+  writeNotes(game, original.grid.cands);
   const hint = findNextStep(game);
   assert.equal(hint.kind, "next");
   assert.equal(hint.scene.step.technique, "hidden-rectangle");
@@ -321,13 +335,29 @@ test("힌트 설명 레퍼런스: 그룹(A·B·C), 중심·날개, 링크, 지�
 
 test("Worker 힌트 작업: runTask('hint' | 'nextStep')는 findHint · findNextStep과 같고 구조화 복제 후에도 같다", () => {
   const game = createGame(4242, "expert");
-  const pick = { puzzle: game.puzzle, solution: game.solution, board: game.board, notes: game.notes };
-  for (const [task, fn] of /** @type {const} */ ([
-    ["hint", findHint],
-    ["nextStep", findNextStep],
-  ])) {
-    const actual = runTask(task, [pick]);
-    assert.deepEqual(actual, fn(game));
-    assert.deepEqual(structuredClone(actual), actual);
-  }
+  /** @param {import("../../js/core/game.js").Game} g */
+  const pick = g => ({
+    puzzle: g.puzzle,
+    solution: g.solution,
+    board: g.board,
+    notes: g.notes,
+    noteDefined: g.noteDefined,
+    practiceCandidates: g.practiceCandidates,
+  });
+  const check = (/** @type {import("../../js/core/game.js").Game} */ g) => {
+    for (const [task, fn] of /** @type {const} */ ([
+      ["hint", findHint],
+      ["nextStep", findNextStep],
+    ])) {
+      const actual = runTask(task, [structuredClone(pick(g))]);
+      assert.deepEqual(actual, fn(g));
+      assert.deepEqual(structuredClone(actual), actual);
+    }
+  };
+  check(game);
+  // N23: 직접 정한 메모(일부 후보를 지운 칸)와 메모하지 않은 칸이 섞여도 같다
+  const first = findNextStep(game);
+  assert.ok(first?.kind === "next");
+  if (first?.kind === "next") applyHintStep(game, first.scene.step);
+  check(game);
 });

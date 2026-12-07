@@ -47,26 +47,43 @@ import { techniqueName, techniqueTier } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
 import { newAchievements } from "./core/achievements.js";
 import { readBackup } from "./core/backup.js";
-import { downloadBackup, restoreBackup } from "./app/backup.js";
+import { downloadBackup, preserveLegacySaves, restoreBackup } from "./app/backup.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
 /** @typedef {import("./core/game.js").Game} Game */
 
 let settings = normalizeSettings(load(KEYS.settings));
 let records = normalizeRecords(load(KEYS.records), DIFFICULTY_ORDER);
+preserveLegacySaves();
+const storedCurrent = load(KEYS.current);
 /** @type {Game | null} */
-let saved = restoreGame(load(KEYS.current), DIFFICULTY_ORDER);
+let saved = restoreGame(storedCurrent, DIFFICULTY_ORDER);
 const storedLibrary = load(KEYS.library);
 /** @type {Map<string, Game>} */
 const library = new Map();
+/**
+ * 읽지 못한 보관함 원소(손상됐거나 더 새로운 버전의 판): 보관함을 다시 쓸 때도 버리지 않고 그대로 앞에 남긴다.
+ * 읽지 못한 진행 중인 판도 여기로 옮겨 두어, 새 판이 현재 슬롯을 덮어써도 사라지지 않게 한다
+ * @type {unknown[]}
+ */
+const unreadable = [];
 if (Array.isArray(storedLibrary)) {
   for (const raw of storedLibrary) {
     const g = restoreGame(raw, DIFFICULTY_ORDER);
     if (g && !g.practice) library.set(linkHash(g), g);
+    else if (!g) unreadable.push(raw);
   }
 }
 /** @param {Map<string, Game>} next */
-const writeLibrary = next => save(KEYS.library, next.size ? [...next.values()].map(serializeGame) : null);
+const writeLibrary = next =>
+  save(KEYS.library, next.size || unreadable.length ? [...unreadable, ...[...next.values()].map(serializeGame)] : null);
+if (storedCurrent !== null && !saved) {
+  const text = JSON.stringify(storedCurrent);
+  if (!unreadable.some(raw => JSON.stringify(raw) === text)) {
+    unreadable.push(storedCurrent);
+    if (!writeLibrary(library)) unreadable.pop();
+  }
+}
 
 /** @param {string} key */
 const removeFromLibrary = key => {
@@ -477,7 +494,11 @@ $("print-game").addEventListener("click", () => {
   if (!g) return;
   openPrint(printDialog, {
     nextSeed: randomSeed,
-    source: { game: g, name: g.practice ? practiceTitle(g.practice) : puzzleName(g) },
+    source: {
+      game: g,
+      name: g.practice ? practiceTitle(g.practice) : puzzleName(g),
+      view: { autoClear: settings.autoClearNotes, autoCandidates: settings.autoCandidates },
+    },
   });
 });
 $("open-worksheet").addEventListener("click", () => openPrint(printDialog, { nextSeed: randomSeed }));
