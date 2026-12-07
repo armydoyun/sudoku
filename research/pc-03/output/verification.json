@@ -1,0 +1,47 @@
+{
+  "verifiedCases": 9,
+  "verifiedSlots": 54,
+  "caseConditionPositionCells": 81,
+  "observationsPerCell": 2,
+  "controlsRejected": [
+    "modified-atomic-frame",
+    "lost-atomic-frame",
+    "missing-AND-in-answer-key",
+    "invalid-witness-scope",
+    "wrong-terminal-key",
+    "repeated-puzzle",
+    "unbalanced-assignment"
+  ],
+  "progressiveAccounting": {
+    "baseline": {
+      "cases": 44,
+      "atomicViews": 1224,
+      "groupLabels": 1162,
+      "pairedGroups": 62,
+      "linearForwardTransitions": 1180,
+      "groupedForwardTransitions": 1180,
+      "scope": "original visual states only; no extra overview or recap, no human data"
+    },
+    "holdout": {
+      "cases": 121,
+      "atomicViews": 3744,
+      "groupLabels": 3584,
+      "pairedGroups": 160,
+      "linearForwardTransitions": 3623,
+      "groupedForwardTransitions": 3623,
+      "scope": "original visual states only; no extra overview or recap, no human data"
+    },
+    "all": {
+      "cases": 165,
+      "atomicViews": 4968,
+      "groupLabels": 4746,
+      "pairedGroups": 222,
+      "linearForwardTransitions": 4803,
+      "groupedForwardTransitions": 4803,
+      "scope": "original visual states only; no extra overview or recap, no human data"
+    }
+  },
+  "totalPilotAtoms": 176,
+  "totalPilotCompactPairs": 9,
+  "humanParticipants": 0
+}
