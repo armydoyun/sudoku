@@ -1,0 +1,34 @@
+{
+  "cases": 165,
+  "replays": 990,
+  "championReplays": 424,
+  "controls": [
+    "wrong-root",
+    "duplicate-branch",
+    "changed-root-reason",
+    "changed-fixed-split",
+    "false-terminal",
+    "state-cap",
+    "support-cap",
+    "split-trial-cap"
+  ],
+  "verified": [
+    "set replay",
+    "same direct effect",
+    "S subsequence exact leaves",
+    "A same root",
+    "V checkpoint",
+    "L linear or fallback",
+    "budget counter bounds",
+    "frame count",
+    "hidden count",
+    "evidence requirements",
+    "depth",
+    "champion constraints"
+  ],
+  "limitations": [
+    "coverage copied from JS frame metrics, not independently reconstructed",
+    "champion optimality among discarded candidates not independently verified",
+    "budget counters not independently instrumented"
+  ]
+}

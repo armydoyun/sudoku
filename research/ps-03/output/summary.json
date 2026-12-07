@@ -1,0 +1,567 @@
+{
+  "baseline": {
+    "cases": 44,
+    "splitCases": 21,
+    "policies": {
+      "C512": {
+        "frames": 936,
+        "splitFrames": 683,
+        "improved": 0,
+        "rootPlacements": 142,
+        "hidden": 502,
+        "requirements": 1650,
+        "depthP95": 17,
+        "coverageP95": 19,
+        "hiddenIncreases": 0,
+        "depthIncreases": 0,
+        "coverageIncreases": 0,
+        "removedSplits": 0
+      },
+      "S": {
+        "frames": 929,
+        "splitFrames": 676,
+        "improved": 4,
+        "rootPlacements": 135,
+        "hidden": 497,
+        "requirements": 1638,
+        "depthP95": 17,
+        "coverageP95": 19,
+        "hiddenIncreases": 0,
+        "depthIncreases": 0,
+        "coverageIncreases": 0,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 0,
+          "replay": 1667,
+          "supports": 0,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "exhausted": 0,
+          "qualityChecks": 0,
+          "qualityMs": 0,
+          "trials": 0,
+          "terminals": 0,
+          "deadEnds": 0,
+          "limitStops": 0
+        },
+        "msP50": 0.0675220000000536,
+        "msP95": 0.8960210000000046
+      },
+      "A": {
+        "frames": 894,
+        "splitFrames": 641,
+        "improved": 12,
+        "rootPlacements": 135,
+        "hidden": 489,
+        "requirements": 1565,
+        "depthP95": 15,
+        "coverageP95": 19,
+        "hiddenIncreases": 3,
+        "depthIncreases": 2,
+        "coverageIncreases": 9,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 15350,
+          "replay": 16937,
+          "supports": 465544,
+          "splitTrials": 605,
+          "splitOptions": 932,
+          "completedSplits": 121,
+          "exhausted": 12,
+          "qualityChecks": 0,
+          "qualityMs": 0,
+          "trials": 1705,
+          "terminals": 753,
+          "deadEnds": 945,
+          "limitStops": 2
+        },
+        "msP50": 14.32480600000008,
+        "msP95": 19.710138999999998
+      },
+      "V": {
+        "frames": 902,
+        "splitFrames": 649,
+        "improved": 6,
+        "rootPlacements": 132,
+        "hidden": 495,
+        "requirements": 1570,
+        "depthP95": 15,
+        "coverageP95": 19,
+        "hiddenIncreases": 1,
+        "depthIncreases": 1,
+        "coverageIncreases": 2,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 19510,
+          "replay": 17769,
+          "supports": 633935,
+          "splitTrials": 693,
+          "splitOptions": 2262,
+          "completedSplits": 101,
+          "exhausted": 14,
+          "qualityChecks": 55,
+          "qualityMs": 67.21998200000003,
+          "trials": 1920,
+          "terminals": 728,
+          "deadEnds": 1154,
+          "limitStops": 30
+        },
+        "msP50": 16.932698999999957,
+        "msP95": 25.60048299999994
+      },
+      "L": {
+        "frames": 936,
+        "splitFrames": 683,
+        "improved": 0,
+        "rootPlacements": 142,
+        "hidden": 502,
+        "requirements": 1650,
+        "depthP95": 17,
+        "coverageP95": 19,
+        "hiddenIncreases": 0,
+        "depthIncreases": 0,
+        "coverageIncreases": 0,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 1980,
+          "replay": 0,
+          "supports": 40104,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "exhausted": 0,
+          "qualityChecks": 0,
+          "qualityMs": 0,
+          "trials": 252,
+          "terminals": 0,
+          "deadEnds": 252,
+          "limitStops": 0
+        },
+        "msP50": 0.8996970000000601,
+        "msP95": 3.601150999999959
+      },
+      "Best": {
+        "frames": 893,
+        "splitFrames": 640,
+        "improved": 12,
+        "rootPlacements": 132,
+        "hidden": 488,
+        "requirements": 1564,
+        "depthP95": 15,
+        "coverageP95": 19,
+        "hiddenIncreases": 3,
+        "depthIncreases": 2,
+        "coverageIncreases": 8,
+        "removedSplits": 0
+      }
+    },
+    "champions": [
+      {
+        "splitFrames": 649,
+        "hidden": 328,
+        "improvedVsS": 5
+      },
+      {
+        "splitFrames": 650,
+        "hidden": 321,
+        "improvedVsS": 4
+      },
+      {
+        "splitFrames": 652,
+        "hidden": 327,
+        "improvedVsS": 3
+      },
+      {
+        "splitFrames": 650,
+        "hidden": 321,
+        "improvedVsS": 4
+      }
+    ],
+    "VEarlierRoot": 1,
+    "AChanged": 12,
+    "distinctChampionProofs": {
+      "1": 16,
+      "2": 5
+    }
+  },
+  "holdout": {
+    "cases": 121,
+    "splitCases": 85,
+    "policies": {
+      "C512": {
+        "frames": 3074,
+        "splitFrames": 2637,
+        "improved": 0,
+        "rootPlacements": 652,
+        "hidden": 1535,
+        "requirements": 5985,
+        "depthP95": 20,
+        "coverageP95": 23,
+        "hiddenIncreases": 0,
+        "depthIncreases": 0,
+        "coverageIncreases": 0,
+        "removedSplits": 0
+      },
+      "S": {
+        "frames": 3051,
+        "splitFrames": 2614,
+        "improved": 14,
+        "rootPlacements": 629,
+        "hidden": 1519,
+        "requirements": 5940,
+        "depthP95": 20,
+        "coverageP95": 23,
+        "hiddenIncreases": 0,
+        "depthIncreases": 0,
+        "coverageIncreases": 0,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 0,
+          "replay": 6749,
+          "supports": 0,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "exhausted": 2,
+          "qualityChecks": 0,
+          "qualityMs": 0,
+          "trials": 0,
+          "terminals": 0,
+          "deadEnds": 0,
+          "limitStops": 0
+        },
+        "msP50": 0.06792199999972581,
+        "msP95": 0.4882760000000417
+      },
+      "A": {
+        "frames": 2935,
+        "splitFrames": 2498,
+        "improved": 37,
+        "rootPlacements": 629,
+        "hidden": 1430,
+        "requirements": 5658,
+        "depthP95": 18,
+        "coverageP95": 24,
+        "hiddenIncreases": 2,
+        "depthIncreases": 8,
+        "coverageIncreases": 16,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 60710,
+          "replay": 62739,
+          "supports": 1544271,
+          "splitTrials": 2703,
+          "splitOptions": 3297,
+          "completedSplits": 522,
+          "exhausted": 38,
+          "qualityChecks": 0,
+          "qualityMs": 0,
+          "trials": 7551,
+          "terminals": 3243,
+          "deadEnds": 4288,
+          "limitStops": 3
+        },
+        "msP50": 11.110548999999992,
+        "msP95": 15.486648999999943
+      },
+      "V": {
+        "frames": 2943,
+        "splitFrames": 2506,
+        "improved": 38,
+        "rootPlacements": 591,
+        "hidden": 1429,
+        "requirements": 5674,
+        "depthP95": 19,
+        "coverageP95": 24,
+        "hiddenIncreases": 4,
+        "depthIncreases": 5,
+        "coverageIncreases": 11,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 78906,
+          "replay": 67109,
+          "supports": 2239782,
+          "splitTrials": 3074,
+          "splitOptions": 7633,
+          "completedSplits": 445,
+          "exhausted": 48,
+          "qualityChecks": 233,
+          "qualityMs": 163.54719900000202,
+          "trials": 8282,
+          "terminals": 3056,
+          "deadEnds": 5161,
+          "limitStops": 37
+        },
+        "msP50": 14.692690999999968,
+        "msP95": 21.511325999999826
+      },
+      "L": {
+        "frames": 3074,
+        "splitFrames": 2637,
+        "improved": 0,
+        "rootPlacements": 652,
+        "hidden": 1535,
+        "requirements": 5985,
+        "depthP95": 20,
+        "coverageP95": 23,
+        "hiddenIncreases": 0,
+        "depthIncreases": 0,
+        "coverageIncreases": 0,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 8820,
+          "replay": 0,
+          "supports": 183571,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "exhausted": 0,
+          "qualityChecks": 0,
+          "qualityMs": 0,
+          "trials": 1020,
+          "terminals": 0,
+          "deadEnds": 1020,
+          "limitStops": 0
+        },
+        "msP50": 0.8776339999999436,
+        "msP95": 2.7853109999996377
+      },
+      "Best": {
+        "frames": 2930,
+        "splitFrames": 2493,
+        "improved": 41,
+        "rootPlacements": 610,
+        "hidden": 1423,
+        "requirements": 5642,
+        "depthP95": 18,
+        "coverageP95": 24,
+        "hiddenIncreases": 4,
+        "depthIncreases": 8,
+        "coverageIncreases": 16,
+        "removedSplits": 0
+      }
+    },
+    "champions": [
+      {
+        "splitFrames": 2506,
+        "hidden": 1174,
+        "improvedVsS": 30
+      },
+      {
+        "splitFrames": 2517,
+        "hidden": 1168,
+        "improvedVsS": 26
+      },
+      {
+        "splitFrames": 2556,
+        "hidden": 1225,
+        "improvedVsS": 14
+      },
+      {
+        "splitFrames": 2521,
+        "hidden": 1161,
+        "improvedVsS": 26
+      }
+    ],
+    "VEarlierRoot": 9,
+    "AChanged": 30,
+    "distinctChampionProofs": {
+      "1": 64,
+      "2": 19,
+      "3": 2
+    }
+  },
+  "all": {
+    "cases": 165,
+    "splitCases": 106,
+    "policies": {
+      "C512": {
+        "frames": 4010,
+        "splitFrames": 3320,
+        "improved": 0,
+        "rootPlacements": 794,
+        "hidden": 2037,
+        "requirements": 7635,
+        "depthP95": 19,
+        "coverageP95": 23,
+        "hiddenIncreases": 0,
+        "depthIncreases": 0,
+        "coverageIncreases": 0,
+        "removedSplits": 0
+      },
+      "S": {
+        "frames": 3980,
+        "splitFrames": 3290,
+        "improved": 18,
+        "rootPlacements": 764,
+        "hidden": 2016,
+        "requirements": 7578,
+        "depthP95": 19,
+        "coverageP95": 23,
+        "hiddenIncreases": 0,
+        "depthIncreases": 0,
+        "coverageIncreases": 0,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 0,
+          "replay": 8416,
+          "supports": 0,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "exhausted": 2,
+          "qualityChecks": 0,
+          "qualityMs": 0,
+          "trials": 0,
+          "terminals": 0,
+          "deadEnds": 0,
+          "limitStops": 0
+        },
+        "msP50": 0.0675220000000536,
+        "msP95": 0.4978110000001834
+      },
+      "A": {
+        "frames": 3829,
+        "splitFrames": 3139,
+        "improved": 49,
+        "rootPlacements": 764,
+        "hidden": 1919,
+        "requirements": 7223,
+        "depthP95": 18,
+        "coverageP95": 24,
+        "hiddenIncreases": 5,
+        "depthIncreases": 10,
+        "coverageIncreases": 25,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 76060,
+          "replay": 79676,
+          "supports": 2009815,
+          "splitTrials": 3308,
+          "splitOptions": 4229,
+          "completedSplits": 643,
+          "exhausted": 50,
+          "qualityChecks": 0,
+          "qualityMs": 0,
+          "trials": 9256,
+          "terminals": 3996,
+          "deadEnds": 5233,
+          "limitStops": 5
+        },
+        "msP50": 11.3728329999999,
+        "msP95": 16.859228999999686
+      },
+      "V": {
+        "frames": 3845,
+        "splitFrames": 3155,
+        "improved": 44,
+        "rootPlacements": 723,
+        "hidden": 1924,
+        "requirements": 7244,
+        "depthP95": 18,
+        "coverageP95": 24,
+        "hiddenIncreases": 5,
+        "depthIncreases": 6,
+        "coverageIncreases": 13,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 98416,
+          "replay": 84878,
+          "supports": 2873717,
+          "splitTrials": 3767,
+          "splitOptions": 9895,
+          "completedSplits": 546,
+          "exhausted": 62,
+          "qualityChecks": 288,
+          "qualityMs": 230.76718100000204,
+          "trials": 10202,
+          "terminals": 3784,
+          "deadEnds": 6315,
+          "limitStops": 67
+        },
+        "msP50": 15.065874000000008,
+        "msP95": 23.11194999999998
+      },
+      "L": {
+        "frames": 4010,
+        "splitFrames": 3320,
+        "improved": 0,
+        "rootPlacements": 794,
+        "hidden": 2037,
+        "requirements": 7635,
+        "depthP95": 19,
+        "coverageP95": 23,
+        "hiddenIncreases": 0,
+        "depthIncreases": 0,
+        "coverageIncreases": 0,
+        "removedSplits": 0,
+        "work": {
+          "propagation": 10800,
+          "replay": 0,
+          "supports": 223675,
+          "splitTrials": 0,
+          "splitOptions": 0,
+          "completedSplits": 0,
+          "exhausted": 0,
+          "qualityChecks": 0,
+          "qualityMs": 0,
+          "trials": 1272,
+          "terminals": 0,
+          "deadEnds": 1272,
+          "limitStops": 0
+        },
+        "msP50": 0.8776339999999436,
+        "msP95": 2.895727000000079
+      },
+      "Best": {
+        "frames": 3823,
+        "splitFrames": 3133,
+        "improved": 53,
+        "rootPlacements": 742,
+        "hidden": 1911,
+        "requirements": 7206,
+        "depthP95": 18,
+        "coverageP95": 24,
+        "hiddenIncreases": 7,
+        "depthIncreases": 10,
+        "coverageIncreases": 24,
+        "removedSplits": 0
+      }
+    },
+    "champions": [
+      {
+        "splitFrames": 3155,
+        "hidden": 1502,
+        "improvedVsS": 35
+      },
+      {
+        "splitFrames": 3167,
+        "hidden": 1489,
+        "improvedVsS": 30
+      },
+      {
+        "splitFrames": 3208,
+        "hidden": 1552,
+        "improvedVsS": 17
+      },
+      {
+        "splitFrames": 3171,
+        "hidden": 1482,
+        "improvedVsS": 30
+      }
+    ],
+    "VEarlierRoot": 10,
+    "AChanged": 42,
+    "distinctChampionProofs": {
+      "1": 80,
+      "2": 24,
+      "3": 2
+    }
+  },
+  "fixedpoints": {
+    "certified": 106,
+    "maxPlacements": 28,
+    "minPlacements": 2
+  }
+}
