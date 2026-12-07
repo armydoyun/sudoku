@@ -2,11 +2,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GLOSSARY_GROUPS, NAME_NOTE, SUMMARY } from "../../js/core/glossary.js";
-import { ALL_TECHNIQUES, ALL_TECHNIQUE_BY_ID } from "../../js/core/logic/extended.js";
+import { ALL_TECHNIQUES, ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "../../js/core/logic/extended.js";
+import { createRng } from "../../js/core/rng.js";
 import {
   QUIZ_LENGTH,
   QUIZ_LEVELS,
+  QUIZ_LOOKALIKES,
   QUIZ_OPTIONS,
+  pickDistractors,
   quizLevel,
   quizQuestion,
   quizRound,
@@ -71,6 +74,123 @@ test("퀴즈 문제: 기초·중급 범위를 넘기면 오답 보기도 같은 
     const q = quizQuestion({ technique, seed: 101 }, 101, "basic");
     assert.ok(q, technique);
     for (const option of q.options) assert.ok(basicIds.has(option), `${technique}: 범위 밖 보기 ${option}`);
+  }
+});
+
+const scopeOf = level => new Set(QUIZ_LEVELS.find(l => l.value === level).ids);
+const tierOf = id => ALL_TECHNIQUE_BY_ID[id].tier;
+const related = (a, b) => QUIZ_LOOKALIKES.some(group => group.includes(a) && group.includes(b));
+const none = () => false;
+/** 같은 등급(범위 안)이 셋 이상이면 같은 등급만, 모자라면 한 등급 차이까지 */
+const tierGapOk = (answer, id, scope) => {
+  const same = ALL_TECHNIQUES.filter(t => t.id !== answer && t.tier === tierOf(answer) && (!scope || scope.has(t.id)));
+  const gap = Math.abs(tierOf(id) - tierOf(answer));
+  return same.length >= QUIZ_OPTIONS - 1 ? gap === 0 : gap <= 1;
+};
+
+test("헷갈리는 해법 묶음: 있는 해법만, 해법마다 닮은 해법이 하나 이상", () => {
+  const ids = new Set(ALL_TECHNIQUES.map(t => t.id));
+  for (const group of QUIZ_LOOKALIKES) {
+    assert.ok(group.length >= 2, group.join());
+    assert.equal(new Set(group).size, group.length, group.join());
+    for (const id of group) assert.ok(ids.has(id), id);
+  }
+  for (const id of ids)
+    assert.ok(
+      ALL_TECHNIQUES.some(t => t.id !== id && related(id, t.id)),
+      `${id}: 닮은 해법 없음`
+    );
+});
+
+test("오답 고르기: 막는 해법이 없으면 범위 안·같은 등급에서 닮은 해법부터", () => {
+  /** @type {Array<[string, string, string[]]>} 정답, 범위, 반드시 들어갈 닮은 해법 */
+  const cases = [
+    ["naked-pair", "basic", ["hidden-pair", "naked-triple"]],
+    ["hidden-pair", "basic", ["naked-pair", "hidden-triple"]],
+    ["pointing", "basic", ["claiming"]],
+    ["hidden-single", "basic", ["naked-single", "full-house"]],
+    ["x-wing", "advanced", ["swordfish", "jellyfish", "skyscraper"]],
+    ["xy-wing", "advanced", ["xyz-wing", "w-wing"]],
+    ["finned-x-wing", "expert", ["sashimi-x-wing"]],
+    ["x-chain", "expert", ["xy-chain", "aic"]],
+  ];
+  for (const [answer, level, expected] of cases)
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const wrong = pickDistractors(answer, none, createRng(seed), level);
+      assert.equal(wrong.length, QUIZ_OPTIONS - 1);
+      const scope = scopeOf(level);
+      for (const id of wrong) {
+        assert.ok(scope.has(id), `${answer}/${level}: 범위 밖 ${id}`);
+        assert.ok(tierGapOk(answer, id, scope), `${answer}/${level}: 등급이 먼 ${id}`);
+      }
+      for (const id of expected) assert.ok(wrong.includes(id), `${answer}/${level} #${seed}: ${id} 없음 (${wrong})`);
+      // 닮은 해법이 셋 이상이면 셋 모두 닮은 해법
+      const near = ALL_TECHNIQUES.filter(
+        t => t.id !== answer && scope.has(t.id) && t.tier === tierOf(answer) && related(answer, t.id)
+      );
+      if (near.length >= QUIZ_OPTIONS - 1)
+        assert.ok(
+          wrong.every(id => related(answer, id)),
+          `${answer}: ${wrong}`
+        );
+    }
+});
+
+test("오답 고르기: 범위를 정하지 않아도(모두) 정답과 같은 등급에서, 기본 해법 문제에는 기본 해법부터", () => {
+  for (const { id } of ALL_TECHNIQUES)
+    for (const level of [undefined, "all"]) {
+      const wrong = pickDistractors(id, none, createRng(7), level);
+      for (const w of wrong) {
+        assert.ok(tierGapOk(id, w, null), `${id}: ${w}`);
+        // 같은 등급의 같은 종류(기본·확장)가 셋 이상이면 그것만 — 다만 닮은 확장 해법(Swordfish ↔ 프랑켄)은 앞선다
+        const sameKind = ALL_TECHNIQUES.filter(
+          t => t.id !== id && t.tier === tierOf(id) && HINT_ONLY_IDS.has(t.id) === HINT_ONLY_IDS.has(id)
+        );
+        if (sameKind.length >= QUIZ_OPTIONS - 1 && !related(id, w))
+          assert.equal(HINT_ONLY_IDS.has(w), HINT_ONLY_IDS.has(id), `${id}: ${w}`);
+      }
+    }
+});
+
+test("오답 고르기: 범위 안 후보가 판에서 모두 막히면 한 등급씩만 넓히고, 확장·전문가 해법은 마지막", () => {
+  // 기초·중급: 풀 하우스 판처럼 등급 1–2가 모두 쓰이는 판 → 고급(등급 3)의 기본 해법으로만 넓힌다
+  const basic = scopeOf("basic");
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const wrong = pickDistractors("full-house", id => basic.has(id), createRng(seed), "basic");
+    assert.equal(wrong.length, QUIZ_OPTIONS - 1);
+    for (const id of wrong) {
+      assert.equal(tierOf(id), 3, id);
+      assert.ok(!HINT_ONLY_IDS.has(id), `확장 해법 ${id}`);
+    }
+  }
+  // 범위 안이 하나만 남으면 그 하나를 먼저 쓰고 나머지만 넓힌다
+  const left = "claiming";
+  const wrong = pickDistractors("pointing", id => basic.has(id) && id !== left, createRng(9), "basic");
+  assert.ok(wrong.includes(left));
+  for (const id of wrong) assert.ok(id === left || tierOf(id) === 3, id);
+  // 고급: 범위 안이 모두 막히면 같은 등급의 확장 해법(닮은 것부터) → 전문가 해법은 끼지 않는다
+  const advanced = scopeOf("advanced");
+  const fish = pickDistractors("x-wing", id => advanced.has(id), createRng(3), "advanced");
+  for (const id of fish) assert.equal(tierOf(id), 3, id);
+  assert.ok(
+    fish.every(id => related("x-wing", id)),
+    `${fish}`
+  );
+});
+
+test("퀴즈 문제(실제 판): 기초·중급과 고급에서 오답은 범위 바로 옆 등급까지만, 확장 해법은 없다", () => {
+  for (const level of ["basic", "advanced"]) {
+    const scope = scopeOf(level);
+    const tiers = [...scope].map(tierOf);
+    const [lo, hi] = [Math.min(...tiers), Math.max(...tiers)];
+    for (const technique of scope) {
+      const q = quizQuestion({ technique, seed: 11 }, 11, level);
+      assert.ok(q, technique);
+      for (const id of q.options) {
+        assert.ok(tierOf(id) >= lo - 1 && tierOf(id) <= hi + 1, `${level}/${technique}: ${id}`);
+        assert.ok(!HINT_ONLY_IDS.has(id), `${level}/${technique}: 확장 해법 ${id}`);
+      }
+    }
   }
 });
 
