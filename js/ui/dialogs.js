@@ -246,7 +246,7 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       fieldRow({
         id: "set-hint-staged",
         label: "단계별 힌트",
-        hint: "해법 이름 → 살펴볼 곳 → 근거 → 결론 순서로 한 단계씩만 보여 줘요. 결론은 마지막 장면에서만 나와요",
+        hint: "해법 이름, 살펴볼 곳, 근거, 결론 순서로 한 단계씩만 보여 줘요. 결론은 마지막 장면에서만 나와요",
         control: hintStaged,
       })
     );
