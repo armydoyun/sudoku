@@ -5,6 +5,16 @@
 UI·UX 검수 후속 작업의 순서와 완료 기준은 [개선 로드맵](docs/UX_ROADMAP.md)에 있다.
 화면 구조 개편(UI-01~06)의 설계는 [UI Architecture 설계서](docs/UI_ARCHITECTURE_BLUEPRINT.md), 진행과 기준선은 [UI 인수인계](docs/UI_ARCHITECTURE_HANDOFF.md)에 있다.
 
+## 문맥 탐색 — 필요한 만큼만 읽는다
+
+이 파일은 이미 자동으로 읽혔다면 다시 읽지 않는다. 순서: 이 파일 → 맡은 작업의 설계·현재 상태([work/CURRENT.md](docs/work/CURRENT.md), 해당 작업만) → [기능 지도](docs/architecture/FEATURE_MAP.md)의 해당 행 → 관련 함수·시험 → **근거가 있을 때만** 호출자·[계약](docs/contracts/README.md)·과거 이력으로 넓힌다. 문서 목록은 [docs/README.md](docs/README.md).
+
+- 큰 파일(`js/ui/game.js`·`js/core/hint-explanation.js`·`js/main.js`, `docs/UX_SESSION_HANDOFF.md`)은 심볼·절 제목으로 찾아 해당 구간만 읽는다. 저장소 전체 읽기·대형 로그 출력·불필요한 병렬 에이전트 탐색을 기본으로 삼지 않는다.
+- 생성 파일(`deploy/`)·잠금 파일은 변경에 필요할 때만 읽는다. 완료된 UX 기록(HISTORY)은 결정의 이유가 필요할 때만 쓴다.
+- 파일·심볼을 옮기거나 이름을 바꾸면 기능 지도·계약 색인을 같은 PR에서 고친다.
+- 이 규칙은 필요한 검증을 줄이라는 뜻이 아니다. 측정하지 않은 토큰·검사 결과를 PASS로 적지 않는다.
+- Claude Code는 `CLAUDE.md`가 이 파일을 불러온다. 공통 규칙은 이 파일 하나에만 쓴다.
+
 ## UI를 만들거나 고칠 때 — 먼저 `docs/DESIGN_SYSTEM.md` "컴포넌트"를 읽는다
 
 - 버튼·세그먼트·스위치·슬라이더·글자 입력·드롭다운·목록 줄은 **`js/ui/components.js`로만 만든다.** 크기·여백·정렬은 **`css/controls.css`에서만** 정한다.
@@ -43,3 +53,12 @@ PR을 올리면 CI(`.github/workflows/ci.yml`)가 위 다섯 가지를 모두 �
 커밋은 작업 단위로 나누고, 각 커밋에 관련 변경과 검증을 함께 담는다.
 위 확인을 모두 통과하면 묻지 않고 브랜치를 푸시한 뒤 `main`으로 PR을 올린다. 본문은 `.github/pull_request_template.md`의 제목을 따라 채운다.
 앞 PR이 이미 머지됐으면 같은 브랜치를 최신 `main`에서 다시 시작해 새 PR로 올린다.
+
+### 예외: 순서가 따로 정해진 작업
+
+일반 작업은 위 순서(검사 → 푸시 → PR)다. 아래는 해당 작업의 설계서가 정한 순서를 따르고 검사 기준은 그대로다.
+
+- **UI 개편(UI-01~06)**: [UI 설계서 §13.2](docs/UI_ARCHITECTURE_BLUEPRINT.md) — 커밋·푸시·Draft PR을 먼저 하고 정식 검증은 그 뒤에 한다.
+- **AICO 작업**: [AICO-01 설계서](docs/AICO_01_BLUEPRINT.md) §2 CP2 — 같은 순서(체크포인트마다 커밋·푸시, 첫 푸시 뒤 Draft PR 하나를 계속 쓴다). 최종 HEAD의 필수 검사가 통과한 뒤에만 Draft를 풀고, 자동 머지하지 않는다.
+
+둘 다 검사를 줄이거나 기준을 낮추는 허가가 아니다. 이 예외를 다른 작업에 넓히지 않는다.
