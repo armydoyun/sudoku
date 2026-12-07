@@ -108,6 +108,62 @@ test("색칠·메모 모두 지우기(8-05·8-06): 해당 것만 지우고 되�
   }
 });
 
+test("메모 모두 지우기 직후 힌트(S13-F1): 비워 둔 메모로 따로 알리고 힌트 횟수에 세지 않으며, 메모 해제 뒤 힌트가 이어진다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    const made = await openPuzzle(page);
+    const blanks = made.puzzle.flatMap((d, i) => (d ? [] : [i]));
+    const savedHints = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "{}").hints ?? null);
+    // 메모 한 칸 → 메모 모두 지우기
+    await cell(page, blanks[0]).click();
+    await page.keyboard.press("n");
+    await page.keyboard.press(String(made.solution[blanks[0]]));
+    await page.keyboard.press("n");
+    await openTools(page);
+    await page.locator("#clear-all-notes").click();
+    await page
+      .locator("#play-tools[open]")
+      .waitFor({ state: "detached" })
+      .catch(() => {});
+    await page.waitForFunction(() => /"noteDefined":"[01]*"/.test(localStorage.getItem("sudoku.current") ?? ""));
+
+    await page.keyboard.press("h");
+    const card = page.locator("#hint-card");
+    await card.waitFor({ state: "visible" });
+    await page.waitForFunction(() =>
+      /메모가 모두 비어 있어요/.test(document.querySelector("#hint-card")?.textContent ?? "")
+    );
+    const text = (await card.textContent()) ?? "";
+    assert.doesNotMatch(text, /정답이 빠져/, "메모 오류로 알리지 않는다");
+    assert.doesNotMatch(text, /\d행 \d열/, "칸 목록을 늘어놓지 않는다");
+    assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "메모 해제");
+    assert.equal(await savedHints(), 0, "힌트 횟수에 세지 않는다");
+
+    await page.locator("#hint-apply").click();
+    await card.waitFor({ state: "hidden" });
+    assert.equal(await page.locator(".cell.has-notes").count(), 0, "자동 후보가 꺼져 있으면 판은 그대로 보인다");
+    await page.waitForFunction(() => !/"noteDefined":"[01]*1/.test(localStorage.getItem("sudoku.current") ?? ""));
+
+    // 다시 누르면 보통 힌트가 나오고 이때 한 번 센다
+    await page.keyboard.press("h");
+    await card.waitFor({ state: "visible" });
+    await page.waitForFunction(
+      () => !/메모가 모두 비어 있어요/.test(document.querySelector("#hint-card")?.textContent ?? "")
+    );
+    assert.doesNotMatch((await card.textContent()) ?? "", /정답이 빠져/);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "{}").hints === 1);
+    await page.keyboard.press("Escape");
+
+    // 메모 해제는 되돌리기 한 번 — 다시 비워 둔 상태로 돌아간다
+    await page.keyboard.press("z");
+    await page.waitForFunction(() => /"noteDefined":"[01]*1/.test(localStorage.getItem("sudoku.current") ?? ""));
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("퍼즐 문자열 복사(8-09): 81자리, 처음 퍼즐과 지금 숫자를 구분하고 실패하면 직접 복사할 글을 보인다", async () => {
   const { ctx, page, errors } = await openApp({ permissions: ["clipboard-read", "clipboard-write"] });
   try {

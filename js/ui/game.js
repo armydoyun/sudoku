@@ -1766,7 +1766,9 @@ export const mountGame = ({
       h?.kind === "mistake"
         ? "지우기"
         : h?.kind === "notes"
-          ? "고치기"
+          ? h.cleared
+            ? "메모 해제"
+            : "고치기"
           : h?.kind === "reveal"
             ? "답 넣기"
             : !atLastHintFrame()
@@ -1883,6 +1885,15 @@ export const mountGame = ({
           visual: focusCells(hint.cells),
         },
       ];
+    // 빈칸을 모두 일부러 비운 판(메모 모두 지우기 직후): 메모가 틀린 것이 아니라 힌트가 쓸 후보가 없다. 힌트 횟수에 세지 않는다
+    if (hint.kind === "notes" && hint.cleared)
+      return [
+        {
+          title: "메모가 모두 비어 있어요",
+          text: "모든 빈칸의 메모를 일부러 비워 둔 상태라 힌트가 쓸 후보가 없어요. 메모 해제를 누르면 빈칸을 아직 메모하지 않은 칸으로 되돌리고(자동 후보 보기가 꺼져 있으면 판은 그대로 보여요), 힌트를 다시 누르면 이어서 알려 줘요. 이 안내는 힌트 횟수에 세지 않아요.",
+          visual: focusCells([]),
+        },
+      ];
     if (hint.kind === "notes")
       return [
         {
@@ -1993,7 +2004,9 @@ export const mountGame = ({
     drag = null;
     digitTap = null;
     setSingleSelection(-1);
-    if (revision !== lastHintState) {
+    // 비워 둔 메모 안내(cleared)는 풀이 도움이 아니라 세지 않는다(S13-F1)
+    const counts = !(hint.kind === "notes" && hint.cleared);
+    if (counts && revision !== lastHintState) {
       lastHintState = revision;
       game.hints += 1;
     }
@@ -2129,6 +2142,10 @@ export const mountGame = ({
       const wrong = h.cells.filter(c => g.board[c] && !g.puzzle[c]);
       clearCells(g, wrong);
       done = `${exercise ? "입력한" : "틀린"} 숫자를 지웠어요: ${wrong.map(cellName).join(", ")}`;
+    } else if (h.kind === "notes" && h.cleared) {
+      const blanks = g.board.flatMap((d, c) => (d || g.puzzle[c] ? [] : [c]));
+      unsetNotes(g, blanks);
+      done = "빈칸의 메모를 해제했어요. 힌트를 다시 누르면 이어서 알려 줘요.";
     } else if (h.kind === "notes") {
       resetNotes(g, h.cells);
       done = `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
