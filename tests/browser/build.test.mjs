@@ -1329,6 +1329,7 @@ test("메뉴로 나가면 이어서 하기로 같은 판에 돌아오고, 새로
 
   await page.reload();
   await page.locator("#continue-game").click();
+  await waitBoard(page);
   assert.equal(await page.locator("#session-title").textContent(), `보통 · No. ${SEED}`);
   assert.equal(await cell(page, empty).textContent(), String(solution[empty]));
   await ctx.close();
@@ -1865,9 +1866,17 @@ test("다음 숫자의 중간 단계: 취소선으로 미리 보고 마지막에
   const next = page.locator('#hint-nav [aria-label="다음 장면"]');
   while (!(await next.isDisabled())) await next.click();
   await apply.click();
+  await page.waitForFunction(
+    pairs => pairs.every(([c, d]) => !(JSON.parse(localStorage.getItem("sudoku.current")).notes[c] & (1 << (d - 1)))),
+    left
+  );
   for (const at of left) assert.equal(await savedNote(at), false);
   assert.equal(await gone.count(), 0, "힌트를 닫으면 취소선도 없다");
   await page.keyboard.press("z");
+  await page.waitForFunction(
+    pairs => pairs.every(([c, d]) => JSON.parse(localStorage.getItem("sudoku.current")).notes[c] & (1 << (d - 1))),
+    left
+  );
   for (const at of left) assert.equal(await savedNote(at), true, `${at} 숫자와 함께 되돌림`);
   assert.deepEqual(await boardDigits(page), before);
   assert.deepEqual(errors, []);

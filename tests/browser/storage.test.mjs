@@ -215,7 +215,7 @@ test("같은 판의 두 탭 저장은 Web Lock을 기다리며, 패한 탭의 �
   }
 });
 
-test("같은 마지막 수의 완료 요청을 두 탭이 잠금 안에서 차례로 기록한다", async () => {
+test("같은 마지막 수를 동시에 완료하거나 오래된 탭에서 완료해도 한 번만 기록한다", async () => {
   const { ctx, tab, errors } = await openProfile();
   try {
     const one = await tab();
@@ -226,8 +226,9 @@ test("같은 마지막 수의 완료 요청을 두 탭이 잠금 안에서 차�
     for (const i of blanks) place(g, i, made.solution[i]);
     await one.evaluate(save => localStorage.setItem("sudoku.current", JSON.stringify(save)), serializeGame(g));
     const two = await tab();
+    const old = await tab();
     await Promise.all(
-      [one, two].map(async page => {
+      [one, two, old].map(async page => {
         await page.locator("#continue-game").click();
         await waitBoard(page);
       })
@@ -253,6 +254,17 @@ test("같은 마지막 수의 완료 요청을 두 탭이 잠금 안에서 차�
     assert.equal((await read(one, "sudoku.attempts")).done.length, 1);
     assert.equal(await read(one, "sudoku.current"), null);
     assert.match(await two.locator("#result-note").textContent(), /이미 기록한 판/);
+    await one.evaluate(() => {
+      const done = Array.from({ length: 50 }, (_, i) => `new-${i}`);
+      localStorage.setItem("sudoku.attempts", JSON.stringify({ done }));
+    });
+    await old.locator("#save-status[open]").waitFor();
+    await old.locator("#save-status-close").click();
+    await cell(old, last).click();
+    await old.keyboard.press(String(made.solution[last]));
+    await old.locator("#result-card:not([hidden])").waitFor();
+    assert.match(await old.locator("#result-note").textContent(), /이미 기록한 판/);
+    assert.equal((await read(one, "sudoku.records")).levels.easy.wins, 1);
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();
@@ -297,7 +309,31 @@ test("저장하지 못한 단계 판 두 개의 진행을 각각 백업하고 �
   }
 });
 
-test("단일 HTML file:// 오프라인에서 Web Locks 없이도 판을 생성하고 다시 연다", async () => {
+test("Web Locks 없는 브라우저에서도 다른 탭의 진행을 읽고 오래된 판 쓰기는 거절한다", async () => {
+  const { ctx, tab, errors } = await openProfile({
+    init: () => Object.defineProperty(navigator, "locks", { value: undefined }),
+  });
+  try {
+    const one = await tab();
+    const made = await openPuzzle(one, 4242, "easy");
+    const two = await tab();
+    await two.locator("#continue-game").click();
+    await waitBoard(two);
+    const first = await placeAnswer(one, made);
+    await two.locator("#save-status[open]").waitFor();
+    await two.locator("#save-status-close").click();
+    const second = await placeAnswer(two, made, 1);
+    const current = await read(two, "sudoku.current");
+    assert.equal(current.board[first], String(made.solution[first]));
+    assert.equal(current.board[second], "0");
+    assert.equal(await cell(two, second).textContent(), String(made.solution[second]));
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("단일 HTML file:// 오프라인에서 Web Locks 없이도 판을 생성하고 다시 연다", async t => {
   const ctx = await browser.newContext({ offline: true });
   try {
     await ctx.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
@@ -306,7 +342,13 @@ test("단일 HTML file:// 오프라인에서 Web Locks 없이도 판을 생성�
     page.on("request", request => {
       if (/^https?:/.test(request.url())) requests.push(request.url());
     });
-    await page.goto(pathToFileURL(path.join(dir, "index.html")).href);
+    try {
+      await page.goto(pathToFileURL(path.join(dir, "index.html")).href);
+    } catch (err) {
+      if (process.env.GITHUB_ACTIONS || !String(err).includes("ERR_BLOCKED_BY_ADMINISTRATOR")) throw err;
+      t.skip("로컬 Chromium 관리자 정책이 file:// 탐색을 차단함");
+      return;
+    }
     const made = await openPuzzle(page, 4242, "easy");
     const i = await placeAnswer(page, made);
     await page.reload();
@@ -611,4 +653,33 @@ test("백업 가져오기가 도중에 거절되면 아무것도 바뀌지 않�
   assert.deepEqual(await page.evaluate(() => ({ ...localStorage })), before, "설정·기록·연습 칸 모두 그대로");
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("다른 탭에서 백업을 가져오는 동안 열어 둔 판의 미저장 진행을 보호한다", async () => {
+  const { ctx, tab, errors } = await openProfile();
+  try {
+    const one = await tab();
+    const made = await openPuzzle(one, 4242, "easy");
+    const i = await placeAnswer(one, made);
+    const two = await tab();
+    const replacement = serializeGame(createGame(777, "easy"));
+    const backup = { app: "sudoku", version: 2, data: { "sudoku.current": replacement } };
+    await two.locator("#open-records").click();
+    const [chooser] = await Promise.all([two.waitForEvent("filechooser"), two.locator("#backup-import").click()]);
+    await chooser.setFiles({
+      name: "b.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await Promise.all([two.waitForEvent("load"), press(two.locator("#backup-restore"))]);
+    await one.locator("#save-status[open]").waitFor();
+    const [download] = await Promise.all([one.waitForEvent("download"), one.locator("#save-status-backup").click()]);
+    const { data } = JSON.parse((await buffer(await download.createReadStream())).toString());
+    assert.equal(data["sudoku.current"].seed, 4242);
+    assert.equal(data["sudoku.current"].board[i], String(made.solution[i]));
+    assert.equal((await read(two, "sudoku.current")).seed, 777);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
 });
