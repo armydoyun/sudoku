@@ -29,6 +29,7 @@ test("설정: 모르는 값은 기본값으로", () => {
       autoClearNotes: false,
       autoCandidates: false,
       hintDetail: "full",
+      hintStaged: false,
       keymap: DEFAULT_SETTINGS.keymap,
     }
   );
@@ -39,6 +40,8 @@ test("설정: 모르는 값은 기본값으로", () => {
   assert.equal(normalizeSettings({ autoCandidates: "true" }).autoCandidates, false);
   assert.equal(normalizeSettings({ hintDetail: "brief" }).hintDetail, "brief");
   assert.equal(normalizeSettings({ hintDetail: "short" }).hintDetail, "full");
+  assert.equal(normalizeSettings({ hintStaged: true }).hintStaged, true);
+  assert.equal(normalizeSettings({ hintStaged: "true" }).hintStaged, false, "기본은 꺼짐(선택)");
   assert.equal(normalizeSettings({ mistakeLimit: 3 }).mistakeLimit, 3);
   assert.equal(normalizeSettings({ mistakeLimit: 4 }).mistakeLimit, 0, "정해진 횟수만");
   assert.equal(normalizeSettings({ mistakeLimit: "3" }).mistakeLimit, 0);

@@ -1028,8 +1028,16 @@ body[data-pad="hide"] .key-guide {
 }
 
 /* 풀이 요약·새 업적은 없으면 자리를 차지하지 않는다(완성 카드에서 한 번 쓰고 끝나는 글) */
-.result-card > p:empty:is(#result-techniques, #result-achievements) {
+.result-card > :is(p, div):empty:is(#result-techniques, #result-achievements) {
   display: none;
+}
+
+/* 풀이기가 사용한 해법: 이름마다 해법 상세로 가는 작은 버튼 */
+.result-techniques {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 /* 힌트 도구와 보드의 설명 카드 */

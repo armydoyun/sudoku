@@ -410,6 +410,7 @@ test("튜토리얼 분리(7-4): 같은 해법의 랜덤 연습을 열지도 덮�
     // 도감에서 같은 해법 연습 → 랜덤 판을 이어서
     await page.locator("#open-glossary").click();
     await page.locator(`#glossary [data-technique="${lesson.technique}"]`).click();
+    await page.locator("#technique-practice").click();
     await waitBoard(page);
     assert.equal(
       await page

@@ -635,7 +635,8 @@
   font-weight: 700;
 }
 
-.quiz-stage {
+.quiz-stage,
+.technique-example {
   --cell-size: min(34px, calc((100vw - 24px - 2 * var(--space-4) - 4px) / 9));
   --quiz-board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
   display: grid;
@@ -643,7 +644,8 @@
   margin-top: var(--space-3);
 }
 
-.quiz-stage > :is(.quiz-loading, .board-wrap) {
+.quiz-stage > :is(.quiz-loading, .board-wrap),
+.technique-example > .board-wrap {
   justify-self: center;
   width: var(--quiz-board-size);
   height: var(--quiz-board-size);
@@ -676,7 +678,8 @@
   display: contents;
 }
 
-.quiz-stage .cell:focus-visible {
+.quiz-stage .cell:focus-visible,
+.technique-example .cell:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
@@ -757,4 +760,36 @@
 
 .quiz-again {
   margin-top: var(--space-2);
+}
+
+/* ---- 해법 상세: 요약 / 이름의 뜻 / 익히기 안내 / 읽기 전용 예제(판 + 장면 이동 + 설명) ---- */
+.technique-detail {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.technique-detail > :is(p, h3, ul) {
+  margin: 0;
+}
+
+.technique-summary {
+  font-weight: 700;
+}
+
+.technique-intro {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: 1.2em;
+}
+
+.technique-frames {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.technique-frames .quiz-progress {
+  text-align: center;
 }

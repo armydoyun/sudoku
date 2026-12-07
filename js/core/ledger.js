@@ -295,16 +295,16 @@ export const abandonRecords = (records, g, kind) => {
  * 학습 완료 출처 계약: 학습 흐름의 결과는 origin(어디서 열었나 — js/core/learning.js)을 들고 간다.
  * 해법 도감 상세·퀴즈 복귀가 이 값으로 돌아갈 곳을 찾는다(S09·S10). 결과 화면은 origin을 읽기만 하고, 돌아가도 기록을 다시 세지 않는다
  * (기록은 시도 ID로 한 번만 센다)
- * @typedef {{ kind: ResultSource, origin: import("./learning.js").LearningOrigin | null, technique: string | null }} CompletionSource
+ * @typedef {{ kind: ResultSource, origin: import("./learning.js").LearningOrigin | null, technique: string | null, free: boolean }} CompletionSource
  */
 
 /**
  * @param {Game} g
- * @param {{ course?: boolean, lesson?: boolean, origin?: import("./learning.js").LearningOrigin | null }} [o]
- *   course: 단계별 코스의 한 단계를 푸는 중 · lesson: 따라 하며 배우기 단계 · origin: 해법 연습을 연 곳
+ * @param {{ course?: boolean, free?: boolean, lesson?: boolean, origin?: import("./learning.js").LearningOrigin | null }} [o]
+ *   course: 단계별 코스의 한 단계를 푸는 중 · free: 그 단계가 아직 열리지 않은 자유 연습 · lesson: 따라 하며 배우기 단계 · origin: 해법 연습을 연 곳
  * @returns {CompletionSource}
  */
-export const completionSource = (g, { course = false, lesson = false, origin = null } = {}) => ({
+export const completionSource = (g, { course = false, free = false, lesson = false, origin = null } = {}) => ({
   kind: lesson
     ? "tutorial"
     : g.practice
@@ -318,12 +318,13 @@ export const completionSource = (g, { course = false, lesson = false, origin = n
             : "puzzle",
   origin: g.practice ? origin : null,
   technique: g.practice,
+  free: course && free,
 });
 
 /**
  * 결과 화면의 보조 행동(주 버튼은 늘 각 흐름의 기존 다음 행동). level: 난이도 바꿔 풀기 · again: 같은 판 다시 ·
  * favorite: 원본 즐겨찾기 · calendar: 오늘의 퍼즐 달력
- * @type {Readonly<Record<ResultSource, ReadonlyArray<"level" | "again" | "favorite" | "calendar">>>}
+ * @type {Readonly<Record<ResultSource, ReadonlyArray<"level" | "again" | "favorite" | "calendar" | "back">>>}
  */
 export const RESULT_EXTRAS = Object.freeze({
   puzzle: ["level", "again", "favorite"],
@@ -331,12 +332,21 @@ export const RESULT_EXTRAS = Object.freeze({
   custom: ["level", "again", "favorite"],
   course: [],
   tutorial: [],
-  practice: [],
+  // 학습 출처(퀴즈·도감)에서 연 연습은 끝난 뒤 그곳으로 돌아가는 버튼을 더한다(출처가 있을 때만)
+  practice: ["back"],
 });
 
 /**
  * 주 버튼 이름. 일일의 "다음"은 다른 날이 아니라 같은 난이도의 일반 퍼즐이므로 이름으로 구분한다
  * @param {ResultSource} kind
  */
-export const nextLabelOf = kind =>
-  kind === "practice" ? "다음 연습" : kind === "daily" ? "일반 퍼즐 풀기" : kind === "custom" ? "새 퍼즐" : "다음 퍼즐";
+export const nextLabelOf = (kind, free = false) =>
+  free
+    ? "코스 목록으로"
+    : kind === "practice"
+      ? "다음 연습"
+      : kind === "daily"
+        ? "일반 퍼즐 풀기"
+        : kind === "custom"
+          ? "새 퍼즐"
+          : "다음 퍼즐";

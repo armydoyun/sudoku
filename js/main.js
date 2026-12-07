@@ -12,7 +12,9 @@ import { openHistory } from "./ui/history.js";
 import { openCalendar } from "./ui/calendar.js";
 import { openTutorial, tutorialRow } from "./ui/tutorial.js";
 import { glossaryRow, openGlossary } from "./ui/glossary.js";
+import { openTechnique } from "./ui/technique.js";
 import { openQuiz, quizRow } from "./ui/quiz.js";
+import { normalizeSession } from "./core/quiz-session.js";
 import { openPrint } from "./ui/print.js";
 import { courseRow, openCourse, stageTitle } from "./ui/course.js";
 import {
@@ -25,6 +27,7 @@ import {
 } from "./core/course.js";
 import { TUTORIAL, lessonExample, tutorialProgress } from "./core/tutorial.js";
 import { lessonIndex, normalizeOrigin } from "./core/learning.js";
+import { exampleId, normalizeSkills, recordPractice, skillLevel, skillOf, skillsValue } from "./core/skills.js";
 import { KEYS, parseStored, storageArea } from "./app/storage.js";
 import { createStore } from "./app/store.js";
 import { ATTEMPTS_KEEP, addAttempt, ensureAttempt, newAttemptId, normalizeAttempts } from "./app/attempt.js";
@@ -233,7 +236,16 @@ let course = normalizeCourse(loadKept(KEYS.course));
 /** 지금 푸는 코스 단계(없으면 null). 퍼즐 단계는 번호·난이도로 알아보고, 해법 연습 단계는 코스에서 열었을 때만 */
 /** @type {number | null} */
 let courseStep = null;
+/** 지금 푸는 코스 단계가 아직 열리지 않은 단계의 "자유 연습"인가(설계 §7-3): 끝내면 정규 다음 단계가 아니라 코스 목록으로 돌아간다 */
+let courseFree = false;
 const courseNow = () => courseProgress(course, practiced);
+
+/** 해법별 학습 요약(독립 성공 등, 설계 §7-2). "연습함"(practiced)과 따로 쌓는다 */
+let skills = normalizeSkills(loadKept(KEYS.skills));
+/** 풀던 해법 퀴즈 한 라운드(설계 §7-5). 없으면 null */
+let quiz = normalizeSession(loadKept(KEYS.quiz));
+/** 연습을 끝낸 방식(화면이 알려 준다): direct = 목표 해법으로 끝냈다. 완료 전환이 한 번만 읽는다 @type {WeakMap<Game, { direct: boolean }>} */
+const outcomeOf = new WeakMap();
 
 /** 업적 계산에 쓰는 지금 상태 */
 const achievementContext = () => ({ records, practiceDone: practiceDone(), practiceTotal: ALL_TECHNIQUES.length });
@@ -374,8 +386,9 @@ const game = mountGame({
     settings = { ...settings, hintDetail: detail };
     saveSettings();
   },
-  onWin: async g => {
+  onWin: async (g, outcome) => {
     lastWin = g;
+    if (outcome) outcomeOf.set(g, outcome);
     const before = achievementContext();
     // 코스 퍼즐 단계를 끝냈으면 적는다(번호·난이도로 알아본다 — 이어서 하기로 끝내도 된다)
     const stage = g.daily || g.custom || g.practice ? null : coursePuzzleIndex(g);
@@ -401,6 +414,13 @@ const game = mountGame({
   onNext: g => {
     // 단계별 코스: 다음 단계로, 마지막 단계 다음은 메뉴
     if (courseStep !== null && isCourseGame(courseStep, g)) {
+      // 자유 연습은 정규 순서를 건너뛰었으므로 다음 단계로 이어 가지 않고 코스 목록으로 돌아간다
+      if (courseFree) {
+        courseStep = null;
+        courseFree = false;
+        showMenu();
+        return showCourse();
+      }
       if (courseStep + 1 < COURSE.length) return startCourse(courseStep + 1);
       courseStep = null;
       return showMenu();
@@ -415,6 +435,7 @@ const game = mountGame({
   source: g =>
     completionSource(g, {
       course: courseStep !== null && isCourseGame(courseStep, g),
+      free: courseFree,
       lesson: lessonOf(g) >= 0,
       origin: originOf.get(g) ?? null,
     }),
@@ -425,9 +446,19 @@ const game = mountGame({
     isFavorite: g => isFavorite(favoritesNow(), g.puzzle.join("")),
     favorite: (g, on) => setFavorite(originalOf(g, linkHash(g)), on),
     calendar: () => showCalendar(),
+    // 퀴즈·도감에서 연 연습을 끝낸 뒤 그곳으로(완료 기록은 이미 셌고 다시 세지 않는다)
+    back: (from, technique) => {
+      showMenu();
+      if (from.kind === "quiz") showQuiz();
+      else if (technique) {
+        showGlossary();
+        showTechnique(technique, { kind: "glossary" }, "도감으로");
+      }
+    },
+    technique: id => showTechnique(id, { kind: "glossary" }, "결과로"),
   },
   manage: {
-    restart: g => restartPuzzle(g),
+    restart: g => (g.practice ? restartPractice(g) : restartPuzzle(g)),
     other: g => switchToNew(randomSeed(), g.difficulty),
     archive: g => archiveToMenu(g),
     discard: g => discardToMenu(g),
@@ -666,6 +697,7 @@ const play = async next => {
   if (g.practice) {
     if (courseStep !== null && !isCourseGame(courseStep, g)) courseStep = null;
   } else courseStep = g.daily || g.custom ? null : coursePuzzleIndex(g);
+  courseFree = courseStep !== null && courseStep > courseNow().open;
   if (courseStep !== null)
     $("session-title").textContent =
       `단계별 코스 ${courseStep + 1}/${COURSE.length} · ${stageTitle(COURSE[courseStep])}`;
@@ -1110,7 +1142,18 @@ const planFinish = (g, stage, read, preserve = true, completedAt = Date.now()) =
       writes[KEYS.library] = libraryValue(lib.games, lib.keep);
     }
   }
-  return { writes, value: { score, lib } };
+  // 해법 학습 요약(§7-2): 같은 시도는 한 번만 센다(duplicate). 힌트 없이 목표 해법으로 끝냈으면 독립 성공
+  let nextSkills = null;
+  if (g.practice && !score.duplicate) {
+    nextSkills = recordPractice(normalizeSkills(read(KEYS.skills).value), {
+      technique: g.practice,
+      example: exampleId(g.practice, g.puzzle, g.practiceCandidates),
+      independent: g.hints === 0 && outcomeOf.get(g)?.direct !== false,
+      at: completedAt,
+    });
+    writes[KEYS.skills] = skillsValue(nextSkills);
+  }
+  return { writes, value: { score, lib, skills: nextSkills } };
 };
 
 /** @type {Map<string, {game: Game, stage: number | null, completedAt: number}>} */
@@ -1137,6 +1180,7 @@ const finishGame = async (g, stage) => {
       records = out.value.score.records;
       course = out.value.score.course;
       if (out.value.lib) library = out.value.lib.games;
+      if (out.value.skills) skills = out.value.skills;
       first ??= out.value.score;
       pendingFinishes.delete(id);
     }
@@ -1220,6 +1264,20 @@ const restartPuzzle = async g => {
   g.attemptId = next.attemptId;
   g.lastPlayedAt = next.lastPlayedAt;
   storedAttempts.add(g);
+  return true;
+};
+
+/**
+ * 해법 연습·따라 하며 배우기 단계를 그 판의 처음부터 다시(설계 §7-4): 판을 처음 상태로 되돌리고 새 시도 ID를 받는다.
+ * 그 판의 칸만 다시 쓰고(같은 단계 칸·해법 연습 칸), 다른 칸·일반 기록·"연습함" 표시는 그대로다
+ * @param {Game} g
+ * @returns {Promise<boolean>}
+ */
+const restartPractice = async g => {
+  if (!g.practice || discarded.has(g)) return false;
+  restartGame(g);
+  g.attemptId = newAttemptId();
+  persistGame(g);
   return true;
 };
 
@@ -1451,7 +1509,37 @@ const startCourse = (/** @type {number} */ index) => {
   return startNew(stage.seed, stage.difficulty);
 };
 const showCourse = () =>
-  openCourse(/** @type {HTMLDialogElement} */ ($("course")), { progress: courseNow(), onPick: startCourse });
+  openCourse(/** @type {HTMLDialogElement} */ ($("course")), {
+    progress: courseNow(),
+    // 잠긴 해법 익히기 단계는 해법 상세를 코스 목록 위에 열고(읽기 전용), "연습하기"를 눌러야 시작한다. 그 밖에는 바로 연다
+    onPick: (index, free) => {
+      const stage = COURSE[index];
+      if (free && stage.kind === "practice")
+        return showTechnique(stage.technique, { kind: "course", stage: index }, "코스로");
+      startCourse(index);
+    },
+  });
+/** 열려 있는 학습 창(도감·퀴즈·코스)을 닫는다 — 연습을 시작하기 전에 */
+const closeLearningDialogs = () => {
+  const ids = ["technique", "glossary", "quiz", "course", "tutorial"];
+  for (const dialog of ids.map(id => /** @type {HTMLDialogElement} */ ($(id)))) dialog.close();
+};
+/**
+ * 해법 상세(읽기 전용)를 연다. "연습하기"를 눌러야 연습이 시작되고, 닫으면 열었던 곳으로 돌아온다(설계 §7-1)
+ * @param {string} id @param {LearningOrigin} origin @param {string} [returnLabel]
+ */
+const showTechnique = (id, origin, returnLabel) =>
+  openTechnique(/** @type {HTMLDialogElement} */ ($("technique")), {
+    id,
+    practiced: practiced(id),
+    progress: skillOf(skills, id),
+    returnLabel,
+    onPractice: technique => {
+      closeLearningDialogs();
+      if (origin.kind === "course") startCourse(origin.stage);
+      else openPractice(technique, origin);
+    },
+  });
 /** 해법 연습을 따로 연다(배우기·코스 밖에서 — 도감·퀴즈) @param {string} id @param {LearningOrigin} origin */
 const openPractice = (id, origin) => {
   courseStep = null;
@@ -1460,10 +1548,30 @@ const openPractice = (id, origin) => {
 const showGlossary = () =>
   openGlossary(/** @type {HTMLDialogElement} */ ($("glossary")), {
     practiced,
-    onPractice: id => openPractice(id, { kind: "glossary" }),
+    level: id => skillLevel(practiced(id), skillOf(skills, id)),
+    onOpen: id => showTechnique(id, { kind: "glossary" }, "도감으로"),
   });
+/**
+ * 퀴즈 라운드를 저장한다(마지막에 바꾼 것이 남는다). 답한 문제의 판정·보기가 그대로 저장되어 새로고침해도 다시 채점하지 않는다
+ * @param {import("./core/quiz-session.js").QuizSession} next
+ */
+const saveQuiz = next => {
+  quiz = next;
+  void store.keepAsync(KEYS.quiz, async () => {
+    const out = await store.transaction(() => (leaving ? null : { writes: { [KEYS.quiz]: quiz }, value: null }));
+    return out.result;
+  });
+};
 const showQuiz = () =>
-  openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), { onPractice: id => openPractice(id, { kind: "quiz" }) });
+  openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), {
+    session: quiz,
+    save: saveQuiz,
+    onPractice: (id, round) => {
+      closeLearningDialogs();
+      openPractice(id, { kind: "quiz", round });
+    },
+    onTechnique: (id, round) => showTechnique(id, { kind: "quiz", round }, "퀴즈로"),
+  });
 const showTutorial = () =>
   openTutorial(/** @type {HTMLDialogElement} */ ($("tutorial")), {
     progress: tutorialProgress(practiced),
@@ -1584,6 +1692,8 @@ const readOtherTabs = () => {
   }
   if (changed(KEYS.records)) records = normalizeRecords(loadKept(KEYS.records), DIFFICULTY_ORDER);
   if (changed(KEYS.course)) course = normalizeCourse(loadKept(KEYS.course));
+  if (changed(KEYS.skills)) skills = normalizeSkills(loadKept(KEYS.skills));
+  if (changed(KEYS.quiz)) quiz = normalizeSession(loadKept(KEYS.quiz));
   if (changed(KEYS.library)) library = parseLibrary(loadKept(KEYS.library), finishedAttempts()).games;
   const playing = game.current;
   for (const key of new Set([KEYS.current, ...pendingPractice.keys(), ...(playing ? [slotKey(playing)] : [])])) {

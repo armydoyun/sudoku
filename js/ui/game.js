@@ -46,7 +46,7 @@ import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
-import { cellName, josa } from "../core/logic/grid.js";
+import { cellName, josa, unitName } from "../core/logic/grid.js";
 import { isAbort, requestHint } from "../app/generate-client.js";
 import { createClock } from "../app/clock.js";
 import { techniqueName, techniqueTier } from "../core/hint.js";
@@ -69,19 +69,40 @@ const VIEW_SAVE_DELAY = 600;
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
- * 결과 카드의 풀이 요약: 이 판에 쓴 중급 이상 해법과 횟수(어려운 것부터 다섯 가지까지). 기초 해법만 썼으면 그렇게 말한다
+ * 결과 카드의 풀이 요약(설계 §7-6): 이 판에 쓴 중급 이상 해법과 횟수(어려운 것부터 다섯 가지까지). 기초 해법만 썼으면 그렇게 말한다.
+ * 집계 주체는 풀이기다(사용자가 쓴 해법이 아니다). 해법 이름은 공용 해법 상세로 이어지는 버튼이고, 열어 봐도 완료 기록은 그대로다.
+ * 카운트가 없는 예전 판이나 모르는 해법 ID는 요약 없이 비운다
+ * @param {HTMLElement} container
  * @param {Record<string, number> | null | undefined} counts
+ * @param {(id: string) => void} onOpen
  */
-const techniqueSummary = counts => {
-  if (!counts) return "";
+const renderTechniques = (container, counts, onOpen) => {
+  container.replaceChildren();
+  if (!counts) return;
   const used = Object.entries(counts)
-    .map(([id, n]) => ({ t: ALL_TECHNIQUE_BY_ID[id], n }))
+    .map(([id, n]) => ({ id, t: ALL_TECHNIQUE_BY_ID[id], n }))
     .filter(({ t }) => t);
-  if (!used.length) return "";
+  if (!used.length) return;
   const hard = used.filter(({ t }) => t.tier >= 2).sort((a, b) => b.t.tier - a.t.tier || b.t.score - a.t.score);
-  if (!hard.length) return "풀이기가 사용한 해법: 기초 해법만";
-  const shown = hard.slice(0, 5).map(({ t, n }) => `${t.name} ${n}번`);
-  return `풀이기가 사용한 해법: ${shown.join(" · ")}${hard.length > 5 ? ` 외 ${hard.length - 5}가지` : ""}`;
+  if (!hard.length) {
+    container.append("풀이기가 사용한 해법: 기초 해법만");
+    return;
+  }
+  container.append("풀이기가 사용한 해법: ");
+  hard.slice(0, 5).forEach(({ id, t, n }, k) => {
+    if (k) container.append(" · ");
+    container.append(
+      button({
+        label: `${t.name} ${n}번`,
+        size: "s",
+        class: "result-technique",
+        "data-technique": id,
+        "aria-description": "해법 설명과 예제를 열어요",
+        onClick: () => onOpen(id),
+      })
+    );
+  });
+  if (hard.length > 5) container.append(` 외 ${hard.length - 5}가지`);
 };
 
 /**
@@ -90,7 +111,7 @@ const techniqueSummary = counts => {
  *   onChange: (game: Game) => void,
  *   onAutoCandidates: (on: boolean) => void,
  *   onHintDetail?: (detail: "full" | "brief") => void,
- *   onWin: (game: Game) => Promise<Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
+ *   onWin: (game: Game, outcome: { direct: boolean } | null) => Promise<Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
  *     daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
  *     achievements: string[],
  *     duplicate?: boolean,
@@ -105,6 +126,8 @@ const techniqueSummary = counts => {
  *     isFavorite: (game: Game) => boolean,
  *     favorite: (game: Game, on: boolean) => Promise<"ok" | "full" | "failed">,
  *     calendar: () => void,
+ *     back: (origin: import("../core/learning.js").LearningOrigin, technique: string | null) => void,
+ *     technique: (id: string) => void,
  *   },
  *   manage: {
  *     restart: (game: Game) => Promise<boolean>,
@@ -1387,13 +1410,15 @@ export const mountGame = ({
     render();
     // 완료 기록(저장 전환)이 끝난 뒤에 결과 카드를 보인다. 그사이 다른 판으로 옮겼으면 보이지 않는다
     const won = game;
-    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements, duplicate } =
-      await onWin(won);
+    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements, duplicate } = await onWin(
+      won,
+      practiceOutcome(won)
+    );
     if (game !== won) return;
     const origin = source(won);
     const showMistakes = Boolean(exercise) || getSettings().showMistakes;
     $("result-title").textContent = exercise ? "해법 적용 완료" : "완성";
-    setNextLabel(nextLabelOf(origin.kind));
+    setNextLabel(nextLabelOf(origin.kind, origin.free));
     resultShare.disabled = Boolean(exercise);
     // 클래식(오답 횟수 숨김)에서는 결과에도 실수를 적지 않고, "실수 횟수 보기"를 눌러야 보인다(설계 §6-4)
     const summary = (/** @type {boolean} */ withMistakes) =>
@@ -1415,7 +1440,7 @@ export const mountGame = ({
             `난이도 점수 ${game.rating.score}`,
           ].join(" · ")
         : "";
-    $("result-techniques").textContent = exercise ? "" : techniqueSummary(game.rating?.counts);
+    renderTechniques($("result-techniques"), exercise ? null : game.rating?.counts, result.technique);
     $("result-achievements").textContent = achievements.length ? `새 업적: ${achievements.join(" · ")}` : "";
     const note = [];
     // 직접 입력한 퍼즐: 기록에는 넣지 않는다
@@ -1474,6 +1499,17 @@ export const mountGame = ({
       });
       items.push(pick);
     }
+    // 퀴즈·도감에서 연 연습은 그곳으로 돌아간다(기록은 이미 한 번 셌고, 돌아가도 다시 세지 않는다)
+    const from = origin.origin;
+    if (extras.includes("back") && (from?.kind === "quiz" || from?.kind === "glossary"))
+      items.push(
+        button({
+          id: "result-back",
+          label: from.kind === "quiz" ? "퀴즈로 돌아가기" : "해법 상세로",
+          icon: "arrow-left",
+          onClick: () => result.back(from, origin.technique),
+        })
+      );
     if (extras.includes("calendar"))
       items.push(button({ id: "result-calendar", label: "달력", onClick: () => result.calendar() }));
     if (extras.includes("again")) {
@@ -1548,7 +1584,7 @@ export const mountGame = ({
     $("result-summary").textContent = shown ? `${formatTime(spent)} · 실수 ${count}` : formatTime(spent);
     $("result-note").textContent = "실수 제한에 걸렸어요 · 같은 판을 처음부터 다시 풀어요";
     $("result-rating").textContent = "";
-    $("result-techniques").textContent = "";
+    $("result-techniques").replaceChildren();
     $("result-achievements").textContent = "";
     resultCard.hidden = false;
     render();
@@ -1562,6 +1598,12 @@ export const mountGame = ({
 
   /** @param {Game} g */
   const checkPractice = g => (exercise ? practiceProgress(g, exercise, { allowOtherTechnique: Boolean(guide) }) : null);
+  /**
+   * 연습을 끝낸 방식(설계 §7-2 practiceOutcome): direct는 목표 해법으로 끝냈다(다른 유효 해법으로 찾은 수가 아니다).
+   * 힌트를 썼는지는 판의 hints가 말한다. 연습이 아니면 null
+   * @param {Game} g
+   */
+  const practiceOutcome = g => (exercise ? { direct: !checkPractice(g)?.otherTechnique } : null);
   /** @param {Game} g */
   const goalReached = g => (exercise ? Boolean(checkPractice(g)?.complete) : isComplete(g));
 
@@ -1747,9 +1789,12 @@ export const mountGame = ({
     /** @type {TimelineGroup[]} */
     const groups = [];
     let start = 0;
+    // 단계별 힌트: 해법 이름·살펴볼 곳 장면이 근거 앞에 온다(자세한 설명은 결론이 나오기 전까지 가린다)
+    stagedFrames.forEach((frame, k) => groups.push({ title: frame.title, detail: "", start: k, count: 1 }));
+    start = stagedFrames.length;
     if (hint.kind === "step") {
-      groups.push({ title: "시작", detail: `${cellName(hint.cell)}에 들어갈 숫자 찾기`, start: 0, count: 1 });
-      start = 1;
+      groups.push({ title: "시작", detail: `${cellName(hint.cell)}에 들어갈 숫자 찾기`, start, count: 1 });
+      start += 1;
     }
     const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
     scenes.forEach((scene, i) => {
@@ -1784,9 +1829,42 @@ export const mountGame = ({
   };
   /** hintFrames가 해법 단계마다 만든 장면 수(hintGroups가 쓴다) */
   let frameCounts = /** @type {number[]} */ ([]);
+  /** 단계별 힌트(설정)가 근거 앞에 둔 장면: 해법 이름 → 살펴볼 곳. 결론(숫자·지울 후보)은 들어 있지 않다 */
+  let stagedFrames = /** @type {HintFrame[]} */ ([]);
+
+  /**
+   * 5-2 단계별 힌트의 앞 장면. 기존 힌트 결과를 재사용하고 새 탐색은 하지 않는다. 장면 이름·본문·그림에는 숫자·칸·지울 후보를 담지 않는다
+   * @param {import("../core/hint.js").Hint} hint @returns {HintFrame[]}
+   */
+  const stagedIntro = hint => {
+    if ((hint.kind !== "step" && hint.kind !== "next") || !getSettings().hintStaged) return [];
+    const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
+    const names = [...new Set(scenes.map(scene => techniqueName(scene.step.technique)))].join(", ");
+    /** @type {HintFrame[]} */
+    const frames = [
+      {
+        title: "해법",
+        text: `이번 한 수는 ${names}로 찾을 수 있어요. 어디를 살펴볼지 먼저 생각해 보고, 다음 장면으로 넘어가 보세요.`,
+        visual: { units: [], cells: [], cands: [], links: [] },
+      },
+    ];
+    const units = [
+      ...new Set(
+        scenes[0].step.visual.units.filter(mark => mark.role === "focus" || mark.role === "base").map(mark => mark.unit)
+      ),
+    ];
+    if (units.length)
+      frames.push({
+        title: "살펴볼 곳",
+        text: `${units.map(unitName).join(", ")}안을 살펴보세요. 아직 숫자와 칸은 알려 주지 않아요.`,
+        visual: { units: units.map(unit => ({ unit, role: "focus" })), cells: [], cands: [], links: [] },
+      });
+    return frames;
+  };
 
   /** @param {import("../core/hint.js").Hint} hint @param {number[]} board @returns {HintFrame[]} */
   const hintFrames = (hint, board) => {
+    stagedFrames = [];
     const names = (/** @type {number[]} */ cells) => cells.map(cellName).join(", ");
     if (hint.kind === "mistake")
       return [
@@ -1816,6 +1894,7 @@ export const mountGame = ({
           visual: focusCells([hint.cell]),
         },
       ];
+    stagedFrames = stagedIntro(hint);
     const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
     const intro =
       hint.kind === "step"
@@ -1837,7 +1916,7 @@ export const mountGame = ({
       }))
     );
     frameCounts = perScene.map(frames => frames.length);
-    return [...intro, ...perScene.flat()];
+    return [...stagedFrames, ...intro, ...perScene.flat()];
   };
 
   const showHint = () => {
@@ -1859,7 +1938,9 @@ export const mountGame = ({
     comparison.element.classList.toggle("is-collapsed", !hs.frames.some(frame => resultOnly(frame.visual)));
     hintFeedback.textContent = "";
     hintDots.textContent = hs.frames.length > 1 ? `${hs.scene + 1}/${hs.frames.length}` : "";
-    timeline.render(hs.groups, hs.scene);
+    // 단계별 힌트: 결론 전에는 장면 바의 설명(툴팁·읽기)에 다음 장면의 칸·결과를 싣지 않는다
+    const concealed = stagedFrames.length > 0 && !atLastHintFrame();
+    timeline.render(concealed ? hs.groups.map(g => ({ ...g, detail: "" })) : hs.groups, hs.scene);
     ghosted = overlay.draw({
       visual: shown,
       cands: cands ?? [],
@@ -2164,7 +2245,7 @@ export const mountGame = ({
         render();
       },
     });
-    /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 자기 흐름(새 예제)이 따로 있다 */
+    /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 처음부터만(다른 연습은 결과 카드의 다음 연습) */
     const manageSection = () => {
       const fail = (/** @type {string} */ text) => {
         dialog.close();
@@ -2174,8 +2255,8 @@ export const mountGame = ({
       const restartAction = async () => {
         dialog.close();
         if (await manage.restart(g)) {
-          api.start(g);
-          announce("같은 판을 처음부터 다시 풀어요");
+          api.start(g, exercise ? { guide, intro } : undefined);
+          announce(exercise ? "이 연습을 처음부터 다시 해요" : "같은 판을 처음부터 다시 풀어요");
         } else fail("처음부터 다시 풀지 못했어요. 지금 판은 그대로예요.");
       };
       const restart = hasProgress(g)
@@ -2187,6 +2268,16 @@ export const mountGame = ({
             onConfirm: restartAction,
           })
         : button({ id: "restart-puzzle", label: "처음부터 다시", icon: "restart", onClick: restartAction });
+      // 해법 연습·따라 하며 배우기 단계: 그 판(고정 예제)만 처음부터. 다른 칸의 진행·기록은 건드리지 않는다
+      if (exercise)
+        return [
+          el("h3", { class: "records-subtitle", text: "이 연습" }),
+          el("div", { class: "actions-row" }, restart),
+          el("p", {
+            class: "field-help",
+            text: "처음부터 다시는 이 연습 판만 처음 상태로 되돌려요. 같은 해법의 다른 연습이나 기록에는 영향이 없어요.",
+          }),
+        ];
       const other = button({
         id: "other-puzzle",
         label: g.daily ? "일반 퍼즐로 바꾸기" : "같은 난이도의 다른 판",
@@ -2265,7 +2356,7 @@ export const mountGame = ({
             "전체 채우기는 아직 메모하지 않은 빈칸에 가능한 후보를 적고(지운 후보는 되살리지 않아요), " +
             "다시 계산은 선택한 빈칸의 후보를 처음부터 다시 적어요. 메모 해제는 선택한 칸을 메모하지 않은 칸으로 되돌려요.",
         }),
-        ...(exercise ? [] : manageSection())
+        ...manageSection()
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),
       actions: [],

@@ -195,7 +195,10 @@ test("학습 출처(LearningOrigin): 최소 식별자만 읽고, 지금 없는 �
   assert.equal(lessonIndex(normalizeOrigin({ kind: "tutorial", step })), 1);
   assert.deepEqual(normalizeOrigin({ kind: "course", stage: 0 }), { kind: "course", stage: 0 });
   assert.deepEqual(normalizeOrigin({ kind: "glossary" }), { kind: "glossary" });
-  assert.deepEqual(normalizeOrigin({ kind: "quiz", round: "r1" }), { kind: "quiz" });
+  // 퀴즈는 돌아갈 라운드 ID를 함께 적는다(S10). 모르는 모양의 ID는 라운드 없이 퀴즈로만
+  assert.deepEqual(normalizeOrigin({ kind: "quiz", round: "r1" }), { kind: "quiz", round: "r1" });
+  assert.deepEqual(normalizeOrigin({ kind: "quiz", round: "A B" }), { kind: "quiz" });
+  assert.deepEqual(normalizeOrigin({ kind: "quiz" }), { kind: "quiz" });
   for (const raw of [
     null,
     "tutorial",
