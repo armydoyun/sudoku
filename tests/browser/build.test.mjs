@@ -4202,3 +4202,102 @@ test("힌트를 찾는 중에 숫자를 넣으면 진행 중인 요청이 취소
     await ctx.close();
   }
 });
+
+test("힌트(S03): 찾는 동안 숫자나 메모를 바꾸면 늦게 온 Worker 응답은 버리고 힌트 횟수에도 넣지 않는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  // 힌트 요청은 테스트가 놓아줄 때까지 Worker에 보내지 않는다 → 응답이 판을 바꾼 뒤에 온다
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message?.task !== "hint" && message?.task !== "nextStep") return post.call(this, message, ...args);
+      this.addEventListener("message", e => {
+        if (e.data?.id === message.id) window.__hintAnswers = (window.__hintAnswers ?? 0) + 1;
+      });
+      window.addEventListener("test-hint-answer", () => post.call(this, message, ...args), { once: true });
+    };
+  });
+  await page.reload();
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  const { puzzle, solution } = await openPuzzle(page);
+  const [a, b] = puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "null"));
+  const feedback = page.locator("#hint-feedback");
+  const answer = async (/** @type {number} */ n) => {
+    await page.evaluate(() => window.dispatchEvent(new Event("test-hint-answer")));
+    await page.waitForFunction(n => (window.__hintAnswers ?? 0) >= n, n);
+  };
+
+  // 다음 숫자를 찾는 중에 숫자를 넣었다
+  await cell(page, a).click();
+  await page.keyboard.press("h");
+  await feedback.filter({ hasText: "찾는 중" }).waitFor();
+  await page.keyboard.press(String(solution[a]));
+  await answer(1);
+  assert.equal(await page.locator("#hint-card").isHidden(), true, "늦은 힌트를 띄우지 않는다");
+  assert.doesNotMatch((await feedback.textContent()) ?? "", /찾는 중/);
+  assert.deepEqual([(await saved()).hints, (await saved()).board[a]], [0, String(solution[a])]);
+
+  // 다음 한 수를 찾는 중에 메모를 바꿨다
+  await cell(page, b).click();
+  await page.keyboard.press("g");
+  await feedback.filter({ hasText: "찾는 중" }).waitFor();
+  const board = puzzle.map((d, i) => (i === a ? solution[a] : d));
+  await page.keyboard.press("n");
+  await page.keyboard.press(String([1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => canPlace(board, b, d))));
+  await page.keyboard.press("n");
+  await answer(2);
+  assert.equal(await page.locator("#hint-card").isHidden(), true);
+  assert.equal((await saved()).hints, 0);
+  assert.equal((await saved()).noteDefined[b], "1", "메모는 그대로 남는다");
+
+  // 판을 바꾸지 않으면 같은 경로로 온 응답이 힌트가 된다(위 확인이 헛돌지 않는다)
+  await page.keyboard.press("h");
+  await feedback.filter({ hasText: "찾는 중" }).waitFor();
+  await answer(3);
+  await waitHint(page);
+  assert.equal((await saved()).hints, 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("힌트(S03, 5-5): 틀린 숫자 여러 개를 힌트로 지우면 되돌리기·다시 하기 한 번에 함께 움직이고 실수·힌트 횟수는 줄지 않는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  const { puzzle, solution } = await openPuzzle(page);
+  const wrong = puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 2);
+  const digitOf = (/** @type {number} */ i) => (solution[i] % 9) + 1;
+  for (const i of wrong) {
+    await cell(page, i).click();
+    await page.keyboard.press(String(digitOf(i)));
+  }
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "null"));
+  await page.keyboard.press("h");
+  await waitHint(page);
+  const next = page.locator('#hint-nav [aria-label="다음 장면"]');
+  while (!(await next.isDisabled())) await next.click();
+  await page.locator("#hint-apply").click();
+  assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /틀린 숫자를 지웠어요/);
+  const cleared = await saved();
+  assert.deepEqual(
+    wrong.map(i => cleared.board[i]),
+    ["0", "0"]
+  );
+  assert.equal(cleared.history.at(-1).length, 2, "두 칸이 한 조작");
+
+  await page.keyboard.press("z");
+  const digits = await boardDigits(page);
+  assert.deepEqual(
+    wrong.map(i => digits[i]),
+    wrong.map(digitOf),
+    "되돌리기 한 번에 둘 다 돌아온다"
+  );
+  assert.deepEqual([(await saved()).mistakes, (await saved()).hints], [2, 1], "실수·힌트 횟수는 그대로");
+  await page.keyboard.press("y");
+  const redone = await boardDigits(page);
+  assert.deepEqual(
+    wrong.map(i => redone[i]),
+    [0, 0],
+    "다시 하기 한 번에 둘 다 지운다"
+  );
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
