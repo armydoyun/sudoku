@@ -31,6 +31,7 @@ import { exampleId, normalizeSkills, recordPractice, skillLevel, skillOf, skills
 import { KEYS, parseStored, storageArea } from "./app/storage.js";
 import { createStore } from "./app/store.js";
 import { ATTEMPTS_KEEP, addAttempt, ensureAttempt, newAttemptId, normalizeAttempts } from "./app/attempt.js";
+import { createPersistence, isFinished, libraryValue } from "./app/persistence.js";
 import { mountSaveStatus } from "./ui/save-status.js";
 import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
@@ -47,7 +48,6 @@ import {
   emptyCount,
   hasProgress,
   restartGame,
-  restoreDropped,
   restoreGame,
   serializeGame,
 } from "./core/game.js";
@@ -90,89 +90,18 @@ store.previewRecovery();
 if (store.text(KEYS.journal) !== null)
   void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
 
-/** @param {string} key @param {string} text @param {string} reason */
-const protect = (key, text, reason) => {
-  store.protect(key, text, reason, { defer: true });
-  void store
-    .transaction(() => {
-      store.quarantine(key, text, reason);
-      return null;
-    })
-    .then(() => {
-      if (store.quarantined && document.body.dataset.screen === "menu")
-        notice("읽지 못한 저장값이 있어 원문을 따로 남겨 두었어요. 백업 파일에도 함께 담겨요.");
-    });
-};
-
-/**
- * 저장된 값을 읽고, 이 탭이 읽은 글자로 적어 둔다(다른 탭의 변경을 알아보는 기준).
- * 손상된 JSON은 기본값으로 덮어쓰기 전에 원문을 sudoku.unreadable에 따로 남긴다
- * @param {string} key
- */
-const loadKept = key => {
-  const r = store.read(key);
-  store.note(key, r.text);
-  if (r.state === "corrupt" && r.text !== null) protect(key, r.text, "json");
-  return r.value;
-};
-
-/**
- * 전환 안에서 저장소의 지금 값을 읽는다. 막혔으면 전환을 멈추고, 손상된 JSON은 따로 남긴 뒤(못 남기면 멈춘다) 없는 것으로 본다
- * @param {(key: string) => import("./app/storage.js").ReadResult} read
- * @param {string} key
- */
-const readIn = (read, key) => {
-  const r = read(key);
-  if (r.state === "denied") throw new Error("storage denied");
-  if (r.state === "corrupt" && r.text !== null && !store.quarantine(key, r.text, "json")) throw new Error("unsafe");
-  return r;
-};
+/** 저장 읽기 정책(js/app/persistence.js): 원문을 따로 남긴 뒤 메뉴 화면이면 알린다 */
+const { loadKept, readIn, restoreStored, finishedAttempts, parseLibrary } = createPersistence({
+  store,
+  onQuarantined: () => {
+    if (document.body.dataset.screen === "menu")
+      notice("읽지 못한 저장값이 있어 원문을 따로 남겨 두었어요. 백업 파일에도 함께 담겨요.");
+  },
+});
 
 let settings = normalizeSettings(loadKept(KEYS.settings));
 let records = normalizeRecords(loadKept(KEYS.records), DIFFICULTY_ORDER);
 void preserveLegacySaves(store);
-
-/**
- * 저장된 판 하나를 읽는다. 시도 ID가 없던 예전 판에는 저장본으로 정한 ID를 붙이고(js/app/attempt.js),
- * 일부만 읽힌 판(버린 메모·기록 등)은 고쳐 쓰기 전에 원문을 따로 남긴다
- * @param {unknown} raw @param {string} key 원문이 있던 키
- */
-const restoreStored = (raw, key, preserve = true) => {
-  const g = restoreGame(raw, DIFFICULTY_ORDER);
-  if (!g) return null;
-  const dropped = restoreDropped(raw, g);
-  if (preserve && dropped.length) protect(key, JSON.stringify(raw), `dropped:${dropped.join(",")}`);
-  return ensureAttempt(g, raw);
-};
-
-/** 끝낸 풀이 시도 ID(저장소의 지금 값) */
-const finishedAttempts = () => new Set(normalizeAttempts(store.read(KEYS.attempts).value));
-/** @param {Set<string>} done @param {Game} g */
-const isFinished = (done, g) => done.has(g.attemptId ?? "");
-
-/**
- * 보관함 값을 읽는다. 읽지 못한 원소(손상됐거나 더 새로운 버전의 판)는 다시 쓸 때도 버리지 않고 그대로 앞에 남긴다(keep).
- * 이미 끝낸 시도의 판은 뺀다
- * @param {unknown} value @param {Set<string>} done
- */
-const parseLibrary = (value, done, preserve = true) => {
-  /** @type {Map<string, Game>} */
-  const games = new Map();
-  /** @type {unknown[]} */
-  const keep = [];
-  if (preserve && value !== null && !Array.isArray(value)) protect(KEYS.library, JSON.stringify(value), "library");
-  if (Array.isArray(value)) {
-    for (const raw of value) {
-      const g = restoreStored(raw, KEYS.library, preserve);
-      if (!g) keep.push(raw);
-      else if (!g.practice && !isFinished(done, g)) games.set(linkHash(g), g);
-    }
-  }
-  return { games, keep };
-};
-/** @param {Map<string, Game>} games @param {unknown[]} keep */
-const libraryValue = (games, keep) =>
-  games.size || keep.length ? [...keep, ...[...games.values()].map(serializeGame)] : null;
 
 const startDone = finishedAttempts();
 const storedCurrent = loadKept(KEYS.current);
