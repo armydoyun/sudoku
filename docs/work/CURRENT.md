@@ -5,12 +5,12 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-02 — 기능별 테스트 구조 및 실행 효율 ([설계서](../AICO_02_BLUEPRINT.md)) |
-| Status | IN PROGRESS — CP0·CP1 완료, CP2 진행 |
+| Status | IN PROGRESS — CP0~CP3 구현·로컬 검증 완료, CP4(성능 게이트·CI) 진행 |
 | Branch | `claude/zen-johnson-r3zljy` → `main` (설계서의 `refactor/aico-02` 대신 세션이 지정한 브랜치) |
 | Base SHA | `c9d0294` (main, PR #103 = 설계서 병합 확인) |
 | 검증 대상 SHA | 아직 없음(최종 HEAD의 CI가 권위) |
 | PR | Draft — 상태·CI의 권위는 GitHub |
-| 다음 | CP2 build.test 기능별 분리 |
+| 다음 | CP4 반복 측정·CI·Draft 해제(자동 머지 금지) |
 
 ## CP0 기준선 (변경 없는 `c9d0294`)
 
@@ -25,6 +25,24 @@
 ## CP1 공용 실행 환경
 
 `tests/browser/helpers/single-file.mjs`의 `singleFileSuite(name)` — 여섯 suite의 글자 단위로 같던 `before`/`after`(임시 폴더 → 단일 HTML 빌드 → index.html만 응답하는 127.0.0.1 서버 → Chromium)를 한 곳으로. 계약은 `env.{dir,html,origin,browser,server}`뿐. 파일마다 자기 임시 폴더·포트(0)·브라우저를 가진다. `openApp`/`openProfile`/`openOn`/PWA(`pages`)/다중 탭·`file://`(`storage`)은 손대지 않았다. 테스트 본문은 `origin`→`env.origin`, `browser`→`env.browser`, `dir`→`env.dir` 치환만.
+
+## CP2·CP3 분리 결과
+
+`browser/build.test.mjs`(102 선언) 삭제 → 7개 파일. 선언 수: home 15 · play 28 · hint 11 · hint-scene 18 · learning-flows 13 · lifecycle 7 · layout 10(합 102; 반복문 3개는 viewport별 동적 등록 그대로). 낮은 수준 헬퍼는 `tests/browser/helpers/app.mjs`(`createOpenApp(env)`·`SEED`·`openPuzzle`·`waitBoard`·`waitHint`·`cell`·`boardDigits`·`chip`·`hintText`·`hintFeedback`·`overlayCount`·`savePractice`·`chooseTechnique`·`solveAll`·`openCustomTab`·`chooseDifficulty`), 둘 이상의 파일이 쓰는 것만. `openOn`(home)·`openHintFixture`·`peekCells`·`multiStepGame`·픽셀/타임라인 도우미(hint-scene)·`arrowTo`(play)는 쓰는 파일에 남겼다. `import.meta.url` 상대 경로(esbuild 단독 번들·`storage-v3.json`)는 같은 `tests/browser/`에서 그대로 유효.
+FEATURE_MAP·DESIGN_SYSTEM의 `browser/build` 참조를 새 파일로 고쳤다(과거 설계·인수인계 문서는 원문 보존).
+
+## 검증 (로컬, 같은 환경)
+
+| 항목 | 이전(`c9d0294`) | 이후 |
+| --- | --- | --- |
+| browser 파일 수 | 7 | 13 |
+| 실행 테스트 | 171 PASS · fail/skip/todo 0 | 171 PASS · fail/skip/todo 0 |
+| 실행 이름 다중집합 | — | **기준선과 동일**(정렬 diff 0) |
+| 전체 `test:browser` 벽시계 | 236.5s | 219.8s (1회) |
+| 대표 국소 "다중 선택\|후보 메모" | build 7개 18.1s | play+layout 7개 11.5s (play 단독 4개 11.3s) |
+| 대표 국소 "힌트 장면 바" | build 1개 1.5s | hint-scene 1개 1.5s |
+
+본문 보존: 원본 `build.test.mjs`의 줄 다중집합과 새 파일들의 줄 다중집합(원본 `origin`/`browser`/`dir`로 되돌려 비교)을 대조했다 — 원본에만 있는 줄은 이동한 `before`/`after`·`SEED`·헬퍼 선언(`export`·팩토리화)뿐이고 테스트 본문 줄은 누락 0. lint·tsc·prettier·unit 369 통과.
 
 ## 재개
 
