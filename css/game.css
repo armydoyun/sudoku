@@ -593,6 +593,27 @@ body[data-screen="play"] .home {
   color: var(--cell-error);
 }
 
+/* 숫자 보기 강조(.is-digit-focus): 선택과 따로 가는 보기 전용 상태. 칸 바탕(.board-fills)과 선택 테두리(.board-lines)는
+   그대로 두고 칸 안쪽에 강조색 조각을 깔아 숫자를 뒤집어 보인다 — 선택은 칸 가장자리 테두리·바탕, 강조는 숫자 자리의
+   꽉 찬 조각이라 한 칸에 둘이 겹쳐도 구분된다. 실수 칸은 실수 색 조각으로. 힌트·색칠·후보 위치 보기 중에는 달지 않는다 */
+.cell.is-digit-focus {
+  isolation: isolate;
+  color: var(--on-accent);
+}
+
+.cell.is-digit-focus::before {
+  content: "";
+  position: absolute;
+  inset: 16%;
+  z-index: -1;
+  border-radius: var(--radius-s);
+  background: var(--accent);
+}
+
+.cell.is-digit-focus.is-error::before {
+  background: var(--cell-error);
+}
+
 /* 고른 칸 테두리: 마우스·터치·키보드 어느 쪽으로 골라도 같다. 판의 선과 같은 SVG(.board-lines)에 같은 기기 픽셀
    좌표로 그린다(js/ui/board-lines.js paintSelection) — 칸 안쪽 면에서 1px 띄운 2px 띠라 어느 배율에서도 선·판 테두리를
    덮지 않고 네 변의 간격이 같다. 포커스는 늘 고른 칸에 있으므로 따로 윤곽선을 그리지 않는다. */
