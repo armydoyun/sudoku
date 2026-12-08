@@ -5,7 +5,7 @@
 ## 계층과 의존 방향
 
 ```
-js/main.js ──▶ js/ui/*  ──▶ js/core/*  (core/logic/* 포함)
+js/main.js ──▶ js/ui/*  ──▶ js/core/*  (core/logic/*·core/explanation/* 포함)
      │            │ └─────▶ js/input/keymap.js
      └──▶ js/app/*  ─────▶ js/core/*, js/input/, js/workers/(생성기 소스 글)
 js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ main.js · Worker 겸용 진입점
@@ -53,4 +53,4 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ main.js · Worke
 
 ## 탐색 규칙
 
-기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/core/hint-explanation.js` 약 124KB, `js/ui/game.js` 약 76KB·1,900줄, `js/main.js` 약 43KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.
+기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/core/hint-explanation.js` 약 115KB — 공용 표현·참조 해석은 `js/core/explanation/`, `js/ui/game.js` 약 76KB·1,900줄, `js/main.js` 약 43KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.

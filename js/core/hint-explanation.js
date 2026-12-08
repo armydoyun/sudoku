@@ -1,65 +1,41 @@
 // 한 수를 보드에서 차례대로 읽을 수 있는 설명 장면으로 바꾼다.
 // 장면 = 관찰 → 이유 → 결론. 마지막 장면(결과)은 앞 장면들에서 보인 근거(단서 칸·막힌 후보·근거 후보·링크)를
 // 모두 모아 "근거와 결과"로 함께 보인다 — 마지막에 본 단위의 근거만 남지 않게.
-import {
-  CELL_UNITS,
-  UNITS,
-  bit,
-  boxOf,
-  cellName,
-  createGrid,
-  digitsOf,
-  josa,
-  parseLocations,
-  sees,
-  unitName,
-} from "./logic/grid.js";
+import { CELL_UNITS, UNITS, bit, boxOf, cellName, createGrid, digitsOf, josa, sees, unitName } from "./logic/grid.js";
 import { ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "./logic/extended.js";
 import { SUMMARY } from "./glossary.js";
 import { onCands } from "./logic/step.js";
+import {
+  cellList,
+  clue,
+  commonHouse,
+  count,
+  focus,
+  frame,
+  holders,
+  house,
+  houseOf,
+  join,
+  lineKind,
+  markList,
+  name,
+  pattern,
+  ro,
+  sortNum,
+  strongHouse,
+  strongReason,
+  targetCells,
+  unitList,
+} from "./explanation/shared.js";
 
 /** @typedef {import("./hint.js").Scene} Scene */
 /** @typedef {import("./logic/step.js").Visual} Visual */
 /** @typedef {Scene["step"]} Step */
-/**
- * part: 긴 풀이(강제 네트)에서 이 장면이 속한 구간. 장면 바가 해법 칸을 구간별로 나눈다. 없으면 앞 장면의 구간을 잇는다
- * @typedef {{ text: string, visual: Visual, examples?: number[][], part?: { title: string, detail: string } }} Explanation
- */
-/** @typedef {[number, number]} Mark */
+/** @typedef {import("./explanation/shared.js").Explanation} Explanation */
+/** @typedef {import("./explanation/shared.js").Mark} Mark */
 
-/** @param {string} text @param {Partial<Visual>} [marks] @returns {Explanation} */
-const frame = (text, marks = {}) => ({ text, visual: { units: [], cells: [], cands: [], links: [], ...marks } });
-const house = (/** @type {number} */ unit) => ({ unit, role: /** @type {const} */ ("focus") });
-const focus = (/** @type {number} */ cell) => ({ cell, role: /** @type {const} */ ("pivot") });
-const clue = (/** @type {number} */ cell) => ({ cell, role: /** @type {const} */ ("clue") });
 /** 앞 장면에서 본 단서: 옅게(지금 장면의 단서와 구분) */
 const pastClues = (/** @type {Visual["cells"]} */ clues) => clues.map(mark => ({ ...mark, faint: true }));
-const pattern = (/** @type {number} */ cell) => ({ cell, role: /** @type {const} */ ("pattern") });
-const commonHouse = (/** @type {number} */ a, /** @type {number} */ b) =>
-  CELL_UNITS[a].find(unit => CELL_UNITS[b].includes(unit));
-/** 모든 칸이 들어 있는 단위(행·열·상자 순) */
-const houseOf = (/** @type {number[]} */ cells) =>
-  CELL_UNITS[cells[0]].find(unit => cells.every(cell => UNITS[unit].includes(cell)));
-const name = (/** @type {Mark} */ [cell, digit]) => `${cellName(cell)}의 ${digit} 후보`;
-const join = (/** @type {Array<string | number>} */ items) => items.join("·");
-const cellList = (/** @type {number[]} */ cells) =>
-  [...new Set(cells)]
-    .sort((a, b) => a - b)
-    .map(cellName)
-    .join(", ");
-const unitList = (/** @type {number[]} */ units) =>
-  [...units]
-    .sort((a, b) => a - b)
-    .map(unitName)
-    .join("·");
-const COUNT = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"];
-const count = (/** @type {number} */ n) => COUNT[n] ?? String(n);
-const lineKind = (/** @type {number} */ unit) => (unit < 9 ? "행" : unit < 18 ? "열" : "상자");
-const holders = (/** @type {number[]} */ cands, /** @type {number[]} */ cells, /** @type {number} */ digit) =>
-  cells.filter(cell => cands[cell] & bit(digit));
-/** "로/으로": 숫자를 읽은 끝소리가 ㄹ(1·7·8)이거나 받침이 없으면 "로" */
-const ro = (/** @type {string | number} */ word) => `${word}${/[036]$/.test(String(word)) ? "으로" : "로"}`;
-const sortNum = (/** @type {number[]} */ list) => [...list].sort((a, b) => a - b);
 const keyOf = (/** @type {{ cell: number, digit: number }} */ mark) => mark.cell * 10 + mark.digit;
 
 /**
@@ -75,37 +51,6 @@ const uniqueBy = (list, key) => {
     seen.add(k);
     return true;
   });
-};
-
-/**
- * 후보 목록을 읽기 쉽게: 숫자가 하나면 숫자별로("1행 6열, 2행 6열의 5"), 여럿이면 칸별로("4행 9열의 1·2·5")
- * @param {Mark[]} marks
- */
-const markList = marks => {
-  /** @type {Map<number, number[]>} */
-  const byDigit = new Map();
-  /** @type {Map<number, number[]>} */
-  const byCell = new Map();
-  for (const [cell, digit] of marks) {
-    byDigit.set(digit, [...(byDigit.get(digit) ?? []), cell]);
-    byCell.set(cell, [...(byCell.get(cell) ?? []), digit]);
-  }
-  return byDigit.size > 1
-    ? [...byCell].map(([cell, digits]) => `${cellName(cell)}의 ${join(sortNum(digits))}`).join(", ")
-    : [...byDigit].map(([digit, cells]) => `${cellList(cells)}의 ${digit}`).join(", ");
-};
-const targetCells = (/** @type {Step} */ step) => cellList(step.eliminations.map(([cell]) => cell));
-
-/** 강한 링크의 근거: 한 칸에 후보가 둘뿐이거나, 한 단위에 그 숫자 자리가 둘뿐 */
-const strongHouse = (/** @type {number[]} */ cands, /** @type {Mark} */ from, /** @type {Mark} */ to) =>
-  CELL_UNITS[from[0]].find(unit => UNITS[unit].includes(to[0]) && holders(cands, UNITS[unit], from[1]).length === 2);
-
-const strongReason = (/** @type {number[]} */ cands, /** @type {Mark} */ from, /** @type {Mark} */ to) => {
-  if (from[0] === to[0]) return `${cellName(from[0])}에 남은 후보는 ${join(sortNum([from[1], to[1]]))} 두 개뿐이에요.`;
-  const unit = strongHouse(cands, from, to);
-  return unit === undefined
-    ? `두 자리 중 하나에는 ${josa(from[1], "이")} 들어가야 해요.`
-    : `${unitName(unit)}에서 ${josa(from[1], "이")} 들어갈 수 있는 자리는 ${cellName(from[0])}, ${cellName(to[0])} 두 칸뿐이에요.`;
 };
 
 // ---- 결과 장면 ----
@@ -2239,130 +2184,5 @@ export const explainStepForDetail = (scene, board, detail = "full") => {
   ];
 };
 
-/**
- * 힌트 그림에서 그룹(A·B·C·D)별 칸·단위·후보를 모은다.
- * @param {Visual} visual
- * @returns {Map<string, { pivot: boolean, cells: number[], units: number[], cands: Mark[] }>}
- */
-export const collectGroups = visual => {
-  /** @type {Map<string, { pivot: boolean, cells: number[], units: number[], cands: Mark[] }>} */
-  const groups = new Map();
-  const groupOf = (/** @type {string} */ name) => {
-    const g = groups.get(name) ?? { pivot: false, cells: [], units: [], cands: [] };
-    groups.set(name, g);
-    return g;
-  };
-  for (const { cell, group, role } of visual.cells)
-    if (group) {
-      const g = groupOf(group);
-      g.cells.push(cell);
-      if (role === "pivot") g.pivot = true;
-    }
-  for (const { cell, digit, group, role } of visual.cands) {
-    const name = group ?? (role === "a" || role === "b" ? role.toUpperCase() : undefined);
-    if (name) groupOf(name).cands.push([cell, digit]);
-  }
-  for (const { unit, group } of visual.units) if (group) groupOf(group).units.push(unit);
-  return groups;
-};
-
-/**
- * @typedef {{
- *   text: string,
- *   cell?: number,
- *   unit?: number,
- *   cells?: number[],
- *   units?: number[],
- *   cands?: Mark[],
- *   group?: string,
- *   links?: "strong" | "weak",
- * }} HintTextPart
- */
-
-const INLINE_REF =
-  /(?:중심|날개|묶음|그룹)\s*[A-D]|[A-D]\s*(?:그룹|묶음)|두\s*(?:날개|그룹|묶음)|중심|강한\s*링크|약한\s*링크|이\s*(?:칸들|두\s*칸|세\s*칸|네\s*칸|칸|자리)|(?<![A-Za-z0-9-])[A-D](?![A-Za-z0-9-])/g;
-
-/**
- * 설명 글에서 좌표(행·열·상자)뿐 아니라 그룹(A·B·C·D, 중심, 날개), 링크(강한·약한),
- * 지시어("이 칸"·"이 칸들")까지 현재 장면의 보드 대상으로 연결한다.
- * @param {string} text
- * @param {Visual} [visual]
- * @returns {HintTextPart[]}
- */
-export const parseHintRefs = (text, visual) => {
-  const base = parseLocations(text);
-  if (!visual) return base;
-  const groups = collectGroups(visual);
-  const focusCells = [...new Set(visual.cells.filter(mark => mark.role !== "clue").map(mark => mark.cell))];
-  const offCells = [...new Set(visual.cands.filter(mark => mark.role === "off").map(mark => mark.cell))];
-  const placeCells = [...new Set(visual.cands.filter(mark => mark.role === "place").map(mark => mark.cell))];
-  const hasStrong = visual.links.some(link => link.strong && !link.faint);
-  const hasWeak = visual.links.some(link => !link.strong && !link.faint);
-  const pivotEntry = [...groups.entries()].find(([, g]) => g.pivot);
-  const wings = pivotEntry ? [...groups.values()].filter(g => !g.pivot) : [];
-
-  /** @param {string} letter @param {string} whole @returns {HintTextPart | null} */
-  const groupPart = (letter, whole) => {
-    const g = groups.get(letter);
-    if (!g) return null;
-    return { text: whole, group: letter, cells: g.cells, units: g.units, cands: g.cands };
-  };
-
-  /** @param {Array<{ cells: number[], units: number[], cands: Mark[] }>} list @param {string} whole @returns {HintTextPart | null} */
-  const mergedPart = (list, whole) => {
-    if (!list.length) return null;
-    return {
-      text: whole,
-      cells: list.flatMap(g => g.cells),
-      units: list.flatMap(g => g.units),
-      cands: list.flatMap(g => g.cands),
-    };
-  };
-
-  /** @param {string} whole @param {string} tail @returns {HintTextPart | null} */
-  const resolve = (whole, tail) => {
-    if (whole === "강한 링크") return hasStrong ? { text: whole, links: "strong" } : null;
-    if (whole === "약한 링크") return hasWeak ? { text: whole, links: "weak" } : null;
-    if (whole === "중심") return pivotEntry ? groupPart(pivotEntry[0], whole) : null;
-    if (whole === "두 날개") return wings.length === 2 ? mergedPart(wings, whole) : null;
-    if (whole === "두 그룹" || whole === "두 묶음") {
-      return groups.size === 2 ? mergedPart([...groups.values()], whole) : null;
-    }
-    const letter = /[A-D]/.exec(whole)?.[0];
-    if (letter) return groupPart(letter, whole);
-    if (whole === "이 칸" || whole === "이 자리") {
-      if (placeCells.length === 1) return { text: whole, cell: placeCells[0] };
-      if (focusCells.length === 1) return { text: whole, cell: focusCells[0] };
-      if (offCells.length === 1) return { text: whole, cell: offCells[0] };
-      return null;
-    }
-    if (whole.startsWith("이 ")) {
-      const elimContext = /^에는\s.*(?:들어갈\s*수\s*없|지울\s*수|빠져요|아니에요)/.test(tail);
-      const targets = elimContext && offCells.length ? offCells : focusCells.length ? focusCells : offCells;
-      if (targets.length === 1) return { text: whole, cell: targets[0] };
-      if (targets.length > 1) return { text: whole, cells: targets };
-    }
-    return null;
-  };
-
-  /** @type {HintTextPart[]} */
-  const out = [];
-  for (const part of base) {
-    if (part.cell !== undefined || part.unit !== undefined) {
-      out.push(part);
-      continue;
-    }
-    let at = 0;
-    for (const m of part.text.matchAll(INLINE_REF)) {
-      const start = /** @type {number} */ (m.index);
-      const whole = m[0];
-      const resolved = resolve(whole, part.text.slice(start + whole.length));
-      if (!resolved) continue;
-      if (start > at) out.push({ text: part.text.slice(at, start) });
-      out.push(resolved);
-      at = start + whole.length;
-    }
-    if (at < part.text.length) out.push({ text: part.text.slice(at) });
-  }
-  return out;
-};
+// 참조 해석(그룹 수집·설명 글의 참조 연결)은 설명 생성과 독립 — 공개 경로는 이 파일 그대로
+export { collectGroups, parseHintRefs } from "./explanation/refs.js";

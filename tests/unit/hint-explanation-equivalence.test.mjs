@@ -45,3 +45,25 @@ test("힌트 설명 코퍼스: 등록된 모든 해법에 실제 판 사례가 �
   for (const item of now.corpus.filter(c => c.kind !== "real"))
     assert.ok(item.id.startsWith(`${item.kind}/`), `${item.id}: 합성·시험 격자 사례는 id로 구분한다`);
 });
+
+test("힌트 설명 내부 모듈 경계: js/core/explanation/은 공개 파일(hint-explanation.js)만 import하고, 내부 모듈은 공개 파일을 import하지 않는다", () => {
+  const root = new URL("../../js/", import.meta.url);
+  const walk = (/** @type {URL} */ dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+      const url = new URL(entry.name + (entry.isDirectory() ? "/" : ""), dir);
+      return entry.isDirectory() ? walk(url) : entry.name.endsWith(".js") ? [url] : [];
+    });
+  const rel = (/** @type {URL} */ url) => url.pathname.slice(root.pathname.length);
+  const importers = [];
+  const back = [];
+  for (const file of walk(root)) {
+    const source = fs.readFileSync(file, "utf8");
+    const specs = [...source.matchAll(/^\s*(?:import|export)\b[^;]*?from\s+"([^"]+)"/gm)].map(m => m[1]);
+    const inside = rel(file).startsWith("core/explanation/");
+    if (!inside && rel(file) !== "core/hint-explanation.js" && specs.some(spec => spec.includes("explanation/")))
+      importers.push(rel(file));
+    if (inside && specs.some(spec => spec.includes("hint-explanation"))) back.push(rel(file));
+  }
+  assert.deepEqual(importers, []);
+  assert.deepEqual(back, []);
+});

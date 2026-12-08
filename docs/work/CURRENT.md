@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05A — 기준선·참조 해석·공통 기반 ([설계서](../AICO_05_BLUEPRINT.md) §4 05A) |
-| Status | IN PROGRESS — CP0~CP2 완료, 다음 CP3(A3) |
+| Status | IN PROGRESS — CP0~CP3 완료, 다음 CP4(전체 검증·기준/HEAD 비교) |
 | Branch | `claude/adoring-meitner-vl1ie9` → `main` |
 | Base SHA | 코드 기준 `fee5c03` (PR #117 병합 = AICO-04 완료). 착수 시 main `04a8a38`(PR #118 설계 병합, 문서만 — 코드는 `fee5c03`과 같다, `git diff fee5c03 04a8a38 --stat` = 설계서 1개) |
 | PR | Draft(첫 푸시 뒤 생성, 같은 PR 유지). 상태·CI·머지의 권위는 GitHub |
@@ -30,3 +30,12 @@
 - 변이 12종: 11종은 처음부터 실패, M6(`이 칸` 우선순위)은 못 잡아 참조 사례를 더하고 기준 코드로 다시 만든 뒤 실패 확인. 전부 되돌림(결과 §2 표).
 - 진단: `tools/hint-explanation-baseline.mjs diff --base <기준 워크트리 파일>`이 경로 단위 원문 차이를 낸다(실제 변이로 확인).
 - unit 기준 `fee5c03` 510/510 86초 → 515/515 93초(같은 컨테이너 1회씩).
+
+## CP3 — A3 참조 해석·공용 헬퍼 이동
+
+- `js/core/explanation/refs.js`: `collectGroups`·`INLINE_REF`·`parseHintRefs`(+`HintTextPart` 타입). 공개 파일은 `export { collectGroups, parseHintRefs } from "./explanation/refs.js"` — 공개 경로·이름 그대로.
+- `js/core/explanation/shared.js`: 여러 계열이 실제로 함께 쓰는 21개 — `frame` `house` `focus` `clue` `pattern` `commonHouse` `houseOf` `name` `join` `cellList` `unitList` `count`(+비공개 `COUNT`) `lineKind` `holders` `ro` `sortNum` `markList` `targetCells` `strongHouse` `strongReason`, 타입 `Explanation`·`Mark`(공개 파일은 typedef import).
+- 옮기지 않음: `pastClues`(싱글 계열만 — 05B), `keyOf`·`uniqueBy`(결과 조립 `resultFrame`·`lessonBasis`만), `resultFrame`·`resultText`·`lessonOf`·`briefRule`·`explainStepForDetail`·해법 본문 전부.
+- 옮긴 코드는 `fee5c03`과 글자 그대로(`export ` 접두어만, 스크립트로 확인). 순환 없음: 내부 두 파일은 `logic/grid.js`만 실행 import. 새 시험 1개(내부 경로를 공개 파일 밖에서 import 금지·내부가 공개 파일을 import 금지, 두 방향 변이로 실패 확인).
+- 비교: `check` 1,418+7 같음, `diff --base fee5c03` 다른 사례 0. `hint-explanation.js` 2,368줄·124,152 B → 2,188줄·115,165 B, 새 파일 refs 134줄·shared 76줄. 배포본 468,281 → 468,333 B.
+- 지도·계약: FEATURE_MAP 힌트 행, 계약 K4 행, OVERVIEW(의존 그림·큰 파일), docs/README(AICO_05 설계·코퍼스).
