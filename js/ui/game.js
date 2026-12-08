@@ -44,23 +44,28 @@ import { formatTime } from "../core/time.js";
 import { levelName } from "./puzzle-names.js";
 import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
-import { TIER_NAMES } from "../core/logic/index.js";
-import { cellName, josa, unitName } from "../core/logic/grid.js";
+import { cellName, josa } from "../core/logic/grid.js";
 import { isAbort, requestHint } from "../app/generate-client.js";
 import { copyText } from "../app/links.js";
 import { createPlayClock } from "./play-clock.js";
 import { createResultCard } from "./play-result.js";
 import { createPlayView } from "./play-view.js";
 import { createViewSave } from "./play-view-save.js";
-import { techniqueName, techniqueTier } from "../core/hint.js";
+import { techniqueName } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
-import { explainStepForDetail } from "../core/hint-explanation.js";
 import { createOverlay } from "./hint-overlay.js";
 import { createBoardLines } from "./board-lines.js";
 import { bindLocationPeek } from "./hint-peek.js";
 import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.js";
 import { createTimeline } from "./hint-timeline.js";
+import {
+  atLastFrame,
+  carriedEliminations as carriedOf,
+  planHint,
+  sameStepScene,
+  timelineGroups,
+} from "./play-hint-frames.js";
 import { createCellPicker } from "./cell-picker.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
@@ -192,12 +197,12 @@ export const mountGame = ({
   const playClock = createPlayClock({ game: () => game, editing: () => editing, timeEl: $("hud-time") });
   /** 진행 중인 힌트 탐색 요청의 취소(닫거나 판이 바뀌면 Worker 계산도 멈춘다) @type {AbortController | null} */
   let hintAbort = null;
-  /** @typedef {import("../core/logic/step.js").Visual} Visual */
-  /** @typedef {{ title: string, text: string, visual: Visual, cands?: number[], examples?: number[][], part?: { title: string, detail: string } }} HintFrame */
+  /** @typedef {import("./play-hint-frames.js").HintFrame} HintFrame */
   /** @typedef {import("./hint-timeline.js").TimelineGroup} TimelineGroup */
   /**
-   * @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, revision: string, frames: HintFrame[], groups: TimelineGroup[], scenes: Array<import("../core/hint.js").Scene>, scene: number, view: PlayView, showEvidence: boolean }}
+   * @type {null | { type: "digit" | "step", hint: import("../core/hint.js").Hint, revision: string, frames: HintFrame[], groups: TimelineGroup[], staged: number, scenes: Array<import("../core/hint.js").Scene>, scene: number, view: PlayView, showEvidence: boolean }}
    *   revision: 힌트를 찾은 판의 숫자·메모 의도(noteRevision). 적용할 때 달라져 있으면 적용하지 않는다
+   *   frames·groups·staged: 장면 계획(js/ui/play-hint-frames.js planHint) — staged는 단계적 공개가 근거 앞에 둔 장면 수
    *   view: 힌트를 열기 직전의 탐색 맥락 — 힌트를 보는 중 떠나도 이것을 저장한다(5-4가 닫을 때 되돌리는 데도 쓴다)
    */
   let hs = null;
@@ -792,25 +797,8 @@ export const mountGame = ({
       })
     );
 
-  /** 힌트에서 지금 장면이 속한 단계(장면 바의 칸 번호) */
-  const groupIndex = () =>
-    hs ? hs.groups.findIndex(g => hs && hs.scene >= g.start && hs.scene < g.start + g.count) : -1;
-
-  /**
-   * 다음 숫자 힌트에서 지금 장면보다 앞 단계들이 지운 후보: 칸 → 숫자 비트.
-   * 뒤 단계는 이 후보가 없다고 보고 푼다. 판에 옅은 취소선으로 표시하고 메모는 마지막 적용 때 바꾼다.
-   * @returns {Map<number, number>}
-   */
-  const carriedEliminations = () => {
-    const out = new Map();
-    if (!hs) return out;
-    const at = hs.groups[groupIndex()]?.scene ?? -1;
-    hs.scenes.forEach((scene, k) => {
-      if (k >= at) return;
-      for (const [c, d] of scene.step.eliminations) out.set(c, (out.get(c) ?? 0) | (1 << (d - 1)));
-    });
-    return out;
-  };
+  /** 다음 숫자 힌트에서 지금 장면보다 앞 단계들이 지운 후보(칸 → 숫자 비트, js/ui/play-hint-frames.js) */
+  const carriedEliminations = () => carriedOf(hs);
 
   /** @param {Game} g @param {number} digit @param {number[]} shown */
   const noteKeyState = (g, digit, shown) => {
@@ -1374,7 +1362,7 @@ export const mountGame = ({
     (cells[nav.head] ?? trigger).focus({ preventScroll: true });
   };
 
-  const atLastHintFrame = () => hs !== null && hs.scene === hs.frames.length - 1;
+  const atLastHintFrame = () => hs !== null && atLastFrame(hs);
 
   /** @param {boolean} locked */
   const renderHintNav = locked => {
@@ -1417,162 +1405,13 @@ export const mountGame = ({
     /** @type {HTMLElement} */ (applyBtn.querySelector(".btn-label")).textContent = label;
   };
 
-  const chipOf = (/** @type {string} */ id) => `${techniqueName(id)} · ${TIER_NAMES[techniqueTier(id)]}`;
-  /** @param {number[]} cells @returns {Visual} */
-  const focusCells = cells => ({
-    units: [],
-    cells: cells.map(cell => ({ cell, role: "pivot" })),
-    cands: [],
-    links: [],
-  });
-
   /**
-   * 장면 바의 단계: 시작 장면과 해법 한 단계(scene)마다 하나. 툴팁의 짧은 설명은 그 단계가 하는 일
-   * @param {import("../core/hint.js").Hint} hint @param {HintFrame[]} frames @returns {TimelineGroup[]}
+   * 찾은 힌트의 장면 계획(js/ui/play-hint-frames.js). 설정(단계적 공개·자세히/요약)은 계획할 때 읽는다
+   * @param {import("../core/hint.js").Hint} hint @param {number[]} board
    */
-  const hintGroups = (hint, frames) => {
-    if (hint.kind !== "step" && hint.kind !== "next")
-      return [{ title: frames[0].title, detail: "", start: 0, count: 1 }];
-    /** @type {TimelineGroup[]} */
-    const groups = [];
-    let start = 0;
-    // 단계별 힌트: 해법 이름·살펴볼 곳 장면이 근거 앞에 온다(자세한 설명은 결론이 나오기 전까지 가린다)
-    stagedFrames.forEach((frame, k) => groups.push({ title: frame.title, detail: "", start: k, count: 1 }));
-    start = stagedFrames.length;
-    if (hint.kind === "step") {
-      groups.push({ title: "시작", detail: `${cellName(hint.cell)}에 들어갈 숫자 찾기`, start, count: 1 });
-      start += 1;
-    }
-    const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
-    scenes.forEach((scene, i) => {
-      const { placements, eliminations, technique } = scene.step;
-      const count = frameCounts[i];
-      const detail = placements.length
-        ? placements.map(([c]) => `${cellName(c)}에 넣을 숫자`).join(", ")
-        : `후보 ${eliminations.length}개 지우기`;
-      // 긴 풀이(강제 네트)는 구간(첫 가정 · 분기 · 경우 1 · 경우 2 · 결론)마다 칸을 나눈다. 구간이 없는 장면은 앞 구간을 잇는다
-      /** @type {TimelineGroup[]} */
-      const parts = [];
-      let current = "";
-      for (let k = 0; k < count; k++) {
-        const { part } = frames[start + k];
-        const last = parts.at(-1);
-        if (last && (!part || part.title === current)) last.count++;
-        else {
-          current = part?.title ?? "";
-          parts.push({
-            title: part ? `${chipOf(technique)} · ${part.title}` : chipOf(technique),
-            detail: part ? part.detail : detail,
-            start: start + k,
-            count: 1,
-            scene: i,
-          });
-        }
-      }
-      groups.push(...parts);
-      start += count;
-    });
-    return groups;
-  };
-  /** hintFrames가 해법 단계마다 만든 장면 수(hintGroups가 쓴다) */
-  let frameCounts = /** @type {number[]} */ ([]);
-  /** 단계별 힌트(설정)가 근거 앞에 둔 장면: 해법 이름 → 살펴볼 곳. 결론(숫자·지울 후보)은 들어 있지 않다 */
-  let stagedFrames = /** @type {HintFrame[]} */ ([]);
-
-  /**
-   * 5-2 단계별 힌트의 앞 장면. 기존 힌트 결과를 재사용하고 새 탐색은 하지 않는다. 장면 이름·본문·그림에는 숫자·칸·지울 후보를 담지 않는다
-   * @param {import("../core/hint.js").Hint} hint @returns {HintFrame[]}
-   */
-  const stagedIntro = hint => {
-    if ((hint.kind !== "step" && hint.kind !== "next") || !getSettings().hintStaged) return [];
-    const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
-    const names = [...new Set(scenes.map(scene => techniqueName(scene.step.technique)))].join(", ");
-    /** @type {HintFrame[]} */
-    const frames = [
-      {
-        title: "해법",
-        text: `이번 한 수는 ${names}로 찾을 수 있어요. 어디를 살펴볼지 먼저 생각해 보고, 다음 장면으로 넘어가 보세요.`,
-        visual: { units: [], cells: [], cands: [], links: [] },
-      },
-    ];
-    const units = [
-      ...new Set(
-        scenes[0].step.visual.units.filter(mark => mark.role === "focus" || mark.role === "base").map(mark => mark.unit)
-      ),
-    ];
-    if (units.length)
-      frames.push({
-        title: "살펴볼 곳",
-        text: `${units.map(unitName).join(", ")}안을 살펴보세요. 아직 숫자와 칸은 알려 주지 않아요.`,
-        visual: { units: units.map(unit => ({ unit, role: "focus" })), cells: [], cands: [], links: [] },
-      });
-    return frames;
-  };
-
-  /** @param {import("../core/hint.js").Hint} hint @param {number[]} board @returns {HintFrame[]} */
-  const hintFrames = (hint, board) => {
-    stagedFrames = [];
-    const names = (/** @type {number[]} */ cells) => cells.map(cellName).join(", ");
-    if (hint.kind === "mistake")
-      return [
-        {
-          title: exercise ? "입력 확인" : "틀린 숫자",
-          text: exercise
-            ? `${names(hint.cells)}의 입력은 이번 연습에서 찾는 한 수와 달라요. 지우기를 누르면 지워요.`
-            : `${names(hint.cells)}의 숫자가 정답과 달라요. 지우기를 누르면 지워요.`,
-          visual: focusCells(hint.cells),
-        },
-      ];
-    // 빈칸을 모두 일부러 비운 판(메모 모두 지우기 직후): 메모가 틀린 것이 아니라 힌트가 쓸 후보가 없다. 힌트 횟수에 세지 않는다
-    if (hint.kind === "notes" && hint.cleared)
-      return [
-        {
-          title: "메모가 모두 비어 있어요",
-          text: "모든 빈칸의 메모를 일부러 비워 둔 상태라 힌트가 쓸 후보가 없어요. 메모 해제를 누르면 빈칸을 아직 메모하지 않은 칸으로 되돌리고(자동 후보 보기가 꺼져 있으면 판은 그대로 보여요), 힌트를 다시 누르면 이어서 알려 줘요. 이 안내는 힌트 횟수에 세지 않아요.",
-          visual: focusCells([]),
-        },
-      ];
-    if (hint.kind === "notes")
-      return [
-        {
-          title: "메모 확인",
-          text: exercise
-            ? `${names(hint.cells)}에서 이번 해법으로 바꿀 수 있는 후보 이외의 메모가 바뀌었어요. 고치기를 누르면 원래 후보를 채워요.`
-            : `${names(hint.cells)}의 메모에 정답이 빠져 있어요. 고치기를 누르면 후보를 다시 채워요.`,
-          visual: focusCells(hint.cells),
-        },
-      ];
-    if (hint.kind === "reveal")
-      return [
-        {
-          title: "답 보기",
-          text: `${cellName(hint.cell)}에서 막혔다면 답을 넣고 이어서 풀 수 있어요.`,
-          visual: focusCells([hint.cell]),
-        },
-      ];
-    stagedFrames = stagedIntro(hint);
-    const scenes = hint.kind === "step" ? hint.scenes : [hint.scene];
-    const intro =
-      hint.kind === "step"
-        ? [
-            {
-              title: "다음 숫자",
-              text: `${cellName(hint.cell)}의 숫자를 찾을 수 있어요. ${hint.techniques.map(techniqueName).join(", ")}의 근거를 차례로 살펴볼게요.`,
-              visual: focusCells([hint.cell]),
-            },
-          ]
-        : [];
-    // 자세히는 추론을 따라가고, 요약은 핵심 규칙과 현재 판의 근거를 먼저 보여 준다.
-    const detail = getSettings().hintDetail;
-    const perScene = scenes.map(scene =>
-      explainStepForDetail(scene, board, detail).map(frame => ({
-        ...frame,
-        title: chipOf(scene.step.technique),
-        cands: scene.cands,
-      }))
-    );
-    frameCounts = perScene.map(frames => frames.length);
-    return [...stagedFrames, ...intro, ...perScene.flat()];
+  const planFor = (hint, board) => {
+    const { hintStaged, hintDetail } = getSettings();
+    return planHint(hint, board, { practice: Boolean(exercise), staged: hintStaged, detail: hintDetail });
   };
 
   const showHint = () => {
@@ -1595,8 +1434,7 @@ export const mountGame = ({
     hintFeedback.textContent = "";
     hintDots.textContent = hs.frames.length > 1 ? `${hs.scene + 1}/${hs.frames.length}` : "";
     // 단계별 힌트: 결론 전에는 장면 바의 설명(툴팁·읽기)에 다음 장면의 칸·결과를 싣지 않는다
-    const concealed = stagedFrames.length > 0 && !atLastHintFrame();
-    timeline.render(concealed ? hs.groups.map(g => ({ ...g, detail: "" })) : hs.groups, hs.scene);
+    timeline.render(timelineGroups(hs), hs.scene);
     ghosted = overlay.draw({
       visual: shown,
       cands: cands ?? [],
@@ -1625,14 +1463,15 @@ export const mountGame = ({
    */
   const applyFoundHint = (type, hint) => {
     if (!game || !hint) return;
-    const frames = hintFrames(hint, game.board);
+    const { frames, groups, staged } = planFor(hint, game.board);
     const revision = noteRevision(game);
     hs = {
       type,
       hint,
       revision,
       frames,
-      groups: hintGroups(hint, frames),
+      groups,
+      staged,
       // 해법 단계들(장면 바의 칸은 group.scene으로 이 목록을 가리킨다. 시작 칸은 없음)
       scenes: hint.kind === "step" ? hint.scenes : hint.kind === "next" ? [hint.scene] : [],
       scene: 0,
@@ -1736,20 +1575,11 @@ export const mountGame = ({
     if (!hs || !game || paused || finished) return;
     if (hs.hint.kind !== "step" && hs.hint.kind !== "next") return;
     const nextDetail = getSettings().hintDetail === "brief" ? "full" : "brief";
-    const group = groupIndex();
-    const currentGroup = group >= 0 ? hs.groups[group] : null;
     // 같은 해법 단계로 옮긴다(자세히는 긴 단계를 구간으로 나누므로 칸 번호가 아니라 단계로 맞춘다). 단계 끝에 있었으면 끝으로
-    const stepGroups = (/** @type {TimelineGroup[]} */ list) => list.filter(g => g.scene === currentGroup?.scene);
-    const before = stepGroups(hs.groups).at(-1);
-    const wasStepEnd = Boolean(before && hs.scene === before.start + before.count - 1);
+    const before = hs;
     onHintDetail?.(nextDetail);
-    const frames = hintFrames(hs.hint, game.board);
-    const groups = hintGroups(hs.hint, frames);
-    const target = currentGroup ? stepGroups(groups) : [];
-    const last = target.at(-1);
-    let nextScene = 0;
-    if (last) nextScene = wasStepEnd ? last.start + last.count - 1 : target[0].start;
-    hs = { ...hs, frames, groups, scene: nextScene };
+    const plan = planFor(before.hint, game.board);
+    hs = { ...before, ...plan, scene: sameStepScene(before, plan.groups) };
     showHint();
     layoutHint();
   };
