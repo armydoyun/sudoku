@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05E — 체인·강제 증명·SK 루프 ([설계서](../AICO_05_BLUEPRINT.md) §4 05E) |
-| Status | IN PROGRESS — E0~E3 완료, 최종 검증 진행 |
+| Status | IN REVIEW 준비 — E0~E3·최종 검증 완료, 최종 HEAD CI 확인 전(Draft 유지) |
 | Branch | `claude/wizardly-dijkstra-ecws25` → `main` |
 | Base SHA | `96fed8a` (PR #122 = AICO-05D 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
 | PR | Draft [#123](https://github.com/armydoyun/sudoku/pull/123) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
-| 다음 | E1 체인 → E2 강제 증명 → E3 SK 루프 → 최종 검증. 05F·UI 개편은 시작하지 않는다 |
+| 다음 | 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05F·UI 개편은 시작하지 않는다 |
 
 ## E0 — 기준·영향 범위
 
@@ -56,6 +56,20 @@
 - 줄 수: `hint-explanation.js` 446줄·18,265 B → 361줄·14,397 B · `sk-loop.js` 100줄·5,140 B.
 - 시험(E3 작업 트리): unit `logic`·`hint`·`practice`·`play-hint-frames`·`play-hint`·`hint-explanation-equivalence`·`design-rules` 142/142(87초). lint·typecheck·format:check 통과.
 
+## 최종 검증 (코드 HEAD `ae2b38f` — 이후는 문서만)
+
+- lint(`--max-warnings=0`)·typecheck·format:check 통과.
+- unit **525/525**(2분 5초, 같은 컨테이너 4코어 1회). 시험 수는 05D와 같다(새 시험 없음).
+- browser **189/189**(5분 0초): `hint-scene`의 "긴 AIC: 연결 하나씩 확인하고, 이전으로 돌아가며, 마지막에 제거 대상을 확인한다"·"Easter Monster: 직접 입력에서 SK 루프와 강제 네트의 근거를 표시하고 적용한다"·"힌트 설명 설정: 요약은 핵심 규칙과 결론을…"·"힌트 범례…", `play-render`(DOM 스냅숏 86개, 기대값 그대로)·`hint`·`learning`·`learning-flows` 포함 전체.
+- 설명 출력: `check` 1,418사례+참조 7+isExpertTechnique 55 기준과 같음, `diff --base`(착수 시 `js/` 복사) 다른 사례 0. 기준 지문(`54f8e913…`)·`play-render.golden.json`(`aec98434…`) sha256 불변, `write` 실행 안 함. 기존 시험·fixture·DOM 스냅숏 기대값·단언·timeout·retry·skip 변경 0(`git diff origin/main -- tests/` 0줄).
+- 옮긴 세 블록은 착수 시 복사본뿐 아니라 **기준 `fee5c03`의 해당 줄(체인 1244~1505, 강제 증명 1551~1766, SK 1768~1848)과도 글자까지 같다**(강제 증명은 JSDoc 타입 경로 한 줄만 다름). 요약 여섯 함수 본문도 기준 복사본의 분기 블록과 diff 0.
+- 실제 장면 확인(기준 복사본과 `snapshotCase` 원문 비교, 20사례 같음 — 전체 `diff --base`에도 포함): 가장 긴 AIC `solver/523658/020`(자세히 14장면, 옅은 링크 110), XY-Chain `teaching/523658/045`(16장면), 묶음 AIC `practice/grouped-aic#0`(12장면, 역할 b·a), 연속 루프 `practice/continuous-loop#2`(9장면, 제거 3개), 니시오 `practice/forcing-chain#2`(19장면), 강제 네트 분기 `easter/011`(68장면, 구간 첫 가정/분기/경우 1/경우 2/결론)·`easter/006`(61)·`easter/012`(49), 직접 모순 `easter/010`(23), SK 루프 `practice/sk-loop#0`(13장면 — **Easter Monster의 SK 단계와 같은 입력**이라 코퍼스에서 합쳐져 있다), 묶음 AIC `easter/024`, 합성 3사례. 요약은 모두 2장면.
+- **이 계열 변이 비교(최종 코드)**: 체인·강제 증명·SK 133사례(실제 130 + 합성 3) × 변이 — 6,278개(체크포인트별 3,883 + 2,145 + 313 = 6,341에서 두 계열에 걸친 `synthetic/sk-loop-with-net`의 중복 63개를 뺀 수), 다른 것 0, 오류를 담은 196개도 같은 오류. 같은 실행의 V8 coverage에서 `chains.js`·`sk-loop.js` 실행 안 된 범위 0, `forcing.js`는 공개 API로 닿지 않는 3곳(E2)만.
+- V8 미실행 34범위(CORPUS §1) 중 이 계열 16범위: 체인 1286·1295·1486·1499(+안쪽 화살표)·2097(→ `chains.js`), 강제 증명 1582·1601·1642·1646·1664·1676·1716(→ `forcing.js`), SK 1782·1846·2027(→ `sk-loop.js`). 13곳은 변이로 실행시켜 기준 복사본과 같음, 3곳(1582·1646·1664)은 공개 API로 닿지 않음을 직접 호출·전수로 확인. 최종 코드의 코퍼스 coverage는 34범위 그대로(위치만 모듈로) — 공개 파일에 남은 것은 `resultFrame` 123 하나.
+- build·build:pages: 배포본 `deploy/index.html` **469,304 B**(pages 469,360 B), 05D 469,088 B(+216 — 모듈 경계 import/export 문), 한도 819,200 B 안.
+- 구조: `hint-explanation.js` 957줄·45,243 B → **361줄·14,397 B**(공개 API·`lessonOf`·`briefRule` guard·`resultFrame`·`lessonBasis`·`explainStepForDetail`만). `explanation/` basic 270 · chains 301 · colors 202 · fish 204 · forcing 257 · refs 134 · sets 288 · shared 83 · sk-loop 100 · uniqueness 331 · wings 124줄. 새 모듈 세 개는 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(그 밖은 JSDoc 타입 import뿐) — 순환·동적 import·registry·공유 context·중복 dispatch 없음, 내부 모듈 사이 직접 import 없음(체인·강제 증명·SK는 서로 부르지 않는다). `shared.js`는 이번에 바뀌지 않았다. 공개 export 5개(`explainStep`·`explainStepForDetail`·`isExpertTechnique`·`collectGroups`·`parseHintRefs`) 그대로, UI·코어는 새 모듈을 import하지 않는다(시험 "내부 모듈 경계" 통과).
+- 미검증·남은 위험: (1) 이번 계열의 미실행 갈래(16범위)와 **코퍼스가 실행하지만 출력이 바뀌지 않는 변경**(E2 검출력의 `explainNet` 분기 근거 `choices[0]` → `choices[1]`)은 CI의 출력 비교로 지켜지지 않는다 — 블록을 글자 그대로 옮기고 변이 비교로만 확인했다. (2) 변이 비교 스크립트(`variants.mjs`·coverage 파서·기하 전수·직접 호출 비교)는 scratchpad의 임시 파일이라 저장소에 없다(05C·05D와 같은 한계) — 재현은 E1~E3 기록의 사례 id와 변이 정의로. (3) 기준 복사본은 착수 시 작업 트리의 `js/` 복사로, 출력은 `fee5c03`과 같음을 `check`로 확인했고 옮긴 블록은 `fee5c03` 원문과도 직접 비교했지만 그 자체가 Git 워크트리는 아니다. (4) 간헐 실패는 이번 실행에서 보지 못했다(unit·browser 각 1회).
+
 ## 기술 부채(이번 범위 밖, 05F 또는 AICO-09로 이관)
 
 - 검증 도구 실행 비용: unit 전체 89초(05A) → 121초(05B), 새 도구 시험이 코퍼스 전체를 두 번 더 돈다.
@@ -64,3 +78,4 @@
 - 이번 세션에서는 도구를 고치지 않는다.
 - 05D 기록의 수치 차이: PR #122 본문은 변이 비교를 "1,760개"로, 05D CURRENT(`96fed8a`)는 D1 495개 + D2 1,155개 = 1,650개로 적었다. 차이 110개의 실제 근거(따로 센 실행이 있었는지)는 05D 스크립트가 남아 있지 않아 이 세션에서 확인할 수 없다 — 05F에서 근거를 확인하거나 정정한다(05E는 이 수치를 고치지 않는다).
 - 05D가 남긴 합성 검증 결과(요약 guard 실패 갈래·`alsLinks ?? []`)는 그대로 유효하다. 05E는 그 모듈(`colors.js`·`sets.js`)을 바꾸지 않는다.
+- 05E에서 본 코퍼스 민감도: `explainNet`의 분기 근거 선택을 바꿔도 기준 지문이 잡지 못한다(실제 사례에서 두 선택의 근거가 같음, 변이 1개만 차이). 05F의 전체 검토에서 이 갈래를 지킬 실제·합성 사례가 필요한지 판단한다(05E는 코퍼스·기준을 바꾸지 않는다).
