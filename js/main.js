@@ -14,47 +14,30 @@ import { openTutorial, tutorialRow } from "./ui/tutorial.js";
 import { glossaryRow, openGlossary } from "./ui/glossary.js";
 import { openTechnique } from "./ui/technique.js";
 import { openQuiz, quizRow } from "./ui/quiz.js";
-import { normalizeSession } from "./core/quiz-session.js";
 import { openPrint } from "./ui/print.js";
 import { courseRow, openCourse, stageTitle } from "./ui/course.js";
-import {
-  COURSE,
-  COURSE_INTRO,
-  courseProgress,
-  coursePuzzleIndex,
-  isCourseGame,
-  normalizeCourse,
-} from "./core/course.js";
+import { COURSE, COURSE_INTRO, courseProgress, coursePuzzleIndex, isCourseGame } from "./core/course.js";
 import { TUTORIAL, lessonExample, tutorialProgress } from "./core/tutorial.js";
 import { normalizeOrigin } from "./core/learning.js";
-import { normalizeSkills, skillLevel, skillOf } from "./core/skills.js";
-import { KEYS, parseStored, storageArea } from "./app/storage.js";
+import { skillLevel, skillOf } from "./core/skills.js";
+import { KEYS, storageArea } from "./app/storage.js";
 import { createStore } from "./app/store.js";
-import { ensureAttempt, newAttemptId, normalizeAttempts } from "./app/attempt.js";
-import { createPersistence, isFinished, libraryValue } from "./app/persistence.js";
+import { ensureAttempt, newAttemptId } from "./app/attempt.js";
+import { createPersistence, isFinished } from "./app/persistence.js";
 import { createPracticeSlots, practiceKey, tutorialKey } from "./app/practice-slots.js";
 import { createCompletion } from "./app/completion.js";
+import { createSession, stampPlayed } from "./app/session.js";
 import { mountSaveStatus } from "./ui/save-status.js";
 import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
-import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
-import { dailyStreakOn, normalizeRecords } from "./core/records.js";
+import { applyPad, applyScheme } from "./app/settings.js";
+import { dailyStreakOn } from "./core/records.js";
 import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
 import { todayKey } from "./app/daily-date.js";
 import { linkHash, linkUrl, parseLink, shareLink, takeLink } from "./app/links.js";
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
+import { MAX_SEED, blankCount, createGame, emptyCount, hasProgress } from "./core/game.js";
 import {
-  MAX_SEED,
-  blankCount,
-  createGame,
-  emptyCount,
-  hasProgress,
-  restartGame,
-  restoreGame,
-  serializeGame,
-} from "./core/game.js";
-import {
-  abandonRecords,
   addFavorite,
   completionSource,
   favoritesValue,
@@ -66,14 +49,13 @@ import {
   originalOf,
   removeFavorite,
   removeHistory,
-  scoreWin as scoreLedger,
 } from "./core/ledger.js";
 import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName, techniqueTier } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
 import { newAchievements } from "./core/achievements.js";
 import { readBackup } from "./core/backup.js";
-import { downloadBackup, preserveLegacySaves, restoreBackup } from "./app/backup.js";
+import { downloadBackup, restoreBackup } from "./app/backup.js";
 import { installBrowserLifecycle } from "./ui/browser-lifecycle.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
@@ -90,41 +72,32 @@ if (store.text(KEYS.journal) !== null)
   void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
 
 /** 저장 읽기 정책(js/app/persistence.js): 원문을 따로 남긴 뒤 메뉴 화면이면 알린다 */
-const { loadKept, readIn, restoreStored, finishedAttempts, parseLibrary } = createPersistence({
+const persistence = createPersistence({
   store,
   onQuarantined: () => {
     if (document.body.dataset.screen === "menu")
       notice("읽지 못한 저장값이 있어 원문을 따로 남겨 두었어요. 백업 파일에도 함께 담겨요.");
   },
 });
+const { readIn, restoreStored, finishedAttempts } = persistence;
 
-let settings = normalizeSettings(loadKept(KEYS.settings));
-let records = normalizeRecords(loadKept(KEYS.records), DIFFICULTY_ORDER);
-void preserveLegacySaves(store);
+/** 학습 슬롯 정책(js/app/practice-slots.js): 연습·튜토리얼 칸, 칸의 값, 판을 연 곳(출처), "끝냈다" 표시 */
+const slots = createPracticeSlots({ store });
+const { originOf, setOrigin, practiced, lessonOf } = slots;
 
-const startDone = finishedAttempts();
-const storedCurrent = loadKept(KEYS.current);
-const restoredCurrent = restoreStored(storedCurrent, KEYS.current);
-/** 현재 칸의 판(이어서 하기). 이미 끝낸 시도면 잇지 않는다 @type {Game | null} */
-let saved = restoredCurrent && !isFinished(startDone, restoredCurrent) ? restoredCurrent : null;
-let library = parseLibrary(loadKept(KEYS.library), startDone).games;
-// 읽지 못한 진행 중인 판은 보관함 원소로 옮겨 두어, 새 판이 현재 칸을 덮어써도 사라지지 않게 한다
-if (storedCurrent !== null && !restoredCurrent)
-  void store
-    .transaction(read => {
-      const current = readIn(read, KEYS.current);
-      if (current.text !== JSON.stringify(storedCurrent)) return null;
-      const lib = parseLibrary(readIn(read, KEYS.library).value, finishedAttempts());
-      if (lib.keep.some(raw => JSON.stringify(raw) === current.text)) return null;
-      lib.keep.push(storedCurrent);
-      return { writes: { [KEYS.library]: libraryValue(lib.games, lib.keep) }, value: lib };
-    })
-    .then(({ result, value }) => {
-      if (result === "ok" && value) library = value.games;
-    });
+/**
+ * 저장 세션(js/app/session.js): 현재 칸·보관함·대기 판·완료 대기와 설정·기록·코스·skills·퀴즈 projection의 단일 소유자.
+ * 시작 시 저장값을 기존 순서대로 읽는다(설정 → 기록 → 예전 판 보존 → 현재 칸 → 보관함 → 코스 → skills → 퀴즈)
+ */
+const session = createSession({
+  store,
+  persistence,
+  slots,
+  completion: createCompletion({ slots, parseLibrary: persistence.parseLibrary }),
+});
 
-applyScheme(settings.scheme);
-applyPad(settings.pad);
+applyScheme(session.settings().scheme);
+applyPad(session.settings().pad);
 hydrateIcons();
 
 const announce = (/** @type {string} */ text) => {
@@ -137,87 +110,30 @@ const notice = (/** @type {string} */ text) => {
 /** 새 판 번호: 화면 쪽에서만 난수를 쓴다(코어는 시드만 받는다) */
 const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
 
-/** 학습 슬롯 정책(js/app/practice-slots.js): 연습·튜토리얼 칸, 칸의 값, 판을 연 곳(출처), "끝냈다" 표시 */
-const { originOf, setOrigin, practiced, lessonOf, slotKey, slotValue, keepSlotText, markPracticed } =
-  createPracticeSlots({ store });
 /** 한 번 이상 끝낸 해법 연습 수 */
 const practiceDone = () => ALL_TECHNIQUES.filter(({ id }) => practiced(id)).length;
 
-/** 단계별 코스: 끝낸 퍼즐 단계(해법 연습 단계는 연습 진행으로 센다) */
-let course = normalizeCourse(loadKept(KEYS.course));
 /** 지금 푸는 코스 단계(없으면 null). 퍼즐 단계는 번호·난이도로 알아보고, 해법 연습 단계는 코스에서 열었을 때만 */
 /** @type {number | null} */
 let courseStep = null;
 /** 지금 푸는 코스 단계가 아직 열리지 않은 단계의 "자유 연습"인가(설계 §7-3): 끝내면 정규 다음 단계가 아니라 코스 목록으로 돌아간다 */
 let courseFree = false;
-const courseNow = () => courseProgress(course, practiced);
-
-/** 해법별 학습 요약(독립 성공 등, 설계 §7-2). "연습함"(practiced)과 따로 쌓는다 */
-let skills = normalizeSkills(loadKept(KEYS.skills));
-/** 풀던 해법 퀴즈 한 라운드(설계 §7-5). 없으면 null */
-let quiz = normalizeSession(loadKept(KEYS.quiz));
-/** 연습을 끝낸 방식(화면이 알려 준다): direct = 목표 해법으로 끝냈다. 완료 전환이 한 번만 읽는다 @type {WeakMap<Game, { direct: boolean }>} */
-const outcomeOf = new WeakMap();
+const courseNow = () => courseProgress(session.course(), practiced);
 
 /** 업적 계산에 쓰는 지금 상태 */
-const achievementContext = () => ({ records, practiceDone: practiceDone(), practiceTotal: ALL_TECHNIQUES.length });
-
-/** 저장을 기다리는 연습·단계 판. 다른 칸을 열어도 실패한 판은 백업과 다시 저장에 남긴다. @type {Map<string, Game>} */
-const pendingPractice = new Map();
-/** 저장소에 들어간 시도는 완료 시 현재 칸이나 보관함에서 같은 ID를 확인할 수 있다. @type {WeakSet<Game>} */
-const storedAttempts = new WeakSet();
-/** 지운 판: 화면을 떠나며 저장하는 길이 되살리지 않게 한다(삭제 후 메뉴) @type {WeakSet<Game>} */
-const discarded = new WeakSet();
-/** 이 탭이 끝낸 판 수: 저장 거절로 미뤄진 연속 끊기가 그 뒤에 기록한 완료를 지우지 않게 한다 */
-let winEpoch = 0;
-/** 플레이·편집·보관한 때를 판에 적는다(보관함 정렬용, 해법 연습은 보관함이 없다). 목록을 보는 것은 적지 않는다 @param {Game} g */
-const stampPlayed = g => {
-  if (!g.practice) g.lastPlayedAt = Date.now();
-};
-/** 다시 열기 직전: 더 쓰지 않는다(창을 닫을 때의 저장이 방금 바꾼 저장을 덮지 않게) */
-let leaving = false;
-
-/**
- * 판이 바뀔 때마다 그 판의 칸에 쓴다. 다른 탭이 그 칸을 바꿨으면 덮어쓰지 않고 충돌로 멈춘다(guard).
- * 저장소가 거절하면 메모리의 판은 그대로이고, 다음 수나 "다시 저장"에서 다시 쓴다
- * @param {Game} g
- */
-const persistGame = g => {
-  if (leaving || discarded.has(g)) return;
-  const key = slotKey(g);
-  if (g.practice) pendingPractice.set(key, g);
-  else saved = g;
-  void store
-    .keepAsync(key, () => saveSlot(g))
-    .then(result => {
-      if (result === "ok" && !store.pending(key) && pendingPractice.get(key) === g) pendingPractice.delete(key);
-    });
-};
-
-/** @param {Game} g */
-const saveSlot = async g => {
-  const key = slotKey(g);
-  const { result, value } = await store.transaction(() => {
-    if (leaving || (g.practice ? pendingPractice.get(key) !== g : saved !== g)) return null;
-    return { writes: { [key]: slotValue(g) }, guard: [key], value: true };
-  });
-  if (result === "ok" && value) storedAttempts.add(g);
-  return result;
-};
-
-/** 설정 저장(마지막에 바꾼 것이 남는다) */
-const saveSettings = () =>
-  void store.keepAsync(KEYS.settings, async () => {
-    const out = await store.transaction(() =>
-      leaving ? null : { writes: { [KEYS.settings]: settings }, value: null }
-    );
-    return out.result;
-  });
+const achievementContext = () => ({
+  records: session.records(),
+  practiceDone: practiceDone(),
+  practiceTotal: ALL_TECHNIQUES.length,
+});
 
 const home = mountHome({
   onStart: difficulty => startNew(randomSeed(), difficulty),
   onOpen: (seed, difficulty) => startNew(seed, difficulty),
-  onContinue: () => saved && resumeSaved(saved),
+  onContinue: () => {
+    const g = session.saved();
+    if (g) resumeSaved(g);
+  },
   onDaily: () => startDaily(),
   onPaste: (text, accepted) => {
     const read = parsePuzzleText(text);
@@ -231,26 +147,20 @@ const home = mountHome({
 });
 
 const game = mountGame({
-  getSettings: () => settings,
+  getSettings: () => session.settings(),
   onChange: g => {
     stampPlayed(g);
-    persistGame(g);
+    session.persistGame(g);
   },
-  onAutoCandidates: on => {
-    settings = { ...settings, autoCandidates: on };
-    saveSettings();
-  },
-  onHintDetail: detail => {
-    settings = { ...settings, hintDetail: detail };
-    saveSettings();
-  },
+  onAutoCandidates: on => session.saveSettings({ ...session.settings(), autoCandidates: on }),
+  onHintDetail: detail => session.saveSettings({ ...session.settings(), hintDetail: detail }),
   onWin: async (g, outcome) => {
     lastWin = g;
-    if (outcome) outcomeOf.set(g, outcome);
     const before = achievementContext();
     // 코스 퍼즐 단계를 끝냈으면 적는다(번호·난이도로 알아본다 — 이어서 하기로 끝내도 된다)
     const stage = g.daily || g.custom || g.practice ? null : coursePuzzleIndex(g);
-    const score = await finishGame(g, stage);
+    // 연습을 끝낸 방식(outcome)은 완료 계획이 읽도록 세션이 받아 둔다
+    const score = await session.finishGame(g, stage, outcome);
     // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
     const result = score.win ?? {
       isBest: false,
@@ -297,7 +207,7 @@ const game = mountGame({
       lesson: lessonOf(g) >= 0,
       origin: originOf(g) ?? null,
     }),
-  onFail: g => failedAttempt(g),
+  onFail: g => session.failedAttempt(g),
   result: {
     level: difficulty => switchToNew(randomSeed(), difficulty),
     again: g => playOriginal(originalOf(g, linkHash(g))),
@@ -316,7 +226,7 @@ const game = mountGame({
     technique: id => showTechnique(id, { kind: "glossary" }, "결과로"),
   },
   manage: {
-    restart: g => (g.practice ? restartPractice(g) : restartPuzzle(g)),
+    restart: g => session.restart(g),
     other: g => switchToNew(randomSeed(), g.difficulty),
     archive: g => archiveToMenu(g),
     discard: g => discardToMenu(g),
@@ -338,7 +248,7 @@ placeTutorial();
  * 푸는 중인 오늘의 퍼즐 날짜들(설계 §4-5): 현재 칸과 보관함의 판을 함께 본다(다른 판을 열어 보관함으로 간 일일 판도 "푸는 중").
  * 끝낸 날짜(records.daily.done)와는 따로 센다 — 다 푼 날을 다시 푸는 중이면 둘 다다
  */
-const dailyPlaying = () => new Set([saved, ...library.values()].flatMap(g => (g?.daily ? [g.daily] : [])));
+const dailyPlaying = () => new Set([session.saved(), ...session.archived()].flatMap(g => (g?.daily ? [g.daily] : [])));
 
 /** 홈·달력이 마지막으로 그린 오늘 날짜(자정·시계 변경을 알아보려고) */
 let shownDay = todayKey();
@@ -347,8 +257,10 @@ const refreshHome = () => {
   const key = todayKey();
   shownDay = key;
   const today = dailyPuzzle(key);
+  const records = session.records();
+  const saved = session.saved();
   const doneThisMonth = monthDays(key.slice(0, 7)).filter(k => records.daily.done[k]).length;
-  const savedCount = library.size + Number(Boolean(saved && !library.has(linkHash(saved))));
+  const savedCount = session.archived().length + Number(Boolean(saved && !session.isArchived(linkHash(saved))));
   $("library-meta").textContent = savedCount ? `${savedCount}판` : "";
   const finishedCount = historyNow().items.length;
   $("history-meta").textContent = finishedCount ? `${finishedCount}판` : "";
@@ -548,7 +460,7 @@ const play = async next => {
   }
   if (document.body.dataset.screen === "play" && game.current && game.current !== next) game.leave();
   ensureAttempt(next);
-  const g = next.practice ? await activatePractice(next, token) : await activatePuzzle(next, { token });
+  const g = await session.activate(next, { wanted: () => token === generation });
   if (token !== generation) return false;
   if (!g) {
     exitToMenu();
@@ -595,7 +507,7 @@ const PRACTICE_LEVEL = /** @type {const} */ (["easy", "medium", "hard", "expert"
  */
 const startPractice = (id, { fresh = false, origin = null } = {}) => {
   const key = practiceKey(id);
-  const pending = store.pending(key) ? pendingPractice.get(key) : null;
+  const pending = session.waitingPractice(key);
   if (pending) {
     nextGeneration();
     return play(pending);
@@ -636,7 +548,7 @@ const startPractice = (id, { fresh = false, origin = null } = {}) => {
 const startLesson = index => {
   const lesson = TUTORIAL[index];
   const key = tutorialKey(lesson.id);
-  const pending = store.pending(key) ? pendingPractice.get(key) : null;
+  const pending = session.waitingPractice(key);
   if (pending) {
     nextGeneration();
     return play(pending);
@@ -715,7 +627,7 @@ $("print-game").addEventListener("click", () => {
     source: {
       game: g,
       name: g.practice ? practiceTitle(g.practice) : puzzleName(g),
-      view: { autoClear: settings.autoClearNotes, autoCandidates: settings.autoCandidates },
+      view: { autoClear: session.settings().autoClearNotes, autoCandidates: session.settings().autoCandidates },
     },
   });
 });
@@ -802,6 +714,7 @@ const openLink = link => {
   }
   const previous = findSaved(sharedHash(link));
   if (previous) return resumeSaved(previous);
+  const saved = session.saved();
   if (!saved || !hasProgress(saved)) return playLink(link);
   if (document.body.dataset.screen !== "menu") exitToMenu();
   setIncoming(link);
@@ -835,293 +748,9 @@ const confirmChange = (title, text, label, confirmLabel, onConfirm) => {
   $("puzzle-confirm-cancel").focus();
 };
 
-/** @param {string} key */
-const findSaved = key => (saved && linkHash(saved) === key ? saved : library.get(key));
+const findSaved = (/** @type {string} */ key) => session.findSaved(key);
 
-/**
- * 판을 현재 칸에 넣는 전환(설계 2.6 현재 → 보관함 → 새 판): 저장소의 지금 값을 읽어, 현재 칸의 다른 판(다른 탭이 넣은 판 포함)과
- * 이 탭이 저장하지 못한 판을 보관함에 넣고, 보관함의 이 판은 빼고, 이 판을 현재 칸에 쓴다 — 한 번에(저널) 쓴다.
- * 저장소에 같은 판이 있으면 그것(더 최근)을 연다. 이 탭이 저장하지 못한 그 판이거나 force(이 탭으로 계속)면 이 탭의 판.
- * 쓰지 못했을 때: 보관할 진행이 있었으면 열지 않는다(저장소는 그대로). 지킬 것이 없으면(막힌 저장소 · 진행 없는 판) S04 이전처럼
- * 메모리로 열고, 저장은 실패로 남아 다시 저장을 기다린다
- * @param {Game} g
- * @param {{ force?: boolean, token?: number }} [options]
- * @returns {Promise<Game | null>} 연 판(열지 않으면 null)
- */
-const activatePuzzle = async (g, { force = false, token = generation } = {}) => {
-  const key = linkHash(g);
-  const { result, value } = await store.transaction(read => {
-    if (leaving || token !== generation || (!force && store.status === "conflict")) return null;
-    const unsaved = store.pending(KEYS.current) && saved ? saved : null;
-    const done = new Set(normalizeAttempts(readIn(read, KEYS.attempts).value));
-    const lib = parseLibrary(readIn(read, KEYS.library).value, done);
-    const current = readIn(read, KEYS.current);
-    const raw = current.value;
-    if (!force && unsaved && current.text !== store.seen(KEYS.current)) {
-      store.markConflict(KEYS.current, () => saveSlot(unsaved));
-      return null;
-    }
-    const stored = restoreStored(raw, KEYS.current);
-    let mustKeep = false;
-    if (raw !== null && !stored && !lib.keep.some(e => JSON.stringify(e) === JSON.stringify(raw))) {
-      lib.keep.push(raw);
-      mustKeep = true;
-    }
-    const live = stored && !isFinished(done, stored) ? stored : null;
-    for (const out of [live, unsaved]) {
-      if (!out || isFinished(done, out) || linkHash(out) === key || !hasProgress(out)) continue;
-      lib.games.set(linkHash(out), out);
-      mustKeep = true;
-    }
-    const fresher = live && linkHash(live) === key ? live : lib.games.get(key);
-    const next = force ? g : unsaved && linkHash(unsaved) === key ? unsaved : (fresher ?? g);
-    if (isFinished(done, next)) return null;
-    lib.games.delete(key);
-    return {
-      writes: { [KEYS.library]: libraryValue(lib.games, lib.keep), [KEYS.current]: serializeGame(next) },
-      value: { next, lib, mustKeep, basis: current.text },
-    };
-  });
-  if (leaving || token !== generation || (result === "ok" && !value)) return null;
-  if (result !== "ok" || !value) {
-    const denied = store.read(KEYS.current).state === "denied";
-    if (force || (value ? value.mustKeep : !denied)) return null;
-    store.note(KEYS.current, value?.basis ?? null);
-    persistGame(value?.next ?? g);
-    return saved;
-  }
-  library = value.lib.games;
-  saved = value.next;
-  storedAttempts.add(saved);
-  store.drop(KEYS.current);
-  return value.next;
-};
-
-/**
- * 해법 연습 판을 그 칸에 넣는다(새 판이면 칸의 앞 판을 바꾼다). 칸에 읽지 못한 판이 있으면 원문을 먼저 따로 남긴다
- * @param {Game} g @param {number} [token] @param {boolean} [force]
- * @returns {Promise<Game | null>}
- */
-const activatePractice = async (g, token = generation, force = false) => {
-  const key = slotKey(g);
-  const { result, value } = await store.transaction(read => {
-    if (leaving || token !== generation || (!force && store.status === "conflict")) return null;
-    const pending = pendingPractice.get(key);
-    const slot = readIn(read, key);
-    if (!force && pending && store.pending(key) && slot.text !== store.seen(key)) {
-      store.markConflict(key, () => saveSlot(pending));
-      return null;
-    }
-    const done = new Set(normalizeAttempts(readIn(read, KEYS.attempts).value));
-    if (isFinished(done, g)) return null;
-    const latest = restoreStored(slot.value, key);
-    const lessonAt = lessonOf(g);
-    const sameExample =
-      lessonAt < 0 ||
-      /** @type {{ example?: unknown } | null} */ (slot.value)?.example === lessonExample(TUTORIAL[lessonAt]);
-    const next =
-      !force &&
-      pending !== g &&
-      latest &&
-      latest.practice === g.practice &&
-      !isFinished(done, latest) &&
-      sameExample &&
-      practiceScene(latest)
-        ? latest
-        : g;
-    const origin = originOf(g);
-    if (origin) setOrigin(next, origin);
-    keepSlotText(key, slot);
-    return { writes: { [key]: slotValue(next) }, value: { next, basis: slot.text } };
-  });
-  if (leaving || token !== generation || (result === "ok" && !value)) return null;
-  if (result !== "ok") {
-    // 칸의 원문을 지키지 못했으면 열지 않는다. 쓰기만 거절됐거나 저장소가 막혔으면 메모리로 연다(저장은 다시 저장을 기다린다)
-    if (force || (!value && store.read(key).state !== "denied")) return null;
-    store.note(key, value?.basis ?? null);
-    const next = value?.next ?? g;
-    persistGame(next);
-    return next;
-  }
-  pendingPractice.delete(key);
-  store.drop(key);
-  if (value) storedAttempts.add(value.next);
-  return value?.next ?? null;
-};
-
-/**
- * 끝낸 판의 기록을 계산한다(저장소에 쓰지 않는다): 같은 풀이 시도를 이미 기록했으면(duplicate) 다시 세지 않는다.
- * 완료 전환이 실패했을 때 이 탭의 기록으로 결과를 보이는 데만 쓴다(전환의 계산은 planFinish)
- * @param {Game} g @param {number | null} stage 코스 퍼즐 단계
- * @param {{ records: import("./core/records.js").Records, course: ReturnType<typeof normalizeCourse>, done: string[] }} now
- */
-const scoreWin = (g, stage, now) => scoreLedger(g, stage, now, { today: todayKey() });
-
-/** 완료 전환의 writes 계획(js/app/completion.js): 슬롯·보관함 정책만 넘긴다 */
-const completion = createCompletion({ slots: { slotKey, lessonOf, keepSlotText, markPracticed }, parseLibrary });
-
-/**
- * 완료 계획을 세운다. 오늘 날짜·이 판이 저장된 적 있는가·연습을 끝낸 방식은 계획을 세우는 이 호출에서 읽는다(다시 시도할 때도 새로)
- * @param {Game} g @param {number | null} stage
- * @param {(key: string) => import("./app/storage.js").ReadResult} read
- * @param {boolean} preserve @param {number} completedAt
- */
-const planFinish = (g, stage, read, preserve, completedAt) =>
-  completion.planFinish(g, stage, read, {
-    preserve,
-    completedAt,
-    today: todayKey(),
-    stored: storedAttempts.has(g),
-    direct: outcomeOf.get(g)?.direct,
-  });
-
-/** @type {Map<string, {game: Game, stage: number | null, completedAt: number}>} */
-const pendingFinishes = new Map();
-
-/**
- * 완료 전환(설계 2.6 완료 → 진행 삭제): 저장소의 지금 기록에 이 판을 더하고, 끝낸 시도 ID를 남기고, 이 시도의 판을 지운다 — 한 번에.
- * 같은 시도를 다른 탭이 먼저 기록했으면 세지 않고 판만 지운다. 저장소가 거절하면 이 탭의 기록으로 결과를 보이고,
- * 다시 저장할 때 저장소의 그때 기록에 더한다(끝낸 시도 ID와 같이 쓰므로 두 번 세지 않는다)
- * @param {Game} g @param {number | null} stage
- */
-const finishGame = async (g, stage) => {
-  const id = g.attemptId ?? "";
-  const completedAt = Date.now();
-  pendingFinishes.set(id, { game: g, stage, completedAt });
-  /** @type {ReturnType<typeof scoreWin> | null} */
-  let first = null;
-  const job = async () => {
-    const out = await store.transaction(read =>
-      leaving ? null : planFinish(g, stage, key => readIn(read, key), true, completedAt)
-    );
-    if (out.result === "ok" && out.value) {
-      winEpoch++;
-      records = out.value.score.records;
-      course = out.value.score.course;
-      if (out.value.lib) library = out.value.lib.games;
-      if (out.value.skills) skills = out.value.skills;
-      first ??= out.value.score;
-      pendingFinishes.delete(id);
-    }
-    return out.result;
-  };
-  // 끝낸 판은 더 저장하지 않는다(저장하지 못하고 기다리던 수·엇갈린 칸도 이 전환이 대신한다)
-  store.drop(slotKey(g));
-  if (pendingPractice.get(slotKey(g)) === g) pendingPractice.delete(slotKey(g));
-  if (saved && saved.attemptId === id) saved = null;
-  await store.keepAsync(`finish:${id}`, job);
-  if (first) return first;
-  const fallback = scoreWin(g, stage, { records, course, done: normalizeAttempts(store.read(KEYS.attempts).value) });
-  records = fallback.records;
-  course = fallback.course;
-  return fallback;
-};
-
-/**
- * 보관함·현재 칸에서 그 판을 지운다(손댄 판이면 연속 완료도 끊는다) — 저장소의 지금 값으로 한 번에
- * @param {Game} g
- * @returns {Promise<boolean>} 지웠는가
- */
-const deleteSaved = async g => {
-  const key = linkHash(g);
-  const { result, value } = await store.transaction(read => {
-    const lib = parseLibrary(readIn(read, KEYS.library).value, new Set(normalizeAttempts(read(KEYS.attempts).value)));
-    /** @type {Record<string, unknown>} */
-    const writes = {};
-    if (lib.games.get(key)?.attemptId === g.attemptId) {
-      lib.games.delete(key);
-      writes[KEYS.library] = libraryValue(lib.games, lib.keep);
-    }
-    const raw = readIn(read, KEYS.current).value;
-    const stored = restoreStored(raw, KEYS.current);
-    if (stored?.attemptId === g.attemptId) writes[KEYS.current] = null;
-    if (!Object.keys(writes).length) return null;
-    // 값·메모를 손댄 일반·일일 판을 지우면 연속 완료가 끊긴다(직접 입력·연습·분석/색칠만 한 판은 그대로 — 설계 §6-3)
-    const before = normalizeRecords(readIn(read, KEYS.records).value, DIFFICULTY_ORDER);
-    const after = abandonRecords(before, g, "discard");
-    const next = after === before ? null : after;
-    if (next) writes[KEYS.records] = next;
-    return { writes, value: { lib, next } };
-  });
-  if (result !== "ok" || !value) return false;
-  library = value.lib.games;
-  if (value.next) records = value.next;
-  if (saved && saved.attemptId === g.attemptId) {
-    saved = null;
-    store.drop(KEYS.current);
-  }
-  return true;
-};
-
-// ---- 보관·삭제·다시 시작·고정 (설계 §4-3·§4-4) ----
-
-/**
- * 같은 판을 처음부터: 원본 격자로 새 시도를 만든다(시간·실수·힌트·메모·색·되돌리기·체크포인트·탐색 맥락을 처음으로).
- * 값·메모를 손댄 일반·일일 판은 연속 완료도 끊긴다(§6-3) — 새 판의 저장과 기록은 같은 전환 하나로 쓴다.
- * 쓰지 못하면(거절·충돌) 판은 그대로이고 false
- * @param {Game} g
- * @returns {Promise<boolean>}
- */
-const restartPuzzle = async g => {
-  const next = restoreGame(serializeGame(g), DIFFICULTY_ORDER);
-  if (!next || g.practice || saved !== g) return false;
-  restartGame(next);
-  next.attemptId = newAttemptId();
-  stampPlayed(next);
-  const { result, value } = await store.transaction(read => {
-    if (leaving || saved !== g) return null;
-    const stored = normalizeRecords(readIn(read, KEYS.records).value, DIFFICULTY_ORDER);
-    const after = abandonRecords(stored, g, "restart");
-    /** @type {Record<string, unknown>} */
-    const writes = { [KEYS.current]: serializeGame(next) };
-    if (after !== stored) writes[KEYS.records] = after;
-    return { writes, guard: [KEYS.current], value: after };
-  });
-  if (result !== "ok" || !value) return false;
-  records = value;
-  restartGame(g);
-  g.attemptId = next.attemptId;
-  g.lastPlayedAt = next.lastPlayedAt;
-  storedAttempts.add(g);
-  return true;
-};
-
-/**
- * 해법 연습·따라 하며 배우기 단계를 그 판의 처음부터 다시(설계 §7-4): 판을 처음 상태로 되돌리고 새 시도 ID를 받는다.
- * 그 판의 칸만 다시 쓰고(같은 단계 칸·해법 연습 칸), 다른 칸·일반 기록·"연습함" 표시는 그대로다
- * @param {Game} g
- * @returns {Promise<boolean>}
- */
-const restartPractice = async g => {
-  if (!g.practice || discarded.has(g)) return false;
-  restartGame(g);
-  g.attemptId = newAttemptId();
-  persistGame(g);
-  return true;
-};
-
-/**
- * 실수 제한에 걸렸다(판은 화면이 이미 처음으로 되돌렸다): 새 시도 ID를 붙이고 연속 완료를 한 번 끊는다(§6-3).
- * 같은 판을 처음부터 다시 풀 때 이 시도의 실패가 다시 세어지지 않는다 — 시도가 다르다.
- * 저장소가 거절하면 이 탭의 기록은 바로 바뀌고, 저장은 다시 저장에서 이어 간다(그 뒤에 끝낸 판이 있으면 건너뛴다)
- * @param {Game} g
- */
-const failedAttempt = g => {
-  g.attemptId = newAttemptId();
-  const failedRecords = abandonRecords(records, g, "fail");
-  if (failedRecords === records) return;
-  records = failedRecords;
-  const epoch = winEpoch;
-  void store.keepAsync(`fail:${g.attemptId}`, async () => {
-    if (epoch !== winEpoch) return "ok";
-    const out = await store.transaction(read => {
-      const stored = normalizeRecords(readIn(read, KEYS.records).value, DIFFICULTY_ORDER);
-      const after = abandonRecords(stored, g, "fail");
-      return after === stored ? null : { writes: { [KEYS.records]: after }, value: null };
-    });
-    return out.result;
-  });
-};
+// ---- 보관·삭제 (설계 §4-3·§4-4). 판의 저장·전환은 js/app/session.js ----
 
 /**
  * 보관하고 메뉴로: 지금 판을 저장하고(마지막 플레이 시각 갱신) 메뉴로 간다. 확인은 없다. 저장하지 못하면 판 화면에 남는다
@@ -1131,7 +760,7 @@ const failedAttempt = g => {
 const archiveToMenu = async g => {
   stampPlayed(g);
   game.persist();
-  if (saved === g && (await saveSlot(g)) !== "ok") return false;
+  if (!(await session.keepCurrent(g))) return false;
   exitToMenu();
   return true;
 };
@@ -1143,8 +772,7 @@ const archiveToMenu = async g => {
  * @returns {Promise<boolean>}
  */
 const discardToMenu = async g => {
-  if (!(await deleteSaved(g))) return false;
-  discarded.add(g);
+  if (!(await session.discard(g))) return false;
   exitToMenu();
   return true;
 };
@@ -1178,55 +806,27 @@ const removeFromHistory = async attemptId => {
   return result === "ok";
 };
 
-/**
- * 보관함에서 판을 고정하거나 푼다(마지막 플레이 시각은 바꾸지 않는다)
- * @param {Game} g @param {boolean} on
- * @returns {Promise<boolean>}
- */
-const pinGame = async (g, on) => {
-  if (saved && saved.attemptId === g.attemptId) {
-    const prior = saved.pinned;
-    const setPin = (/** @type {boolean | undefined} */ value) => {
-      if (value) saved.pinned = true;
-      else delete saved.pinned;
-    };
-    setPin(on);
-    if ((await saveSlot(saved)) === "ok") return true;
-    setPin(prior);
-    return false;
-  }
-  const { result, value } = await store.transaction(read => {
-    const lib = parseLibrary(readIn(read, KEYS.library).value, new Set(normalizeAttempts(read(KEYS.attempts).value)));
-    const target = [...lib.games.values()].find(x => x.attemptId === g.attemptId);
-    if (!target) return null;
-    if (on) target.pinned = true;
-    else delete target.pinned;
-    return { writes: { [KEYS.library]: libraryValue(lib.games, lib.keep) }, value: lib };
-  });
-  if (result !== "ok" || !value) return false;
-  library = value.games;
-  if (on) g.pinned = true;
-  else delete g.pinned;
-  return true;
-};
-
 const showLibrary = () => {
   const dialog = /** @type {HTMLDialogElement} */ ($("library"));
   openLibrary(dialog, {
     games: () => {
-      const entries = [...library.values()].reverse().filter(g => g.daily === null || !isFutureDaily(g.daily));
+      const entries = session
+        .archived()
+        .reverse()
+        .filter(g => g.daily === null || !isFutureDaily(g.daily));
+      const saved = session.saved();
       if (saved && (!saved.daily || !isFutureDaily(saved.daily))) entries.unshift(saved);
       return entries;
     },
-    isLast: g => saved === g,
+    isLast: g => session.saved() === g,
     onOpen: g => resumeSaved(g),
     onDelete: async g => {
-      if (!(await deleteSaved(g))) return false;
+      if (!(await session.deleteSaved(g))) return false;
       refreshHome();
       return true;
     },
     onPin: async (g, on) => {
-      const ok = await pinGame(g, on);
+      const ok = await session.pinGame(g, on);
       if (ok) refreshHome();
       return ok;
     },
@@ -1238,7 +838,7 @@ const showHistory = (start = "history") =>
     start: /** @type {"history" | "favorites"} */ (start),
     history: () => historyNow().items,
     favorites: () => favoritesNow().items,
-    showMistakes: settings.showMistakes,
+    showMistakes: session.settings().showMistakes,
     onPlay: original => playOriginal(original),
     onFavorite: setFavorite,
     onRemoveHistory: removeFromHistory,
@@ -1285,27 +885,23 @@ const openCustomBoard = async (board, accepted) => {
 };
 
 const settingsDialog = mountSettings(/** @type {HTMLDialogElement} */ ($("settings")), {
-  getSettings: () => settings,
+  getSettings: () => session.settings(),
   onChange: next => {
-    settings = next;
-    saveSettings();
-    applyScheme(settings.scheme);
-    applyPad(settings.pad);
+    session.saveSettings(next);
+    applyScheme(next.scheme);
+    applyPad(next.pad);
     game.refresh();
   },
 });
 const showSettings = () => settingsDialog.open();
 const showHelp = () =>
-  openHelp(/** @type {HTMLDialogElement} */ ($("help")), settings.keymap, () => settingsDialog.open("keys"));
+  openHelp(/** @type {HTMLDialogElement} */ ($("help")), session.settings().keymap, () => settingsDialog.open("keys"));
 const showRecords = () =>
   openRecords(
     /** @type {HTMLDialogElement} */ ($("records")),
     achievementContext(),
     async () => {
-      const empty = normalizeRecords(null, DIFFICULTY_ORDER);
-      const { result } = await store.transaction(() => ({ writes: { [KEYS.records]: empty }, value: null }));
-      if (result !== "ok") return null;
-      records = empty;
+      if (!(await session.resetRecords())) return null;
       refreshHome();
       return achievementContext();
     },
@@ -1351,7 +947,7 @@ const showTechnique = (id, origin, returnLabel) =>
   openTechnique(/** @type {HTMLDialogElement} */ ($("technique")), {
     id,
     practiced: practiced(id),
-    progress: skillOf(skills, id),
+    progress: skillOf(session.skills(), id),
     returnLabel,
     onPractice: technique => {
       closeLearningDialogs();
@@ -1367,24 +963,13 @@ const openPractice = (id, origin) => {
 const showGlossary = () =>
   openGlossary(/** @type {HTMLDialogElement} */ ($("glossary")), {
     practiced,
-    level: id => skillLevel(practiced(id), skillOf(skills, id)),
+    level: id => skillLevel(practiced(id), skillOf(session.skills(), id)),
     onOpen: id => showTechnique(id, { kind: "glossary" }, "도감으로"),
   });
-/**
- * 퀴즈 라운드를 저장한다(마지막에 바꾼 것이 남는다). 답한 문제의 판정·보기가 그대로 저장되어 새로고침해도 다시 채점하지 않는다
- * @param {import("./core/quiz-session.js").QuizSession} next
- */
-const saveQuiz = next => {
-  quiz = next;
-  void store.keepAsync(KEYS.quiz, async () => {
-    const out = await store.transaction(() => (leaving ? null : { writes: { [KEYS.quiz]: quiz }, value: null }));
-    return out.result;
-  });
-};
 const showQuiz = () =>
   openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), {
-    session: quiz,
-    save: saveQuiz,
+    session: session.quiz(),
+    save: session.saveQuiz,
     onPractice: (id, round) => {
       closeLearningDialogs();
       openPractice(id, { kind: "quiz", round });
@@ -1401,7 +986,7 @@ let refreshCalendar = () => {};
 // 오늘의 퍼즐 달력: 지난 날짜를 골라 그날 판을 푼다(기록은 그날 것으로 남는다)
 const showCalendar = () => {
   ({ refresh: refreshCalendar } = openCalendar(/** @type {HTMLDialogElement} */ ($("calendar")), {
-    state: () => ({ today: todayKey(), records, playing: dailyPlaying() }),
+    state: () => ({ today: todayKey(), records: session.records(), playing: dailyPlaying() }),
     onPick: key => startDaily(key),
   }));
 };
@@ -1445,47 +1030,22 @@ window.addEventListener("pagehide", () => {
 
 // ---- 저장 상태(S04): 저장 실패 · 다른 탭과의 충돌 ----
 
-/** 저장하지 못하고 메모리에만 있는 값: 백업 파일에 저장소의 값 대신 담는다(탭을 닫기 전에 받아 둘 수 있게) */
+/** 저장하지 못하고 메모리에만 있는 값을 저장소의 값 대신 담은 백업 파일(탭을 닫기 전에 받아 둘 수 있게). 담을 값은 세션이 정한다 */
 const exportBackup = () => {
   if (document.body.dataset.screen === "play") game.persist();
-  return downloadBackup(store, data => {
-    const current = data[KEYS.current];
-    if (current != null && !restoreGame(current, DIFFICULTY_ORDER)) {
-      const storedLibrary = data[KEYS.library];
-      const lib = Array.isArray(storedLibrary) ? storedLibrary : [];
-      if (!lib.some(raw => JSON.stringify(raw) === JSON.stringify(current))) data[KEYS.library] = [...lib, current];
-      delete data[KEYS.current];
-    }
-    if (store.pending(KEYS.settings)) data[KEYS.settings] = settings;
-    if (store.pending(KEYS.current) && saved) data[KEYS.current] = serializeGame(saved);
-    for (const [key, g] of pendingPractice) if (store.pending(key)) data[key] = slotValue(g);
-    // 완료가 실패한 경우 지금 디스크 기록을 기준으로 백업 안에서만 전환을 재생한다.
-    for (const { game: won, stage, completedAt } of pendingFinishes.values()) {
-      const { writes } = planFinish(
-        won,
-        stage,
-        key => parseStored(JSON.stringify(data[key]) ?? null),
-        false,
-        completedAt
-      );
-      Object.assign(data, writes);
-    }
-  });
+  return downloadBackup(store, session.overlayBackup);
 };
 
 /** 저장된 것으로 다시 연다(이 탭은 더 쓰지 않는다 — 창을 닫을 때의 저장이 저장된 것을 덮지 않게) */
 const reloadApp = () => {
-  leaving = true;
+  session.leave();
   location.reload();
 };
 
 /** 다른 탭과 엇갈린 칸을 이 탭의 판으로 다시 쓴다(현재 칸의 다른 판은 보관함으로) @returns {Promise<boolean>} */
-const takeOver = async () => {
-  const id = store.conflictId;
-  if (id === KEYS.current && saved) return Boolean(await activatePuzzle(saved, { force: true }));
-  const practice = id === null ? null : pendingPractice.get(id);
-  if (practice) return Boolean(await activatePractice(practice, generation, true));
-  return false;
+const takeOver = () => {
+  const token = generation;
+  return session.takeOver(() => token === generation);
 };
 
 const saveStatus = mountSaveStatus({
@@ -1497,53 +1057,23 @@ const saveStatus = mountSaveStatus({
 });
 
 /**
- * 다른 탭이 바꾼 것을 읽는다(storage 이벤트 · 이 탭으로 돌아올 때). 이 탭이 쓰던 판의 칸이 바뀌었으면
- * 덮어쓰지 않고 충돌로 멈춘다. 이 탭이 아직 저장하지 못한 값은 그대로 둔다
+ * 다른 탭이 바꾼 것을 읽은 뒤 화면이 할 일. 읽기·충돌 판단·현재 칸 갱신은 세션이(js/app/session.js syncOtherTabs),
+ * 설정 적용과 다시 그리기는 여기서 — 지금 화면의 판(game.current)은 현재 칸의 판과 다를 수 있다
+ * @type {import("./app/session.js").TabView}
  */
-const readOtherTabs = () => {
-  if (leaving) return;
-  const changed = (/** @type {string} */ key) => store.text(key) !== store.seen(key) && !store.pending(key);
-  if (changed(KEYS.settings)) {
-    settings = normalizeSettings(loadKept(KEYS.settings));
-    applyScheme(settings.scheme);
-    applyPad(settings.pad);
+const tabView = {
+  playing: () => game.current,
+  settingsChanged: () => {
+    applyScheme(session.settings().scheme);
+    applyPad(session.settings().pad);
     game.refresh();
-  }
-  if (changed(KEYS.records)) records = normalizeRecords(loadKept(KEYS.records), DIFFICULTY_ORDER);
-  if (changed(KEYS.course)) course = normalizeCourse(loadKept(KEYS.course));
-  if (changed(KEYS.skills)) skills = normalizeSkills(loadKept(KEYS.skills));
-  if (changed(KEYS.quiz)) quiz = normalizeSession(loadKept(KEYS.quiz));
-  if (changed(KEYS.library)) library = parseLibrary(loadKept(KEYS.library), finishedAttempts()).games;
-  const playing = game.current;
-  for (const key of new Set([KEYS.current, ...pendingPractice.keys(), ...(playing ? [slotKey(playing)] : [])])) {
-    if (store.text(key) === store.seen(key)) continue;
-    const mine =
-      playing && slotKey(playing) === key
-        ? playing
-        : store.pending(key)
-          ? key === KEYS.current
-            ? saved
-            : pendingPractice.get(key)
-          : null;
-    if (mine) {
-      if (mine.practice) pendingPractice.set(key, mine);
-      store.markConflict(key, () => saveSlot(mine));
-    } else if (key === KEYS.current) {
-      const g = restoreStored(loadKept(KEYS.current), KEYS.current);
-      saved = g && !isFinished(finishedAttempts(), g) ? g : null;
-    }
-  }
-  if (document.body.dataset.screen === "menu") refreshHome();
-  refreshCalendar();
+  },
+  refreshed: () => {
+    if (document.body.dataset.screen === "menu") refreshHome();
+    refreshCalendar();
+  },
 };
-const syncOtherTabs = () => {
-  if (store.text(KEYS.journal) === null) readOtherTabs();
-  else
-    void store.transaction(() => {
-      readOtherTabs();
-      return null;
-    });
-};
+const syncOtherTabs = () => session.syncOtherTabs(tabView);
 let syncQueued = false;
 window.addEventListener("storage", () => {
   if (syncQueued) return;
