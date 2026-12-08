@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-04B — 탐색 상태·view 저장 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04B) |
-| Status | IN PROGRESS — B1(탐색 상태 소유권)·B2(저장·복원 계약) 완료. B3·04A 후속 남음 |
+| Status | IN PROGRESS — B1(탐색 상태 소유권)·B2(저장·복원 계약)·B3(지연 저장) 완료. 04A 후속·최종 검증 남음 |
 | Branch | `claude/determined-allen-eto329` → `main` |
 | Base SHA | `202f247` (main; 04A PR #112 병합 확인) |
 | PR | Draft [#113](https://github.com/armydoyun/sudoku/pull/113) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
-| 다음 | B3(지연 저장 분리) → 04A 후속 → 최종 검증·Draft 해제(자동 머지 금지). 04C·UI 개편은 시작하지 않는다 |
+| 다음 | 04A 후속 → 최종 검증·Draft 해제(자동 머지 금지). 04C·UI 개편은 시작하지 않는다 |
 
 기준선(변경 전 `202f247`, 별도 워크트리): unit 429 통과, browser 171 통과(전부 1회).
 
@@ -39,3 +39,15 @@
 
 - unit/play-view 10개, compat-v3·progress·game 47개 통과.
 - browser progress·play·hint·storage 64개 통과(1회, 새 시험 포함).
+
+## B3 — 지연 저장 (완료)
+
+- 새 소유자 `js/ui/play-view-save.js` `createViewSave({ capture, current, save, delay? })` → `stamp(g)`·`mark()`·`queue()`·`cancel()`, `VIEW_SAVE_DELAY`(600). `mountGame`의 `savedView`·`viewTimer`·`VIEW_SAVE_DELAY`와 `queueViewSave` 본문, `saveGame`의 맥락 적기가 옮겨졌다. DOM 없음.
+- 남긴 것(`game.js`): `saveGame`의 편집 차단(`if (editing) return`)·Game 동일성(`g === game`일 때만 `stamp`)·`onChange(g)` 호출, `current`의 정의(`game && !editing && !finished ? game : null`), `captureView`(힌트 동결). render 끝의 `queueViewSave()` 호출과 render 안의 `activeDigit`·`removeNotes` 정리는 자리·순서 그대로.
+- 동치 근거: 원래 `queueViewSave`의 첫 검사 `!game || editing || finished` = `current() === null`, 타이머 안의 `game === g && !editing && !finished` = `current() === g`(g는 null 아님). `saveGame`의 순서(view 적기 → 저장 맥락 기록 → 타이머 취소 → `onChange`)는 `stamp` 뒤 `onChange`로 같다. `prepare`·`start`·`leave`의 `clearTimeout(viewTimer)` → `viewSave.cancel()`, `start`의 `savedView = …` → `viewSave.mark()`, 모두 같은 줄 자리. `persist`는 원래처럼 `saveGame`만(타이머는 `stamp`가 취소).
+- 시험(새): `unit/play-view-save` 6개(가짜 setTimeout) — 600ms·연속 변경 시 재시작·타이머 하나, mark/stamp와 같은 맥락은 예약 안 함·stamp가 대기 취소·정규화 값 적기, 정규화 불가면 view 삭제, 판 교체·편집·완료 차단(대기 중/예약 시), cancel, save 안 stamp 순서. 변이 확인: 타이머 안 판 동일성 검사를 없애거나 `stamp`의 대기 취소를 없애면 각각 1개가 실패한다(되돌림).
+
+### B3 검증
+
+- lint·typecheck·format 통과. unit candidates·game·progress·settings·compat-v3·play-clock·play-view·play-view-save·design-rules 113개 통과.
+- browser progress·storage·play·convenience·layout·hint·hint-scene 104개 통과(1회).

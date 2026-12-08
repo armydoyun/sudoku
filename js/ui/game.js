@@ -22,7 +22,6 @@ import {
   isComplete,
   logicalCandidates,
   noteDigits,
-  normalizeView,
   noteRevision,
   outOfMistakes,
   paintCells,
@@ -52,6 +51,7 @@ import { copyText } from "../app/links.js";
 import { createPlayClock } from "./play-clock.js";
 import { createResultCard } from "./play-result.js";
 import { createPlayView } from "./play-view.js";
+import { createViewSave } from "./play-view-save.js";
 import { techniqueName, techniqueTier } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
@@ -65,8 +65,6 @@ import { createCellPicker } from "./cell-picker.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
-/** 선택·모드만 바꿨을 때 판을 저장하기까지 기다리는 시간(ms): 드래그·연속 이동마다 쓰지 않고 멈춘 뒤 한 번 */
-const VIEW_SAVE_DELAY = 600;
 /** @typedef {import("../app/settings.js").Settings} Settings */
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -167,29 +165,20 @@ export const mountGame = ({
    */
   const saveGame = g => {
     if (editing) return;
-    if (g === game) {
-      const view = normalizeView(captureView());
-      if (view) g.view = view;
-      else delete g.view;
-      savedView = JSON.stringify(view);
-      clearTimeout(viewTimer);
-    }
+    if (g === game) viewSave.stamp(g);
     onChange(g);
   };
-  /** 마지막으로 저장한 탐색 맥락(JSON) — 같으면 다시 쓰지 않는다 */
-  let savedView = "";
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let viewTimer;
+  /**
+   * 탐색 맥락의 지연 저장(js/ui/play-view-save.js): 마지막으로 저장한 맥락과 600ms 대기 타이머 하나의 소유자.
+   * 맥락만 저장해도 되는 판은 판이 있고 편집·완료 중이 아닐 때의 지금 판이다(기다리는 사이 판이 바뀌면 버린다)
+   */
+  const viewSave = createViewSave({
+    capture: () => captureView(),
+    current: () => (game && !editing && !finished ? game : null),
+    save: g => saveGame(g),
+  });
   /** 선택·모드만 바뀌었으면 잠시 뒤 한 번 저장한다(판 기록은 그대로 — 되돌리기 기록이 생기지 않는다) */
-  const queueViewSave = () => {
-    if (!game || editing || finished) return;
-    if (JSON.stringify(normalizeView(captureView())) === savedView) return;
-    const g = game;
-    clearTimeout(viewTimer);
-    viewTimer = setTimeout(() => {
-      if (game === g && !editing && !finished) saveGame(g);
-    }, VIEW_SAVE_DELAY);
-  };
+  const queueViewSave = viewSave.queue;
   /** @type {null | { pointerId: number, start: number, moved: boolean, toggleOff: boolean }} */
   let drag = null;
   let suppressClick = false;
@@ -2391,7 +2380,7 @@ export const mountGame = ({
       lastHintState = "";
       clearHint();
       game = null;
-      clearTimeout(viewTimer);
+      viewSave.cancel();
       headerShare.disabled = false;
       headerPrint.disabled = true;
       nav.selectOnly(-1);
@@ -2511,7 +2500,7 @@ export const mountGame = ({
       playClock.stop();
       lastHintState = "";
       game = next;
-      clearTimeout(viewTimer);
+      viewSave.cancel();
       exercise = practiceScene(next);
       headerShare.disabled = Boolean(exercise);
       headerPrint.disabled = false;
@@ -2533,7 +2522,7 @@ export const mountGame = ({
         const first = game.board.indexOf(0);
         nav.selectOnly(first < 0 ? 0 : first);
       }
-      savedView = JSON.stringify(normalizeView(captureView()));
+      viewSave.mark();
       render();
       cells[nav.head].focus({ preventScroll: true });
     },
@@ -2549,7 +2538,7 @@ export const mountGame = ({
       }
       playClock.stop();
       if (game && !finished) saveGame(game);
-      clearTimeout(viewTimer);
+      viewSave.cancel();
     },
     /** 지금까지 흐른 시간을 모아 저장하고, 흐르던 중이면 계속 흐르게 한다(창을 닫을 때) */
     persist() {
