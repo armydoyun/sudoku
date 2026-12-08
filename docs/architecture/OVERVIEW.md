@@ -16,7 +16,7 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ main.js · Worke
 | `js/core/` | 판·규칙·해법·힌트·기록의 순수 로직. 직렬화·정규화(`normalize*`) 포함 | DOM·`Math.random`·`Date.now` 금지. 같은 번호면 같은 퍼즐. `core`는 `core` 안에서만 import한다(2026-12-07 grep 확인) |
 | `js/app/` | 브라우저 저장소·Worker 클라이언트·설정·백업 입출력 | 저장 상태 기계는 `store.js`, 원시 읽기·쓰기는 `storage.js` |
 | `js/input/` | 키 배치(`keymap.js`) | 다른 계층을 import하지 않는다 |
-| `js/ui/` | 화면·대화상자·컨트롤. 판 화면은 `game.js`의 `mountGame` | 컨트롤은 `components.js`로만 만든다([DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md) "컴포넌트", [AGENTS.md](../../AGENTS.md)) |
+| `js/ui/` | 화면·대화상자·컨트롤. 판 화면은 `game.js`의 `mountGame`(수명·조립)과 그것만 만드는 `play-*.js` 12개([AICO_04_RESULT.md](../AICO_04_RESULT.md)) | 컨트롤은 `components.js`로만 만든다([DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md) "컴포넌트", [AGENTS.md](../../AGENTS.md)) |
 | `js/workers/` | 퍼즐·힌트·연습·퀴즈 생성 작업(`tasks.js` `runTask`) | 순수 코어만 부른다 |
 
 예외·주의: `js/app/generate-client.js`가 `js/workers/`를 가리킨다(Worker 주소·소스 글). 단일 HTML 배포본은 `js/bundle.js` 한 진입점이 같은 스크립트를 페이지와 Worker 양쪽에서 돌린다.
@@ -38,14 +38,19 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ main.js · Worke
 | 생성 표시(token)·Worker 요청 취소 | `js/app/generation.js` `createGeneration` | 화면 흐름(`generateAndPlay`·`switchToNew`)은 main이 정한다 |
 | 풀이 시계(멈춘 이유·흐른 시간·HUD 갱신) | `js/ui/play-clock.js` `createPlayClock`(이유·시각은 `js/app/clock.js`) | 지금 판·편집 여부는 `mountGame`이 갖고 읽기 조회만 받는다. 판에 시간을 더하는 것이 유일한 쓰기 |
 | 결과 카드(보조 행동·새 판 요청 잠금) | `js/ui/play-result.js` `createResultCard` | 완료·실패의 Game 변경과 `onWin`·`onFail`·save·render 순서는 `mountGame` `finish`·`fail`이 쥔다 |
+| 풀이 화면 수명(지금 판 참조·일시정지·완료·실패·편집·연습·배우기 안내) | `js/ui/game.js` `mountGame`(최상위 가변 상태 9개) | 하위 모듈에는 읽기 조회로만 건넨다. Game을 복제하지 않는다(K11) |
+| 탐색 상태(기준 셀·순서 있는 선택·입력 모드·다중 선택·강조) | `js/ui/play-view.js` `createPlayView` | 읽기 속성 + 조작 단위 명령. `selection`은 읽을 때마다 복사본 |
+| 맥락만 바뀐 저장의 600ms 대기 | `js/ui/play-view-save.js` `createViewSave` | 타이머 하나. 돌 때 같은 판이 아니면 버린다 |
+| 힌트 요청·보이는 힌트·흐린 칸·횟수 집계 | `js/ui/play-hint.js` `createHintSession` | 보이는 힌트는 복사해 얼림, core 힌트는 읽기 전용 참조. 응답 검사와 반영은 한 동기 구간 |
+| 포인터 제스처(끌기·click 막기·숫자 우선 탭·포인터 종류)·키 배치 cache | `js/ui/play-gesture.js` `createGestures`·`keyActions` | 판·창 리스너는 여기서 한 번 단다 |
 | 판의 학습 출처(`origin`) | `js/app/practice-slots.js` `createPracticeSlots` | 판 객체별 WeakMap, 밖으로 내지 않는다 |
 | 설정 값·키 배치 | `js/app/settings.js` `normalizeSettings`, `js/input/keymap.js` | 최신 값은 `session.settings()`, 화면은 `main.js`가 `ui`에 내려 준다 |
 | 기록·이력·즐겨찾기·보관 | `js/core/records.js`, `ledger.js`, `library.js` | 즐겨찾기·이력 읽기·전환은 `js/app/collections.js` |
 | 학습 진행(코스·튜토리얼·퀴즈 세션·해법 숙련) | `js/core/course.js`, `tutorial.js`, `quiz-session.js`, `skills.js` | |
-| 화면 모드·대화상자·코스 단계·받은 링크 | `js/main.js`(`courseStep`·`incoming`·`lastWin` 등)와 각 `js/ui/*.js` | 판 화면 안 상태는 `mountGame` 클로저. `game.current`는 현재 칸의 판과 같다고 가정하지 않는다 |
+| 화면 모드·대화상자·코스 단계·받은 링크 | `js/main.js`(`courseStep`·`incoming`·`lastWin` 등)와 각 `js/ui/*.js` | 판 화면 안 상태는 위 행들(`mountGame`과 `play-*.js`). `game.current`는 현재 칸의 판과 같다고 가정하지 않는다 |
 
 저장 키는 `js/app/storage.js`의 `KEYS`. 저장본은 퍼즐 원본을 담아 생성기가 바뀌어도 진행 중인 판이 이어진다([AGENTS.md](../../AGENTS.md)).
 
 ## 탐색 규칙
 
-기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/ui/game.js`·`js/core/hint-explanation.js` 각 120KB 이상, `js/main.js` 약 43KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.
+기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/core/hint-explanation.js` 약 124KB, `js/ui/game.js` 약 76KB·1,900줄, `js/main.js` 약 43KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.

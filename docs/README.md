@@ -24,6 +24,7 @@
 [AICO_03_BLUEPRINT.md](AICO_03_BLUEPRINT.md) — `main.js` 책임·상태 소유권 분리 설계(03A~E 세션, 진행: [work/CURRENT.md](work/CURRENT.md)).
 [AICO_03_RESULT.md](AICO_03_RESULT.md) — 03A~E 최종 결과: 이전·최종 파일 크기·상태 소유권·import 방향·탐색 경로 비교, 분리하지 않은 것, 알려진 위험.
 [AICO_04_BLUEPRINT.md](AICO_04_BLUEPRINT.md) — `js/ui/game.js` 풀이 화면의 책임·상태 소유권 개선 설계(04A~F 세션, 진행: [work/CURRENT.md](work/CURRENT.md)).
+[AICO_04_RESULT.md](AICO_04_RESULT.md) — 04A~F 최종 결과: `game.js`·새 `play-*.js` 12개의 크기·책임, 공개 API·상태 소유자, import graph, 생명주기 검토, 화면 스냅숏 비교 절차, 알려진 위험, UI-03~06 경계.
 
 ## HISTORY (완료된 UX 검수·구현 기록 — 필요할 때만 해당 절)
 
