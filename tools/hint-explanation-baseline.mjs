@@ -4,17 +4,21 @@
 //   node tools/hint-explanation-baseline.mjs diff   --base <기준 hint-explanation.js> [--impl <…>] [--only <id 앞부분>]
 //   node tools/hint-explanation-baseline.mjs dump   <폴더> [--impl <…>] [--only <id 앞부분>]   (사례마다 원문 JSON 한 파일 → diff -r)
 //   node tools/hint-explanation-baseline.mjs coverage                                       (해법·원천·분기 coverage 표, markdown)
-//   node tools/hint-explanation-baseline.mjs write  --impl <기준 SHA 워크트리의 hint-explanation.js> --i-am-at-baseline <SHA>
+//   node tools/hint-explanation-baseline.mjs write  --impl <기준 SHA 워크트리의 hint-explanation.js> --i-am-at-baseline <SHA> [--out <파일>]
 // write는 기준 SHA의 코드로 기대값을 처음 만들 때만 쓴다. 실패를 고치려고 기대값을 다시 쓰지 않는다(AGENTS·설계서 §4 05A A2).
+//   - --impl이 있는 Git 워크트리의 HEAD가 SHA와 같고 그 코드 폴더(impl이 있는 폴더)에 변경·추적 안 된 파일이 없어야 한다. 입력 SHA를 적기만 하지 않는다.
+//   - --only와 함께 쓰지 못한다(일부 사례로 기준을 만들지 않는다). --out은 다른 파일에 써서 도구를 확인할 때만 쓴다(기본은 기준 지문 파일).
+// check·diff는 --only가 일치한 사례를 하나도 못 찾으면 실패한다.
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { REF_CASES, buildCorpus } from "../tests/helpers/hint-explanation-corpus.mjs";
 import {
   PARTS,
+  compareToBaseline,
   computePrints,
   diffValues,
-  explainMismatch,
   snapshotCase,
   snapshotRefCase,
 } from "../tests/helpers/hint-explanation-snapshot.mjs";
@@ -45,12 +49,19 @@ if (command === "write") {
     console.error("write는 --impl <기준 워크트리의 js/core/hint-explanation.js> --i-am-at-baseline <SHA>가 필요하다");
     process.exit(2);
   }
-  if (fs.existsSync(FIXTURE) && !args.includes("--replace")) {
+  if (only !== undefined) {
+    console.error("write는 --only와 함께 쓰지 못한다(일부 사례로 기준을 만들지 않는다)");
+    process.exit(2);
+  }
+  const out = option("--out");
+  const target = out ? path.resolve(out) : fileURLToPath(FIXTURE);
+  if (fs.existsSync(target) && !args.includes("--replace")) {
     console.error(
       "기준 지문이 이미 있다. 실패를 고치려고 다시 쓰지 않는다(새 기준이 정말 필요하면 조율자 승인 뒤 --replace)"
     );
     process.exit(2);
   }
+  const head = verifyBaselineWorktree(path.resolve(impl), sha);
   const started = performance.now();
   const now = await currentPrints(impl);
   if (now.changed.length) {
@@ -61,6 +72,7 @@ if (command === "write") {
   const baseline = {
     meta: {
       baseline: sha,
+      baselineHead: head,
       made: "node tools/hint-explanation-baseline.mjs write --impl <기준 워크트리>/js/core/hint-explanation.js",
       policy:
         "docs/AICO_05_CORPUS.md — 정규 직렬화(키 삽입 순서·undefined·Map 순서·참조) 후 부분마다 SHA-256 앞 16자리",
@@ -72,28 +84,15 @@ if (command === "write") {
     refs: now.refs,
     cases: now.cases,
   };
-  fs.writeFileSync(FIXTURE, `${JSON.stringify(baseline, null, 2)}\n`);
+  fs.writeFileSync(target, `${JSON.stringify(baseline, null, 2)}\n`);
   console.log(
-    `기준 지문 ${Object.keys(now.cases).length}개 · ${Math.round(performance.now() - started)}ms · ${fs.statSync(FIXTURE).size} B`
+    `기준 지문 ${Object.keys(now.cases).length}개 · ${Math.round(performance.now() - started)}ms · ${fs.statSync(target).size} B → ${target}`
   );
 } else if (command === "check") {
   const started = performance.now();
   const baseline = readBaseline();
   const now = await currentPrints(option("--impl"));
-  const problems = [];
-  for (const [id, print] of Object.entries(now.cases)) {
-    const want = baseline.cases[id];
-    if (want === undefined) problems.push(`${id}: 기준에 없는 사례`);
-    else if (want !== print) problems.push(explainMismatch(id, want, print));
-  }
-  if (!only)
-    for (const id of Object.keys(baseline.cases))
-      if (!(id in now.cases)) problems.push(`${id}: 코퍼스에서 사라진 사례`);
-  for (const [id, print] of Object.entries(now.refs))
-    if (baseline.refs[id] !== print) problems.push(`${id}: 참조 해석 지문 ${baseline.refs[id]} → ${print}`);
-  if (JSON.stringify(baseline.isExpertTechnique) !== JSON.stringify(now.expert))
-    problems.push("isExpertTechnique 결과가 다르다");
-  problems.push(...now.changed.map(line => `입력 변경 ${line}`));
+  const problems = compareToBaseline(baseline, now, only);
   console.log(
     `사례 ${Object.keys(now.cases).length}개 · 참조 ${Object.keys(now.refs).length}개 · ${Math.round(performance.now() - started)}ms`
   );
@@ -129,15 +128,26 @@ if (command === "write") {
     console.log(`\n## ${item.id} (${item.technique}, ${item.kind}, ${item.source})`);
     console.log(lines.join("\n"));
   }
+  let refTotal = 0;
   for (const item of REF_CASES) {
     if (only && !item.id.startsWith(only)) continue;
-    const lines = diffValues(snapshotRefCase(base, item), snapshotRefCase(head, item));
+    refTotal += 1;
+    /** @type {string[]} */
+    const baseTouched = [];
+    /** @type {string[]} */
+    const headTouched = [];
+    const lines = diffValues(snapshotRefCase(base, item, baseTouched), snapshotRefCase(head, item, headTouched));
+    if (baseTouched.join() !== headTouched.join()) lines.push(`입력 변경 기준 ${baseTouched} · 지금 ${headTouched}`);
     if (lines.length) {
       differ += 1;
       console.log(`\n## ${item.id}\n${lines.join("\n")}`);
     }
   }
-  console.log(`\n비교 ${total}개 사례(+참조 ${REF_CASES.length}) · 다른 사례 ${differ}개`);
+  console.log(`\n비교 ${total}개 사례(+참조 ${refTotal}) · 다른 사례 ${differ}개`);
+  if (only && !total && !refTotal) {
+    console.log(`--only ${only}: 일치하는 사례가 없다(0개를 비교한 것은 통과가 아니다)`);
+    process.exit(1);
+  }
   process.exit(differ ? 1 : 0);
 } else if (command === "dump") {
   const dir = args[1];
@@ -174,6 +184,36 @@ if (command === "write") {
 } else {
   console.error("명령: check | diff | dump | coverage | write (머리 주석 참고)");
   process.exit(2);
+}
+
+/**
+ * write의 안전장치: 기준 구현이 정말 그 SHA의 Git 코드인지 확인하고 HEAD 전체 SHA를 돌려준다.
+ * impl이 Git 워크트리 안의 추적 파일이고, 워크트리 HEAD가 SHA와 같고, impl이 있는 폴더에 변경·추적 안 된 파일이 없어야 한다.
+ * @param {string} impl 절대 경로 @param {string} sha
+ */
+function verifyBaselineWorktree(impl, sha) {
+  const fail = (/** @type {string} */ why) => {
+    console.error(`write 거부: ${why}`);
+    process.exit(2);
+  };
+  const git = (/** @type {string[]} */ ...gitArgs) => {
+    try {
+      return execFileSync("git", ["-C", path.dirname(impl), ...gitArgs], { encoding: "utf8", stdio: "pipe" }).trim();
+    } catch {
+      return undefined;
+    }
+  };
+  if (!fs.existsSync(impl)) fail(`${impl}가 없다`);
+  const root = git("rev-parse", "--show-toplevel");
+  if (root === undefined) fail(`${impl}가 Git 워크트리 안에 있지 않다`);
+  if (git("ls-files", "--error-unmatch", "--", impl) === undefined) fail(`${impl}가 Git이 추적하는 파일이 아니다`);
+  const head = git("rev-parse", "HEAD");
+  const want = git("rev-parse", "--verify", "--quiet", `${sha}^{commit}`);
+  if (want === undefined) fail(`${sha}는 그 워크트리에서 찾을 수 있는 커밋이 아니다`);
+  if (head !== want) fail(`그 워크트리의 HEAD ${head}가 --i-am-at-baseline ${sha}(${want})와 다르다`);
+  const dirty = git("status", "--porcelain", "--untracked-files=all", "--", ".");
+  if (dirty) fail(`기준 코드 폴더에 변경·추적 안 된 파일이 있다:\n${dirty}`);
+  return /** @type {string} */ (head);
 }
 
 /**

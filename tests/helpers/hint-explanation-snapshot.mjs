@@ -202,16 +202,31 @@ export const diffValues = (a, b, path = "", out = [], limit = 20) => {
 };
 
 /**
- * 참조 해석만 보는 사례: collectGroups(visual)·parseHintRefs(text, visual)·parseHintRefs(text)
- * @param {ExplanationApi} api @param {{ text: string, visual: object }} item
+ * 참조 해석만 보는 사례: collectGroups(visual)·parseHintRefs(text, visual)·parseHintRefs(text).
+ * 호출마다 입력(visual)이 그대로인지 보고, 바뀐 호출 이름을 changed에 쌓는다(반환값·지문은 그대로).
+ * @param {ExplanationApi} api @param {{ text: string, visual: object }} item @param {string[]} [changed]
  */
-export const snapshotRefCase = (api, { text, visual }) => {
+export const snapshotRefCase = (api, { text, visual }, changed = []) => {
+  const before = inputText(visual, text);
   const ctx = { inputs: new Map(), seen: new Map(), aliases: [] };
   indexInputs(visual, "visual", ctx.inputs);
+  const watch = (/** @type {string} */ call, /** @type {unknown} */ result) => {
+    if (inputText(visual, text) !== before) changed.push(call);
+    return result;
+  };
   return {
-    groups: run(() => api.collectGroups(visual), "groups", ctx),
-    withVisual: run(() => api.parseHintRefs(text, visual), "refs", ctx),
-    text: run(() => api.parseHintRefs(text), "refsText", { inputs: new Map(), seen: new Map(), aliases: [] }),
+    groups: watch(
+      "collectGroups",
+      run(() => api.collectGroups(visual), "groups", ctx)
+    ),
+    withVisual: watch(
+      "parseHintRefs(text, visual)",
+      run(() => api.parseHintRefs(text, visual), "refs", ctx)
+    ),
+    text: watch(
+      "parseHintRefs(text)",
+      run(() => api.parseHintRefs(text), "refsText", { inputs: new Map(), seen: new Map(), aliases: [] })
+    ),
     aliases: ctx.aliases,
   };
 };
@@ -234,8 +249,13 @@ export const computePrints = (api, { only } = {}) => {
   }
   /** @type {Record<string, string>} */
   const refs = {};
-  for (const item of REF_CASES)
-    if (!only || item.id.startsWith(only)) refs[item.id] = digest(snapshotRefCase(api, item));
+  for (const item of REF_CASES) {
+    if (only && !item.id.startsWith(only)) continue;
+    /** @type {string[]} */
+    const touched = [];
+    refs[item.id] = digest(snapshotRefCase(api, item, touched));
+    if (touched.length) changed.push(`${item.id}: ${touched.join(",")}`);
+  }
   const expert = Object.fromEntries(EXPERT_IDS.map(id => [id, api.isExpertTechnique(id)]));
   return { cases: out, refs, expert, changed, sources, merged, corpus: cases };
 };
@@ -248,4 +268,37 @@ export const explainMismatch = (id, want, got) => {
   const headA = a.slice(0, 3).join(" ");
   const headB = b.slice(0, 3).join(" ");
   return `${id} [${headA === headB ? headA : `${headA} → ${headB}`}]: 다른 부분 ${parts.join(", ") || "(해법·종류·장면 수)"}`;
+};
+
+/**
+ * 기준 지문(baseline)과 지금 지문(now)을 비교해 문제 목록을 만든다. 도구 check와 시험이 같은 계약을 쓴다.
+ * 전체 비교(only 없음)는 양쪽에서 사라진 사례·참조 해석 사례도 문제로 센다. only가 있으면 일치한 사례가 하나도 없을 때 문제다.
+ * @param {{ isExpertTechnique: Record<string, boolean>, refs: Record<string, string>, cases: Record<string, string> }} baseline
+ * @param {{ cases: Record<string, string>, refs: Record<string, string>, expert: Record<string, boolean>, changed: string[] }} now
+ * @param {string} [only]
+ */
+export const compareToBaseline = (baseline, now, only) => {
+  /** @type {string[]} */
+  const problems = [];
+  if (only && !Object.keys(now.cases).length && !Object.keys(now.refs).length)
+    problems.push(`--only ${only}: 일치하는 사례가 없다(0개를 비교한 것은 통과가 아니다)`);
+  for (const [id, print] of Object.entries(now.cases)) {
+    const want = baseline.cases[id];
+    if (want === undefined) problems.push(`${id}: 기준에 없는 사례`);
+    else if (want !== print) problems.push(explainMismatch(id, want, print));
+  }
+  if (!only)
+    for (const id of Object.keys(baseline.cases))
+      if (!(id in now.cases)) problems.push(`${id}: 코퍼스에서 사라진 사례`);
+  for (const [id, print] of Object.entries(now.refs)) {
+    if (baseline.refs[id] === undefined) problems.push(`${id}: 기준에 없는 참조 해석 사례`);
+    else if (baseline.refs[id] !== print) problems.push(`${id}: 참조 해석 지문 ${baseline.refs[id]} → ${print}`);
+  }
+  if (!only)
+    for (const id of Object.keys(baseline.refs))
+      if (!(id in now.refs)) problems.push(`${id}: 코퍼스에서 사라진 참조 해석 사례`);
+  if (JSON.stringify(baseline.isExpertTechnique) !== JSON.stringify(now.expert))
+    problems.push("isExpertTechnique 결과가 다르다");
+  problems.push(...now.changed.map(line => `입력 변경 ${line}`));
+  return problems;
 };

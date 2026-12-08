@@ -10,6 +10,7 @@ AICO-05A(A1·A2)의 결과. 설계 [AICO_05_BLUEPRINT.md](AICO_05_BLUEPRINT.md) 
 | `tests/fixtures/hint-explanation.baseline.json` | 기준 지문(사례 1,418 · 참조 7 · isExpertTechnique 55) — 248,175 B |
 | `tests/unit/hint-explanation-equivalence.test.mjs` | CI 시험 5개: 사례 목록·출력 지문·참조/전문가·입력 불변·실제 사례 coverage |
 | `tools/hint-explanation-baseline.mjs` | `check`·`diff`·`dump`·`coverage`·`write` 명령 |
+| `tests/unit/hint-explanation-baseline-tool.test.mjs` | CI 시험 9개: 도구 안전장치(write 성공·거부, `--only` 0개, 비교 계약, 참조 입력 불변) |
 
 ## 1. 코퍼스(A1)
 
@@ -243,6 +244,8 @@ node tools/hint-explanation-baseline.mjs diff --base /tmp/base/js/core/hint-expl
 ### 기준 만들기(한 번만)
 
 `write --impl <기준 워크트리>/js/core/hint-explanation.js --i-am-at-baseline <SHA>`: 기준 SHA의 코드로만 만든다. 이미 있으면 거부한다(`--replace`는 코퍼스를 넓힐 때 기준 코드로 다시 만들 때만). **실패를 고치려고 다시 쓰지 않는다.**
+05B에서 안전장치를 더했다: `--impl` 파일은 Git 추적 파일이어야 하고, 그 워크트리의 HEAD가 `--i-am-at-baseline`과 같아야 하며(전체 SHA는 `meta.baselineHead`), 그 코드 폴더에 변경·추적 안 된 파일이 없어야 한다 — 입력한 SHA만 믿지 않는다. `--only`와는 쓰지 못한다. `--out <파일>`은 도구를 확인할 때 다른 파일에 쓰는 용도다(기본은 기준 지문 파일).
+`check`·`diff`의 `--only`가 일치한 사례를 하나도 못 찾으면(0개 비교) 실패한다. 전체 `check`는 사라진 사례뿐 아니라 사라진 참조 해석 사례도 문제로 센다(`compareToBaseline`, 시험 `unit/hint-explanation-baseline-tool`이 같은 함수를 쓴다). 참조 해석 사례도 호출 전후 입력 불변을 본다.
 05A에서는 코드 변경 전에, 코퍼스에 드문 분기 사례(Medusa@5, 참조 3사례)를 더할 때 세 번 `fee5c03` 워크트리 코드로 다시 만들었다 — 기준 코드가 아닌 HEAD로 만든 적은 없다.
 
 ### 변이 시험(검출력) — 05A CP2, 기준 코드에 한 가지씩 바꾸고 `check` 뒤 되돌림
