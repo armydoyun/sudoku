@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05F — 공개 조립·전체 동등성 최종 검토 ([설계서](../AICO_05_BLUEPRINT.md) §4 05F) |
-| Status | IN PROGRESS — F0~F3 완료, F4 진행 |
+| Status | IN REVIEW 준비 — F0~F4 완료, 최종 HEAD CI 확인 전(Draft 유지) |
 | Branch | `claude/practical-edison-dfqgkw` → `main` |
 | Base SHA | `96bee63` (PR #123 = AICO-05E 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
-| PR | 첫 푸시 뒤 Draft 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
-| 다음 | F1 공개 조립·import graph 검토 → F2 대표 합성 사례 → F3 도구 부채 → F4 전체 검증·결과 문서 |
+| PR | Draft [#124](https://github.com/armydoyun/sudoku/pull/124) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
+| 다음 | 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). AICO-06·UI 개편은 시작하지 않는다 |
 
 ## F0 — 기준·영향 범위
 
@@ -57,3 +57,14 @@
 
   - 도구 시험 파일의 CPU는 약 45% 줄었고(코퍼스 전체 실행 2회 → 1회) 벽시계는 그대로다 — 남은 한 번은 `write` 성공 시험이 자식 프로세스에서 코퍼스 전체로 기준 지문과 같은 결과를 만드는 것(그 계약의 핵심이라 줄이지 않음)이고 파일 안의 다른 시험과 병렬로 돈다. unit 전체 벽시계는 반복 사이 차이(약 8~10초)가 05E와 05F의 차이(약 2~4초)보다 커서 개선으로 주장하지 않는다. CPU는 05E 대비 11~20초 적다(민감도 시험 24사례 추가 포함).
   - 더 줄이려면 코퍼스를 시험 파일 사이에 공유하거나 원천별로 만들어야 한다(`write` 시험과 동등성 시험이 각각 다른 프로세스에서 코퍼스를 만든다) — 구조 변경이라 **AICO-09로 넘긴다**.
+
+## F4 — 전체 최종 검증 (코드·시험 HEAD = F3 커밋, 이후는 문서만)
+
+- **기준 Git 워크트리 원문 비교**: `diff --base <scratchpad>/base/js/core/hint-explanation.js`(실제 `git worktree add … fee5c030…`, 깨끗함) — 1,418사례 + 민감도 24 + 참조 7, **다른 사례 0**(explainStep·full·brief·default·장면별 collectGroups·parseHintRefs·aliases·입력 불변). `check` 1,418+7+민감도 24+isExpertTechnique 55 같음. 민감도 기대값을 같은 워크트리에서 다시 만들어 저장된 파일과 바이트까지 같음(`cmp`).
+- 기준 지문 `54f8e913…`·`play-render.golden.json` `aec98434…` sha256 불변, `write`로 기존 기준 지문을 다시 쓰지 않음. `git diff 96bee63 -- tests/`의 지운 줄은 `compareToBaseline` 조건 확장과 `runTool` 감싸기뿐 — 기존 시험 이름·단언·timeout·retry·skip 변경 0. 제품 코드 변경은 공개 파일 주석 2줄(`git diff 96bee63 -- js css index.html hint-preview.html`).
+- lint(`--max-warnings=0`)·typecheck·format:check 통과. unit **531/531**(114.5초·CPU 313초), browser **189/189**(4분 37초 — `hint-scene`·`play-render` DOM 스냅숏 86개·`hint`·`learning`·`learning-flows` 포함), `not ok` 0. 각 1회 — 간헐 실패는 이번 실행에서 보지 못했다(해결됐다는 뜻은 아니다).
+- build **469,304 B**(pages 469,360 B) — 05E와 같다(주석은 minify로 빠짐). 기준 `fee5c03` 워크트리를 다시 빌드해 468,281 B 확인. 한도 819,200 B 안.
+- import graph(최종): 115파일·431간선·SCC 113, 순환은 기존 UI 1개뿐, `core`→`app`/`ui` 0, 내부 모듈 직접 소비 0.
+- 결과 문서 [AICO_05_RESULT.md](../AICO_05_RESULT.md). 지도 정합: `docs/README`(결과 문서 색인)·`FEATURE_MAP`(공개 파일 = 조립, 민감도 사례)·`OVERVIEW`(큰 파일 설명)·K4 계약 색인(민감도·도구 안전장치)·`ROADMAP`(05F 상태)·`README`(폴더 `js/core/explanation/`)·`AGENTS.md`(큰 파일 목록에서 `hint-explanation.js` 제외 — 이제 363줄)·`AICO_05_CORPUS`(05F 도구 변경).
+- 05D 수치 정정: PR #122의 "1,760개"는 검증 가능한 기록(CURRENT·커밋 메시지: 495 + 1,155 = 1,650)과 맞지 않고, 1,760의 근거는 찾지 못했다(스크립트가 없어 확인 불가) — 결과 문서는 1,650을 쓴다. 05E의 6,278개(중복 63개 제외) 기록은 그대로.
+- 미검증·남은 위험: 결과 문서 §10. 실제 AI 토큰 절감률 미측정(AICO-09), 연구 아카이브 미확인(미검증), 닿지 않는 5범위(123·1582·1646·1664·2313)는 리뷰로만 지켜짐, 56은 닿지만 CI 밖, 민감도 사례는 갈래마다 대표 하나, 05B~E의 전수 변이 스크립트는 저장소에 없음, 검증 비용 구조 개선은 AICO-09.
