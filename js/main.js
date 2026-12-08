@@ -27,12 +27,13 @@ import {
 } from "./core/course.js";
 import { TUTORIAL, lessonExample, tutorialProgress } from "./core/tutorial.js";
 import { normalizeOrigin } from "./core/learning.js";
-import { exampleId, normalizeSkills, recordPractice, skillLevel, skillOf, skillsValue } from "./core/skills.js";
+import { normalizeSkills, skillLevel, skillOf } from "./core/skills.js";
 import { KEYS, parseStored, storageArea } from "./app/storage.js";
 import { createStore } from "./app/store.js";
-import { ATTEMPTS_KEEP, addAttempt, ensureAttempt, newAttemptId, normalizeAttempts } from "./app/attempt.js";
+import { ensureAttempt, newAttemptId, normalizeAttempts } from "./app/attempt.js";
 import { createPersistence, isFinished, libraryValue } from "./app/persistence.js";
 import { createPracticeSlots, practiceKey, tutorialKey } from "./app/practice-slots.js";
+import { createCompletion } from "./app/completion.js";
 import { mountSaveStatus } from "./ui/save-status.js";
 import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme, normalizeSettings } from "./app/settings.js";
@@ -55,20 +56,17 @@ import {
 import {
   abandonRecords,
   addFavorite,
-  addHistory,
   completionSource,
   favoritesValue,
   gameFromOriginal,
   historyValue,
   isFavorite,
-  logsHistory,
   normalizeFavorites,
   normalizeHistory,
   originalOf,
   removeFavorite,
   removeHistory,
   scoreWin as scoreLedger,
-  summarizeAttempt,
 } from "./core/ledger.js";
 import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName, techniqueTier } from "./core/hint.js";
@@ -952,79 +950,30 @@ const activatePractice = async (g, token = generation, force = false) => {
 };
 
 /**
- * 끝낸 판의 기록을 계산한다(저장소에 쓰지 않는다): 같은 풀이 시도를 이미 기록했으면(duplicate) 다시 세지 않는다
+ * 끝낸 판의 기록을 계산한다(저장소에 쓰지 않는다): 같은 풀이 시도를 이미 기록했으면(duplicate) 다시 세지 않는다.
+ * 완료 전환이 실패했을 때 이 탭의 기록으로 결과를 보이는 데만 쓴다(전환의 계산은 planFinish)
  * @param {Game} g @param {number | null} stage 코스 퍼즐 단계
  * @param {{ records: import("./core/records.js").Records, course: ReturnType<typeof normalizeCourse>, done: string[] }} now
- * @param {boolean} [expired]
  */
-const scoreWin = (g, stage, now, expired = false) => scoreLedger(g, stage, now, { expired, today: todayKey() });
+const scoreWin = (g, stage, now) => scoreLedger(g, stage, now, { today: todayKey() });
+
+/** 완료 전환의 writes 계획(js/app/completion.js): 슬롯·보관함 정책만 넘긴다 */
+const completion = createCompletion({ slots: { slotKey, lessonOf, keepSlotText, markPracticed }, parseLibrary });
 
 /**
+ * 완료 계획을 세운다. 오늘 날짜·이 판이 저장된 적 있는가·연습을 끝낸 방식은 계획을 세우는 이 호출에서 읽는다(다시 시도할 때도 새로)
  * @param {Game} g @param {number | null} stage
  * @param {(key: string) => import("./app/storage.js").ReadResult} read
+ * @param {boolean} preserve @param {number} completedAt
  */
-const planFinish = (g, stage, read, preserve = true, completedAt = Date.now()) => {
-  const id = g.attemptId ?? "";
-  const key = linkHash(g);
-  const done = normalizeAttempts(read(KEYS.attempts).value);
-  const slot = read(slotKey(g));
-  const there = restoreGame(slot.value, DIFFICULTY_ORDER);
-  const ownsSlot = Boolean(there && ensureAttempt(there, slot.value).attemptId === id);
-  const lib = g.practice ? null : parseLibrary(read(KEYS.library).value, new Set(done), preserve);
-  const ownsArchive = lib?.games.get(key)?.attemptId === id;
-  // 최근 ID에서 빠진 뒤 남아 있던 탭도 다시 집계하지 않는다. 저장이 한 번도 안 된 판은 완료를 시도할 수 있다.
-  const expired = storedAttempts.has(g) && done.length >= ATTEMPTS_KEEP && !ownsSlot && !ownsArchive;
-  const now = {
-    records: normalizeRecords(read(KEYS.records).value, DIFFICULTY_ORDER),
-    course: normalizeCourse(read(KEYS.course).value),
-    done,
-  };
-  const score = scoreWin(g, stage, now, expired);
-  /** @type {Record<string, unknown>} */
-  const writes = {};
-  if (!score.duplicate) writes[KEYS.attempts] = addAttempt(done, id);
-  if (score.win) writes[KEYS.records] = score.records;
-  if (score.course !== now.course) writes[KEYS.course] = score.course;
-  // 완료 이력(설계 §6-1): 새로 센 완료만, 기록·끝낸 시도 ID·진행 삭제와 같은 전환에 적는다. 해법 연습은 학습 기록이라 제외
-  if (logsHistory(g, score))
-    writes[KEYS.history] = historyValue(
-      addHistory(normalizeHistory(read(KEYS.history).value), summarizeAttempt(g, key, completedAt))
-    );
-  // 이 시도의 판만 지운다(그 칸에 다른 탭이 다른 판을 넣었으면 그대로 둔다)
-  if (lessonOf(g) >= 0) {
-    // 따라 하며 배우기 단계: 그 단계의 판만 지우고(이 시도의 판이면), 일반 연습 칸에는 "끝냈다" 표시만 더한다(그 칸의 판은 그대로)
-    if (ownsSlot || (!score.duplicate && !there)) {
-      if (preserve) keepSlotText(slotKey(g), slot);
-      if (slot.text !== null) writes[slotKey(g)] = null;
-    }
-    if (!score.duplicate) markPracticed(read, writes, /** @type {string} */ (g.practice), preserve);
-  } else if (g.practice) {
-    if (there && !ownsSlot && !score.duplicate)
-      writes[slotKey(g)] = { .../** @type {object} */ (slot.value), practiced: true };
-    else if (ownsSlot || !score.duplicate) {
-      if (preserve) keepSlotText(slotKey(g), slot);
-      writes[slotKey(g)] = { next: (g.seed + 1) >>> 0, practiced: true };
-    }
-  } else {
-    if (ownsSlot) writes[KEYS.current] = null;
-    if (lib && ownsArchive) {
-      lib.games.delete(key);
-      writes[KEYS.library] = libraryValue(lib.games, lib.keep);
-    }
-  }
-  // 해법 학습 요약(§7-2): 같은 시도는 한 번만 센다(duplicate). 힌트 없이 목표 해법으로 끝냈으면 독립 성공
-  let nextSkills = null;
-  if (g.practice && !score.duplicate) {
-    nextSkills = recordPractice(normalizeSkills(read(KEYS.skills).value), {
-      technique: g.practice,
-      example: exampleId(g.practice, g.puzzle, g.practiceCandidates),
-      independent: g.hints === 0 && outcomeOf.get(g)?.direct !== false,
-      at: completedAt,
-    });
-    writes[KEYS.skills] = skillsValue(nextSkills);
-  }
-  return { writes, value: { score, lib, skills: nextSkills } };
-};
+const planFinish = (g, stage, read, preserve, completedAt) =>
+  completion.planFinish(g, stage, read, {
+    preserve,
+    completedAt,
+    today: todayKey(),
+    stored: storedAttempts.has(g),
+    direct: outcomeOf.get(g)?.direct,
+  });
 
 /** @type {Map<string, {game: Game, stage: number | null, completedAt: number}>} */
 const pendingFinishes = new Map();
