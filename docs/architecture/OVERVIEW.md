@@ -36,6 +36,8 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ main.js · Worke
 | 저장 세션(clean·dirty·failed·conflict, 칸 덮어쓰기 막기, 저널) | `js/app/store.js` `createStore`, `js/main.js`가 한 개 생성(저널 복구 순서의 권위) | 쓰기는 모두 이 경로 |
 | 현재 칸·보관함·대기 판·완료 대기·winEpoch·leaving, 설정·기록·코스·skills·퀴즈 projection | `js/app/session.js` `createSession` | 읽기는 이름 있는 메서드(`saved`·`archived`·`settings`…), 쓰기는 작업 단위 메서드. 판(`Game`)은 복제·freeze하지 않는다 |
 | 생성 표시(token)·Worker 요청 취소 | `js/app/generation.js` `createGeneration` | 화면 흐름(`generateAndPlay`·`switchToNew`)은 main이 정한다 |
+| 풀이 시계(멈춘 이유·흐른 시간·HUD 갱신) | `js/ui/play-clock.js` `createPlayClock`(이유·시각은 `js/app/clock.js`) | 지금 판·편집 여부는 `mountGame`이 갖고 읽기 조회만 받는다. 판에 시간을 더하는 것이 유일한 쓰기 |
+| 결과 카드(보조 행동·새 판 요청 잠금) | `js/ui/play-result.js` `createResultCard` | 완료·실패의 Game 변경과 `onWin`·`onFail`·save·render 순서는 `mountGame` `finish`·`fail`이 쥔다 |
 | 판의 학습 출처(`origin`) | `js/app/practice-slots.js` `createPracticeSlots` | 판 객체별 WeakMap, 밖으로 내지 않는다 |
 | 설정 값·키 배치 | `js/app/settings.js` `normalizeSettings`, `js/input/keymap.js` | 최신 값은 `session.settings()`, 화면은 `main.js`가 `ui`에 내려 준다 |
 | 기록·이력·즐겨찾기·보관 | `js/core/records.js`, `ledger.js`, `library.js` | 즐겨찾기·이력 읽기·전환은 `js/app/collections.js` |
