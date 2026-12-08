@@ -5,10 +5,10 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-06A — 기준선·스타일시트 로딩/빌드 계약 ([설계서](../AICO_06_BLUEPRINT.md) §4 06A) |
-| Status | IN PROGRESS — CP1(A1 기준선·A2 시험·A3 지도 초안) 커밋, 정식 검증 전 |
+| Status | IN REVIEW(Draft) — A1~A3 완료, 로컬 정식 검증 통과, 최종 HEAD CI 확인 전 |
 | Branch | `claude/awesome-heisenberg-w3dudg` → `main` |
 | Base SHA | `3c0f116`(PR #125 설계 병합, 2026-12-08). AICO-06 기준 `a97e9c8`과 CSS·HTML·JS·tools·tests 동일 |
-| PR | Draft PR 하나를 계속 쓴다(번호는 GitHub가 권위). 최종 HEAD CI 성공 전에는 Draft 유지, 자동 머지 금지 |
+| PR | [#126](https://github.com/armydoyun/sudoku/pull/126) Draft 하나를 계속 쓴다(상태·CI는 GitHub가 권위). 최종 HEAD CI 성공 전에는 Draft 유지, 자동 머지 금지 |
 | 다음 | 정식 검증(lint·typecheck·format·unit·browser·build) → 최종 HEAD CI → Draft 해제. 06B·UI-03~06은 시작하지 않는다 |
 
 ## 선행 확인
@@ -37,4 +37,6 @@
 
 ## 검증 기록
 
-(정식 검증 후 이 절을 채운다)
+- HEAD = CP1 커밋(이후 문서만): lint(`--max-warnings=0`)·typecheck·format:check 통과. unit **543/543**(기존 535 + 신규 8, 3분 24초), browser **192/192**(기존 189 + 신규 3, 5분 15초 — `hint-scene`·`play-render`·`layout`·`pages`·`hint` 포함), `not ok` 0, skip 0. 두 시험을 동시에 돌려 벽시계는 비교하지 않는다. 각 1회 — 간헐 실패는 보지 못했다(해결됐다는 뜻은 아니다).
+- build 469,304 B(450 KiB대, 한도 819,200 B 안)·build:pages 469,360 B, sw `4fdd98125571` — 기준과 같다. `git diff 3c0f116 -- css index.html hint-preview.html js tools/build.mjs`와 기존 `tests/` 변경 0, timeout·retry·skip·허용 목록 변경 0.
+- 미검증: DPR 2·브라우저 배율·reduced motion·실제 PDF·호버/포커스/힌트 장면 상태의 computed style은 지문에 없다(기존 browser 시험이 맡음). 최종 HEAD CI는 PR #126.
