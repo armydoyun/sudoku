@@ -23,7 +23,7 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ main.js · Worke
 
 ## 진입점
 
-- 게임: `index.html` → `js/main.js`(약 1800줄). 설정·기록·진행 판을 읽고 화면을 오가며 **저장 세션을 소유한다**.
+- 게임: `index.html` → `js/main.js`(약 1060줄). **조립·연결 지점**이다: 모듈을 만들고 순서대로 잇고(저장 세션 → 화면 → 이벤트 → 첫 링크), 화면 전환과 UI 콜백을 저장·생성 모듈에 연결한다. 저장 상태·생성 취소 상태는 소유하지 않는다([AICO_03_RESULT.md](../AICO_03_RESULT.md)).
 - 개발용 힌트 견본: `hint-preview.html` → `js/hint-preview/main.js`.
 - 배포: `npm run build` → `tools/build.mjs`가 `js/bundle.js`를 esbuild로 묶어 `deploy/index.html` 한 파일을 만든다. `npm run build:pages`는 PWA 파일을 더한다.
 - 스타일: `css/tokens.css`(색·간격·크기 변수) → `base.css` → `controls.css`·`components.css`·`game.css`·`print.css`. 순서는 `index.html` 링크 순서가 곧 우선순위.
@@ -33,14 +33,17 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ main.js · Worke
 | 상태 | 소유 | 비고 |
 | --- | --- | --- |
 | 판(숫자·메모 의도·색·되돌리기·체크포인트) | `js/core/game.js`의 `Game` 객체 | 화면에 보이는 메모는 `displayedNotes`가 투영한다(설정은 판 기록이 아니다) |
-| 저장 세션(clean·dirty·failed·conflict, 칸 덮어쓰기 막기, 저널) | `js/app/store.js` `createStore`, `js/main.js`가 한 개 생성 | 쓰기는 모두 이 경로 |
-| 설정·키 배치 | `js/app/settings.js` `normalizeSettings`, `js/input/keymap.js` | `main.js`가 들고 `ui`에 내려 준다 |
-| 기록·이력·즐겨찾기·보관 | `js/core/records.js`, `ledger.js`, `library.js` | |
+| 저장 세션(clean·dirty·failed·conflict, 칸 덮어쓰기 막기, 저널) | `js/app/store.js` `createStore`, `js/main.js`가 한 개 생성(저널 복구 순서의 권위) | 쓰기는 모두 이 경로 |
+| 현재 칸·보관함·대기 판·완료 대기·winEpoch·leaving, 설정·기록·코스·skills·퀴즈 projection | `js/app/session.js` `createSession` | 읽기는 이름 있는 메서드(`saved`·`archived`·`settings`…), 쓰기는 작업 단위 메서드. 판(`Game`)은 복제·freeze하지 않는다 |
+| 생성 표시(token)·Worker 요청 취소 | `js/app/generation.js` `createGeneration` | 화면 흐름(`generateAndPlay`·`switchToNew`)은 main이 정한다 |
+| 판의 학습 출처(`origin`) | `js/app/practice-slots.js` `createPracticeSlots` | 판 객체별 WeakMap, 밖으로 내지 않는다 |
+| 설정 값·키 배치 | `js/app/settings.js` `normalizeSettings`, `js/input/keymap.js` | 최신 값은 `session.settings()`, 화면은 `main.js`가 `ui`에 내려 준다 |
+| 기록·이력·즐겨찾기·보관 | `js/core/records.js`, `ledger.js`, `library.js` | 즐겨찾기·이력 읽기·전환은 `js/app/collections.js` |
 | 학습 진행(코스·튜토리얼·퀴즈 세션·해법 숙련) | `js/core/course.js`, `tutorial.js`, `quiz-session.js`, `skills.js` | |
-| 화면 모드·대화상자 | `js/main.js`와 각 `js/ui/*.js` | 판 화면 안 상태는 `mountGame` 클로저 |
+| 화면 모드·대화상자·코스 단계·받은 링크 | `js/main.js`(`courseStep`·`incoming`·`lastWin` 등)와 각 `js/ui/*.js` | 판 화면 안 상태는 `mountGame` 클로저. `game.current`는 현재 칸의 판과 같다고 가정하지 않는다 |
 
 저장 키는 `js/app/storage.js`의 `KEYS`. 저장본은 퍼즐 원본을 담아 생성기가 바뀌어도 진행 중인 판이 이어진다([AGENTS.md](../../AGENTS.md)).
 
 ## 탐색 규칙
 
-기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/ui/game.js`·`js/core/hint-explanation.js` 각 120KB 이상, `js/main.js` 약 80KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.
+기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/ui/game.js`·`js/core/hint-explanation.js` 각 120KB 이상, `js/main.js` 약 43KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.
