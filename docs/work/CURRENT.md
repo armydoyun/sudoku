@@ -62,4 +62,5 @@
 
 - `1854a9a` 전체 실행에서 `unit/build` "index.html은 CSS·JS·아이콘을 모두 품는다"가 실패했다: 배포본 461,379 bytes > 한도 450 KiB(460,800). 기준 `202f247`은 458,965(여유 1,835). 새 모듈의 읽기 속성·명령 이름은 축소되지 않고(속성 이름), `game.js`의 `nav.x` 읽기 약 200곳이 지역 변수보다 길어 +2,414 bytes가 됐다. 한도는 바꾸지 않았다.
 - 줄인 방법(동작 그대로, 읽기 위치만): render·`input`·`paint`·`renderDigits`·`noteKeyState`·`initialCandidateDigit`·칸 pointerdown/click·`onKey` 분기·`move`·`selectMatchingCells`에서 명령보다 먼저 읽는 값을 한 번에 읽는다(render는 `dropActiveDigit` 뒤에 읽고, 그 아래에서 바뀌는 `removeNotes`는 `nav`에서 바로 읽는다). `toggleCandidateView`는 켜졌는지, `inspect`는 강조 비트를 돌려준다(명령 뒤 다시 읽지 않게). 읽기 `cursor`(기준 셀, 없으면 0)와 `focusCursor()`, 기존 `refocus()` 재사용(`finishDrag`·`showHint` 닫기 뒤·`checkCustom`·`edit`·`start` — 모두 기준 셀이 0 이상인 자리). `apply`가 `restoreSelection`을 다시 쓴다. `createViewSave`의 `delay` 인자·`Object.freeze` 제거(상태를 내보이지 않는 객체), `captureView`를 `nav` 옆으로 옮겨 그대로 넘긴다. 힌트 코드의 지역 `const nav = $("hint-nav")`는 새 소유자를 가리므로 `hintNav`로 바꿨다(그 블록만).
-- 결과: 460,788 bytes(여유 12). `game.js` 번들 몫 −456, 새 모듈 +2,285. **남은 위험: 04C 이후 코드가 늘면 이 시험이 실패한다 — 예산 조정 또는 다른 곳 축소는 조율자 결정.**
+- 결과: 460,788 bytes(450 KiB 한도에 여유 12). `game.js` 번들 몫 −456, 새 모듈 +2,285.
+- 한도 조정(사용자 지시): 사용자가 PR 진행 중 한도를 800 KiB로 올리라고 직접 지시했다 → `tests/unit/build.test.mjs`의 `450 * 1024`를 `800 * 1024`로 바꿨다(다른 단언은 그대로). 위 읽기 모음 정리는 동작이 같고 읽기 쉬워 그대로 둔다.
