@@ -1,7 +1,10 @@
 // 힌트 세션(AICO-04C C2): 힌트 탐색 요청(번호·취소·찾는 중인 종류)과 보이는 힌트(계획·장면·근거 보기·흐린 칸),
 // 힌트 횟수를 센 판 상태의 단일 소유자. DOM이 없다. 화면(카드·판)·안내 글·render·저장·포커스는 부르는 쪽(js/ui/game.js)이 쥔다.
 // 보이는 힌트는 얼린 객체다 — 밖에서는 읽기만 하고, 장면 이동·근거 보기·다시 계획은 아래 명령이 새 객체로 바꾼다.
+// 힌트를 판에 적용하는 일(applyHint, C3)도 여기 있다: core의 판 조작을 부르고 실제로 바뀐 개수로 안내 글을 만든다.
 import { isAbort, requestHint } from "../app/generate-client.js";
+import { applyHintStep, clearCells, logicalCandidates, resetNotes, unsetNotes } from "../core/game.js";
+import { cellName } from "../core/logic/grid.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
@@ -146,3 +149,54 @@ export const createHintSession = ({ request = requestHint } = {}) => {
 };
 
 /** @typedef {ReturnType<typeof createHintSession>} HintSession */
+
+/**
+ * 넣기·적용·지우기·고치기: 힌트를 판에 적용하고 안내 글을 돌려준다. 모든 적용은 되돌리기 한 번으로 통째로 되돌린다.
+ * 안내의 개수는 실제로 바뀐 칸·후보만 센다(이미 지운 후보는 세지 않고, 메모하지 않았던 칸은 지금 후보를 먼저 적었다고 알린다).
+ * 판이 힌트를 찾은 뒤 바뀌었는지(revision)·마지막 장면인지는 부르는 쪽이 먼저 본다
+ * @param {Game} g @param {Hint} h @param {{ practice: boolean }} o practice: 해법 연습 판(틀린 숫자 대신 "입력한" 숫자)
+ * @returns {string}
+ */
+export const applyHint = (g, h, { practice }) => {
+  if (h.kind === "mistake") {
+    const wrong = h.cells.filter(c => g.board[c] && !g.puzzle[c]);
+    clearCells(g, wrong);
+    return `${practice ? "입력한" : "틀린"} 숫자를 지웠어요: ${wrong.map(cellName).join(", ")}`;
+  }
+  if (h.kind === "notes" && h.cleared) {
+    const blanks = g.board.flatMap((d, c) => (d || g.puzzle[c] ? [] : [c]));
+    unsetNotes(g, blanks);
+    return "빈칸의 메모를 해제했어요. 힌트를 다시 누르면 이어서 알려 줘요.";
+  }
+  if (h.kind === "notes") {
+    resetNotes(g, h.cells);
+    return `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
+  }
+  // 다음 숫자: 확정과 앞 단계의 후보 제거 · 다음 한 수: 그 단계 · 답 보기: 확정만
+  const step =
+    h.kind === "next"
+      ? h.scene.step
+      : {
+          placements: /** @type {Array<[number, number]>} */ ([[h.cell, h.digit]]),
+          eliminations: h.kind === "step" ? h.scenes.flatMap(scene => scene.step.eliminations) : [],
+        };
+  // 실제로 지워지는 후보(칸 × 숫자, 겹치지 않게)와 먼저 메모로 적는 칸: applyHintStep과 같은 기준
+  const logical = logicalCandidates(g);
+  const removed = new Set(
+    step.eliminations
+      .filter(([c, d]) => !g.board[c] && (g.noteDefined[c] ? g.notes[c] : logical[c]) & (1 << (d - 1)))
+      .map(([c, d]) => c * 10 + d)
+  );
+  const written = new Set([...removed].map(key => Math.floor(key / 10)).filter(c => !g.noteDefined[c])).size;
+  applyHintStep(g, step);
+  const placed = step.placements.map(([c, d]) => `${cellName(c)} = ${d}`).join(", ");
+  const filled = written ? `(메모하지 않았던 ${written}칸은 지금 후보를 먼저 적었어요)` : "";
+  return !placed
+    ? removed.size
+      ? `후보 ${removed.size}개를 지웠어요${filled}.`
+      : "지울 후보가 이미 메모에 없어요."
+    : `넣었어요: ${placed}` +
+        (removed.size
+          ? ` · ${h.kind === "step" ? "앞 단계 " : ""}후보 ${removed.size}개도 메모에서 지웠어요${filled}`
+          : "");
+};

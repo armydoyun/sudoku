@@ -32,8 +32,10 @@ g.Worker = FakeWorker;
 g.__SUDOKU_BUNDLED__ = true;
 g.__SUDOKU_GENERATOR__ = "/* worker source */";
 
-const { createHintSession } = await import("../../js/ui/play-hint.js");
-const { createGame } = await import("../../js/core/game.js");
+const { applyHint, createHintSession } = await import("../../js/ui/play-hint.js");
+const { clearAllNotes, createGame, isComplete, place, undo } = await import("../../js/core/game.js");
+const { findHint, findNextStep } = await import("../../js/core/hint.js");
+const { cellName } = await import("../../js/core/logic/grid.js");
 
 /** @typedef {import("../../js/core/hint.js").Hint} Hint */
 const abortError = () => Object.assign(new Error("취소"), { name: "AbortError" });
@@ -249,4 +251,136 @@ test("실제 Worker 연결: 취소하면 계산 중인 Worker를 끝내고 결�
   next.reply(next.sent.at(-1).id, OTHER);
   assert.deepEqual(await second, { status: "found", hint: OTHER });
   assert.equal(s.finding, null);
+});
+
+/** 판의 숫자·메모·메모 의도와 되돌리기 기록 길이 */
+const snapshot = (/** @type {any} */ game) => ({
+  board: game.board.slice(),
+  notes: game.notes.slice(),
+  noteDefined: game.noteDefined.slice(),
+});
+
+test("적용(다음 한 수 후보 제거): 실제로 지운 후보만 세고, 메모하지 않았던 칸은 먼저 적었다고 알리며, 되돌리기 한 번에 모두 돌아간다", () => {
+  const game = createGame(4242, "hard");
+  // 제거만 하는 한 수 중 제거 칸이 둘 이상인 것까지 힌트를 따라간다
+  /** @type {Hint | null} */
+  let hint = null;
+  for (let n = 0; n < 300 && !isComplete(game); n++) {
+    const h = /** @type {Hint} */ (findNextStep(game));
+    if (h.kind !== "next") break;
+    const { placements, eliminations } = h.scene.step;
+    if (!placements.length && new Set(eliminations.map(([c]) => c)).size >= 2) {
+      hint = h;
+      break;
+    }
+    if (placements.length) place(game, placements[0][0], placements[0][1]);
+    else
+      for (const [c, d] of eliminations) {
+        if (!game.noteDefined[c]) {
+          game.notes[c] = h.scene.cands[c];
+          game.noteDefined[c] = 1;
+        }
+        game.notes[c] &= ~(1 << (d - 1));
+      }
+  }
+  assert.ok(hint?.kind === "next");
+  if (hint?.kind !== "next") return;
+  const { eliminations } = hint.scene.step;
+  const cells = [...new Set(eliminations.map(([c]) => c))];
+  const [c0, d0] = eliminations[0];
+  const c1 = /** @type {number} */ (cells.find(c => c !== c0));
+  // c1 말고는 메모를 직접 적어 두고(힌트가 본 후보 그대로), c0에서는 지울 후보 하나를 미리 뺀다 → 그 후보는 세지 않는다
+  game.noteDefined[c1] = 0;
+  for (const c of cells)
+    if (c !== c1) {
+      game.notes[c] = hint.scene.cands[c];
+      game.noteDefined[c] = 1;
+    }
+  game.notes[c0] &= ~(1 << (d0 - 1));
+  const before = snapshot(game);
+  const history = game.history.length;
+  const removed = new Set(eliminations.map(([c, d]) => c * 10 + d)).size - 1;
+  assert.equal(
+    applyHint(game, hint, { practice: false }),
+    `후보 ${removed}개를 지웠어요(메모하지 않았던 1칸은 지금 후보를 먼저 적었어요).`
+  );
+  for (const [c, d] of eliminations) assert.equal(game.notes[c] & (1 << (d - 1)), 0, "지운 후보");
+  assert.equal(game.noteDefined[c1], 1, "메모하지 않았던 칸은 메모가 된다");
+  assert.equal(game.history.length, history + 1, "한 조작");
+  undo(game);
+  assert.deepEqual(snapshot(game), before, "되돌리기 한 번");
+  // 지울 후보가 모두 이미 메모에 없으면 그렇게 알린다
+  for (const c of cells) {
+    game.notes[c] = hint.scene.cands[c];
+    game.noteDefined[c] = 1;
+  }
+  for (const [c, d] of eliminations) game.notes[c] &= ~(1 << (d - 1));
+  assert.equal(applyHint(game, hint, { practice: false }), "지울 후보가 이미 메모에 없어요.");
+});
+
+test('적용(다음 숫자): 확정과 앞 단계 후보 제거를 한 번에, "앞 단계" 말로 알리고 되돌리기 한 번', () => {
+  const game = createGame(4242, "hard");
+  for (let n = 0; n < 81 && !isComplete(game); n++) {
+    const h = /** @type {Hint} */ (findHint(game));
+    if (h.kind === "step" && h.scenes.length > 1) break;
+    if (h.kind === "step") place(game, h.cell, h.digit);
+  }
+  const hint = /** @type {Hint} */ (findHint(game));
+  assert.ok(hint.kind === "step" && hint.scenes.length > 1);
+  if (hint.kind !== "step") return;
+  const before = snapshot(game);
+  const history = game.history.length;
+  const done = applyHint(game, hint, { practice: false });
+  assert.match(
+    done,
+    new RegExp(`^넣었어요: ${cellName(hint.cell)} = ${hint.digit} · 앞 단계 후보 \\d+개도 메모에서 지웠어요`)
+  );
+  assert.equal(game.board[hint.cell], hint.digit);
+  assert.equal(game.history.length, history + 1, "확정과 제거가 한 조작");
+  undo(game);
+  assert.deepEqual(snapshot(game), before);
+  // 답 보기는 확정만
+  const reveal = applyHint(game, { kind: "reveal", cell: hint.cell, digit: hint.digit }, { practice: false });
+  assert.equal(reveal, `넣었어요: ${cellName(hint.cell)} = ${hint.digit}`);
+});
+
+test('적용(틀린 숫자·메모 확인·비운 메모): 연습이면 "입력한" 숫자, 비운 메모는 해제, 모두 되돌리기 한 번', () => {
+  for (const practice of [false, true]) {
+    const game = createGame(7, "medium");
+    const blanks = game.puzzle.flatMap((d, i) => (d ? [] : [i]));
+    for (const i of blanks.slice(0, 2)) place(game, i, (game.solution[i] % 9) + 1);
+    const mistake = /** @type {Hint} */ (findHint(game));
+    assert.equal(mistake.kind, "mistake");
+    const before = snapshot(game);
+    assert.equal(
+      applyHint(game, mistake, { practice }),
+      `${practice ? "입력한" : "틀린"} 숫자를 지웠어요: ${blanks.slice(0, 2).map(cellName).join(", ")}`
+    );
+    assert.deepEqual(
+      blanks.slice(0, 2).map(i => game.board[i]),
+      [0, 0]
+    );
+    undo(game);
+    assert.deepEqual(snapshot(game), before, "두 칸이 한 조작");
+  }
+  const game = createGame(4242, "medium");
+  clearAllNotes(game);
+  const cleared = /** @type {Hint} */ (findHint(game));
+  assert.equal(cleared.kind === "notes" && cleared.cleared, true);
+  const before = snapshot(game);
+  assert.equal(
+    applyHint(game, cleared, { practice: false }),
+    "빈칸의 메모를 해제했어요. 힌트를 다시 누르면 이어서 알려 줘요."
+  );
+  assert.ok(
+    game.puzzle.every((d, i) => d || game.noteDefined[i] === 0),
+    "빈칸은 아직 메모하지 않은 칸"
+  );
+  undo(game);
+  assert.deepEqual(snapshot(game), before);
+  const cell = game.puzzle.indexOf(0);
+  assert.equal(
+    applyHint(game, { kind: "notes", cells: [cell] }, { practice: false }),
+    `메모를 다시 채웠어요: ${cellName(cell)}`
+  );
 });

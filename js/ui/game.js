@@ -10,7 +10,6 @@ import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
 import {
   COLORS,
-  applyHintStep,
   clearCells,
   digitCells,
   displayedNotes,
@@ -20,7 +19,6 @@ import {
   createGame,
   hasProgress,
   isComplete,
-  logicalCandidates,
   noteDigits,
   noteRevision,
   outOfMistakes,
@@ -44,28 +42,21 @@ import { formatTime } from "../core/time.js";
 import { levelName } from "./puzzle-names.js";
 import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
-import { cellName, josa } from "../core/logic/grid.js";
+import { josa } from "../core/logic/grid.js";
 import { copyText } from "../app/links.js";
 import { createPlayClock } from "./play-clock.js";
 import { createResultCard } from "./play-result.js";
 import { createPlayView } from "./play-view.js";
 import { createViewSave } from "./play-view-save.js";
-import { createHintSession } from "./play-hint.js";
+import { applyHint, createHintSession } from "./play-hint.js";
+import { createHintCard } from "./play-hint-card.js";
 import { techniqueName } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
 import { createOverlay } from "./hint-overlay.js";
 import { createBoardLines } from "./board-lines.js";
 import { bindLocationPeek } from "./hint-peek.js";
-import { createResultSwitch, renderExplanation, resultOnly } from "./hint-scene.js";
-import { createTimeline } from "./hint-timeline.js";
-import {
-  atLastFrame,
-  carriedEliminations as carriedOf,
-  planHint,
-  sameStepScene,
-  timelineGroups,
-} from "./play-hint-frames.js";
+import { atLastFrame, carriedEliminations as carriedOf, planHint, sameStepScene } from "./play-hint-frames.js";
 import { createCellPicker } from "./cell-picker.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
@@ -206,147 +197,39 @@ export const mountGame = ({
   const hintBtn = /** @type {HTMLButtonElement} */ ($("hint"));
   const stepBtn = /** @type {HTMLButtonElement} */ ($("hint-step"));
   const fillBtn = /** @type {HTMLButtonElement} */ ($("fill-notes"));
-  const hintCard = $("hint-card");
   const hintText = $("hint-text");
   const hintFeedback = $("hint-feedback");
-  const hintChip = $("hint-chip");
-  const hintDots = $("hint-dots");
   const headerShare = /** @type {HTMLButtonElement} */ ($("share-game"));
   const headerPrint = /** @type {HTMLButtonElement} */ ($("print-game"));
   const resultNext = $("result-next");
   /** 결과 카드의 글·보조 행동·새 판 요청 잠금(js/ui/play-result.js). 완료·실패 Game 변경과 호출 순서는 아래 finish·fail이 쥔다 */
   const resultUi = createResultCard({ announce, hasGame: () => game !== null, result });
 
-  const prevBtn = iconButton({ icon: "arrow-left", label: "이전 장면", variant: "default", onClick: () => hintBack() });
-  const nextBtn = iconButton({
-    icon: "arrow-right",
-    label: "다음 장면",
-    variant: "default",
-    onClick: () => hintForward(),
-  });
-  // 결과로 건너뛰기: 중간 장면을 건너 마지막(결과) 장면을 보여 준다.
-  const skipBtn = iconButton({
-    icon: "skip-end",
-    label: "결과로 건너뛰기",
-    variant: "default",
-    onClick: () => {
-      if (hintSession.shown && !paused && !finished) goToFrame(hintSession.shown.frames.length - 1);
+  /**
+   * 힌트 카드(js/ui/play-hint-card.js): 카드 컨트롤·도크 이동·설명 칸 높이(측정 cache)·장면 그리기·포커스 정리.
+   * 보이는 힌트는 읽기로만 건네고, 컨트롤은 아래 명령을 부른다(조건 검사는 여기)
+   */
+  const card = createHintCard({
+    shown: () => hintSession.shown,
+    boardEl,
+    inputControls,
+    on: {
+      back: () => hintBack(),
+      forward: () => hintForward(),
+      // 결과로 건너뛰기·장면 바
+      go: frame => {
+        if (hintSession.shown && !paused && !finished) goToFrame(frame);
+      },
+      apply: () => hintApply(),
+      evidence: show => {
+        if (!hintSession.shown) return;
+        hintSession.showEvidence(show);
+        showHint();
+      },
+      detail: () => toggleHintDetail(),
+      close: () => closeHint(),
     },
   });
-  const applyBtn = button({
-    id: "hint-apply",
-    label: "넣기",
-    variant: "primary",
-    size: "s",
-    onClick: () => hintApply(),
-  });
-  $("hint-nav").append(prevBtn, nextBtn, skipBtn, applyBtn);
-  // 장면 바: 다음 숫자 하나에 해법이 여러 단계 필요하면 머리 아래에 단계별 칸. 툴팁으로 위치를, 누르면 그 장면으로
-  const timeline = createTimeline({
-    onJump: frame => {
-      if (!hintSession.shown || paused || finished) return;
-      goToFrame(frame);
-    },
-  });
-  $("hint-head").after(timeline.element);
-  const comparison = createResultSwitch(show => {
-    if (!hintSession.shown) return;
-    hintSession.showEvidence(show);
-    showHint();
-  });
-  $("hint-nav").before(comparison.element);
-  const detailBtn = button({
-    id: "hint-detail-toggle",
-    label: "요약",
-    size: "s",
-    variant: "ghost",
-    class: "hint-detail-toggle",
-    onClick: () => toggleHintDetail(),
-  });
-  const detailBtnLabel = /** @type {HTMLElement} */ (detailBtn.querySelector(".btn-label"));
-  hintDots.before(detailBtn);
-  $("hint-head").append(iconButton({ icon: "close", label: "힌트 닫기", onClick: () => closeHint() }));
-  // 설명 카드 자리: 입력 영역 위에 겹쳐 둔다 — 넓은 화면은 오른쪽 칸의 키보드 안내 자리(#hint-dock),
-  // 좁은 화면은 판 아래 숫자 패드 자리(#hint-dock-pad). 판을 가리지 않고, 장면이 바뀌어도 자리·크기가 그대로다.
-  // 설명 칸 높이는 이 힌트의 장면 중 가장 긴 설명에 맞추고(빈 공간 없이), 화면 아래를 넘으면 설명만 스크롤한다.
-  const boardColumn = /** @type {HTMLElement} */ (hintCard.parentElement);
-  const hintDocks = { wide: $("hint-dock"), narrow: $("hint-dock-pad") };
-  const hintPanel = $("hint-panel");
-  const stageInfo = /** @type {HTMLElement} */ (hintPanel.parentElement);
-  const narrow = matchMedia("(max-width: 680px)");
-  const shortLandscape = matchMedia(
-    "(pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape)"
-  );
-  const touch = matchMedia("(pointer: coarse)");
-  const DOCK_MARGIN = 16;
-  const DOCK_WIDE_EXTRA = 80;
-  /** 잰 결과: 어느 힌트(장면 목록)를 어느 폭에서 */
-  let measured = { frames: /** @type {unknown} */ (null), width: 0, height: 0 };
-  /** 이 힌트의 장면마다 설명을 보이지 않는 복제 칸에 그려 가장 높은 것을 잰다 */
-  const measureHintText = (/** @type {import("./play-hint.js").ShownHint} */ state, /** @type {number} */ width) => {
-    const probe = /** @type {HTMLElement} */ (hintText.cloneNode(false));
-    probe.removeAttribute("id");
-    probe.setAttribute("aria-hidden", "true");
-    // overflow: hidden이어야 스크롤바 자리(scrollbar-gutter)가 실제 칸과 같게 잡힌다
-    probe.style.cssText = `position:absolute;visibility:hidden;inset-inline-start:0;inline-size:${width}px;block-size:auto;overflow:hidden`;
-    hintCard.append(probe);
-    // 여러 단계 힌트는 "앞 단계에서 지워진 후보" 꼬리표가 붙을 수 있다
-    const carried = state.hint.kind === "step" && state.hint.scenes.length > 1 ? new Map([[0, 1]]) : new Map();
-    let height = 0;
-    for (const { text, visual, examples } of state.frames) {
-      renderExplanation(probe, text, visual, examples, carried);
-      height = Math.max(height, probe.scrollHeight);
-    }
-    probe.remove();
-    return Math.ceil(height);
-  };
-  const placeHintPanel = () => {
-    const target = shortLandscape.matches ? inputControls : stageInfo;
-    if (hintPanel.parentElement === target) return;
-    const focused = hintPanel.contains(document.activeElement)
-      ? /** @type {HTMLElement} */ (document.activeElement)
-      : null;
-    target.append(hintPanel);
-    focused?.focus({ preventScroll: true });
-  };
-  const layoutHint = () => {
-    placeHintPanel();
-    const dock = narrow.matches || shortLandscape.matches ? hintDocks.narrow : hintDocks.wide;
-    if (hintCard.parentElement !== dock) {
-      timeline.reset();
-      const focused = hintCard.contains(document.activeElement)
-        ? /** @type {HTMLElement} */ (document.activeElement)
-        : null;
-      dock.append(hintCard);
-      focused?.focus({ preventScroll: true });
-    }
-    if (!hintSession.shown || hintCard.hidden) return;
-    // 넓은 화면: 오른쪽 칸(240px) 바깥에 여유가 있으면 카드를 오른쪽으로 넓힌다(최대 320px) — 긴 설명의 스크롤을 줄인다
-    if (dock === hintDocks.wide) {
-      const base = dock.getBoundingClientRect();
-      const spare = document.documentElement.clientWidth - base.right - DOCK_MARGIN;
-      hintCard.style.inlineSize = `${Math.round(base.width + Math.max(0, Math.min(DOCK_WIDE_EXTRA, spare)))}px`;
-    } else hintCard.style.removeProperty("inline-size");
-    const width = hintText.offsetWidth;
-    if (measured.frames !== hintSession.shown.frames || measured.width !== width)
-      measured = { frames: hintSession.shown.frames, width, height: measureHintText(hintSession.shown, width) };
-    const line = parseFloat(getComputedStyle(hintText).lineHeight) || 20;
-    hintText.style.blockSize = `${Math.max(line * 2, measured.height)}px`;
-    // 문서 좌표: (스크롤 0일 때) 화면 아래와 판 열 아래 중 더 아래까지. 넘치면 설명 칸만 줄인다(최소 세 줄)
-    const limit =
-      dock === hintDocks.narrow && touch.matches
-        ? innerHeight + scrollY - DOCK_MARGIN
-        : Math.max(innerHeight - DOCK_MARGIN, boardColumn.getBoundingClientRect().bottom + scrollY);
-    const over = hintCard.getBoundingClientRect().bottom + scrollY - limit;
-    if (over > 0) hintText.style.blockSize = `${Math.max(line * 3, measured.height - over)}px`;
-    timeline.checkLayout();
-  };
-  new ResizeObserver(layoutHint).observe(boardEl);
-  new ResizeObserver(layoutHint).observe(hintCard);
-  narrow.addEventListener("change", layoutHint);
-  shortLandscape.addEventListener("change", layoutHint);
-  addEventListener("resize", layoutHint);
-  layoutHint();
 
   /** @param {number} x @param {number} y */
   const cellIndexAt = (x, y) => {
@@ -818,7 +701,7 @@ export const mountGame = ({
     if (!digitFirst() || finished) nav.dropActiveDigit();
     // 이번 그리기의 탐색 상태(읽기). 아래에서 바뀌는 것은 메모 빼기뿐이라 그것은 nav에서 바로 읽는다
     const { head, selection, activeDigit, candidateMask, digitFocus, pickingColor, multi: multiMode } = nav;
-    placeHintPanel();
+    card.place();
     const g = game;
     const settings = getSettings();
     // 편집 중에는 늘 겹치는 숫자를 보인다(정답을 모르므로 "정답과 다른 숫자"는 없다)
@@ -977,7 +860,7 @@ export const mountGame = ({
       b.disabled = locked || Boolean(hintSession.shown);
     eraseKey.disabled ||= pickingColor;
     noteBtn.disabled ||= editing || eliminates();
-    renderHintNav(locked);
+    card.renderNav(locked, getSettings().hintDetail === "brief");
     viewSave.queue();
   };
 
@@ -1312,13 +1195,13 @@ export const mountGame = ({
   /** @param {string} [text] 힌트 칸에 남길 글(없으면 안내 문구) */
   const clearHint = text => {
     cancelHintRequest();
-    timeline.reset();
     resetPeek();
     // 힌트 직전 맥락의 기준 셀·선택으로 되돌린다(모드·강조는 힌트가 바꾸지 않는다). 흐린 칸도 비운다
     const view = hintSession.close();
     if (view) nav.restoreSelection(view);
     overlay.clear();
-    hintCard.setAttribute("hidden", "");
+    // 장면 바를 처음으로, 카드를 감춘다
+    card.clear();
     // 따라 하며 배우기(guide)는 안내만. 코스의 해법 익히기는 도입 설명과 안내, 그 밖의 해법 연습은 안내와 이름의 뜻
     const note = exercise && !guide && !intro && game?.practice ? NAME_NOTE[game.practice] : "";
     const task = exercise
@@ -1351,49 +1234,6 @@ export const mountGame = ({
 
   const atLastHintFrame = () => hintSession.shown !== null && atLastFrame(hintSession.shown);
 
-  /** @param {boolean} locked */
-  const renderHintNav = locked => {
-    const h = hintSession.shown?.hint;
-    hintCard.toggleAttribute("hidden", locked || !hintSession.shown);
-    prevBtn.disabled = locked || !hintSession.shown || hintSession.shown.scene === 0;
-    nextBtn.disabled = locked || !hintSession.shown || atLastHintFrame();
-    skipBtn.disabled = nextBtn.disabled;
-    applyBtn.disabled = locked || !atLastHintFrame();
-    // 꺼진 이유를 알린다(마우스를 올리면 보이고, 화면 읽기에도 읽힌다)
-    const canToggleDetail = Boolean(
-      hintSession.shown && (hintSession.shown.hint.kind === "step" || hintSession.shown.hint.kind === "next")
-    );
-    const isBrief = getSettings().hintDetail === "brief";
-    detailBtn.classList.toggle("is-invisible", !canToggleDetail);
-    detailBtn.inert = !canToggleDetail;
-    detailBtn.disabled = locked || !canToggleDetail;
-    detailBtnLabel.textContent = isBrief ? "자세히" : "요약";
-    const detailTip = isBrief ? "자세히 설명으로 전환" : "요약 설명으로 전환";
-    detailBtn.setAttribute("aria-label", detailTip);
-    detailBtn.title = detailTip;
-    const why = !locked && hintSession.shown && !atLastHintFrame() ? "마지막 장면에서 적용할 수 있어요" : "";
-    applyBtn.title = why;
-    if (why) applyBtn.setAttribute("aria-description", why);
-    else applyBtn.removeAttribute("aria-description");
-    const placement = h?.kind === "next" ? h.scene.step.placements[0] : undefined;
-    const digit = h?.kind === "step" || h?.kind === "reveal" ? h.digit : placement?.[1];
-    const label =
-      h?.kind === "mistake"
-        ? "지우기"
-        : h?.kind === "notes"
-          ? h.cleared
-            ? "메모 해제"
-            : "고치기"
-          : h?.kind === "reveal"
-            ? "답 넣기"
-            : !atLastHintFrame()
-              ? "적용"
-              : digit
-                ? `${digit} 넣기`
-                : "후보 지우기";
-    /** @type {HTMLElement} */ (applyBtn.querySelector(".btn-label")).textContent = label;
-  };
-
   /**
    * 찾은 힌트의 장면 계획(js/ui/play-hint-frames.js). 설정(단계적 공개·자세히/요약)은 계획할 때 읽는다
    * @param {import("../core/hint.js").Hint} hint @param {number[]} board
@@ -1406,28 +1246,17 @@ export const mountGame = ({
   const showHint = () => {
     const hs = hintSession.shown;
     if (!hs) return;
-    const { title, text, visual, cands, examples } = hs.frames[hs.scene];
-    const plain = resultOnly(visual);
-    const shown = !hs.showEvidence && plain ? plain : visual;
-    hintChip.textContent = title;
+    const { title, text, cands } = hs.frames[hs.scene];
     resetPeek();
     const carried = carriedEliminations();
     const notes = game ? shownNotes(game) : undefined;
-    // 꼬리표는 후보가 보이는 메모에 있거나 힌트 그림에 보이는 칸을 짚는다.
-    const visibleCarried = new Map(
-      [...carried].filter(([c, mask]) => ((notes?.[c] ?? 0) & mask) !== 0 || visual.cands.some(m => m.cell === c))
-    );
-    renderExplanation(hintText, text, shown, examples, visibleCarried);
-    comparison.render(Boolean(plain), hs.showEvidence);
-    // 이 힌트에 결과만/근거와 결과를 고를 장면이 하나도 없으면 자리도 두지 않는다(한 힌트 안에서는 그대로라 배치가 흔들리지 않는다)
-    comparison.element.classList.toggle("is-collapsed", !hs.frames.some(frame => resultOnly(frame.visual)));
+    // 카드: 머리·설명(앞 단계 취소선 꼬리표)·결과만/근거 보기·장면 수·장면 바(단계적 공개면 결론 전 설명을 가린다)
+    const visual = card.show(hs, notes, carried);
     hintFeedback.textContent = "";
-    hintDots.textContent = hs.frames.length > 1 ? `${hs.scene + 1}/${hs.frames.length}` : "";
-    // 단계별 힌트: 결론 전에는 장면 바의 설명(툴팁·읽기)에 다음 장면의 칸·결과를 싣지 않는다
-    timeline.render(timelineGroups(hs), hs.scene);
+    // 판: 근거 그림과 앞 단계가 지운 후보의 취소선. 흐린 후보를 그린 칸은 render가 내 메모 대신 가린다
     hintSession.ghost(
       overlay.draw({
-        visual: shown,
+        visual,
         cands: cands ?? [],
         notes,
         level: cands ? "full" : "region",
@@ -1436,15 +1265,7 @@ export const mountGame = ({
     );
     const focused = document.activeElement;
     render();
-    hintText.scrollTop = 0;
-    if ((focused === nextBtn || focused === skipBtn) && nextBtn.disabled) applyBtn.focus({ preventScroll: true });
-    if (focused === prevBtn && prevBtn.disabled) nextBtn.focus({ preventScroll: true });
-    if (
-      boardEl.contains(focused) ||
-      focused === $("resume") ||
-      (inputControls.contains(focused) && hintPanel.contains(focused))
-    )
-      (nextBtn.disabled ? applyBtn : nextBtn).focus({ preventScroll: true });
+    card.settle(focused);
     announce(`${title}. ${text}`);
   };
 
@@ -1475,14 +1296,8 @@ export const mountGame = ({
     if (counts && hintSession.tally(revision)) game.hints += 1;
     saveGame(game);
     showHint();
-    layoutHint();
-    if (hintCard.parentElement === hintDocks.narrow) {
-      const hintNav = $("hint-nav");
-      const bounds = hintNav.getBoundingClientRect();
-      if (bounds.top < 0 || bounds.bottom > innerHeight) {
-        (hintCard.offsetHeight <= innerHeight ? hintCard : hintNav).scrollIntoView({ block: "nearest" });
-      }
-    }
+    card.layout();
+    card.reveal();
   };
 
   /**
@@ -1549,7 +1364,7 @@ export const mountGame = ({
     const plan = planFor(before.hint, game.board);
     hintSession.replan(plan, sameStepScene(before, plan.groups));
     showHint();
-    layoutHint();
+    card.layout();
   };
 
   /** 이전 장면(Shift+힌트 키) */
@@ -1572,49 +1387,9 @@ export const mountGame = ({
       render();
       return;
     }
-    let done = "";
-    // 모든 적용은 되돌리기 한 번으로 통째로 되돌린다. 안내의 개수는 실제로 바뀐 칸·후보만 센다
-    if (h.kind === "mistake") {
-      const wrong = h.cells.filter(c => g.board[c] && !g.puzzle[c]);
-      clearCells(g, wrong);
-      done = `${exercise ? "입력한" : "틀린"} 숫자를 지웠어요: ${wrong.map(cellName).join(", ")}`;
-    } else if (h.kind === "notes" && h.cleared) {
-      const blanks = g.board.flatMap((d, c) => (d || g.puzzle[c] ? [] : [c]));
-      unsetNotes(g, blanks);
-      done = "빈칸의 메모를 해제했어요. 힌트를 다시 누르면 이어서 알려 줘요.";
-    } else if (h.kind === "notes") {
-      resetNotes(g, h.cells);
-      done = `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
-    } else {
-      // 다음 숫자: 확정과 앞 단계의 후보 제거 · 다음 한 수: 그 단계 · 답 보기: 확정만
-      const step =
-        h.kind === "next"
-          ? h.scene.step
-          : {
-              placements: /** @type {Array<[number, number]>} */ ([[h.cell, h.digit]]),
-              eliminations: h.kind === "step" ? h.scenes.flatMap(scene => scene.step.eliminations) : [],
-            };
-      // 실제로 지워지는 후보(칸 × 숫자, 겹치지 않게)와 먼저 메모로 적는 칸: applyHintStep과 같은 기준
-      const logical = logicalCandidates(g);
-      const removed = new Set(
-        step.eliminations
-          .filter(([c, d]) => !g.board[c] && (g.noteDefined[c] ? g.notes[c] : logical[c]) & (1 << (d - 1)))
-          .map(([c, d]) => c * 10 + d)
-      );
-      const written = new Set([...removed].map(key => Math.floor(key / 10)).filter(c => !g.noteDefined[c])).size;
-      applyHintStep(g, step);
-      const placed = step.placements.map(([c, d]) => `${cellName(c)} = ${d}`).join(", ");
-      const filled = written ? `(메모하지 않았던 ${written}칸은 지금 후보를 먼저 적었어요)` : "";
-      done = !placed
-        ? removed.size
-          ? `후보 ${removed.size}개를 지웠어요${filled}.`
-          : "지울 후보가 이미 메모에 없어요."
-        : `넣었어요: ${placed}` +
-          (removed.size
-            ? ` · ${h.kind === "step" ? "앞 단계 " : ""}후보 ${removed.size}개도 메모에서 지웠어요${filled}`
-            : "");
-    }
-    const focusWasInCard = hintCard.contains(document.activeElement);
+    // 모든 적용은 되돌리기 한 번으로 통째로 되돌린다. 안내의 개수는 실제로 바뀐 칸·후보만 센다(js/ui/play-hint.js)
+    const done = applyHint(g, h, { practice: Boolean(exercise) });
+    const focusWasInCard = card.contains(document.activeElement);
     clearHint(done);
     if (focusWasInCard) focusCursor();
     announce(done);
@@ -2258,7 +2033,7 @@ export const mountGame = ({
         colorErase,
       ])
         b.disabled = true;
-      renderHintNav(true);
+      card.renderNav(true, getSettings().hintDetail === "brief");
     },
     /** @param {Game} next */
     /**

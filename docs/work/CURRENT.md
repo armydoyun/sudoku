@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-04C — 힌트 요청·장면·적용 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04C) |
-| Status | IN PROGRESS — C1(장면 계획)·C2(요청·상태 소유권) 완료. C3(표시·적용) 대기 |
+| Status | IN PROGRESS — C1(장면 계획)·C2(요청·상태 소유권)·C3(표시·적용) 완료. 최종 HEAD CI 확인 뒤 Draft 해제 |
 | Branch | `claude/aico-04c-session-0rcgj9` → `main` |
 | Base SHA | `5a5198f` (main; 04B PR #113 병합 확인) |
 | PR | Draft [#114](https://github.com/armydoyun/sudoku/pull/114) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
-| 다음 | C3 → 최종 검증·Draft 해제(자동 머지 금지). 04D·UI 개편은 시작하지 않는다 |
+| 다음 | 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 04D·UI 개편은 시작하지 않는다 |
 
 기준선(변경 전 `5a5198f`, 별도 워크트리): unit 447 통과, browser 173 통과(전부 1회).
 
@@ -39,3 +39,19 @@
 
 - lint·typecheck·format 통과. unit 전체 460 통과(453 + 7).
 - browser hint·hint-scene·learning·learning-flows·play·progress·convenience 103 통과(1회, 새 시험 포함). S13-F1(`convenience` "메모 모두 지우기 직후 힌트(S13-F1)"), S07 힌트 복귀(`play` "S07 후보 합집합", `progress` "탐색 맥락 동결(AICO-04B)"), Worker 취소(`hint` "힌트(S03·S05)…", "힌트를 찾는 중에 숫자를 넣으면…") 포함.
+
+## C3 — 표시·적용 (완료)
+
+- 실제 결합(조사): `showHint`는 카드 DOM(머리·설명·결과만/근거·장면 수·장면 바) → 판 그림(`overlay.draw`, 흐린 칸) → render → 포커스 정리 → 안내 순서다. 카드 컨트롤 생성·도크 이동(`placeHintPanel`·`layoutHint`, 측정 cache `measured`, ResizeObserver 둘·matchMedia 둘·resize)·`renderHintNav`는 보이는 힌트 읽기와 `locked`·`hintDetail`만 쓴다 — 게임 상태와 독립. 판 그림(`overlay`)·위치 짚기(`peek`)는 칸을 만든 뒤의 `boardLines`가 필요해 mount 뒤쪽에서 만든다. `hintApply`의 Game 변경·안내 글은 DOM 없이 core 함수만 쓴다.
+- 새 모듈 `js/ui/play-hint-card.js` `createHintCard({ shown, boardEl, inputControls, on })`: 컨트롤(이전·다음·결과로·적용·자세히/요약·닫기, `createTimeline`·`createResultSwitch` 재사용)과 `place`·`layout`·`renderNav(locked, brief)`·`show(state, notes, carried)`(그릴 그림 반환)·`settle(focused)`·`reveal`·`clear`·`contains`. 보이는 힌트는 읽기(`shown`)로만 받고 컨트롤은 `on`의 명령 7개(back·forward·go·apply·evidence·detail·close)만 부른다 — 조건 검사는 `game.js`. 결과로 건너뛰기와 장면 바는 같은 조건(`힌트 && !paused && !finished`)이라 `go` 하나로 묶었다.
+- `js/ui/play-hint.js` `applyHint(g, hint, { practice })`: `hintApply`의 적용·개수 계산을 그대로 옮겼다(실제 지운 후보만, 메모하지 않았던 칸 수, "이미 메모에 없어요", 연습의 "입력한" 숫자, 모두 `applyHintStep` 등 한 조작 → 되돌리기 한 번). 기존 코드와 대조: 2,488건(힌트·연습 여부, 메모 직접 적은 칸 섞음)에서 판 전체·안내 글·되돌리기 한 번 결과가 같았다(일회성 스크립트).
+- `game.js`에 남긴 것과 이유: `showHint`의 순서 조율(peek 초기화 → 카드 → 안내 글 비우기 → 판 그림·흐린 칸 → render → `card.settle` → announce), `hintApply`의 조건·revision 재검사·포커스·`goalReached`/`finish`·`saveGame`·render·`refocus` 순서, 장면 명령(`hintBack`·`goToFrame`·`hintForward`·`toggleHintDetail`·`closeHint`) — 모두 paused·finished·game·render를 함께 쓰므로 옮기면 상태를 넘겨야 한다. overlay·peek 생성 자리도 그대로(옮기면 board-lines의 ResizeObserver·resize 순서가 바뀐다). 카드는 원래 컨트롤을 만들던 자리에서 만들어 DOM 삽입·ResizeObserver·리스너 등록 순서와 첫 `layout()` 시점이 같다.
+- 순서가 바뀐 곳(서로 독립이라 결과 같음): `showHint`의 peek 초기화가 머리 글 쓰기보다 앞(peek는 판·설명 안 꼬리표만 만진다), 안내 글 비우기가 장면 수·장면 바 뒤(다른 요소). `clearHint`의 장면 바 초기화가 peek·닫기·overlay 정리 뒤로(카드 감추기와 함께). 포커스를 잡는 시점(`document.activeElement`를 판 그림 뒤·render 앞에서 읽기)은 그대로다.
+- 시험(새): `unit/play-hint` 적용 3개 — 다음 한 수 후보 제거(실제 지운 개수·메모하지 않았던 칸 1칸 안내·한 조작·되돌리기 한 번·이미 없는 후보), 다음 숫자(확정+앞 단계 제거 "앞 단계" 말·되돌리기 한 번·답 보기), 틀린 숫자(연습 "입력한")·비운 메모 해제·메모 다시 채우기. 변이 확인: 메모하지 않았던 칸 수를 모두로 세거나 지운 후보를 실제 여부와 관계없이 세면 각각 1개 실패(되돌림).
+- 화면 동일성(일회성, 커밋하지 않음): 기준 `5a5198f`와 이 변경을 각각 빌드해 같은 판(어려움 4242)·같은 조작으로 1280×800·390×844 터치·844×390 터치(짧은 가로 — 힌트 칸이 입력 영역으로 옮겨 감)에서 다음 숫자·다음 한 수·단계적 공개 다음 숫자를 장면마다 찍고 적용·되돌리기까지 75장: 장면마다 기록한 포커스·스크롤·카드/힌트 칸 부모·설명 칸 높이·카드 폭·장면 수·적용 버튼 설명·흐린 칸 수·적용 안내·적용 뒤 포커스가 기준과 바이트까지 같다. 픽셀은 같은 빌드를 두 번 찍어도 생기는 안티에일리어싱 차이(최대 41픽셀, 채널 차 2/255) 안에서만 달랐다(기준↔변경 최대 34픽셀, 2/255). 참고: Playwright의 전체 페이지 캡처는 모바일 에뮬레이션에서 `(pointer: coarse)`를 풀어 버려 짧은 가로 배치를 놓친다 — 화면 크기만 찍었다.
+
+### C3 검증
+
+- lint·typecheck·format 통과. unit 전체 463 통과(460 + 3).
+- browser 전체 174 통과(1회, 기준 173 + C2의 요청 경쟁 1). C3 대상 hint·hint-scene·learning·learning-flows·play·progress·convenience·layout 포함 — 3 viewport 판 좌표·버튼 가운데·가로 넘침(`layout`), 장면 바·근거·픽셀(`hint-scene`), 단계적 힌트(`learning`), 적용·Undo(`hint`).
+- build·build:pages 성공. 배포본 462,589 bytes(기준 460,797, +1,792) — 한도 800 KiB(819,200) 안. `game.js` 2,612 → 2,188줄, 새 모듈 play-hint-frames 238·play-hint 202·play-hint-card 268줄.
