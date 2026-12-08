@@ -132,3 +132,35 @@
 
 - lint·typecheck·format:check 통과. unit 전체 509 통과(485 + play-board 8 + play-controls 7 + play-tools 9).
 - browser 전체·build·배포본·CI는 아래 "최종 검증"에 기록.
+
+## 최종 검증 (코드 HEAD `9646a89` — 이후는 문서만)
+
+- lint(`--max-warnings=0`)·typecheck·format:check 통과. build·build:pages 성공: 배포본 **468,270 bytes**(기준 `7e7403e` 463,911, +4,359) — 한도 800 KiB(819,200) 안.
+- unit 509 통과(기준 485 + play-board 8 + play-controls 7 + play-tools 9). 기존 단언·시험 이름·timeout·retry·skip은 바꾸지 않았다(새 시험만 추가). `unit/design-rules` 통과, 허용 목록·hidden 목록 불변.
+- browser 전체 189(기준 177 + play-render 12): 같은 코드 HEAD에서 **2회 중 모두 1~2개 실패**했고, 기준 `7e7403e`는 같은 189개로 1회 189/189 통과했다.
+  - 실행 A(E3 변경 작업 트리): 187 통과 — 실패 `home` "같은 번호로 이어서 풀고 색칠만 한 판도 보관했다가 다시 연다"(`page.reload: net::ERR_ABORTED`)·`storage` "같은 마지막 수를 동시에 완료하거나 오래된 탭에서 완료해도 한 번만 기록한다"(`이미 기록한 판` 안내 0 ≠ 1).
+  - 실행 B(`9646a89`): 188 통과 — 실패는 `storage` 같은 시험 하나.
+  - 원인 조사: `storage` 시험은 두 탭이 같은 저장 잠금을 두고 경쟁하는 시험이다. 기준 `7e7403e`에서도 같은 시험을 8개 병렬로 돌리면 **8회 중 1회 실패**했고 HEAD도 8회 중 1회 실패했다(변경과 무관한 부하 민감 경쟁). 단독 실행은 HEAD 9회·기준 6회 모두 통과(HEAD에서 `storage` S03-F3 "실제 저장 공간 부족" 1회 실패가 한 번 있었고 재현되지 않았다). `home` 실패는 같은 시험을 8개 병렬로 돌려도 HEAD·기준 모두 8/8 통과해 재현하지 못했고 원인은 확정하지 못했다(`reload` 중 내비게이션 중단). 이 둘을 "기존 문제"로 단정하지 않는다 — 최종 HEAD의 CI 결과가 권위이고, 다시 실패하면 그 로그로 판단한다.
+- 판 좌표(≤1px)·크기·버튼 가운데 맞춤·가로 넘침·인쇄: `browser/layout`(1280×800·390×844·844×390 판 좌표 시험 3개, 3 viewport 버튼 정렬·가로 넘침, 인쇄) 통과. ARIA·포커스·`inert`·`is-invisible`·tabindex·`disabled`·`title`: `browser/play-render` 86 스냅숏이 기준과 같다.
+- 후보 표시·힌트 시각 표현·포커스·체크포인트·복사·저장 실패: `play-render`(후보·힌트 장면·체크포인트 저장/교체/복원·복사 성공/막힘·보관 실패·저장 실패), `hint-scene`(외곽선 픽셀), `play`·`convenience`·`hint`·`progress`·`cycle`·`storage`·`lifecycle` 통과.
+
+## 상태 소유권·표현 경계 (설계서 §6)
+
+| 책임 | 이전 | 이후 | 소유 상태 |
+| --- | --- | --- | --- |
+| 칸 모양 계산 | `render` 안 칸 루프 | `play-board.js` `projectBoard`(순수) | 없음 — 읽기 값만 받음 |
+| 칸 DOM 쓰기 | `render` 안 | `play-board.js` `drawCell` | 없음 |
+| HUD·판 클래스·강조 | `render` 안 | `play-board.js` `projectHud`·`boardClasses`·`boardHighlights` | 없음 |
+| 컨트롤 상태(눌림·꺼짐·이름) | `render` 후반 + `renderDigits` | `play-controls.js` `controlsView`(순수)·`drawControls`·`drawActions` | 없음 |
+| 키 안내·키캡 | `renderKeys` + `keysFor` | `play-controls.js` `createKeyGuide` | keymap cache 하나(안 소유) |
+| 도구 명령 실행 | `openTools` 클로저 | `play-tools.js` `createToolCommands` | 없음 — 열 때의 판 `g`만 잡음 |
+| render 순서·상태 정리·저장 예약 | `game.js` | `game.js`(`syncPicker`·`dropStaleView`·`render`) | 탐색은 `play-view`, 힌트는 `hintSession`, 게임은 `game` 그대로 |
+
+규모: `game.js` 2,088 → 1,927줄, `render` 171 → 95줄(+`renderDigits`·`renderKeys` 약 60줄 이동), `openTools` 277 → 210줄. 새 모듈 play-board 199·play-controls 258·play-tools 169줄. 새 시험 unit 24개 + browser 1파일(12시험). import 방향: `play-controls → play-board → (core, dom, puzzle-names)`, `play-tools → core/game`; `game.js`만이 셋을 부른다. 순환 없음, 새 의존성 없음, core→ui 없음.
+
+## 남은 위험
+
+1. `play-render` 기대값은 해시라 표현을 일부러 바꾸는 작업(UI-03)이 오면 `UPDATE_GOLDEN=1`로 다시 만들어야 한다. 의미 있는 변화를 걸러 보려면 어긋날 때 임시 폴더에 쓰는 스냅숏 원문을 이전 것과 diff한다.
+2. `controlsView`의 입력(22개)·`BoardFrame`(11개)은 읽기 값 묶음이다. UI-03이 컨트롤 구성을 바꾸면 이 입력과 `controlRefs`(DOM 핸들 묶음)가 같이 바뀐다 — 순수 규칙(꺼짐·눌림·이름)은 그대로 쓸 수 있게 DOM 구조와 분리해 두었다.
+3. 창 조립(`openTools`의 구역·글·버튼)은 UI-03 몫으로 `game.js`에 남았다. `prepare`의 로딩 컨트롤 초기화도 04F 몫.
+4. 위 browser 간헐 실패 2건(최종 HEAD CI로 판단).
