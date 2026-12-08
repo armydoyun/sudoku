@@ -35,6 +35,13 @@ export const parseLink = hash => {
   return { kind: "puzzle", seed, difficulty };
 };
 
+/**
+ * 받은 링크 → 해시(다시 열 때의 식별자). 보관함·현재 칸에서 같은 판을 찾는 키와 같다
+ * @param {SharedPuzzle} link
+ */
+export const sharedHash = link =>
+  link.kind === "daily" ? `#daily=${link.key}` : link.kind === "grid" ? `#grid=${link.board.join("")}` : linkHash(link);
+
 /** 이 페이지의 주소(해시 없이) + 해시 */
 export const linkUrl = (/** @type {string} */ hash) => `${location.href.split("#")[0]}${hash}`;
 
@@ -51,6 +58,31 @@ export const takeLink = () => {
     /* file:// 등에서 막혀도 괜찮다 */
   }
   return link;
+};
+
+/** 받았지만 아직 열지 않은 링크를 이 탭에 남기는 sessionStorage 키(새로 고침해도 이어진다) */
+const INCOMING_KEY = "sudoku.incoming";
+
+/**
+ * 이 탭에 남겨 둔 받은 링크(없거나 읽지 못하면 null)
+ * @returns {SharedPuzzle | null}
+ */
+export const readIncoming = () => {
+  try {
+    return parseLink(sessionStorage.getItem(INCOMING_KEY) ?? "");
+  } catch {
+    return null;
+  }
+};
+
+/** 받은 링크를 이 탭에 남기거나(null이면 지운다). 저장을 막은 브라우저에서도 현재 페이지에서는 받을 수 있다 @param {SharedPuzzle | null} link */
+export const writeIncoming = link => {
+  try {
+    if (link) sessionStorage.setItem(INCOMING_KEY, sharedHash(link));
+    else sessionStorage.removeItem(INCOMING_KEY);
+  } catch {
+    // 저장을 막은 브라우저에서도 현재 페이지에서는 받을 수 있다.
+  }
 };
 
 /**

@@ -27,29 +27,19 @@ import { createPersistence, isFinished } from "./app/persistence.js";
 import { createPracticeSlots, practiceKey, tutorialKey } from "./app/practice-slots.js";
 import { createCompletion } from "./app/completion.js";
 import { createSession, stampPlayed } from "./app/session.js";
+import { createCollections } from "./app/collections.js";
+import { createGeneration } from "./app/generation.js";
 import { mountSaveStatus } from "./ui/save-status.js";
 import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme } from "./app/settings.js";
 import { dailyStreakOn } from "./core/records.js";
 import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
 import { todayKey } from "./app/daily-date.js";
-import { linkHash, linkUrl, parseLink, shareLink, takeLink } from "./app/links.js";
+import { linkHash, linkUrl, readIncoming, shareLink, sharedHash, takeLink, writeIncoming } from "./app/links.js";
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
 import { MAX_SEED, blankCount, createGame, emptyCount, hasProgress } from "./core/game.js";
-import {
-  addFavorite,
-  completionSource,
-  favoritesValue,
-  gameFromOriginal,
-  historyValue,
-  isFavorite,
-  normalizeFavorites,
-  normalizeHistory,
-  originalOf,
-  removeFavorite,
-  removeHistory,
-} from "./core/ledger.js";
+import { completionSource, gameFromOriginal, isFavorite, originalOf } from "./core/ledger.js";
 import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName, techniqueTier } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
@@ -95,6 +85,9 @@ const session = createSession({
   slots,
   completion: createCompletion({ slots, parseLibrary: persistence.parseLibrary }),
 });
+
+/** 즐겨찾기·완료 이력(js/app/collections.js): 세션 상태와 독립인 저장 전환 */
+const collections = createCollections({ store, readIn });
 
 applyScheme(session.settings().scheme);
 applyPad(session.settings().pad);
@@ -211,8 +204,8 @@ const game = mountGame({
   result: {
     level: difficulty => switchToNew(randomSeed(), difficulty),
     again: g => playOriginal(originalOf(g, linkHash(g))),
-    isFavorite: g => isFavorite(favoritesNow(), g.puzzle.join("")),
-    favorite: (g, on) => setFavorite(originalOf(g, linkHash(g)), on),
+    isFavorite: g => isFavorite(collections.favorites(), g.puzzle.join("")),
+    favorite: (g, on) => collections.setFavorite(originalOf(g, linkHash(g)), on),
     calendar: () => showCalendar(),
     // 퀴즈·도감에서 연 연습을 끝낸 뒤 그곳으로(완료 기록은 이미 셌고 다시 세지 않는다)
     back: (from, technique) => {
@@ -262,7 +255,7 @@ const refreshHome = () => {
   const doneThisMonth = monthDays(key.slice(0, 7)).filter(k => records.daily.done[k]).length;
   const savedCount = session.archived().length + Number(Boolean(saved && !session.isArchived(linkHash(saved))));
   $("library-meta").textContent = savedCount ? `${savedCount}판` : "";
-  const finishedCount = historyNow().items.length;
+  const finishedCount = collections.history().items.length;
   $("history-meta").textContent = finishedCount ? `${finishedCount}판` : "";
   $("calendar-meta").textContent = doneThisMonth ? `이번 달 ${doneThisMonth}일` : "";
   $("tutorial-row").replaceChildren(tutorialRow(tutorialProgress(practiced), showTutorial));
@@ -309,16 +302,8 @@ const setTitle = p => {
 /** 방금 끝낸 판(결과 카드의 공유용) @type {Game | null} */
 let lastWin = null;
 
-/** 만들고 있는 퍼즐 표시: 메뉴로 나가거나 다른 판을 고르면 늘어나 늦게 온 결과를 버린다 */
-let generation = 0;
-/** 만들고 있는 판의 Worker 요청 취소(설계 §4-6): 다른 판을 고르거나 메뉴로 가면 계산도 멈춘다 @type {AbortController | null} */
-let making = null;
-/** 화면이 다른 판으로 넘어간다: 만들던 판의 요청을 취소하고 늦게 온 결과를 버린다 */
-const nextGeneration = () => {
-  making?.abort();
-  making = null;
-  return ++generation;
-};
+/** 생성 취소 상태(token·AbortController): js/app/generation.js. 어느 때 취소하고 무엇을 버릴지는 아래 흐름이 정한다 */
+const gen = createGeneration();
 
 /**
  * 새 판: 게임 화면으로 바꾸고 Worker에서 퍼즐을 만든 뒤 시작한다
@@ -343,12 +328,11 @@ const showScreen = name => {
 };
 
 /**
- * 게임 화면으로 들어간다: 만들던 판의 결과를 버리고(generation), 알림을 비우고, 보던 판을 떠나 화면을 바꾼다.
+ * 게임 화면으로 들어간다: 만들던 판의 결과를 버리고(gen), 알림을 비우고, 보던 판을 떠나 화면을 바꾼다.
  * 제목은 부른 쪽이 정한다. 돌려준 토큰은 Worker 결과가 아직 쓸모 있는지 generateAndPlay가 확인할 때 쓴다
  */
 const enterPlay = () => {
-  const token = nextGeneration();
-  making = new AbortController();
+  const token = gen.begin();
   notice("");
   if (document.body.dataset.screen === "play") game.leave();
   showScreen("play");
@@ -364,13 +348,13 @@ const enterPlay = () => {
  */
 const generateAndPlay = async (token, make, failText) => {
   try {
-    const made = await make(making?.signal);
-    if (token !== generation) return;
+    const made = await make(gen.signal());
+    if (!gen.wanted(token)) return;
     if (!made) throw new Error("not made");
     await play(made);
   } catch (err) {
     // 취소는 실패가 아니다(다른 판·메뉴로 간 쪽이 화면을 이미 바꿨다)
-    if (token !== generation || isAbort(err)) return;
+    if (!gen.wanted(token) || isAbort(err)) return;
     showMenu();
     notice(failText);
   }
@@ -411,15 +395,14 @@ const makePuzzle = async (seed, difficulty, daily, signal) => {
  * @returns {Promise<boolean>}
  */
 const switchToNew = async (seed, difficulty) => {
-  const token = nextGeneration();
-  making = new AbortController();
+  const token = gen.begin();
   try {
-    const next = await makePuzzle(seed, difficulty, null, making.signal);
-    if (token !== generation) return true;
+    const next = await makePuzzle(seed, difficulty, null, gen.signal());
+    if (!gen.wanted(token)) return true;
     enterPlay();
-    return (await play(next)) || token !== generation;
+    return (await play(next)) || !gen.wanted(token);
   } catch (err) {
-    return token !== generation || isAbort(err);
+    return !gen.wanted(token) || isAbort(err);
   }
 };
 
@@ -439,19 +422,19 @@ const playOriginal = async original => {
     resumeSaved(there);
     return true;
   }
-  nextGeneration();
+  gen.next();
   return play(next);
 };
 
 /**
  * 판을 연다: 저장 전환(현재 칸·보관함 또는 해법 연습 칸)을 마친 뒤 게임 화면에 놓는다.
- * 다른 탭과 엇갈린 저장을 고르기 전에는 열지 않는다. 전환을 기다리는 동안 다른 판을 고르면(generation) 그만둔다
+ * 다른 탭과 엇갈린 저장을 고르기 전에는 열지 않는다. 전환을 기다리는 동안 다른 판을 고르면(gen.wanted) 그만둔다
  * @param {Game} next
  * @returns {Promise<boolean>} 열었는가
  */
 const play = async next => {
   notice("");
-  const token = generation;
+  const token = gen.token();
   if (store.status === "conflict") {
     exitToMenu();
     notice("다른 탭과 저장이 엇갈렸어요. 저장 상태에서 남길 쪽을 고른 뒤 다시 열어 주세요.");
@@ -460,8 +443,8 @@ const play = async next => {
   }
   if (document.body.dataset.screen === "play" && game.current && game.current !== next) game.leave();
   ensureAttempt(next);
-  const g = await session.activate(next, { wanted: () => token === generation });
-  if (token !== generation) return false;
+  const g = await session.activate(next, { wanted: () => gen.wanted(token) });
+  if (!gen.wanted(token)) return false;
   if (!g) {
     exitToMenu();
     if (store.conflictId !== null) saveStatus.open();
@@ -509,7 +492,7 @@ const startPractice = (id, { fresh = false, origin = null } = {}) => {
   const key = practiceKey(id);
   const pending = session.waitingPractice(key);
   if (pending) {
-    nextGeneration();
+    gen.next();
     return play(pending);
   }
   if (!fresh) {
@@ -519,7 +502,7 @@ const startPractice = (id, { fresh = false, origin = null } = {}) => {
       const stored = normalizeOrigin(/** @type {{ origin?: unknown }} */ (raw).origin);
       const from = origin ?? (stored?.kind === "tutorial" ? null : stored);
       if (from) setOrigin(previous, from);
-      nextGeneration();
+      gen.next();
       play(previous);
       return;
     }
@@ -550,7 +533,7 @@ const startLesson = index => {
   const key = tutorialKey(lesson.id);
   const pending = session.waitingPractice(key);
   if (pending) {
-    nextGeneration();
+    gen.next();
     return play(pending);
   }
   const raw = store.read(key).value;
@@ -564,7 +547,7 @@ const startLesson = index => {
   if (!g) return;
   courseStep = null;
   setOrigin(g, { kind: "tutorial", step: lesson.id });
-  nextGeneration();
+  gen.next();
   play(g);
 };
 
@@ -587,7 +570,7 @@ const showMenu = () => {
 };
 
 const exitToMenu = () => {
-  nextGeneration();
+  gen.next();
   if (document.body.dataset.screen === "play") game.leave();
   showScreen("menu");
   $("session-title").textContent = "";
@@ -641,19 +624,6 @@ game.onShareResult(() => {
 });
 
 /** @typedef {import("./app/links.js").SharedPuzzle} SharedPuzzle */
-const INCOMING_KEY = "sudoku.incoming";
-
-/** @param {SharedPuzzle} link */
-const sharedHash = link =>
-  link.kind === "daily" ? `#daily=${link.key}` : link.kind === "grid" ? `#grid=${link.board.join("")}` : linkHash(link);
-
-const storedIncoming = () => {
-  try {
-    return parseLink(sessionStorage.getItem(INCOMING_KEY) ?? "");
-  } catch {
-    return null;
-  }
-};
 
 /** @type {SharedPuzzle | null} */
 let incoming = null;
@@ -668,12 +638,7 @@ const playLink = link => {
 /** @param {SharedPuzzle | null} link */
 const setIncoming = link => {
   incoming = link;
-  try {
-    if (link) sessionStorage.setItem(INCOMING_KEY, sharedHash(link));
-    else sessionStorage.removeItem(INCOMING_KEY);
-  } catch {
-    // 저장을 막은 브라우저에서도 현재 페이지에서는 받을 수 있다.
-  }
+  writeIncoming(link);
   home.setIncoming(
     link && {
       title:
@@ -699,7 +664,7 @@ const reportFutureDaily = () => {
 const resumeSaved = g => {
   if (g.daily && isFutureDaily(g.daily)) return reportFutureDaily();
   if (document.body.dataset.screen === "play" && game.current === g) return;
-  nextGeneration();
+  gen.next();
   play(g);
 };
 
@@ -777,35 +742,6 @@ const discardToMenu = async g => {
   return true;
 };
 
-/** 저장소의 즐겨찾기(읽을 때마다 저장소의 지금 값) */
-const favoritesNow = () => normalizeFavorites(store.read(KEYS.favorites).value);
-const historyNow = () => normalizeHistory(store.read(KEYS.history).value);
-
-/**
- * 원본 퍼즐을 즐겨찾기에 넣거나 뺀다(보관함 고정·집계·이력과 독립)
- * @param {import("./core/ledger.js").Original} original @param {boolean} on
- * @returns {Promise<"ok" | "full" | "failed">}
- */
-const setFavorite = async (original, on) => {
-  const { result, value } = await store.transaction(read => {
-    const now = normalizeFavorites(readIn(read, KEYS.favorites).value);
-    const next = on ? addFavorite(now, original, Date.now()) : removeFavorite(now, original.puzzle);
-    return next ? { writes: { [KEYS.favorites]: favoritesValue(next) }, value: "ok" } : { writes: {}, value: "full" };
-  });
-  return result === "ok" ? /** @type {"ok" | "full"} */ (value ?? "ok") : "failed";
-};
-
-/** @param {string} attemptId */
-const removeFromHistory = async attemptId => {
-  const { result } = await store.transaction(read => ({
-    writes: {
-      [KEYS.history]: historyValue(removeHistory(normalizeHistory(readIn(read, KEYS.history).value), attemptId)),
-    },
-    value: null,
-  }));
-  return result === "ok";
-};
-
 const showLibrary = () => {
   const dialog = /** @type {HTMLDialogElement} */ ($("library"));
   openLibrary(dialog, {
@@ -836,12 +772,12 @@ const showLibrary = () => {
 const showHistory = (start = "history") =>
   openHistory(/** @type {HTMLDialogElement} */ ($("history")), {
     start: /** @type {"history" | "favorites"} */ (start),
-    history: () => historyNow().items,
-    favorites: () => favoritesNow().items,
+    history: () => collections.history().items,
+    favorites: () => collections.favorites().items,
     showMistakes: session.settings().showMistakes,
     onPlay: original => playOriginal(original),
-    onFavorite: setFavorite,
-    onRemoveHistory: removeFromHistory,
+    onFavorite: collections.setFavorite,
+    onRemoveHistory: collections.removeFromHistory,
   });
 
 // ---- 직접 입력 ----
@@ -852,7 +788,7 @@ const startCustom = async (check, accepted) => {
     accepted?.();
     return resumeSaved(previous);
   }
-  nextGeneration();
+  gen.next();
   const opened = await play(
     createGame(check.seed, check.difficulty, {
       puzzle: check.puzzle,
@@ -1044,8 +980,8 @@ const reloadApp = () => {
 
 /** 다른 탭과 엇갈린 칸을 이 탭의 판으로 다시 쓴다(현재 칸의 다른 판은 보관함으로) @returns {Promise<boolean>} */
 const takeOver = () => {
-  const token = generation;
-  return session.takeOver(() => token === generation);
+  const token = gen.token();
+  return session.takeOver(() => gen.wanted(token));
 };
 
 const saveStatus = mountSaveStatus({
@@ -1107,7 +1043,7 @@ checkDay();
 if (store.quarantined) notice("읽지 못한 저장값이 있어 원문을 따로 남겨 두었어요. 백업 파일에도 함께 담겨요.");
 syncBackGuard();
 const initialLink = takeLink();
-const previousLink = storedIncoming();
+const previousLink = readIncoming();
 if (previousLink && (previousLink.kind !== "daily" || !isFutureDaily(previousLink.key))) setIncoming(previousLink);
 openLink(initialLink);
 // 이미 열려 있는 앱에서 공유 링크를 열면 해시만 바뀐다

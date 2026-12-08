@@ -614,6 +614,10 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   };
 
   // ---- 읽기(현재 값. 내부 Map·Set은 내지 않는다) ----
+  // 읽기 계약: 돌려주는 값은 "지금의 값"이며 읽는 쪽이 고치지 않는다. 판(Game)은 복제·freeze하지 않는다 — 화면(game.current)·학습 출처
+  // (originOf의 WeakMap)·보관함·현재 칸이 같은 객체여야 하므로, 판을 바꾸는 것은 core/game.js의 조작과 이 세션의 전환 메서드뿐이다.
+  // 목록(archived)만 복사 배열이라 밖에서 늘리고 줄여도 세션의 보관함은 그대로다. settings·records·course·skills·quiz는 전환이 끝날 때마다
+  // 새 값으로 바뀐다(이전에 읽은 값이 갱신되지는 않는다) — 오래 들고 있지 말고 쓸 때마다 읽는다.
 
   /** @param {string} key 판 식별자(linkHash) */
   const findSaved = key => (saved && linkHash(saved) === key ? saved : library.get(key));
