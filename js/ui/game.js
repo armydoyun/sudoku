@@ -7,7 +7,7 @@
 import { button, confirmButton, iconButton, textInput, toggle } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
 import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
-import { CELLS, PEERS } from "../core/sudoku.js";
+import { CELLS } from "../core/sudoku.js";
 import {
   COLORS,
   clearCells,
@@ -35,8 +35,8 @@ import {
   clearAllNotes,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
-import { levelName } from "./puzzle-names.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
+import { levelName } from "./puzzle-names.js";
 import { josa } from "../core/logic/grid.js";
 import { copyText } from "../app/links.js";
 import { createPlayClock } from "./play-clock.js";
@@ -54,6 +54,7 @@ import { atLastFrame, carriedEliminations as carriedOf, planHint, sameStepScene 
 import { createCellPicker } from "./cell-picker.js";
 import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
 import { cellIndexAt, createGestures, keyActions, stepCell } from "./play-gesture.js";
+import { boardClasses, boardHighlights, candidateCells, drawCell, projectBoard, projectHud } from "./play-board.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
@@ -578,28 +579,6 @@ export const mountGame = ({
     el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn, allBtn)
   );
 
-  /**
-   * 칸 안 3×3 메모 격자. 자리는 늘 같고(1은 왼쪽 위, 9는 오른쪽 아래) 꺼진 숫자는 빈 칸이다.
-   * @param {number} mask
-   * @param {number} same 강조할 숫자(고른 칸의 값)
-   */
-  /** @param {number} mask @param {number} same @param {number} gone 앞 단계에서 지워진 후보 @param {number} inspected */
-  const notesGrid = (mask, same, gone, inspected) =>
-    el(
-      "span",
-      { class: "cell-notes", "aria-hidden": "true" },
-      ...DIGITS.map(d => {
-        const b = 1 << (d - 1);
-        let cls = "";
-        if (gone & b) cls = " is-gone";
-        else if (mask & b) {
-          if (inspected & b) cls = " is-inspected";
-          else if (d === same) cls = " is-same";
-        }
-        return el("span", { class: `note${cls}`, text: (mask | gone) & b ? String(d) : "" });
-      })
-    );
-
   /** 다음 숫자 힌트에서 지금 장면보다 앞 단계들이 지운 후보(칸 → 숫자 비트, js/ui/play-hint-frames.js) */
   const carriedEliminations = () => carriedOf(hintSession.shown);
 
@@ -623,86 +602,85 @@ export const mountGame = ({
     return DIGITS.map(n => noteKeyState(g, n, shown));
   };
 
-  const render = () => {
-    if (picker.isOpen()) {
-      if (!game || paused || finished || hintSession.shown) picker.close();
-      else picker.refresh();
-    }
-    if (!game) return;
+  /** render 1단계: 열린 입력 선택창은 판이 막히면 닫고, 아니면 지금 상태로 다시 그린다 */
+  const syncPicker = () => {
+    if (!picker.isOpen()) return;
+    if (!game || paused || finished || hintSession.shown) picker.close();
+    else picker.refresh();
+  };
+
+  /**
+   * render 2단계 — 그리기 전에 상태를 바꾸는 유일한 구간: 지금 쓸 수 없게 된 탐색 상태(입력 숫자·메모 빼기)를 거둔다.
+   * 둘 다 이 구간 밖에서는 읽기만 한다(아래 판·컨트롤은 거둔 뒤의 값을 본다)
+   */
+  const dropStaleView = () => {
     if (!digitFirst() || finished) nav.dropActiveDigit();
-    // 이번 그리기의 탐색 상태(읽기). 아래에서 바뀌는 것은 메모 빼기뿐이라 그것은 nav에서 바로 읽는다
+    const canRemove = nav.selection.size > 1 && noteMode();
+    if (!hintSession.shown && !canRemove) nav.dropRemoveNotes();
+  };
+
+  const render = () => {
+    syncPicker();
+    if (!game) return;
+    dropStaleView();
+    // 이번 그리기의 탐색 상태(읽기)
     const { head, selection, activeDigit, candidateMask, digitFocus, pickingColor, multi: multiMode } = nav;
     card.place();
     const g = game;
     const settings = getSettings();
-    // 편집 중에는 늘 겹치는 숫자를 보인다(정답을 모르므로 "정답과 다른 숫자"는 없다)
-    const errors = errorCells(g, editing ? "conflicts" : settings.mistakes);
     const multi = selection.size > 1;
-    const selValue = !multi && head >= 0 ? g.board[head] : 0;
-    const inspected = !colorMode() && !hintSession.shown && !finished && !paused ? (candidateMask ?? 0) : 0;
+    const locked = finished || paused;
     // 숫자 보기 강조는 힌트·색칠·후보 위치 보기·일시정지 동안 쉬었다가 돌아오면 다시 보인다
-    const focused =
-      !colorMode() && !hintSession.shown && !finished && !paused && candidateMask === null ? digitFocus : 0;
-    const peers = new Set(!multi && head >= 0 ? PEERS[head] : []);
-    const carried = carriedEliminations();
-    const shown = shownNotes(g);
-    cells.forEach((cell, i) => {
-      const d = g.board[i];
-      const given = g.puzzle[i] !== 0;
-      const isSelected = selection.has(i);
-      const isHead = i === head;
-      // 직접 정한 메모는 그 의도(자동 정리가 켜져 있으면 불가능한 것은 가린다), 아직 정하지 않은 칸은 자동 후보.
-      // 힌트 앞 단계가 지운 후보는 보이던 메모에서만 옅은 취소선으로 미리 보여 준다.
-      const defined = !d && g.noteDefined[i] === 1;
-      const gone = defined ? (carried.get(i) ?? 0) & shown[i] : 0;
-      const manual = defined ? shown[i] & ~gone : 0;
-      const automatic = defined ? 0 : shown[i];
-      const notes = noteDigits(manual || automatic);
-      const mark = g.colors[i];
-      if (mark) cell.style.setProperty("--mark", `var(--mark-${mark})`);
-      else cell.style.removeProperty("--mark");
-      cell.classList.toggle("has-mark", mark > 0);
-      if (d) cell.textContent = String(d);
-      else if (notes.length || gone)
-        cell.replaceChildren(notesGrid(manual || automatic, settings.highlightSame ? selValue : 0, gone, inspected));
-      else cell.textContent = "";
-      cell.classList.toggle("has-auto-notes", Boolean(automatic));
-      cell.setAttribute(
-        "aria-label",
-        `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
-          `${notes.length ? `, ${automatic ? "자동 후보" : "메모"} ${notes.join(" ")}` : defined && !g.notes[i] ? ", 메모 비움" : ""}` +
-          `${inspected & shown[i] ? `, 강조 후보 ${noteDigits(inspected & shown[i]).join(" ")}` : ""}` +
-          `${errors.has(i) ? ", 실수" : ""}` +
-          `${mark ? `, 색 ${mark}` : ""}${focused && d === focused ? ", 강조" : ""}${multi && isHead ? ", 기준 셀" : ""}`
-      );
-      cell.setAttribute("aria-selected", String(isSelected));
-      cell.tabIndex = !hintSession.shown && i === (head < 0 ? 0 : head) ? 0 : -1;
-      // 편집 중 넣은 숫자는 힌트(주어진 숫자) 모양으로
-      cell.classList.toggle("is-given", given || (editing && d > 0));
-      cell.classList.toggle("has-notes", Boolean(manual));
-      cell.classList.toggle("is-selected", isSelected);
-      cell.classList.toggle("is-head", isHead);
-      cell.classList.toggle("is-peer", peers.has(i));
-      cell.classList.toggle("is-same", settings.highlightSame && selValue !== 0 && d === selValue && !isSelected);
-      cell.classList.toggle("is-digit-focus", focused !== 0 && d === focused);
-      cell.classList.toggle("is-error", errors.has(i));
-      cell.classList.toggle("is-ghosted", hintSession.isGhosted(i));
+    const { inspected, focused, viewingCandidates } = boardHighlights({
+      quiet: !colorMode() && !hintSession.shown && !finished && !paused,
+      candidateMask,
+      digitFocus,
     });
-    $("hud-difficulty").textContent = levelName(g.difficulty);
-    $("hud-left-label").textContent = exercise ? "목표" : "남은 칸";
-    $("hud-left").textContent = exercise ? "한 수" : String(emptyCount(g));
-    const limit = exercise ? 0 : settings.mistakeLimit;
-    $("hud-mistakes").textContent = limit ? `${g.mistakes}/${limit}` : String(g.mistakes);
-    // 오답 횟수 숨기기(클래식): 칸은 남겨 두고 숫자만 가린다. 내부 집계와 기록은 그대로다(설계 §6-4)
-    $("hud-mistakes").closest("div")?.classList.toggle("is-invisible", !settings.showMistakes);
-    $("hud-time").closest("div")?.classList.toggle("is-invisible", !settings.showTimer);
+    const shown = shownNotes(g);
+    // 판: 보이는 메모·색·오류·peer·기준 칸·흐린 칸·ARIA·roving tabindex를 한 번에 읽어 칸마다 그린다
+    const views = projectBoard(g, {
+      selection,
+      head,
+      // 편집 중에는 늘 겹치는 숫자를 보인다(정답을 모르므로 "정답과 다른 숫자"는 없다)
+      errors: errorCells(g, editing ? "conflicts" : settings.mistakes),
+      shown,
+      carried: carriedEliminations(),
+      inspected,
+      focused,
+      highlightSame: settings.highlightSame,
+      editing,
+      hinting: Boolean(hintSession.shown),
+      isGhosted: i => hintSession.isGhosted(i),
+    });
+    cells.forEach((cell, i) => drawCell(cell, views[i]));
+    const hud = projectHud(g, {
+      exercise: Boolean(exercise),
+      empty: emptyCount(g),
+      mistakeLimit: settings.mistakeLimit,
+      showMistakes: settings.showMistakes,
+      showTimer: settings.showTimer,
+    });
+    $("hud-difficulty").textContent = hud.difficulty;
+    $("hud-left-label").textContent = hud.leftLabel;
+    $("hud-left").textContent = hud.left;
+    $("hud-mistakes").textContent = hud.mistakes;
+    $("hud-mistakes").closest("div")?.classList.toggle("is-invisible", hud.mistakesInvisible);
+    $("hud-time").closest("div")?.classList.toggle("is-invisible", hud.timeInvisible);
     playClock.renderTime();
+    for (const [name, on] of Object.entries(
+      boardClasses({
+        noteMode: noteMode(),
+        multi,
+        multiMode,
+        focused,
+        colorMode: colorMode(),
+        viewingCandidates,
+        finished,
+      })
+    ))
+      boardEl.classList.toggle(name, on);
     noteBtn.setAttribute("aria-pressed", String(noteMode()));
     multiBtn.setAttribute("aria-pressed", String(multiMode));
-    boardEl.classList.toggle("is-note-mode", noteMode());
-    boardEl.classList.toggle("is-multi-selected", multi);
-    boardEl.classList.toggle("is-multi-mode", multiMode);
-    boardEl.classList.toggle("has-digit-focus", focused !== 0);
     const mode = colorMode() ? "색칠" : noteMode() ? "메모" : "숫자";
     $("key-guide-mode").textContent = multi
       ? `${mode} · ${selection.size}칸`
@@ -713,22 +691,17 @@ export const mountGame = ({
     colorBtn.setAttribute("aria-pressed", String(colorMode()));
     stripModeLabel.textContent = colorMode() ? "같은 색 선택" : "후보 위치 보기";
     stripMode.setAttribute("aria-pressed", String(colorMode() ? pickingColor : candidateMask !== null));
-    const viewingCandidates = !colorMode() && !hintSession.shown && !finished && !paused && candidateMask !== null;
     $("candidate-tools").classList.toggle("is-invisible", !viewingCandidates);
     candidateMultiBtn.disabled = candidateSelectBtn.disabled = !viewingCandidates;
     candidateMultiBtn.setAttribute("aria-pressed", String(nav.multiCandidate));
-    boardEl.classList.toggle("is-color-mode", colorMode());
-    boardEl.classList.toggle("is-candidate-view", viewingCandidates);
     digitStrip.classList.toggle("is-candidate-mode", viewingCandidates);
     digitStrip.classList.toggle("is-invisible", colorMode());
     digitStrip.inert = colorMode();
     colorStrip.classList.toggle("is-invisible", !colorMode());
     colorStrip.inert = !colorMode();
     renderKeys(settings.keymap);
-    const locked = finished || paused;
     const arming = digitFirst() && !colorMode() && !multi && !multiMode;
     const canRemove = multi && noteMode();
-    if (!hintSession.shown && !canRemove) nav.dropRemoveNotes();
     // 자리를 늘 보인다(꺼진 채) — 감추면 [되돌리기 · 다시 하기 · 전체 채우기] 줄의 오른쪽이 비어 줄이 기울어 보인다
     removeBtn.disabled = !canRemove || locked || Boolean(hintSession.shown);
     removeBtn.setAttribute("aria-pressed", String(nav.removeNotes));
@@ -743,8 +716,6 @@ export const mountGame = ({
     boardEl.inert = hidden;
     if (hidden) boardEl.setAttribute("aria-hidden", "true");
     else boardEl.removeAttribute("aria-hidden");
-    // 다 푼 판: 결과 카드 뒤에 색칠이 남아 보이지 않게(css: .board.is-finished .cell-mark)
-    boardEl.classList.toggle("is-finished", finished);
     renderDigits(g, locked, shown);
     undoBtn.disabled = finished || g.history.length === 0;
     redoBtn.disabled = finished || g.future.length === 0;
@@ -912,9 +883,6 @@ export const mountGame = ({
     cells[head].focus({ preventScroll: true });
     announce(kind === "row" ? `${r + 1}행 선택` : kind === "col" ? `${c + 1}열 선택` : "상자 선택");
   };
-
-  /** 강조 후보 중 하나 이상이 보이는 빈칸 @param {number[]} shown @param {number} bits */
-  const candidateCells = (shown, bits) => shown.flatMap((mask, i) => (mask & bits ? [i] : []));
 
   /** @param {number} digit @param {boolean} extend */
   const inspectCandidate = (digit, extend) => {
