@@ -755,7 +755,7 @@ export const mountGame = ({
       cell.classList.toggle("is-same", settings.highlightSame && selValue !== 0 && d === selValue && !isSelected);
       cell.classList.toggle("is-digit-focus", focused !== 0 && d === focused);
       cell.classList.toggle("is-error", errors.has(i));
-      cell.classList.toggle("is-ghosted", hintSession.ghosted.has(i));
+      cell.classList.toggle("is-ghosted", hintSession.isGhosted(i));
     });
     $("hud-difficulty").textContent = levelName(g.difficulty);
     $("hud-left-label").textContent = exercise ? "목표" : "남은 칸";
@@ -1322,20 +1322,22 @@ export const mountGame = ({
       const ask = hintSession.begin(type);
       hintFeedback.textContent = "힌트를 찾는 중…";
       render();
-      // 늦은 결과는 번호가 같고, 같은 판·같은 숫자·메모 의도이며 일시정지·완료·편집 중이 아닐 때만 쓴다(이 순서로 본다)
-      const found = await ask(
+      // 늦은 결과는 번호가 같고, 같은 판·같은 숫자·메모 의도이며 일시정지·완료·편집 중이 아닐 때만 쓴다(이 순서로 본다).
+      // 결과 반영은 세션이 검사한 바로 그 동기 구간에서 settle로 받는다 — await 뒤에 반영하면 그 틈의 취소·새 요청·판 전환을 놓친다.
+      // 취소됐거나 더 새 요청이 있으면 settle이 불리지 않는다(표시는 취소한 쪽·새 요청이 쥔다)
+      await ask(
         targetGame,
-        () => game === targetGame && noteRevision(game) === revision && !paused && !finished && !editing
+        () => game === targetGame && noteRevision(game) === revision && !paused && !finished && !editing,
+        outcome => {
+          if (outcome.status === "found") {
+            applyFoundHint(type, outcome.hint);
+            return;
+          }
+          if (outcome.status === "failed") hintFeedback.textContent = "힌트를 찾지 못했어요. 다시 시도해 주세요.";
+          else if (hintFeedback.textContent === "힌트를 찾는 중…") hintFeedback.textContent = "";
+          render();
+        }
       );
-      // dropped: 취소됐거나 더 새 요청이 있다 — 표시는 취소한 쪽·새 요청이 쥔다
-      if (found.status === "dropped") return;
-      if (found.status === "found") {
-        applyFoundHint(type, found.hint);
-        return;
-      }
-      if (found.status === "failed") hintFeedback.textContent = "힌트를 찾지 못했어요. 다시 시도해 주세요.";
-      else if (hintFeedback.textContent === "힌트를 찾는 중…") hintFeedback.textContent = "";
-      render();
       return;
     }
     if (hintSession.finding !== null || !hintSession.shown) return;

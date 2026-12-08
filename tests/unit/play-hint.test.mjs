@@ -55,6 +55,18 @@ const HINT = { kind: "reveal", cell: 3, digit: 7 };
 /** @type {Hint} */
 const OTHER = { kind: "mistake", cells: [4] };
 const always = () => true;
+/**
+ * 요청을 끝까지 돌려 settle로 받은 결과. settle이 불리지 않으면(취소·더 새 요청) "dropped" — 시험에서만 쓰는 표시다.
+ * settle은 많아야 한 번 불린다
+ * @param {(g: any, fresh: () => boolean, settle: (o: any) => void) => Promise<void>} ask @param {any} game @param {() => boolean} fresh
+ */
+const run = async (ask, game, fresh) => {
+  /** @type {any[]} */
+  const got = [];
+  await ask(game, fresh, outcome => got.push(outcome));
+  assert.ok(got.length <= 1, "settle은 많아야 한 번");
+  return got[0] ?? { status: "dropped" };
+};
 
 test("요청 하나: 번호를 받으면 찾는 중, 계산은 부를 때 맡기고, 찾으면 찾는 중을 지우고 힌트를 돌려준다", async () => {
   const { calls, request } = fakeRequest();
@@ -63,14 +75,14 @@ test("요청 하나: 번호를 받으면 찾는 중, 계산은 부를 때 맡기
   const ask = s.begin("digit");
   assert.equal(s.finding, "digit");
   assert.equal(calls.length, 0, '"찾는 중"을 그리기 전에는 계산을 맡기지 않는다');
-  const pending = ask(/** @type {any} */ (game), always);
+  const pending = run(ask, /** @type {any} */ (game), always);
   assert.deepEqual([calls.length, calls[0].type, calls[0].game], [1, "digit", game]);
   calls[0].resolve(HINT);
   assert.deepEqual(await pending, { status: "found", hint: HINT });
   assert.equal(s.finding, null);
   assert.equal(s.shown, null, "보이는 힌트는 부르는 쪽이 open으로 연다");
   // 힌트가 없으면 none(찾는 중만 지운다)
-  const empty = s.begin("step")(/** @type {any} */ (game), always);
+  const empty = run(s.begin("step"), /** @type {any} */ (game), always);
   calls[1].resolve(null);
   assert.deepEqual(await empty, { status: "none" });
   assert.equal(s.finding, null);
@@ -86,13 +98,13 @@ test("취소: 계산을 멈추고(신호) 번호를 올린다 — 늦은 성공�
     (/** @type {any} */ c) => c.reject(abortError()),
   ]) {
     let freshCalls = 0;
-    const old = s.begin("digit")(game, () => (freshCalls++, true));
+    const old = run(s.begin("digit"), game, () => (freshCalls++, true));
     const call = /** @type {any} */ (calls.at(-1));
     assert.equal(s.cancel(), true);
     assert.equal(call.signal.aborted, true, "Worker 계산을 멈춘다");
     assert.equal(s.finding, null);
     // 취소 뒤 새 요청이 진행 중일 때 앞 요청이 늦게 끝난다
-    const next = s.begin("step")(game, always);
+    const next = run(s.begin("step"), game, always);
     settle(call);
     assert.deepEqual(await old, { status: "dropped" });
     assert.equal(freshCalls, 0, "번호가 다르면 판·상태 검사까지 가지 않는다");
@@ -101,13 +113,13 @@ test("취소: 계산을 멈추고(신호) 번호를 올린다 — 늦은 성공�
     assert.deepEqual(await next, { status: "found", hint: OTHER });
   }
   // 새 요청 없이 닫기만 해도(힌트 닫기·숫자 넣기) 늦은 성공은 버린다 — 닫은 뒤 힌트가 뜨지 않는다
-  const closed = s.begin("digit")(game, always);
+  const closed = run(s.begin("digit"), game, always);
   s.cancel();
   /** @type {any} */ (calls.at(-1)).resolve(HINT);
   assert.deepEqual(await closed, { status: "dropped" });
   assert.equal(s.finding, null);
   // 찾는 중이 아니면 취소할 것이 없다(끝난 요청의 신호도 건드리지 않는다)
-  const done = s.begin("digit")(game, always);
+  const done = run(s.begin("digit"), game, always);
   const last = /** @type {any} */ (calls.at(-1));
   last.resolve(HINT);
   await done;
@@ -120,8 +132,8 @@ test("요청 경쟁: 다른 종류를 새로 찾으면 앞 요청은 취소하�
     const { calls, request } = fakeRequest();
     const s = createHintSession({ request });
     const game = /** @type {any} */ ({});
-    const first = s.begin("digit")(game, always);
-    const second = s.begin("step")(game, always);
+    const first = run(s.begin("digit"), game, always);
+    const second = run(s.begin("step"), game, always);
     assert.equal(s.finding, "step");
     assert.equal(calls[0].signal.aborted, false, "앞 요청은 취소하지 않는다(기존 계약)");
     if (order === "old-first") {
@@ -146,7 +158,7 @@ test("다른 판·숫자·일시정지(판·상태 검사 실패): 번호가 같
   const state = { game: "a", paused: false };
   let checks = 0;
   const fresh = () => (checks++, state.game === "a" && !state.paused);
-  const pending = s.begin("digit")(/** @type {any} */ ({}), fresh);
+  const pending = run(s.begin("digit"), /** @type {any} */ ({}), fresh);
   state.game = "b";
   assert.equal(checks, 0, "응답 전에는 검사하지 않는다");
   calls[0].resolve(HINT);
@@ -154,14 +166,175 @@ test("다른 판·숫자·일시정지(판·상태 검사 실패): 번호가 같
   assert.equal(checks, 1);
   assert.equal(s.finding, null);
   // 실제 실패는 번호가 같으면 failed, 같은 번호의 AbortError는 실패가 아니다(dropped — 기존 계약 그대로 찾는 중을 지우지 않는다)
-  const failing = s.begin("step")(/** @type {any} */ ({}), always);
+  const failing = run(s.begin("step"), /** @type {any} */ ({}), always);
   calls[1].reject(new Error("Worker 오류"));
   assert.deepEqual(await failing, { status: "failed" });
   assert.equal(s.finding, null);
-  const aborted = s.begin("step")(/** @type {any} */ ({}), always);
+  const aborted = run(s.begin("step"), /** @type {any} */ ({}), always);
   calls[2].reject(abortError());
   assert.deepEqual(await aborted, { status: "dropped" });
   assert.equal(s.finding, "step");
+});
+
+const ALL_CELLS = Array.from({ length: 81 }, (_, i) => i);
+/** depth번 마이크로태스크를 건너뛴 뒤 fn을 부른다(응답 직후 끼어드는 코드를 결정적으로 만든다) */
+const afterMicrotasks = (/** @type {number} */ depth, /** @type {() => void} */ fn) => {
+  let p = Promise.resolve();
+  for (let i = 0; i < depth; i++) p = p.then(() => {});
+  return p.then(fn);
+};
+
+test("검사와 반영 사이에 Promise 경계가 없다(검토 P1): 응답 직후 마이크로태스크로 끼어든 취소·새 요청·판 전환은 늦은 결과를 반영시키지 않는다", async () => {
+  for (const action of ["cancel", "new request", "switch game"])
+    for (let depth = -1; depth <= 6; depth++) {
+      const { calls, request } = fakeRequest();
+      const s = createHintSession({ request });
+      let current = "A";
+      /** @type {string[]} */
+      const log = [];
+      const act = () => {
+        if (action === "cancel") log.push(s.cancel() ? "cancel" : "cancel (nothing to cancel)");
+        else if (action === "new request") {
+          s.begin("step");
+          log.push("new request");
+        } else {
+          current = "B";
+          log.push("switch game");
+        }
+      };
+      const flow = s.begin("digit")(
+        /** @type {any} */ ("A"),
+        () => current === "A",
+        outcome => log.push(outcome.status)
+      );
+      // depth -1: 응답 전에 끝난 행동(기존 계약) · 0 이상: 응답을 받은 같은 작업 안에서 depth번 뒤에 끼어든다
+      if (depth < 0) act();
+      calls[0].resolve(HINT);
+      await Promise.all([flow, depth < 0 ? null : afterMicrotasks(depth, act)]);
+      const where = `${action} @ microtask ${depth}`;
+      if (depth < 0) assert.deepEqual(log, action === "switch game" ? ["switch game", "none"] : [action], where);
+      // 검사·반영이 한 동기 구간이라 끼어든 행동은 늘 반영 뒤에 온다: 취소할 것이 없다는 답은 이미 반영(found)한 뒤에만 나오고,
+      // 부르는 쪽은 그때 보이는 힌트를 닫으면 된다. 새 요청·판 전환 뒤에 앞 결과가 반영되는 순서는 없다
+      else assert.deepEqual(log, ["found", action === "cancel" ? "cancel (nothing to cancel)" : action], where);
+      assert.equal(s.finding, action === "new request" ? "step" : null, where);
+    }
+});
+
+test("반영 중 예외(검토 P2): found 반영이 던지면 번호가 그대로일 때만 실패(failed)로 다시 알린다(기존 hintForward의 try 범위). failed 반영의 예외는 삼키지 않는다", async () => {
+  const { calls, request } = fakeRequest();
+  const s = createHintSession({ request });
+  const game = /** @type {any} */ ({});
+  const boom = new Error("그리기 실패");
+  /** @type {string[]} */
+  const seen = [];
+  const throwing = s.begin("digit")(game, always, outcome => {
+    seen.push(outcome.status);
+    if (outcome.status === "found") throw boom;
+  });
+  calls[0].resolve(HINT);
+  await throwing;
+  assert.deepEqual(seen, ["found", "failed"], "실패 안내로 바꾼다");
+  assert.equal(s.finding, null);
+  // 반영하다 새 요청을 열고 던졌다: 번호가 달라졌으니 새 요청의 표시를 건드리지 않는다(기존 catch의 번호 검사)
+  seen.length = 0;
+  const replaced = s.begin("digit")(game, always, outcome => {
+    seen.push(outcome.status);
+    s.begin("step");
+    throw boom;
+  });
+  calls[1].resolve(HINT);
+  await replaced;
+  assert.deepEqual(seen, ["found"]);
+  assert.equal(s.finding, "step");
+  // 실패를 알리다 던진 예외는 그대로 올라간다(기존 catch 안의 그리기 예외와 같다)
+  const failing = s.begin("digit")(game, always, () => {
+    throw boom;
+  });
+  /** @type {any} */ (calls.at(-1)).reject(new Error("Worker 오류"));
+  await assert.rejects(failing, boom);
+});
+
+test("소유 경계(검토 P2): 넘긴 원본·읽은 값을 밖에서 바꿔도 세션 상태는 그대로다. core에서 빌린 hint·장면 그림은 얼리지 않는 같은 참조다", () => {
+  const s = createHintSession({ request: fakeRequest().request });
+  const visual = { units: [], cells: [3], cands: [], links: [] };
+  const scene = /** @type {any} */ ({ step: { technique: "single" } });
+  /** @type {any} */
+  const state = {
+    type: "step",
+    hint: HINT,
+    revision: "r1",
+    frames: [
+      { title: "a", text: "", visual, part: { title: "p", detail: "d" } },
+      { title: "b", text: "", visual },
+    ],
+    groups: [{ title: "a", detail: "", start: 0, count: 2 }],
+    staged: 0,
+    scenes: [scene],
+    view: { head: 5, selection: [5, 6] },
+  };
+  s.open(state);
+  // 넘긴 쪽이 원본을 바꾼다
+  state.view.selection.push(7);
+  state.view.head = 1;
+  state.frames[0].title = "x";
+  state.frames[0].part.title = "x";
+  state.frames.push({ title: "c", text: "", visual });
+  state.groups[0].start = 9;
+  state.scenes.length = 0;
+  const shown = /** @type {any} */ (s.shown);
+  assert.deepEqual(shown.view, { head: 5, selection: [5, 6] });
+  assert.deepEqual(
+    shown.frames.map((/** @type {any} */ f) => f.title),
+    ["a", "b"]
+  );
+  assert.deepEqual(
+    [shown.frames[0].part, shown.groups[0].start, shown.scenes],
+    [{ title: "p", detail: "d" }, 0, [scene]]
+  );
+  // 읽은 쪽은 바꿀 수 없다(얕은 동결이 아니라 세션이 쥔 층마다 얼렸다)
+  for (const mutate of [
+    () => shown.view.selection.push(1),
+    () => (shown.view.head = 0),
+    () => shown.frames.push({}),
+    () => (shown.frames[0].title = "x"),
+    () => (shown.frames[0].part.detail = "x"),
+    () => shown.groups.pop(),
+    () => (shown.groups[0].count = 9),
+    () => shown.scenes.push({}),
+  ])
+    assert.throws(mutate, TypeError);
+  assert.deepEqual([shown.view.selection, shown.frames.length, shown.groups[0].count], [[5, 6], 2, 2]);
+  // core에서 빌린 것은 복사·동결하지 않는다(읽기 전용 약속)
+  assert.deepEqual(
+    [shown.hint === HINT, shown.frames[0].visual === visual, shown.scenes[0] === scene],
+    [true, true, true]
+  );
+  assert.deepEqual([Object.isFrozen(HINT), Object.isFrozen(visual), Object.isFrozen(scene)], [false, false, false]);
+  // 장면을 옮겨도 같은 장면 배열(카드 측정 캐시가 정체로 비교한다)
+  s.goTo(1);
+  assert.equal(s.shown?.frames, shown.frames);
+  // 다시 계획한 장면도 복사해 얼린다
+  /** @type {any} */
+  const plan = {
+    frames: [{ title: "y", text: "", visual }],
+    groups: [{ title: "y", detail: "", start: 0, count: 1 }],
+    staged: 0,
+  };
+  s.replan(plan, 0);
+  plan.frames[0].title = "z";
+  plan.groups.length = 0;
+  const replanned = /** @type {any} */ (s.shown);
+  assert.deepEqual([replanned.frames[0].title, replanned.groups.length], ["y", 1]);
+  assert.ok(
+    Object.isFrozen(replanned.frames) && Object.isFrozen(replanned.frames[0]) && Object.isFrozen(replanned.groups)
+  );
+  // 흐린 칸: 넘긴 Set을 나중에 바꿔도 그대로, 밖으로는 칸마다 묻기만 한다
+  const cells = new Set([1, 2]);
+  s.ghost(cells);
+  cells.add(3);
+  cells.delete(1);
+  assert.deepEqual(ALL_CELLS.filter(s.isGhosted), [1, 2]);
+  assert.equal("ghosted" in s, false, "안의 Set을 내주는 조회가 없다");
 });
 
 /** 보이는 힌트 하나(장면 3개) */
@@ -209,10 +382,14 @@ test("보이는 힌트: 얼린 객체로 열고, 장면·근거 보기·다시 �
   );
   assert.equal(opened.scene, 0, "앞서 읽은 객체는 바뀌지 않는다");
   s.ghost(new Set([1, 2]));
-  assert.deepEqual([...s.ghosted], [1, 2]);
-  assert.equal(s.close(), view);
+  assert.deepEqual(ALL_CELLS.filter(s.isGhosted), [1, 2]);
+  // 닫으면 직전 맥락을 돌려준다. view는 open이 복사해 얼려 쥐므로(검토 P2: 넘긴 원본을 바꿔도 세션이 오염되지 않는다) 같은 참조가 아니라
+  // 같은 값·얼린 객체다 — 원본과의 분리는 "소유 경계" 시험이 따로 본다
+  const closed = s.close();
+  assert.deepEqual(closed, view);
+  assert.ok(closed && Object.isFrozen(closed) && Object.isFrozen(closed.selection));
   assert.equal(s.shown, null);
-  assert.equal(s.ghosted.size, 0);
+  assert.deepEqual(ALL_CELLS.filter(s.isGhosted), []);
 });
 
 test("힌트 횟수: 같은 판 상태(revision)는 한 번만 세고, 판이 바뀌면(forget) 다시 센다 — 세지 않을 힌트는 부르는 쪽이 tally를 부르지 않는다", () => {
@@ -234,13 +411,13 @@ test("실제 Worker 연결: 취소하면 계산 중인 Worker를 끝내고 결�
   const s = createHintSession();
   const game = createGame(4242, "easy");
   const fresh = () => true;
-  const first = s.begin("digit")(game, fresh);
+  const first = run(s.begin("digit"), game, fresh);
   const w = /** @type {FakeWorker} */ (FakeWorker.all.at(-1));
   assert.equal(w.sent.at(-1).task, "hint");
   assert.equal(s.cancel(), true);
   assert.deepEqual(await first, { status: "dropped" });
   assert.equal(w.terminated, true, "계산 중인 Worker를 끝낸다");
-  const second = s.begin("step")(game, fresh);
+  const second = run(s.begin("step"), game, fresh);
   const next = /** @type {FakeWorker} */ (FakeWorker.all.at(-1));
   assert.notEqual(next, w);
   assert.equal(next.sent.at(-1).task, "nextStep");

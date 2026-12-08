@@ -500,3 +500,56 @@ test("힌트 요청 경쟁(AICO-04C): 찾는 중에 다른 종류를 누르면 �
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test("힌트 응답 직후 끼어든 닫기(AICO-04C 검토 P1): Worker 응답을 받은 같은 작업에서 마이크로태스크 몇 번 뒤에 Esc를 눌러도 닫은 힌트가 다시 뜨지 않는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  // 앱의 Worker onmessage를 감싸, 응답을 넘긴 직후 같은 작업 안에서 depth번 마이크로태스크 뒤에 Esc를 보낸다(사용자 입력으로는 만들 수 없는
+  // 순서를 결정적으로 만든다). 기준 main처럼 검사와 반영이 한 동기 구간이면 어느 depth든 힌트를 보인 뒤에 닫는다
+  await page.addInitScript(() => {
+    const desc = /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(Worker.prototype, "onmessage"));
+    window.__escapeAfter = -1;
+    window.__replies = 0;
+    Object.defineProperty(Worker.prototype, "onmessage", {
+      configurable: true,
+      get() {
+        return desc.get?.call(this);
+      },
+      set(handler) {
+        desc.set?.call(
+          this,
+          handler &&
+            ((/** @type {MessageEvent} */ e) => {
+              handler.call(this, e);
+              const depth = window.__escapeAfter;
+              if (depth < 0) return;
+              window.__escapeAfter = -1;
+              window.__replies += 1;
+              let p = Promise.resolve();
+              for (let i = 0; i < depth; i++) p = p.then(() => {});
+              p.then(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+            })
+        );
+      },
+    });
+  });
+  await page.reload();
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  const { puzzle } = await openPuzzle(page);
+  await cell(page, puzzle.indexOf(0)).click();
+  const card = page.locator("#hint-card");
+  for (let depth = 0; depth <= 6; depth++) {
+    await page.evaluate(d => {
+      window.__escapeAfter = d;
+    }, depth);
+    await page.keyboard.press("h");
+    await page.waitForFunction(n => window.__replies >= n, depth + 1);
+    await page.waitForTimeout(150);
+    const where = `microtask ${depth}`;
+    assert.equal(await page.locator("body[data-screen='play']").count(), 1, `${where}: 판에 머문다`);
+    assert.equal(await card.isHidden(), true, `${where}: 닫은 힌트가 다시 뜨지 않는다`);
+    assert.doesNotMatch(await hintFeedback(page), /찾는 중/, where);
+    assert.equal(await page.locator("#hint").isDisabled(), false, `${where}: 찾는 중이 남지 않는다`);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
