@@ -53,4 +53,4 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ main.js · Worke
 
 ## 탐색 규칙
 
-기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/core/hint-explanation.js` 약 60KB — 공용 표현·참조 해석·기초 해법·Fish·Wing·유일해·색칠 계열은 `js/core/explanation/`, `js/ui/game.js` 약 76KB·1,900줄, `js/main.js` 약 43KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.
+기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/core/hint-explanation.js` 약 45KB — 공용 표현·참조 해석·기초 해법·Fish·Wing·유일해·색칠·ALS 계열은 `js/core/explanation/`, `js/ui/game.js` 약 76KB·1,900줄, `js/main.js` 약 43KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.
