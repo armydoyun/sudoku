@@ -14,18 +14,18 @@ export const VIEW_SAVE_DELAY = 600;
  *   capture: () => PlayView,
  *   current: () => Game | null,
  *   save: (g: Game) => void,
- *   delay?: number,
  * }} o capture: 지금 탐색 맥락(힌트를 보는 중이면 힌트 직전 맥락) ·
- *   current: 맥락만 저장해도 되는 지금 판(판이 없거나 편집·완료 중이면 null) · save: 판 저장(saveGame — 다시 stamp를 부른다)
+ *   current: 맥락만 저장해도 되는 지금 판(판이 없거나 편집·완료 중이면 null) · save: 판 저장(saveGame — 다시 stamp를 부른다).
+ *   기다리는 시간은 VIEW_SAVE_DELAY 하나뿐이다
  */
-export const createViewSave = ({ capture, current, save, delay = VIEW_SAVE_DELAY }) => {
+export const createViewSave = ({ capture, current, save }) => {
   /** 마지막으로 저장한 탐색 맥락(JSON) — 같으면 다시 쓰지 않는다 */
   let saved = "";
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
   const snapshot = () => normalizeView(capture());
 
-  return Object.freeze({
+  return {
     /**
      * 판을 저장하기 직전: 지금 맥락을 판에 적고(없으면 지운다) 저장한 것으로 기억하며, 기다리던 저장을 취소한다
      * @param {Game} g 지금 판
@@ -49,13 +49,13 @@ export const createViewSave = ({ capture, current, save, delay = VIEW_SAVE_DELAY
       clearTimeout(timer);
       timer = setTimeout(() => {
         if (current() === g) save(g);
-      }, delay);
+      }, VIEW_SAVE_DELAY);
     },
     /** 기다리던 저장을 버린다(판을 떠나거나 바꿀 때) */
     cancel: () => {
       clearTimeout(timer);
     },
-  });
+  };
 };
 
 /** @typedef {ReturnType<typeof createViewSave>} ViewSave */

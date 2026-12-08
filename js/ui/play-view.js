@@ -75,10 +75,23 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
     head = at;
   };
 
+  /**
+   * 힌트를 닫을 때·재개할 때: 저장한 기준 셀·선택(순서 그대로)으로 돌아간다. 힌트를 닫을 때 모드·강조는 힌트가 바꾸지 않으므로 그대로
+   * @param {Pick<PlayView, "head" | "selection">} view
+   */
+  const restoreSelection = view => {
+    selection = new Set(view.selection);
+    head = view.head;
+  };
+
   return Object.freeze({
     /** 기준 셀(-1은 없음) */
     get head() {
       return head;
+    },
+    /** 포커스·키보드 이동의 기준 칸: 기준 셀, 없으면 첫 칸(0) */
+    get cursor() {
+      return head < 0 ? 0 : head;
     },
     /** 고른 칸(넣은 순서). 바꾸려면 아래 명령을 쓴다 @returns {ReadonlySet<number>} */
     get selection() {
@@ -129,14 +142,7 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
       add(i);
     },
     selectGroup,
-    /**
-     * 힌트를 닫을 때: 힌트를 열기 직전의 기준 셀·선택(순서 그대로)으로 돌아간다. 모드·강조는 힌트가 바꾸지 않으므로 그대로
-     * @param {Pick<PlayView, "head" | "selection">} view
-     */
-    restoreSelection: view => {
-      head = view.head;
-      selection = new Set(view.selection);
-    },
+    restoreSelection,
     /** 다중 선택 모드를 켜고 끈다. 끄면 기준 셀 하나만 남긴다(기준 셀이 없으면 선택 그대로) @param {boolean} on */
     setMulti: on => {
       multi = on;
@@ -204,23 +210,24 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
     },
     /**
      * 후보 위치 보기를 켜고 끈다. 켤 때만 처음 강조할 숫자를 묻는다(0이면 아무것도 강조하지 않은 채 켜진다)
-     * @param {() => number} initialDigit
+     * @param {() => number} initialDigit @returns {boolean} 켜졌는가
      */
     toggleCandidateView: initialDigit => {
       candidateMask = candidateMask === null ? (1 << initialDigit()) >>> 1 : null;
       multiCandidate = false;
+      return candidateMask !== null;
     },
     toggleMultiCandidate: () => {
       multiCandidate = !multiCandidate;
     },
     /**
      * 후보 위치 보기에서 숫자를 누른다: 더하기(extend·다중 강조)거나, 그 숫자만(다시 누르면 아무것도). 보기가 꺼져 있으면 그대로
-     * @param {number} digit @param {boolean} extend
+     * @param {number} digit @param {boolean} extend @returns {number | null} 지금 강조 비트(꺼져 있으면 null)
      */
     inspect: (digit, extend) => {
-      if (candidateMask === null) return;
+      if (candidateMask === null) return null;
       const bit = 1 << (digit - 1);
-      candidateMask = extend || multiCandidate ? candidateMask ^ bit : candidateMask === bit ? 0 : bit;
+      return (candidateMask = extend || multiCandidate ? candidateMask ^ bit : candidateMask === bit ? 0 : bit);
     },
 
     // ---- 판 수명·저장 ----
@@ -259,8 +266,7 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
      * @param {PlayView} view normalizeView를 거친 값
      */
     apply: view => {
-      selection = new Set(view.selection);
-      head = view.head;
+      restoreSelection(view);
       mode = eliminates() && view.mode === "value" ? "note" : view.mode;
       // 재개 후 첫 칸 누르기는 선택이다. 숫자는 그 화면에서 다시 고른다.
       activeDigit = 0;

@@ -33,6 +33,9 @@ test("탐색 상태는 읽기 속성만 보인다: 대입·Set 직접 변경 대
     /** @type {any} */ (nav).head = 3;
   }, TypeError);
   assert.equal(nav.head, -1);
+  assert.equal(nav.cursor, 0, "기준 셀이 없으면 포커스 기준은 첫 칸");
+  nav.selectOnly(40);
+  assert.equal(nav.cursor, 40);
 });
 
 test("선택 집합은 조작 순서를 지킨다: 다시 더하면 맨 끝, 빼면 남은 마지막 칸이 기준 셀, 마지막 한 칸은 남는다", () => {
@@ -133,11 +136,14 @@ test("입력·선택·강조는 서로 독립이다: 모드 전환은 선택·�
 test("후보 위치 보기: 켤 때만 처음 숫자를 묻고, 0(고른 숫자 없음)과 null(꺼짐)을 구별한다", () => {
   const { nav } = setup();
   let asked = 0;
-  nav.inspect(3, false);
+  assert.equal(nav.inspect(3, false), null);
   assert.equal(nav.candidateMask, null, "꺼져 있으면 누름을 무시한다");
-  nav.toggleCandidateView(() => (asked++, 0));
+  assert.equal(
+    nav.toggleCandidateView(() => (asked++, 0)),
+    true
+  );
   assert.equal(nav.candidateMask, 0, "강조할 메모가 없으면 0으로 켜진다");
-  nav.inspect(3, false);
+  assert.equal(nav.inspect(3, false), 0b100, "inspect는 지금 강조 비트를 돌려준다");
   assert.equal(nav.candidateMask, 0b100);
   nav.inspect(3, false);
   assert.equal(nav.candidateMask, 0, "같은 숫자를 다시 누르면 아무것도");
@@ -147,7 +153,10 @@ test("후보 위치 보기: 켤 때만 처음 숫자를 묻고, 0(고른 숫자 
   nav.toggleMultiCandidate();
   nav.inspect(3, false);
   assert.equal(nav.candidateMask, 0b10000, "다중 강조는 Shift 없이도 더하고 뺀다");
-  nav.toggleCandidateView(() => (asked++, 9));
+  assert.equal(
+    nav.toggleCandidateView(() => (asked++, 9)),
+    false
+  );
   assert.equal(nav.candidateMask, null);
   assert.equal(nav.multiCandidate, false, "켜고 끌 때 다중 강조는 꺼진다");
   assert.equal(asked, 1, "끌 때는 처음 숫자를 묻지 않는다");

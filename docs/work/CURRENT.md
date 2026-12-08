@@ -57,3 +57,9 @@
 1. `unit/play-clock` "ticker 중복 검출(04A 후속)" 1개 추가: HUD 칸 쓰기 횟수를 세는 가짜 칸으로 흐르는 동안 1초에 4번, 멈춘 동안 0번, 이유가 남으면 0번, 다시 흐르면 4번(중복 release·다른 이유 넣고 빼기를 섞어도). 변이(이미 도는 ticker 검사 제거)에서 실패 확인. 기존 ticker 시험은 그대로.
 2. 결과 카드 계약: 기존 근거는 `browser/cycle` "새 판을 못 만들면 풀던 판이 그대로…"(실패 뒤 카드 유지·다시 누를 수 있음·기록 한 번)였지만 잠금 중 연타·포커스 복귀를 직접 보지 않았다. `browser/cycle` "결과 카드 잠금(AICO-04A 후속)" 1개 추가: 응답을 붙잡는 가짜 Worker로 같은 틱에 다음 버튼 두 번 + 메뉴 버튼 → 결과 카드 버튼 모두 잠김·만들기 요청(`puzzle`) 한 번·화면 그대로, 실패 뒤 잠근 버튼만 풀림·포커스는 누른 버튼(`result-next`, 누르기 전 포커스는 `result-home`)·완료 기록 한 번. 변이(`back.focus()` 제거, `lock(true)` 제거)에서 각각 실패 확인.
 3. `docs/README.md`에 AICO_04_BLUEPRINT 연결(B1 커밋). 4. ROADMAP 04A 병합(PR #112)·04B 진행(B1 커밋).
+
+## 배포본 크기 예산 (최종 검증에서 발견·해결)
+
+- `1854a9a` 전체 실행에서 `unit/build` "index.html은 CSS·JS·아이콘을 모두 품는다"가 실패했다: 배포본 461,379 bytes > 한도 450 KiB(460,800). 기준 `202f247`은 458,965(여유 1,835). 새 모듈의 읽기 속성·명령 이름은 축소되지 않고(속성 이름), `game.js`의 `nav.x` 읽기 약 200곳이 지역 변수보다 길어 +2,414 bytes가 됐다. 한도는 바꾸지 않았다.
+- 줄인 방법(동작 그대로, 읽기 위치만): render·`input`·`paint`·`renderDigits`·`noteKeyState`·`initialCandidateDigit`·칸 pointerdown/click·`onKey` 분기·`move`·`selectMatchingCells`에서 명령보다 먼저 읽는 값을 한 번에 읽는다(render는 `dropActiveDigit` 뒤에 읽고, 그 아래에서 바뀌는 `removeNotes`는 `nav`에서 바로 읽는다). `toggleCandidateView`는 켜졌는지, `inspect`는 강조 비트를 돌려준다(명령 뒤 다시 읽지 않게). 읽기 `cursor`(기준 셀, 없으면 0)와 `focusCursor()`, 기존 `refocus()` 재사용(`finishDrag`·`showHint` 닫기 뒤·`checkCustom`·`edit`·`start` — 모두 기준 셀이 0 이상인 자리). `apply`가 `restoreSelection`을 다시 쓴다. `createViewSave`의 `delay` 인자·`Object.freeze` 제거(상태를 내보이지 않는 객체), `captureView`를 `nav` 옆으로 옮겨 그대로 넘긴다. 힌트 코드의 지역 `const nav = $("hint-nav")`는 새 소유자를 가리므로 `hintNav`로 바꿨다(그 블록만).
+- 결과: 460,788 bytes(여유 12). `game.js` 번들 몫 −456, 새 모듈 +2,285. **남은 위험: 04C 이후 코드가 늘면 이 시험이 실패한다 — 예산 조정 또는 다른 곳 축소는 조율자 결정.**
