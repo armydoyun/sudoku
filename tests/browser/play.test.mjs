@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { canPlace } from "../../js/core/sudoku.js";
+import { ACTIONS, DEFAULT_KEYMAP } from "../../js/input/keymap.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
 import {
   createOpenApp,
@@ -1255,5 +1256,62 @@ test("입력 경로(AICO-04D): 숫자 키·숫자 패드·칸 옆 숫자판은 �
   }
   assert.deepEqual(results[1], results[0], "패드 = 키");
   assert.deepEqual(results[2], results[0], "칸 옆 숫자판 = 키");
+  assert.deepEqual(errors, []);
+});
+
+test("키 동작(AICO-04D): 기본 키 배치의 모든 동작이 판에서 처리되고, 상태를 되돌리는 키도 처리된다", async t => {
+  const { ctx, page, errors } = await openApp();
+  t.after(() => ctx.close());
+  await openPuzzle(page);
+  // onKey(document)가 처리한 키는 기본 동작을 막는다 — 그 뒤(window)에서 결과를 적는다
+  await page.evaluate(() => {
+    window.__keys = [];
+    window.addEventListener("keydown", e => window.__keys.push([e.code, e.defaultPrevented]));
+  });
+  const handled = async code => {
+    await page.keyboard.press(code);
+    const last = await page.evaluate(() => window.__keys.at(-1));
+    assert.deepEqual(last, [code, true], code);
+  };
+  const shown = id => page.locator(id).isVisible();
+  /** @type {Record<string, () => Promise<void>>} 동작 뒤 처음 상태로 되돌리기(그 키도 처리돼야 한다) */
+  const restore = {
+    NOTE: () => handled("KeyN"),
+    SELECT_ROW: () => handled("Escape"),
+    SELECT_COL: () => handled("Escape"),
+    SELECT_BOX: () => handled("Escape"),
+    HINT: async () => {
+      await waitHint(page);
+      await handled("Escape");
+    },
+    NEXT_STEP: async () => {
+      await waitHint(page);
+      await handled("Escape");
+    },
+    FILL: async () => {
+      await page.keyboard.press("Control+KeyZ");
+    },
+    COLOR: () => handled("KeyK"),
+    CANDIDATE_MAP: () => handled("KeyV"),
+    TOOLS: async () => {
+      assert.equal(await page.locator("#play-tools").evaluate(d => d.open), true);
+      await page.keyboard.press("Escape");
+      assert.equal(await page.locator("#play-tools").evaluate(d => d.open), false);
+      await page.locator(".cell.is-selected").first().focus();
+    },
+    PAUSE: async () => {
+      assert.equal(await shown("#pause-card"), true);
+      await handled("KeyP");
+      assert.equal(await shown("#pause-card"), false);
+    },
+  };
+  // 키 설정 창·키 안내가 보여 주는 동작 목록 그대로(js/input/keymap.js ACTIONS)
+  const ids = ACTIONS.map(a => a.id);
+  assert.equal(ids.length, 18);
+  for (const id of ids) {
+    await handled(DEFAULT_KEYMAP[id][0]);
+    await restore[id]?.();
+  }
+  assert.equal(await page.locator(".cell.is-selected").count(), 1);
   assert.deepEqual(errors, []);
 });
