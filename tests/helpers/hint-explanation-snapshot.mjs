@@ -272,7 +272,7 @@ export const explainMismatch = (id, want, got) => {
 
 /**
  * 기준 지문(baseline)과 지금 지문(now)을 비교해 문제 목록을 만든다. 도구 check와 시험이 같은 계약을 쓴다.
- * 전체 비교(only 없음)는 양쪽에서 사라진 사례·참조 해석 사례도 문제로 센다. only가 있으면 일치한 사례가 하나도 없을 때 문제다.
+ * 사라진 사례·참조 해석 사례도 문제로 센다(only가 있으면 그 접두로 시작하는 것만). only가 있으면 일치한 사례가 하나도 없을 때도 문제다.
  * @param {{ isExpertTechnique: Record<string, boolean>, refs: Record<string, string>, cases: Record<string, string> }} baseline
  * @param {{ cases: Record<string, string>, refs: Record<string, string>, expert: Record<string, boolean>, changed: string[] }} now
  * @param {string} [only]
@@ -287,16 +287,15 @@ export const compareToBaseline = (baseline, now, only) => {
     if (want === undefined) problems.push(`${id}: 기준에 없는 사례`);
     else if (want !== print) problems.push(explainMismatch(id, want, print));
   }
-  if (!only)
-    for (const id of Object.keys(baseline.cases))
-      if (!(id in now.cases)) problems.push(`${id}: 코퍼스에서 사라진 사례`);
+  // 국소 비교(--only)도 그 접두로 시작하는 기준 사례가 빠지면 잡는다(접두 밖 사례는 보지 않는다)
+  for (const id of Object.keys(baseline.cases))
+    if ((!only || id.startsWith(only)) && !(id in now.cases)) problems.push(`${id}: 코퍼스에서 사라진 사례`);
   for (const [id, print] of Object.entries(now.refs)) {
     if (baseline.refs[id] === undefined) problems.push(`${id}: 기준에 없는 참조 해석 사례`);
     else if (baseline.refs[id] !== print) problems.push(`${id}: 참조 해석 지문 ${baseline.refs[id]} → ${print}`);
   }
-  if (!only)
-    for (const id of Object.keys(baseline.refs))
-      if (!(id in now.refs)) problems.push(`${id}: 코퍼스에서 사라진 참조 해석 사례`);
+  for (const id of Object.keys(baseline.refs))
+    if ((!only || id.startsWith(only)) && !(id in now.refs)) problems.push(`${id}: 코퍼스에서 사라진 참조 해석 사례`);
   if (JSON.stringify(baseline.isExpertTechnique) !== JSON.stringify(now.expert))
     problems.push("isExpertTechnique 결과가 다르다");
   problems.push(...now.changed.map(line => `입력 변경 ${line}`));

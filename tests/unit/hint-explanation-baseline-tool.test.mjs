@@ -1,5 +1,6 @@
 // 힌트 설명 기준 도구의 안전장치(AICO-05B 05A 후속): write가 실제 기준 구현(Git HEAD·변경 없음)만 받고, --only와 못 쓰며,
 // 국소 check/diff가 0개를 비교하고 통과하지 않으며, 전체 check가 사라진 참조 해석 사례도 잡고, 참조 해석 사례의 입력이 그대로인지 본다.
+// AICO-05F: Git 상태를 읽지 못하면 쓰지 않고, 기준 구현이 확인한 폴더 밖·추적 안 된 파일을 import하면 쓰지 않으며, 국소 비교도 접두 안의 빠진 사례를 잡는다.
 // 기준 지문 파일(tests/fixtures/hint-explanation.baseline.json)은 읽기만 한다 — write의 성공 사례도 임시 파일(--out)에 쓴다.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,9 +22,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hint-baseline-tool-"));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 /** 도구를 실행해 { code, out } 를 돌려준다(실패도 던지지 않는다) */
-const runTool = async (/** @type {string[]} */ ...args) => {
+const runTool = async (/** @type {string[]} */ ...args) => runToolEnv(process.env, ...args);
+/** 환경 변수를 바꿔 도구를 실행한다 @param {NodeJS.ProcessEnv} env @param {string[]} args */
+const runToolEnv = async (env, ...args) => {
   try {
-    const { stdout, stderr } = await promisify(execFile)(process.execPath, [TOOL, ...args], { maxBuffer: 1 << 26 });
+    const { stdout, stderr } = await promisify(execFile)(process.execPath, [TOOL, ...args], {
+      maxBuffer: 1 << 26,
+      env,
+    });
     return { code: 0, out: stdout + stderr };
   } catch (error) {
     const e = /** @type {{ code?: number, stdout?: string, stderr?: string }} */ (error);
@@ -159,6 +165,98 @@ test("기준 도구 diff: --only가 일치하는 사례를 하나도 못 찾으�
   assert.match(out, /일치하는 사례가 없다/);
 });
 
+test("기준 도구 check: --only가 일치하는 사례를 하나도 못 찾으면 실패한다", async () => {
+  const { code, out } = await runTool("check", "--only", "no-such-case/");
+  assert.equal(code, 1, out);
+  assert.match(out, /일치하는 사례가 없다/);
+});
+
+/** 이름이 git인 감싸개: status 명령만 실패시키고 나머지는 진짜 git에 넘긴다 */
+const failingStatusPath = () => {
+  const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const bin = path.join(tmp, "fake-git-bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(
+    path.join(bin, "git"),
+    `#!/bin/sh\nfor a in "$@"; do [ "$a" = status ] && { echo "fatal: status 실패 흉내" >&2; exit 128; }; done\nexec "${real}" "$@"\n`,
+    { mode: 0o755 }
+  );
+  return `${bin}${path.delimiter}${process.env.PATH}`;
+};
+
+test("기준 도구 write: Git 상태 조회가 실패하면 깨끗하다고 보지 않고 거부한다", async () => {
+  const other = path.join(tmp, "status-fail.json");
+  const result = await runToolEnv(
+    { ...process.env, PATH: failingStatusPath() },
+    "write",
+    "--impl",
+    good.impl,
+    "--i-am-at-baseline",
+    good.head,
+    "--out",
+    other
+  );
+  assert.equal(result.code, 2, result.out);
+  assert.match(result.out, /Git 상태를 읽지 못했다/);
+  assert.equal(fs.existsSync(other), false);
+});
+
+test("기준 도구 write: 기준 구현이 확인한 폴더 밖이나 Git이 추적하지 않는(무시된) 파일을 import하면 거부한다", async () => {
+  const other = path.join(tmp, "reach.json");
+  const commit = (/** @type {string} */ root) =>
+    execFileSync("git", [
+      "-C",
+      root,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-q",
+      "-am",
+      "next",
+    ]);
+  const head = (/** @type {string} */ root) =>
+    execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const outside = makeWorktree("outside");
+  fs.writeFileSync(path.join(outside.root, "js/outside.js"), "export const outside = 1;\n");
+  fs.appendFileSync(outside.impl, '\nexport { outside } from "../outside.js";\n');
+  execFileSync("git", ["-C", outside.root, "add", "-A"]);
+  commit(outside.root);
+  const far = await runTool("write", "--impl", outside.impl, "--i-am-at-baseline", head(outside.root), "--out", other);
+  assert.equal(far.code, 2, far.out);
+  assert.match(far.out, /확인한 폴더.* 밖 파일을 import한다/);
+  const ignored = makeWorktree("ignored");
+  fs.writeFileSync(path.join(ignored.root, ".gitignore"), "ignored.js\n");
+  fs.writeFileSync(path.join(ignored.root, "js/core/ignored.js"), "export const ignored = 1;\n");
+  fs.appendFileSync(ignored.impl, '\nexport { ignored } from "./ignored.js";\n');
+  execFileSync("git", ["-C", ignored.root, "add", "-A"]);
+  commit(ignored.root);
+  const hidden = await runTool(
+    "write",
+    "--impl",
+    ignored.impl,
+    "--i-am-at-baseline",
+    head(ignored.root),
+    "--out",
+    other
+  );
+  assert.equal(hidden.code, 2, hidden.out);
+  assert.match(hidden.out, /Git이 추적하지 않는 파일이 있다/);
+  assert.equal(fs.existsSync(other), false);
+});
+
+test("기준 도구 write --variants: 이미 있는 민감도 기대값 파일에는 --replace 없이 쓰지 않는다", async () => {
+  const file = new URL("../fixtures/hint-explanation.variants.json", import.meta.url);
+  const before = fs.readFileSync(file, "utf8");
+  const exists = await runTool("write", "--variants", "--impl", good.impl, "--i-am-at-baseline", good.head);
+  assert.equal(exists.code, 2, exists.out);
+  assert.match(exists.out, /이미 있다/);
+  assert.equal(fs.readFileSync(file, "utf8"), before);
+});
+
 /** 기준 지문에서 now를 만든다(전체 비교용 — 코퍼스를 다시 돌리지 않는다) */
 const nowFrom = () => ({
   cases: { ...baseline.cases },
@@ -199,6 +297,30 @@ test("기준 비교 계약: 국소 비교(--only)는 나머지 사례를 사라�
   const problems = compareToBaseline(baseline, none, "no-such-case/");
   assert.equal(problems.length, 1);
   assert.match(problems[0], /일치하는 사례가 없다/);
+});
+
+test("기준 비교 계약: 국소 비교(--only)도 그 접두로 시작하는 기준 사례·참조 사례가 빠지면 잡는다", () => {
+  const prefix = "practice/x-wing#";
+  const ids = Object.keys(baseline.cases).filter(id => id.startsWith(prefix));
+  assert.ok(ids.length >= 2, prefix);
+  const partial = {
+    cases: Object.fromEntries(ids.slice(1).map(id => [id, baseline.cases[id]])),
+    refs: {},
+    expert: baseline.isExpertTechnique,
+    changed: [],
+  };
+  assert.deepEqual(compareToBaseline(baseline, partial, prefix), [`${ids[0]}: 코퍼스에서 사라진 사례`]);
+  const refIds = Object.keys(baseline.refs).filter(id => id.startsWith("refs/this-"));
+  assert.ok(refIds.length >= 2);
+  const partialRefs = {
+    cases: {},
+    refs: Object.fromEntries(refIds.slice(1).map(id => [id, baseline.refs[id]])),
+    expert: baseline.isExpertTechnique,
+    changed: [],
+  };
+  assert.deepEqual(compareToBaseline(baseline, partialRefs, "refs/this-"), [
+    `${refIds[0]}: 코퍼스에서 사라진 참조 해석 사례`,
+  ]);
 });
 
 test("참조 해석 전용 사례: 호출 전후로 입력(visual)이 바뀌지 않는다 — 바뀌면 호출 이름을 남긴다", () => {

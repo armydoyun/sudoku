@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05F — 공개 조립·전체 동등성 최종 검토 ([설계서](../AICO_05_BLUEPRINT.md) §4 05F) |
-| Status | IN PROGRESS — F0~F2 완료, F3 진행 |
+| Status | IN PROGRESS — F0~F3 완료, F4 진행 |
 | Branch | `claude/practical-edison-dfqgkw` → `main` |
 | Base SHA | `96bee63` (PR #123 = AICO-05E 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
 | PR | 첫 푸시 뒤 Draft 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
@@ -40,3 +40,20 @@
 - 미실행 범위(코퍼스+참조, 기준 코드, 인접 범위를 합치면 32 = CORPUS의 34): 민감도 사례로 26곳 도달. 남은 6곳: **56**(`count` ≥ 10) — ALS 묶음 칸을 10칸 이상으로 늘린 입력에서 공개 API로 닿지만(탐색 17,016입력 중 확인) 잘못된 묶음에서만 나는 숫자 표기라 CI에 넣지 않음. **123**(`resultFrame` `?? frame("")`) — `lessonOf`의 모든 갈래가 장면 하나 이상을 담은 배열 리터럴을 돌려주거나 던진다(espree로 해법 모듈 `explain*` 25개의 return 확인, 변이 17,016입력에서 빈 lesson 0) → 닿지 않음. **1582·1646·1664** — 05E 분석 그대로(공개 API로 닿지 않음: 기하 전수·`explainNet`이 먼저 던짐). **2313**(`mergedPart` `return null`) — 두 호출처가 `wings.length === 2`·`groups.size === 2`일 때만 부른다 → 닿지 않음.
 - **검출력**(HEAD 코드 사본에 한 가지씩, 확인 뒤 사본 삭제 — 저장소 `js/` 변경 0): 24종 모두 기존 기준 지문 1,418+7은 **0개 차이(못 잡음)**, 민감도 사례는 1~3개 차이로 **모두 잡음**. 목록: W-Wing '그 단위'·UR 바닥 문장·BUG 구분자·같은 칸 충돌 문장·`?? falseRole`→"b"·거짓 역할 b→a·Simple Colors/Medusa fallback·colorTrap `[]`·strongReason 문장·ALS-XZ guard에서 `x !== undefined` 빼기·ALS 체인 guard `>= 2`→`>= 0`·`alsLinks ?? []`→`?? [0]`·alsFrame `""`·strongText/weakText fallback 문장·묶음 약한 링크 `faint: true`→`false`·kite '한 단위'·`: single`·같은 단위 모순 문장·`choices[0]`→`choices[1]`·분기 근거 없음 `""`·SK `[]`→`[frame("")]`·SK 요약 `""`→`" "`.
 - **실행 ≠ 검출**: ALS-XZ·ALS 체인 guard 조건과 `explainNet`의 `choices[0]`은 코퍼스가 매번 **실행하는 줄**인데도 실제 사례에서는 바꿔도 출력이 같아(x가 늘 있음, 묶음 이름이 늘 둘 이상, 두 분기 선택의 근거가 같음) 기준 지문이 잡지 못했다. coverage 100%가 검출을 뜻하지 않는다 — 이 셋은 이제 민감도 사례가 지킨다.
+
+## F3 — 검증 도구 기술 부채
+
+- `write` 안전장치(`verifyBaselineWorktree`): `git status`가 실패하면 `undefined`를 "변경 없음"으로 보던 것을 **거부**로 바꿨다(`rev-parse HEAD` 실패도 거부). `--impl`이 정적 import(`from "./…"`)로 닿는 파일을 모두 모아 ① 확인한 폴더(`impl`이 있는 폴더) 밖이면 거부 ② `git ls-files --error-unmatch`로 모두 추적 파일인지 확인(무시된 파일 import 거부). 기준 `fee5c03`의 공개 파일 전이 의존 23개는 모두 `js/core/` 안. 범용 Git 검증은 만들지 않았다.
+- 국소 비교(`compareToBaseline`): `--only` 접두로 시작하는 기준 사례·참조 사례가 지금 코퍼스에서 빠지면 문제로 센다. 0개 비교 실패 계약 그대로.
+- `check`·`diff`의 `--only`가 기준 지문·민감도 기대값의 어느 id와도 맞지 않으면 코퍼스를 만들기 전에 같은 메시지·코드(1)로 실패한다 — 시험 "diff --only 0개"가 코퍼스 전체(약 12초 CPU)를 만들던 중복 비용 제거. `dump`의 `--only` 0개는 그대로(통과 — 05B부터 범위 밖, 변경하지 않음).
+- 시험 `unit/hint-explanation-baseline-tool` 9 → 14개(+`check --only` 0개, Git 상태 조회 실패 — PATH 앞에 `status`만 실패시키는 `git` 감싸개, 폴더 밖·무시된 파일 import, `write --variants` 기존 파일 보호, 국소 비교 누락). 기존 9개의 이름·단언 그대로. 새 안전장치 시험 2개(상태 조회 실패·import 범위)는 고치기 전 코드에서 **실패함**을 확인하고 되돌렸다.
+- **비용 측정**(같은 컨테이너 4코어, 순서대로 반복, `time`의 real/user — user는 자식 프로세스 포함 CPU):
+
+| 대상 | `fee5c03`(AICO-05 기준) | `96bee63`(05E) | 05F HEAD |
+| --- | --- | --- | --- |
+| unit 전체(`node --test tests/unit/*.test.mjs`) 2회 | 510개 · 111.6/107.0초 · CPU 286/278초 | 525개 · 127.4/117.9초 · CPU 350/331초 | 531개 · 123.4/115.7초 · CPU 339/311초 |
+| `hint-explanation-baseline-tool` 3회 | — | 9개 · 19.1/18.3/17.5초 · CPU 44.3/42.0/40.2초 | 14개 · 18.3/18.0/19.4초 · CPU 23.2/22.9/24.1초 |
+| 위 + `hint-explanation-equivalence` 함께 3회 | — | 15개 · 21.4/21.2/20.4초 · CPU 69.9/68.3/63.6초 | 21개 · 18.2/20.0/19.4초 · CPU 44.7/47.5/46.6초 |
+
+  - 도구 시험 파일의 CPU는 약 45% 줄었고(코퍼스 전체 실행 2회 → 1회) 벽시계는 그대로다 — 남은 한 번은 `write` 성공 시험이 자식 프로세스에서 코퍼스 전체로 기준 지문과 같은 결과를 만드는 것(그 계약의 핵심이라 줄이지 않음)이고 파일 안의 다른 시험과 병렬로 돈다. unit 전체 벽시계는 반복 사이 차이(약 8~10초)가 05E와 05F의 차이(약 2~4초)보다 커서 개선으로 주장하지 않는다. CPU는 05E 대비 11~20초 적다(민감도 시험 24사례 추가 포함).
+  - 더 줄이려면 코퍼스를 시험 파일 사이에 공유하거나 원천별로 만들어야 한다(`write` 시험과 동등성 시험이 각각 다른 프로세스에서 코퍼스를 만든다) — 구조 변경이라 **AICO-09로 넘긴다**.
