@@ -5,10 +5,10 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05E — 체인·강제 증명·SK 루프 ([설계서](../AICO_05_BLUEPRINT.md) §4 05E) |
-| Status | IN PROGRESS — E0 착수 |
+| Status | IN PROGRESS — E0·E1 완료, E2 진행 |
 | Branch | `claude/wizardly-dijkstra-ecws25` → `main` |
 | Base SHA | `96fed8a` (PR #122 = AICO-05D 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
-| PR | 첫 푸시 뒤 Draft PR 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
+| PR | Draft [#123](https://github.com/armydoyun/sudoku/pull/123) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
 | 다음 | E1 체인 → E2 강제 증명 → E3 SK 루프 → 최종 검증. 05F·UI 개편은 시작하지 않는다 |
 
 ## E0 — 기준·영향 범위
@@ -18,6 +18,19 @@
 - 출력 기준: `tests/fixtures/hint-explanation.baseline.json`(sha256 `54f8e913…`)·`play-render.golden.json`(`aec98434…`)은 **이 작업에서 만들거나 바꾸지 않는다**(전후 sha256 비교). 착수 전 `check` 1,418사례+참조 7 = 같음(19.6초).
 - 비교용 기준 복사본: 착수 시 `js/`를 그대로 scratchpad에 복사(`diff --base`·변이 비교용, 출력은 `fee5c03`과 같음).
 - 이 계열 실제 사례 130개: skyscraper 8·two-string-kite 7·x-chain 5·xy-chain 20·aic 36·grouped-aic 6·continuous-loop 5·forcing-chain 15·forcing-net 23·sk-loop 5. 합성 우선순위 사례 3개(`synthetic/sk-loop-with-net` — 자세히 forcingNet 먼저·요약 skLoop 먼저, `synthetic/forcing-with-net` — 자세히 forcing 먼저·요약 forcingNet 먼저, `synthetic/fish-with-chain` — 자세히 chain 먼저·요약 Fish 먼저; 실제 사례로 세지 않음).
+
+## E1 — 체인·묶음 노드 (`js/core/explanation/chains.js`)
+
+- 결합 분석(기준 복사본 기준, 심볼별 호출처): `single` → `explainChain`·`explainKite`·요약 chain. `nodeName` → `strongText`·`weakText`·`linkFrames`·`chainEnd`·`explainNodeChain`·요약 chain·nodes. `placeOf`·`placeIn`·`sameCell`·`linkUnit` → `strongText`·`weakText`만. `nodeMarks` → `linkFrames`·`chainEnd`·`explainNodeChain`. `meetPlace` → `bothEndsText`만. `bothEndsText` → `chainEnd`·`explainKite`·`explainNodeChain`. `sameLink` → `linkFrames`·`explainNodeChain`. `linkFrames`·`chainEnd` → `explainChain`·`explainNodeChain`. **강제 증명·SK 루프는 이 헬퍼를 하나도 쓰지 않는다** — `singlesFrames` 안의 `single`은 같은 이름의 지역 문자열 변수(그림자)이지 노드 헬퍼가 아니다(기준 1601 `: single`이 그것). 요약 글은 자세히의 장면 함수를 부르지 않고 `single`·`nodeName`만 쓴다.
+- 옮긴 것(글자 그대로 — 원문 기준 144~405줄 블록을 스크립트로 잘라 옮겼다, `export`만 더함): 타입 `ChainNode`·`ChainLink`, 헬퍼 `single`·`nodeName`·`placeOf`·`placeIn`·`nodeMarks`·`sameCell`·`linkUnit`·`strongText`·`weakText`·`meetPlace`·`bothEndsText`·`sameLink`·`linkFrames`·`chainEnd`(모두 모듈 안에만), 자세히 `explainChain`·`explainKite`·`explainNodeChain`(내보냄). 블록 전체를 기준 복사본과 `diff` — 같음.
+- 요약 글: `briefRule`의 kite 분기 본문 → `briefKite(step)`, chain → `briefChain(step)`, nodes → `briefNodeChain(step)`(본문 글자 그대로, 들여쓰기만 다름 — 블록 diff 0). 세 분기 모두 guard 뒤 항상 글을 돌려주므로 `return brief*(step)` 한 줄. guard 조건식·위치 그대로: kite는 Fish 다음·XY-Wing 앞(`(skyscraper||two-string-kite) && step.chain`), chain(`step.chain && length >= 2`)·nodes(`step.nodes && length >= 2`)는 sue-de-coq 다음·SUMMARY 앞.
+- 공개 파일: `lessonOf`(kite → petals → forcing → forcingNet → skLoop → chain → nodes)·`explainStep`·`resultFrame`·`explainStepForDetail`(전문가·확장 체인의 두 링크 도입 장면)은 기준 복사본과 diff 0. 바뀐 줄은 import·옮긴 블록 삭제·요약 세 분기 본문 → 호출뿐. 안 쓰게 된 import `sees`·`commonHouse`·`sortNum`을 뺐다.
+- 공용 경계: 새로 `shared.js`로 옮긴 것 없음(체인 헬퍼는 이 계열만 쓴다). `chains.js`는 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(순환·동적 import 없음).
+- 보존한 내용: 단일/묶음 노드 이름·자리(`placeOf`/`placeIn`), 강한 링크(같은 칸 두 후보 → 단위 두 자리 → 근거 단위 없음 fallback)·약한 링크(같은 칸 → 같은 단위 → 서로 보는 자리 fallback)의 문장과 방향, 링크 장면마다 지금 링크만 진하게·나머지 `faint`, 묶음 노드 역할 `b`/단일 `assumed-in`, 처음/끝 후보 `on`·제거 `assumed-out`, 연속 루프의 닫는 약한 링크 장면과 약한 링크별 바깥 후보 장면(묶음이 낀 링크는 `focusLink` null → 전체 `faint`), kite 네 장면.
+- 비교: `check` 1,418+7 같음, `diff --base`(착수 시 복사본) 다른 사례 0.
+- 미실행 갈래 코드 단위 확인: 코퍼스만 돌린 V8 coverage에서 `chains.js`의 실행 안 된 범위는 기준의 1286(`strongText` 근거 단위 없음)·1295(`weakText` 근거 단위 없음)·1486(`explainNodeChain` 묶음 약한 링크 `focusLink` null)·1499(그때 전체 `faint`)·2097(요약 kite `meet === undefined` → "한 단위")과 같은 5곳. **변이 비교**: 이 계열 88사례(실제 87 + `synthetic/fish-with-chain`) × 변이 51종(제거 뒤집기·하나·비움·칸 밀기·숫자 바꾸기, 링크 뒤집기·하나·비움·방향·`to` 칸 밀기·강약 바꾸기, 칸·digits·units·그림 비움, 후보 511·0, chain 뒤집기·밀기·두 끝만·하나·삭제, nodes 뒤집기·하나·삭제·묶음 풀기·모두 묶기(같은 상자 다음 칸 더하기)·밀기, 해법 id 12종, **합성**: AIC chain·Grouped AIC nodes·연속 루프 nodes·강제 네트(분기·직접)·니시오·SK 증명·빈 petals 덧붙이기) — 해당 없는 변이를 빼고 3,883개를 기준 복사본과 현재 코드로 `snapshotCase` 원문 비교, **다른 것 0**(오류를 담은 99개도 같은 오류). 같은 실행의 V8 coverage에서 `chains.js` 실행 안 된 범위 0(5곳 모두 도달). 검출력(확인 뒤 되돌림, 파일 `cmp` 같음): `strongText` fallback 문장에 공백 → `check` 통과(못 잡음)·변이 241개 차이, 묶음 약한 링크의 `faint: true` → `false` → `check` 통과·변이 2개(`easter/024` id=continuous-loop, `generated/continuous-loop@1` 모두 묶기), 요약 kite `"한 단위"` → `"한 단위 "` → `check` 통과·변이 10개(`practice/skyscraper#1`·`#3`·`two-string-kite#2`·`#3`·`generated/skyscraper@1` 등의 chain 칸 밀기). 재현 입력: 실제 사례 id + 위 변이(칸 밀기 = `(cell + 40) % 81`, 모두 묶기 = 각 노드 첫 칸에 같은 상자의 첫 다른 칸을 더함).
+- 줄 수: `hint-explanation.js` 957줄·45,243 B → 684줄·28,932 B · `chains.js` 301줄·18,291 B.
+- 시험(E1 작업 트리): unit `logic`·`hint`·`practice`·`play-hint-frames`·`play-hint`·`hint-explanation-equivalence`·`design-rules` 142/142(83초). lint·typecheck·format:check 통과.
 
 ## 기술 부채(이번 범위 밖, 05F 또는 AICO-09로 이관)
 
