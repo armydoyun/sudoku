@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-04B — 탐색 상태·view 저장 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04B) |
-| Status | IN PROGRESS — B1(탐색 상태 소유권)·B2(저장·복원 계약)·B3(지연 저장) 완료. 04A 후속·최종 검증 남음 |
+| Status | IN PROGRESS — B1(탐색 상태 소유권)·B2(저장·복원 계약)·B3(지연 저장)·04A 후속 완료. 최종 검증 남음 |
 | Branch | `claude/determined-allen-eto329` → `main` |
 | Base SHA | `202f247` (main; 04A PR #112 병합 확인) |
 | PR | Draft [#113](https://github.com/armydoyun/sudoku/pull/113) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
-| 다음 | 04A 후속 → 최종 검증·Draft 해제(자동 머지 금지). 04C·UI 개편은 시작하지 않는다 |
+| 다음 | 최종 검증·Draft 해제(자동 머지 금지). 04C·UI 개편은 시작하지 않는다 |
 
 기준선(변경 전 `202f247`, 별도 워크트리): unit 429 통과, browser 171 통과(전부 1회).
 
@@ -51,3 +51,9 @@
 
 - lint·typecheck·format 통과. unit candidates·game·progress·settings·compat-v3·play-clock·play-view·play-view-save·design-rules 113개 통과.
 - browser progress·storage·play·convenience·layout·hint·hint-scene 104개 통과(1회).
+
+## 04A 후속 (완료)
+
+1. `unit/play-clock` "ticker 중복 검출(04A 후속)" 1개 추가: HUD 칸 쓰기 횟수를 세는 가짜 칸으로 흐르는 동안 1초에 4번, 멈춘 동안 0번, 이유가 남으면 0번, 다시 흐르면 4번(중복 release·다른 이유 넣고 빼기를 섞어도). 변이(이미 도는 ticker 검사 제거)에서 실패 확인. 기존 ticker 시험은 그대로.
+2. 결과 카드 계약: 기존 근거는 `browser/cycle` "새 판을 못 만들면 풀던 판이 그대로…"(실패 뒤 카드 유지·다시 누를 수 있음·기록 한 번)였지만 잠금 중 연타·포커스 복귀를 직접 보지 않았다. `browser/cycle` "결과 카드 잠금(AICO-04A 후속)" 1개 추가: 응답을 붙잡는 가짜 Worker로 같은 틱에 다음 버튼 두 번 + 메뉴 버튼 → 결과 카드 버튼 모두 잠김·만들기 요청(`puzzle`) 한 번·화면 그대로, 실패 뒤 잠근 버튼만 풀림·포커스는 누른 버튼(`result-next`, 누르기 전 포커스는 `result-home`)·완료 기록 한 번. 변이(`back.focus()` 제거, `lock(true)` 제거)에서 각각 실패 확인.
+3. `docs/README.md`에 AICO_04_BLUEPRINT 연결(B1 커밋). 4. ROADMAP 04A 병합(PR #112)·04B 진행(B1 커밋).

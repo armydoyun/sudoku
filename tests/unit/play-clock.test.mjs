@@ -103,3 +103,46 @@ test("covered는 관리 창·인쇄만 본다: 일시정지·숨김·idle은 가
   assert.equal(clock.holds("pause"), true);
   assert.equal(clock.running, false, "일시정지·숨김은 창을 닫아도 풀리지 않는다");
 });
+
+test("ticker 중복 검출(04A 후속): HUD 갱신 횟수를 세어 흐르는 동안 250ms에 정확히 한 번, 멈추면 0번", () => {
+  const state = { t: 0, game: { elapsed: 0 }, editing: false };
+  let writes = 0;
+  let text = "";
+  /** HUD 칸에 쓴 횟수를 세는 가짜 칸 */
+  const timeEl = {
+    get textContent() {
+      return text;
+    },
+    set textContent(v) {
+      writes += 1;
+      text = v ?? "";
+    },
+  };
+  const clock = createPlayClock({ game: () => state.game, editing: () => state.editing, timeEl, now: () => state.t });
+  // 흐르는 중에 다시 풀기(중복 release)·다른 이유를 넣고 빼기를 섞어도 ticker는 하나여야 한다
+  clock.release("idle");
+  clock.release("idle");
+  clock.release("pause");
+  clock.hold("dialog");
+  clock.release("dialog");
+  clock.release("dialog");
+  writes = 0;
+  mock.timers.tick(1_000);
+  assert.equal(writes, 4, "1초에 네 번(250ms마다 한 번) — ticker가 둘이면 여덟 번");
+  clock.hold("pause");
+  clock.hold("hidden");
+  writes = 0;
+  mock.timers.tick(2_000);
+  assert.equal(writes, 0, "멈춘 동안 남은 ticker가 없다");
+  clock.release("pause");
+  mock.timers.tick(1_000);
+  assert.equal(writes, 0, "다른 이유(hidden)가 남아 있으면 그대로 멈춰 있다");
+  clock.release("hidden");
+  mock.timers.tick(1_000);
+  assert.equal(writes, 4, "다시 흐르면 하나만 다시 돈다");
+  clock.stop();
+  clock.stop();
+  writes = 0;
+  mock.timers.tick(1_000);
+  assert.equal(writes, 0);
+});
