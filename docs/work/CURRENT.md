@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05F — 공개 조립·전체 동등성 최종 검토 ([설계서](../AICO_05_BLUEPRINT.md) §4 05F) |
-| Status | IN PROGRESS — F0·F1 완료, F2 진행 |
+| Status | IN PROGRESS — F0~F2 완료, F3 진행 |
 | Branch | `claude/practical-edison-dfqgkw` → `main` |
 | Base SHA | `96bee63` (PR #123 = AICO-05E 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
 | PR | 첫 푸시 뒤 Draft 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
@@ -29,3 +29,14 @@
   - 공개 파일의 전이 의존: 기준 23파일·5,259줄 → HEAD 34파일·5,546줄(+11 모듈·+287줄 — 모듈 머리 주석·import/export 문).
 - **공용화 점검**(`shared.js` export 21개의 실제 import처): 20개는 둘 이상의 모듈이 쓴다. `strongReason`만 소비 모듈이 하나(`colors.js`)지만 기준에서도 공용 구간(기준 31~110줄)에 있던 것을 05A가 그대로 옮긴 것이고, 같은 판단 함수 `strongHouse`(W-Wing이 씀)의 글 형태라 함께 둔다 — 새로 공용화한 것이 아니어서 옮기지 않는다.
 - **설계서 §2 정정**: "houseOf는 ALS·blossom·SK 계열" → 실제 공유는 ALS(`alsFrame` — ALS-XZ·ALS 체인)·Death Blossom(꽃잎 장면)·강제 증명(`forcingEvidence`). SK 설명은 `houseOf`를 쓰지 않는다(기준 `fee5c03`의 `houseOf(` 호출 1074·1521·1581줄도 같은 세 곳).
+
+## F2 — 검증 민감도와 대표 합성 사례
+
+- 근거 조사(각 병합 커밋의 CURRENT): 05B `4d1576a`(기초·Fish 변이 11종 1,012개, 이 계열에 미실행 범위 없음), 05C `3e7ece4`(Wing 24종 672개·유일해 30종 1,230개 — 554·556·562는 "후보 전부 511", 636은 "해법 칸 511", 873은 "행에 숫자 후보 더하기"), 05D `96fed8a`(색칠 45종 495개·ALS 55종 1,155개 — 909·932·968·993·997·1038·1078·2177, `alsLinks ?? []`은 AIC chain을 붙인 합성에서만), 05E `96bee63`(체인 51종 3,883·강제 16종 2,145·SK 10종 313 — 칸 밀기 `(cell + 40) % 81`, 모두 묶기 = 같은 상자 첫 다른 칸, `easter/011` 분기 단위 0, `practice/forcing-net#1` 분기 같은 모순). 그 스크립트는 저장소에 없어 **변이 정의를 다시 구현**했다(같은 정의·사례 id).
+- 새 파일(시험 전용, 배포본 밖): `tests/helpers/hint-explanation-variants.mjs` — 민감도 사례 24개. 각 사례 = 실제 코퍼스 사례 id(`from`) + 변이 하나(결정적, `structuredClone` 뒤 변경 — 원래 사례 불변), id `synthetic/variant/<이름>`, kind `synthetic`(실제 사례로 세지 않음). `tests/fixtures/hint-explanation.variants.json`(24개 지문, 5,472 B) — **기준 SHA `fee5c03`의 실제 Git 워크트리 코드로 만들었다**(`write --variants --impl <worktree>/js/core/hint-explanation.js --i-am-at-baseline fee5c030…`, `meta.baselineHead` = fee5c03 전체 SHA). 지금 구현의 출력을 정답으로 쓰지 않았다. 기존 기준 지문(`54f8e913…`)·DOM 스냅숏은 그대로.
+- 시험: `unit/hint-explanation-equivalence`에 1개 추가 — 코퍼스를 다시 만들지 않고 같은 파일이 이미 만든 사례(`now.corpus`)에서 변이를 만들어 지문 비교(사례 목록·순서·입력 불변 포함). 도구 `check`·`diff`·`dump`도 민감도 사례를 함께 본다. `write --variants`는 기준 지문과 같은 안전장치를 거친다.
+- 기준 워크트리 대조: `diff --base <worktree>/js/core/hint-explanation.js --only synthetic/variant/` 24개 다른 것 0(원문 비교), `check` 1,418+7+민감도 24 같음.
+- 사례와 닿는 갈래(기준 코드 inspector precise coverage, 사례별): W-Wing 근거 단위 없음 554·556·562 / UR 바닥 없음 636 / BUG 단위별 자리 수 873 / strongReason 근거 없음 107 / Simple Colors wrap 충돌 없음 968·trap 증인 없음 932 / Medusa 거짓 역할 b 993·`?? falseRole` 997·같은 칸 충돌 문장 909·충돌·빈칸 없음 1038(요약 SUMMARY) / ALS 단위 밖 1078·ALS-XZ 요약 guard 실패 → SUMMARY·ALS 체인 요약 guard 실패 → chain 요약·`alsLinks ?? []` 2177 / 체인 링크 근거 없음 1286·1295·묶음 약한 링크 전체 faint 1486·1499·kite '한 단위' 2097 / 니시오 근거 없음 1601·네트 분기 없음 1642(기존 오류 계약 — `proof.split.unit`에서 던짐)·같은 단위 모순 1676·분기 근거 없음 1716·**분기 단위 0(`easter/011`) — `choices[0]` 선택** / SK 예시 없음 1782·1846(`[]`)·2027(`""`).
+- 미실행 범위(코퍼스+참조, 기준 코드, 인접 범위를 합치면 32 = CORPUS의 34): 민감도 사례로 26곳 도달. 남은 6곳: **56**(`count` ≥ 10) — ALS 묶음 칸을 10칸 이상으로 늘린 입력에서 공개 API로 닿지만(탐색 17,016입력 중 확인) 잘못된 묶음에서만 나는 숫자 표기라 CI에 넣지 않음. **123**(`resultFrame` `?? frame("")`) — `lessonOf`의 모든 갈래가 장면 하나 이상을 담은 배열 리터럴을 돌려주거나 던진다(espree로 해법 모듈 `explain*` 25개의 return 확인, 변이 17,016입력에서 빈 lesson 0) → 닿지 않음. **1582·1646·1664** — 05E 분석 그대로(공개 API로 닿지 않음: 기하 전수·`explainNet`이 먼저 던짐). **2313**(`mergedPart` `return null`) — 두 호출처가 `wings.length === 2`·`groups.size === 2`일 때만 부른다 → 닿지 않음.
+- **검출력**(HEAD 코드 사본에 한 가지씩, 확인 뒤 사본 삭제 — 저장소 `js/` 변경 0): 24종 모두 기존 기준 지문 1,418+7은 **0개 차이(못 잡음)**, 민감도 사례는 1~3개 차이로 **모두 잡음**. 목록: W-Wing '그 단위'·UR 바닥 문장·BUG 구분자·같은 칸 충돌 문장·`?? falseRole`→"b"·거짓 역할 b→a·Simple Colors/Medusa fallback·colorTrap `[]`·strongReason 문장·ALS-XZ guard에서 `x !== undefined` 빼기·ALS 체인 guard `>= 2`→`>= 0`·`alsLinks ?? []`→`?? [0]`·alsFrame `""`·strongText/weakText fallback 문장·묶음 약한 링크 `faint: true`→`false`·kite '한 단위'·`: single`·같은 단위 모순 문장·`choices[0]`→`choices[1]`·분기 근거 없음 `""`·SK `[]`→`[frame("")]`·SK 요약 `""`→`" "`.
+- **실행 ≠ 검출**: ALS-XZ·ALS 체인 guard 조건과 `explainNet`의 `choices[0]`은 코퍼스가 매번 **실행하는 줄**인데도 실제 사례에서는 바꿔도 출력이 같아(x가 늘 있음, 묶음 이름이 늘 둘 이상, 두 분기 선택의 근거가 같음) 기준 지문이 잡지 못했다. coverage 100%가 검출을 뜻하지 않는다 — 이 셋은 이제 민감도 사례가 지킨다.
