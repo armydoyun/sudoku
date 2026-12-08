@@ -282,8 +282,8 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   // ---- 완료(D2) ----
 
   /**
-   * 완료 계획을 세운다. 오늘 날짜·이 판이 저장된 적 있는가·연습을 끝낸 방식은 계획을 세우는 이 호출에서 읽는다
-   * (다시 시도할 때·백업 재생에서도 새로). 완료 시각은 처음 정한 값
+   * 완료 계획을 세운다. 이 판이 저장된 적 있는가·연습을 끝낸 방식은 계획을 세우는 이 호출에서, 오늘 날짜는 계획이 기록을
+   * 계산하는 그 자리에서 읽는다(다시 시도할 때·백업 재생에서도 새로). 완료 시각은 처음 정한 값
    * @param {Game} g @param {number | null} stage @param {(key: string) => ReadResult} read
    * @param {boolean} preserve @param {number} completedAt
    */
@@ -291,7 +291,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     completion.planFinish(g, stage, read, {
       preserve,
       completedAt,
-      today: todayKey(),
+      today: () => todayKey(),
       stored: storedAttempts.has(g),
       direct: outcomeOf.get(g)?.direct,
     });

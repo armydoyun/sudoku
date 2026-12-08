@@ -10,8 +10,10 @@ import { createPracticeSlots, practiceKey } from "../../js/app/practice-slots.js
 import { createCompletion } from "../../js/app/completion.js";
 import { createSession } from "../../js/app/session.js";
 import { normalizeSettings } from "../../js/app/settings.js";
-import { createGame, restoreGame, serializeGame } from "../../js/core/game.js";
+import { createGame, place, restoreGame, serializeGame } from "../../js/core/game.js";
 import { createPractice } from "../../js/core/practice.js";
+import { normalizeHistory } from "../../js/core/ledger.js";
+import { normalizeRecords } from "../../js/core/records.js";
 import { LEVELS } from "../../js/core/difficulty.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 
@@ -80,6 +82,13 @@ const plain = (id = "a-plain") => fresh("plain", () => createGame(5, "easy"), id
 const other = (id = "a-other") => fresh("other", () => createGame(77, "easy"), id);
 const practice = (id = "a-practice") =>
   fresh("practice", () => /** @type {Game} */ (createPractice(TUTORIAL[0].technique, 0)), id);
+
+/** 값을 하나 넣은 판(보관할 진행이 있다) @param {Game} g */
+const touched = g => {
+  const i = g.board.findIndex(d => d === 0);
+  place(g, i, g.solution[i]);
+  return g;
+};
 
 test("시작 projection: 현재 칸·보관함을 읽고, 끝낸 시도는 잇지 않고, 읽지 못한 현재 판은 보관함 원소로 옮긴다", async () => {
   const opened = openTab(shared({ [KEYS.current]: serializeGame(plain()), [KEYS.library]: [serializeGame(other())] }));
@@ -153,4 +162,165 @@ test("설정·퀴즈는 마지막에 바꾼 값이 남는다(거절 뒤 다시 �
   area.failing = false;
   await store.retry();
   assert.equal(stored(area, KEYS.settings).scheme, "light");
+});
+
+test("판을 여는 전환: 저장소가 막혔으면(denied) 진행 없는 판은 메모리로 열고, 쓰기가 거절되면 보관할 진행이 있을 때 열지 않는다", async () => {
+  const blocked = shared();
+  const a = openTab(blocked);
+  blocked.denied = true;
+  const g = plain();
+  assert.equal(await a.session.activate(g, { wanted: always }), g, "막힌 저장소: 메모리로 연다");
+  assert.equal(a.session.saved(), g);
+  assert.equal(a.store.pending(KEYS.current), true, "저장은 다시 저장을 기다린다");
+
+  const theirs = touched(other());
+  const area = shared({ [KEYS.current]: serializeGame(theirs) });
+  const b = openTab(area);
+  const before = area.data.get(KEYS.current);
+  area.failing = true;
+  assert.equal(await b.session.activate(plain(), { wanted: always }), null, "보관할 진행이 있으면 열지 않는다");
+  assert.equal(area.data.get(KEYS.current), before);
+  assert.equal(b.session.saved()?.attemptId, "a-other", "현재 칸의 판은 그대로");
+
+  area.failing = false;
+  const mine = plain();
+  assert.equal(await b.session.activate(mine, { wanted: always }), mine);
+  assert.equal(stored(area, KEYS.current).attemptId, "a-plain");
+  assert.deepEqual(
+    b.session.archived().map(x => x.attemptId),
+    ["a-other"],
+    "진행이 있던 앞 판은 같은 전환으로 보관함에"
+  );
+});
+
+test("생성 취소와 저장 전환의 경합: 더 원하지 않으면 쓰지 않고, 전환 뒤 바뀌면 결과를 화면에 넘기지 않는다", async () => {
+  const area = shared();
+  const { session } = openTab(area);
+  assert.equal(await session.activate(plain(), { wanted: () => false }), null);
+  assert.equal(area.data.has(KEYS.current), false, "시작 전에 취소됐으면 아무것도 쓰지 않는다");
+  let asks = 0;
+  const g = plain();
+  assert.equal(await session.activate(g, { wanted: () => ++asks < 2 }), null, "전환이 끝난 뒤 취소되면 null");
+  assert.equal(asks, 2, "전환 안에서 한 번, 끝난 뒤 한 번 묻는다");
+  assert.equal(session.saved(), null, "취소된 전환의 판은 현재 칸 projection에 올리지 않는다(기존 동작)");
+});
+
+test("완료: 거절되면 이 탭의 기록으로 결과를 보이고, 백업은 처음 완료 시각으로 재생하며, 다시 저장이 한 번만 센다", async () => {
+  const g = plain();
+  const area = shared({ [KEYS.current]: serializeGame(g) });
+  const { store, session } = openTab(area);
+  const mine = /** @type {Game} */ (session.saved());
+  area.failing = true;
+  const score = await session.finishGame(mine, null, null);
+  assert.ok(score.win, "저장하지 못해도 결과는 보인다(fallback)");
+  assert.equal(session.saved(), null, "끝낸 판은 현재 칸에서 뺀다");
+  assert.equal(area.data.has(KEYS.attempts), false);
+
+  /** @type {Record<string, unknown>} */
+  const backup = { [KEYS.current]: serializeGame(g) };
+  session.overlayBackup(backup);
+  assert.deepEqual(backup[KEYS.attempts], { done: ["a-plain"] });
+  assert.equal(backup[KEYS.current], null, "백업 안에서만 진행을 지운다");
+  const at = normalizeHistory(backup[KEYS.history]).items[0].completedAt;
+  assert.equal(stored(area, KEYS.current).attemptId, "a-plain", "저장소에는 아무것도 쓰지 않았다");
+
+  area.failing = false;
+  assert.equal(await store.retry(), true);
+  const history = normalizeHistory(stored(area, KEYS.history)).items;
+  assert.equal(history.length, 1);
+  assert.equal(history[0].completedAt, at, "다시 저장해도 처음 완료 시각");
+  assert.deepEqual(stored(area, KEYS.attempts), { done: ["a-plain"] });
+  assert.equal(area.data.has(KEYS.current), false);
+  /** @type {Record<string, unknown>} */
+  const after = {};
+  session.overlayBackup(after);
+  assert.deepEqual(after, {}, "끝낸 완료는 더 재생하지 않는다");
+});
+
+test("다중 탭 같은 시도 완료: 두 탭이 같은 시도를 끝내도 기록·이력·끝낸 시도는 한 번", async () => {
+  const area = shared({ [KEYS.current]: serializeGame(plain()) });
+  const a = openTab(area, "A");
+  const b = openTab(area, "B");
+  const ga = /** @type {Game} */ (a.session.saved());
+  const gb = /** @type {Game} */ (b.session.saved());
+  assert.notEqual(ga, gb, "탭마다 다른 객체, 같은 시도 ID");
+  const first = await a.session.finishGame(ga, null, null);
+  const records = area.data.get(KEYS.records);
+  const second = await b.session.finishGame(gb, null, null);
+  assert.equal(first.duplicate, false);
+  assert.equal(second.duplicate, true);
+  assert.equal(area.data.get(KEYS.records), records, "두 번째 탭은 기록을 다시 쓰지 않는다");
+  assert.equal(normalizeHistory(stored(area, KEYS.history)).items.length, 1);
+  assert.deepEqual(stored(area, KEYS.attempts), { done: ["a-plain"] });
+});
+
+test("미뤄진 연속 끊기(winEpoch): 실패를 저장하지 못한 뒤 끝낸 완료가 있으면 다시 저장이 그 완료의 연속을 지우지 않는다", async () => {
+  const area = shared();
+  const { store, session } = openTab(area);
+  await session.finishGame(plain("w1"), null, null);
+  assert.equal(normalizeRecords(stored(area, KEYS.records), LEVELS).streak.current, 1);
+  area.failing = true;
+  session.failedAttempt(other("f1"));
+  await flush();
+  assert.equal(session.records().streak.current, 0, "이 탭의 기록은 바로 끊긴다");
+  area.failing = false;
+  await session.finishGame(plain("w2"), null, null);
+  await store.retry();
+  await flush();
+  assert.equal(normalizeRecords(stored(area, KEYS.records), LEVELS).streak.current, 2);
+  assert.equal(session.records().streak.current, 2);
+  assert.equal(store.waitingIds.length, 0);
+});
+
+test("지우기·다시 시작: 지운 판은 다시 저장되지 않고, 다시 시작은 같은 객체에 새 시도 ID를 붙인다", async () => {
+  const area = shared();
+  const { session } = openTab(area);
+  const g = plain();
+  await session.activate(g, { wanted: always });
+  assert.equal(await session.restart(g), true);
+  assert.notEqual(g.attemptId, "a-plain", "새 시도");
+  assert.equal(session.saved(), g, "같은 Game 객체를 그대로 쓴다");
+  assert.equal(stored(area, KEYS.current).attemptId, g.attemptId);
+  assert.equal(await session.discard(g), true);
+  assert.equal(area.data.has(KEYS.current), false);
+  assert.equal(session.saved(), null);
+  session.persistGame(g);
+  await flush();
+  assert.equal(area.data.has(KEYS.current), false, "지운 판은 화면을 떠나며 되살아나지 않는다");
+});
+
+test("완료 재시도: 오늘 날짜는 다시 시도할 때마다 새로 읽고, 완료 시각은 처음 값을 쓴다(자정을 넘긴 일일)", async () => {
+  const RealDate = Date;
+  let now = new RealDate(2026, 11, 8, 23, 59).getTime();
+  // 기기 시계만 바꾼다(new Date()·Date.now())
+  class FakeDate extends RealDate {
+    /** @param {any[]} args */
+    constructor(...args) {
+      if (args.length) super(.../** @type {[]} */ (args));
+      else super(now);
+    }
+    static now() {
+      return now;
+    }
+  }
+  globalThis.Date = /** @type {DateConstructor} */ (/** @type {unknown} */ (FakeDate));
+  try {
+    const key = "2026-12-09";
+    const g = fresh(`daily:${key}`, () => createGame(9, "easy", { daily: key }), "a-daily");
+    const area = shared();
+    const { store, session } = openTab(area);
+    const startedAt = now;
+    area.failing = true;
+    const score = await session.finishGame(g, null, null);
+    assert.equal(score.daily, null, "끝낸 때(12-08)에는 아직 미래의 일일");
+    now = new RealDate(2026, 11, 9, 0, 1).getTime();
+    area.failing = false;
+    assert.equal(await store.retry(), true);
+    // 저장된 원문을 본다(이 판은 0ms로 끝나 정규화가 그 값을 버린다)
+    assert.ok(key in stored(area, KEYS.records).daily.done, "다시 저장한 때(12-09)의 날짜로 센다");
+    assert.ok(key in session.records().daily.done, "이 탭의 기록도 저장된 결과로");
+    assert.equal(normalizeHistory(stored(area, KEYS.history)).items[0].completedAt, startedAt, "처음 완료 시각");
+  } finally {
+    globalThis.Date = RealDate;
+  }
 });

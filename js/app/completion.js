@@ -1,6 +1,6 @@
 // 완료 전환의 writes 계획(설계 2.6 완료 → 진행 삭제): 전환 안에서 읽은 저장소의 지금 값으로 이 판의 완료를 계산하고,
 // 한 번에 쓸 값(writes)과 화면에 줄 결과(value)를 돌려준다. 저장을 실행하지 않는다 — 쓰기·재시도·메모리 fallback,
-// 대기 중인 완료(pendingFinishes)·winEpoch는 호출자(main의 finishGame·백업 재생)가 정한다. 화면(DOM)을 모른다.
+// 대기 중인 완료(pendingFinishes)·winEpoch는 호출자(js/app/session.js의 finishGame·overlayBackup)가 정한다. 화면(DOM)을 모른다.
 // preserve=true면 덮어쓸 칸의 읽지 못한 원문을 따로 남긴다(저장소에 쓰는 유일한 부수 효과, 못 남기면 전환을 멈춘다).
 // preserve=false(백업 재생)는 원문을 남기지 않으므로 read가 돌려준 값 밖에서는 아무것도 바꾸지 않는다
 import { LEVELS } from "../core/difficulty.js";
@@ -21,11 +21,12 @@ import { KEYS } from "./storage.js";
 /** @typedef {ReturnType<typeof scoreWin>} FinishScore */
 
 /**
- * 이 계획을 세우는 그 순간의 값. 호출자가 계획을 세울 때마다(전환을 다시 시도할 때도) 새로 평가해 넘긴다
+ * 이 계획을 세우는 그 순간의 값. 호출자가 계획을 세울 때마다(전환을 다시 시도할 때도) 새로 평가해 넘긴다.
+ * 오늘 날짜만은 함수로 받아, 03C 이전의 main이 scoreWin을 부르던 그 자리(기록을 계산하는 순간)에서 한 번 평가한다
  * @typedef {object} FinishFacts
  * @property {boolean} preserve false면 읽지 못한 원문을 남기지 않는다(백업 재생)
  * @property {number} completedAt 처음 끝낸 시각(다시 저장·백업 재생에서도 처음 시각)
- * @property {string} today 오늘 날짜(js/app/daily-date.js todayKey). 미래 일일은 세지 않는다
+ * @property {() => string} today 오늘 날짜(js/app/daily-date.js todayKey). 계획마다 기록을 계산할 때 한 번 부른다. 미래 일일은 세지 않는다
  * @property {boolean} stored 이 판 객체의 시도가 저장소에 들어간 적이 있는가(최근 ID에서 밀려난 낡은 탭을 알아본다)
  * @property {boolean | undefined} direct 연습을 목표 해법으로 끝냈는가(화면이 알려 준 값, 모르면 undefined)
  */
@@ -43,7 +44,7 @@ export const createCompletion = ({ slots, parseLibrary }) => {
   /**
    * 끝낸 판의 완료 전환을 계획한다: 같은 풀이 시도를 이미 기록했으면(duplicate) 다시 세지 않고, 이 시도의 판만 지운다
    * @param {Game} g @param {number | null} stage 코스 퍼즐 단계
-   * @param {(key: string) => ReadResult} read 전환 안의 읽기(main은 readIn으로 감싼다) 또는 백업 데이터의 읽기
+   * @param {(key: string) => ReadResult} read 전환 안의 읽기(session은 readIn으로 감싼다) 또는 백업 데이터의 읽기
    * @param {FinishFacts} facts
    * @returns {{ writes: Record<string, unknown>, value: { score: FinishScore, lib: import("./persistence.js").ParsedLibrary | null, skills: ReturnType<typeof normalizeSkills> | null } }}
    */
@@ -63,7 +64,7 @@ export const createCompletion = ({ slots, parseLibrary }) => {
       course: normalizeCourse(read(KEYS.course).value),
       done,
     };
-    const score = scoreWin(g, stage, now, { expired, today });
+    const score = scoreWin(g, stage, now, { expired, today: today() });
     /** @type {Record<string, unknown>} */
     const writes = {};
     if (!score.duplicate) writes[KEYS.attempts] = addAttempt(done, id);

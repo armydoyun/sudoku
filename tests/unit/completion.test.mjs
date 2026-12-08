@@ -44,7 +44,7 @@ const setup = (init = {}) => {
     completion.planFinish(g, stage, from, {
       preserve: true,
       completedAt: 1000,
-      today: TODAY,
+      today: () => TODAY,
       stored: true,
       direct: undefined,
       ...facts,
@@ -150,17 +150,65 @@ test("다른 탭의 판은 지우지 않는다: 현재 칸·보관함은 이 시
   assert.deepEqual([...(value.lib?.games.keys() ?? [])], [linkHash(theirs)], "value.lib는 지운 뒤의 보관함");
 });
 
+test("같은 퍼즐이라도 시도 ID가 다른 현재 칸·보관함의 판은 지우지 않는다(이 시도의 완료는 센다)", () => {
+  const g = plain("a-mine");
+  const current = plain("b-current");
+  const archived = plain("c-archived");
+  assert.equal(linkHash(current), linkHash(g), "같은 퍼즐 식별자");
+  assert.equal(linkHash(archived), linkHash(g));
+  const { plan } = setup({
+    [KEYS.current]: serializeGame(current),
+    [KEYS.library]: [serializeGame(archived)],
+  });
+  const { writes, value } = plan(g, { stored: false });
+  assert.equal(value.score.duplicate, false, "다른 시도의 판이 있어도 이 시도는 처음 끝냈다");
+  assert.deepEqual(writes[KEYS.attempts], { done: ["a-mine"] });
+  assert.equal(KEYS.current in writes, false, "현재 칸의 다른 시도는 그대로");
+  assert.equal(KEYS.library in writes, false, "보관함의 다른 시도는 그대로");
+  assert.deepEqual(
+    [...(value.lib?.games.values() ?? [])].map(x => x.attemptId),
+    ["c-archived"],
+    "value.lib에도 다른 시도의 판이 남는다"
+  );
+});
+
+test("오늘 날짜는 계획마다 한 번, 기록을 계산하는 자리(시도·칸·보관함·기록·코스를 읽은 뒤, 이력 전)에서 부른다", () => {
+  const g = daily("2026-12-09");
+  const env = setup({ [KEYS.current]: serializeGame(g) });
+  /** @type {string[]} */
+  const log = [];
+  const from = (/** @type {string} */ key) => {
+    log.push(key);
+    return env.store.read(key);
+  };
+  /** @param {string} day */
+  const today = day => () => {
+    log.push("today");
+    return day;
+  };
+  const first = env.plan(g, { today: today(TODAY), completedAt: 7 }, null, from);
+  assert.deepEqual(log, [KEYS.attempts, KEYS.current, KEYS.library, KEYS.records, KEYS.course, "today", KEYS.history]);
+  assert.equal(first.value.score.daily, null, "그날 기준으로는 아직 미래");
+  // 다시 시도: 같은 처음 완료 시각으로 다시 계획하면 날짜는 새로 부르고(자정이 지났으면 센다) 완료 시각은 그대로
+  log.length = 0;
+  const again = env.plan(g, { today: today("2026-12-09"), completedAt: 7 }, null, from);
+  assert.equal(log.filter(k => k === "today").length, 1);
+  assert.ok(again.value.score.daily, "새로 부른 날짜로 센다");
+  assert.equal(normalizeHistory(again.writes[KEYS.history]).items[0].completedAt, 7);
+  assert.equal(normalizeHistory(first.writes[KEYS.history]).items[0].completedAt, 7);
+});
+
 test("코스 단계·일일: 코스는 단계가 바뀔 때만 쓰고, 일일은 넘겨받은 오늘 기준(미래 날짜는 세지 않는다)", () => {
   const g = plain();
   const staged = setup().plan(g, {}, 0);
   assert.ok(KEYS.course in staged.writes);
   assert.equal(KEYS.course in setup().plan(plain()).writes, false);
 
-  const today = setup().plan(daily(TODAY), { today: TODAY });
+  const today = setup().plan(daily(TODAY), { today: () => TODAY });
   assert.ok(today.value.score.daily, "오늘의 퍼즐은 센다");
-  const future = setup().plan(daily("2026-12-09"), { today: TODAY });
+  const future = setup().plan(daily("2026-12-09"), { today: () => TODAY });
   assert.equal(future.value.score.daily, null, "오늘보다 뒤 날짜는 세지 않는다");
-  const nextDay = setup().plan(daily("2026-12-09"), { today: "2026-12-09" });
+  const nextDay = setup().plan(daily("2026-12-09"), { today: () => "2026-12-09" });
   assert.ok(nextDay.value.score.daily, "같은 판도 계획 시점의 오늘이 바뀌면 센다");
 });
 
