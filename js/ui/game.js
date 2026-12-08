@@ -4,8 +4,7 @@
 // 힌트 두 가지(설명은 판 위 그림 — js/ui/hint-overlay.js):
 //   다음 숫자(H): 1) 확정할 수 있는 칸과 필요한 해법 2) 근거를 장면으로 하나씩(H 다음, Shift+H 이전) 3) 넣기
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
-import { button, confirmButton, dropdown, iconButton, textInput, toggle } from "./components.js";
-import { RESULT_EXTRAS, nextLabelOf } from "../core/ledger.js";
+import { button, confirmButton, iconButton, textInput, toggle } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
 import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
 import { CELLS, PEERS } from "../core/sudoku.js";
@@ -43,15 +42,15 @@ import {
   clearAllNotes,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
-import { DIFFICULTY_ORDER, levelName } from "./puzzle-names.js";
+import { levelName } from "./puzzle-names.js";
 import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { TIER_NAMES } from "../core/logic/index.js";
-import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 import { cellName, josa, unitName } from "../core/logic/grid.js";
 import { isAbort, requestHint } from "../app/generate-client.js";
 import { copyText } from "../app/links.js";
-import { createClock } from "../app/clock.js";
+import { createPlayClock } from "./play-clock.js";
+import { createResultCard } from "./play-result.js";
 import { techniqueName, techniqueTier } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
@@ -72,53 +71,12 @@ const VIEW_SAVE_DELAY = 600;
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
- * 결과 카드의 풀이 요약(설계 §7-6): 이 판에 쓴 중급 이상 해법과 횟수(어려운 것부터 다섯 가지까지). 기초 해법만 썼으면 그렇게 말한다.
- * 집계 주체는 풀이기다(사용자가 쓴 해법이 아니다). 해법 이름은 공용 해법 상세로 이어지는 버튼이고, 열어 봐도 완료 기록은 그대로다.
- * 카운트가 없는 예전 판이나 모르는 해법 ID는 요약 없이 비운다
- * @param {HTMLElement} container
- * @param {Record<string, number> | null | undefined} counts
- * @param {(id: string) => void} onOpen
- */
-const renderTechniques = (container, counts, onOpen) => {
-  container.replaceChildren();
-  if (!counts) return;
-  const used = Object.entries(counts)
-    .map(([id, n]) => ({ id, t: ALL_TECHNIQUE_BY_ID[id], n }))
-    .filter(({ t }) => t);
-  if (!used.length) return;
-  const hard = used.filter(({ t }) => t.tier >= 2).sort((a, b) => b.t.tier - a.t.tier || b.t.score - a.t.score);
-  if (!hard.length) {
-    container.append("풀이기가 사용한 해법: 기초 해법만");
-    return;
-  }
-  container.append("풀이기가 사용한 해법: ");
-  hard.slice(0, 5).forEach(({ id, t, n }, k) => {
-    if (k) container.append(" · ");
-    container.append(
-      button({
-        label: `${t.name} ${n}번`,
-        size: "s",
-        class: "result-technique",
-        "data-technique": id,
-        "aria-description": "해법 설명과 예제를 열어요",
-        onClick: () => onOpen(id),
-      })
-    );
-  });
-  if (hard.length > 5) container.append(` 외 ${hard.length - 5}가지`);
-};
-
-/**
  * @param {{
  *   getSettings: () => Settings,
  *   onChange: (game: Game) => void,
  *   onAutoCandidates: (on: boolean) => void,
  *   onHintDetail?: (detail: "full" | "brief") => void,
- *   onWin: (game: Game, outcome: { direct: boolean } | null) => Promise<Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
- *     daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
- *     achievements: string[],
- *     duplicate?: boolean,
- *   }>,
+ *   onWin: (game: Game, outcome: { direct: boolean } | null) => Promise<import("./play-result.js").WinResult>,
  *   onHome: () => void,
  *   onNext: (game: Game) => void | boolean | Promise<boolean | void>,
  *   source: (game: Game) => import("../core/ledger.js").CompletionSource,
@@ -242,10 +200,8 @@ export const mountGame = ({
   let suppressClick = false;
   /** 마지막으로 판을 누른 포인터 종류(mouse·pen·touch): 칸 옆 숫자판은 마우스에서만 */
   let lastPointer = "";
-  /** 풀이 시계: 멈춘 이유(js/app/clock.js)가 하나도 없을 때만 흐른다. 판이 없으면 idle */
-  const clock = createClock(() => performance.now());
-  /** @type {ReturnType<typeof setInterval> | undefined} */
-  let ticker;
+  /** 풀이 시계(js/ui/play-clock.js): 멈춘 이유가 하나도 없을 때만 흐른다. 판이 없으면 idle. 지금 판·편집 여부는 읽기로만 건넨다 */
+  const playClock = createPlayClock({ game: () => game, editing: () => editing, timeEl: $("hud-time") });
   /** 진행 중인 힌트 탐색 요청의 취소(닫거나 판이 바뀌면 Worker 계산도 멈춘다) @type {AbortController | null} */
   let hintAbort = null;
   /** @typedef {import("../core/logic/step.js").Visual} Visual */
@@ -275,55 +231,9 @@ export const mountGame = ({
   const hintDots = $("hint-dots");
   const headerShare = /** @type {HTMLButtonElement} */ ($("share-game"));
   const headerPrint = /** @type {HTMLButtonElement} */ ($("print-game"));
-  const resultShare = /** @type {HTMLButtonElement} */ ($("result-share"));
   const resultNext = $("result-next");
-  const resultExtra = $("result-extra");
-  const resultStatus = $("result-status");
-  /** 결과 카드의 새 판 요청이 진행 중이다(연타해도 한 번만 — 설계 §6-2) */
-  let resultBusy = false;
-  /**
-   * 결과 카드의 모든 버튼을 잠그거나(on) 풀어 준다. 이미 꺼져 있던 버튼(공유 등)은 풀 때도 꺼진 채로 둔다
-   * @param {boolean} on
-   */
-  const lockResult = on => {
-    for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (resultCard.querySelectorAll("button"))) {
-      if (on && !b.disabled) {
-        b.dataset.locked = "1";
-        b.disabled = true;
-      } else if (!on && b.dataset.locked) {
-        b.disabled = false;
-        delete b.dataset.locked;
-      }
-    }
-  };
-  /**
-   * 결과 카드에서 새 판·같은 판을 요청한다. 진행 중에는 버튼이 잠겨 연타해도 한 번만 가고,
-   * 못 열면 결과 화면과 기록을 그대로 두고 알린 뒤 다시 누를 수 있다
-   * @param {() => boolean | void | Promise<boolean | void>} fn @param {string} failText @param {HTMLElement} back 실패하면 포커스를 돌려줄 곳
-   */
-  const runResult = async (fn, failText, back) => {
-    if (resultBusy || !game) return;
-    resultBusy = true;
-    lockResult(true);
-    resultStatus.textContent = "";
-    let ok = true;
-    try {
-      ok = (await fn()) !== false;
-    } catch {
-      ok = false;
-    }
-    resultBusy = false;
-    lockResult(false);
-    if (!ok && !resultCard.hidden) {
-      resultStatus.textContent = failText;
-      announce(failText);
-      back.focus();
-    }
-  };
-  /** 결과 카드 다음 버튼 이름(다음 퍼즐 · 다음 연습 · 다시 풀기) */
-  const setNextLabel = (/** @type {string} */ text) => {
-    /** @type {HTMLElement} */ (resultNext.querySelector(".btn-label")).textContent = text;
-  };
+  /** 결과 카드의 글·보조 행동·새 판 요청 잠금(js/ui/play-result.js). 완료·실패 Game 변경과 호출 순서는 아래 finish·fail이 쥔다 */
+  const resultUi = createResultCard({ announce, hasGame: () => game !== null, result });
 
   const prevBtn = iconButton({ icon: "arrow-left", label: "이전 장면", variant: "default", onClick: () => hintBack() });
   const nextBtn = iconButton({
@@ -607,7 +517,7 @@ export const mountGame = ({
         !paused &&
         !finished &&
         !hs &&
-        !covered()
+        !playClock.covered()
       ) {
         suppressClick = false;
         input(activeDigit);
@@ -941,41 +851,6 @@ export const mountGame = ({
     el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn, allBtn)
   );
 
-  const elapsed = () => (game ? game.elapsed + clock.peek() : 0);
-
-  const renderTime = () => {
-    $("hud-time").textContent = formatTime(elapsed());
-  };
-
-  /** 흐른 시간을 지금 판의 elapsed에 모은다(편집 판은 세지 않는다) */
-  const bankTime = () => {
-    const spent = clock.take();
-    if (game && !editing) game.elapsed += spent;
-  };
-  /** 시계가 흐를 때만 HUD를 갱신한다 */
-  const syncTicker = () => {
-    if (clock.running && ticker === undefined) ticker = setInterval(renderTime, 250);
-    else if (!clock.running && ticker !== undefined) {
-      clearInterval(ticker);
-      ticker = undefined;
-    }
-  };
-  /** 멈춘 이유를 더한다(흐르던 시간은 지금 판에 모은다) @param {import("../app/clock.js").HoldReason} reason */
-  const holdClock = reason => {
-    clock.hold(reason);
-    bankTime();
-    syncTicker();
-  };
-  /** 멈춘 이유를 뺀다. 다른 이유가 남아 있으면 그대로 멈춰 있다 @param {import("../app/clock.js").HoldReason} reason */
-  const releaseClock = reason => {
-    clock.release(reason);
-    syncTicker();
-  };
-  /** 판이 없거나 풀 수 없는 상태(만드는 중·편집·완료·떠남) */
-  const stopClock = () => holdClock("idle");
-  /** 관리 창(설정·도움말·기록·인쇄 등)이 열려 시계가 멈춘 동안: 판의 숫자·후보를 보이지 않는다(접근성 트리에서도 뺀다) */
-  const covered = () => clock.holds("dialog") || clock.holds("print");
-
   /**
    * 칸 안 3×3 메모 격자. 자리는 늘 같고(1은 왼쪽 위, 9는 오른쪽 아래) 꺼진 숫자는 빈 칸이다.
    * @param {number} mask
@@ -1107,7 +982,7 @@ export const mountGame = ({
     // 오답 횟수 숨기기(클래식): 칸은 남겨 두고 숫자만 가린다. 내부 집계와 기록은 그대로다(설계 §6-4)
     $("hud-mistakes").closest("div")?.classList.toggle("is-invisible", !settings.showMistakes);
     $("hud-time").closest("div")?.classList.toggle("is-invisible", !settings.showTimer);
-    renderTime();
+    playClock.renderTime();
     noteBtn.setAttribute("aria-pressed", String(noteMode()));
     multiBtn.setAttribute("aria-pressed", String(multiSelectMode));
     boardEl.classList.toggle("is-note-mode", noteMode());
@@ -1149,8 +1024,8 @@ export const mountGame = ({
     applyDigitBtn.disabled = !arming || Boolean(hs) || locked || !activeDigit || selected < 0;
     toolsBtn.disabled = stripMode.disabled = locked || Boolean(hs) || editing;
     // 관리 창이 열려 시계가 멈춘 동안에는 판을 가리고 접근성 트리에서도 뺀다(창을 닫으면 그대로 돌아온다)
-    const hidden = locked || (covered() && !editing);
-    boardWrap.classList.toggle("is-covered", covered() && !editing && !locked);
+    const hidden = locked || (playClock.covered() && !editing);
+    boardWrap.classList.toggle("is-covered", playClock.covered() && !editing && !locked);
     boardEl.inert = hidden;
     if (hidden) boardEl.setAttribute("aria-hidden", "true");
     else boardEl.removeAttribute("aria-hidden");
@@ -1406,7 +1281,7 @@ export const mountGame = ({
 
   const finish = async () => {
     if (!game) return;
-    stopClock();
+    playClock.stop();
     finished = true;
     multiSelectMode = false;
     drag = null;
@@ -1414,152 +1289,20 @@ export const mountGame = ({
     render();
     // 완료 기록(저장 전환)이 끝난 뒤에 결과 카드를 보인다. 그사이 다른 판으로 옮겼으면 보이지 않는다
     const won = game;
-    const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements, duplicate } = await onWin(
-      won,
-      practiceOutcome(won)
-    );
+    const win = await onWin(won, practiceOutcome(won));
     if (game !== won) return;
     const origin = source(won);
-    const showMistakes = Boolean(exercise) || getSettings().showMistakes;
-    $("result-title").textContent = exercise ? "해법 적용 완료" : "완성";
-    setNextLabel(nextLabelOf(origin.kind, origin.free));
-    resultShare.disabled = Boolean(exercise);
-    // 클래식(오답 횟수 숨김)에서는 결과에도 실수를 적지 않고, "실수 횟수 보기"를 눌러야 보인다(설계 §6-4)
-    const summary = (/** @type {boolean} */ withMistakes) =>
-      `${formatTime(game?.elapsed ?? 0)}${withMistakes ? ` · 실수 ${game?.mistakes ?? 0}` : ""}` +
-      (game?.hints ? ` · 힌트 ${game.hints}` : "");
-    $("result-summary").textContent = summary(showMistakes);
-    renderResultExtras(won, origin, showMistakes ? null : () => ($("result-summary").textContent = summary(true)));
-    const hardest = game.rating?.hardest ? ALL_TECHNIQUE_BY_ID[game.rating.hardest] : null;
-    // 마스터: 가장 어려운 해법은 힌트용 확장 해법이고, 횟수는 확장 해법을 쓴 횟수
-    const hardGroup = game.difficulty === "master" ? "확장" : hardest ? TIER_NAMES[hardest.tier] : "";
-    $("result-rating").textContent =
-      hardest && game.rating
-        ? [
-            `가장 어려운 해법: ${hardest.name}(${TIER_NAMES[hardest.tier]})`,
-            // 같은 등급 안의 체감 차이: 그 등급의 해법이 몇 번 필요했나(기초 등급은 늘 많아서 뺀다)
-            ...(hardest.tier >= 2 && game.rating.hardCount
-              ? [`${hardGroup} 해법 ${game.rating.hardCount}번 필요`]
-              : []),
-            `난이도 점수 ${game.rating.score}`,
-          ].join(" · ")
-        : "";
-    renderTechniques($("result-techniques"), exercise ? null : game.rating?.counts, result.technique);
-    $("result-achievements").textContent = achievements.length ? `새 업적: ${achievements.join(" · ")}` : "";
-    const note = [];
-    // 직접 입력한 퍼즐: 기록에는 넣지 않는다
-    if (game.custom) note.push("직접 입력한 퍼즐 · 기록에는 넣지 않아요");
-    // 오늘의 퍼즐: 그날 처음이면 완료와 연속 일수, 다시 풀어 빨라졌으면 줄인 시간
-    if (daily)
-      note.push(
-        daily.first
-          ? `오늘의 퍼즐 완료${daily.streak > 1 ? ` · 연속 ${daily.streak}일` : ""}`
-          : daily.isBest && daily.previous !== null
-            ? `오늘의 퍼즐 기록 · ${formatTime(daily.previous - game.elapsed)} 단축`
-            : "오늘의 퍼즐 다시 풀기"
-      );
-    if (isBest) note.push(previous === null ? "첫 기록" : `최고 기록 · ${formatTime(previous - game.elapsed)} 단축`);
-    else if (isCleanBest)
-      note.push(
-        cleanPrevious === null
-          ? "힌트 없이 첫 완성"
-          : `힌트 없이 최고 기록 · ${formatTime(cleanPrevious - game.elapsed)} 단축`
-      );
-    if (isBest && clean) note.push("힌트 없이");
-    if (streak > 1) note.push(`연속 ${streak}판`);
-    // 같은 풀이 시도를 이미 기록했다(다른 탭에서 먼저 끝냈다): 기록은 한 번만 센다
-    if (duplicate) note.push("이미 기록한 판이라 기록에 다시 넣지 않아요");
-    $("result-note").textContent = note.join(" · ");
+    const title = resultUi.showWin({
+      game: won,
+      origin,
+      exercise: Boolean(exercise),
+      showMistakes: Boolean(exercise) || getSettings().showMistakes,
+      win,
+    });
     resultCard.hidden = false;
     render();
-    announce(`${$("result-title").textContent}. ${formatTime(game.elapsed)}`);
+    announce(`${title}. ${formatTime(won.elapsed)}`);
     resultNext.focus();
-  };
-
-  /**
-   * 결과 카드의 보조 행동(설계 §6-2): 난이도 바꿔 풀기 · 달력 · 같은 판 다시 · 즐겨찾기 · (오답 횟수를 숨긴 판의) 실수 횟수 보기.
-   * 어떤 행동이 있는지는 흐름(core/ledger.js RESULT_EXTRAS)이 정한다 — 코스·배우기·연습은 기존 다음 행동만 둔다
-   * @param {Game} g @param {import("../core/ledger.js").CompletionSource} origin @param {null | (() => void)} reveal
-   */
-  const renderResultExtras = (g, origin, reveal) => {
-    resultBusy = false;
-    lockResult(false);
-    resultStatus.textContent = "";
-    /** @type {HTMLElement[]} */
-    const items = [];
-    const extras = RESULT_EXTRAS[origin.kind];
-    if (extras.includes("level")) {
-      const pick = dropdown({
-        id: "result-level",
-        label: "난이도 바꿔 풀기",
-        options: [
-          { value: "", label: "난이도 바꾸기" },
-          ...DIFFICULTY_ORDER.map(value => ({ value, label: levelName(value) })),
-        ],
-        value: "",
-        onChange: value => {
-          if (value) void runResult(() => result.level(value), "새 퍼즐을 만들지 못했어요. 다시 골라 주세요.", pick);
-        },
-      });
-      items.push(pick);
-    }
-    // 퀴즈·도감에서 연 연습은 그곳으로 돌아간다(기록은 이미 한 번 셌고, 돌아가도 다시 세지 않는다)
-    const from = origin.origin;
-    if (extras.includes("back") && (from?.kind === "quiz" || from?.kind === "glossary"))
-      items.push(
-        button({
-          id: "result-back",
-          label: from.kind === "quiz" ? "퀴즈로 돌아가기" : "해법 상세로",
-          icon: "arrow-left",
-          onClick: () => result.back(from, origin.technique),
-        })
-      );
-    if (extras.includes("calendar"))
-      items.push(button({ id: "result-calendar", label: "달력", onClick: () => result.calendar() }));
-    if (extras.includes("again")) {
-      const again = button({
-        id: "result-again",
-        label: "같은 판 다시",
-        icon: "restart",
-        onClick: () => void runResult(() => result.again(g), "같은 판을 열지 못했어요.", again),
-      });
-      items.push(again);
-    }
-    if (extras.includes("favorite")) {
-      const star = button({
-        id: "result-favorite",
-        label: "즐겨찾기",
-        icon: "star",
-        class: "btn-toggle",
-        "aria-pressed": String(result.isFavorite(g)),
-        onClick: async () => {
-          const on = star.getAttribute("aria-pressed") !== "true";
-          const done = await result.favorite(g, on);
-          if (done === "ok") star.setAttribute("aria-pressed", String(on));
-          resultStatus.textContent =
-            done === "ok"
-              ? on
-                ? "즐겨찾기에 넣었어요. 원본 퍼즐이 보존돼요."
-                : "즐겨찾기를 해제했어요."
-              : done === "full"
-                ? "즐겨찾기가 가득 찼어요."
-                : "저장소에 쓰지 못했어요.";
-        },
-      });
-      items.push(star);
-    }
-    if (reveal) {
-      const show = button({
-        id: "result-reveal",
-        label: "실수 횟수 보기",
-        onClick: () => {
-          reveal();
-          show.disabled = true;
-        },
-      });
-      items.push(show);
-    }
-    resultExtra.replaceChildren(...items);
   };
 
   /**
@@ -1567,7 +1310,7 @@ export const mountGame = ({
    */
   const fail = () => {
     if (!game) return;
-    stopClock();
+    playClock.stop();
     const spent = game.elapsed;
     const count = game.mistakes;
     finished = true;
@@ -1580,16 +1323,7 @@ export const mountGame = ({
     onFail(game);
     saveGame(game);
     const shown = getSettings().showMistakes;
-    $("result-title").textContent = shown ? `실수 ${count}번` : "실수 제한";
-    setNextLabel("다시 풀기");
-    resultShare.disabled = true;
-    resultExtra.replaceChildren();
-    resultStatus.textContent = "";
-    $("result-summary").textContent = shown ? `${formatTime(spent)} · 실수 ${count}` : formatTime(spent);
-    $("result-note").textContent = "실수 제한에 걸렸어요 · 같은 판을 처음부터 다시 풀어요";
-    $("result-rating").textContent = "";
-    $("result-techniques").replaceChildren();
-    $("result-achievements").textContent = "";
+    resultUi.showFail({ spent, count, shown });
     resultCard.hidden = false;
     render();
     announce(
@@ -2516,7 +2250,7 @@ export const mountGame = ({
     digitTap = null;
     if (!game || paused || finished || editing) return;
     cancelHintRequest();
-    holdClock("pause");
+    playClock.hold("pause");
     paused = true;
     pauseCard.hidden = false;
     saveGame(game);
@@ -2528,7 +2262,7 @@ export const mountGame = ({
     if (!game || !paused) return;
     paused = false;
     pauseCard.hidden = true;
-    releaseClock("pause");
+    playClock.release("pause");
     if (hs) showHint();
     else {
       render();
@@ -2555,7 +2289,7 @@ export const mountGame = ({
     if (!game) return;
     if (failed) api.start(game);
     else
-      void runResult(
+      void resultUi.run(
         () => onNext(/** @type {Game} */ (game)),
         "새 퍼즐을 만들지 못했어요. 다시 눌러 주세요.",
         resultNext
@@ -2565,9 +2299,9 @@ export const mountGame = ({
   // 다른 탭·앱으로 가면 시간을 멈춘다(흐르던 중이었으면 돌아왔을 때 일시정지 카드). 숨은 동안은 다른 이유가 풀려도 흐르지 않는다
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      if (clock.running) pause();
-      holdClock("hidden");
-    } else releaseClock("hidden");
+      if (playClock.running) pause();
+      playClock.hold("hidden");
+    } else playClock.release("hidden");
   });
 
   /** 키 배치는 설정이 바뀔 때만 다시 만든다 */
@@ -2752,7 +2486,7 @@ export const mountGame = ({
      * @param {import("../core/generator.js").Level} difficulty
      */
     prepare(difficulty) {
-      stopClock();
+      playClock.stop();
       exercise = null;
       lastHintState = "";
       clearHint();
@@ -2762,7 +2496,7 @@ export const mountGame = ({
       headerPrint.disabled = true;
       setSingleSelection(-1);
       paused = false;
-      releaseClock("pause");
+      playClock.release("pause");
       finished = false;
       failed = false;
       inputMode = "value";
@@ -2833,7 +2567,7 @@ export const mountGame = ({
      * @param {string} [message] 판 아래 알림(무엇을 고칠지)
      */
     edit(board = Array(CELLS).fill(0), message = "") {
-      stopClock();
+      playClock.stop();
       exercise = null;
       lastHintState = "";
       clearHint();
@@ -2847,7 +2581,7 @@ export const mountGame = ({
       stageEl.classList.add("is-editing");
       document.body.classList.add("is-editing");
       paused = false;
-      releaseClock("pause");
+      playClock.release("pause");
       finished = false;
       failed = false;
       inputMode = "value";
@@ -2886,7 +2620,7 @@ export const mountGame = ({
       stageEl.classList.remove("is-editing");
       document.body.classList.remove("is-editing");
       boardWrap.classList.remove("is-loading");
-      stopClock();
+      playClock.stop();
       lastHintState = "";
       game = next;
       clearTimeout(viewTimer);
@@ -2894,7 +2628,7 @@ export const mountGame = ({
       headerShare.disabled = Boolean(exercise);
       headerPrint.disabled = false;
       paused = false;
-      releaseClock("pause");
+      playClock.release("pause");
       finished = false;
       failed = false;
       inputMode = eliminates() ? "note" : "value";
@@ -2910,7 +2644,7 @@ export const mountGame = ({
       resultCard.hidden = true;
       clearHint();
       if (exercise && goalReached(game)) return finish();
-      releaseClock("idle");
+      playClock.release("idle");
       // 이어서 푸는 판은 마지막 탐색 맥락(선택·모드·강조)으로, 처음 여는 판은 첫 빈칸을 골라 둔다 → 키보드로 바로 숫자를 넣을 수 있다
       if (next.view) applyView(next.view);
       else {
@@ -2931,14 +2665,14 @@ export const mountGame = ({
         game = null;
         return;
       }
-      stopClock();
+      playClock.stop();
       if (game && !finished) saveGame(game);
       clearTimeout(viewTimer);
     },
     /** 지금까지 흐른 시간을 모아 저장하고, 흐르던 중이면 계속 흐르게 한다(창을 닫을 때) */
     persist() {
       if (!game || finished || editing) return;
-      bankTime();
+      playClock.bank();
       saveGame(game);
     },
     /**
@@ -2946,14 +2680,14 @@ export const mountGame = ({
      * @param {"dialog" | "print"} reason
      */
     hold(reason) {
-      if (clock.holds(reason)) return;
-      holdClock(reason);
+      if (playClock.holds(reason)) return;
+      playClock.hold(reason);
       render();
     },
     /** @param {"dialog" | "print"} reason */
     release(reason) {
-      if (!clock.holds(reason)) return;
-      releaseClock(reason);
+      if (!playClock.holds(reason)) return;
+      playClock.release(reason);
       render();
     },
     /**
@@ -2985,7 +2719,7 @@ export const mountGame = ({
     get printable() {
       return editing ? null : game;
     },
-    elapsed,
+    elapsed: playClock.elapsed,
   };
   return api;
 };
