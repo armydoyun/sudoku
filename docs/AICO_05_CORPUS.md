@@ -10,7 +10,7 @@ AICO-05A(A1·A2)의 결과. 설계 [AICO_05_BLUEPRINT.md](AICO_05_BLUEPRINT.md) 
 | `tests/fixtures/hint-explanation.baseline.json` | 기준 지문(사례 1,418 · 참조 7 · isExpertTechnique 55) — 248,175 B |
 | `tests/unit/hint-explanation-equivalence.test.mjs` | CI 시험 5개: 사례 목록·출력 지문·참조/전문가·입력 불변·실제 사례 coverage |
 | `tools/hint-explanation-baseline.mjs` | `check`·`diff`·`dump`·`coverage`·`write` 명령 |
-| `tests/unit/hint-explanation-baseline-tool.test.mjs` | CI 시험 9개: 도구 안전장치(write 성공·거부, `--only` 0개, 비교 계약, 참조 입력 불변) |
+| `tests/unit/hint-explanation-baseline-tool.test.mjs` | CI 시험 18개: 도구 안전장치(write 성공·거부, `--only` 0개, 비교 계약, 참조 입력 불변, diff 누락 검출) |
 
 ## 1. 코퍼스(A1)
 
@@ -237,7 +237,7 @@ git worktree add /tmp/base fee5c030ffe31ba85b286ac5387b56d1cb067a4a
 node tools/hint-explanation-baseline.mjs diff --base /tmp/base/js/core/hint-explanation.js --only "practice/unique-rectangle-1#0"
 ```
 
-`diff`는 같은 코퍼스 입력에 기준 구현과 지금 구현을 함께 불러 원문을 경로로 비교한다(예: `.explainStep[1].examples[0][0]: 기준 3 · 지금 8`). `--only` 없이 부르면 전체(1,418+7)를 비교하고 다른 사례 수를 낸다.
+`diff`는 같은 코퍼스 입력에 기준 구현과 지금 구현을 함께 불러 원문을 경로로 비교한다(예: `.explainStep[1].examples[0][0]: 기준 3 · 지금 8`). `--only` 없이 부르면 전체(설명 1,418 + 민감도 24 + 참조 7)를 비교하고 다른 사례 수와 사라진 사례 수를 낸다. 기준 지문·민감도 기대값·참조 해석에 있던 id가 지금 코퍼스에 없으면(`--only`가 있으면 그 접두로 시작하는 것만) 나머지 출력이 모두 같아도 `사라진 사례`로 세어 실패한다 — 이미 만든 코퍼스·민감도·`REF_CASES`의 id와 비교하므로 코퍼스를 더 만들지 않는다(`lostIds`).
 파일로 남기려면 `dump <폴더> [--impl <파일>]`를 기준·지금 두 번 부르고 `diff -r`한다(사례마다 JSON 한 파일, 전체 원문 약 37 MB). 사례 하나만 보려면 `--only`.
 `check`는 CI 시험과 같은 비교를 명령줄에서 한다.
 
@@ -246,7 +246,7 @@ node tools/hint-explanation-baseline.mjs diff --base /tmp/base/js/core/hint-expl
 `write --impl <기준 워크트리>/js/core/hint-explanation.js --i-am-at-baseline <SHA>`: 기준 SHA의 코드로만 만든다. 이미 있으면 거부한다(`--replace`는 코퍼스를 넓힐 때 기준 코드로 다시 만들 때만). **실패를 고치려고 다시 쓰지 않는다.**
 05B에서 안전장치를 더했다: `--impl` 파일은 Git 추적 파일이어야 하고, 그 워크트리의 HEAD가 `--i-am-at-baseline`과 같아야 하며(전체 SHA는 `meta.baselineHead`), 그 코드 폴더에 변경·추적 안 된 파일이 없어야 한다 — 입력한 SHA만 믿지 않는다. `--only`와는 쓰지 못한다. `--out <파일>`은 도구를 확인할 때 다른 파일에 쓰는 용도다(기본은 기준 지문 파일).
 `check`·`diff`의 `--only`가 일치한 사례를 하나도 못 찾으면(0개 비교) 실패한다. 전체 `check`는 사라진 사례뿐 아니라 사라진 참조 해석 사례도 문제로 센다(`compareToBaseline`, 시험 `unit/hint-explanation-baseline-tool`이 같은 함수를 쓴다). 참조 해석 사례도 호출 전후 입력 불변을 본다.
-05F에서 더했다: `git status`·`rev-parse HEAD`가 실패하면 거부하고(상태를 모르면 깨끗하다고 보지 않는다), `--impl`이 정적 import로 닿는 파일이 모두 그 폴더 안의 추적 파일인지 본다. `--only` 비교는 그 접두로 시작하는 기준 사례·참조 사례의 누락도 잡고, 기준 지문에 없는 접두는 코퍼스를 만들기 전에 실패한다. 실제 사례가 닿지 않는 갈래를 지키는 **민감도 사례 24개**(`tests/helpers/hint-explanation-variants.mjs`, 기대값 `tests/fixtures/hint-explanation.variants.json` — `write --variants`로 기준 워크트리 코드에서만 만든다)를 `check`·`diff`·`dump`와 `unit/hint-explanation-equivalence`가 함께 본다 — [AICO_05_RESULT](AICO_05_RESULT.md) §7·§8.
+05F에서 더했다: `git status`·`rev-parse HEAD`가 실패하면 거부하고(상태를 모르면 깨끗하다고 보지 않는다), `--impl`이 정적 import로 닿는 파일이 모두 그 폴더 안의 추적 파일인지 본다. `check`·`diff`의 `--only` 비교는 그 접두로 시작하는 기준 사례·민감도 사례·참조 사례의 누락도 잡고(`check`는 `compareToBaseline`, `diff`는 `lostIds` — 05F 검토 보완에서 `diff`에도 적용), 기준 지문에 없는 접두는 코퍼스를 만들기 전에 실패한다. 실제 사례가 닿지 않는 갈래를 지키는 **민감도 사례 24개**(`tests/helpers/hint-explanation-variants.mjs`, 기대값 `tests/fixtures/hint-explanation.variants.json` — `write --variants`로 기준 워크트리 코드에서만 만든다)를 `check`·`diff`·`dump`와 `unit/hint-explanation-equivalence`가 함께 본다 — [AICO_05_RESULT](AICO_05_RESULT.md) §7·§8.
 05A에서는 코드 변경 전에, 코퍼스에 드문 분기 사례(Medusa@5, 참조 3사례)를 더할 때 세 번 `fee5c03` 워크트리 코드로 다시 만들었다 — 기준 코드가 아닌 HEAD로 만든 적은 없다.
 
 ### 변이 시험(검출력) — 05A CP2, 기준 코드에 한 가지씩 바꾸고 `check` 뒤 되돌림

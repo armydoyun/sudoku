@@ -11,7 +11,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import * as api from "../../js/core/hint-explanation.js";
 import { REF_CASES } from "../helpers/hint-explanation-corpus.mjs";
-import { compareToBaseline, snapshotRefCase } from "../helpers/hint-explanation-snapshot.mjs";
+import { compareToBaseline, lostIds, snapshotRefCase } from "../helpers/hint-explanation-snapshot.mjs";
 
 const TOOL = new URL("../../tools/hint-explanation-baseline.mjs", import.meta.url).pathname;
 const CORE = new URL("../../js/core/", import.meta.url).pathname;
@@ -67,6 +67,47 @@ const slowWrite = runTool(
   path.join(tmp, "written.json")
 );
 const slowDiffNone = runTool("diff", "--base", CORE + "hint-explanation.js", "--only", "no-such-case/");
+
+// diff 누락 검출용: 도구·코퍼스·js를 임시 폴더에 복사하고 기준 파일에 지금 코퍼스에 없는 id를 하나씩 더한다(원본 기준 파일은 건드리지 않는다).
+// 나머지 사례는 같으므로(기준 구현 = 지금 구현) 누락 검출이 없으면 이 비교는 성공한다.
+const LOST = {
+  case: "practice/x-wing#99",
+  variant: "synthetic/variant/lost-sensitivity",
+  ref: "refs/lost-reference",
+};
+const lostCopy = path.join(tmp, "lost-copy");
+for (const dir of ["js", "tools", "tests/helpers"]) {
+  fs.cpSync(new URL(`../../${dir}`, import.meta.url), path.join(lostCopy, dir), { recursive: true });
+}
+fs.copyFileSync(new URL("../../package.json", import.meta.url), path.join(lostCopy, "package.json"));
+fs.mkdirSync(path.join(lostCopy, "tests/fixtures"));
+const fixtureCopy = (/** @type {string} */ name, /** @type {(json: any) => void} */ edit) => {
+  const json = JSON.parse(fs.readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8"));
+  edit(json);
+  fs.writeFileSync(path.join(lostCopy, "tests/fixtures", name), JSON.stringify(json));
+};
+fixtureCopy("hint-explanation.baseline.json", json => {
+  json.cases[LOST.case] = json.cases["practice/x-wing#0"];
+  json.refs[LOST.ref] = json.refs["refs/wing"];
+});
+fixtureCopy("hint-explanation.variants.json", json => {
+  json.cases[LOST.variant] = Object.values(json.cases)[0];
+});
+const lostTool = (/** @type {string[]} */ ...args) =>
+  promisify(execFile)(process.execPath, [path.join(lostCopy, "tools/hint-explanation-baseline.mjs"), ...args], {
+    maxBuffer: 1 << 26,
+  }).then(
+    ({ stdout, stderr }) => ({ code: 0, out: stdout + stderr }),
+    (/** @type {{ code?: number, stdout?: string, stderr?: string }} */ e) => ({
+      code: e.code ?? -1,
+      out: `${e.stdout ?? ""}${e.stderr ?? ""}`,
+    })
+  );
+const lostDiff = (/** @type {string[]} */ ...only) => lostTool("diff", "--base", CORE + "hint-explanation.js", ...only);
+const slowLostAll = lostDiff();
+const slowLostCase = lostDiff("--only", "practice/x-wing#");
+const slowLostVariant = lostDiff("--only", "synthetic/variant/");
+const slowLostRef = lostDiff("--only", "refs/");
 
 test("기준 도구 write: 기준 구현이 Git HEAD와 같고 변경이 없으면 쓴다(임시 파일에만 쓰고, 기준 지문 파일과 같은 사례를 만든다)", async () => {
   const { code, out } = await slowWrite;
@@ -163,6 +204,40 @@ test("기준 도구 diff: --only가 일치하는 사례를 하나도 못 찾으�
   const { code, out } = await slowDiffNone;
   assert.equal(code, 1, out);
   assert.match(out, /일치하는 사례가 없다/);
+});
+
+test("기준 도구 diff: 기준에 있던 설명·민감도·참조 해석 사례가 코퍼스에서 빠지면, 나머지 출력이 모두 같아도 실패한다", async () => {
+  const all = await slowLostAll;
+  assert.equal(all.code, 1, all.out);
+  assert.match(all.out, new RegExp(`^${LOST.case}: 코퍼스에서 사라진 사례$`, "m"));
+  assert.match(all.out, new RegExp(`^${LOST.variant}: 코퍼스에서 사라진 민감도 사례$`, "m"));
+  assert.match(all.out, new RegExp(`^${LOST.ref}: 코퍼스에서 사라진 참조 해석 사례$`, "m"));
+  assert.match(all.out, /다른 사례 0개 · 사라진 사례 3개/);
+});
+
+test("기준 도구 diff: --only는 선택한 접두 범위의 누락만 보고 나머지는 그대로 비교한다", async () => {
+  const cases = [
+    [await slowLostCase, LOST.case, "사라진 사례"],
+    [await slowLostVariant, LOST.variant, "사라진 민감도 사례"],
+    [await slowLostRef, LOST.ref, "사라진 참조 해석 사례"],
+  ];
+  for (const [result, id, label] of /** @type {[{ code: number, out: string }, string, string][]} */ (cases)) {
+    assert.equal(result.code, 1, result.out);
+    assert.match(result.out, new RegExp(`^${id}: 코퍼스에서 ${label}$`, "m"));
+    assert.match(result.out, /다른 사례 0개 · 사라진 사례 1개/, `${id}: 접두 밖 누락은 세지 않는다`);
+  }
+});
+
+test("기준 도구 diff: 누락이 없으면 같은 --only 비교가 통과한다(대조)", async () => {
+  const same = await runTool("diff", "--base", CORE + "hint-explanation.js", "--only", "refs/wing");
+  assert.equal(same.code, 0, same.out);
+  assert.match(same.out, /다른 사례 0개 · 사라진 사례 0개/);
+});
+
+test("기준 비교 계약: lostIds는 접두 범위(없으면 전체)의 빠진 id만 돌려준다", () => {
+  assert.deepEqual(lostIds(["a/1", "a/2", "b/1"], ["a/1"]), ["a/2", "b/1"]);
+  assert.deepEqual(lostIds(["a/1", "a/2", "b/1"], ["a/1"], "a/"), ["a/2"]);
+  assert.deepEqual(lostIds(["a/1", "a/2"], ["a/1", "a/2", "c/9"], "a/"), []);
 });
 
 test("기준 도구 check: --only가 일치하는 사례를 하나도 못 찾으면 실패한다", async () => {

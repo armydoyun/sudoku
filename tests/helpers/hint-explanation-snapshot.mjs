@@ -271,6 +271,15 @@ export const explainMismatch = (id, want, got) => {
 };
 
 /**
+ * 기준에 있던 id 중 지금 목록에 없는 것. only가 있으면 그 접두로 시작하는 것만 본다. 도구 diff가 쓴다(check는 compareToBaseline).
+ * @param {Iterable<string>} expected @param {Iterable<string>} current @param {string} [only]
+ */
+export const lostIds = (expected, current, only) => {
+  const have = new Set(current);
+  return [...expected].filter(id => (!only || id.startsWith(only)) && !have.has(id));
+};
+
+/**
  * 기준 지문(baseline)과 지금 지문(now)을 비교해 문제 목록을 만든다. 도구 check와 시험이 같은 계약을 쓴다.
  * 사라진 사례·참조 해석 사례도 문제로 센다(only가 있으면 그 접두로 시작하는 것만). only가 있으면 일치한 사례가 하나도 없을 때도 문제다.
  * @param {{ isExpertTechnique: Record<string, boolean>, refs: Record<string, string>, cases: Record<string, string> }} baseline

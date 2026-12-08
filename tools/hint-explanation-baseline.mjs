@@ -12,7 +12,7 @@
 //   - --only와 함께 쓰지 못한다(일부 사례로 기준을 만들지 않는다). --out은 다른 파일에 써서 도구를 확인할 때만 쓴다(기본은 기준 지문 파일).
 //   - --variants는 민감도 사례의 기대값(hint-explanation.variants.json)을 같은 안전장치로 만든다.
 // check·diff는 --only가 일치한 사례를 하나도 못 찾으면 실패한다(기준 지문·민감도 기대값에 그 접두로 시작하는 id가 없으면 코퍼스를 만들기 전에).
-// --only 비교도 그 접두로 시작하는 기준 사례·참조 사례가 지금 코퍼스에서 빠졌으면 실패한다.
+// check·diff 모두 --only 비교도 그 접두로 시작하는 기준 사례·민감도 사례·참조 사례가 지금 코퍼스에서 빠졌으면 실패한다(--only가 없으면 전체 범위).
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -23,6 +23,7 @@ import {
   compareToBaseline,
   computePrints,
   diffValues,
+  lostIds,
   snapshotCase,
   snapshotRefCase,
 } from "../tests/helpers/hint-explanation-snapshot.mjs";
@@ -198,12 +199,33 @@ if (command === "write") {
       console.log(`\n## ${item.id}\n${lines.join("\n")}`);
     }
   }
-  console.log(`\n비교 ${total}개 사례(민감도 포함, +참조 ${refTotal}) · 다른 사례 ${differ}개`);
+  // 이미 만든 corpus·variants·REF_CASES의 id만 쓴다(코퍼스를 더 만들지 않는다). 기준에 있던 사례가 빠졌으면 나머지가 같아도 실패한다.
+  const lost = [
+    ...lostIds(
+      Object.keys(readBaseline().cases),
+      corpus.map(item => item.id),
+      only
+    ).map(id => `${id}: 코퍼스에서 사라진 사례`),
+    ...lostIds(
+      Object.keys(readVariants().cases),
+      cases.map(item => item.id),
+      only
+    ).map(id => `${id}: 코퍼스에서 사라진 민감도 사례`),
+    ...lostIds(
+      Object.keys(readBaseline().refs),
+      REF_CASES.map(item => item.id),
+      only
+    ).map(id => `${id}: 코퍼스에서 사라진 참조 해석 사례`),
+  ];
+  if (lost.length) console.log(`\n${lost.join("\n")}`);
+  console.log(
+    `\n비교 ${total}개 사례(민감도 포함, +참조 ${refTotal}) · 다른 사례 ${differ}개 · 사라진 사례 ${lost.length}개`
+  );
   if (only && !total && !refTotal) {
     console.log(`--only ${only}: 일치하는 사례가 없다(0개를 비교한 것은 통과가 아니다)`);
     process.exit(1);
   }
-  process.exit(differ ? 1 : 0);
+  process.exit(differ || lost.length ? 1 : 0);
 } else if (command === "dump") {
   const dir = args[1];
   if (!dir || dir.startsWith("--")) {

@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05F — 공개 조립·전체 동등성 최종 검토 ([설계서](../AICO_05_BLUEPRINT.md) §4 05F) |
-| Status | IN REVIEW 준비 — F0~F4 완료, 최종 HEAD CI 확인 전(Draft 유지) |
+| Status | IN REVIEW — F0~F4 완료, 조율자 최종 검토(CONDITIONAL PASS, 기준 `ca6fc89`) P2 보완 F5 완료, 최종 HEAD CI 확인 전 |
 | Branch | `claude/practical-edison-dfqgkw` → `main` |
 | Base SHA | `96bee63` (PR #123 = AICO-05E 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
-| PR | Draft [#124](https://github.com/armydoyun/sudoku/pull/124) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
-| 다음 | 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). AICO-06·UI 개편은 시작하지 않는다 |
+| PR | [#124](https://github.com/armydoyun/sudoku/pull/124) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
+| 다음 | 최종 HEAD CI 확인 → 조율자 재검토(자동 머지 금지). AICO-06·UI 개편은 시작하지 않는다 |
 
 ## F0 — 기준·영향 범위
 
@@ -68,3 +68,12 @@
 - 결과 문서 [AICO_05_RESULT.md](../AICO_05_RESULT.md). 지도 정합: `docs/README`(결과 문서 색인)·`FEATURE_MAP`(공개 파일 = 조립, 민감도 사례)·`OVERVIEW`(큰 파일 설명)·K4 계약 색인(민감도·도구 안전장치)·`ROADMAP`(05F 상태)·`README`(폴더 `js/core/explanation/`)·`AGENTS.md`(큰 파일 목록에서 `hint-explanation.js` 제외 — 이제 363줄)·`AICO_05_CORPUS`(05F 도구 변경).
 - 05D 수치 정정: PR #122의 "1,760개"는 검증 가능한 기록(CURRENT·커밋 메시지: 495 + 1,155 = 1,650)과 맞지 않고, 1,760의 근거는 찾지 못했다(스크립트가 없어 확인 불가) — 결과 문서는 1,650을 쓴다. 05E의 6,278개(중복 63개 제외) 기록은 그대로.
 - 미검증·남은 위험: 결과 문서 §10. 실제 AI 토큰 절감률 미측정(AICO-09), 연구 아카이브 미확인(미검증), 닿지 않는 5범위(123·1582·1646·1664·2313)는 리뷰로만 지켜짐, 56은 닿지만 CI 밖, 민감도 사례는 갈래마다 대표 하나, 05B~E의 전수 변이 스크립트는 저장소에 없음, 검증 비용 구조 개선은 AICO-09.
+
+## F5 — 최종 검토 보완: `diff`의 누락 사례 검출 (P2)
+
+- 문제: `tools/hint-explanation-baseline.mjs diff`는 지금 만든 corpus·variants·`REF_CASES`의 출력 차이와 `--only` 0개 일치만 봤다. `compareToBaseline`(check)의 "기준에 있던 id가 빠짐" 계약이 없어, 기준 `practice/x-wing#0~#3` 중 하나가 코퍼스에서 빠지고 나머지 셋이 같으면 `diff --only practice/x-wing#`가 성공할 수 있었다.
+- 수정(최소): `tests/helpers/hint-explanation-snapshot.mjs`에 `lostIds(expected, current, only)`(기준 id 중 지금 목록에 없는 것, `only`가 있으면 그 접두만) 하나, `diff` 분기 끝에서 이미 만든 `corpus`·`cases`(+variants)·`REF_CASES`의 id와 기준 지문 `cases`·민감도 기대값 `cases`·기준 지문 `refs`를 비교. 빠진 id는 `<id>: 코퍼스에서 사라진 (민감도|참조 해석 )사례`로 출력, 요약 줄 `… 다른 사례 N개 · 사라진 사례 M개`, 다르거나 빠졌으면 종료 1. 코퍼스를 더 만들지 않고, 출력 원문 비교(`diffValues`·입력 변경)와 0개 일치 실패 조기·사후 계약은 그대로. `compareToBaseline`은 건드리지 않았다(공용화·새 프레임워크 없음).
+- 회귀 시험(`unit/hint-explanation-baseline-tool` 14 → 18개, 기존 14개 이름·단언 그대로): 시험이 `tools`·`tests/helpers`·`js`·`package.json`을 임시 폴더로 복사하고 그 복사본의 기준 파일에만 지금 코퍼스에 없는 id 셋(`practice/x-wing#99`, `synthetic/variant/lost-sensitivity`, `refs/lost-reference`)을 더한다 — 기준 구현 = 지금 구현이라 나머지 출력은 모두 같다. ① 전체 `diff`가 셋을 모두 `사라진 …`으로 잡고 `다른 사례 0개 · 사라진 사례 3개`로 실패 ② `--only practice/x-wing#`·`synthetic/variant/`·`refs/`가 각각 자기 접두의 누락 하나만 잡고(`사라진 사례 1개`, 접두 밖은 세지 않음) 실패 ③ 대조: 원본 저장소에서 누락 없는 `--only refs/wing` 통과(`사라진 사례 0개`) ④ `lostIds` 단위 계약. 원본 기준 지문·민감도 기대값·DOM 스냅숏은 건드리지 않는다. **수정 전 도구로 돌리면 ①②가 실패**(누락을 못 잡고 성공 종료, ③은 새 요약 문구 때문에 실패)함을 확인하고 되돌렸다.
+- 실제 기준 워크트리 대조(`git worktree add … fee5c030…`): 전체 `diff --base` **비교 1,442개 사례(민감도 포함, +참조 7) · 다른 사례 0개 · 사라진 사례 0개**(15.8초), `--only practice/x-wing#` 4개·0·0. 기준 지문 `54f8e913…`·`play-render.golden.json` `aec98434…`·민감도 기대값 `c2c1b78d…` sha256·내용 불변(`git diff -- tests/fixtures` 0).
+- 문서: `AICO_05_CORPUS.md`(도구 설명·시험 수 18·`diff` 누락 검출)·`AICO_05_RESULT.md`(§8 `diff` 누락 검출·시험 4개, §9 최종 수치).
+- 검증(HEAD = 보완 커밋): `npm ci`로 고정 버전을 설치한 뒤 lint(`--max-warnings=0`)·typecheck·format:check 통과, unit **535/535**, browser **189/189**(두 시험을 동시에 돌려 벽시계는 비교하지 않는다: unit 3분 41초·browser 5분 25초), build 469,304 B(한도 819,200 B 안). 제품 코드(`js/`·css·html)·`deploy/` 변경 0, timeout·retry·skip·800 KiB 한도 변경 0. 최종 HEAD CI는 PR #124.
