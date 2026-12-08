@@ -1,10 +1,32 @@
 // 한 수를 보드에서 차례대로 읽을 수 있는 설명 장면으로 바꾼다.
 // 장면 = 관찰 → 이유 → 결론. 마지막 장면(결과)은 앞 장면들에서 보인 근거(단서 칸·막힌 후보·근거 후보·링크)를
 // 모두 모아 "근거와 결과"로 함께 보인다 — 마지막에 본 단위의 근거만 남지 않게.
-import { CELL_UNITS, UNITS, bit, boxOf, cellName, createGrid, digitsOf, josa, sees, unitName } from "./logic/grid.js";
+import { CELL_UNITS, UNITS, bit, cellName, digitsOf, josa, sees, unitName } from "./logic/grid.js";
 import { ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "./logic/extended.js";
 import { SUMMARY } from "./glossary.js";
 import { onCands } from "./logic/step.js";
+import {
+  briefEmptyRectangle,
+  briefFinnedFish,
+  briefFish,
+  briefRemotePairs,
+  explainEmptyRectangle,
+  explainFinnedFish,
+  explainFish,
+  explainRemotePairs,
+} from "./explanation/fish.js";
+import {
+  briefFullHouse,
+  briefHiddenSingle,
+  briefIntersection,
+  briefNakedSingle,
+  briefSubset,
+  explainFullHouse,
+  explainHiddenSingle,
+  explainIntersection,
+  explainNakedSingle,
+  explainSubset,
+} from "./explanation/basic.js";
 import {
   cellList,
   clue,
@@ -16,7 +38,6 @@ import {
   house,
   houseOf,
   join,
-  lineKind,
   markList,
   name,
   pattern,
@@ -34,8 +55,6 @@ import {
 /** @typedef {import("./explanation/shared.js").Explanation} Explanation */
 /** @typedef {import("./explanation/shared.js").Mark} Mark */
 
-/** 앞 장면에서 본 단서: 옅게(지금 장면의 단서와 구분) */
-const pastClues = (/** @type {Visual["cells"]} */ clues) => clues.map(mark => ({ ...mark, faint: true }));
 const keyOf = (/** @type {{ cell: number, digit: number }} */ mark) => mark.cell * 10 + mark.digit;
 
 /**
@@ -107,371 +126,7 @@ const resultText = step => {
   return `결론: ${markList(step.eliminations)} 후보를 지울 수 있어요${n > 1 ? `(${n}개)` : ""}.`;
 };
 
-// ---- 싱글 ----
-
-/** @param {Scene} scene @param {number[]} board @returns {Explanation[]} */
-const explainFullHouse = ({ step }, board) => {
-  const [[cell, digit]] = step.placements;
-  const [{ unit }] = step.visual.units;
-  const placed = UNITS[unit].filter(index => board[index]);
-  return [
-    frame(`${unitName(unit)}에서 아직 숫자가 없는 칸을 찾아보세요. ${cellName(cell)} 하나뿐이에요.`, {
-      units: [house(unit)],
-      cells: [focus(cell)],
-    }),
-    frame(
-      `${unitName(unit)}에 이미 놓인 숫자는 ${josa(join(sortNum(placed.map(index => board[index]))), "이에요")}. 한 단위에는 1부터 9까지 한 번씩 들어가요. 이미 있는 숫자를 빈칸에 다시 쓰면 중복되므로, 아직 쓰지 않은 ${digit}만 이 칸에 들어갈 수 있어요.`,
-      {
-        units: [house(unit)],
-        cells: [focus(cell), ...placed.map(clue)],
-      }
-    ),
-  ];
-};
-
-/** @param {Scene} scene @param {number[]} board @returns {Explanation[]} */
-const explainNakedSingle = ({ step, cands }, board) => {
-  const [[cell, digit]] = step.placements;
-  const frames = [
-    frame(
-      `${cellName(cell)}에 들어갈 수 있는 숫자를 찾아볼게요. 같은 행·열·상자에 이미 놓인 숫자는 이 칸에 넣을 수 없으니, 세 곳을 차례로 보면서 지워 나갈게요.`,
-      { units: CELL_UNITS[cell].map(house), cells: [focus(cell)] }
-    ),
-  ];
-  const remaining = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => d !== digit));
-  /** @type {Visual["cells"]} */
-  const clues = [];
-  /** @type {Visual["cands"]} */
-  const blocked = [];
-  for (const unit of CELL_UNITS[cell]) {
-    const found = UNITS[unit].filter(index => remaining.delete(board[index]));
-    if (!found.length) continue;
-    const digits = join(sortNum(found.map(index => board[index])));
-    const first = !clues.length;
-    const past = pastClues(clues);
-    clues.push(...found.map(clue));
-    blocked.push(
-      ...onCands(
-        found.map(index => /** @type {Mark} */ ([cell, board[index]])),
-        "blocked"
-      )
-    );
-    frames.push(
-      frame(
-        first
-          ? `${unitName(unit)}에는 이미 ${josa(digits, "이")} 있어요. 그래서 ${cellName(cell)}에는 ${josa(digits, "을")} 넣을 수 없어요.`
-          : `${unitName(unit)}에는 앞에서 지운 숫자 말고도 ${josa(digits, "이")} 있어요. ${found.length > 1 ? "이 숫자들도" : "이 숫자도"} ${cellName(cell)}에 넣을 수 없어요.`,
-        { units: [house(unit)], cells: [focus(cell), ...past, ...found.map(clue)], cands: [...blocked] }
-      )
-    );
-  }
-  if (remaining.size) {
-    const rest = [...remaining];
-    blocked.push(
-      ...onCands(
-        rest.map(d => /** @type {Mark} */ ([cell, d])),
-        "blocked"
-      )
-    );
-    frames.push(
-      frame(
-        `${josa(join(rest), "은")} ${cellName(cell)}의 행·열·상자에 아직 놓이지 않았지만, 앞 단계에서 지웠거나 현재 메모에 없는 숫자라서 이미 제외돼 있어요.`,
-        { cells: [focus(cell), ...pastClues(clues)], cands: [...blocked] }
-      )
-    );
-  }
-  const excluded = sortNum(blocked.map(mark => mark.digit));
-  frames.push(
-    frame(
-      `지운 숫자를 모두 모으면 ${josa(join(excluded), "이에요")}. 1부터 9 가운데 ${cellName(cell)}에 남는 숫자는 ${digit} 하나뿐이에요.`,
-      {
-        units: CELL_UNITS[cell].map(house),
-        cells: [focus(cell), ...clues],
-        cands: [...blocked, ...onCands(digitsOf(cands[cell]).map(d => /** @type {Mark} */ ([cell, d])))],
-      }
-    )
-  );
-  return frames;
-};
-
-/** @param {Scene} scene @param {number[]} board @returns {Explanation[]} */
-const explainHiddenSingle = ({ step }, board) => {
-  const [{ unit }] = step.visual.units;
-  const [[target, digit]] = step.placements;
-  const area = unitName(unit);
-  const empty = UNITS[unit].filter(cell => !board[cell]);
-  /** @type {Explanation[]} */
-  const frames = [
-    frame(
-      `${area}에는 아직 ${josa(digit, "이")} 없고, 빈칸은 ${empty.length}곳이에요. 빈칸을 살펴보면서 ${josa(digit, "을")} 넣을 수 없는 자리부터 하나씩 제외할게요.`,
-      { units: [house(unit)] }
-    ),
-  ];
-  /** @type {Map<string, { blocker?: number, group?: number, cells: number[] }>} */
-  const exclusions = new Map();
-  for (const cell of empty) {
-    if (cell === target) continue;
-    const group = CELL_UNITS[cell].find(group => UNITS[group].some(peer => board[peer] === digit));
-    const blocker = group === undefined ? undefined : UNITS[group].find(peer => board[peer] === digit);
-    const key = `${group}:${blocker}`;
-    const exclusion = exclusions.get(key) ?? { group, blocker, cells: [] };
-    exclusion.cells.push(cell);
-    exclusions.set(key, exclusion);
-  }
-  /** @type {Visual["cells"]} */
-  const clues = [];
-  /** @type {Visual["cands"]} */
-  const blocked = [];
-  for (const { blocker, group, cells: shut } of exclusions.values()) {
-    const excluded = cellList(shut);
-    const past = pastClues(clues);
-    if (blocker !== undefined) clues.push(clue(blocker));
-    blocked.push(
-      ...onCands(
-        shut.map(cell => /** @type {Mark} */ ([cell, digit])),
-        "blocked"
-      )
-    );
-    frames.push(
-      frame(
-        blocker === undefined || group === undefined
-          ? `${excluded}의 후보에는 ${josa(digit, "이")} 없어요. 앞 단계에서 지웠거나 현재 메모에 없는 숫자라서, 여기서 ${josa(digit, "을")} 넣을 수 있는 자리로 세지 않아요.`
-          : `${cellName(blocker)}에 이미 ${josa(digit, "이")} 있어요. 같은 ${lineKind(group)}에 있는 ${excluded}에는 ${josa(digit, "을")} 넣을 수 없어요.`,
-        {
-          cells: [...shut.map(pattern), ...past, ...(blocker === undefined ? [] : [clue(blocker)])],
-          cands: [...blocked],
-        }
-      )
-    );
-  }
-  return frames;
-};
-
-// ---- 교차·부분집합·피시 ----
-
-/** @param {Step} step */
-const explainIntersection = step => {
-  const [base, cover] = step.visual.units;
-  const [digit] = step.digits;
-  const support = step.visual.cands.filter(mark => mark.role === "on");
-  const spots = cellList(support.map(mark => mark.cell));
-  return [
-    frame(
-      `${unitName(base.unit)}에서 후보 ${josa(digit, "이")} 들어갈 수 있는 자리는 ${spots}뿐이에요. ${unitName(base.unit)}의 ${josa(digit, "은")} 이 중 한 칸에 반드시 들어가요.`,
-      { units: [house(base.unit)], cands: support }
-    ),
-    frame(
-      `이 자리들은 모두 ${unitName(cover.unit)}에도 속해 있어요. 어느 자리에 ${josa(digit, "이")} 들어가든 한 칸이 두 단위에 동시에 속하므로, ${unitName(cover.unit)}에도 ${josa(digit, "이")} 이미 하나 들어간 셈이에요.`,
-      { units: [base, cover], cands: support }
-    ),
-    frame(
-      `${unitName(cover.unit)}의 ${unitName(base.unit)} 밖에도 ${josa(digit, "을")} 넣는다고 해 볼게요. 그러면 겹치는 칸에 들어갈 ${digit}까지 같은 ${lineKind(cover.unit)}에 둘이 돼요. 그래서 겹치지 않는 자리의 ${digit} 후보만 지울 수 있어요.`,
-      { units: [house(cover.unit)], cands: support }
-    ),
-  ];
-};
-
-/** @param {Step} step */
-const explainSubset = step => {
-  const [{ unit }] = step.visual.units;
-  const digits = join(step.digits);
-  const n = step.cells.length;
-  const hidden = step.technique.startsWith("hidden-");
-  const cands = step.visual.cands.filter(mark => mark.role === "on");
-  const cells = cellList(step.cells);
-  if (hidden) {
-    const others = sortNum([...new Set(step.eliminations.map(([, digit]) => digit))]);
-    return [
-      frame(
-        `${unitName(unit)}에서 ${digits}의 자리를 찾아보세요. 이 ${count(n)} 숫자가 들어갈 수 있는 칸은 ${cells}, ${count(n)} 칸뿐이에요.`,
-        { units: [house(unit)], cands }
-      ),
-      frame(
-        `이 칸 중 하나를 다른 숫자로 채운다고 해 볼게요. 그러면 ${digits}에 남는 자리는 ${n - 1}칸이에요. 한 칸에 두 숫자를 넣을 수 없어서 ${n}개 중 하나는 ${unitName(unit)}에 들어갈 자리가 없어져요. 그러니 ${n}칸 모두를 ${digits}에 남겨 둬야 해요.`,
-        { units: [house(unit)], cells: step.visual.cells, cands }
-      ),
-      frame(`그래서 이 칸들에 함께 적힌 다른 후보 ${josa(join(others), "은")} 들어갈 수 없어요.`, {
-        cells: step.visual.cells,
-        cands,
-      }),
-    ];
-  }
-  return [
-    frame(
-      `${unitName(unit)}에서 ${cells}, ${count(n)} 칸을 보세요. 이 칸들에 남은 후보를 모두 모아도 ${digits}, ${count(n)} 개뿐이에요.`,
-      { units: [house(unit)], cells: step.visual.cells, cands }
-    ),
-    frame(
-      `이 칸들은 모두 ${unitName(unit)}에 있어 같은 숫자를 두 번 쓸 수 없어요. 예를 들어 후보 ${josa(step.digits[0], "을")} 이 칸들에서 쓰지 않으면 ${n - 1}개의 숫자로 ${n}칸을 채워야 해요. 숫자를 중복하지 않고는 채울 수 없어서 ${josa(digits, "을")} 모두 한 번씩 써야 해요.`,
-      { units: [house(unit)], cells: step.visual.cells, cands }
-    ),
-    frame(`그래서 ${unitName(unit)}의 다른 칸에는 ${josa(digits, "이")} 들어갈 수 없어요.`, {
-      units: [house(unit)],
-      cells: step.visual.cells,
-      cands,
-    }),
-  ];
-};
-
-const FISH = ["", "", "X-Wing", "Swordfish", "Jellyfish"];
-
-/** @param {Step} step */
-const explainFish = step => {
-  const [digit] = step.digits;
-  const bases = step.visual.units.filter(mark => mark.role === "base");
-  const covers = step.visual.units.filter(mark => mark.role === "cover");
-  const candidates = step.visual.cands.filter(mark => mark.role === "on");
-  const n = bases.length;
-  const baseNames = unitList(bases.map(mark => mark.unit));
-  const coverNames = unitList(covers.map(mark => mark.unit));
-  const baseKind = lineKind(bases[0].unit);
-  const mixed = step.technique === "franken-swordfish";
-  const coverKind = covers.some(({ unit }) => unit >= 18) ? "덮개 단위" : lineKind(covers[0].unit);
-  return [
-    ...bases.map(({ unit }) => {
-      const spots = candidates.filter(mark => UNITS[unit].includes(mark.cell));
-      return frame(
-        `${unitName(unit)}에서 후보 ${josa(digit, "이")} 들어갈 수 있는 자리는 ${cellList(spots.map(mark => mark.cell))}뿐이에요.`,
-        { units: [house(unit)], cands: spots }
-      );
-    }),
-    frame(
-      `${mixed ? `${josa(baseNames, "은")} 서로 겹치지 않아요. ${count(n)} 단위` : `${baseNames}의 ${baseKind}`}마다 ${josa(digit, "이")} 하나씩 들어가야 해서 모두 ${n}자리가 필요해요. 가능한 ${josa(coverKind, "은")} ${coverNames}, ${n}곳뿐이에요. 한 ${coverKind}에 ${josa(digit, "을")} 두 번 넣을 수 없으므로 ${josa(coverNames, "을")} 하나씩 써야 ${n}자리를 모두 채울 수 있어요.${
-        !mixed && bases.some(({ unit }) => candidates.filter(mark => UNITS[unit].includes(mark.cell)).length < n)
-          ? ` ${baseKind}마다 ${coverKind} ${count(n)} 곳에 모두 자리가 있을 필요는 없어요. 합쳐서 ${count(n)} ${coverKind} 안에만 있으면 돼요.`
-          : ""
-      }`,
-      { units: [...bases, ...covers], cands: candidates }
-    ),
-    frame(
-      `${coverNames} 중 한 곳에서 ${baseNames} 밖의 칸에 ${josa(digit, "을")} 넣으면, 그 ${coverKind}의 자리를 먼저 써 버려요. ${baseNames}에서 쓸 수 있는 ${josa(coverKind, "은")} ${n - 1}곳만 남아 ${n}자리를 못 채워요. 그래서 ${baseNames} 밖의 후보만 지워요.`,
-      { units: covers, cands: candidates }
-    ),
-  ];
-};
-
-/** @param {Step} step */
-const explainRemotePairs = step => {
-  const [x, y] = step.digits;
-  const [first, second] = step.cells;
-  const last = /** @type {number} */ (step.cells.at(-1));
-  const cands = step.visual.cands.filter(mark => mark.role === "a" || mark.role === "b");
-  return [
-    frame(
-      `${step.cells.map(cellName).join(", ")} 순서로 보세요. 각 칸의 후보는 ${x}·${y}뿐이고, 이웃한 칸은 단위를 하나 이상 공유해요.`,
-      { cands }
-    ),
-    ...[
-      [x, y],
-      [y, x],
-    ].map(([a, b]) => {
-      const trace = step.cells.map((cell, idx) => `${cellName(cell)}(${idx % 2 === 0 ? a : b})`).join(", ");
-      return frame(
-        `${cellName(first)}에 ${josa(a, "을")} 넣으면 이웃한 ${cellName(second)}에는 중복을 피해 ${josa(b, "이")} 들어가요. 이 규칙으로 사슬을 따라가면 순서대로 ${trace}이 되어, 마지막 ${cellName(last)}에는 ${josa(b, "이")} 들어가요.`,
-        {
-          cands: cands.map(mark => ({
-            ...mark,
-            role: mark.digit === (mark.role === "a" ? a : b) ? "assumed-in" : "assumed-out",
-          })),
-        }
-      );
-    }),
-    frame(
-      `어느 경우든 양 끝에 ${josa(`${x}·${y}`, "이")} 하나씩 들어가요. ${targetCells(step)}은 양 끝과 각각 행·열·상자 중 하나를 공유하므로 두 숫자 모두 넣을 수 없어요.`,
-      { cands }
-    ),
-  ];
-};
-
-/** @param {Step} step */
-const explainFinnedFish = step => {
-  const [digit] = step.digits;
-  const bases = step.visual.units.filter(mark => mark.role === "base");
-  const covers = step.visual.units.filter(mark => mark.role === "cover");
-  const core = step.visual.cands.filter(mark => mark.role === "a");
-  const fins = step.visual.cands.filter(mark => mark.role === "b");
-  const n = bases.length;
-  const box = 18 + boxOf(fins[0].cell);
-  const baseNames = unitList(bases.map(mark => mark.unit));
-  const coverNames = unitList(covers.map(mark => mark.unit));
-  const finNames = cellList(fins.map(mark => mark.cell));
-  const targets = targetCells(step);
-  const out = onCands(step.eliminations, "assumed-out");
-  const sashimi = step.technique.startsWith("sashimi-");
-  return [
-    frame(
-      `${baseNames}에서 후보 ${digit}의 자리를 보세요. 지느러미(${finNames})를 빼면 나머지 자리는 모두 ${coverNames} 안에 있어요.${
-        sashimi
-          ? ` 원래 ${FISH[n]} 자리 중 일부가 비어 있어 겉모양이 덜 채워져 보이지만, 지느러미가 빠지면 남은 자리들이 모두 ${coverNames} 안에 모여 같은 원리로 작동해요. 이 모양을 사시미 ${FISH[n]}${n === 2 ? "이라고" : "라고"} 해요.`
-          : ""
-      }`,
-      { units: [...bases, ...covers], cands: [...core, ...fins] }
-    ),
-    frame(
-      `경우 1 · 지느러미 어디에도 ${josa(digit, "이")} 들어가지 않는다고 해 볼게요. ${baseNames}에서 ${josa(digit, "이")} 한 줄에 하나씩, 모두 ${n}번 들어가야 해요. 남은 자리는 ${coverNames}의 ${n}줄뿐이고, 같은 줄에는 ${josa(digit, "을")} 두 번 쓸 수 없어요. ${targets}에 ${josa(digit, "을")} 넣으면 ${coverNames} 중 한 줄을 먼저 써 버려서, ${baseNames}의 ${josa(digit, "이")} 쓸 수 있는 줄은 ${n - 1}개만 남아요. ${n}번을 채울 수 없어요.`,
-      {
-        units: [...bases, ...covers],
-        cands: [
-          ...core,
-          ...onCands(
-            fins.map(mark => /** @type {Mark} */ ([mark.cell, digit])),
-            "assumed-out"
-          ),
-          ...out,
-        ],
-      }
-    ),
-    frame(
-      `경우 2 · 지느러미에 ${josa(digit, "이")} 하나라도 들어간다고 해 볼게요. 지느러미는 전부 ${unitName(box)} 안에 있으므로 어느 지느러미를 골라도 그 상자의 ${josa(digit, "은")} 채워져요. ${targets}도 같은 상자라 ${josa(digit, "을")} 쓸 수 없어요.`,
-      { units: [house(box)], cands: [...fins, ...out] }
-    ),
-    frame(
-      `두 경우 모두 ${targets}의 ${josa(digit, "은")} 빠져요. ${step.eliminations.length > 1 ? "이 칸들은" : "이 칸은"} ${coverNames} 안에서 ${baseNames} 밖에 있고, 지느러미와도 같은 ${unitName(box)}에 있어요.`,
-      { units: [...bases, ...covers, house(box)], cands: [...core, ...fins] }
-    ),
-  ];
-};
-
-// ---- 빈 사각형·날개 ----
-
-/** @param {Step} step */
-const explainEmptyRectangle = step => {
-  const [box, line, arm] = step.visual.units;
-  const [{ from, to }] = step.visual.links;
-  const [[target, digit]] = step.eliminations;
-  const cross = step.visual.cands.filter(mark => mark.role === "on" && UNITS[box.unit].includes(mark.cell));
-  const surviving = cross.filter(mark => !UNITS[arm.unit].includes(mark.cell));
-  const remainingHouse = /** @type {number} */ (commonHouse(target, surviving[0].cell));
-  return [
-    frame(
-      `${unitName(box.unit)}에서 후보 ${josa(digit, "은")} ${cellList(cross.map(mark => mark.cell))}에만 있어요. 이 자리들은 모두 ${josa(unitName(arm.unit), "과")} ${unitName(remainingHouse)}이 만나는 십자 모양 안에 모여 있어서, 상자의 ${josa(digit, "은")} 두 줄 중 한 곳에 반드시 들어가요.`,
-      { units: [house(box.unit)], cands: cross }
-    ),
-    frame(
-      `경우 1 · ${unitName(line.unit)}에서 ${josa(digit, "이")} 들어갈 수 있는 자리는 ${name(from)}와 ${name(to)} 두 곳뿐이에요. 먼저 ${name(to)}가 들어간다고 하면 같은 ${unitName(/** @type {number} */ (commonHouse(to[0], target)))}에 있는 ${name([target, digit])}는 바로 빠져요.`,
-      {
-        units: [house(line.unit)],
-        cands: [...onCands([from]), ...onCands([to], "assumed-in"), ...onCands([[target, digit]], "assumed-out")],
-        links: step.visual.links,
-      }
-    ),
-    frame(
-      `경우 2 · 반대로 ${name(from)}가 들어가면 상자에서 같은 줄(${unitName(arm.unit)})의 자리가 모두 막혀요. 그 상자에도 ${josa(digit, "이")} 하나는 필요해요. 상자에서 남은 자리(${cellList(surviving.map(mark => mark.cell))})는 모두 ${unitName(remainingHouse)}에 있어요. 어느 자리가 맞아도 같은 단위에 있는 ${name([target, digit])}는 빠져요.`,
-      {
-        // 막히는 줄(점선)과 상자의 숫자가 들어갈 줄(실선)을 함께
-        units: [house(remainingHouse), { unit: arm.unit, role: /** @type {const} */ ("cover") }],
-        cands: [
-          ...onCands([from], "assumed-in"),
-          ...step.visual.cands
-            .filter(mark => mark.role === "on" && UNITS[box.unit].includes(mark.cell) && !surviving.includes(mark))
-            .map(mark => ({ ...mark, role: /** @type {const} */ ("assumed-out") })),
-          ...surviving,
-          ...onCands([[target, digit]], "assumed-out"),
-        ],
-      }
-    ),
-  ];
-};
+// ---- 날개 ----
 
 /** @param {Scene} scene */
 const explainWing = ({ step, cands }) => {
@@ -1982,59 +1637,17 @@ const briefRule = (scene, board) => {
     const [[cell, digit]] = step.forcing.placements;
     return `${cellName(cell)}에 ${josa(digit, "을")} 넣었다고 두고 싱글만 따라가면 모순이 생겨요. ${contradictionText(step.forcing.contradiction)}`;
   }
-  if (step.technique === "pointing" || step.technique === "claiming") {
-    const [base, cover] = step.visual.units.map(mark => unitName(mark.unit));
-    const [digit] = step.digits;
-    return `${base}에서 ${josa(digit, "이")} 들어갈 수 있는 자리는 모두 ${cover} 안에 있어요. ${cover}의 ${digit}도 그 자리에서 채워지므로, ${base} 밖에 있는 ${cover}의 ${digit} 후보를 지워요.`;
-  }
+  if (step.technique === "pointing" || step.technique === "claiming") return briefIntersection(step);
   if (step.technique.startsWith("finned-") || step.technique.startsWith("sashimi-")) {
-    const bases = unitList(step.visual.units.filter(mark => mark.role === "base").map(mark => mark.unit));
-    const covers = unitList(step.visual.units.filter(mark => mark.role === "cover").map(mark => mark.unit));
     const fin = step.visual.cands.find(mark => mark.role === "b");
-    if (fin) {
-      const [digit] = step.digits;
-      const box = unitName(18 + boxOf(fin.cell));
-      return `지느러미가 모두 빠지면 ${josa(covers, "은")} ${bases} 안에서 ${josa(digit, "을")} 하나씩 채워요. 지느러미에 하나라도 들어가면 ${box}의 다른 자리에서는 ${josa(digit, "이")} 빠져요. 두 경우에 공통으로 빠지는 후보를 찾아요.`;
-    }
+    if (fin) return briefFinnedFish(step, fin);
   }
-  if (step.technique === "full-house" && step.visual.units[0] && step.placements[0]) {
-    const [{ unit }] = step.visual.units;
-    const [[cell]] = step.placements;
-    return `${unitName(unit)}에서 남은 빈칸은 ${cellName(cell)} 하나뿐이에요. 이 단위에 빠진 숫자가 바로 이 칸에 들어가요.`;
-  }
-  if (step.technique === "naked-single" && step.placements[0]) {
-    const [[cell]] = step.placements;
-    const missing = digitsOf(createGrid(board).cands[cell] & ~cands[cell]);
-    return missing.length
-      ? `놓인 숫자를 빼고, 현재 후보에서 이미 제외된 ${join(missing)}까지 빼면 ${cellName(cell)}에는 후보 하나만 남아요.`
-      : `${cellName(cell)}의 행·열·상자에 이미 놓인 숫자를 빼면 이 칸에 들어갈 수 있는 후보는 하나뿐이에요.`;
-  }
-  if (step.technique === "hidden-single" && step.visual.units[0] && step.placements[0]) {
-    const [{ unit }] = step.visual.units;
-    const [[cell, digit]] = step.placements;
-    const others = UNITS[unit].filter(other => other !== cell && !board[other]);
-    const fresh = createGrid(board).cands;
-    // 놓인 숫자로 막힌 칸과, 앞에서 후보를 지워 막힌 칸을 나눠 말한다
-    const noted = others.filter(other => fresh[other] & bit(digit)).length;
-    const reason = noted
-      ? `같은 행·열·상자에 이미 ${josa(digit, "이")} 있거나 후보에서 ${josa(digit, "이")} 빠져 있어요`
-      : `같은 행·열·상자에 이미 ${josa(digit, "이")} 있어요`;
-    return `${unitName(unit)}에서 ${josa(digit, "이")} 들어갈 자리를 찾아보세요. 다른 빈칸 ${others.length}곳은 ${reason}. 남는 자리는 하나뿐이에요.`;
-  }
-  if (/^(?:naked|hidden)-(?:pair|triple|quad)$/.test(step.technique) && step.visual.units[0]) {
-    const [{ unit }] = step.visual.units;
-    const digits = join(step.digits);
-    const cells = cellList(step.cells);
-    return step.technique.startsWith("hidden-")
-      ? `${unitName(unit)}에서 ${josa(digits, "이")} 들어갈 수 있는 자리는 ${cells}뿐이에요. 이 칸들에 함께 적힌 다른 후보를 지워요.`
-      : `${unitName(unit)}의 ${cells}에는 후보 ${digits}만 남아 있어요. ${unitName(unit)}의 다른 칸에서 이 후보들을 지워요.`;
-  }
-  if (["x-wing", "swordfish", "jellyfish", "franken-swordfish"].includes(step.technique)) {
-    const bases = unitList(step.visual.units.filter(mark => mark.role === "base").map(mark => mark.unit));
-    const covers = unitList(step.visual.units.filter(mark => mark.role === "cover").map(mark => mark.unit));
-    const [digit] = step.digits;
-    return `${bases}에서 후보 ${digit}의 자리는 모두 ${covers} 안에 있어요. ${covers}의 ${bases} 바깥 자리에서 후보 ${josa(digit, "을")} 지워요.`;
-  }
+  if (step.technique === "full-house" && step.visual.units[0] && step.placements[0]) return briefFullHouse(step);
+  if (step.technique === "naked-single" && step.placements[0]) return briefNakedSingle(scene, board);
+  if (step.technique === "hidden-single" && step.visual.units[0] && step.placements[0])
+    return briefHiddenSingle(step, board);
+  if (/^(?:naked|hidden)-(?:pair|triple|quad)$/.test(step.technique) && step.visual.units[0]) return briefSubset(step);
+  if (["x-wing", "swordfish", "jellyfish", "franken-swordfish"].includes(step.technique)) return briefFish(step);
   if ((step.technique === "skyscraper" || step.technique === "two-string-kite") && step.chain) {
     const [[a1, digit], [a2], [b1], [b2]] = step.chain;
     const [ua, ub] = step.visual.units.map(mark => mark.unit);
@@ -2066,18 +1679,10 @@ const briefRule = (scene, board) => {
     step.visual.units.length >= 2 &&
     step.visual.links[0] &&
     step.eliminations[0]
-  ) {
-    const [box, line] = step.visual.units;
-    const [{ from, to }] = step.visual.links;
-    const [[, digit]] = step.eliminations;
-    return `${unitName(box.unit)}의 후보 ${josa(digit, "은")} 십자 모양 안에만 있고, ${unitName(line.unit)}의 강한 링크(${cellName(from[0])}·${cellName(to[0])})와 이어져 두 경우 모두 겹치는 자리의 ${digit} 후보가 빠져요.`;
-  }
-  if (step.technique === "remote-pairs" && step.cells.length >= 4 && step.digits.length >= 2) {
-    const [x, y] = step.digits;
-    const first = step.cells[0];
-    const last = step.cells[step.cells.length - 1];
-    return `${josa(cellName(first), "과")} ${cellName(last)}까지 ${step.cells.length}칸이 ${x}·${y} 두 후보로 번갈아 이어져, 양 끝에는 ${josa(x, "과")} ${josa(y, "이")} 하나씩 들어가요. 두 끝을 모두 보는 칸에는 두 숫자 모두 넣을 수 없어요.`;
-  }
+  )
+    return briefEmptyRectangle(step);
+  if (step.technique === "remote-pairs" && step.cells.length >= 4 && step.digits.length >= 2)
+    return briefRemotePairs(step);
   if (step.technique === "bug-plus-one" && step.placements[0]) {
     const [[cell]] = step.placements;
     return `${cellName(cell)}만 후보가 세 개예요. 후보 하나를 빼서 각 단위의 미배치 숫자 자리가 모두 두 곳이 되면, 모든 빈칸의 두 후보를 맞바꿔 두 번째 해를 만들 수 있어요. 유일해를 지키려면 그 후보가 필요해요.`;
