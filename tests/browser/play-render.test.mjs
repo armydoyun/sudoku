@@ -2,7 +2,8 @@
 // DOM(클래스·ARIA·tabindex·disabled·inert·title·글)이 늘 같다. 표현 코드를 나눠도 화면이 그대로임을 고정하는 시험이다.
 // 기대값(tests/fixtures/play-render.golden.json)은 시나리오마다 DOM 스냅숏의 SHA-256 앞 16자리다.
 // 화면 표현을 일부러 바꿀 때만 다시 만든다: `UPDATE_GOLDEN=1 node --test tests/browser/play-render.test.mjs`
-// (어긋나면 스냅숏 원문을 임시 폴더에 적어 두므로 이전 것과 diff로 비교한다)
+// (어긋나면 그 시나리오의 스냅숏 원문을 임시 폴더에 적는다. 전후 전체 비교는 `PLAY_RENDER_DUMP=<폴더>`로 모든 원문을 적어 diff한다 —
+// 절차·UPDATE_GOLDEN 조건은 docs/AICO_04_RESULT.md "화면 스냅숏 비교")
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -16,6 +17,10 @@ import { cell, waitBoard, waitHint } from "./helpers/app.mjs";
 const env = singleFileSuite("play-render");
 const GOLDEN = new URL("../fixtures/play-render.golden.json", import.meta.url);
 const update = process.env.UPDATE_GOLDEN === "1";
+/** 비교용: 이 폴더가 있으면 시나리오마다 스냅숏 원문을 적는다(판정은 그대로) */
+const dump = process.env.PLAY_RENDER_DUMP;
+/** 시나리오 이름 → 원문 파일 이름(한글을 살린다 — 이름마다 다른 파일) @param {string} name */
+const fileName = name => `play-render-${name.replace(/[^\p{L}\p{N}]+/gu, "-")}.txt`;
 const golden = /** @type {Record<string, string>} */ (update ? {} : JSON.parse(fs.readFileSync(GOLDEN, "utf8")));
 /** @type {Record<string, string>} */
 const recorded = {};
@@ -43,9 +48,13 @@ const check = async (name, page) => {
   const text = await snapshot(page);
   const hash = crypto.createHash("sha256").update(text).digest("hex").slice(0, 16);
   recorded[name] = hash;
+  if (dump) {
+    fs.mkdirSync(dump, { recursive: true });
+    fs.writeFileSync(path.join(dump, fileName(name)), text);
+  }
   if (update) return;
   if (golden[name] !== hash) {
-    const file = path.join(os.tmpdir(), `play-render-${name.replace(/\W+/g, "-")}.txt`);
+    const file = path.join(os.tmpdir(), fileName(name));
     fs.writeFileSync(file, text);
     assert.equal(hash, golden[name], `${name}: 화면 스냅숏이 기준과 다르다(원문 ${file})`);
   }
