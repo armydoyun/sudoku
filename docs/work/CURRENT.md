@@ -38,4 +38,5 @@
 - unit **510/510**(기준 `f9fa2a5` 425, 04E 끝 509 + 04F 1).
 - browser 전체 **189/189**(1회, 4분 08초). 기준 `f9fa2a5` 171/171(같은 환경 1회). 시험 이름 대조: 기준 171개 모두 HEAD에 있고, 늘어난 18개는 04A~E가 더한 것(`play-render` 12 포함). 이번 실행에서는 04E가 적은 간헐 실패(`storage` 두 탭 완료 경쟁·`home` reload)가 나오지 않았다 — 해결됐다는 뜻이 아니다.
 - 화면 동일성: `PLAY_RENDER_DUMP`로 기준 `7e7403e`와 HEAD의 86 원문 `diff -r` 동일.
-- 최종 HEAD CI: PR #117에서 확인(권위는 GitHub).
+- CI(`8c1d61a`): 첫 실행 browser 188/189 — `play` "풀이 도구: 후보 다시 계산·자동 후보·체크포인트는 각각의 상태를 지킨다"가 `page.reload: net::ERR_ABORTED`(play.test.mjs:213, Esc로 메뉴 직후 reload)로 실패. 그 시험은 메모 해제(04F가 순서를 고친 곳)를 reload 뒤에야 쓰고, 실패 지점은 그 전이다. 로컬 8병렬 ×2회: HEAD 16/16·기준 `f9fa2a5` 16/16 통과(재현 못 함). 유력한 경로: 메뉴로 가면 `browser-lifecycle.js` `syncBackGuard`가 비동기 `history.back()`을 부르고 그 이동이 바로 뒤 `reload`를 끊는다(04E `home` reload 실패와 같은 모양, 파일은 AICO-03A 이후 무변경) — 확정은 아니다. 실패 작업만 재실행 → all checks pass 성공. 해결했다고 보지 않는다(결과 문서 §9 위험 2).
+- 최종 HEAD(이 문서 커밋) CI는 PR #117에서 확인(권위는 GitHub).
