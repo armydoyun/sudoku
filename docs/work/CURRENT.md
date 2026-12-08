@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05A — 기준선·참조 해석·공통 기반 ([설계서](../AICO_05_BLUEPRINT.md) §4 05A) |
-| Status | IN PROGRESS — CP0~CP3 완료, 다음 CP4(전체 검증·기준/HEAD 비교) |
+| Status | IN REVIEW 준비 — CP0~CP4 완료, 최종 HEAD CI 확인 전(Draft 유지) |
 | Branch | `claude/adoring-meitner-vl1ie9` → `main` |
 | Base SHA | 코드 기준 `fee5c03` (PR #117 병합 = AICO-04 완료). 착수 시 main `04a8a38`(PR #118 설계 병합, 문서만 — 코드는 `fee5c03`과 같다, `git diff fee5c03 04a8a38 --stat` = 설계서 1개) |
-| PR | Draft(첫 푸시 뒤 생성, 같은 PR 유지). 상태·CI·머지의 권위는 GitHub |
-| 다음 | CP1 A1 코퍼스 → CP2 A2 기준 출력 고정 → CP3 A3 refs·shared 이동 → CP4 지도·계약·전체 검증. 05B 이후·UI 개편은 시작하지 않는다 |
+| PR | Draft [#119](https://github.com/armydoyun/sudoku/pull/119) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
+| 다음 | 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05B 이후·UI 개편은 시작하지 않는다 |
 
 ## CP0 — 기준·영향 범위
 
@@ -39,3 +39,12 @@
 - 옮긴 코드는 `fee5c03`과 글자 그대로(`export ` 접두어만, 스크립트로 확인). 순환 없음: 내부 두 파일은 `logic/grid.js`만 실행 import. 새 시험 1개(내부 경로를 공개 파일 밖에서 import 금지·내부가 공개 파일을 import 금지, 두 방향 변이로 실패 확인).
 - 비교: `check` 1,418+7 같음, `diff --base fee5c03` 다른 사례 0. `hint-explanation.js` 2,368줄·124,152 B → 2,188줄·115,165 B, 새 파일 refs 134줄·shared 76줄. 배포본 468,281 → 468,333 B.
 - 지도·계약: FEATURE_MAP 힌트 행, 계약 K4 행, OVERVIEW(의존 그림·큰 파일), docs/README(AICO_05 설계·코퍼스).
+
+## CP4 — 최종 검증 (코드 HEAD `fddbde0` — 이후는 문서만)
+
+- 같은 지정 시험을 기준 `fee5c03` 워크트리와 HEAD에서(같은 컨테이너, 4코어, 1회씩):
+  unit `logic`·`hint`·`play-hint-frames`·`play-hint` 기준 56/56(15초) · HEAD 62/62(16초, 새 동등성 시험 6 포함) / browser `hint`·`hint-scene`·`play-render`·`learning`·`learning-flows` 기준 73/73(80초) · HEAD 73/73(78초).
+- HEAD 전체: lint(`--max-warnings=0`)·typecheck·format:check 통과. unit **516/516**(89초, 기준 510 + 6). browser **189/189**(4분 15초). 간헐 실패 없음(해결됐다는 뜻은 아니다).
+- build·build:pages: 배포본 **468,333 B**(pages 468,389 B), 기준 468,281 B(+52), 한도 819,200 B 안.
+- 설명 출력: `check` 1,418사례+참조 7 기준과 같음, `diff --base fee5c03` 다른 사례 0.
+- 미검증·남은 위험: V8 미실행 34범위(대부분 fallback)와 요약 guard 실패 갈래는 실제 사례가 없어 출력 비교로 지켜지지 않는다(코퍼스 문서 §1). CI 시간 +약 13초(새 시험 파일 하나, 병렬).
