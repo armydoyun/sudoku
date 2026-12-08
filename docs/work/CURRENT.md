@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-04D — 입력 명령·포인터·키보드 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04D) |
-| Status | IN PROGRESS — D1(입력 명령)·D2(포인터·키보드 제스처) 완료. 최종 검증 |
+| Status | IN REVIEW — D1(입력 명령)·D2(포인터·키보드 제스처) 완료, 로컬 최종 검증 통과. 최종 HEAD CI는 GitHub |
 | Branch | `claude/aico-04d-session-t4zh3v` → `main` |
 | Base SHA | `f238b17` (main; 04C PR #114 병합 확인) |
 | PR | Draft [#115](https://github.com/armydoyun/sudoku/pull/115) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
@@ -98,3 +98,10 @@
 - unit keymap·settings·game·candidates·progress·practice·play-view·play-hint·play-input·play-gesture·design-rules 204 통과.
 - browser play·convenience·progress·learning-flows·layout·home·cycle·hint 119 통과(1회).
 - 배포본(`npm run build`): 463,911 bytes(기준 462,820, +1,091). 한도 800 KiB(819,200) 안.
+
+## 최종 검증 (코드 HEAD `62e5ad2` — 이후는 이 문서만)
+
+- lint(`--max-warnings=0`)·typecheck·format:check 통과. build·build:pages 성공: 463,911 bytes(기준 462,820, +1,091 / 한도 819,200).
+- unit 485 통과(기준 466 + play-input 11 + play-gesture 8). browser 177 통과 1회(기준 175 + play "입력 경로(AICO-04D)" + "키 동작(AICO-04D)"). 기존 시험의 이름·수·단언·timeout·retry는 바꾸지 않았다. 간헐 실패는 이번 실행에서 보지 못했다.
+- 디자인 규칙: 칸 생성 예외는 `js/ui/game.js:cell` 그대로(허용 목록·hidden 목록 불변, `unit/design-rules` 통과).
+- 남은 위험: (1) 칸 리스너와 `onKey`는 여전히 `game.js`의 화면 상태를 직접 읽는다(의도적으로 남김, 위 이유). (2) 브라우저 비교는 일회성 스크립트라 커밋하지 않았다 — 계약은 unit/play-gesture·play-input과 브라우저 시험 두 개가 고정한다. (3) 맥락 지연 저장 횟수와 비활성 버튼 포커스 해제는 타이밍에 따라 달라지는 기존 동작이다(기준에서도 같은 분포).
