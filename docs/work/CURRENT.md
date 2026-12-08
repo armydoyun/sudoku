@@ -5,10 +5,10 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05D — 색칠·Medusa·ALS·Sue de Coq·Death Blossom ([설계서](../AICO_05_BLUEPRINT.md) §4 05D) |
-| Status | IN PROGRESS — D0 |
+| Status | IN PROGRESS — D0·D1 완료, D2 진행 |
 | Branch | `claude/aico-05d-colors-sets` → `main` |
 | Base SHA | `3e7ece4` (PR #121 = AICO-05C 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
-| PR | Draft 하나를 계속 쓴다(첫 push 뒤 생성). 상태·CI·머지의 권위는 GitHub |
+| PR | Draft [#122](https://github.com/armydoyun/sudoku/pull/122) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
 | 다음 | D1 색칠·Medusa → D2 ALS·Sue de Coq·Death Blossom → 최종 검증. 05E·UI 개편은 시작하지 않는다 |
 
 ## D0 — 기준·영향 범위
@@ -18,6 +18,19 @@
 - 출력 기준: `tests/fixtures/hint-explanation.baseline.json`(sha256 `54f8e913…`)·`play-render.golden.json`(`aec98434…`)은 **이 작업에서 만들거나 바꾸지 않는다**(전후 sha256 비교). 착수 전 `check` 1,418사례+참조 7 = 같음(15.9초).
 - 비교용 기준 복사본: 착수 시 `js/`를 그대로 scratchpad에 복사(`diff --base`·변이 비교용, 출력은 `fee5c03`과 같음).
 - 이 계열 실제 사례 32개: simple-colors 5·3d-medusa 6·als-xz 5·als-chain 5·sue-de-coq 5·death-blossom 6.
+
+## D1 — 색칠·Medusa (`js/core/explanation/colors.js`)
+
+- 결합 분석(기준 복사본 기준): `conflictReason`은 `colorTrap`·`explainColors`(wrap)·`explainMedusa`(두 후보 충돌·빈칸)·요약 Medusa에서만 쓴다(강제 증명은 자기 문장을 만든다). `candidateConflict`는 `colorTrapWitnesses`·`medusaConflict`·`explainMedusa`(빈칸의 witness)와 **강제 증명 `forcingEvidence`**(막는 후보 찾기)가 쓴다. `colorPropagation`·`colorTrap`은 자세히 두 해법, `medusaGroups`·`medusaConflict`·`colorTrapWitnesses`는 자세히와 요약이 함께 쓴다.
+- 옮긴 것(글자 그대로 — 원문 줄을 스크립트로 잘라 옮겼다, `export`만 더함): `conflictReason`·`colorPropagation`·`colorTrapWitnesses`·`colorTrap`·`explainColors`·`medusaGroups`·`medusaConflict`·`explainMedusa`. 자세히로 내보내는 것은 `explainColors`·`explainMedusa`뿐이고 나머지는 모듈 안에만 있다.
+- 공용 경계: `candidateConflict`만 `shared.js`로 옮겼다(색칠 계열과 강제 증명 두 계열이 실제로 함께 쓰는 순수 함수 — 본문 글자 그대로, JSDoc만 뜻을 적음). `shared.js`가 `sees`를 import한다. `forcingEvidence`·강제 증명 본문은 손대지 않았다(공개 파일이 `shared.js`에서 `candidateConflict`를 import, 05E 범위). `conflictReason`은 색칠 계열만 쓰므로 `shared.js`에 넣지 않았다.
+- 요약 글: `briefRule`의 simple-colors 분기 본문을 `briefSimpleColors(step)`로, 3d-medusa 분기 본문을 `briefMedusa(scene)`으로 옮겼다(본문 글자 그대로, 들여쓰기만 다름 — 기준 복사본 블록과 diff 0). guard와 위치는 `briefRule`에 그대로(`simple-colors && step.digits[0]`, `3d-medusa`, bug-plus-one 다음·als-xz 앞). **Medusa는 guard 안에서 근거를 못 찾으면 원래 아무것도 돌려주지 않고 다음 분기로 갔다** — `briefMedusa`는 그때 `undefined`(본문 끝까지 가서 값 없음)를 돌려주고 `briefRule`은 `if (text !== undefined) return text;`로만 끝낸다. 돌려주는 글은 모두 내용 있는 템플릿 문자열이라 빈 문자열·null과 섞이지 않는다(`??`·참거짓 검사로 바꾸지 않았다).
+- 보존한 내용: 그룹 A/B 고르기(`known`/`opposite`, `falseRole`·`roleOf`의 결과 후보 우선과 `?? falseRole`), 첫 링크 장면과 전파 장면(`colorPropagation`)의 순서, 충돌 근거 선택 순서(같은 그룹 안 첫 충돌 쌍 → 빈칸, wrap의 `firstClash`/`secondClash`, trap의 a→b witness), `assumed-in`/`assumed-out` 역할, 근거를 못 찾을 때 `step.detail` 장면 fallback.
+- 비교: `check` 1,418+7 같음, `diff --base`(착수 시 복사본) 다른 사례 0, 함수 본문 9개·요약 두 블록을 기준 복사본과 글자 비교해 같음(`forcingEvidence` 본문도 같음).
+- 실제 사례 출력 비교(`diff --base --only` 각 0 + full/brief 원문 대조): Simple Colors trap `practice/simple-colors#0`(두 그룹 witness 76:1 a·46:1 b → 73:1 assumed-out), wrap `practice/simple-colors#2`(A 그룹 20:8·10:8 assumed-in, "같은 1번 상자"), 3D Medusa trap `practice/3d-medusa#0`, wrap 두 후보 충돌 `generated/3d-medusa@5`(5:6·32:6 assumed-in, "같은 6열"), wrap 빈칸 `practice/3d-medusa#1`(55:8 assumed-out). 이 계열 실제 사례 11개(simple-colors 5·3d-medusa 6) 모두 같음.
+- 미실행 갈래 코드 단위 확인: 코퍼스 V8 coverage에서 `colors.js`의 실행 안 된 범위는 기준 `fee5c03`의 909·932·968·993·997·1038과 같은 6곳(같은 칸 충돌 문장, colorTrap witness 없음, Simple Colors wrap 충돌 없음 → `step.detail`, `medusaGroups`의 `"b"`, `roleOf`의 `?? falseRole`, Medusa pair·빈칸 없음 → `step.detail`). 실제 사례 11개 × 변이 45종(역할 a↔b·a/b 지우기·제거 순서·하나·비움, 링크 순서·하나·방향, 칸·digits 비움, 후보 511·0, 같은 칸 두 후보 링크, 제거=링크 노드, 해법 id 바꾸기 8종 등) 495개를 기준 복사본과 현재 코드로 `snapshotCase` 비교 — 다른 것 0(오류를 담은 44개도 같은 오류). 같은 변이 실행의 V8 coverage에서 `colors.js` 실행 안 된 범위 0(6곳 모두 도달), 요약 guard 실패로 뒤 분기·SUMMARY로 간 사례 Medusa 33·Simple Colors 5. 검출력: 같은 칸 충돌 문장에 공백 하나 → 19개 차이, `roleOf`의 `?? falseRole` → `"b"` → 24개 차이(확인 뒤 되돌림). 변이 스크립트는 임시(scratchpad)라 저장소에 없다 — 재현은 이 목록으로.
+- 줄 수: `hint-explanation.js` 1,371줄·69,009 B → 1,190줄·59,516 B · `colors.js` 202줄 · `shared.js` 76 → 83줄. `colors.js`는 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(순환·동적 import 없음).
+- 시험(D1 작업 트리): unit `logic`·`hint`·`practice`·`play-hint-frames`·`play-hint`·`hint-explanation-equivalence`·`design-rules` 142/142(82초). lint·typecheck·format:check 통과.
 
 ## 기술 부채(05B 후속 — 이번 범위 밖, 05F 또는 AICO-09로 이관)
 
