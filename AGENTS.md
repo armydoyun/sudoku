@@ -9,7 +9,7 @@ UI·UX 검수 후속 작업의 순서와 완료 기준은 [개선 로드맵](doc
 
 이 파일은 이미 자동으로 읽혔다면 다시 읽지 않는다. 순서: 이 파일 → 맡은 작업의 설계·현재 상태([work/CURRENT.md](docs/work/CURRENT.md), 해당 작업만) → [기능 지도](docs/architecture/FEATURE_MAP.md)의 해당 행 → 관련 함수·시험 → **근거가 있을 때만** 호출자·[계약](docs/contracts/README.md)·과거 이력으로 넓힌다. 문서 목록은 [docs/README.md](docs/README.md).
 
-- 큰 파일(`js/ui/game.js`·`js/core/hint-explanation.js`·`js/main.js`, `docs/UX_SESSION_HANDOFF.md`)은 심볼·절 제목으로 찾아 해당 구간만 읽는다. 저장소 전체 읽기·대형 로그 출력·불필요한 병렬 에이전트 탐색을 기본으로 삼지 않는다.
+- 큰 파일(`js/ui/game.js`·`js/main.js`, `docs/UX_SESSION_HANDOFF.md`)은 심볼·절 제목으로 찾아 해당 구간만 읽는다. 저장소 전체 읽기·대형 로그 출력·불필요한 병렬 에이전트 탐색을 기본으로 삼지 않는다.
 - 생성 파일(`deploy/`)·잠금 파일은 변경에 필요할 때만 읽는다. 완료된 UX 기록(HISTORY)은 결정의 이유가 필요할 때만 쓴다.
 - 파일·심볼을 옮기거나 이름을 바꾸면 기능 지도·계약 색인을 같은 PR에서 고친다.
 - 이 규칙은 필요한 검증을 줄이라는 뜻이 아니다. 측정하지 않은 토큰·검사 결과를 PASS로 적지 않는다.

@@ -7,11 +7,16 @@ import fs from "node:fs";
 import * as api from "../../js/core/hint-explanation.js";
 import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { computePrints, explainMismatch } from "../helpers/hint-explanation-snapshot.mjs";
+import { VARIANTS, computeVariantPrints } from "../helpers/hint-explanation-variants.mjs";
 
 const baseline = JSON.parse(
   fs.readFileSync(new URL("../fixtures/hint-explanation.baseline.json", import.meta.url), "utf8")
 );
 const now = computePrints(api);
+// 민감도 사례(AICO-05F): 기대값은 기준 SHA(fee5c03) 워크트리 코드로 만든 별도 파일. 기준 지문(baseline.json)은 바꾸지 않는다
+const variantBaseline = JSON.parse(
+  fs.readFileSync(new URL("../fixtures/hint-explanation.variants.json", import.meta.url), "utf8")
+);
 
 test("힌트 설명 기준: 코퍼스의 사례 목록·해법·종류가 기준과 같다(사라지거나 새로 생긴 사례 없음)", () => {
   assert.deepEqual(Object.keys(now.cases), Object.keys(baseline.cases));
@@ -44,6 +49,19 @@ test("힌트 설명 코퍼스: 등록된 모든 해법에 실제 판 사례가 �
   );
   for (const item of now.corpus.filter(c => c.kind !== "real"))
     assert.ok(item.id.startsWith(`${item.kind}/`), `${item.id}: 합성·시험 격자 사례는 id로 구분한다`);
+});
+
+test("힌트 설명 민감도 사례: 실제 사례를 한 가지씩 바꾼 합성 입력(방어 문장·guard 실패·fallback·분기 선택)의 출력이 기준 SHA 코드의 출력과 같다", () => {
+  const variants = computeVariantPrints(api, now.corpus);
+  assert.equal(Object.keys(variants.cases).length, VARIANTS.length);
+  assert.deepEqual(Object.keys(variants.cases), Object.keys(variantBaseline.cases));
+  assert.equal(variantBaseline.meta.baseline, baseline.meta.baseline);
+  const mismatches = Object.entries(variants.cases)
+    .filter(([id, print]) => variantBaseline.cases[id] !== print)
+    .map(([id, print]) => explainMismatch(id, variantBaseline.cases[id], print));
+  assert.deepEqual(mismatches, [], `기준과 다른 민감도 사례 ${mismatches.length}개`);
+  assert.deepEqual(variants.changed, []);
+  for (const id of Object.keys(variants.cases)) assert.ok(id.startsWith("synthetic/variant/"), id);
 });
 
 test("힌트 설명 내부 모듈 경계: js/core/explanation/은 공개 파일(hint-explanation.js)만 import하고, 내부 모듈은 공개 파일을 import하지 않는다", () => {

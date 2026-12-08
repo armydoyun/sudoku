@@ -40,7 +40,7 @@
 **자세히 dispatch**: skyscraper/two-string-kite → petals → forcing → forcingNet → skLoop → chain → nodes → technique switch → 두 기본 장면 fallback.
 **요약 dispatch**: petals → skLoop → forcingNet → forcing → 개별 해법 순서 → chain → nodes → SUMMARY[technique]. 중간 조건문이 일치해도 fin/medusa/ALS 등의 추가 조건이 실패하면 뒤로 진행하는 경로가 있다. full과 brief를 하나의 registry 순서로 통일하지 않는다. detail="brief"도 기존처럼 full 계산을 먼저 수행하고 마지막 결과 장면을 재사용한다. hidden-single 결과 대상 제거, BUG+1 후보 복원, 전문가/확장 chain의 두 링크 도입 설명 보존.
 
-**공통 헬퍼의 실제 결합**: strongHouse는 wing과 요약 및 강한 링크 근거, candidateConflict는 색칠과 forcingEvidence에서 공유, houseOf는 ALS·blossom·SK 계열, medusaGroups/medusaConflict/colorTrapWitnesses는 full과 brief 공용. skExample·contradictionText·binaryReason·splitOutcome은 증명 요약도 사용. 이들을 범용 객체로 전달하지 않고 실제 응집 경계에 둔다.
+**공통 헬퍼의 실제 결합**: strongHouse는 wing과 요약 및 강한 링크 근거, candidateConflict는 색칠과 forcingEvidence에서 공유, houseOf는 ALS(alsFrame — ALS-XZ·ALS 체인)·Death Blossom(꽃잎 장면)·강제 증명(forcingEvidence)이 공유(SK 설명은 쓰지 않음 — 05E 결합 분석·05F import 확인으로 정정), medusaGroups/medusaConflict/colorTrapWitnesses는 full과 brief 공용. skExample·contradictionText·binaryReason·splitOutcome은 증명 요약도 사용. 이들을 범용 객체로 전달하지 않고 실제 응집 경계에 둔다.
 
 ## 3. 권장 내부 모듈
 

@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "baseline": "fee5c030ffe31ba85b286ac5387b56d1cb067a4a",
+    "baselineHead": "fee5c030ffe31ba85b286ac5387b56d1cb067a4a",
+    "made": "node tools/hint-explanation-baseline.mjs write --variants --impl <기준 워크트리>/js/core/hint-explanation.js",
+    "policy": "tests/helpers/hint-explanation-variants.mjs의 민감도 사례(실제 사례 + 변이 하나, kind synthetic) — 지문 형식은 hint-explanation.baseline.json과 같다",
+    "parts": "explainStep full brief default groups refs aliases",
+    "cases": 24
+  },
+  "cases": {
+    "synthetic/variant/w-wing/no-strong-unit": "w-wing synthetic 5,5,2,5 ecf8d31c66eaaaf4 ecf8d31c66eaaaf4 e4a2645a539ca266 ecf8d31c66eaaaf4 32852b391fba93a6 66f40330a05f20ca ea901ee159cf756d",
+    "synthetic/variant/unique-rectangle-1/no-floor": "unique-rectangle-1 synthetic 5,5,2,5 1ff2a8d3292a3b4f 1ff2a8d3292a3b4f e84c33ccff418a74 1ff2a8d3292a3b4f 32852b391fba93a6 98d7357aa8449698 d281774c73c34a26",
+    "synthetic/variant/bug-plus-one/unequal-spots": "bug-plus-one synthetic 6,6,2,6 bfe275465e3826ba bfe275465e3826ba 7d38ba0fa006ed75 bfe275465e3826ba 8510e26c0b4bf6e1 3a1956422e48e788 7f5e2ce6440df318",
+    "synthetic/variant/simple-colors/no-strong-unit": "simple-colors synthetic 5,5,2,5 cc445cbae3af19c3 cc445cbae3af19c3 5b1853bab880628b cc445cbae3af19c3 fb78d4d9a71a8f2c 4ec4eac0849a7b34 bc238156f34d663c",
+    "synthetic/variant/simple-colors/wrap-without-clash": "simple-colors synthetic 4,4,2,4 44a7c28038890b71 44a7c28038890b71 4bf7092b89f86f19 44a7c28038890b71 be3791aacad72ab0 3ccf1b50e76c3f52 c07d751a7637aa72",
+    "synthetic/variant/simple-colors/trap-without-witness": "simple-colors synthetic 4,4,2,4 e9202cd01e80d0d0 e9202cd01e80d0d0 b986cd97ae959aa3 e9202cd01e80d0d0 adbcc770d6c8ebaa afccee2e61fbf435 9369ce2a0300cf85",
+    "synthetic/variant/3d-medusa/roles-swapped": "3d-medusa synthetic 5,5,2,5 a0b16b9d2b447ed7 a0b16b9d2b447ed7 59d84667d1478b4c a0b16b9d2b447ed7 d7213d3b519d208f 416719ebc8b1a98d 89a6869805dacf3c",
+    "synthetic/variant/3d-medusa/uncolored-node": "3d-medusa synthetic 3,3,2,3 e0b191ed214aad2e e0b191ed214aad2e 2435a0d03abdc974 e0b191ed214aad2e 04bfdd218e8ee92b d129d40ff531fa46 14785d4b05d679af",
+    "synthetic/variant/3d-medusa/wrap-without-conflict": "3d-medusa synthetic 4,4,2,4 92031ac9a58b0e6c 92031ac9a58b0e6c e133f13d13b80bd3 92031ac9a58b0e6c 42eca11c54d7a58f bf30d7d37bca0b44 dd2bf70cdcfdfdd0",
+    "synthetic/variant/3d-medusa/same-cell-clash": "3d-medusa synthetic 4,4,2,4 a44452922812fa9b a44452922812fa9b 57607f945a9e0af9 a44452922812fa9b 2c1fe3d3f208cd6f 1cd8ae9ed281f3de 50ebeab8798ed60d",
+    "synthetic/variant/als-xz/outside-unit": "als-xz synthetic 6,6,2,6 1f382f12edaa04f5 1f382f12edaa04f5 dd040f17aa79e881 1f382f12edaa04f5 a69304e9888ef427 f3fe5f253d936365 086a68cdf4be95cc",
+    "synthetic/variant/als-xz/brief-guard-fails": "als-xz synthetic 6,6,2,6 df7c1004384dfb56 df7c1004384dfb56 9128d594b1912021 df7c1004384dfb56 71c5b42841cc351e a966db354a641d74 e82291ac62550541",
+    "synthetic/variant/als-chain/brief-guard-to-chain": "als-chain synthetic 9,10,2,10 0bb00ade391afc54 7c70970e6e33ed96 49baf884b3a68c71 7c70970e6e33ed96 06247c6611f26e29 7d6fdbe53795c80f e2ff7a523dc616ea",
+    "synthetic/variant/als-chain/no-als-links-with-chain": "als-chain synthetic 9,10,2,10 24b8e8190e5422b5 a8c86ecf10fb21a1 2d850213329feefd a8c86ecf10fb21a1 9729bbb836fc0d63 998c5a86b31eb211 e2ff7a523dc616ea",
+    "synthetic/variant/aic/no-link-unit": "aic synthetic 9,10,2,10 49609b29d8c0bfe6 1398a82a7d708815 c8240c34e7d16a8e 1398a82a7d708815 06247c6611f26e29 f5e2f0aa98fd9639 e45e3e3ca1a784cf",
+    "synthetic/variant/continuous-loop/all-grouped": "continuous-loop synthetic 8,8,2,8 7a91c51af1258aa5 7a91c51af1258aa5 1fba8c0d505d903c 7a91c51af1258aa5 2a44475c53268475 2ced6f194bec82d3 225344ad0652e9dc",
+    "synthetic/variant/grouped-aic/all-grouped-as-loop": "continuous-loop synthetic 9,9,2,9 eaa26ffbf8ed15bf eaa26ffbf8ed15bf e671fac565314ac9 eaa26ffbf8ed15bf 65c6a9873e50b842 5b271a62f0b2813d cb67d5391d5a86d2",
+    "synthetic/variant/skyscraper/shifted-chain": "skyscraper synthetic 5,5,2,5 4ab5200c55c42df2 4ab5200c55c42df2 23c636e887583924 4ab5200c55c42df2 32852b391fba93a6 f711fdbd1106b424 ba4270457bde387f",
+    "synthetic/variant/forcing-chain/no-units": "forcing-chain synthetic 17,17,2,17 94fb5282041eb53e 94fb5282041eb53e b357cb5a78df01e0 94fb5282041eb53e 4fe04e4004f300ab 9c909838586072af a0e95345f6109830",
+    "synthetic/variant/forcing-net/same-unit-contradiction": "forcing-net synthetic 61,61,2,61 9968f91f5f8cd11f 9968f91f5f8cd11f 52dbe0b470d5e413 9968f91f5f8cd11f 898844eb94173429 8a3155c82f74e3da afdd326a472586c7",
+    "synthetic/variant/forcing-net/split-unit-zero": "forcing-net synthetic 68,68,2,68 0b2f9e8c4a2b389e 0b2f9e8c4a2b389e 6798d99adcbedb83 0b2f9e8c4a2b389e d03f573b0136d4d5 98ca0281a50ea525 24dcb185a523dea5",
+    "synthetic/variant/forcing-net/no-split": "forcing-net synthetic x,x,x,x d7a45ae65e024617 d7a45ae65e024617 d7a45ae65e024617 d7a45ae65e024617 df0141cf74d37efb df0141cf74d37efb df0141cf74d37efb",
+    "synthetic/variant/forcing-net/split-without-evidence": "forcing-net synthetic 51,51,2,51 7e4dbdd617407971 7e4dbdd617407971 979bf94291df2906 7e4dbdd617407971 b20c35f561f143d9 c5efe38e953b10cb 0b0034bba3495f46",
+    "synthetic/variant/sk-loop/no-example": "sk-loop synthetic 12,12,2,12 f45b1450d7dbb32d f45b1450d7dbb32d 1213512179eb50f8 f45b1450d7dbb32d b52539606f06d747 a1edd22b264d9317 926e1de59b31a607"
+  }
+}

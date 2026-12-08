@@ -4,11 +4,15 @@
 //   node tools/hint-explanation-baseline.mjs diff   --base <기준 hint-explanation.js> [--impl <…>] [--only <id 앞부분>]
 //   node tools/hint-explanation-baseline.mjs dump   <폴더> [--impl <…>] [--only <id 앞부분>]   (사례마다 원문 JSON 한 파일 → diff -r)
 //   node tools/hint-explanation-baseline.mjs coverage                                       (해법·원천·분기 coverage 표, markdown)
-//   node tools/hint-explanation-baseline.mjs write  --impl <기준 SHA 워크트리의 hint-explanation.js> --i-am-at-baseline <SHA> [--out <파일>]
+//   node tools/hint-explanation-baseline.mjs write  --impl <기준 SHA 워크트리의 hint-explanation.js> --i-am-at-baseline <SHA> [--variants] [--out <파일>]
+// check·diff·dump는 코퍼스 사례·참조 해석 사례와 함께 민감도 사례(tests/helpers/hint-explanation-variants.mjs, 기대값 hint-explanation.variants.json)도 본다.
 // write는 기준 SHA의 코드로 기대값을 처음 만들 때만 쓴다. 실패를 고치려고 기대값을 다시 쓰지 않는다(AGENTS·설계서 §4 05A A2).
 //   - --impl이 있는 Git 워크트리의 HEAD가 SHA와 같고 그 코드 폴더(impl이 있는 폴더)에 변경·추적 안 된 파일이 없어야 한다. 입력 SHA를 적기만 하지 않는다.
+//     impl이 정적 import로 닿는 파일은 모두 그 폴더 안의 Git 추적 파일이어야 한다. Git 명령이 실패하면(상태를 모르면) 쓰지 않는다.
 //   - --only와 함께 쓰지 못한다(일부 사례로 기준을 만들지 않는다). --out은 다른 파일에 써서 도구를 확인할 때만 쓴다(기본은 기준 지문 파일).
-// check·diff는 --only가 일치한 사례를 하나도 못 찾으면 실패한다.
+//   - --variants는 민감도 사례의 기대값(hint-explanation.variants.json)을 같은 안전장치로 만든다.
+// check·diff는 --only가 일치한 사례를 하나도 못 찾으면 실패한다(기준 지문·민감도 기대값에 그 접두로 시작하는 id가 없으면 코퍼스를 만들기 전에).
+// check·diff 모두 --only 비교도 그 접두로 시작하는 기준 사례·민감도 사례·참조 사례가 지금 코퍼스에서 빠졌으면 실패한다(--only가 없으면 전체 범위).
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -19,13 +23,16 @@ import {
   compareToBaseline,
   computePrints,
   diffValues,
+  lostIds,
   snapshotCase,
   snapshotRefCase,
 } from "../tests/helpers/hint-explanation-snapshot.mjs";
+import { buildVariants, computeVariantPrints } from "../tests/helpers/hint-explanation-variants.mjs";
 import { ALL_TECHNIQUES } from "../js/core/logic/extended.js";
 import { SUMMARY } from "../js/core/glossary.js";
 
 const FIXTURE = new URL("../tests/fixtures/hint-explanation.baseline.json", import.meta.url);
+const VARIANT_FIXTURE = new URL("../tests/fixtures/hint-explanation.variants.json", import.meta.url);
 const args = process.argv.slice(2);
 const command = args[0];
 const option = (/** @type {string} */ name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -41,6 +48,22 @@ const load = async (/** @type {string | undefined} */ file) =>
 const currentPrints = async (/** @type {string | undefined} */ impl) => computePrints(await load(impl), { only });
 
 const readBaseline = () => /** @type {Baseline} */ (JSON.parse(fs.readFileSync(FIXTURE, "utf8")));
+/** @returns {{ meta: Record<string, unknown>, cases: Record<string, string> }} */
+const readVariants = () => JSON.parse(fs.readFileSync(VARIANT_FIXTURE, "utf8"));
+
+// --only가 기준 지문·민감도 기대값의 어느 id와도 맞지 않으면 코퍼스를 만들기 전에 실패한다(0개 비교는 통과가 아니다).
+// 코퍼스의 id는 기준 지문과 같아야 하므로(unit/hint-explanation-equivalence) 기준에 없는 접두는 비교할 사례도 없다.
+if (only !== undefined && (command === "check" || command === "diff")) {
+  const known = [
+    ...Object.keys(readBaseline().cases),
+    ...Object.keys(readBaseline().refs),
+    ...Object.keys(readVariants().cases),
+  ];
+  if (!known.some(id => id.startsWith(only))) {
+    console.log(`--only ${only}: 일치하는 사례가 없다(0개를 비교한 것은 통과가 아니다)`);
+    process.exit(1);
+  }
+}
 
 if (command === "write") {
   const sha = option("--i-am-at-baseline");
@@ -54,7 +77,8 @@ if (command === "write") {
     process.exit(2);
   }
   const out = option("--out");
-  const target = out ? path.resolve(out) : fileURLToPath(FIXTURE);
+  const variants = args.includes("--variants");
+  const target = out ? path.resolve(out) : fileURLToPath(variants ? VARIANT_FIXTURE : FIXTURE);
   if (fs.existsSync(target) && !args.includes("--replace")) {
     console.error(
       "기준 지문이 이미 있다. 실패를 고치려고 다시 쓰지 않는다(새 기준이 정말 필요하면 조율자 승인 뒤 --replace)"
@@ -63,6 +87,30 @@ if (command === "write") {
   }
   const head = verifyBaselineWorktree(path.resolve(impl), sha);
   const started = performance.now();
+  if (variants) {
+    const made = computeVariantPrints(await load(impl), buildCorpus().cases);
+    if (made.changed.length) {
+      console.error("입력이 바뀐 사례가 있다:", made.changed);
+      process.exit(1);
+    }
+    const fixture = {
+      meta: {
+        baseline: sha,
+        baselineHead: head,
+        made: "node tools/hint-explanation-baseline.mjs write --variants --impl <기준 워크트리>/js/core/hint-explanation.js",
+        policy:
+          "tests/helpers/hint-explanation-variants.mjs의 민감도 사례(실제 사례 + 변이 하나, kind synthetic) — 지문 형식은 hint-explanation.baseline.json과 같다",
+        parts: PARTS.join(" "),
+        cases: Object.keys(made.cases).length,
+      },
+      cases: made.cases,
+    };
+    fs.writeFileSync(target, `${JSON.stringify(fixture, null, 2)}\n`);
+    console.log(
+      `민감도 기대값 ${Object.keys(made.cases).length}개 · ${Math.round(performance.now() - started)}ms · ${fs.statSync(target).size} B → ${target}`
+    );
+    process.exit(0);
+  }
   const now = await currentPrints(impl);
   if (now.changed.length) {
     console.error("입력이 바뀐 사례가 있다:", now.changed);
@@ -91,10 +139,17 @@ if (command === "write") {
 } else if (command === "check") {
   const started = performance.now();
   const baseline = readBaseline();
-  const now = await currentPrints(option("--impl"));
-  const problems = compareToBaseline(baseline, now, only);
+  const expected = readVariants();
+  const api = await load(option("--impl"));
+  const now = computePrints(api, { only });
+  const variants = computeVariantPrints(api, now.corpus, { only });
+  const problems = compareToBaseline(
+    { ...baseline, cases: { ...baseline.cases, ...expected.cases } },
+    { ...now, cases: { ...now.cases, ...variants.cases }, changed: [...now.changed, ...variants.changed] },
+    only
+  );
   console.log(
-    `사례 ${Object.keys(now.cases).length}개 · 참조 ${Object.keys(now.refs).length}개 · ${Math.round(performance.now() - started)}ms`
+    `사례 ${Object.keys(now.cases).length}개 · 참조 ${Object.keys(now.refs).length}개 · 민감도 ${Object.keys(variants.cases).length}개 · ${Math.round(performance.now() - started)}ms`
   );
   if (problems.length) {
     console.log(problems.slice(0, 50).join("\n"));
@@ -112,7 +167,8 @@ if (command === "write") {
   }
   const base = await load(basePath);
   const head = await load(option("--impl"));
-  const { cases } = buildCorpus();
+  const { cases: corpus } = buildCorpus();
+  const cases = [...corpus, ...buildVariants(corpus)];
   let differ = 0;
   let total = 0;
   for (const item of cases) {
@@ -143,12 +199,33 @@ if (command === "write") {
       console.log(`\n## ${item.id}\n${lines.join("\n")}`);
     }
   }
-  console.log(`\n비교 ${total}개 사례(+참조 ${refTotal}) · 다른 사례 ${differ}개`);
+  // 이미 만든 corpus·variants·REF_CASES의 id만 쓴다(코퍼스를 더 만들지 않는다). 기준에 있던 사례가 빠졌으면 나머지가 같아도 실패한다.
+  const lost = [
+    ...lostIds(
+      Object.keys(readBaseline().cases),
+      corpus.map(item => item.id),
+      only
+    ).map(id => `${id}: 코퍼스에서 사라진 사례`),
+    ...lostIds(
+      Object.keys(readVariants().cases),
+      cases.map(item => item.id),
+      only
+    ).map(id => `${id}: 코퍼스에서 사라진 민감도 사례`),
+    ...lostIds(
+      Object.keys(readBaseline().refs),
+      REF_CASES.map(item => item.id),
+      only
+    ).map(id => `${id}: 코퍼스에서 사라진 참조 해석 사례`),
+  ];
+  if (lost.length) console.log(`\n${lost.join("\n")}`);
+  console.log(
+    `\n비교 ${total}개 사례(민감도 포함, +참조 ${refTotal}) · 다른 사례 ${differ}개 · 사라진 사례 ${lost.length}개`
+  );
   if (only && !total && !refTotal) {
     console.log(`--only ${only}: 일치하는 사례가 없다(0개를 비교한 것은 통과가 아니다)`);
     process.exit(1);
   }
-  process.exit(differ ? 1 : 0);
+  process.exit(differ || lost.length ? 1 : 0);
 } else if (command === "dump") {
   const dir = args[1];
   if (!dir || dir.startsWith("--")) {
@@ -156,7 +233,8 @@ if (command === "write") {
     process.exit(2);
   }
   const api = await load(option("--impl"));
-  const { cases } = buildCorpus();
+  const { cases: corpus } = buildCorpus();
+  const cases = [...corpus, ...buildVariants(corpus)];
   fs.mkdirSync(dir, { recursive: true });
   let n = 0;
   for (const item of cases) {
@@ -189,6 +267,8 @@ if (command === "write") {
 /**
  * write의 안전장치: 기준 구현이 정말 그 SHA의 Git 코드인지 확인하고 HEAD 전체 SHA를 돌려준다.
  * impl이 Git 워크트리 안의 추적 파일이고, 워크트리 HEAD가 SHA와 같고, impl이 있는 폴더에 변경·추적 안 된 파일이 없어야 한다.
+ * impl이 정적 import로 닿는 파일(전이)도 모두 그 폴더 안의 추적 파일이어야 한다 — 확인한 폴더 밖 코드가 출력을 바꾸지 않게.
+ * Git 명령이 실패하면(상태를 알 수 없으면) 깨끗하다고 보지 않고 거부한다.
  * @param {string} impl 절대 경로 @param {string} sha
  */
 function verifyBaselineWorktree(impl, sha) {
@@ -208,12 +288,43 @@ function verifyBaselineWorktree(impl, sha) {
   if (root === undefined) fail(`${impl}가 Git 워크트리 안에 있지 않다`);
   if (git("ls-files", "--error-unmatch", "--", impl) === undefined) fail(`${impl}가 Git이 추적하는 파일이 아니다`);
   const head = git("rev-parse", "HEAD");
+  if (head === undefined) fail("그 워크트리의 HEAD를 읽지 못했다(Git 명령 실패)");
   const want = git("rev-parse", "--verify", "--quiet", `${sha}^{commit}`);
   if (want === undefined) fail(`${sha}는 그 워크트리에서 찾을 수 있는 커밋이 아니다`);
   if (head !== want) fail(`그 워크트리의 HEAD ${head}가 --i-am-at-baseline ${sha}(${want})와 다르다`);
+  const folder = path.dirname(impl);
+  const reach = importClosure(impl);
+  const outside = reach.filter(file => path.relative(folder, file).startsWith(".."));
+  if (outside.length) fail(`기준 구현이 확인한 폴더(${folder}) 밖 파일을 import한다:\n${outside.join("\n")}`);
+  if (git("ls-files", "--error-unmatch", "--", ...reach) === undefined)
+    fail("기준 구현이 import하는 파일 중 Git이 추적하지 않는 파일이 있다");
   const dirty = git("status", "--porcelain", "--untracked-files=all", "--", ".");
+  if (dirty === undefined) fail("기준 코드 폴더의 Git 상태를 읽지 못했다(Git 명령 실패 — 깨끗한지 알 수 없다)");
   if (dirty) fail(`기준 코드 폴더에 변경·추적 안 된 파일이 있다:\n${dirty}`);
   return /** @type {string} */ (head);
+}
+
+/**
+ * 파일이 정적 import(`import … from "./…"`, `export … from "./…"`)로 닿는 상대 경로 파일 전부(자기 포함, 절대 경로).
+ * 동적 import·패키지 이름은 따라가지 않는다(설명 코드는 둘 다 쓰지 않는다 — unit/hint-explanation-equivalence의 경계 시험).
+ * @param {string} entry
+ */
+function importClosure(entry) {
+  const seen = new Set([entry]);
+  const queue = [entry];
+  while (queue.length) {
+    const file = /** @type {string} */ (queue.pop());
+    if (!fs.existsSync(file)) continue;
+    const source = fs.readFileSync(file, "utf8");
+    for (const [, spec] of source.matchAll(/^\s*(?:import|export)\b[^;]*?from\s+"(\.[^"]+)"/gm)) {
+      const next = path.resolve(path.dirname(file), spec);
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return [...seen];
 }
 
 /**

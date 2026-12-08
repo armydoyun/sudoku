@@ -67,6 +67,7 @@ index.html        개발용 진입점(ES 모듈). 빌드가 CSS·JS·아이콘�
 css/              tokens(색·간격) → base → controls(버튼·세그먼트·드롭다운·입력…) → components(대화상자·설정 줄) → game(화면 배치)
 js/core/          순수 JS: 시드 난수, 백트래킹 풀이·판정, 난이도를 재는 생성기, 한 판의 상태·되돌리기·다시 하기, 기록 (DOM 없음)
 js/core/logic/    논리 풀이기: 기본 27가지와 추가 힌트 23가지(기초·중급·고급·전문가), 한 수 단위 풀이, 등급·점수
+js/core/explanation/  힌트 설명의 해법 계열별 장면·요약 글(공개 경로는 js/core/hint-explanation.js — 조립만)
 js/app/           저장(localStorage — store.js가 저장 상태·탭 충돌·여러 키 전환을 맡는다), 설정, 퍼즐 생성 요청(Worker)
 js/workers/       퍼즐 생성 Worker
 js/input/         키 배치(동작 ↔ 키 코드)
