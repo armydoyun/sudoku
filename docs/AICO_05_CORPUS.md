@@ -7,7 +7,7 @@ AICO-05A(A1·A2)의 결과. 설계 [AICO_05_BLUEPRINT.md](AICO_05_BLUEPRINT.md) 
 | --- | --- |
 | `tests/helpers/hint-explanation-corpus.mjs` | 코퍼스(사례 입력): 실제 Step·단계 직전 후보·판을 앱이 쓰는 길 그대로 만든다. 참조 해석 전용 사례(`REF_CASES`), isExpertTechnique 입력(`EXPERT_IDS`) |
 | `tests/helpers/hint-explanation-snapshot.mjs` | 정규 직렬화·지문·차이 경로(아래 정책) |
-| `tests/fixtures/hint-explanation.baseline.json` | 기준 지문(사례 1,418 · 참조 6 · isExpertTechnique 55) — 248,175 B |
+| `tests/fixtures/hint-explanation.baseline.json` | 기준 지문(사례 1,418 · 참조 7 · isExpertTechnique 55) — 248,175 B |
 | `tests/unit/hint-explanation-equivalence.test.mjs` | CI 시험 5개: 사례 목록·출력 지문·참조/전문가·입력 불변·실제 사례 coverage |
 | `tools/hint-explanation-baseline.mjs` | `check`·`diff`·`dump`·`coverage`·`write` 명령 |
 
@@ -220,7 +220,7 @@ AICO-05A(A1·A2)의 결과. 설계 [AICO_05_BLUEPRINT.md](AICO_05_BLUEPRINT.md) 
 | `refs` | 장면마다 `parseHintRefs(frame.text, frame.visual)`·`parseHintRefs(frame.text)`와 참조 |
 | `aliases` | 모드별 출력 객체가 입력(`scene.step.visual.links` 등)이나 출력의 다른 자리와 **같은 참조**인 경로 목록 |
 
-참조 해석 전용 6사례는 `collectGroups(visual)`·`parseHintRefs(text, visual)`·`parseHintRefs(text)`. `isExpertTechnique`는 등록 50개와 `""`·`unknown`·`constructor`·`toString`·`__proto__`의 값을 그대로 담는다.
+참조 해석 전용 7사례는 `collectGroups(visual)`·`parseHintRefs(text, visual)`·`parseHintRefs(text)`. `isExpertTechnique`는 등록 50개와 `""`·`unknown`·`constructor`·`toString`·`__proto__`의 값을 그대로 담는다.
 모든 호출 뒤 입력(장면·판)의 원문이 같은지 본다(바뀌면 실패 — 기준에서도 0건).
 
 **직렬화 정책**: 객체 키는 삽입 순서 그대로(정렬 안 함), `undefined` 값은 `{"$":"undefined"}`로 남겨 키 없음과 구분, 배열 순서·빈 자리, Map·Set 삽입 순서, NaN·±Infinity·-0 구분, 일반 객체가 아니면 클래스 이름, 던진 오류는 `{"$throw":{name,message}}`. 참조는 내용을 모두 적은 뒤 `aliases`에 따로 적는다(기존 alias를 복제로 바꾸면 내용은 같아도 실패한다).
@@ -236,7 +236,7 @@ git worktree add /tmp/base fee5c030ffe31ba85b286ac5387b56d1cb067a4a
 node tools/hint-explanation-baseline.mjs diff --base /tmp/base/js/core/hint-explanation.js --only "practice/unique-rectangle-1#0"
 ```
 
-`diff`는 같은 코퍼스 입력에 기준 구현과 지금 구현을 함께 불러 원문을 경로로 비교한다(예: `.explainStep[1].examples[0][0]: 기준 3 · 지금 8`). `--only` 없이 부르면 전체(1,418+6)를 비교하고 다른 사례 수를 낸다.
+`diff`는 같은 코퍼스 입력에 기준 구현과 지금 구현을 함께 불러 원문을 경로로 비교한다(예: `.explainStep[1].examples[0][0]: 기준 3 · 지금 8`). `--only` 없이 부르면 전체(1,418+7)를 비교하고 다른 사례 수를 낸다.
 파일로 남기려면 `dump <폴더> [--impl <파일>]`를 기준·지금 두 번 부르고 `diff -r`한다(사례마다 JSON 한 파일, 전체 원문 약 37 MB). 사례 하나만 보려면 `--only`.
 `check`는 CI 시험과 같은 비교를 명령줄에서 한다.
 
