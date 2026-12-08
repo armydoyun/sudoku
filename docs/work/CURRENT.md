@@ -5,25 +5,26 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-04E — 판 렌더링·컨트롤·풀이 도구 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04E) |
-| Status | IN PROGRESS — E1(판 렌더링)·E2(컨트롤 표현) 완료 · E3 대기 |
+| Status | IN REVIEW 준비 — E1·E2·E3 구현 완료, 최종 HEAD CI 확인 전(Draft 유지) |
 | Branch | `ccr-05fe2b5b-f0tn9x` → `main` |
 | Base SHA | `7e7403e` (main; 04D PR #115 병합 확인, 2026-12-08 11:38Z) |
 | PR | Draft [#116](https://github.com/armydoyun/sudoku/pull/116) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
-| 다음 | E3 풀이 도구. 04F·AICO-05·UI 개편은 시작하지 않는다 |
+| 다음 | 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 04F·AICO-05·UI 개편은 시작하지 않는다 |
 
 기준선(변경 전 `7e7403e`): unit 485 통과, browser 177 통과(전부 1회, browser 전체 3분 51초). 배포본 크기는 아래 검증에서 기록.
 
 ## 새 검증: 화면 동일성 (`browser/play-render`)
 
 - 같은 판(번호 4242 보통)·설정·viewport에서 화면 DOM(`#stage` 전체 outerHTML + 포커스·알림·풀이 도구 창)의 SHA-256 앞 16자리를 시나리오마다 `tests/fixtures/play-render.golden.json`과 비교한다. 기대값은 **기준 `7e7403e`의 코드에서** 만들었다(리팩터링 전). 두 번 반복해 같은 값이 나옴을 확인했다.
-- 시나리오(62개): 선택·정답/틀린 숫자·메모(명시 빈 메모 포함)·후보 채우기·다중 선택·색칠·같은 색 선택·후보 위치 보기(다중 강조·후보 칸 선택)·일시정지, 설정(자동 후보·숫자 우선·오답 표시·실수 제한·타이머 숨김·같은 숫자 강조 끔)과 터치 390×844, 직접 정한 메모·비운 메모·거짓 후보 저장 판, 풀이 도구 창(자동 후보 끄기·메모 모두 지우기), 힌트(다음 숫자 장면·다음 한 수 적용), 390×844·844×390 터치 입력·힌트.
+- 시나리오(86개 = 판·설정·힌트 62 + 풀이 도구 24): 선택·정답/틀린 숫자·메모(명시 빈 메모 포함)·후보 채우기·다중 선택·색칠·같은 색 선택·후보 위치 보기(다중 강조·후보 칸 선택)·일시정지, 설정(자동 후보·숫자 우선·오답 표시·실수 제한·타이머 숨김·같은 숫자 강조 끔)과 터치 390×844, 직접 정한 메모·비운 메모·거짓 후보 저장 판, 풀이 도구 창(자동 후보 끄기·메모 모두 지우기), 힌트(다음 숫자 장면·다음 한 수 적용), 390×844·844×390 터치 입력·힌트. E3 전에 풀이 도구 명령(후보 다시 계산·메모 해제·선택/전체 채우기·체크포인트 저장/교체 확인/돌아가기·색칠/메모 모두 지우기·복사 성공/막힘·처음부터 확인·즐겨찾기·보관 실패·연습의 도구 창)을 추가해 같은 방식으로 기대값을 만들었다.
+- **기준 코드에서 같은 값**: 이 시험 파일과 기대값(86개)을 기준 `7e7403e` 워크트리에 그대로 복사해 돌리면 12개 시험 모두 통과한다(리팩터링 전 화면과 E1·E2·E3 후 화면이 같다는 직접 증거).
 - 표현을 일부러 바꿀 때만 다시 만든다: `UPDATE_GOLDEN=1 node --test tests/browser/play-render.test.mjs`. 어긋나면 스냅숏 원문을 임시 폴더에 적는다.
 
 ## E1 — 판 렌더링 (완료)
 
 ### 실제 결합(조사)
 
-`render`(약 230줄)는 한 함수에서 (1) picker 닫기·갱신 (2) 상태 거두기(`nav.dropActiveDigit`·`nav.dropRemoveNotes`) (3) `card.place()`(도크 이동·측정) (4) 칸 81개의 메모·색·ARIA·클래스 (5) HUD (6) 판 클래스 (7) 컨트롤 상태(E2 대상) (8) `card.renderNav` (9) `viewSave.queue()`를 이었다. 상태를 바꾸는 것은 (1) (2) (9)뿐이고 (4)~(8)은 읽기와 DOM 쓰기다. 칸 모양의 계산(`notes`·`automatic`·`manual`·`gone`·라벨·클래스)은 `g`와 탐색 읽기 값에서만 정해지고 DOM을 읽지 않는다.
+`render`(171줄 + `renderDigits`·`renderKeys` 약 60줄)는 한 함수에서 (1) picker 닫기·갱신 (2) 상태 거두기(`nav.dropActiveDigit`·`nav.dropRemoveNotes`) (3) `card.place()`(도크 이동·측정) (4) 칸 81개의 메모·색·ARIA·클래스 (5) HUD (6) 판 클래스 (7) 컨트롤 상태(E2 대상) (8) `card.renderNav` (9) `viewSave.queue()`를 이었다. 상태를 바꾸는 것은 (1) (2) (9)뿐이고 (4)~(8)은 읽기와 DOM 쓰기다. 칸 모양의 계산(`notes`·`automatic`·`manual`·`gone`·라벨·클래스)은 `g`와 탐색 읽기 값에서만 정해지고 DOM을 읽지 않는다.
 
 ### 변경
 
@@ -70,7 +71,7 @@
   - 순수 `controlsView(input)`: 읽기 값 22개(`ControlInput`) → 한 번에 정한 상태 — 숫자 현황 9칸(칸 수·이름·눌림·꺼짐; 후보 위치 보기면 보이는 칸 수), 후보 위치 도구(보임·꺼짐·다중 강조), 색 견본(이름·꺼짐, 고르는 중에는 칠한 색만), 패드 9키(이름·눌림·title·꺼짐; 메모 모드 키의 눌림·이름은 `noteKey(n)` — core `noteTargets` 결과를 부르는 쪽이 넘기고 메모 모드일 때만 호출), 되돌리기·다시 하기·지우기·힌트·다음 한 수·채우기·전체 채우기·일시정지·메모·행/열/상자/전체의 꺼짐, 모드 줄 글, 입력 숫자 안내. 같은 판단은 한 곳에서 한 번 정한다.
   - DOM `drawControls`(위쪽 절반: 모드·후보 도구·색/숫자 줄 자리·패드 머리)·`drawActions`(숫자 현황·패드·행동 버튼·색 견본): 요소마다 속성을 쓰는 순서를 원래 render와 같게 했다(속성이 생기는 순서까지 같아야 화면 스냅숏이 같다).
   - `createKeyGuide`(`renderKeys`를 옮김): 같은 keymap 객체면 아무것도 안 하는 cache·키 안내 줄·버튼 키캡. `render`는 원래 자리(색 견본 줄 다음, 지우기 줄 앞)에서 `drawControls`의 콜백으로 불린다.
-- `game.js`: 컨트롤 생성·`onClick` 연결은 그대로. 요소 묶음 `controlRefs`(DOM 핸들 32개, 새 요소 없음)와 `keyGuide`를 컨트롤 생성 뒤에 만든다. `render`는 ≈230줄 → ≈95줄(읽기 → 판 → HUD → 컨트롤 상태 → DOM). `renderDigits`·`renderKeys` 삭제. `prepare`의 로딩 화면 초기화(`chip.disabled = true` 등)는 04F(수명) 범위라 그대로 두고 `keyGuide.render`만 부른다.
+- `game.js`: 컨트롤 생성·`onClick` 연결은 그대로. 요소 묶음 `controlRefs`(DOM 핸들 32개, 새 요소 없음)와 `keyGuide`를 컨트롤 생성 뒤에 만든다. `render`는 171줄 → 95줄(읽기 → 판 → HUD → 컨트롤 상태 → DOM), `renderDigits`·`renderKeys` 삭제(약 60줄이 새 모듈로). `prepare`의 로딩 화면 초기화(`chip.disabled = true` 등)는 04F(수명) 범위라 그대로 두고 `keyGuide.render`만 부른다.
 
 ### 보존 근거
 
@@ -95,3 +96,39 @@
 
 - lint·typecheck·format:check 통과. unit 전체 500 통과(493 + 7).
 - browser layout·play·convenience·progress·hint-scene·hint·play-render·cycle·lifecycle 123 통과(1회).
+
+## E3 — 풀이 도구 (완료)
+
+### 실제 결합(조사)
+
+`openTools`(277줄)는 (a) 조건 검사(판 있음·편집·일시정지·결과·힌트 중이면 열지 않음) (b) 열 때의 읽기 값(선택 칸 `targets`·`g.checkpoint`·메모/색 유무·연습 여부·즐겨찾기) (c) 창 조립(구역·제목·설명 글·버튼 배치·confirmButton·복사 글 칸) (d) 버튼마다의 **명령 실행**(`dialog.close()` → core 변경 → `saveGame` → `clearHint(글)` → `render`, 관리 명령은 `await manage.*` 뒤 `api.start`/`fail`)이 한 클로저에 섞여 있었다. 명령 실행은 열 때 잡은 판 `g`에 대해서만 한다. 시계: `play-tools` 창은 `SOLVING_DIALOGS`라 hold되지 않는다(`browser-lifecycle`, 이번에 건드리지 않음).
+
+### 변경
+
+- 새 모듈 `js/ui/play-tools.js` `createToolCommands({ g, close, save, say, render, announce, fill, autoCandidates, setAutoCandidates, copy, practicing, begin, manage, setFavorite })`(상태·화면 읽기 없음; import: core/game의 변경 함수만): 명령 14개 — `fill`·`automatic`·`recalculate`·`release`·`checkpoint`·`restore`·`clearColors`·`clearNotes`·`copy`·`restart`·`other`·`archive`·`discard`·`favorite`. 콜백은 모두 한 가지 일(저장 `saveGame`·안내 `clearHint`·`render`·`announce`·후보 채우기 `doFill`·설정 바꾸기·클립보드·새 시도 시작·`manage.*`·즐겨찾기 저장)이다. 모든 main/game 상태를 받는 controller가 아니다.
+- `game.js` `openTools`: 조건 검사·읽기 값·창 조립(버튼 라벨·disabled·구역·글·confirmButton·복사 글 칸 토글)은 그대로 두고, 버튼은 명령 하나만 부른다(277줄 → 210줄). 창 조립은 UI-03(풀이 도구 재분류)이 다시 짤 자리라 일부러 옮기지 않았다.
+- 같은 문구·같은 순서: 명령마다 원래 순서(`dialog.close()`가 가장 먼저, 체크포인트만 저장 뒤 닫기, 즐겨찾기는 결과를 기다린 뒤 닫기, 관리 실패는 닫기 → 안내 → announce)를 그대로 옮겼다. 열 때 판 `g`를 한 번 잡아 쓰는 것도 같다(`begin`·`practicing`은 원래처럼 `await manage.restart` 뒤 현재 `exercise`·`guide`·`intro`를 읽는다).
+
+### 계약 보존 근거
+
+- 2회 확인: `confirmButton`은 창 조립 그대로(`onConfirm: tools.checkpoint`·`tools.discard`). 첫 누름은 창을 닫지 않고 아무 명령도 부르지 않는다 — 스냅숏(체크포인트 교체 확인 단계, 처음부터 확인 단계, 삭제 첫 누름 후 판 화면)이 고정.
+- 저장 실패: `save`는 바뀐 판을 넘기고 판은 core 변경으로 이미 메모리에서 바뀐 상태다. 저장 쪽이 던져도 판·체크포인트는 남는다(단위 시험). 실제 앱의 쓰기 거절은 `session`이 상태를 쥐고 `#save-status`로 알리며 판은 그대로다 — 브라우저 시험으로 보관 실패(판에 머묾·"보관하지 못했어요" 안내·재시도로 저장)와 체크포인트·메모 지우기 저장 실패(판 화면 유지·메모는 지워진 채)를 확인했다.
+- 시계: 이 모듈은 시계를 읽거나 멈추지 않는다. `browser/progress` "풀이 시계(4-7)"가 풀이 도구는 흐른다는 계약을 계속 고정한다.
+- 새 동기 재진입 경로 없음: 명령은 버튼 click(또는 confirm) 한 번에 한 번 실행되고, `render`·`doFill`을 부르는 순서는 원래 그대로다.
+- 04D 후속 주의: pointerdown·pointermove·click 제스처 상태와 `render` 순서를 건드리지 않았다. `render`는 같은 호출자에서 동기로 불리며 새 모듈은 render·nav·제스처·힌트 세션을 부르지 않는다. 포커스·지연 저장 타이밍은 수정하지 않았다(`viewSave.queue()`는 render 끝 그대로). `play-view` 캡슐화와 `hintSession`의 동기 settle은 그대로.
+
+### 추출하지 않은 것(이유)
+
+- 창 조립(구역·제목·설명·버튼 배치): UI-03이 풀이 도구를 재분류하며 다시 짠다. 옮기면 UI-03이 같은 코드를 두 번 바꾼다.
+- `doFill`·`openTools`의 조건 검사: 화면 상태(`paused`·`finished`·`editing`·힌트 세션)를 읽어야 한다.
+- `manage.*`·`result.*`·`api.start`는 main/session 경로 그대로 쓴다(재시작·다른 판·보관·삭제의 기존 session 경로).
+
+### 시험(새)
+
+- `unit/play-tools` 9개: 후보 다시 계산·메모 해제(닫기→변경→저장→안내→render, 바뀐 것 없으면 닫기만, 자동 후보 켬/끔 안내) · 체크포인트(저장 후 닫기·돌아가기 되돌리기 한 번·교체·없으면 닫기만) · 한꺼번에 지우기(되돌리기 한 번) · 저장이 던져도 판 보존 · 열 때의 판에만 · 복사 안내 · 채우기·자동 후보 · 이 판 관리(닫기→기다리기→시작/실패, 만드는 중 안내) · 즐겨찾기(기다린 뒤 닫기·결과별 안내). 변이 확인(각각 실패, 되돌림): 체크포인트 닫기 순서·안내/저장 순서·실패 시 닫기 제거·즐겨찾기 닫기 순서·실패해도 시작·다시 계산 닫기 제거·만드는 중 안내 제거.
+- `browser/play-render`에 풀이 도구 시나리오 24 스냅숏·행동 단언 추가(위 "새 검증").
+
+### E3 검증
+
+- lint·typecheck·format:check 통과. unit 전체 509 통과(485 + play-board 8 + play-controls 7 + play-tools 9).
+- browser 전체·build·배포본·CI는 아래 "최종 검증"에 기록.

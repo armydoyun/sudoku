@@ -24,15 +24,9 @@ import {
   outOfMistakes,
   paintCells,
   restartGame,
-  resetNotes,
-  restoreCheckpoint,
-  saveCheckpoint,
   noteTargets,
   redo,
   undo,
-  unsetNotes,
-  clearAllColors,
-  clearAllNotes,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { levelName } from "./puzzle-names.js";
@@ -55,6 +49,7 @@ import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-inpu
 import { cellIndexAt, createGestures, keyActions, stepCell } from "./play-gesture.js";
 import { boardClasses, boardHighlights, candidateCells, drawCell, projectBoard, projectHud } from "./play-board.js";
 import { controlsView, createKeyGuide, drawActions, drawControls } from "./play-controls.js";
+import { createToolCommands } from "./play-tools.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
@@ -1239,79 +1234,61 @@ export const mountGame = ({
     if (!game || editing || paused || finished || hintSession.shown) return;
     const g = game;
     const dialog = /** @type {HTMLDialogElement} */ ($("play-tools"));
+    /**
+     * 도구 명령(js/ui/play-tools.js): 창을 연 이 판(g)에 대한 "창 닫기 → 변경 → 저장 → 안내 → render"의 실행. 아래는 창을 짜는 일(버튼·글·구역)이다
+     */
+    const tools = createToolCommands({
+      g,
+      close: () => dialog.close(),
+      save: saveGame,
+      say: clearHint,
+      render,
+      announce,
+      fill: doFill,
+      autoCandidates: () => getSettings().autoCandidates,
+      setAutoCandidates: onAutoCandidates,
+      copy: copyText,
+      practicing: () => Boolean(exercise),
+      begin: next => api.start(next, exercise ? { guide, intro } : undefined),
+      manage,
+      setFavorite: result.favorite,
+    });
     const targets = [...nav.selection].filter(i => !g.board[i] && !g.puzzle[i]);
     const fillSelection = button({
       label: "선택 채우기",
       disabled: !targets.some(i => !g.noteDefined[i]) || eliminates(),
-      onClick: () => {
-        dialog.close();
-        doFill(true);
-      },
+      onClick: () => tools.fill(true),
     });
     const fillAll = button({
       id: "fill-all-notes",
       label: "전체 후보 채우기",
       disabled: eliminates(),
-      onClick: () => {
-        dialog.close();
-        doFill(false);
-      },
+      onClick: () => tools.fill(false),
     });
     const recalculate = button({
       id: "recalculate-notes",
       label: "선택한 후보 다시 계산",
       disabled: !targets.length || eliminates(),
-      onClick: () => {
-        dialog.close();
-        if (!resetNotes(g, targets)) return;
-        saveGame(g);
-        clearHint("선택한 칸의 후보를 다시 계산했어요.");
-        render();
-      },
+      onClick: () => tools.recalculate(targets),
     });
     const release = button({
       id: "unset-notes",
       label: "선택한 메모 해제",
       disabled: !targets.some(i => g.noteDefined[i]) || eliminates(),
-      onClick: () => {
-        dialog.close();
-        if (!unsetNotes(g, targets)) return;
-        saveGame(g);
-        clearHint(
-          getSettings().autoCandidates
-            ? "선택한 칸의 메모를 해제했어요. 자동 후보가 다시 보여요."
-            : "선택한 칸의 메모를 해제했어요. 자동 후보 보기를 켜면 가능한 후보가 보여요."
-        );
-        render();
-      },
+      onClick: () => tools.release(targets),
     });
     const automatic = toggle({
       id: "auto-candidates",
       checked: getSettings().autoCandidates,
-      onChange: on => {
-        onAutoCandidates(on);
-        render();
-      },
+      onChange: on => tools.automatic(on),
     });
-    const checkpoint = () => {
-      saveCheckpoint(g);
-      saveGame(g);
-      dialog.close();
-      announce("체크포인트를 저장했어요");
-    };
     const savePoint = g.checkpoint
-      ? confirmButton({ label: "체크포인트 교체", confirmLabel: "정말 교체", onConfirm: checkpoint })
-      : button({ label: "체크포인트 저장", onClick: checkpoint });
+      ? confirmButton({ label: "체크포인트 교체", confirmLabel: "정말 교체", onConfirm: tools.checkpoint })
+      : button({ label: "체크포인트 저장", onClick: tools.checkpoint });
     const restorePoint = button({
       label: "체크포인트로 돌아가기",
       disabled: !g.checkpoint,
-      onClick: () => {
-        dialog.close();
-        if (!restoreCheckpoint(g)) return;
-        saveGame(g);
-        clearHint("체크포인트로 돌아왔어요. 되돌리기로 복원 전 상태로 돌아갈 수 있어요.");
-        render();
-      },
+      onClick: tools.restore,
     });
     // 한꺼번에 지우기(8-05·8-06): 판 전체에 적용하고 되돌리기 한 번으로 돌아온다
     const autoShown = getSettings().autoCandidates;
@@ -1322,25 +1299,13 @@ export const mountGame = ({
       id: "clear-all-colors",
       label: "색칠 모두 지우기",
       disabled: !g.colors.some(Boolean),
-      onClick: () => {
-        dialog.close();
-        if (!clearAllColors(g)) return;
-        saveGame(g);
-        clearHint("모든 색칠을 지웠어요. 숫자와 메모는 그대로예요. 되돌리기로 돌아갈 수 있어요.");
-        render();
-      },
+      onClick: tools.clearColors,
     });
     const eraseNotes = button({
       id: "clear-all-notes",
       label: "메모 모두 지우기",
       disabled: !hasNotes || Boolean(g.practiceCandidates),
-      onClick: () => {
-        dialog.close();
-        if (!clearAllNotes(g)) return;
-        saveGame(g);
-        clearHint("모든 메모를 지웠어요. 자동 후보도 비워 둬요. 되돌리기로 돌아갈 수 있어요.");
-        render();
-      },
+      onClick: tools.clearNotes,
     });
     // 퍼즐 문자열 복사(8-09): 81자리, 0은 빈칸. 후보·색·정답·시간은 담지 않는다.
     // 결과는 창 아래 알림 칸에. 클립보드가 막히면 설명 글 자리에 직접 복사할 글 칸을 겹쳐 보인다(빈 자리를 따로 두지 않는다)
@@ -1356,17 +1321,14 @@ export const mountGame = ({
         id,
         label,
         onClick: async () => {
-          const text = cellsToCopy.join("");
-          const ok = await copyText(text);
+          const { text, ok, notice } = await tools.copy(cellsToCopy);
           copyField.classList.toggle("is-invisible", ok);
           copyHelp.classList.toggle("is-invisible", !ok);
           if (!ok) {
             copyField.value = text;
             copyField.select();
           }
-          toolsNotice.textContent = ok
-            ? "복사했어요. 0은 빈칸이에요."
-            : "복사하지 못했어요. 글 칸의 81자리를 직접 복사해 주세요.";
+          toolsNotice.textContent = notice;
         },
       });
     const copySection = exercise
@@ -1383,18 +1345,7 @@ export const mountGame = ({
         ];
     /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 처음부터만(다른 연습은 결과 카드의 다음 연습) */
     const manageSection = () => {
-      const fail = (/** @type {string} */ text) => {
-        dialog.close();
-        clearHint(text);
-        announce(text);
-      };
-      const restartAction = async () => {
-        dialog.close();
-        if (await manage.restart(g)) {
-          api.start(g, exercise ? { guide, intro } : undefined);
-          announce(exercise ? "이 연습을 처음부터 다시 해요" : "같은 판을 처음부터 다시 풀어요");
-        } else fail("처음부터 다시 풀지 못했어요. 지금 판은 그대로예요.");
-      };
+      const restartAction = tools.restart;
       const restart = hasProgress(g)
         ? confirmButton({
             id: "restart-puzzle",
@@ -1417,28 +1368,18 @@ export const mountGame = ({
       const other = button({
         id: "other-puzzle",
         label: g.daily ? "일반 퍼즐로 바꾸기" : "같은 난이도의 다른 판",
-        onClick: async () => {
-          dialog.close();
-          clearHint("새 퍼즐을 만드는 중…");
-          if (!(await manage.other(g))) fail("새 퍼즐을 만들지 못했어요. 지금 판은 그대로예요.");
-        },
+        onClick: tools.other,
       });
       const archive = button({
         id: "archive-puzzle",
         label: "보관하고 메뉴로",
-        onClick: async () => {
-          dialog.close();
-          if (!(await manage.archive(g))) fail("보관하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
-        },
+        onClick: tools.archive,
       });
       const discard = confirmButton({
         id: "discard-puzzle",
         label: "삭제하고 메뉴로",
         confirmLabel: "정말 삭제",
-        onConfirm: async () => {
-          dialog.close();
-          if (!(await manage.discard(g))) fail("판을 지우지 못했어요. 지금 판은 그대로예요.");
-        },
+        onConfirm: tools.discard,
       });
       const liked = result.isFavorite(g);
       const favorite = button({
@@ -1447,20 +1388,7 @@ export const mountGame = ({
         icon: "star",
         class: "btn-toggle",
         "aria-pressed": String(liked),
-        onClick: async () => {
-          const done = await result.favorite(g, !liked);
-          dialog.close();
-          const text =
-            done === "ok"
-              ? liked
-                ? "즐겨찾기를 해제했어요."
-                : "원본 퍼즐을 즐겨찾기에 넣었어요."
-              : done === "full"
-                ? "즐겨찾기가 가득 찼어요."
-                : "즐겨찾기를 저장하지 못했어요.";
-          clearHint(text);
-          announce(text);
-        },
+        onClick: () => tools.favorite(liked),
       });
       return [
         el("h3", { class: "records-subtitle", text: "이 판" }),

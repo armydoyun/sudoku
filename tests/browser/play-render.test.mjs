@@ -52,7 +52,13 @@ const check = async (name, page) => {
 };
 
 /** 실제 판 상태로 열기: 번호 4242·보통, 설정을 저장소에 미리 넣는다 */
-const openGame = async ({ settings = {}, viewport = { width: 1280, height: 800 }, mobile = false, mutate } = {}) => {
+const openGame = async ({
+  settings = {},
+  viewport = { width: 1280, height: 800 },
+  mobile = false,
+  mutate,
+  init,
+} = {}) => {
   const ctx = await env.browser.newContext({
     viewport,
     locale: "ko-KR",
@@ -71,6 +77,7 @@ const openGame = async ({ settings = {}, viewport = { width: 1280, height: 800 }
     },
     { "sudoku.current": serializeGame(g), "sudoku.settings": settings }
   );
+  if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -256,6 +263,216 @@ for (const [viewport, mobile] of /** @type {Array<[{ width: number, height: numb
     await ctx.close();
   });
 }
+
+/** 쓰기 거절 주입(browser/storage와 같은 방식): window.__faults = { all?: boolean, keys?: string[] } */
+const injectFaults = () => {
+  const set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    const f = /** @type {any} */ (window).__faults ?? {};
+    if (f.all || (f.keys ?? []).includes(key)) throw new DOMException("injected", "QuotaExceededError");
+    return set.call(this, key, value);
+  };
+};
+const faults = (page, value) => page.evaluate(v => (window.__faults = v), value);
+const tools = page =>
+  page
+    .locator("#open-play-tools")
+    .click()
+    .then(() => page.locator("#play-tools[open]").waitFor());
+const toolsClosed = page => page.locator("#play-tools:not([open])").waitFor({ state: "attached" });
+
+test("풀이 도구: 후보·체크포인트·한꺼번에 지우기 명령마다 같은 화면", async () => {
+  const { ctx, page, errors, g } = await openGame({
+    settings: { autoCandidates: true },
+    mutate: game => {
+      const [a, b] = empties(game);
+      game.noteDefined[a] = 1;
+      game.notes[a] = 0b110;
+      game.noteDefined[b] = 1;
+      game.notes[b] = 0b11;
+    },
+  });
+  const [a, b, c] = empties(g);
+  await cell(page, a).click();
+  await tools(page);
+  await check("도구: 열기(메모 칸 선택)", page);
+  await page.locator("#recalculate-notes").click();
+  await toolsClosed(page);
+  await check("도구: 선택한 후보 다시 계산", page);
+  await cell(page, b).click();
+  await tools(page);
+  await page.locator("#unset-notes").click();
+  await toolsClosed(page);
+  await check("도구: 선택한 메모 해제", page);
+  await key(page, "Control+z");
+  await check("도구: 메모 해제 되돌리기", page);
+  await cell(page, c).click();
+  await tools(page);
+  await page.locator("#play-tools").getByRole("button", { name: "선택 채우기" }).click();
+  await toolsClosed(page);
+  await check("도구: 선택 채우기", page);
+  await tools(page);
+  await page.locator("#fill-all-notes").click();
+  await toolsClosed(page);
+  await check("도구: 전체 후보 채우기", page);
+  // 체크포인트: 저장 → 교체(두 번 눌러 확정) → 돌아가기
+  await tools(page);
+  await page.getByRole("button", { name: "체크포인트 저장" }).click();
+  await toolsClosed(page);
+  await check("도구: 체크포인트 저장", page);
+  await key(page, String(g.solution[c]));
+  await tools(page);
+  await check("도구: 체크포인트가 있을 때 열기", page);
+  await page.getByRole("button", { name: "체크포인트 교체" }).click();
+  await check("도구: 교체 확인 단계(창은 그대로)", page);
+  await page.getByRole("button", { name: "정말 교체" }).click();
+  await toolsClosed(page);
+  await check("도구: 체크포인트 교체", page);
+  await key(page, "Control+z");
+  await key(page, "n");
+  await key(page, "5");
+  await tools(page);
+  await page.getByRole("button", { name: "체크포인트로 돌아가기" }).click();
+  await toolsClosed(page);
+  await check("도구: 체크포인트로 돌아가기", page);
+  // 색칠 모두 지우기
+  await key(page, "k");
+  await cell(page, a).click();
+  await key(page, "3");
+  await key(page, "k");
+  await tools(page);
+  await page.locator("#clear-all-colors").click();
+  await toolsClosed(page);
+  await check("도구: 색칠 모두 지우기", page);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+for (const [name, clipboard] of /** @type {Array<[string, string]>} */ ([
+  ["복사 성공", "navigator.clipboard.writeText = async text => { window.__copied = text; };"],
+  ["복사 막힘", 'navigator.clipboard.writeText = async () => { throw new Error("denied"); };'],
+])) {
+  test(`풀이 도구: ${name}`, async () => {
+    const { ctx, page, errors, g } = await openGame({ init: new Function(clipboard) });
+    await tools(page);
+    await page.locator("#copy-puzzle").click();
+    await check(`도구: 처음 퍼즐 ${name}`, page);
+    await page.locator("#copy-board").click();
+    await check(`도구: 지금 숫자 ${name}`, page);
+    if (name === "복사 성공") assert.equal(await page.evaluate(() => window.__copied), g.puzzle.join(""));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
+test("풀이 도구: 이 판 관리(처음부터·즐겨찾기·보관·삭제)와 실패·저장 실패", async () => {
+  // 처음부터 다시: 진행이 있으면 두 번 눌러 확정, 같은 판으로 새 시도
+  let { ctx, page, errors, g } = await openGame();
+  const [a, b] = empties(g);
+  await cell(page, a).click();
+  await key(page, String(g.solution[a]));
+  await tools(page);
+  await page.locator("#restart-puzzle").click();
+  await check("관리: 처음부터 확인 단계(창은 그대로)", page);
+  assert.equal(await page.locator("#play-tools").evaluate(d => d.open), true);
+  await page.locator("#restart-puzzle").click();
+  await toolsClosed(page);
+  await check("관리: 처음부터 다시", page);
+  assert.equal(await cell(page, a).textContent(), "", "숫자가 지워졌다");
+  // 즐겨찾기 켜기·끄기
+  await tools(page);
+  await page.locator("#favorite-puzzle").click();
+  await toolsClosed(page);
+  await check("관리: 즐겨찾기 켜기", page);
+  await tools(page);
+  await check("관리: 즐겨찾기 켠 채 열기", page);
+  await page.locator("#favorite-puzzle").click();
+  await toolsClosed(page);
+  await check("관리: 즐겨찾기 끄기", page);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+
+  // 보관 실패(쓰기 거절): 판은 그대로, 창은 닫히고 안내
+  ({ ctx, page, errors, g } = await openGame({ init: injectFaults }));
+  await faults(page, { all: true });
+  await tools(page);
+  await page.locator("#archive-puzzle").click();
+  await toolsClosed(page);
+  await page.locator("#hint-feedback", { hasText: "보관하지 못했어요" }).waitFor();
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "play", "판에 머문다");
+  await page.locator("#save-status[open]").waitFor();
+  await check("관리: 보관 실패", page);
+  await faults(page, {});
+  await page.locator("#save-status-retry").click();
+  await page.locator("#save-status .notice-slot", { hasText: "모두 저장했어요" }).waitFor();
+  await page.locator("#save-status-close").click();
+  // 저장 실패: 판은 메모리에 그대로, 저장 상태 창이 알린다
+  await cell(page, b).click();
+  await tools(page);
+  await faults(page, { all: true });
+  await page.getByRole("button", { name: "체크포인트 저장" }).click();
+  await toolsClosed(page);
+  await page.locator("#save-status[open]").waitFor();
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "play");
+  await page.locator("#save-status-close").click();
+  await cell(page, b).click();
+  await key(page, "n");
+  await key(page, String(g.solution[b]));
+  assert.equal(await cell(page, b).locator(".note").count(), 9, "메모를 넣었다");
+  await tools(page);
+  await page.locator("#clear-all-notes").click();
+  await toolsClosed(page);
+  assert.equal(await cell(page, b).locator(".note").count(), 0, "메모는 지워진 채 메모리에 그대로");
+  assert.equal(await page.locator("#save-alert.is-invisible").count(), 0, "저장 안 됨 표시가 남아 있다");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+
+  // 보관·삭제는 메뉴로 나가고 저장소가 따라간다
+  ({ ctx, page, errors } = await openGame());
+  await tools(page);
+  await page.locator("#archive-puzzle").click();
+  await page.locator('body[data-screen="menu"]').waitFor();
+  assert.ok(await page.evaluate(() => localStorage.getItem("sudoku.current") !== null), "판은 저장돼 있다");
+  assert.equal(await page.locator("#continue-game").isVisible(), true, "이어서 하기로 다시 열 수 있다");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  ({ ctx, page, errors } = await openGame());
+  await tools(page);
+  await page.locator("#discard-puzzle").click();
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "play", "첫 번째 누름은 확인만");
+  await page.locator("#discard-puzzle").click();
+  await page.locator('body[data-screen="menu"]').waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("sudoku.current")), null);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("풀이 도구: 다른 판 열기 · 해법 연습의 도구 창", async () => {
+  const { ctx, page, errors, g } = await openGame();
+  await tools(page);
+  await page.locator("#other-puzzle").click();
+  await page.waitForFunction(
+    puzzle => [...document.querySelectorAll(".cell.is-given")].map(c => c.textContent).join("") !== puzzle,
+    g.puzzle.filter(Boolean).join("")
+  );
+  await toolsClosed(page);
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "play");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+
+  const practice = await env.browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "ko-KR" });
+  const tab = await practice.newPage();
+  await tab.goto(`${env.origin}/index.html`);
+  await tab.locator("#open-tutorial").click();
+  await tab.locator("#tutorial [data-lesson]").first().click();
+  await waitBoard(tab);
+  await tools(tab);
+  await check("연습: 도구 창(복사 없음·이 연습)", tab);
+  await tab.locator("#restart-puzzle").click();
+  await toolsClosed(tab);
+  await check("연습: 처음부터 다시", tab);
+  await practice.close();
+});
 
 test("기대값 기록(UPDATE_GOLDEN=1)", () => {
   if (!update) return;
