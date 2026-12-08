@@ -1,7 +1,7 @@
 // 한 수를 보드에서 차례대로 읽을 수 있는 설명 장면으로 바꾼다.
 // 장면 = 관찰 → 이유 → 결론. 마지막 장면(결과)은 앞 장면들에서 보인 근거(단서 칸·막힌 후보·근거 후보·링크)를
 // 모두 모아 "근거와 결과"로 함께 보인다 — 마지막에 본 단위의 근거만 남지 않게.
-import { UNITS, cellName, digitsOf, josa, unitName } from "./logic/grid.js";
+import { cellName, digitsOf, josa, unitName } from "./logic/grid.js";
 import { ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "./logic/extended.js";
 import { SUMMARY } from "./glossary.js";
 import { onCands } from "./logic/step.js";
@@ -38,6 +38,7 @@ import {
   explainNodeChain,
 } from "./explanation/chains.js";
 import { briefForcing, briefForcingNet, explainForcing, explainNet } from "./explanation/forcing.js";
+import { briefSkLoop, explainSkLoop } from "./explanation/sk-loop.js";
 import {
   briefAlsChain,
   briefAlsXz,
@@ -55,7 +56,7 @@ import {
   explainRectangle,
   explainRectangleExtended,
 } from "./explanation/uniqueness.js";
-import { cellList, clue, focus, frame, house, join, markList, pattern } from "./explanation/shared.js";
+import { clue, focus, frame, markList } from "./explanation/shared.js";
 
 /** @typedef {import("./hint.js").Scene} Scene */
 /** @typedef {import("./logic/step.js").Visual} Visual */
@@ -132,88 +133,6 @@ const resultText = step => {
   }
   const n = step.eliminations.length;
   return `결론: ${markList(step.eliminations)} 후보를 지울 수 있어요${n > 1 ? `(${n}개)` : ""}.`;
-};
-
-/**
- * SK 루프의 구체적인 예: 덮개 단위 하나와 그 단위에서 지우는 후보(한 칸에서 여럿을 지우는 단위를 먼저)
- * @param {Step} step @param {NonNullable<Step["skLoop"]>} proof
- */
-const skExample = (step, { locks }) => {
-  const options = step.visual.units.map(({ unit }) => {
-    const digits = locks.filter(lock => lock.unit === unit).map(lock => lock.digit);
-    const marks = step.eliminations.filter(
-      ([cell, digit]) => digits.includes(digit) && UNITS[unit].includes(cell) && !step.cells.includes(cell)
-    );
-    const most = Math.max(0, ...marks.map(([cell]) => marks.filter(([other]) => other === cell).length));
-    return { unit, digits, marks, most };
-  });
-  const best = options.filter(option => option.marks.length).sort((a, b) => b.most - a.most)[0];
-  if (!best) return null;
-  const { unit, digits, marks } = best;
-  return {
-    unit,
-    digits,
-    marks,
-    text: `예를 들어 ${unitName(unit)}의 ${josa(join(digits), "은")} 선택한 칸 안에서 써야 하므로 ${josa(markList(marks), "을")} 지울 수 있어요.`,
-  };
-};
-
-/** @param {Step} step @param {NonNullable<Step["skLoop"]>} proof */
-const explainSkLoop = (step, { anchors, locks }) => {
-  const units = step.visual.units;
-  const cands = step.visual.cands.filter(mark => mark.role === "on");
-  const size = step.cells.length;
-  const example = skExample(step, { anchors, locks });
-  return [
-    frame(
-      `${josa(cellList(anchors), "을")} 모서리로 삼아요. 네 상자에서 모서리와 같은 행 또는 열에 있는 빈칸을 모으면 네 칸씩, 모두 ${size}칸이에요.`,
-      {
-        cells: [...anchors.map(clue), ...step.visual.cells],
-        cands,
-      }
-    ),
-    ...units.map(({ unit }) => {
-      const digits = locks.filter(lock => lock.unit === unit).map(lock => lock.digit);
-      return frame(
-        `${unitName(unit)}에 해당하는 덮개 숫자는 ${josa(join(digits), "이에요")}. 같은 단위에 같은 숫자를 두 번 넣을 수 없어서, 이 덮개는 숫자마다 한 칸씩 최대 ${digits.length}칸을 채울 수 있어요.`,
-        {
-          units: [house(unit)],
-          cands: cands.filter(mark => digits.includes(mark.digit) && UNITS[unit].includes(mark.cell)),
-        }
-      );
-    }),
-    frame(
-      `선택한 ${size}칸의 후보는 모두 표시한 덮개 중 하나 이상에 들어 있어요. 덮개 전체가 채울 수 있는 자리가 ${locks.length}개뿐이라, ${size}칸을 채우려면 덮개의 모든 숫자 자리가 선택한 칸 안에서 쓰여야 해요.`,
-      {
-        units,
-        cells: step.visual.cells,
-        cands,
-      }
-    ),
-    frame(
-      `덮개 단위에서 선택한 칸 밖에 같은 숫자를 넣으면, 안에서 써야 할 자리 하나를 먼저 차지해요. 그러면 ${size}칸을 다 채울 수 없어서 바깥 후보를 지워요.`,
-      {
-        units,
-        cells: step.visual.cells,
-        cands,
-      }
-    ),
-    ...(example
-      ? [
-          frame(example.text, {
-            units: [house(example.unit)],
-            cells: [
-              ...step.visual.cells.filter(mark => UNITS[example.unit].includes(mark.cell)),
-              ...[...new Set(example.marks.map(([cell]) => cell))].map(pattern),
-            ],
-            cands: [
-              ...cands.filter(mark => UNITS[example.unit].includes(mark.cell) && example.digits.includes(mark.digit)),
-              ...onCands(example.marks),
-            ],
-          }),
-        ]
-      : []),
-  ];
 };
 
 // ---- 차례 ----
@@ -351,11 +270,7 @@ export const isExpertTechnique = id => ALL_TECHNIQUE_BY_ID[id]?.tier === 4 || HI
 const briefRule = (scene, board) => {
   const { step, cands } = scene;
   if (step.petals) return briefBlossom(step);
-  if (step.skLoop) {
-    const { anchors, locks } = step.skLoop;
-    const example = skExample(step, step.skLoop);
-    return `${cellList(anchors)} 둘레의 ${step.cells.length}칸은 표시한 행·열·상자의 숫자 ${locks.length}자리로만 채울 수 있어요. 모두 안에서 써야 하므로 덮개 단위에서 선택한 칸 밖의 후보는 빠져요.${example ? ` ${example.text}` : ""}`;
-  }
+  if (step.skLoop) return briefSkLoop(step);
   if (step.forcingNet) return briefForcingNet(step);
   if (step.forcing) return briefForcing(step);
   if (step.technique === "pointing" || step.technique === "claiming") return briefIntersection(step);
