@@ -21,6 +21,7 @@
 
 [AICO_01_BLUEPRINT.md](AICO_01_BLUEPRINT.md) — AI 문맥·인수인계 개선 설계.
 [AICO_02_BLUEPRINT.md](AICO_02_BLUEPRINT.md) — 기능별 browser 시험 구조·실행 효율 설계(`tests/browser/<기능>.test.mjs`, 지도: [FEATURE_MAP](architecture/FEATURE_MAP.md)).
+[AICO_03_BLUEPRINT.md](AICO_03_BLUEPRINT.md) — `main.js` 책임·상태 소유권 분리 설계(03A~E 세션, 진행: [work/CURRENT.md](work/CURRENT.md)).
 
 ## HISTORY (완료된 UX 검수·구현 기록 — 필요할 때만 해당 절)
 
