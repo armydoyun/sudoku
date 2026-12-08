@@ -23,16 +23,12 @@ import {
   noteRevision,
   outOfMistakes,
   paintCells,
-  place,
   restartGame,
   resetNotes,
   restoreCheckpoint,
   saveCheckpoint,
   noteTargets,
-  setNotes,
-  toggleNote,
   redo,
-  toggleNotes,
   undo,
   unsetNotes,
   clearAllColors,
@@ -50,7 +46,6 @@ import { createPlayView } from "./play-view.js";
 import { createViewSave } from "./play-view-save.js";
 import { applyHint, createHintSession } from "./play-hint.js";
 import { createHintCard } from "./play-hint-card.js";
-import { techniqueName } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
 import { createOverlay } from "./hint-overlay.js";
@@ -58,6 +53,7 @@ import { createBoardLines } from "./board-lines.js";
 import { bindLocationPeek } from "./hint-peek.js";
 import { atLastFrame, carriedEliminations as carriedOf, planHint, sameStepScene } from "./play-hint-frames.js";
 import { createCellPicker } from "./cell-picker.js";
+import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
@@ -334,7 +330,7 @@ export const mountGame = ({
     });
     cell.addEventListener("click", e => {
       // 누르기 전의 탐색 상태(읽기)
-      const { activeDigit, multi, selection, head } = nav;
+      const { activeDigit, multi, head } = nav;
       const tap = digitTap;
       digitTap = null;
       if (
@@ -344,16 +340,12 @@ export const mountGame = ({
         tap.digit === activeDigit &&
         (e.detail === 1 || lastPointer === "touch") &&
         !e.shiftKey &&
-        digitFirst() &&
-        !colorMode() &&
-        !multi &&
-        selection.size === 1 &&
+        armedEntry(nav, digitFirst(), Boolean(hintSession.shown)) &&
         head === i &&
         game &&
         !game.board[i] &&
         !paused &&
         !finished &&
-        !hintSession.shown &&
         !playClock.covered()
       ) {
         suppressClick = false;
@@ -1113,20 +1105,22 @@ export const mountGame = ({
   /** @param {Game} g */
   const goalReached = g => (exercise ? Boolean(checkPractice(g)?.complete) : isComplete(g));
 
-  /** @param {number} digit @param {boolean} invert */
+  /**
+   * 숫자 패드·숫자 키(Shift는 이번만 반대 모드): 숫자 우선이면 입력할 숫자를 고르고, 아니면 input으로 넣는다
+   * @param {number} digit @param {boolean} invert
+   */
   const enterDigit = (digit, invert = false) => {
     if (!game || paused || finished || hintSession.shown) return;
-    if (!digit || invert || !digitFirst() || colorMode() || nav.selection.size > 1 || nav.multi)
-      return input(digit, invert);
+    if (!armsDigit(digit, invert, nav, digitFirst())) return input(digit, invert);
     const armed = nav.toggleActiveDigit(digit);
     render();
     announce(armed ? `${armed} 선택. 빈칸을 눌러 적용해요` : "입력할 숫자 선택을 해제했어요");
   };
 
   /**
-   * 숫자 하나를 넣거나(숫자 모드) 메모를 켜고 끈다(메모 모드). 0은 지우기.
-   * 여러 칸을 고른 상태의 메모는 고른 칸 전체에 같은 동작을 한다: 넣을 수 있는 칸이 있으면 넣고, 모두 보이면 뺀다.
-   * 메모 모드에서 Shift+숫자는 고른 칸 모두에서 그 숫자를 뺀다(일부 칸에만 보여도 넣지 않는 명시적 제거).
+   * 숫자 하나를 넣거나 메모를 켜고 끈다. 0은 지우기(입력 규칙은 js/ui/play-input.js enterValue).
+   * 패드·숫자 키(enterDigit을 거쳐)·칸 옆 숫자판·지우기 키·고른 칸에 적용·Enter·숫자 우선 탭이 모두 이 경로다.
+   * 판이 바뀌면: (직접 입력 자동 이동) → 연습 안내 → clearHint → 안내 → 완료 또는 실패 또는 saveGame → render
    * @param {number} value
    * @param {boolean} [invert] 이번 한 번만 반대 모드로(Shift+숫자)
    */
@@ -1134,43 +1128,30 @@ export const mountGame = ({
     // 고른 칸(읽기). 이 조작에서 선택이 바뀌는 것은 맨 끝의 직접 입력 자동 이동뿐이다
     const { head, selection } = nav;
     if (!game || paused || finished || hintSession.shown || head < 0) return;
-    // 색칠 모드: 1–6은 색, 0(지우기)은 색 지우기, 7–9는 쓰지 않는다
-    if (colorMode() && !invert) {
-      if (nav.pickingColor) {
-        if (value >= 1 && value <= COLORS) selectColor(value);
-      } else if (value <= COLORS) paint(value);
+    const entry = enterValue(game, value, invert, {
+      head,
+      selection,
+      mode: nav.mode,
+      picking: nav.pickingColor,
+      removeNotes: nav.removeNotes,
+      editing,
+      eliminates: eliminates(),
+      view: noteView(),
+      advance: getSettings().editAdvance,
+    });
+    if (entry.kind === "pick") return selectColor(entry.color);
+    if (entry.kind === "paint") return paint(entry.color);
+    if (entry.kind === "multi") return announce("여러 칸을 고른 상태에서는 메모나 지우기만 할 수 있어요");
+    if (entry.kind === "blocked") {
+      const reason = `${entry.multi ? "고른 칸에는" : "이 칸에는"} ${josa(value, "이")} 들어갈 수 없어요`;
+      clearHint(`${reason}. 자동 정리를 끄면 메모할 수 있어요.`);
+      announce(reason);
       return;
     }
-    const multi = selection.size > 1;
-    const asNote = !editing && (eliminates() || (!colorMode() && noteMode() !== (value !== 0 && invert)));
-    const view = noteView();
-    let changed = false;
-    if (value === 0) changed = clearCells(game, selection, head, { notesOnly: asNote, ...view });
-    else if (multi && !editing && (noteMode() || eliminates()) && (invert || nav.removeNotes))
-      changed = setNotes(game, selection, value, false, head, view);
-    else if (multi && !asNote) {
-      announce("여러 칸을 고른 상태에서는 메모나 지우기만 할 수 있어요");
-      return;
-    } else if (asNote) {
-      const { addable, blocked } = noteTargets(game, multi ? selection : [head], value, view);
-      changed = multi ? toggleNotes(game, selection, value, head, view) : toggleNote(game, head, value, view);
-      // 자동 정리가 켜져 있으면 지금 판에서 불가능한 숫자는 메모에 넣지 않는다(화면에 변화 없는 숨은 메모를 만들지 않게)
-      if (!changed && !addable.length && blocked.length) {
-        const reason = `${multi ? "고른 칸에는" : "이 칸에는"} ${josa(value, "이")} 들어갈 수 없어요`;
-        clearHint(`${reason}. 자동 정리를 끄면 메모할 수 있어요.`);
-        announce(reason);
-        return;
-      }
-    } else changed = place(game, head, value);
-    if (!changed) return;
-    // 직접 입력 자동 이동(8-10): 숫자를 넣었을 때만 다음 칸으로. 마지막 칸에서는 멈춘다(처음으로 돌아가 덮어쓰지 않는다)
-    if (editing && value && !multi && getSettings().editAdvance && head < CELLS - 1) nav.selectOnly(head + 1);
+    if (entry.kind !== "changed") return;
+    if (entry.next >= 0) nav.selectOnly(entry.next);
     const progress = checkPractice(game);
-    let feedback = "";
-    if (progress?.otherTechnique)
-      feedback = `맞는 숫자지만 ${techniqueName(progress.otherTechnique)}로 찾은 수예요. 이번 연습은 ${techniqueName(exercise.step.technique)}로 찾아봐요.`;
-    else if (progress?.correction)
-      feedback = "이 해법으로 바꿀 칸과 후보를 다시 살펴봐요. 되돌리거나 ‘다음 한 수’로 확인할 수 있어요.";
+    const feedback = practiceFeedback(progress, exercise?.step.technique ?? "");
     clearHint(feedback);
     if (feedback) announce(feedback);
     if (!editing && (progress?.complete ?? isComplete(game))) {
@@ -1878,12 +1859,7 @@ export const mountGame = ({
     if (
       target?.closest(".cell") &&
       (e.code === "Enter" || e.code === "NumpadEnter") &&
-      digitFirst() &&
-      activeDigit &&
-      !colorMode() &&
-      selection.size === 1 &&
-      !multi &&
-      !hintSession.shown
+      armedEntry(nav, digitFirst(), Boolean(hintSession.shown))
     )
       input(activeDigit);
     else if (digit) enterDigit(Number(digit[1]), e.shiftKey);

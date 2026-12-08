@@ -1191,3 +1191,69 @@ test("S07 숫자 현황: 실수 표시가 꺼졌을 때 중복 9개와 초과 10
   await chip.click();
   assert.equal(await page.locator(".cell.is-digit-focus").count(), 10);
 });
+
+test("입력 경로(AICO-04D): 숫자 키·숫자 패드·칸 옆 숫자판은 같은 입력 명령 — 숫자·메모·지우기의 결과와 되돌리기 한 번이 같다", async t => {
+  const { ctx, page, errors } = await openApp();
+  t.after(() => ctx.close());
+  await page.locator("#open-settings").click();
+  await page.locator('#set-pad button[data-value="show"]').click();
+  await page.keyboard.press("Escape");
+  const { puzzle, solution } = await openPuzzle(page);
+  const [a, b, c] = puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const picker = page.locator(".cell-picker");
+  /** 경로마다 칸 i에 숫자 d(0은 지우기)를 넣는다 */
+  const paths = {
+    key: async (i, d) => {
+      await cell(page, i).click();
+      await page.keyboard.press(d ? `Digit${d}` : "Delete");
+    },
+    pad: async (i, d) => {
+      await cell(page, i).click();
+      await page.locator(`.pad .pad-key[data-value="${d}"]`).click();
+    },
+    picker: async (i, d) => {
+      await cell(page, i).click({ button: "right" });
+      await (
+        d
+          ? picker.locator(`.picker-key[data-value="${d}"]`)
+          : picker.getByRole("button", { name: "지우기", exact: true })
+      ).click();
+      if (await picker.evaluate(n => n.classList.contains("is-open"))) await page.keyboard.press("Escape");
+    },
+  };
+  const notes = i =>
+    cell(page, i)
+      .locator(".note")
+      .evaluateAll(n => n.map(x => x.textContent).join(""));
+  const undo = () => page.locator("#undo").click();
+  const results = [];
+  for (const [[name, enter], i] of Object.entries(paths).map((p, k) => [p, [a, b, c][k]])) {
+    const legal = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => canPlace(puzzle, i, d));
+    const seen = [];
+    // 숫자: 넣고 되돌리기 한 번
+    await enter(i, solution[i]);
+    seen.push(await cell(page, i).textContent());
+    await undo();
+    seen.push(await cell(page, i).textContent());
+    // 메모 모드: 켜고 되돌리기 한 번
+    await page.keyboard.press("n");
+    await enter(i, legal);
+    seen.push(await notes(i));
+    await undo();
+    seen.push(await notes(i));
+    await page.keyboard.press("n");
+    // 지우기: 넣은 숫자를 지우고 되돌리기 한 번이면 다시 보인다
+    await enter(i, solution[i]);
+    await enter(i, 0);
+    seen.push(await cell(page, i).textContent());
+    await undo();
+    seen.push(await cell(page, i).textContent());
+    await undo();
+    seen.push(await cell(page, i).textContent());
+    assert.deepEqual(seen, [String(solution[i]), "", String(legal), "", "", String(solution[i]), ""], name);
+    results.push(seen.map(s => s.replace(/\d/g, "#")));
+  }
+  assert.deepEqual(results[1], results[0], "패드 = 키");
+  assert.deepEqual(results[2], results[0], "칸 옆 숫자판 = 키");
+  assert.deepEqual(errors, []);
+});
