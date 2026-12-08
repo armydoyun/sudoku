@@ -1,7 +1,7 @@
 // 힌트 설명의 공용 표현(AICO-05A): 장면 틀·표시(역할)·칸·단위·후보 이름과 목록·강한 링크 근거.
 // 여러 해법 계열의 설명과 결과 장면 조립(js/core/hint-explanation.js)이 함께 쓰는 것만 둔다. 한 계열만 쓰는 헬퍼는 그 계열에 둔다.
 // 공개 경로가 아니다: UI·코어 해법은 js/core/hint-explanation.js만 import한다.
-import { CELL_UNITS, UNITS, bit, cellName, josa, unitName } from "../logic/grid.js";
+import { CELL_UNITS, UNITS, bit, cellName, josa, sees, unitName } from "../logic/grid.js";
 
 /** @typedef {import("../hint.js").Scene} Scene */
 /** @typedef {import("../logic/step.js").Visual} Visual */
@@ -74,3 +74,10 @@ export const strongReason = (/** @type {number[]} */ cands, /** @type {Mark} */ 
     ? `두 자리 중 하나에는 ${josa(from[1], "이")} 들어가야 해요.`
     : `${unitName(unit)}에서 ${josa(from[1], "이")} 들어갈 수 있는 자리는 ${cellName(from[0])}, ${cellName(to[0])} 두 칸뿐이에요.`;
 };
+
+/**
+ * 두 후보를 함께 넣을 수 없는가: 같은 칸의 다른 두 숫자이거나, 서로 보는(행·열·상자를 공유하는) 두 칸의 같은 숫자.
+ * 색칠·Medusa(colors.js)의 충돌·두 그룹 근거와 강제 증명의 막힌 후보(forcingEvidence)가 함께 쓴다
+ * @param {Mark} a @param {Mark} b
+ */
+export const candidateConflict = (a, b) => (a[0] === b[0] ? a[1] !== b[1] : a[1] === b[1] && sees(a[0], b[0]));

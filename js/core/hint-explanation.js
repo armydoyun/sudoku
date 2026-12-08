@@ -1,7 +1,7 @@
 // 한 수를 보드에서 차례대로 읽을 수 있는 설명 장면으로 바꾼다.
 // 장면 = 관찰 → 이유 → 결론. 마지막 장면(결과)은 앞 장면들에서 보인 근거(단서 칸·막힌 후보·근거 후보·링크)를
 // 모두 모아 "근거와 결과"로 함께 보인다 — 마지막에 본 단위의 근거만 남지 않게.
-import { UNITS, bit, cellName, digitsOf, josa, sees, unitName } from "./logic/grid.js";
+import { UNITS, cellName, digitsOf, josa, sees, unitName } from "./logic/grid.js";
 import { ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "./logic/extended.js";
 import { SUMMARY } from "./glossary.js";
 import { onCands } from "./logic/step.js";
@@ -28,6 +28,17 @@ import {
   explainSubset,
 } from "./explanation/basic.js";
 import { briefWWing, briefXyWing, explainWing } from "./explanation/wings.js";
+import { briefMedusa, briefSimpleColors, explainColors, explainMedusa } from "./explanation/colors.js";
+import {
+  briefAlsChain,
+  briefAlsXz,
+  briefBlossom,
+  briefSueDeCoq,
+  explainAls,
+  explainAlsChain,
+  explainBlossom,
+  explainSueDeCoq,
+} from "./explanation/sets.js";
 import {
   briefBug,
   briefRectangle,
@@ -36,10 +47,10 @@ import {
   explainRectangleExtended,
 } from "./explanation/uniqueness.js";
 import {
+  candidateConflict,
   cellList,
   clue,
   commonHouse,
-  count,
   focus,
   frame,
   holders,
@@ -49,10 +60,7 @@ import {
   markList,
   name,
   pattern,
-  ro,
   sortNum,
-  strongReason,
-  targetCells,
 } from "./explanation/shared.js";
 
 /** @typedef {import("./hint.js").Scene} Scene */
@@ -130,345 +138,6 @@ const resultText = step => {
   }
   const n = step.eliminations.length;
   return `결론: ${markList(step.eliminations)} 후보를 지울 수 있어요${n > 1 ? `(${n}개)` : ""}.`;
-};
-
-// ---- 색칠 ----
-
-/** @param {Mark} a @param {Mark} b */
-const conflictReason = (a, b) =>
-  a[0] === b[0]
-    ? `한 칸(${cellName(a[0])})에 ${josa(a[1], "과")} ${josa(b[1], "을")} 함께 넣을 수 없어요.`
-    : `같은 ${unitName(/** @type {number} */ (commonHouse(a[0], b[0])))}에 ${josa(a[1], "을")} 두 번 넣을 수 없어요.`;
-
-/** @param {Mark} a @param {Mark} b */
-const candidateConflict = (a, b) => (a[0] === b[0] ? a[1] !== b[1] : a[1] === b[1] && sees(a[0], b[0]));
-
-/** @param {Visual["cands"]} groups @param {Visual["links"]} links */
-const colorPropagation = (groups, links) =>
-  frame(
-    "실선으로 연결된 두 후보 중 정확히 하나만 들어가요. 첫 링크에서 뻗어 나온 모든 실선을 따라 한 칸 건너씩 A와 B를 번갈아 칠해 볼게요. 첫 후보가 들어가면 같은 색 A가 모두 들어가고 반대 색 B는 모두 빠져요. 반대로 첫 후보가 빠지면 B가 모두 들어가요. 결국 A가 전부 들어가는 경우와 B가 전부 들어가는 경우만 남아요.",
-    { cands: groups, links }
-  );
-
-/** @param {Mark} target @param {Visual["cands"]} groups */
-const colorTrapWitnesses = (target, groups) =>
-  [/** @type {const} */ ("a"), /** @type {const} */ ("b")].map(role =>
-    groups.find(mark => mark.role === role && candidateConflict(target, [mark.cell, mark.digit]))
-  );
-
-/** @param {Mark[]} targets @param {Visual["cands"]} groups */
-const colorTrap = (targets, groups) =>
-  targets.flatMap(target => {
-    const [a, b] = colorTrapWitnesses(target, groups);
-    if (!a || !b) return [];
-    const why = (/** @type {typeof a} */ mark) =>
-      `${mark.role.toUpperCase()} 그룹이 들어가는 경우에는 ${name([mark.cell, mark.digit])}가 실제 숫자가 돼요. ${conflictReason(target, [mark.cell, mark.digit])}`;
-    return [
-      frame(`${name(target)}를 살펴볼게요. ${why(a)} ${why(b)} 어느 그룹이 맞아도 이 후보는 들어갈 수 없어요.`, {
-        cells: [focus(target[0])],
-        cands: [a, b, ...onCands([target], "assumed-out")],
-      }),
-    ];
-  });
-
-/** @param {Scene} scene */
-const explainColors = ({ step, cands }) => {
-  const removed = new Set(step.eliminations.map(([cell]) => cell));
-  const wrap = step.cells.some(cell => removed.has(cell));
-  const known = step.visual.cands.find(mark => mark.role === "a" || mark.role === "b");
-  const opposite = known?.role === "a" ? "b" : "a";
-  const groups = step.visual.cands
-    .filter(mark => step.cells.includes(mark.cell))
-    .map(mark => ({ ...mark, role: mark.role === "off" ? opposite : mark.role }));
-  const [first] = step.visual.links;
-  const intro = [
-    frame(
-      `이 장면에서는 후보 ${step.digits[0]}만 볼게요. ${strongReason(cands, first.from, first.to)} 그 단위에는 이 숫자가 하나는 필요하고, 같은 숫자를 두 번 넣을 수 없어요. 두 후보 중 정확히 하나만 들어가는 관계라 실선으로 잇고 다른 색을 붙여요.`,
-      {
-        cands: groups.filter(mark => mark.cell === first.from[0] || mark.cell === first.to[0]),
-        links: [first],
-      }
-    ),
-    colorPropagation(groups, step.visual.links),
-  ];
-  if (!wrap) return [...intro, ...colorTrap(step.eliminations, groups)];
-
-  const side = groups.filter(mark => mark.role === opposite);
-  const firstClash = side.find(left => side.some(right => sees(left.cell, right.cell)));
-  const secondClash = side.find(mark => firstClash && sees(mark.cell, firstClash.cell));
-  if (!firstClash || !secondClash) return [...intro, frame(step.detail)];
-  /** @type {[Mark, Mark]} */
-  const pair = [
-    [firstClash.cell, firstClash.digit],
-    [secondClash.cell, secondClash.digit],
-  ];
-  const label = opposite.toUpperCase();
-  return [
-    ...intro,
-    frame(
-      `${label} 그룹이 맞으면 ${name(pair[0])}와 ${name(pair[1])}가 모두 실제 숫자가 돼요. ${conflictReason(...pair)} 그룹 전체가 함께 들어간다는 가정이 틀렸으므로 ${label} 그룹의 후보는 모두 빠져요.`,
-      { cands: onCands(pair, "assumed-in") }
-    ),
-  ];
-};
-
-/** @param {Step} step */
-const medusaGroups = step => {
-  const results = new Set(step.eliminations.map(([cell, digit]) => cell * 10 + digit));
-  /** @type {Map<number, Mark>} */
-  const nodes = new Map();
-  for (const { from, to } of step.visual.links) for (const node of [from, to]) nodes.set(node[0] * 10 + node[1], node);
-  const colored = step.visual.cands.filter(mark => mark.role === "a" || mark.role === "b");
-  const present = new Set(colored.map(mark => mark.role));
-  const contradiction = step.eliminations.every(([cell, digit]) => nodes.has(cell * 10 + digit));
-  const falseRole = present.has("a") && !present.has("b") ? "b" : "a";
-  const roleOf = (/** @type {Mark} */ [cell, digit]) =>
-    results.has(cell * 10 + digit)
-      ? falseRole
-      : (colored.find(mark => mark.cell === cell && mark.digit === digit)?.role ?? falseRole);
-  const all = [...nodes.values()].map(([cell, digit]) => ({ cell, digit, role: roleOf([cell, digit]) }));
-  return { contradiction, falseRole, all, roleOf };
-};
-
-/** @param {Mark[]} side @param {number[]} cands */
-const medusaConflict = (side, cands) => {
-  for (const a of side) for (const b of side) if (candidateConflict(a, b)) return { pair: [a, b] };
-  const empty = cands.findIndex(
-    (mask, cell) => mask && digitsOf(mask).every(digit => side.some(node => candidateConflict([cell, digit], node)))
-  );
-  return { empty };
-};
-
-/** @param {Scene} scene */
-const explainMedusa = ({ step, cands }) => {
-  const { contradiction, falseRole, all, roleOf } = medusaGroups(step);
-  const [link] = step.visual.links;
-  const intro = [
-    frame(
-      `먼저 강한 링크 하나를 볼게요. ${strongReason(cands, link.from, link.to)} 이 중 하나가 빠지면 다른 하나를 반드시 써야 해요. 두 후보를 모두 쓰면 같은 칸에 두 숫자가 들어가거나 같은 행·열·상자에 같은 숫자가 두 번 들어가요. 그래서 ${name(link.from)}와 ${name(link.to)} 중 하나만 맞고, 둘을 서로 다른 색으로 칠해요.`,
-      {
-        cands: [link.from, link.to].map(([cell, digit]) => ({ cell, digit, role: roleOf([cell, digit]) })),
-        links: [link],
-      }
-    ),
-    colorPropagation(all, step.visual.links),
-  ];
-  if (contradiction) {
-    const side = all.filter(mark => mark.role === falseRole).map(mark => /** @type {Mark} */ ([mark.cell, mark.digit]));
-    const { pair, empty } = medusaConflict(side, cands);
-    const label = falseRole.toUpperCase();
-    if (pair) {
-      return [
-        ...intro,
-        frame(
-          `${label} 그룹이 맞으면 ${name(pair[0])}와 ${name(pair[1])}가 모두 들어가요. ${conflictReason(pair[0], pair[1])} 그러면 ${label} 그룹을 선택할 수 없어서 그 그룹의 후보는 모두 빠져요.`,
-          { cands: onCands(pair, "assumed-in") }
-        ),
-      ];
-    }
-    if (empty < 0) return [...intro, frame(step.detail)];
-    const lost = digitsOf(cands[empty]);
-    return [
-      ...intro,
-      ...lost.map(digit => {
-        /** @type {Mark} */
-        const target = [empty, digit];
-        const witness = /** @type {Mark} */ (side.find(node => candidateConflict(target, node)));
-        return frame(
-          `${label} 그룹이 맞다고 가정하면 ${name(witness)}가 들어가요. ${conflictReason(target, witness)} 그래서 ${name(target)}가 빠져요.`,
-          { cells: [focus(empty)], cands: [...onCands([witness], "assumed-in"), ...onCands([target], "assumed-out")] }
-        );
-      }),
-      frame(
-        `${label} 그룹을 맞다고 보면 ${cellName(empty)}의 후보 ${josa(join(lost), "이")} 모두 빠져요. 빈칸은 반드시 숫자 하나로 채워야 하므로 그 그룹은 맞을 수 없어요. 따라서 그 그룹의 후보를 모두 지워요.`,
-        {
-          cells: [focus(empty)],
-          cands: onCands(
-            lost.map(digit => [empty, digit]),
-            "assumed-out"
-          ),
-        }
-      ),
-    ];
-  }
-  return [...intro, ...colorTrap(step.eliminations, all)];
-};
-
-// ---- 묶음(ALS) ----
-
-/**
- * 묶음 하나의 소개. 처음 묶음에서만 "칸보다 숫자가 하나 많다"의 뜻을 풀고, 다음 묶음은 짧게
- * @param {number[]} cells @param {number[]} cands @param {string} label @param {boolean} first
- */
-const alsFrame = (cells, cands, label, first) => {
-  const digits = digitsOf(cells.reduce((mask, cell) => mask | cands[cell], 0));
-  const unit = houseOf(cells);
-  const where =
-    cells.length === 1
-      ? `칸 하나(${cellName(cells[0])})`
-      : `${unit === undefined ? "" : `${unitName(unit)} 안의 `}${count(cells.length)} 칸(${cellList(cells)})`;
-  return `묶음 ${josa(label, "은")} ${where}이고, 후보를 모으면 ${ro(join(digits))} ${count(digits.length)} 개예요. ${
-    first
-      ? `한 칸에 숫자 하나씩 넣어야 하고 같은 단위에서 같은 숫자를 반복할 수 없어요. 후보 중 하나가 빠지면 ${cells.length}칸에 쓸 서로 다른 숫자가 딱 ${cells.length}개 남아요. 하나라도 더 안 쓰면 빈칸을 다 채울 수 없으니 나머지는 전부 써야 해요.`
-      : "이 묶음도 후보 하나가 빠지면 남은 숫자를 전부 써야 해요."
-  }`;
-};
-
-/** @param {Scene} scene */
-const explainAls = ({ step, cands }) => {
-  const groups = step.visual.cells.map(mark => ({
-    ...mark,
-    group: mark.role === "a" ? /** @type {const} */ ("A") : /** @type {const} */ ("B"),
-  }));
-  const z = step.eliminations[0][1];
-  const x = step.digits.find(digit => digit !== z);
-  const marks = step.visual.cands.filter(mark => mark.role === "on");
-  return [
-    ...[/** @type {const} */ ("a"), /** @type {const} */ ("b")].map(role => {
-      const cells = groups.filter(mark => mark.role === role);
-      return frame(
-        alsFrame(
-          cells.map(mark => mark.cell),
-          cands,
-          role.toUpperCase(),
-          role === "a"
-        ),
-        {
-          cells,
-          cands: onCands(
-            cells.flatMap(mark => digitsOf(cands[mark.cell]).map(digit => /** @type {Mark} */ ([mark.cell, digit])))
-          ),
-        }
-      );
-    }),
-    frame(
-      `후보 ${x}의 자리만 표시했어요. A에서 어느 자리에 ${josa(x, "을")} 넣더라도 B의 ${x} 후보가 있는 모든 칸이 그 자리와 같은 행·열·상자 중 하나에 있어요. 그러면 그 칸들에 같은 숫자를 넣을 수 없어요. 따라서 두 묶음에 ${josa(x, "이")} 동시에 들어갈 수 없어요.`,
-      { cells: groups, cands: marks.filter(mark => mark.digit === x) }
-    ),
-    frame(
-      `A에서 ${josa(x, "이")} 빠지면 A는 후보가 하나 줄어 남은 숫자를 모두 써야 해요. 그 목록에 ${josa(z, "이")} 있으니 A 어딘가에 들어가요. B에서 ${josa(x, "이")} 빠져도 B에서 같은 일이 일어나요. 적어도 한 묶음에서는 ${josa(x, "이")} 빠지므로, 두 묶음 중 한쪽에는 ${josa(z, "이")} 반드시 들어가요.`,
-      { cells: groups, cands: marks.filter(mark => mark.digit === z) }
-    ),
-    frame(
-      `${targetCells(step)}에 ${josa(z, "을")} 넣는다고 해 볼게요. 이 칸에서 A와 B의 모든 ${z} 후보 자리와 같은 행·열·상자 중 하나를 공유하므로, 양쪽의 ${z} 자리가 모두 막혀요. 적어도 한쪽 묶음에는 ${josa(z, "이")} 필요하므로 바깥 후보를 지울 수 있어요.`,
-      { cells: groups, cands: marks.filter(mark => mark.digit === z) }
-    ),
-  ];
-};
-
-/** @param {Scene} scene */
-const explainAlsChain = ({ step, cands }) => {
-  const labels = [...new Set(step.visual.cells.map(mark => /** @type {string} */ (mark.group)))];
-  const sets = labels.map(label => step.visual.cells.filter(mark => mark.group === label).map(mark => mark.cell));
-  const z = step.eliminations[0][1];
-  const links = /** @type {number[]} */ (step.alsLinks);
-  const visual = (/** @type {number} */ i) => ({
-    cells: step.visual.cells.filter(mark => sets[i].includes(mark.cell)),
-    cands: onCands(sets[i].flatMap(cell => digitsOf(cands[cell]).map(d => /** @type {Mark} */ ([cell, d])))),
-  });
-  const first = labels[0];
-  const last = /** @type {string} */ (labels.at(-1));
-  const zMarks = onCands(
-    [sets[0], /** @type {number[]} */ (sets.at(-1))].flatMap(cells =>
-      holders(cands, cells, z).map(cell => /** @type {Mark} */ ([cell, z]))
-    )
-  );
-  return [
-    ...sets.map((cells, i) => frame(alsFrame(cells, cands, labels[i], i === 0), visual(i))),
-    frame(
-      `이웃한 묶음은 ${links.map((digit, i) => `${labels[i]}–${labels[i + 1]}가 ${ro(digit)}`).join(", ")} 이어져요. 이웃한 두 묶음에서 한쪽의 연결 숫자를 어디에 넣든 다른 쪽의 그 숫자 자리와 행·열·상자 중 하나를 공유해요. 그래서 두 묶음에 그 숫자가 동시에 들어갈 수 없어요.`,
-      {
-        cells: step.visual.cells,
-        cands: links.flatMap((digit, i) =>
-          onCands(
-            [...sets[i], ...sets[i + 1]].flatMap(cell =>
-              cands[cell] & bit(digit) ? [/** @type {Mark} */ ([cell, digit])] : []
-            )
-          )
-        ),
-      }
-    ),
-    ...links.map((digit, i) => {
-      const from = labels[i];
-      const to = labels[i + 1];
-      const missing = i ? links[i - 1] : z;
-      const start = i
-        ? `같은 가정에서 묶음 ${from}의 ${josa(missing, "이")} 빠진 상태예요.`
-        : `묶음 ${from}에 ${josa(missing, "이")} 없다고 가정해 볼게요.`;
-      const marks = (/** @type {number} */ index, /** @type {number} */ value) =>
-        holders(cands, sets[index], value).map(cell => /** @type {Mark} */ ([cell, value]));
-      return frame(
-        `${start} 남은 숫자를 모두 써야 하므로 묶음 ${from}에는 ${josa(digit, "이")} 들어가요. 그러면 묶음 ${to}의 ${digit} 자리가 모두 막혀요. 그 자리에는 이미 들어간 ${josa(digit, "을")} 반복할 수 없으므로, 다음 장면에서는 묶음 ${to}에서 이 숫자가 빠진 상태부터 시작해요.`,
-        {
-          cells: step.visual.cells.filter(mark => mark.group === from || mark.group === to),
-          cands: [
-            ...onCands([...marks(i, missing), ...marks(i + 1, digit)], "assumed-out"),
-            ...onCands(marks(i, digit)),
-          ],
-        }
-      );
-    }),
-    frame(
-      `묶음 ${first}에 ${josa(z, "이")} 없으면, 마지막 묶음 ${last}에 남은 숫자를 모두 써야 해서 ${josa(z, "이")} 들어가요. 묶음 ${first}에 ${josa(z, "이")} 있는 경우까지 합치면, 두 끝 중 적어도 한쪽에는 ${josa(z, "이")} 있어요. ${targetCells(step)}에 ${josa(z, "을")} 넣으면 두 묶음의 모든 ${z} 자리를 막아 버려요. 두 끝 어디에도 ${josa(z, "을")} 못 넣게 되는 모순이라 그 후보는 빠져요.`,
-      { cells: step.visual.cells, cands: zMarks }
-    ),
-  ];
-};
-
-/** @param {Scene} scene */
-const explainSueDeCoq = ({ step, cands }) => {
-  const [line, box] = step.visual.units;
-  const center = [...new Set(step.visual.cands.filter(mark => mark.role === "on").map(mark => mark.cell))];
-  const lineSet = [...new Set(step.visual.cands.filter(mark => mark.role === "a").map(mark => mark.cell))];
-  const boxSet = [...new Set(step.visual.cands.filter(mark => mark.role === "b").map(mark => mark.cell))];
-  const maskOf = (/** @type {number[]} */ cells) => cells.reduce((mask, cell) => mask | cands[cell], 0);
-  const all = digitsOf(maskOf(center));
-  const lineDigits = digitsOf(maskOf(lineSet));
-  const boxDigits = digitsOf(maskOf(boxSet));
-  const neutral = all.filter(d => !lineDigits.includes(d) && !boxDigits.includes(d));
-  const total = center.length + lineSet.length + boxSet.length;
-  const lineName = unitName(line.unit);
-  const boxName = unitName(box.unit);
-  const marks = step.visual.cands.filter(mark => mark.role !== "off");
-  const [example] = all;
-  return [
-    frame(
-      `${josa(lineName, "과")} ${josa(boxName, "이")} 겹치는 ${cellList(center)}부터 볼게요. 이 ${count(center.length)} 칸에 적힌 후보를 모두 모으면 ${join(all)}, ${count(all.length)} 개예요.`,
-      { units: [line, box], cands: marks.filter(mark => mark.role === "on") }
-    ),
-    frame(
-      `바깥의 A(${cellList(lineSet)})는 ${lineName}에 있고 후보는 ${josa(join(lineDigits), "이에요")}. B(${cellList(boxSet)})는 ${boxName}에 있고 후보는 ${josa(join(boxDigits), "이에요")}. 두 목록은 서로 겹치지 않고, 둘 다 교차 칸의 후보에 포함돼요.`,
-      { units: [line, box], cands: marks.filter(mark => mark.role === "a" || mark.role === "b") }
-    ),
-    frame(
-      `교차 칸과 A를 합친 칸들은 같은 ${lineName}에, 교차 칸과 B를 합친 칸들은 같은 ${boxName}에 있어요. 어느 쪽에서도 숫자를 반복할 수 없어요. 서로 단위를 공유하지 않는 A와 B의 칸들도 후보 목록이 달라 같은 숫자를 쓸 수 없어요. 그래서 전체 ${total}칸을 채우려면 서로 다른 숫자가 ${total}개 필요해요.`,
-      { units: [line, box], cands: marks }
-    ),
-    frame(
-      `${total}칸에서 쓸 수 있는 숫자는 ${join(all)}, 딱 ${all.length}개예요. ${josa(example, "을")} 어디에도 넣지 않으면 ${all.length - 1}개로 ${total}칸을 채워야 해요. 한 칸이 비거나 숫자를 반복하게 되므로 ${josa(example, "을")} 반드시 써요. 같은 이유로 나머지 숫자도 한 번씩 써요.`,
-      {
-        units: [line, box],
-        cands: marks.map(mark => (mark.digit === example ? { ...mark, role: "assumed-out" } : mark)),
-      }
-    ),
-    ...[
-      { own: line, digits: lineDigits, side: "A" },
-      { own: box, digits: boxDigits, side: "B" },
-    ].map(({ own, digits, side }) =>
-      frame(
-        `${josa(join(digits), "은")} 모두 써야 해요. 다른 묶음에는 후보가 없으니 ${side} 쪽이나 교차 칸에 들어가요. 둘 다 ${unitName(own.unit)}에 있어 그 단위의 나머지 칸에 같은 숫자를 쓸 수 없어요.`,
-        { units: [own], cands: marks.filter(mark => digits.includes(mark.digit)) }
-      )
-    ),
-    ...(neutral.length
-      ? [
-          frame(
-            `${josa(join(neutral), "은")} A에도 B에도 없어요. 그래도 한 번씩 써야 하므로 교차 칸에 들어가요. 교차 칸은 ${josa(lineName, "과")} ${boxName} 양쪽에 속해요. 그래서 두 단위의 나머지 칸에는 이 숫자를 넣을 수 없어요.`,
-            { units: [line, box], cands: marks.filter(mark => neutral.includes(mark.digit)) }
-          ),
-        ]
-      : []),
-  ];
 };
 
 // ---- 체인 ----
@@ -733,50 +402,6 @@ const explainNodeChain = ({ step, cands }) => {
     );
   }
   return frames;
-};
-
-/** @param {Step} step @param {NonNullable<Step["petals"]>} petals */
-const explainBlossom = (step, petals) => {
-  const [stem] = step.cells;
-  const [[target, z]] = step.eliminations;
-  const choices = petals.map(({ digit }) => digit);
-  return [
-    frame(
-      `중심 ${cellName(stem)}의 후보는 ${josa(join(choices), "이에요")}. 어느 숫자가 들어가도 연결된 후보 묶음 하나가 잠겨요.`,
-      {
-        cells: [focus(stem)],
-        cands: onCands(choices.map(digit => [stem, digit])),
-      }
-    ),
-    ...petals.map(({ digit, cells }) => {
-      const unit = houseOf(cells);
-      const cands = step.visual.cands.filter(mark => cells.includes(mark.cell));
-      const digits = sortNum([...new Set(cands.map(mark => mark.digit))]);
-      const remaining = digits.filter(value => value !== digit);
-      const blocked = cands.filter(mark => mark.digit === digit).map(mark => mark.cell);
-      return frame(
-        `${unitName(unit)} 안의 ${cells.length}칸에 후보 ${josa(join(digits), "이")} 있어요. 중심 ${cellName(stem)}에 ${josa(digit, "을")} 넣으면 중심과 단위를 공유하는 ${cellList(blocked)}에서 ${digit} 후보가 빠져요. 묶음 안에서 숫자를 반복할 수 없어서 남은 ${josa(join(remaining), "을")} 한 번씩 써야 해요. 그중 하나가 ${josa(z, "이에요")}.`,
-        {
-          cells: [focus(stem), ...cells.map(pattern)],
-          units: [house(unit)],
-          cands: [
-            ...cands.map(mark => ({
-              ...mark,
-              role: mark.digit === digit ? /** @type {const} */ ("assumed-out") : mark.role,
-            })),
-            ...onCands([[stem, digit]], "assumed-in"),
-          ],
-        }
-      );
-    }),
-    frame(
-      `${josa(cellName(target), "은")} 모든 묶음의 ${z} 후보 자리를 봐요. 중심 칸에 무엇을 넣어도 이 칸이 보는 곳에 ${josa(z, "이")} 들어가요.`,
-      {
-        cells: [focus(stem), pattern(target)],
-        cands: step.visual.cands.filter(mark => mark.digit === z && mark.role === "on"),
-      }
-    ),
-  ];
 };
 
 /** @param {NonNullable<Step["forcing"]>["contradiction"]} contradiction */
@@ -1212,11 +837,7 @@ export const isExpertTechnique = id => ALL_TECHNIQUE_BY_ID[id]?.tier === 4 || HI
 /** @param {Scene} scene @param {number[]} board */
 const briefRule = (scene, board) => {
   const { step, cands } = scene;
-  if (step.petals) {
-    const [stem] = step.cells;
-    const [[target, z]] = step.eliminations;
-    return `중심 ${cellName(stem)}의 선택마다 후보 하나를 잃는 묶음이 있어요. 칸 수만큼 남은 숫자를 모두 써야 해서 어떤 경우든 ${josa(z, "이")} 들어가요. ${cellName(target)}에서 그 자리들을 모두 볼 수 있어요.`;
-  }
+  if (step.petals) return briefBlossom(step);
   if (step.skLoop) {
     const { anchors, locks } = step.skLoop;
     const example = skExample(step, step.skLoop);
@@ -1265,55 +886,20 @@ const briefRule = (scene, board) => {
   if (step.technique === "remote-pairs" && step.cells.length >= 4 && step.digits.length >= 2)
     return briefRemotePairs(step);
   if (step.technique === "bug-plus-one" && step.placements[0]) return briefBug(step);
-  if (step.technique === "simple-colors" && step.digits[0]) {
-    const [digit] = step.digits;
-    const removed = new Set(step.eliminations.map(([cell]) => cell));
-    const wrap = step.cells.some(cell => removed.has(cell));
-    return wrap
-      ? `후보 ${josa(digit, "을")} 강한 링크로 번갈아 A·B 그룹으로 나누면, 한 그룹 안에 같은 단위로 부딪히는 두 칸이 생겨요. 그 그룹의 후보를 모두 지워요.`
-      : `후보 ${josa(digit, "을")} 강한 링크로 번갈아 A·B 그룹으로 나누면 둘 중 한 그룹이 전부 들어가요. A와 B를 모두 보는 칸에서 ${digit} 후보를 지워요.`;
-  }
+  if (step.technique === "simple-colors" && step.digits[0]) return briefSimpleColors(step);
   if (step.technique === "3d-medusa") {
-    const { contradiction, falseRole, all } = medusaGroups(step);
-    if (contradiction) {
-      const side = step.eliminations;
-      const { pair, empty } = medusaConflict(side, cands);
-      const label = falseRole.toUpperCase();
-      if (pair)
-        return `${label} 그룹이 맞으면 ${name(pair[0])}와 ${name(pair[1])}가 모두 들어가요. ${conflictReason(pair[0], pair[1])} 그래서 이 그룹은 맞을 수 없어요.`;
-      if (empty >= 0)
-        return `${label} 그룹을 쓰면 ${cellName(empty)}의 ${join(digitsOf(cands[empty]))} 후보가 모두 막혀요. 빈칸을 채울 수 없으므로 이 그룹은 맞을 수 없어요.`;
-    } else {
-      const [target] = step.eliminations;
-      const [a, b] = colorTrapWitnesses(target, all);
-      if (a && b)
-        return `강한 링크를 따르면 A·B 중 한 그룹이 모두 들어가요. ${name(target)}는 A의 ${name([a.cell, a.digit])}와 B의 ${name([b.cell, b.digit])}에 각각 부딪혀 어느 경우에도 빠져요.`;
-    }
+    const text = briefMedusa(scene);
+    if (text !== undefined) return text;
   }
   if (step.technique === "als-xz" && step.eliminations[0]) {
-    const z = step.eliminations[0][1];
-    const x = step.digits.find(digit => digit !== z);
-    const aCells = step.visual.cells.filter(mark => mark.role === "a").map(mark => mark.cell);
-    const bCells = step.visual.cells.filter(mark => mark.role === "b").map(mark => mark.cell);
-    if (x !== undefined && aCells.length && bCells.length) {
-      return `묶음 A(${cellList(aCells)})와 묶음 B(${cellList(bCells)})는 후보 ${josa(x, "을")} 동시에 쓸 수 없어, 적어도 한쪽 묶음에 ${josa(z, "이")} 반드시 들어가요. 두 묶음의 ${z} 자리를 모두 보는 칸에서 ${josa(z, "을")} 지워요.`;
-    }
+    const text = briefAlsXz(step);
+    if (text !== undefined) return text;
   }
   if (step.technique === "als-chain" && step.eliminations[0]) {
-    const labels = [...new Set(step.visual.cells.map(mark => mark.group).filter(Boolean))];
-    const z = step.eliminations[0][1];
-    const links = step.alsLinks ?? [];
-    if (labels.length >= 2) {
-      const first = labels[0];
-      const last = labels[labels.length - 1];
-      return `묶음 ${first}부터 묶음 ${last}까지(${join(links)} 연결) 이어져, 묶음 ${first}와 묶음 ${last} 중 적어도 한쪽에는 ${josa(z, "이")} 반드시 들어가요. 묶음 ${first}와 묶음 ${last}의 ${z} 자리를 모두 보는 칸에서 ${josa(z, "을")} 지워요.`;
-    }
+    const text = briefAlsChain(step);
+    if (text !== undefined) return text;
   }
-  if (step.technique === "sue-de-coq" && step.visual.units.length >= 2) {
-    const [line, box] = step.visual.units;
-    const center = [...new Set(step.visual.cands.filter(mark => mark.role === "on").map(mark => mark.cell))];
-    return `${josa(unitName(line.unit), "과")} ${unitName(box.unit)}의 교차 칸(${cellList(center)})과 바깥 묶음 A·B의 후보가 딱 맞아떨어져, 각 묶음의 숫자를 해당 단위의 나머지 칸에서 지워요.`;
-  }
+  if (step.technique === "sue-de-coq" && step.visual.units.length >= 2) return briefSueDeCoq(step);
   if (step.chain && step.chain.length >= 2) {
     const first = single(step.chain[0]);
     const last = single(step.chain[step.chain.length - 1]);
