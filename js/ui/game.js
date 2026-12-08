@@ -35,7 +35,6 @@ import {
   clearAllNotes,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
-import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { levelName } from "./puzzle-names.js";
 import { josa } from "../core/logic/grid.js";
 import { copyText } from "../app/links.js";
@@ -55,6 +54,7 @@ import { createCellPicker } from "./cell-picker.js";
 import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
 import { cellIndexAt, createGestures, keyActions, stepCell } from "./play-gesture.js";
 import { boardClasses, boardHighlights, candidateCells, drawCell, projectBoard, projectHud } from "./play-board.js";
+import { controlsView, createKeyGuide, drawActions, drawControls } from "./play-controls.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
@@ -536,7 +536,6 @@ export const mountGame = ({
     size: "s",
     onClick: () => selectAll(),
   });
-  // 단축키 자리(kbd)는 키 배치가 키캡으로 채운다(renderKeys)
   // 되돌리기·다시 하기는 나란히 아이콘 버튼(좁은 화면에서도 일시정지와 한 줄). 이름은 툴팁·화면 읽기로
   const undoBtn = iconButton({
     id: "undo",
@@ -578,6 +577,59 @@ export const mountGame = ({
     el("div", { class: "pad-tools" }, noteBtn, multiBtn, pauseBtn, undoBtn, redoBtn, fillAllBtn, removeBtn),
     el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn, allBtn)
   );
+
+  /**
+   * 컨트롤 표현(js/ui/play-controls.js): 위 컨트롤을 만들고 명령을 잇는 것은 이 파일이고, 지금 상태에서의 눌림·꺼짐·이름·글은 거기서 정한다.
+   * 단축키 자리(kbd)는 키 배치가 키캡으로 채운다(keyGuide)
+   */
+  const controlRefs = {
+    noteBtn,
+    multiBtn,
+    colorBtn,
+    stripMode,
+    stripModeLabel,
+    toolsBtn,
+    guideMode: $("key-guide-mode"),
+    candidateTools: $("candidate-tools"),
+    candidateMultiBtn,
+    candidateSelectBtn,
+    digitStrip,
+    colorStrip,
+    digitChips,
+    colorChips,
+    colorErase,
+    padEl,
+    activeDigitEl: $("active-digit"),
+    applyDigitBtn,
+    removeBtn,
+    padKeys,
+    eraseKey,
+    undoBtn,
+    redoBtn,
+    pauseBtn,
+    hintBtn,
+    stepBtn,
+    fillBtn,
+    fillAllBtn,
+    unitBtns: [rowBtn, colBtn, boxBtn, allBtn],
+  };
+  const keyGuide = createKeyGuide({
+    rows: $("key-guide-rows"),
+    keyed: [
+      [noteBtn, "NOTE"],
+      [rowBtn, "SELECT_ROW"],
+      [colBtn, "SELECT_COL"],
+      [boxBtn, "SELECT_BOX"],
+      [pauseBtn, "PAUSE"],
+      [hintBtn, "HINT"],
+      [stepBtn, "NEXT_STEP"],
+      [colorBtn, "COLOR"],
+      [stripMode, "CANDIDATE_MAP"],
+      [toolsBtn, "TOOLS"],
+    ],
+    fillAll: fillAllBtn,
+    fillSelected: fillBtn,
+  });
 
   /** 다음 숫자 힌트에서 지금 장면보다 앞 단계들이 지운 후보(칸 → 숫자 비트, js/ui/play-hint-frames.js) */
   const carriedEliminations = () => carriedOf(hintSession.shown);
@@ -679,149 +731,40 @@ export const mountGame = ({
       })
     ))
       boardEl.classList.toggle(name, on);
-    noteBtn.setAttribute("aria-pressed", String(noteMode()));
-    multiBtn.setAttribute("aria-pressed", String(multiMode));
-    const mode = colorMode() ? "색칠" : noteMode() ? "메모" : "숫자";
-    $("key-guide-mode").textContent = multi
-      ? `${mode} · ${selection.size}칸`
-      : digitFirst() && !colorMode() && activeDigit
-        ? `${mode} · 입력 숫자 ${activeDigit}`
-        : mode;
-    // 색칠 모드: 숫자 현황 자리에 색 견본(자리는 그대로)
-    colorBtn.setAttribute("aria-pressed", String(colorMode()));
-    stripModeLabel.textContent = colorMode() ? "같은 색 선택" : "후보 위치 보기";
-    stripMode.setAttribute("aria-pressed", String(colorMode() ? pickingColor : candidateMask !== null));
-    $("candidate-tools").classList.toggle("is-invisible", !viewingCandidates);
-    candidateMultiBtn.disabled = candidateSelectBtn.disabled = !viewingCandidates;
-    candidateMultiBtn.setAttribute("aria-pressed", String(nav.multiCandidate));
-    digitStrip.classList.toggle("is-candidate-mode", viewingCandidates);
-    digitStrip.classList.toggle("is-invisible", colorMode());
-    digitStrip.inert = colorMode();
-    colorStrip.classList.toggle("is-invisible", !colorMode());
-    colorStrip.inert = !colorMode();
-    renderKeys(settings.keymap);
-    const arming = digitFirst() && !colorMode() && !multi && !multiMode;
-    const canRemove = multi && noteMode();
-    // 자리를 늘 보인다(꺼진 채) — 감추면 [되돌리기 · 다시 하기 · 전체 채우기] 줄의 오른쪽이 비어 줄이 기울어 보인다
-    removeBtn.disabled = !canRemove || locked || Boolean(hintSession.shown);
-    removeBtn.setAttribute("aria-pressed", String(nav.removeNotes));
-    padEl.classList.toggle("is-digit-first", digitFirst());
-    $("active-digit").textContent =
-      activeDigit && arming && !hintSession.shown && !locked ? `입력 숫자 ${activeDigit}` : "입력 숫자 고르기";
-    applyDigitBtn.disabled = !arming || Boolean(hintSession.shown) || locked || !activeDigit || head < 0;
-    toolsBtn.disabled = stripMode.disabled = locked || Boolean(hintSession.shown) || editing;
+    const controls = controlsView({
+      g,
+      shown,
+      selection,
+      head,
+      colorMode: colorMode(),
+      noteMode: noteMode(),
+      multiMode,
+      pickingColor,
+      candidateMask,
+      multiCandidate: nav.multiCandidate,
+      viewingCandidates,
+      removeNotes: nav.removeNotes,
+      activeDigit,
+      digitFocus,
+      digitFirst: digitFirst(),
+      locked,
+      finished,
+      hinting: Boolean(hintSession.shown),
+      editing,
+      eliminates: eliminates(),
+      finding: hintSession.finding,
+      noteKey: n => noteKeyState(g, n, shown),
+    });
+    drawControls(controlRefs, controls, () => keyGuide.render(settings.keymap));
     // 관리 창이 열려 시계가 멈춘 동안에는 판을 가리고 접근성 트리에서도 뺀다(창을 닫으면 그대로 돌아온다)
     const hidden = locked || (playClock.covered() && !editing);
     boardWrap.classList.toggle("is-covered", playClock.covered() && !editing && !locked);
     boardEl.inert = hidden;
     if (hidden) boardEl.setAttribute("aria-hidden", "true");
     else boardEl.removeAttribute("aria-hidden");
-    renderDigits(g, locked, shown);
-    undoBtn.disabled = finished || g.history.length === 0;
-    redoBtn.disabled = finished || g.future.length === 0;
-    const eraseLabel = colorMode() ? "색 지우기" : noteMode() ? "후보 메모 지우기" : "지우기";
-    eraseKey.setAttribute("aria-label", eraseLabel);
-    eraseKey.title = eraseLabel;
-    for (const b of padKeys) {
-      const n = Number(b.dataset.value);
-      b.setAttribute(
-        "aria-label",
-        colorMode()
-          ? `색 ${n} ${pickingColor ? "칸 선택" : "칠하기"}`
-          : arming
-            ? `입력 숫자 ${n} 선택`
-            : `${n} ${noteMode() ? "메모" : "넣기"}`
-      );
-      b.disabled =
-        locked ||
-        Boolean(hintSession.shown) ||
-        (colorMode() ? n > COLORS || (pickingColor && !g.colors.includes(n)) : multi && !noteMode());
-      const noteState = noteMode() && !arming ? noteKeyState(g, n, shown) : null;
-      if (noteState) {
-        b.setAttribute("aria-pressed", noteState.pressed);
-        b.setAttribute("aria-label", noteState.label);
-        b.title = noteState.label;
-      } else {
-        if (arming) b.setAttribute("aria-pressed", String(n === activeDigit));
-        else b.removeAttribute("aria-pressed");
-        b.removeAttribute("title");
-      }
-    }
-    for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn, fillAllBtn]) b.disabled = locked || editing;
-    hintBtn.disabled ||= eliminates() || hintSession.finding === "digit";
-    stepBtn.disabled ||= hintSession.finding === "step";
-    fillAllBtn.disabled ||= eliminates() || Boolean(hintSession.shown);
-    fillBtn.disabled ||= fillAllBtn.disabled || ![...selection].some(i => !g.board[i] && !g.noteDefined[i]);
-    for (const b of [colorBtn, ...colorChips, colorErase]) b.disabled = locked || Boolean(hintSession.shown) || editing;
-    for (const [i, chip] of colorChips.entries()) {
-      chip.setAttribute("aria-label", `색 ${i + 1} ${pickingColor ? "칸 선택" : "칠하기"}`);
-      chip.disabled ||= pickingColor && !g.colors.includes(i + 1);
-    }
-    colorErase.disabled ||= pickingColor;
-    for (const b of [eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn, allBtn])
-      b.disabled = locked || Boolean(hintSession.shown);
-    eraseKey.disabled ||= pickingColor;
-    noteBtn.disabled ||= editing || eliminates();
+    drawActions(controlRefs, controls);
     card.renderNav(locked, getSettings().hintDetail === "brief");
     viewSave.queue();
-  };
-
-  /**
-   * 숫자 현황은 배치 수만, 후보 위치 보기는 실제 보이는 칸 수만 센다.
-   * @param {Game} g @param {boolean} locked @param {number[]} shown
-   */
-  const renderDigits = (g, locked, shown) => {
-    const placed = digitCells(g);
-    const { candidateMask, digitFocus } = nav;
-    digitChips.forEach((chip, k) => {
-      const d = k + 1;
-      const bit = 1 << k;
-      const viewingNotes = candidateMask !== null;
-      const count = viewingNotes ? candidateCells(shown, bit).length : placed[d].length;
-      const meta = /** @type {HTMLElement} */ (chip.querySelector(".btn-meta"));
-      meta.textContent = viewingNotes ? `${count}칸` : `${count}/9`;
-      const label = viewingNotes ? `후보 ${d}, ${count}칸` : `${d}, ${count}개 배치, 위치 강조`;
-      chip.setAttribute("aria-label", label);
-      chip.title = label;
-      chip.setAttribute("aria-pressed", String(viewingNotes ? Boolean(candidateMask & bit) : digitFocus === d));
-      chip.disabled = locked || Boolean(hintSession.shown);
-    });
-  };
-
-  /** 키 배치가 바뀌었을 때만: 게임 화면 키보드 안내와 패드 버튼의 단축키 표시 */
-  let keysFor = /** @type {unknown} */ (null);
-  /** @param {import("../input/keymap.js").Keymap} keymap */
-  const renderKeys = keymap => {
-    if (keysFor === keymap) return;
-    keysFor = keymap;
-    $("key-guide-rows").replaceChildren(
-      ...keyGuideRows(keymap).map(([label, caps]) =>
-        el("div", {}, el("span", { class: "keys-label", text: label }), ...caps)
-      )
-    );
-    /** @type {Array<[HTMLButtonElement, import("../input/keymap.js").ActionId]>} */
-    const withKeys = [
-      [noteBtn, "NOTE"],
-      [rowBtn, "SELECT_ROW"],
-      [colBtn, "SELECT_COL"],
-      [boxBtn, "SELECT_BOX"],
-      [pauseBtn, "PAUSE"],
-      [hintBtn, "HINT"],
-      [stepBtn, "NEXT_STEP"],
-      [colorBtn, "COLOR"],
-      [stripMode, "CANDIDATE_MAP"],
-      [toolsBtn, "TOOLS"],
-    ];
-    // 버튼 안 단축키는 첫 번째 키를 키캡으로(tetri-sharp와 같은 모양 — 화살표 키는 아이콘)
-    for (const [btn, id] of withKeys) {
-      const code = keymap[id][0];
-      btn.querySelector("kbd")?.replaceChildren(...(code ? [keycap(code)] : []));
-    }
-    const fillCode = keymap.FILL[0];
-    fillAllBtn.querySelector("kbd")?.replaceChildren(...(fillCode ? [keycap(fillCode)] : []));
-    fillBtn
-      .querySelector("kbd")
-      ?.replaceChildren(...(fillCode ? [textcap("Shift"), el("span", { text: "+" }), keycap(fillCode)] : []));
   };
 
   /** @param {number} i @param {boolean} [additive] */
@@ -1867,7 +1810,7 @@ export const mountGame = ({
       $("hud-mistakes").textContent = "0";
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
-      renderKeys(getSettings().keymap);
+      keyGuide.render(getSettings().keymap);
       for (const chip of digitChips) {
         chip.disabled = true;
         chip.setAttribute("aria-pressed", "false");
