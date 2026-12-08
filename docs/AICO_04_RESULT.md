@@ -104,7 +104,8 @@
 game.js ─▶ play-result · play-clock · play-view · play-view-save · play-hint · play-hint-card · play-hint-frames
            · play-input · play-gesture · play-board · play-controls · play-tools  (+ 기존 ui·core)
 play-controls ─▶ play-board          play-hint-card ─▶ play-hint-frames
-play-view, play-view-save, play-tools, play-input, play-board ─▶ core만(또는 없음)
+play-view, play-view-save, play-tools, play-input ─▶ core만(또는 없음)
+play-board ─▶ core/game, core/sudoku, ui/puzzle-names(levelName), ui/dom(el) — 기존 ui 모듈, 새 하위 모듈 아님
 play-clock ─▶ app/clock, core/time   play-hint ─▶ app/generate-client, core   play-gesture ─▶ input/keymap, core/sudoku
 ```
 
