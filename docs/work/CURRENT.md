@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05C — Wing·유일해 패턴 ([설계서](../AICO_05_BLUEPRINT.md) §4 05C) |
-| Status | 진행 중 — C0·C1 완료, C2 다음 |
+| Status | 진행 중 — C0·C1·C2 완료, 최종 검증 다음 |
 | Branch | `claude/peaceful-pasteur-tj7p28` → `main` |
 | Base SHA | `4d1576a` (PR #120 = AICO-05B 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
-| PR | 첫 푸시 뒤 Draft PR 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
-| 다음 | C2(유일해 패턴) → 최종 검증 → 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05D 이후·UI 개편은 시작하지 않는다 |
+| PR | Draft [#121](https://github.com/armydoyun/sudoku/pull/121) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
+| 다음 | 최종 검증 → 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05D 이후·UI 개편은 시작하지 않는다 |
 
 ## C0 — 기준·영향 범위
 
@@ -27,6 +27,17 @@
 - W-Wing 방어 갈래(링크의 단위를 못 찾으면 자세히의 빈 앞말·빈 단위·`"그 단위"`, 요약의 `unitName(undefined)`)는 손대지 않았다 — 코퍼스 V8 미실행 554·556·562줄.
 - 비교: `check` 1,418+7 같음, `diff --base` 다른 사례 0. 줄 수 1,793 → 1,683(86,839 B) · wings.js 124줄. `wings.js`는 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(순환 없음).
 - guard·방어 갈래 코드 단위 확인(코퍼스에 없는 경로): Wing 사례 28개 × 변이 24종(placements·eliminations·units·links 비움, 링크 1개, 표시 칸·후보 비움, cells 3·4칸, digits 0·1개·역순, 후보 전부 511·전부 0·해법 칸만 511, chain·nodes 추가, 순서 뒤집기, 해법 id 바꾸기 3종) 672개를 기준 복사본과 현재 코드로 `snapshotCase` 비교 — 다른 것 0(요약에 오류를 담은 70개도 같은 오류). 후보 전부 511 변이에서 W-Wing 14개 모두 `"그 단위에 꼭…"` 방어 문장에 닿음을 확인. 검출력: wings.js 문구에 공백 하나를 넣으면 같은 비교가 224개 차이를 내는 것을 확인하고 되돌렸다. 임시 스크립트라 저장소에 넣지 않았다.
+- 시험(C1 커밋 `b693154`과 같은 작업 트리): unit `logic`·`hint`·`practice`·`play-hint-frames`·`play-hint`·`hint-explanation-equivalence`·`design-rules` 142/142(67초).
+
+## C2 — 유일해 패턴 (`js/core/explanation/uniqueness.js`)
+
+- 옮긴 것(글자 그대로 — 원문 줄을 스크립트로 잘라 옮겼고, 기준 복사본과 함수 본문을 비교해 `export` 외 같음을 확인): `rectangleIntro`(모듈 안에서만 씀 — export 안 함)·`explainRectangle`(UR1·2)·`explainRectangleExtended`(UR3~6·히든 렉탱글)·`explainBug`(BUG+1)·`briefRectangle`(요약 글, 원래도 별도 함수).
+- 요약 글: `briefRule`의 BUG+1 분기 본문을 `briefBug(step)`로 옮겼다. guard(`bug-plus-one && placements[0]`)와 위치는 `briefRule`에 그대로. UR/히든 렉탱글 guard(`startsWith("unique-rectangle-") || hidden-rectangle`)도 글자 그대로 `briefRule`에 남아 `briefRectangle(scene)`을 부른다.
+- 공개 파일에 남긴 것(결과 조립·guard): `lessonOf`의 UR·BUG case 순서, `FOCUSED_RESULT`(hidden-rectangle)·`lessonBasis`(가정/단서 빼고 장면 근거만, links 빈 배열)로 결과 근거를 모으는 `explainStep`, `explainStepForDetail`의 BUG+1 요약 후보 복원(`onCands(digitsOf(scene.cands[cell])…)`)과 결과 장면 재사용.
+- 보존한 내용: 네 모서리 표시·바닥(`a`)/지붕(`b`)/추가 칸(`pattern`) 역할, 두 가상 배치 `examples`(`[p,q,q,p]`·`[q,p,p,q]` 순서), UR3 묶음 세기·UR4 강한 링크·UR6 대각선·히든 렉탱글 행·열과 맞은편 모서리, `assumed-in`/`assumed-out` 후보, BUG 세 후보·단위별 자리·가정 장면 순서.
+- 공용 헬퍼: `shared.js`의 기존 것(`cellList`·`count`·`focus`·`frame`·`holders`·`house`·`join`·`pattern`·`ro`·`targetCells`·`unitList`)만 쓴다. 공개 파일은 `CELL_UNITS`·`unitList`를 더 쓰지 않아 import에서 뺐다. `uniqueness.js`는 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(순환 없음).
+- 비교: `check` 1,418+7 같음, `diff --base` 다른 사례 0, 기준 지문 파일 sha256 불변. 줄 수 1,683 → 1,371(69,009 B) · uniqueness.js 331줄.
+- guard·방어 갈래 코드 단위 확인: UR1~6·히든 렉탱글·BUG+1 사례 41개 × 변이 30종(C1의 21종 + 행에 확정 숫자 후보 더하기 + 해법 id 바꾸기 8종 — UR↔히든 렉탱글 바꿈으로 `FOCUSED_RESULT` 결과 근거 갈래도 교차 확인) 1,230개를 기준 복사본과 현재 코드로 비교 — 다른 것 0(요약에 오류를 담은 132개도 같은 오류). 코퍼스 V8 미실행 갈래 도달: `rectangleIntro`의 "다른 후보도 함께 있어요."(636줄) — 해법 칸 후보를 511로 둔 변이에서 36/36, `explainBug`의 단위별 자리 수가 다른 문장(873줄) — 행에 숫자 후보를 더한 변이에서 5/5. 검출력: examples 순서 한 줄 변이 → 242개 중 203개 차이, BUG 요약 문구 공백 → 110개 중 105개 차이(확인 뒤 되돌림, `check` 같음 재확인).
 
 ## 기술 부채(05B 후속 — 이번 범위 밖, 05F 또는 AICO-09로 이관)
 
