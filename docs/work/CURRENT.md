@@ -4,35 +4,30 @@
 
 | 항목 | 값 |
 | --- | --- |
-| Task | AICO-03C — 완료 계획 및 백업 재생 경계 ([설계서](../AICO_03_BLUEPRINT.md) §4) |
-| Status | IN PROGRESS — CP1(추출)·CP2(계약 시험)·CP3(문서) 완료. 최종 HEAD CI는 GitHub 확인 전까지 미검증 |
-| Branch | `claude/bold-goodall-565fla` → `main` |
-| Base SHA | `8140ecc` (main; AICO-03B PR #107 병합 확인) |
-| PR | Draft [PR #108](https://github.com/armydoyun/sudoku/pull/108) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
-| 다음 | 최종 HEAD CI 확인 → Draft 해제 → 조율자 검토·병합(자동 머지 금지). 03D는 그 뒤 |
+| Task | AICO-03D — 저장 세션 소유권 및 전환 ([설계서](../AICO_03_BLUEPRINT.md) §4) |
+| Status | IN PROGRESS — D1(소유권) 완료. D2·D3 진행 전 |
+| Branch | `claude/amazing-newton-55oa2h` → `main` |
+| Base SHA | `f206b0e` (main; AICO-03C PR #108 병합 확인) |
+| PR | Draft PR 하나를 계속 쓴다(첫 푸시 뒤 생성). 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
+| 다음 | D2(전환·완료 계약과 03C 후속) → D3(다른 탭·백업 계약) → 문서 → 최종 HEAD CI → Draft 해제(자동 머지 금지). 03E는 시작하지 않는다 |
 
-## 의존 관계 (분석)
+기준선(변경 전 `f206b0e`): unit 395 통과, browser 171 통과.
 
-- `planFinish`가 읽는 것: 전환 안의 `read`(attempts·현재/연습/튜토리얼 칸·library·records·course·history·skills), 슬롯 정책(`slotKey`·`lessonOf`·`keepSlotText`·`markPracticed`), 보관함 codec(`parseLibrary`·`libraryValue`), main 상태 두 개(`storedAttempts.has(g)`, `outcomeOf.get(g)?.direct`), 오늘 날짜(`todayKey()` — main의 `scoreWin`이 계획 중에 불렀다), `completedAt`.
-- main의 `scoreWin`은 `core/ledger.js` `scoreWin`에 `today`만 묶은 얇은 감쌈이다. 계획 밖의 사용처는 `finishGame`의 메모리 fallback 하나.
-- 부수 효과는 preserve=true일 때 `keepSlotText`·`markPracticed`·`parseLibrary`의 원문 보존(store.quarantine/protect)뿐. preserve=false는 read가 준 값 밖을 바꾸지 않는다.
+## D1 — 저장 세션 소유권
 
-## C1 변경 요약 (추출)
-
-- `js/app/completion.js` 신설: `createCompletion({ slots, parseLibrary })` → `{ planFinish(g, stage, read, facts) }`. `facts = { preserve, completedAt, today, stored, direct }`. 본문은 main에서 그대로 옮겼고 `DIFFICULTY_ORDER` 대신 같은 값의 `core/difficulty.js` `LEVELS`, `scoreWin` 대신 `core/ledger.js` `scoreWin`(today를 직접 넘김).
-- main의 `planFinish(g, stage, read, preserve, completedAt)`는 얇은 연결로 남는다: `todayKey()`·`storedAttempts.has(g)`·`outcomeOf.get(g)?.direct`를 **계획을 세우는 그 호출에서** 평가해 넘긴다 → 재시도(`keepAsync`)·백업 재생마다 새로 읽는 기존 시점 그대로. `completedAt`은 `finishGame`이 처음 한 번 정한 값(재시도·백업에서도 같은 값).
-- 그대로 둔 것(03D 대상): `finishGame` 실행·`store.keepAsync` 재시도·메모리 fallback(`scoreWin`), `pendingFinishes`, `winEpoch`, `records`/`course`/`library`/`skills` 갱신, `storedAttempts`/`outcomeOf` 소유. `exportBackup`의 재생 루프도 main(같은 planner, preserve=false).
-- 등가성: 원래 `planFinish`(HEAD 본문)와 새 모듈을 10,800개 입력 조합(판 종류 10 × 시도 3 × 칸 6 × 보관함 5 × stored 2 × direct 3 × preserve 2)에서 writes·value·저장소 원문·판 객체까지 비교해 모두 같음(작업 중 일회성 스크립트, 커밋하지 않음. 일부러 바꾼 변이는 잡아냄).
-
-## C2 변경 요약 (시험)
-
-- `unit/completion`(+9) 신설: 처음 완료(기록·끝낸 시도·이력·현재 칸 삭제·처음 완료 시각), 같은 시도 두 번, ATTEMPTS_KEEP 만료(저장된 적 없음·칸 소유·보관함 소유는 센다), 다른 탭의 현재 칸·보관함 보존과 keep 유지, 코스·일일(넘겨받은 today, 미래 제외), 일반 연습(다음 예제 표시·다른 시도 판 보존·독립/도움 성공), 튜토리얼 단계(단계 칸만 삭제·일반 연습 판 보존·일반 연습은 튜토리얼 칸 무시), preserve=true 원문 보존과 실패 시 멈춤, 백업 재생 무부작용(저장소·알림 그대로, 복사본에만 적용, 같은 입력이면 preserve와 무관한 writes).
-- 03B 후속: `unit/persistence` parseLibrary 제외 시험에 실제 해법 연습 판(`createPractice`) fixture를 넣음(기존 단언 유지).
-
-## C3 문서
-
-계약 색인 K1(completion·unit/completion), K5(persistence·practice-slots `keepSlotText`·unit/persistence·practice-slots — 03B 후속), K7(practice-slots·completion·unit/practice-slots·completion·browser/learning-flows), K8(백업 재생 경로). 기능 지도 "게임 세션·완료"·"기록·보관·백업" 행. ROADMAP(03B 병합 PR #107, 03C 진행 PR #108).
-
-## 재개
-
-에이전트가 바뀌면 `git fetch`로 원격 HEAD·`git status`·`git log`와 이 파일을 먼저 본다. 미푸시 변경은 보존, reset·force push 금지, 끝낸 CP는 반복하지 않는다. AICO-03D 이후는 조율자 검토 전 시작하지 않는다.
+- `js/app/session.js` 신설: `createSession({ store, persistence, slots, completion })`. 저장 상태의 단일 소유자.
+- 이전 → 이후 소유자(모두 main의 `let`·`Map`·`WeakSet` → session 클로저 안):
+  - `saved`·`library`·`pendingPractice`·`storedAttempts`·`discarded`·`leaving` — 현재 칸·보관함·대기 판 projection
+  - `settings`·`records`·`course`·`skills`·`quiz` — 저장소 값의 최신 projection(시작 시 읽기 포함)
+  - `winEpoch`·`pendingFinishes`·`outcomeOf` — 완료 전환의 재시도·백업 재생에 쓰는 이 탭의 상태
+  - main에 남은 것: `store`(createStore 한 인스턴스, 저널 복구 순서 그대로), `generation`·`making`(03E 대상), `courseStep`·`courseFree`·`lastWin`·`incoming` 등 화면 상태.
+- 함께 옮긴 함수와 이유: 위 상태를 쓰는(대입·Map 변경) 함수가 main 곳곳(완료·삭제·다시 시작·실패·고정·다른 탭 읽기)에 흩어져 있어, setter 없이 소유권을 옮기려면 **쓰는 함수가 상태와 같은 커밋에 가야 한다**(중간 상태에 임시 setter를 두지 않으려고). 그래서 D1이 `persistGame`·`saveSlot`·`saveSettings`·`saveQuiz`와 함께 `activatePuzzle/Practice`·`finishGame`·`deleteSaved`·`restartPuzzle/Practice`·`failedAttempt`·`pinGame`·기록 초기화·`readOtherTabs`·`takeOver`·백업 overlay 본문도 옮겼다. 본문은 그대로(원본과 줄 단위 비교: 차이는 아래 연결 변경뿐).
+- 연결 변경(동작 동일):
+  - token: `token !== generation` → 호출자가 넘기는 `wanted()`(main이 `() => token === generation`로 만든다). 검사 위치·횟수(전환 안 1번, 끝난 뒤 1번) 그대로. takeOver는 부를 때의 generation을 잡는다(원래 기본 인자와 같다).
+  - `DIFFICULTY_ORDER` → 같은 값인 `core/difficulty.js` `LEVELS`(`ui/puzzle-names.js`가 `DIFFICULTY_ORDER = LEVELS`).
+  - `outcomeOf.set`(onWin) → `finishGame(g, stage, outcome)`의 첫 줄. 원래도 완료 계획보다 먼저였다.
+  - readOtherTabs의 화면 부수 효과(applyScheme·applyPad·game.refresh, refreshHome·refreshCalendar)와 `game.current` → main이 만드는 `TabView` 콜백(같은 자리에서 부른다).
+  - 시작 순서: 설정 → 기록 → `preserveLegacySaves` → 현재 칸 → 보관함 → 읽지 못한 현재 판 보관 전환 → 코스 → skills → 퀴즈(원래 순서). `createPracticeSlots`·`createCompletion`은 저장소에 손대지 않으므로 앞당겨 만든다. `applyScheme/applyPad/hydrateIcons`는 세션 생성 뒤(화면만).
+- 공개 API(읽기): `settings()`·`records()`·`course()`·`skills()`·`quiz()`·`saved()`·`archived()`(복사 배열, 같은 Game 객체)·`isArchived(key)`·`findSaved(key)`·`waitingPractice(key)`. 쓰기는 작업 단위 메서드뿐(D2·D3 표).
+- 시험 추가 `unit/session`(+4): 시작 projection(끝낸 시도·읽지 못한 현재 판 보관·복사 배열), 같은 Game 객체 소유와 quota 거절 뒤 다시 저장, 대기 연습 판(같은 객체·저장 뒤 빠짐), 설정의 마지막 값.
+- 검증(D1 작업 트리): lint·typecheck·format 통과, unit 395(기존) 통과 + session 4 통과, browser 171 통과.
