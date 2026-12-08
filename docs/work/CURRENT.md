@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05B — 기초 해법과 Fish 계열 ([설계서](../AICO_05_BLUEPRINT.md) §4 05B) + 05A 후속(검증 도구 안전장치) |
-| Status | IN PROGRESS — CP0·CP1(도구 안전장치) 완료, B1·B2 대기 |
+| Status | IN PROGRESS — CP0·CP1(도구 안전장치)·CP2(B1) 완료, B2 대기 |
 | Branch | `claude/aico-05b-basic-fish` → `main` |
 | Base SHA | `b842687` (PR #119 = AICO-05A 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
-| PR | 첫 푸시 뒤 Draft PR 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
-| 다음 | B1(기초 해법) → B2(Fish·관련 패턴) → 최종 검증·FEATURE_MAP·계약 색인 → 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05C 이후·UI 개편은 시작하지 않는다 |
+| PR | Draft [#120](https://github.com/armydoyun/sudoku/pull/120) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
+| 다음 | B2(Fish·관련 패턴) → 최종 검증·FEATURE_MAP·계약 색인 → 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05C 이후·UI 개편은 시작하지 않는다 |
 
 ## CP0 — 기준·영향 범위
 
@@ -25,3 +25,13 @@
 - 참조 해석 전용 사례(`snapshotRefCase`)가 호출마다 입력 `visual` 불변을 확인한다(`changed` 목록, 지문은 그대로 — 기준 지문 파일 불변). `diff`도 기준·지금의 입력 변경을 비교.
 - 시험 `unit/hint-explanation-baseline-tool` 9개: write 성공(임시 Git 저장소·`--out`, 기준 지문과 같은 사례), write 거부 4가지(`--only`·HEAD 불일치/없는 커밋·변경·추적 안 된 파일·Git 밖·이미 있음), diff 0개 실패, 비교 계약 2, 참조 입력 불변(변이 포함).
 - 확인: 착수 전후 `check` 1,418+7 같음, 기준 지문·play-render 골든 sha256 불변.
+
+## CP2 — B1 기초 해법 (`js/core/explanation/basic.js`)
+
+- 옮긴 것(글자 그대로, 기준 파일과 함수 본문 비교로 확인): `pastClues`(싱글 계열만 쓰던 헬퍼)·`explainFullHouse`·`explainNakedSingle`·`explainHiddenSingle`·`explainIntersection`·`explainSubset`.
+- 요약 글: `briefRule`의 해당 분기 본문 5개를 같은 모듈의 `briefIntersection`·`briefFullHouse`·`briefNakedSingle`·`briefHiddenSingle`·`briefSubset`으로 옮겼다(본문만 — 들여쓰기만 다름).
+  **guard와 분기 순서는 공개 파일 `briefRule`에 그대로** 남아 한 줄로 부른다(`if (… guard …) return briefX(…)`; 조건식은 기존 글자 그대로). full과 brief의 dispatch 순서·fallback(`SUMMARY[technique]`)은 바뀐 것 없음.
+- 공개 파일에 남긴 것: `lessonOf`(자세히 dispatch)·`explainStep`의 히든 싱글 별도 결과 문장·`explainStepForDetail`의 요약에서 확정 칸 숨김(hidden-single)·BUG+1 후보 복원·`resultFrame`·`keyOf`·`uniqueBy`.
+- 새 공용 헬퍼 없음(`shared.js` 그대로). 새 모듈은 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(순환 없음).
+- 비교: `check` 1,418+7 같음, `diff --base`(착수 시 `js/` 복사) 다른 사례 0. 기준 지문 파일 sha256 불변. 줄 수 2,188 → 1,961 · basic.js 270줄.
+- 시험(같은 HEAD): unit `logic`·`hint`·`practice`·`play-hint-frames`·`play-hint`·`hint-explanation-equivalence` 129/129.
