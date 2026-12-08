@@ -6,6 +6,8 @@ import { createStore } from "../../js/app/store.js";
 import { createPersistence, isFinished, libraryValue } from "../../js/app/persistence.js";
 import { linkHash } from "../../js/app/links.js";
 import { createGame, place, serializeGame } from "../../js/core/game.js";
+import { createPractice } from "../../js/core/practice.js";
+import { TUTORIAL } from "../../js/core/tutorial.js";
 
 /** @param {Record<string, string>} [init] */
 const fakeArea = (init = {}) => {
@@ -122,9 +124,12 @@ test("parseLibrary: 읽지 못한 원소는 keep에 남고, 끝낸 시도·연�
   const g = createGame(11, "easy");
   const other = createGame(12, "easy");
   const bad = { v: 99, future: "new version" };
-  const raw = [bad, serializeGame(g), serializeGame(other)];
+  // 실제 해법 연습 판(보관함에 들어갈 일이 없지만 섞여 있어도 판으로 열지 않는다)
+  const practice = /** @type {import("../../js/core/game.js").Game} */ (createPractice(TUTORIAL[0].technique, 0));
+  assert.ok(practice.practice);
+  const raw = [bad, serializeGame(g), serializeGame(practice), serializeGame(other)];
   const first = persistence.parseLibrary(raw, new Set());
-  assert.deepEqual(first.keep, [bad]);
+  assert.deepEqual(first.keep, [bad], "연습 판은 읽히므로 keep에도 남기지 않는다");
   assert.deepEqual([...first.games.keys()].sort(), [linkHash(g), linkHash(other)].sort());
 
   const done = new Set([[...first.games.values()].find(x => x.seed === 11)?.attemptId ?? ""]);
