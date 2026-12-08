@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-04F — 수명·조립 통합 검토 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04F) |
-| Status | IN PROGRESS — CP1 완료, CP2(F1·F2 검토·결과 문서) |
+| Status | IN REVIEW 준비 — CP1~CP3 완료, 최종 HEAD CI 확인 전(Draft 유지) |
 | Branch | `claude/zen-volta-6yktq0` → `main` |
 | Base SHA | `b301ebb` (main; 04E PR #116 병합 확인, 2026-12-08) · AICO-04 전체 기준 `f9fa2a5` |
-| PR | Draft 하나를 계속 쓴다(첫 푸시 뒤 생성). 상태·CI·머지의 권위는 GitHub |
-| 다음 | F1 생명주기 → F2 소유권·import graph → F4 결과 문서 → 최종 검증·CI → Draft 해제(자동 머지 금지). AICO-05·UI 개편은 시작하지 않는다 |
+| PR | Draft [#117](https://github.com/armydoyun/sudoku/pull/117) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
+| 다음 | 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). AICO-05·UI 개편은 시작하지 않는다. §9 위험 1(배우기 안내 누출)은 별도 제품 수정 작업 |
 
 ## CP1 — F3 시험·순서 보완
 
@@ -26,4 +26,16 @@
 - 기존 결함 재현(고치지 않음): 따라 하며 배우기 뒤 직접 입력에서 숫자를 넣으면 배우기 안내(`guide`)가 판 아래 알림에 보인다 — `edit()`이 `guide`·`intro`를 비우지 않는다. 기준 `f9fa2a5`에서도 같은 결과(04 회귀 아님).
 - F2: 실행 import graph(JSDoc 타입 import 제외) 92파일·356간선 → 104·393, 순환은 기준과 같은 1개(`components`↔`dom`↔`select`), 새 순환·core→ui 없음. `mountGame` 최상위 `let` 38 → 9.
 - F3 추가: `play-render`가 어긋날 때 원문을 적는 파일 이름이 한글 시나리오 86개를 7개 이름으로 겹쳐 덮어썼다 → 글자·숫자를 살린 이름(86개)으로 고치고 `PLAY_RENDER_DUMP=<폴더>`(모든 원문 기록, 판정 그대로)를 더했다. 절차를 실제로 써 봄: 기준 `7e7403e`와 HEAD의 86 원문 `diff -r` 동일.
-- 기준선 측정: `f9fa2a5` unit 425/425, browser 172/172(1회, 3분 49초), 배포본 458,297 B. 최종 HEAD는 아래 "최종 검증"에.
+- 기준선 측정: `f9fa2a5` unit 425/425, browser 171/171(1회, 3분 49초 — 같은 실행에 섞인 04F 진단 시험 1개는 뺀 수), 배포본 458,297 B. 최종 HEAD는 아래 "최종 검증"에.
+
+## CP3 — 지도·계약 정합성
+
+- FEATURE_MAP: "풀이 화면 수명·조립" 행 추가, `play-render` 86 스냅숏·비교 절차 링크. 계약 색인: K11(풀이 화면 수명) 추가. OVERVIEW: `js/ui/` 행·상태 소유권 5행(수명·탐색·맥락 저장·힌트 세션·제스처)·큰 파일 크기(`game.js` 약 76KB). docs/README: 결과 문서. ROADMAP: 04E 병합·04F 검토 대기.
+
+## 최종 검증 (코드 HEAD `905bc9e` — 이후는 문서만)
+
+- lint(`--max-warnings=0`)·typecheck·format:check 통과. build·build:pages 성공: 배포본 **468,281 B**(pages 468,337 B) — 한도 800 KiB(819,200 B) 안. 04 이전 `f9fa2a5` 458,297 B(+9,984).
+- unit **510/510**(기준 `f9fa2a5` 425, 04E 끝 509 + 04F 1).
+- browser 전체 **189/189**(1회, 4분 08초). 기준 `f9fa2a5` 171/171(같은 환경 1회). 시험 이름 대조: 기준 171개 모두 HEAD에 있고, 늘어난 18개는 04A~E가 더한 것(`play-render` 12 포함). 이번 실행에서는 04E가 적은 간헐 실패(`storage` 두 탭 완료 경쟁·`home` reload)가 나오지 않았다 — 해결됐다는 뜻이 아니다.
+- 화면 동일성: `PLAY_RENDER_DUMP`로 기준 `7e7403e`와 HEAD의 86 원문 `diff -r` 동일.
+- 최종 HEAD CI: PR #117에서 확인(권위는 GitHub).
