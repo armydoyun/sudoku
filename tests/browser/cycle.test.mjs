@@ -251,6 +251,55 @@ test("새 판을 못 만들면 풀던 판이 그대로이고 알림이 뜬다(4-
   await second.ctx.close();
 });
 
+test("결과 카드 잠금(AICO-04A 후속): 새 판을 만드는 동안 결과 카드 버튼이 모두 잠겨 연타해도 요청은 한 번이고, 실패하면 풀리며 누른 버튼으로 포커스가 돌아온다", async () => {
+  // 응답을 시험이 풀어 줄 때까지 붙잡는 Worker: 새 퍼즐 만들기 요청(puzzle)만 센다
+  const heldWorker = () => {
+    window.__generate = 0;
+    window.__pending = [];
+    window.Worker = class {
+      postMessage(m) {
+        if (m.task === "puzzle") window.__generate += 1;
+        window.__pending.push(() => this.onmessage?.({ data: { id: m.id, error: "boom" } }));
+      }
+      terminate() {}
+    };
+  };
+  const { g: nearly, last } = almostDone(4244, "easy");
+  const { ctx, page, errors } = await openApp({
+    storage: { "sudoku.current": serializeGame(nearly) },
+    init: heldWorker,
+  });
+  await openContinue(page);
+  await cell(page, last).click();
+  await page.keyboard.press(String(nearly.solution[last]));
+  await page.locator("#result-card:not([hidden])").waitFor();
+  const wins = (await read(page, "sudoku.records")).levels.easy.wins;
+  const enabled = () => page.locator("#result-card button:not(:disabled)").count();
+  const before = await enabled();
+  assert.ok(before >= 2, "결과 카드에 누를 수 있는 버튼이 있다");
+  const requests = await page.evaluate(() => window.__generate);
+  await page.locator("#result-home").focus();
+  // 같은 틱에 세 번 누른다: 첫 누름이 잠그고, 나머지는 잠긴 버튼이라 아무 일도 없다
+  await page.evaluate(() => {
+    const next = /** @type {HTMLButtonElement} */ (document.querySelector("#result-next"));
+    next.click();
+    next.click();
+    /** @type {HTMLButtonElement} */ (document.querySelector("#result-home")).click();
+  });
+  await page.waitForFunction(n => window.__generate > n, requests);
+  assert.equal(await enabled(), 0, "요청 중에는 결과 카드의 모든 버튼이 잠긴다");
+  assert.equal(await page.evaluate(() => window.__generate), requests + 1, "연타해도 만들기 요청은 한 번");
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "play", "잠긴 메뉴 버튼은 화면을 옮기지 않는다");
+  await page.evaluate(() => window.__pending.splice(0).forEach(fail => fail()));
+  await page.locator("#result-status", { hasText: "새 퍼즐을 만들지 못했어요" }).waitFor();
+  assert.equal(await enabled(), before, "실패하면 잠근 버튼만 다시 풀린다");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "result-next", "누른 버튼으로 포커스가 돌아온다");
+  assert.equal(await page.locator("#result-card").isVisible(), true);
+  assert.equal((await read(page, "sudoku.records")).levels.easy.wins, wins, "완료 기록은 한 번");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("보관하고 메뉴로 · 삭제하고 메뉴로(4-3): 보관은 확인 없이 저장·시각 갱신, 삭제는 두 번 눌러 확정하고 되살아나지 않는다", async () => {
   const { g } = touched(4242, "easy", "archive-1");
   const { ctx, page } = await openApp({

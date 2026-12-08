@@ -7,7 +7,7 @@ AI 문맥·인수인계 개선 트랙. 범위·완료 조건은 각 설계서가
 | AICO-01 | 지도·계약 색인·공통 에이전트 규칙·재개 가능한 인수인계(문서만) | [설계서](../AICO_01_BLUEPRINT.md) | 병합 완료(PR #102) · 효과 계측은 AICO-09 |
 | AICO-02 | 기능별 테스트 실행·거대 `browser/build` 분리 | [설계서](../AICO_02_BLUEPRINT.md) · 테스트 의미 보존 | 병합 완료(PR #104) |
 | AICO-03 | `js/main.js` 책임·상태 소유권 분리 | [설계서](../AICO_03_BLUEPRINT.md) · 저장·완료·탭 충돌 회귀 검증, 작은 CP · 세션별 PR·조율자 병합 | 03A 병합 완료(PR #106) · 03B 병합 완료(PR #107) · 03C 병합 완료(PR #108) · 03D 병합 완료(PR #109) · 03E 병합 완료(PR #110) · 최종 결과 [AICO_03_RESULT](../AICO_03_RESULT.md) |
-| AICO-04 | `js/ui/game.js` 분리(04A~F) | [설계서](../AICO_04_BLUEPRINT.md) · UI-03~06과 충돌 방지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #111) · 04A 진행 중([CURRENT](CURRENT.md)) · 04B~F 대기 |
+| AICO-04 | `js/ui/game.js` 분리(04A~F) | [설계서](../AICO_04_BLUEPRINT.md) · UI-03~06과 충돌 방지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #111) · 04A 병합 완료(PR #112) · 04B 진행 중([CURRENT](CURRENT.md)) · 04C~F 대기 |
 | AICO-05 | 힌트 설명 해법별 분리 | 공개 API·설명 의미·연구 보존 | 설계 전 |
 | AICO-06 | HTML/CSS 책임 정리 | UI 트랙과 중복 제거 | 설계 전 |
 | AICO-07 | 모듈 계약·순환 의존성 | 공용 디자인 시스템 보존 | 설계 전 |

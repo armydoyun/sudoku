@@ -8,6 +8,7 @@ import { createPractice, generatePractice, practiceScene } from "../../js/core/p
 import { dailyLabel, dailyPuzzle } from "../../js/core/daily.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
+import { waitHint } from "./helpers/app.mjs";
 
 const env = singleFileSuite("progress");
 
@@ -125,6 +126,60 @@ test("탐색 맥락(4-1, U06): 판마다 선택·모드·강조를 기억해 새
     assert.equal(await head(page), empties(a)[0]);
     assert.equal(await pressed(page, "note-mode"), "false");
     assert.deepEqual(await read(page, "sudoku.unreadable"), null, "맥락은 진행이 아니라 원문을 따로 남기지 않는다");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("탐색 맥락 동결(AICO-04B): 힌트를 보는 동안 저장되는 맥락은 힌트 직전 것이고, 닫거나 이어서 열면 선택 순서·기준 셀·모드가 돌아온다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    const made = await openPuzzle(page, 4242, "medium");
+    const [a, b, c] = empties(made).slice(20);
+    const view = async () => (await read(page, "sudoku.current"))?.view;
+    // 넣은 순서가 곧 조작 순서: a·b·c를 고른 뒤 a를 빼고 다시 더하면 [b, c, a], 기준 셀 a
+    await cell(page, a).click();
+    await cell(page, b).click({ modifiers: ["Shift"] });
+    await cell(page, c).click({ modifiers: ["Shift"] });
+    await cell(page, a).click({ modifiers: ["Shift"] });
+    await cell(page, a).click({ modifiers: ["Shift"] });
+    await page.keyboard.press("n");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("sudoku.current"))?.view?.mode === "note");
+    const before = await view();
+    assert.deepEqual([before.selection, before.head, before.mode], [[b, c, a], a, "note"]);
+
+    // 힌트를 열면 판의 선택은 비지만, 저장되는 맥락은 힌트 직전 것 그대로(떠나도)
+    await page.locator("#hint").click();
+    await waitHint(page);
+    assert.equal(await page.locator(".cell.is-selected").count(), 0);
+    assert.deepEqual(await view(), before);
+    // 닫으면 선택·기준 셀이 돌아오고, 이어지는 모드 변경의 저장에도 순서가 그대로
+    await page.getByRole("button", { name: "힌트 닫기" }).click();
+    assert.equal(await page.locator(".cell.is-selected").count(), 3);
+    assert.equal(await head(page), a);
+    await page.keyboard.press("n");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("sudoku.current"))?.view?.mode === "value");
+    assert.deepEqual([(await view()).selection, (await view()).head], [[b, c, a], a]);
+
+    // 힌트를 연 채 떠나도 힌트 직전 맥락을 저장하고, 이어서 열면 그것으로 돌아온다
+    await page.keyboard.press("n");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("sudoku.current"))?.view?.mode === "note");
+    await page.locator("#hint").click();
+    await waitHint(page);
+    await toMenu(page);
+    assert.deepEqual(await view(), before);
+    assert.equal(
+      (await read(page, "sudoku.current")).history.length,
+      0,
+      "선택·모드·힌트는 되돌리기 기록을 만들지 않는다"
+    );
+    await page.locator("#continue-game").click();
+    await waitBoard(page);
+    assert.equal(await page.locator("#hint-card").getAttribute("hidden"), "");
+    assert.equal(await head(page), a);
+    assert.equal(await page.locator(".cell.is-selected").count(), 3);
+    assert.equal(await pressed(page, "note-mode"), "true");
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();
