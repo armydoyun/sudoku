@@ -28,6 +28,9 @@
 [AICO_05_BLUEPRINT.md](AICO_05_BLUEPRINT.md) — 힌트 설명 시스템의 해법별 응집과 출력 동등성 설계(05A~F 세션).
 [AICO_05_CORPUS.md](AICO_05_CORPUS.md) — 힌트 설명 동등성 코퍼스·coverage·기준 출력(`fee5c03`) 고정·원문 비교 절차·변이 검출(05A).
 [AICO_05_RESULT.md](AICO_05_RESULT.md) — 05A~F 최종 결과: 크기·공개 계약·import graph·기능별 탐색 파일, 동등성·민감도 사례와 검출/미검출 변이, 닿지 않는 갈래, 도구 안전장치·비용, 남은 위험.
+[AICO_06_BLUEPRINT.md](AICO_06_BLUEPRINT.md) — HTML·CSS 책임 정리와 캐스케이드 동등성 설계(06A~D 세션).
+[AICO_06_BASELINE.md](AICO_06_BASELINE.md) — 06A 기준선: 기준·측정 시점 CSS/HTML/배포본 크기·sha, 소스 서버 computed style 지문, 재현 명령(`tools/css-baseline.mjs`).
+[architecture/CSS_MAP.md](architecture/CSS_MAP.md) — 기능별 CSS 탐색 지도(기능→구간→selector→소비 JS→시험, 후행 규칙).
 
 ## HISTORY (완료된 UX 검수·구현 기록 — 필요할 때만 해당 절)
 
