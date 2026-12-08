@@ -83,13 +83,21 @@ main의 최상위 `let` 20 → 8(`courseStep`·`courseFree`·`shownDay`·`lastWi
 | --- | --- | --- | --- |
 | 03 이전(설계서 인용) | 369 | 171 | 이전 에이전트 보고 |
 | 03E 기준선 `05aa08f` | 413 | 171 | `npm ci` 뒤 직접 실행 |
-| 03E 최종 | 425(+12: generation 5·collections 4·links 3) | 171 | 기존 시험의 단언·수 변경 없음. 아래 간헐 실패 참고 |
+| 03E 최종 | 425(+12: generation 5·collections 4·links 3) | 171(전체 3회 중 1회 전부 통과, 2회는 간헐 1건씩 — §8) | 기존 시험의 단언·수 변경 없음 |
 
 build·build:pages 성공(447.6 KB). lint·typecheck·format 통과. 최종 HEAD의 CI(all checks pass)가 판정이다.
 
 ## 8. 알려진 위험·구조적 한계 (기록만 — 이번 리팩토링에서 동작을 고치지 않았다)
 
-- **간헐 browser 실패(해결하지 않았다)**: 03D가 `browser/learning` "퀴즈 재개(7-5)"의 `page.reload()`가 비동기 퀴즈 저장(전환·Web Locks)보다 먼저 일어나 답이 남지 않는 경합을 보고했다. 변경 없는 `origin/main`에서도 재현(합계 HEAD 1/13, main 1/13). 03E에서는 전체 browser 실행 중 `browser/storage` "실제 저장 공간 부족(S03-F3)"이 한 번 실패했다(`.cell[data-index="1"]` 클릭 대기 30초 초과, 판이 보이지 않음). 같은 시험 단독은 HEAD 9/9·`origin/main` 6/6 통과, 전체 재실행은 통과해 **원인·재현은 미확정**이다. 같은 모양(저장 직후 읽기·가득 채운 저장소의 타이밍)의 시험은 [UI 인수인계](UI_ARCHITECTURE_HANDOFF.md) "검사 결과"의 UI-06 간헐 실패 점검 대상이다. 시험·타임아웃은 바꾸지 않았다.
+- **간헐 browser 실패(해결하지 않았다)**: 03D가 `browser/learning` "퀴즈 재개(7-5)"의 `page.reload()`가 비동기 퀴즈 저장(전환·Web Locks)보다 먼저 일어나 답이 남지 않는 경합을 보고했다(변경 없는 `origin/main`에서도 재현, 합계 HEAD 1/13·main 1/13). 03E에서 같은 환경으로 측정한 전체 browser 실행(171개):
+
+  | 대상 | 실행 | 결과 |
+  | --- | --- | --- |
+  | `origin/main`(`05aa08f`, 변경 없음) | 기준선 1회 | 171 통과 |
+  | | 비교 1회 | 170 통과·1 실패: `browser/play` "메모: N으로 메모 모드, Shift+숫자…" |
+  | 03E HEAD | 3회 | ① 170·실패 `browser/storage` "실제 저장 공간 부족(S03-F3)"(`.cell[data-index="1"]` 클릭 대기 30초 초과, 판이 보이지 않음) ② 171 통과 ③ 170·실패 `browser/learning` "퀴즈 재개(7-5)"(03D 기록과 같은 시험) |
+
+  단독 반복은 S03-F3이 HEAD 9/9·`origin/main` 6/6 통과(같은 부하로 동시 실행). 즉 **변경 없는 main도 전체 실행에서 서로 다른 시험이 간헐 실패**하므로 이 변경이 새 실패를 만들었다고도, 없다고도 단정하지 않는다: 원인·재현은 미확정이다. 표본이 작아 비율 비교는 하지 않는다. 같은 모양(저장 직후 읽기·가득 채운 저장소·키 입력 타이밍)의 시험은 [UI 인수인계](UI_ARCHITECTURE_HANDOFF.md) "검사 결과"의 UI-06 간헐 실패 점검 대상이다. 시험·타임아웃·재시도는 바꾸지 않았다. 판정은 최종 HEAD의 CI.
 - 전환 본문을 그대로 옮겼으므로 기존 동작도 그대로다: 전환이 저장소에 쓴 뒤 `wanted()`가 false면 저장소에는 쓰였지만 projection은 갱신하지 않는다(`unit/session` "생성 취소와 저장 전환의 경합"이 현행을 고정). 바꿀지는 별도 결정.
 - `normalizeRecords`는 0ms 일일 기록을 버린다(기존 정규화).
 - 실제 브라우저 quota·Web Locks 경합은 `browser/storage`의 기존 시험 범위만큼만 확인했다.
