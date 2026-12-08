@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05D — 색칠·Medusa·ALS·Sue de Coq·Death Blossom ([설계서](../AICO_05_BLUEPRINT.md) §4 05D) |
-| Status | IN PROGRESS — D0~D2 완료, 최종 검증 진행 |
+| Status | IN REVIEW 준비 — D0~D2·최종 검증 완료, 최종 HEAD CI 확인 전(Draft 유지) |
 | Branch | `claude/aico-05d-colors-sets` → `main` |
 | Base SHA | `3e7ece4` (PR #121 = AICO-05C 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
 | PR | Draft [#122](https://github.com/armydoyun/sudoku/pull/122) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
-| 다음 | D1 색칠·Medusa → D2 ALS·Sue de Coq·Death Blossom → 최종 검증. 05E·UI 개편은 시작하지 않는다 |
+| 다음 | 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05E 이후·UI 개편은 시작하지 않는다 |
 
 ## D0 — 기준·영향 범위
 
@@ -43,6 +43,18 @@
 - 미실행 갈래 코드 단위 확인: 코퍼스 V8 coverage에서 `sets.js` 실행 안 된 범위는 기준의 1078(`alsFrame` 단위 없음 `""`)·2177(`briefRule` ALS 체인 `alsLinks ?? []`)과 같은 2곳. D2 실제 21개 × 변이 55종(D1 변이 + `alsLinks` 비움·삭제, 묶음 이름 지우기, ALS 칸을 단위 밖으로, 꽃잎 순서·하나·삭제·칸 벌리기, **합성**: 실제 AIC 사례 `practice/aic#0`의 chain·links를 붙여 자세히는 chain 분기로 보내고 요약은 해법별 분기에 닿게 한 9종) 1,155개를 기준 복사본과 비교 — 다른 것 0(오류를 담은 165개도 같은 오류). 같은 실행의 V8 coverage에서 `sets.js`·`colors.js` 실행 안 된 범위 0. 요약 guard 실패로 뒤 분기(chain)·SUMMARY로 간 사례: ALS-XZ 20·ALS 체인 15·Sue de Coq 5·Medusa 87, petals 삭제로 Death Blossom SUMMARY 32. `alsLinks ?? []`는 `alsLinks`가 없으면 자세히(`explainAlsChain`)가 먼저 던지므로 공개 API로는 chain을 붙인 합성 입력에서만 닿는다. 검출력: `?? []` → `?? [0]`은 `check`가 **못 잡고**(실제 사례 미실행) 변이 비교가 5개 차이로 잡음, `alsFrame` 짧은 문장 공백 → 330개, Blossom 꽃잎 장면의 `assumed-in` 순서 → 294개(`check`도 6사례 실패) — 확인 뒤 되돌림(파일 cmp 같음).
 - 줄 수: `hint-explanation.js` 1,190줄·59,516 B → 957줄·45,243 B · `sets.js` 288줄. `sets.js`는 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(순환·동적 import 없음).
 - 시험(D2 작업 트리): unit `logic`·`hint`·`practice`·`play-hint-frames`·`play-hint`·`hint-explanation-equivalence`·`design-rules` 142/142(81초). lint·typecheck·format:check 통과.
+
+## 최종 검증 (코드 HEAD `51c0716` — 이후는 문서만)
+
+- lint(`--max-warnings=0`)·typecheck·format:check 통과.
+- unit **525/525**(2분 5초, 같은 컨테이너 4코어 1회 — 05C 기록 96초보다 길지만 같은 조건의 반복 측정이 아니고 시험 수·도구는 그대로라 회귀로도 개선으로도 보지 않는다). 시험 수는 05C와 같다(새 시험 없음).
+- browser **189/189**(4분 51초): `hint-scene`의 "수드콕 자세히: 좁은 화면에서 자리 부족 가정을 보이고 결론에서만 후보를 지운다"·"힌트 범례: 그룹·역할 꼬리표…"·"위치 짚기는 떨어진 칸·하우스·연결된 묶음에…"·"힌트 설명 설정: 요약은 핵심 규칙과 결론을…", `play-render`(DOM 스냅숏 86개, 기대값 그대로)·`hint`·`learning`·`learning-flows` 포함 전체.
+- 설명 출력: `check` 1,418사례+참조 7+isExpertTechnique 55 기준과 같음, `diff --base`(착수 시 `js/` 복사) 다른 사례 0. 기준 지문(`54f8e913…`)·`play-render.golden.json`(`aec98434…`, 86키) sha256 불변, `write` 실행 안 함.
+- 기존 시험·fixture·DOM 스냅숏 기대값·단언·timeout·retry·skip 변경 0(`git diff origin/main -- tests/` 0줄).
+- build·build:pages: 배포본 `deploy/index.html` **469,088 B**(pages 469,144 B), 05C 468,792 B(+296 — 모듈 경계 import/export 문), 한도 819,200 B 안.
+- 구조: `hint-explanation.js` 1,371줄·69,009 B → 957줄·45,243 B. `explanation/` basic 270 · colors 202 · fish 204 · refs 134 · sets 288 · shared 83 · uniqueness 331 · wings 124줄. 새 모듈은 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(그 밖은 JSDoc 타입 import뿐) — 순환·동적 import·registry·공유 context·중복 dispatch 없음. 공개 export 5개(`explainStep`·`explainStepForDetail`·`isExpertTechnique`·`collectGroups`·`parseHintRefs`) 그대로, UI·코어는 새 모듈을 import하지 않는다.
+- V8 미실행 34범위(CORPUS §1) 중 이 계열: `conflictReason` 909, `colorTrap` 932, `explainColors` 968, `medusaGroups` 993, `roleOf` 997, `explainMedusa` 1038(→ `colors.js`), `alsFrame` 1078, `briefRule` 2177(ALS 체인 `alsLinks ?? []` → `sets.js` `briefAlsChain`) — 8범위 모두 함수 본문을 글자 그대로 옮겼고(기준 복사본과 본문 비교), 변이로 8곳 모두 실행시켜 기준 복사본과 출력이 같음을 확인(D1·D2, V8 coverage로 도달 확인). `candidateConflict`(shared.js)는 실행 안 된 범위 없음. 이번에 손대지 않은 코드: `strongReason` 107·`count` 56(shared), `resultFrame` 123, 체인·강제 증명·SK(05E), `briefRule` 2027·2097(SK·kite), `mergedPart` 2313(refs).
+- 미검증·남은 위험: (1) 요약 guard 실패 갈래(Medusa·ALS-XZ·ALS 체인·Sue de Coq·Simple Colors의 다음 분기·SUMMARY)는 실제 판 사례가 0이라 CI의 출력 비교로는 지켜지지 않는다 — 조건식을 글자 그대로 두고, `undefined` 반환으로 이어 가는 흐름을 합성 변이(실제 AIC의 chain을 붙인 입력 포함)로만 확인했다. (2) `alsLinks ?? []` 같은 미실행 갈래는 `check`가 변이를 못 잡는다(D2 검출력 기록) — 다음 세션에서 이 갈래를 바꾸면 CI가 알려 주지 않는다. (3) 변이 비교 스크립트(`mutate.mjs`·coverage 파서)는 scratchpad의 임시 파일이라 저장소에 없고, 컨테이너가 사라지면 재현은 이 기록의 변이 목록으로만 가능하다(05C와 같은 한계). (4) 기준 복사본은 착수 시 작업 트리의 `js/` 복사로, 출력은 `fee5c03`과 같음을 `check`로 확인했지만 그 자체가 Git 워크트리는 아니다.
 
 ## 기술 부채(05B 후속 — 이번 범위 밖, 05F 또는 AICO-09로 이관)
 
