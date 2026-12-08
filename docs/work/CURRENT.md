@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05B — 기초 해법과 Fish 계열 ([설계서](../AICO_05_BLUEPRINT.md) §4 05B) + 05A 후속(검증 도구 안전장치) |
-| Status | IN PROGRESS — CP0·CP1(도구 안전장치)·CP2(B1) 완료, B2 대기 |
+| Status | IN PROGRESS — CP0·CP1(도구 안전장치)·CP2(B1)·CP3(B2) 완료, 최종 검증·CI 대기 |
 | Branch | `claude/aico-05b-basic-fish` → `main` |
 | Base SHA | `b842687` (PR #119 = AICO-05A 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
 | PR | Draft [#120](https://github.com/armydoyun/sudoku/pull/120) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
-| 다음 | B2(Fish·관련 패턴) → 최종 검증·FEATURE_MAP·계약 색인 → 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05C 이후·UI 개편은 시작하지 않는다 |
+| 다음 | 최종 검증(전체 unit·browser·build) → 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05C 이후·UI 개편은 시작하지 않는다 |
 
 ## CP0 — 기준·영향 범위
 
@@ -35,3 +35,13 @@
 - 새 공용 헬퍼 없음(`shared.js` 그대로). 새 모듈은 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(순환 없음).
 - 비교: `check` 1,418+7 같음, `diff --base`(착수 시 `js/` 복사) 다른 사례 0. 기준 지문 파일 sha256 불변. 줄 수 2,188 → 1,961 · basic.js 270줄.
 - 시험(같은 HEAD): unit `logic`·`hint`·`practice`·`play-hint-frames`·`play-hint`·`hint-explanation-equivalence` 129/129.
+
+## CP3 — B2 Fish 및 관련 패턴 (`js/core/explanation/fish.js`)
+
+- 옮긴 것(글자 그대로, 기준 파일과 함수 본문 비교로 확인): `FISH`(finned 설명만 쓰던 상수)·`explainFish`(일반 Fish·Franken Swordfish)·`explainFinnedFish`(Finned/Sashimi)·`explainRemotePairs`·`explainEmptyRectangle`.
+- 요약 글 본문 4개를 `briefFish`·`briefFinnedFish`·`briefRemotePairs`·`briefEmptyRectangle`로 옮겼다. guard·분기 순서는 `briefRule`에 그대로: finned/sashimi는 `fin`(역할 `b` 후보)이 있을 때만 부르고 없으면 기존처럼 다음 분기로 떨어진다. 빈 사각형(단위 2+·링크·제거)·리모트 페어(칸 4+·숫자 2+) guard도 글자 그대로.
+- 지느러미 없는 finned: 자세히(`explainFinnedFish`)가 `fins[0].cell`에서 던지는 기존 오류 그대로(요약도 full을 먼저 계산하므로 같은 오류) — `synthetic/finned-without-fin` 지문이 오류를 담고 있다.
+- 새 공용 헬퍼 없음, `shared.js` 재사용(`cellList`·`commonHouse`·`count`·`frame`·`house`·`lineKind`·`name`·`targetCells`·`unitList`). 순환 없음(`fish.js`는 `logic/grid.js`·`logic/step.js`·`shared.js`만 import).
+- 비교: `check` 1,418+7 같음, `diff --base` 다른 사례 0, 기준 지문 파일 sha256 불변. 줄 수 1,961 → 1,793 · 공개 파일 약 93KB · fish.js 204줄.
+- guard·fallback 코드 단위 확인(코퍼스에 없는 경로): 기초·Fish 계열 23종 사례 × 변이 11종(placements·units·links·eliminations 비움, fin 제거, cells 3칸, digits 0·1개, chain 추가, cands 비움) 1,012개를 기준 복사본과 현재 코드로 `snapshotCase` 비교 — 다른 사례 0(오류로 끝난 160개도 같은 오류, 요약이 SUMMARY로 떨어진 12개 포함). 임시 스크립트라 저장소에 넣지 않았다.
+- V8 미실행 34범위(CORPUS §1)는 이 계열 코드에 하나도 없다(범위의 해당 줄은 공용 `count`·`strongReason`·`resultFrame`, Wing 이후 해법, 요약의 SK 예시·kite·ALS 사슬) — 그 갈래들은 05B에서 건드리지 않았다.

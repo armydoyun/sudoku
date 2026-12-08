@@ -154,7 +154,7 @@ export const explainHiddenSingle = ({ step }, board) => {
   return frames;
 };
 
-// ---- 교차·부분집합·피시 ----
+// ---- 교차·부분집합 ----
 
 /** @param {Step} step */
 export const explainIntersection = step => {
