@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05C — Wing·유일해 패턴 ([설계서](../AICO_05_BLUEPRINT.md) §4 05C) |
-| Status | 진행 중 — C0·C1·C2 완료, 최종 검증 다음 |
+| Status | IN REVIEW 준비 — C0~C2·최종 검증 완료, 최종 HEAD CI 확인 전(Draft 유지) |
 | Branch | `claude/peaceful-pasteur-tj7p28` → `main` |
 | Base SHA | `4d1576a` (PR #120 = AICO-05B 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
 | PR | Draft [#121](https://github.com/armydoyun/sudoku/pull/121) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
-| 다음 | 최종 검증 → 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05D 이후·UI 개편은 시작하지 않는다 |
+| 다음 | 최종 HEAD CI 확인 → Draft 해제(자동 머지 금지). 05D 이후·UI 개편은 시작하지 않는다 |
 
 ## C0 — 기준·영향 범위
 
@@ -38,6 +38,18 @@
 - 공용 헬퍼: `shared.js`의 기존 것(`cellList`·`count`·`focus`·`frame`·`holders`·`house`·`join`·`pattern`·`ro`·`targetCells`·`unitList`)만 쓴다. 공개 파일은 `CELL_UNITS`·`unitList`를 더 쓰지 않아 import에서 뺐다. `uniqueness.js`는 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(순환 없음).
 - 비교: `check` 1,418+7 같음, `diff --base` 다른 사례 0, 기준 지문 파일 sha256 불변. 줄 수 1,683 → 1,371(69,009 B) · uniqueness.js 331줄.
 - guard·방어 갈래 코드 단위 확인: UR1~6·히든 렉탱글·BUG+1 사례 41개 × 변이 30종(C1의 21종 + 행에 확정 숫자 후보 더하기 + 해법 id 바꾸기 8종 — UR↔히든 렉탱글 바꿈으로 `FOCUSED_RESULT` 결과 근거 갈래도 교차 확인) 1,230개를 기준 복사본과 현재 코드로 비교 — 다른 것 0(요약에 오류를 담은 132개도 같은 오류). 코퍼스 V8 미실행 갈래 도달: `rectangleIntro`의 "다른 후보도 함께 있어요."(636줄) — 해법 칸 후보를 511로 둔 변이에서 36/36, `explainBug`의 단위별 자리 수가 다른 문장(873줄) — 행에 숫자 후보를 더한 변이에서 5/5. 검출력: examples 순서 한 줄 변이 → 242개 중 203개 차이, BUG 요약 문구 공백 → 110개 중 105개 차이(확인 뒤 되돌림, `check` 같음 재확인).
+
+## 최종 검증 (코드 HEAD `9dc3ad3` — 이후는 문서만)
+
+- lint(`--max-warnings=0`)·typecheck·format:check 통과.
+- unit **525/525**(96초, 같은 컨테이너 4코어 1회 — 05B 기록 121초보다 짧지만 같은 조건의 반복 측정이 아니므로 개선으로 보지 않는다). 시험 수는 05B와 같다(새 시험 없음).
+- browser **189/189**(4분 11초): `hint-scene`의 "XY-Wing: 라이트와 다크에서 세 근거 그룹의 라벨과 외곽선 색이 구분된다"·"유니크 렉탱글: 두 가상 배치는 설명 카드에서만 보여 준다", `hint`·`play-render`·`learning`·`learning-flows` 포함 전체.
+- 설명 출력: `check` 1,418사례+참조 7+isExpertTechnique 55 기준과 같음, `diff --base`(착수 시 `js/` 복사) 다른 사례 0. 기준 지문(`54f8e913…`)·`play-render.golden.json`(`aec98434…`) sha256 불변, `write` 실행 안 함.
+- 기존 시험·fixture·DOM 스냅숏 기대값·단언·timeout 변경 0(`git diff origin/main -- tests/` 0줄).
+- build·build:pages: 배포본 `deploy/index.html` **468,792 B**(pages 468,848 B), 05B 468,645 B(+147 — 모듈 경계 import/export 문), 한도 819,200 B 안.
+- 구조: `hint-explanation.js` 1,793줄·92,936 B → 1,371줄·69,009 B. `explanation/` basic 270 · fish 204 · refs 134 · shared 76 · uniqueness 331 · wings 124줄. 새 모듈은 `logic/grid.js`·`logic/step.js`·`shared.js`만 import — 순환·동적 import·registry·공유 context 없음. 공개 export 5개 그대로.
+- V8 미실행 34범위(CORPUS §1) 중 이 계열: `explainWing` 554·556·562(W-Wing 단위 없음), `rectangleIntro` 636(바닥 칸 없음), `explainBug` 873 두 범위(단위별 자리 수 다름) — 모두 함수 본문을 글자 그대로 옮겼고(기준 복사본과 본문 비교), 변이로 갈래에 닿게 해 기준 복사본과 출력이 같음을 확인(C1·C2). `strongReason` 107(공용, shared.js)·`resultFrame` 123·`briefRule` 2027·2097·2177(SK·kite·ALS)은 이번에 손대지 않은 코드다.
+- 미검증·남은 위험: briefRule guard 실패 갈래(요약이 SUMMARY로 떨어지는 길)는 실제 판 사례가 0이라 출력 비교로는 지켜지지 않고, 조건식을 글자 그대로 둔 것과 변이 비교(Wing 672·유일해 1,230)로만 확인했다. 변이 비교 스크립트는 저장소에 없다(재현은 이 기록의 변이 목록으로). 05B 후속 도구 부채는 아래 그대로.
 
 ## 기술 부채(05B 후속 — 이번 범위 밖, 05F 또는 AICO-09로 이관)
 
