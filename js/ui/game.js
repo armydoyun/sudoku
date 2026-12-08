@@ -7,7 +7,7 @@
 import { button, confirmButton, iconButton, textInput, toggle } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
 import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
-import { CELLS, PEERS } from "../core/sudoku.js";
+import { CELLS } from "../core/sudoku.js";
 import {
   COLORS,
   clearCells,
@@ -24,19 +24,12 @@ import {
   outOfMistakes,
   paintCells,
   restartGame,
-  resetNotes,
-  restoreCheckpoint,
-  saveCheckpoint,
   noteTargets,
   redo,
   undo,
-  unsetNotes,
-  clearAllColors,
-  clearAllNotes,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { levelName } from "./puzzle-names.js";
-import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { josa } from "../core/logic/grid.js";
 import { copyText } from "../app/links.js";
 import { createPlayClock } from "./play-clock.js";
@@ -54,6 +47,9 @@ import { atLastFrame, carriedEliminations as carriedOf, planHint, sameStepScene 
 import { createCellPicker } from "./cell-picker.js";
 import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
 import { cellIndexAt, createGestures, keyActions, stepCell } from "./play-gesture.js";
+import { boardClasses, boardHighlights, candidateCells, drawCell, projectBoard, projectHud } from "./play-board.js";
+import { controlsView, createKeyGuide, drawActions, drawControls } from "./play-controls.js";
+import { createToolCommands } from "./play-tools.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
@@ -535,7 +531,6 @@ export const mountGame = ({
     size: "s",
     onClick: () => selectAll(),
   });
-  // 단축키 자리(kbd)는 키 배치가 키캡으로 채운다(renderKeys)
   // 되돌리기·다시 하기는 나란히 아이콘 버튼(좁은 화면에서도 일시정지와 한 줄). 이름은 툴팁·화면 읽기로
   const undoBtn = iconButton({
     id: "undo",
@@ -579,26 +574,57 @@ export const mountGame = ({
   );
 
   /**
-   * 칸 안 3×3 메모 격자. 자리는 늘 같고(1은 왼쪽 위, 9는 오른쪽 아래) 꺼진 숫자는 빈 칸이다.
-   * @param {number} mask
-   * @param {number} same 강조할 숫자(고른 칸의 값)
+   * 컨트롤 표현(js/ui/play-controls.js): 위 컨트롤을 만들고 명령을 잇는 것은 이 파일이고, 지금 상태에서의 눌림·꺼짐·이름·글은 거기서 정한다.
+   * 단축키 자리(kbd)는 키 배치가 키캡으로 채운다(keyGuide)
    */
-  /** @param {number} mask @param {number} same @param {number} gone 앞 단계에서 지워진 후보 @param {number} inspected */
-  const notesGrid = (mask, same, gone, inspected) =>
-    el(
-      "span",
-      { class: "cell-notes", "aria-hidden": "true" },
-      ...DIGITS.map(d => {
-        const b = 1 << (d - 1);
-        let cls = "";
-        if (gone & b) cls = " is-gone";
-        else if (mask & b) {
-          if (inspected & b) cls = " is-inspected";
-          else if (d === same) cls = " is-same";
-        }
-        return el("span", { class: `note${cls}`, text: (mask | gone) & b ? String(d) : "" });
-      })
-    );
+  const controlRefs = {
+    noteBtn,
+    multiBtn,
+    colorBtn,
+    stripMode,
+    stripModeLabel,
+    toolsBtn,
+    guideMode: $("key-guide-mode"),
+    candidateTools: $("candidate-tools"),
+    candidateMultiBtn,
+    candidateSelectBtn,
+    digitStrip,
+    colorStrip,
+    digitChips,
+    colorChips,
+    colorErase,
+    padEl,
+    activeDigitEl: $("active-digit"),
+    applyDigitBtn,
+    removeBtn,
+    padKeys,
+    eraseKey,
+    undoBtn,
+    redoBtn,
+    pauseBtn,
+    hintBtn,
+    stepBtn,
+    fillBtn,
+    fillAllBtn,
+    unitBtns: [rowBtn, colBtn, boxBtn, allBtn],
+  };
+  const keyGuide = createKeyGuide({
+    rows: $("key-guide-rows"),
+    keyed: [
+      [noteBtn, "NOTE"],
+      [rowBtn, "SELECT_ROW"],
+      [colBtn, "SELECT_COL"],
+      [boxBtn, "SELECT_BOX"],
+      [pauseBtn, "PAUSE"],
+      [hintBtn, "HINT"],
+      [stepBtn, "NEXT_STEP"],
+      [colorBtn, "COLOR"],
+      [stripMode, "CANDIDATE_MAP"],
+      [toolsBtn, "TOOLS"],
+    ],
+    fillAll: fillAllBtn,
+    fillSelected: fillBtn,
+  });
 
   /** 다음 숫자 힌트에서 지금 장면보다 앞 단계들이 지운 후보(칸 → 숫자 비트, js/ui/play-hint-frames.js) */
   const carriedEliminations = () => carriedOf(hintSession.shown);
@@ -623,234 +649,117 @@ export const mountGame = ({
     return DIGITS.map(n => noteKeyState(g, n, shown));
   };
 
-  const render = () => {
-    if (picker.isOpen()) {
-      if (!game || paused || finished || hintSession.shown) picker.close();
-      else picker.refresh();
-    }
-    if (!game) return;
+  /** render 1단계: 열린 입력 선택창은 판이 막히면 닫고, 아니면 지금 상태로 다시 그린다 */
+  const syncPicker = () => {
+    if (!picker.isOpen()) return;
+    if (!game || paused || finished || hintSession.shown) picker.close();
+    else picker.refresh();
+  };
+
+  /**
+   * render 2단계 — 그리기 전에 상태를 바꾸는 유일한 구간: 지금 쓸 수 없게 된 탐색 상태(입력 숫자·메모 빼기)를 거둔다.
+   * 둘 다 이 구간 밖에서는 읽기만 한다(아래 판·컨트롤은 거둔 뒤의 값을 본다)
+   */
+  const dropStaleView = () => {
     if (!digitFirst() || finished) nav.dropActiveDigit();
-    // 이번 그리기의 탐색 상태(읽기). 아래에서 바뀌는 것은 메모 빼기뿐이라 그것은 nav에서 바로 읽는다
+    const canRemove = nav.selection.size > 1 && noteMode();
+    if (!hintSession.shown && !canRemove) nav.dropRemoveNotes();
+  };
+
+  const render = () => {
+    syncPicker();
+    if (!game) return;
+    dropStaleView();
+    // 이번 그리기의 탐색 상태(읽기)
     const { head, selection, activeDigit, candidateMask, digitFocus, pickingColor, multi: multiMode } = nav;
     card.place();
     const g = game;
     const settings = getSettings();
-    // 편집 중에는 늘 겹치는 숫자를 보인다(정답을 모르므로 "정답과 다른 숫자"는 없다)
-    const errors = errorCells(g, editing ? "conflicts" : settings.mistakes);
     const multi = selection.size > 1;
-    const selValue = !multi && head >= 0 ? g.board[head] : 0;
-    const inspected = !colorMode() && !hintSession.shown && !finished && !paused ? (candidateMask ?? 0) : 0;
-    // 숫자 보기 강조는 힌트·색칠·후보 위치 보기·일시정지 동안 쉬었다가 돌아오면 다시 보인다
-    const focused =
-      !colorMode() && !hintSession.shown && !finished && !paused && candidateMask === null ? digitFocus : 0;
-    const peers = new Set(!multi && head >= 0 ? PEERS[head] : []);
-    const carried = carriedEliminations();
-    const shown = shownNotes(g);
-    cells.forEach((cell, i) => {
-      const d = g.board[i];
-      const given = g.puzzle[i] !== 0;
-      const isSelected = selection.has(i);
-      const isHead = i === head;
-      // 직접 정한 메모는 그 의도(자동 정리가 켜져 있으면 불가능한 것은 가린다), 아직 정하지 않은 칸은 자동 후보.
-      // 힌트 앞 단계가 지운 후보는 보이던 메모에서만 옅은 취소선으로 미리 보여 준다.
-      const defined = !d && g.noteDefined[i] === 1;
-      const gone = defined ? (carried.get(i) ?? 0) & shown[i] : 0;
-      const manual = defined ? shown[i] & ~gone : 0;
-      const automatic = defined ? 0 : shown[i];
-      const notes = noteDigits(manual || automatic);
-      const mark = g.colors[i];
-      if (mark) cell.style.setProperty("--mark", `var(--mark-${mark})`);
-      else cell.style.removeProperty("--mark");
-      cell.classList.toggle("has-mark", mark > 0);
-      if (d) cell.textContent = String(d);
-      else if (notes.length || gone)
-        cell.replaceChildren(notesGrid(manual || automatic, settings.highlightSame ? selValue : 0, gone, inspected));
-      else cell.textContent = "";
-      cell.classList.toggle("has-auto-notes", Boolean(automatic));
-      cell.setAttribute(
-        "aria-label",
-        `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
-          `${notes.length ? `, ${automatic ? "자동 후보" : "메모"} ${notes.join(" ")}` : defined && !g.notes[i] ? ", 메모 비움" : ""}` +
-          `${inspected & shown[i] ? `, 강조 후보 ${noteDigits(inspected & shown[i]).join(" ")}` : ""}` +
-          `${errors.has(i) ? ", 실수" : ""}` +
-          `${mark ? `, 색 ${mark}` : ""}${focused && d === focused ? ", 강조" : ""}${multi && isHead ? ", 기준 셀" : ""}`
-      );
-      cell.setAttribute("aria-selected", String(isSelected));
-      cell.tabIndex = !hintSession.shown && i === (head < 0 ? 0 : head) ? 0 : -1;
-      // 편집 중 넣은 숫자는 힌트(주어진 숫자) 모양으로
-      cell.classList.toggle("is-given", given || (editing && d > 0));
-      cell.classList.toggle("has-notes", Boolean(manual));
-      cell.classList.toggle("is-selected", isSelected);
-      cell.classList.toggle("is-head", isHead);
-      cell.classList.toggle("is-peer", peers.has(i));
-      cell.classList.toggle("is-same", settings.highlightSame && selValue !== 0 && d === selValue && !isSelected);
-      cell.classList.toggle("is-digit-focus", focused !== 0 && d === focused);
-      cell.classList.toggle("is-error", errors.has(i));
-      cell.classList.toggle("is-ghosted", hintSession.isGhosted(i));
-    });
-    $("hud-difficulty").textContent = levelName(g.difficulty);
-    $("hud-left-label").textContent = exercise ? "목표" : "남은 칸";
-    $("hud-left").textContent = exercise ? "한 수" : String(emptyCount(g));
-    const limit = exercise ? 0 : settings.mistakeLimit;
-    $("hud-mistakes").textContent = limit ? `${g.mistakes}/${limit}` : String(g.mistakes);
-    // 오답 횟수 숨기기(클래식): 칸은 남겨 두고 숫자만 가린다. 내부 집계와 기록은 그대로다(설계 §6-4)
-    $("hud-mistakes").closest("div")?.classList.toggle("is-invisible", !settings.showMistakes);
-    $("hud-time").closest("div")?.classList.toggle("is-invisible", !settings.showTimer);
-    playClock.renderTime();
-    noteBtn.setAttribute("aria-pressed", String(noteMode()));
-    multiBtn.setAttribute("aria-pressed", String(multiMode));
-    boardEl.classList.toggle("is-note-mode", noteMode());
-    boardEl.classList.toggle("is-multi-selected", multi);
-    boardEl.classList.toggle("is-multi-mode", multiMode);
-    boardEl.classList.toggle("has-digit-focus", focused !== 0);
-    const mode = colorMode() ? "색칠" : noteMode() ? "메모" : "숫자";
-    $("key-guide-mode").textContent = multi
-      ? `${mode} · ${selection.size}칸`
-      : digitFirst() && !colorMode() && activeDigit
-        ? `${mode} · 입력 숫자 ${activeDigit}`
-        : mode;
-    // 색칠 모드: 숫자 현황 자리에 색 견본(자리는 그대로)
-    colorBtn.setAttribute("aria-pressed", String(colorMode()));
-    stripModeLabel.textContent = colorMode() ? "같은 색 선택" : "후보 위치 보기";
-    stripMode.setAttribute("aria-pressed", String(colorMode() ? pickingColor : candidateMask !== null));
-    const viewingCandidates = !colorMode() && !hintSession.shown && !finished && !paused && candidateMask !== null;
-    $("candidate-tools").classList.toggle("is-invisible", !viewingCandidates);
-    candidateMultiBtn.disabled = candidateSelectBtn.disabled = !viewingCandidates;
-    candidateMultiBtn.setAttribute("aria-pressed", String(nav.multiCandidate));
-    boardEl.classList.toggle("is-color-mode", colorMode());
-    boardEl.classList.toggle("is-candidate-view", viewingCandidates);
-    digitStrip.classList.toggle("is-candidate-mode", viewingCandidates);
-    digitStrip.classList.toggle("is-invisible", colorMode());
-    digitStrip.inert = colorMode();
-    colorStrip.classList.toggle("is-invisible", !colorMode());
-    colorStrip.inert = !colorMode();
-    renderKeys(settings.keymap);
     const locked = finished || paused;
-    const arming = digitFirst() && !colorMode() && !multi && !multiMode;
-    const canRemove = multi && noteMode();
-    if (!hintSession.shown && !canRemove) nav.dropRemoveNotes();
-    // 자리를 늘 보인다(꺼진 채) — 감추면 [되돌리기 · 다시 하기 · 전체 채우기] 줄의 오른쪽이 비어 줄이 기울어 보인다
-    removeBtn.disabled = !canRemove || locked || Boolean(hintSession.shown);
-    removeBtn.setAttribute("aria-pressed", String(nav.removeNotes));
-    padEl.classList.toggle("is-digit-first", digitFirst());
-    $("active-digit").textContent =
-      activeDigit && arming && !hintSession.shown && !locked ? `입력 숫자 ${activeDigit}` : "입력 숫자 고르기";
-    applyDigitBtn.disabled = !arming || Boolean(hintSession.shown) || locked || !activeDigit || head < 0;
-    toolsBtn.disabled = stripMode.disabled = locked || Boolean(hintSession.shown) || editing;
+    // 숫자 보기 강조는 힌트·색칠·후보 위치 보기·일시정지 동안 쉬었다가 돌아오면 다시 보인다
+    const { inspected, focused, viewingCandidates } = boardHighlights({
+      quiet: !colorMode() && !hintSession.shown && !finished && !paused,
+      candidateMask,
+      digitFocus,
+    });
+    const shown = shownNotes(g);
+    // 판: 보이는 메모·색·오류·peer·기준 칸·흐린 칸·ARIA·roving tabindex를 한 번에 읽어 칸마다 그린다
+    const views = projectBoard(g, {
+      selection,
+      head,
+      // 편집 중에는 늘 겹치는 숫자를 보인다(정답을 모르므로 "정답과 다른 숫자"는 없다)
+      errors: errorCells(g, editing ? "conflicts" : settings.mistakes),
+      shown,
+      carried: carriedEliminations(),
+      inspected,
+      focused,
+      highlightSame: settings.highlightSame,
+      editing,
+      hinting: Boolean(hintSession.shown),
+      isGhosted: i => hintSession.isGhosted(i),
+    });
+    cells.forEach((cell, i) => drawCell(cell, views[i]));
+    const hud = projectHud(g, {
+      exercise: Boolean(exercise),
+      empty: emptyCount(g),
+      mistakeLimit: settings.mistakeLimit,
+      showMistakes: settings.showMistakes,
+      showTimer: settings.showTimer,
+    });
+    $("hud-difficulty").textContent = hud.difficulty;
+    $("hud-left-label").textContent = hud.leftLabel;
+    $("hud-left").textContent = hud.left;
+    $("hud-mistakes").textContent = hud.mistakes;
+    $("hud-mistakes").closest("div")?.classList.toggle("is-invisible", hud.mistakesInvisible);
+    $("hud-time").closest("div")?.classList.toggle("is-invisible", hud.timeInvisible);
+    playClock.renderTime();
+    for (const [name, on] of Object.entries(
+      boardClasses({
+        noteMode: noteMode(),
+        multi,
+        multiMode,
+        focused,
+        colorMode: colorMode(),
+        viewingCandidates,
+        finished,
+      })
+    ))
+      boardEl.classList.toggle(name, on);
+    const controls = controlsView({
+      g,
+      shown,
+      selection,
+      head,
+      colorMode: colorMode(),
+      noteMode: noteMode(),
+      multiMode,
+      pickingColor,
+      candidateMask,
+      multiCandidate: nav.multiCandidate,
+      viewingCandidates,
+      removeNotes: nav.removeNotes,
+      activeDigit,
+      digitFocus,
+      digitFirst: digitFirst(),
+      locked,
+      finished,
+      hinting: Boolean(hintSession.shown),
+      editing,
+      eliminates: eliminates(),
+      finding: hintSession.finding,
+      noteKey: n => noteKeyState(g, n, shown),
+    });
+    drawControls(controlRefs, controls, () => keyGuide.render(settings.keymap));
     // 관리 창이 열려 시계가 멈춘 동안에는 판을 가리고 접근성 트리에서도 뺀다(창을 닫으면 그대로 돌아온다)
     const hidden = locked || (playClock.covered() && !editing);
     boardWrap.classList.toggle("is-covered", playClock.covered() && !editing && !locked);
     boardEl.inert = hidden;
     if (hidden) boardEl.setAttribute("aria-hidden", "true");
     else boardEl.removeAttribute("aria-hidden");
-    // 다 푼 판: 결과 카드 뒤에 색칠이 남아 보이지 않게(css: .board.is-finished .cell-mark)
-    boardEl.classList.toggle("is-finished", finished);
-    renderDigits(g, locked, shown);
-    undoBtn.disabled = finished || g.history.length === 0;
-    redoBtn.disabled = finished || g.future.length === 0;
-    const eraseLabel = colorMode() ? "색 지우기" : noteMode() ? "후보 메모 지우기" : "지우기";
-    eraseKey.setAttribute("aria-label", eraseLabel);
-    eraseKey.title = eraseLabel;
-    for (const b of padKeys) {
-      const n = Number(b.dataset.value);
-      b.setAttribute(
-        "aria-label",
-        colorMode()
-          ? `색 ${n} ${pickingColor ? "칸 선택" : "칠하기"}`
-          : arming
-            ? `입력 숫자 ${n} 선택`
-            : `${n} ${noteMode() ? "메모" : "넣기"}`
-      );
-      b.disabled =
-        locked ||
-        Boolean(hintSession.shown) ||
-        (colorMode() ? n > COLORS || (pickingColor && !g.colors.includes(n)) : multi && !noteMode());
-      const noteState = noteMode() && !arming ? noteKeyState(g, n, shown) : null;
-      if (noteState) {
-        b.setAttribute("aria-pressed", noteState.pressed);
-        b.setAttribute("aria-label", noteState.label);
-        b.title = noteState.label;
-      } else {
-        if (arming) b.setAttribute("aria-pressed", String(n === activeDigit));
-        else b.removeAttribute("aria-pressed");
-        b.removeAttribute("title");
-      }
-    }
-    for (const b of [pauseBtn, hintBtn, stepBtn, fillBtn, fillAllBtn]) b.disabled = locked || editing;
-    hintBtn.disabled ||= eliminates() || hintSession.finding === "digit";
-    stepBtn.disabled ||= hintSession.finding === "step";
-    fillAllBtn.disabled ||= eliminates() || Boolean(hintSession.shown);
-    fillBtn.disabled ||= fillAllBtn.disabled || ![...selection].some(i => !g.board[i] && !g.noteDefined[i]);
-    for (const b of [colorBtn, ...colorChips, colorErase]) b.disabled = locked || Boolean(hintSession.shown) || editing;
-    for (const [i, chip] of colorChips.entries()) {
-      chip.setAttribute("aria-label", `색 ${i + 1} ${pickingColor ? "칸 선택" : "칠하기"}`);
-      chip.disabled ||= pickingColor && !g.colors.includes(i + 1);
-    }
-    colorErase.disabled ||= pickingColor;
-    for (const b of [eraseKey, noteBtn, multiBtn, rowBtn, colBtn, boxBtn, allBtn])
-      b.disabled = locked || Boolean(hintSession.shown);
-    eraseKey.disabled ||= pickingColor;
-    noteBtn.disabled ||= editing || eliminates();
+    drawActions(controlRefs, controls);
     card.renderNav(locked, getSettings().hintDetail === "brief");
     viewSave.queue();
-  };
-
-  /**
-   * 숫자 현황은 배치 수만, 후보 위치 보기는 실제 보이는 칸 수만 센다.
-   * @param {Game} g @param {boolean} locked @param {number[]} shown
-   */
-  const renderDigits = (g, locked, shown) => {
-    const placed = digitCells(g);
-    const { candidateMask, digitFocus } = nav;
-    digitChips.forEach((chip, k) => {
-      const d = k + 1;
-      const bit = 1 << k;
-      const viewingNotes = candidateMask !== null;
-      const count = viewingNotes ? candidateCells(shown, bit).length : placed[d].length;
-      const meta = /** @type {HTMLElement} */ (chip.querySelector(".btn-meta"));
-      meta.textContent = viewingNotes ? `${count}칸` : `${count}/9`;
-      const label = viewingNotes ? `후보 ${d}, ${count}칸` : `${d}, ${count}개 배치, 위치 강조`;
-      chip.setAttribute("aria-label", label);
-      chip.title = label;
-      chip.setAttribute("aria-pressed", String(viewingNotes ? Boolean(candidateMask & bit) : digitFocus === d));
-      chip.disabled = locked || Boolean(hintSession.shown);
-    });
-  };
-
-  /** 키 배치가 바뀌었을 때만: 게임 화면 키보드 안내와 패드 버튼의 단축키 표시 */
-  let keysFor = /** @type {unknown} */ (null);
-  /** @param {import("../input/keymap.js").Keymap} keymap */
-  const renderKeys = keymap => {
-    if (keysFor === keymap) return;
-    keysFor = keymap;
-    $("key-guide-rows").replaceChildren(
-      ...keyGuideRows(keymap).map(([label, caps]) =>
-        el("div", {}, el("span", { class: "keys-label", text: label }), ...caps)
-      )
-    );
-    /** @type {Array<[HTMLButtonElement, import("../input/keymap.js").ActionId]>} */
-    const withKeys = [
-      [noteBtn, "NOTE"],
-      [rowBtn, "SELECT_ROW"],
-      [colBtn, "SELECT_COL"],
-      [boxBtn, "SELECT_BOX"],
-      [pauseBtn, "PAUSE"],
-      [hintBtn, "HINT"],
-      [stepBtn, "NEXT_STEP"],
-      [colorBtn, "COLOR"],
-      [stripMode, "CANDIDATE_MAP"],
-      [toolsBtn, "TOOLS"],
-    ];
-    // 버튼 안 단축키는 첫 번째 키를 키캡으로(tetri-sharp와 같은 모양 — 화살표 키는 아이콘)
-    for (const [btn, id] of withKeys) {
-      const code = keymap[id][0];
-      btn.querySelector("kbd")?.replaceChildren(...(code ? [keycap(code)] : []));
-    }
-    const fillCode = keymap.FILL[0];
-    fillAllBtn.querySelector("kbd")?.replaceChildren(...(fillCode ? [keycap(fillCode)] : []));
-    fillBtn
-      .querySelector("kbd")
-      ?.replaceChildren(...(fillCode ? [textcap("Shift"), el("span", { text: "+" }), keycap(fillCode)] : []));
   };
 
   /** @param {number} i @param {boolean} [additive] */
@@ -912,9 +821,6 @@ export const mountGame = ({
     cells[head].focus({ preventScroll: true });
     announce(kind === "row" ? `${r + 1}행 선택` : kind === "col" ? `${c + 1}열 선택` : "상자 선택");
   };
-
-  /** 강조 후보 중 하나 이상이 보이는 빈칸 @param {number[]} shown @param {number} bits */
-  const candidateCells = (shown, bits) => shown.flatMap((mask, i) => (mask & bits ? [i] : []));
 
   /** @param {number} digit @param {boolean} extend */
   const inspectCandidate = (digit, extend) => {
@@ -1328,79 +1234,61 @@ export const mountGame = ({
     if (!game || editing || paused || finished || hintSession.shown) return;
     const g = game;
     const dialog = /** @type {HTMLDialogElement} */ ($("play-tools"));
+    /**
+     * 도구 명령(js/ui/play-tools.js): 창을 연 이 판(g)에 대한 "창 닫기 → 변경 → 저장 → 안내 → render"의 실행. 아래는 창을 짜는 일(버튼·글·구역)이다
+     */
+    const tools = createToolCommands({
+      g,
+      close: () => dialog.close(),
+      save: saveGame,
+      say: clearHint,
+      render,
+      announce,
+      fill: doFill,
+      autoCandidates: () => getSettings().autoCandidates,
+      setAutoCandidates: onAutoCandidates,
+      copy: copyText,
+      practicing: () => Boolean(exercise),
+      begin: next => api.start(next, exercise ? { guide, intro } : undefined),
+      manage,
+      setFavorite: result.favorite,
+    });
     const targets = [...nav.selection].filter(i => !g.board[i] && !g.puzzle[i]);
     const fillSelection = button({
       label: "선택 채우기",
       disabled: !targets.some(i => !g.noteDefined[i]) || eliminates(),
-      onClick: () => {
-        dialog.close();
-        doFill(true);
-      },
+      onClick: () => tools.fill(true),
     });
     const fillAll = button({
       id: "fill-all-notes",
       label: "전체 후보 채우기",
       disabled: eliminates(),
-      onClick: () => {
-        dialog.close();
-        doFill(false);
-      },
+      onClick: () => tools.fill(false),
     });
     const recalculate = button({
       id: "recalculate-notes",
       label: "선택한 후보 다시 계산",
       disabled: !targets.length || eliminates(),
-      onClick: () => {
-        dialog.close();
-        if (!resetNotes(g, targets)) return;
-        saveGame(g);
-        clearHint("선택한 칸의 후보를 다시 계산했어요.");
-        render();
-      },
+      onClick: () => tools.recalculate(targets),
     });
     const release = button({
       id: "unset-notes",
       label: "선택한 메모 해제",
       disabled: !targets.some(i => g.noteDefined[i]) || eliminates(),
-      onClick: () => {
-        dialog.close();
-        if (!unsetNotes(g, targets)) return;
-        saveGame(g);
-        clearHint(
-          getSettings().autoCandidates
-            ? "선택한 칸의 메모를 해제했어요. 자동 후보가 다시 보여요."
-            : "선택한 칸의 메모를 해제했어요. 자동 후보 보기를 켜면 가능한 후보가 보여요."
-        );
-        render();
-      },
+      onClick: () => tools.release(targets),
     });
     const automatic = toggle({
       id: "auto-candidates",
       checked: getSettings().autoCandidates,
-      onChange: on => {
-        onAutoCandidates(on);
-        render();
-      },
+      onChange: on => tools.automatic(on),
     });
-    const checkpoint = () => {
-      saveCheckpoint(g);
-      saveGame(g);
-      dialog.close();
-      announce("체크포인트를 저장했어요");
-    };
     const savePoint = g.checkpoint
-      ? confirmButton({ label: "체크포인트 교체", confirmLabel: "정말 교체", onConfirm: checkpoint })
-      : button({ label: "체크포인트 저장", onClick: checkpoint });
+      ? confirmButton({ label: "체크포인트 교체", confirmLabel: "정말 교체", onConfirm: tools.checkpoint })
+      : button({ label: "체크포인트 저장", onClick: tools.checkpoint });
     const restorePoint = button({
       label: "체크포인트로 돌아가기",
       disabled: !g.checkpoint,
-      onClick: () => {
-        dialog.close();
-        if (!restoreCheckpoint(g)) return;
-        saveGame(g);
-        clearHint("체크포인트로 돌아왔어요. 되돌리기로 복원 전 상태로 돌아갈 수 있어요.");
-        render();
-      },
+      onClick: tools.restore,
     });
     // 한꺼번에 지우기(8-05·8-06): 판 전체에 적용하고 되돌리기 한 번으로 돌아온다
     const autoShown = getSettings().autoCandidates;
@@ -1411,25 +1299,13 @@ export const mountGame = ({
       id: "clear-all-colors",
       label: "색칠 모두 지우기",
       disabled: !g.colors.some(Boolean),
-      onClick: () => {
-        dialog.close();
-        if (!clearAllColors(g)) return;
-        saveGame(g);
-        clearHint("모든 색칠을 지웠어요. 숫자와 메모는 그대로예요. 되돌리기로 돌아갈 수 있어요.");
-        render();
-      },
+      onClick: tools.clearColors,
     });
     const eraseNotes = button({
       id: "clear-all-notes",
       label: "메모 모두 지우기",
       disabled: !hasNotes || Boolean(g.practiceCandidates),
-      onClick: () => {
-        dialog.close();
-        if (!clearAllNotes(g)) return;
-        saveGame(g);
-        clearHint("모든 메모를 지웠어요. 자동 후보도 비워 둬요. 되돌리기로 돌아갈 수 있어요.");
-        render();
-      },
+      onClick: tools.clearNotes,
     });
     // 퍼즐 문자열 복사(8-09): 81자리, 0은 빈칸. 후보·색·정답·시간은 담지 않는다.
     // 결과는 창 아래 알림 칸에. 클립보드가 막히면 설명 글 자리에 직접 복사할 글 칸을 겹쳐 보인다(빈 자리를 따로 두지 않는다)
@@ -1445,17 +1321,14 @@ export const mountGame = ({
         id,
         label,
         onClick: async () => {
-          const text = cellsToCopy.join("");
-          const ok = await copyText(text);
+          const { text, ok, notice } = await tools.copy(cellsToCopy);
           copyField.classList.toggle("is-invisible", ok);
           copyHelp.classList.toggle("is-invisible", !ok);
           if (!ok) {
             copyField.value = text;
             copyField.select();
           }
-          toolsNotice.textContent = ok
-            ? "복사했어요. 0은 빈칸이에요."
-            : "복사하지 못했어요. 글 칸의 81자리를 직접 복사해 주세요.";
+          toolsNotice.textContent = notice;
         },
       });
     const copySection = exercise
@@ -1472,18 +1345,7 @@ export const mountGame = ({
         ];
     /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 처음부터만(다른 연습은 결과 카드의 다음 연습) */
     const manageSection = () => {
-      const fail = (/** @type {string} */ text) => {
-        dialog.close();
-        clearHint(text);
-        announce(text);
-      };
-      const restartAction = async () => {
-        dialog.close();
-        if (await manage.restart(g)) {
-          api.start(g, exercise ? { guide, intro } : undefined);
-          announce(exercise ? "이 연습을 처음부터 다시 해요" : "같은 판을 처음부터 다시 풀어요");
-        } else fail("처음부터 다시 풀지 못했어요. 지금 판은 그대로예요.");
-      };
+      const restartAction = tools.restart;
       const restart = hasProgress(g)
         ? confirmButton({
             id: "restart-puzzle",
@@ -1506,28 +1368,18 @@ export const mountGame = ({
       const other = button({
         id: "other-puzzle",
         label: g.daily ? "일반 퍼즐로 바꾸기" : "같은 난이도의 다른 판",
-        onClick: async () => {
-          dialog.close();
-          clearHint("새 퍼즐을 만드는 중…");
-          if (!(await manage.other(g))) fail("새 퍼즐을 만들지 못했어요. 지금 판은 그대로예요.");
-        },
+        onClick: tools.other,
       });
       const archive = button({
         id: "archive-puzzle",
         label: "보관하고 메뉴로",
-        onClick: async () => {
-          dialog.close();
-          if (!(await manage.archive(g))) fail("보관하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
-        },
+        onClick: tools.archive,
       });
       const discard = confirmButton({
         id: "discard-puzzle",
         label: "삭제하고 메뉴로",
         confirmLabel: "정말 삭제",
-        onConfirm: async () => {
-          dialog.close();
-          if (!(await manage.discard(g))) fail("판을 지우지 못했어요. 지금 판은 그대로예요.");
-        },
+        onConfirm: tools.discard,
       });
       const liked = result.isFavorite(g);
       const favorite = button({
@@ -1536,20 +1388,7 @@ export const mountGame = ({
         icon: "star",
         class: "btn-toggle",
         "aria-pressed": String(liked),
-        onClick: async () => {
-          const done = await result.favorite(g, !liked);
-          dialog.close();
-          const text =
-            done === "ok"
-              ? liked
-                ? "즐겨찾기를 해제했어요."
-                : "원본 퍼즐을 즐겨찾기에 넣었어요."
-              : done === "full"
-                ? "즐겨찾기가 가득 찼어요."
-                : "즐겨찾기를 저장하지 못했어요.";
-          clearHint(text);
-          announce(text);
-        },
+        onClick: () => tools.favorite(liked),
       });
       return [
         el("h3", { class: "records-subtitle", text: "이 판" }),
@@ -1899,7 +1738,7 @@ export const mountGame = ({
       $("hud-mistakes").textContent = "0";
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
-      renderKeys(getSettings().keymap);
+      keyGuide.render(getSettings().keymap);
       for (const chip of digitChips) {
         chip.disabled = true;
         chip.setAttribute("aria-pressed", "false");

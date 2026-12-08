@@ -1,0 +1,257 @@
+// 컨트롤 표현(js/ui/play-controls.js, AICO-04E E2): 읽기 값 → 버튼·숫자 현황·후보 위치·색 견본의 눌림·꺼짐·이름·글의 계약.
+// DOM 쓰기와 키 안내는 browser/play-render(화면 스냅숏)가 고정한다. 누르면 무엇을 하는가는 여기 없다(play-input·game.js).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createGame, displayedNotes, place, serializeGame } from "../../js/core/game.js";
+import { controlsView } from "../../js/ui/play-controls.js";
+
+/** @typedef {Parameters<typeof controlsView>[0]} Input */
+
+/** 기본 읽기 값: 숫자 모드, 아무것도 고르지 않았다 @param {import("../../js/core/game.js").Game} g @param {Partial<Input>} [over] @returns {Input} */
+const input = (g, over = {}) => ({
+  g,
+  shown: displayedNotes(g),
+  selection: new Set(),
+  head: -1,
+  colorMode: false,
+  noteMode: false,
+  multiMode: false,
+  pickingColor: false,
+  candidateMask: null,
+  multiCandidate: false,
+  viewingCandidates: false,
+  removeNotes: false,
+  activeDigit: 0,
+  digitFocus: 0,
+  digitFirst: false,
+  locked: false,
+  finished: false,
+  hinting: false,
+  editing: false,
+  eliminates: false,
+  finding: null,
+  noteKey: n => ({ pressed: "false", label: `메모키 ${n}` }),
+  ...over,
+});
+const empty = (/** @type {import("../../js/core/game.js").Game} */ g) => g.puzzle.indexOf(0);
+
+test("숫자 모드: 패드는 '넣기', 되돌리기·다시 하기는 기록이 있을 때만, 눌림 없음", () => {
+  const g = createGame(4242, "medium");
+  const v = controlsView(input(g));
+  assert.deepEqual(
+    v.pad.map(p => p.label),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `${n} 넣기`)
+  );
+  assert.ok(v.pad.every(p => !p.disabled && p.pressed === null && p.title === null));
+  assert.equal(v.guideMode, "숫자");
+  assert.equal(v.eraseLabel, "지우기");
+  assert.equal(v.undoDisabled, true);
+  assert.equal(v.redoDisabled, true);
+  place(g, empty(g), g.solution[empty(g)]);
+  const after = controlsView(input(g));
+  assert.equal(after.undoDisabled, false);
+  assert.equal(after.redoDisabled, true);
+  assert.equal(
+    controlsView(input(g, { finished: true, locked: true })).undoDisabled,
+    true,
+    "결과 뒤에는 되돌릴 수 없다"
+  );
+  assert.deepEqual(
+    [after.notePressed, after.multiPressed, after.colorPressed, after.stripPressed],
+    ["false", "false", "false", "false"]
+  );
+});
+
+test("숫자 우선: 고른 숫자만 눌림, '입력 숫자 n 선택', 적용 버튼은 칸이 있을 때만", () => {
+  const g = createGame(4242, "medium");
+  const at = empty(g);
+  const base = input(g, { digitFirst: true, activeDigit: 4, selection: new Set([at]), head: at });
+  const v = controlsView(base);
+  assert.equal(v.pad[3].pressed, "true");
+  assert.equal(v.pad[2].pressed, "false");
+  assert.equal(v.pad[0].label, "입력 숫자 1 선택");
+  assert.equal(v.activeDigitText, "입력 숫자 4");
+  assert.equal(v.applyDisabled, false);
+  assert.equal(v.guideMode, "숫자 · 입력 숫자 4");
+  assert.equal(v.padDigitFirst, true);
+  // 아직 숫자를 안 골랐거나 칸이 없으면 적용 꺼짐, 안내는 "고르기"
+  assert.equal(controlsView({ ...base, activeDigit: 0 }).applyDisabled, true);
+  assert.equal(controlsView({ ...base, activeDigit: 0 }).activeDigitText, "입력 숫자 고르기");
+  assert.equal(controlsView({ ...base, head: -1, selection: new Set() }).applyDisabled, true);
+  // 여러 칸·다중 선택 모드는 고르는 중이 아니다(패드가 '넣기'로 돌아온다)
+  const multi = controlsView({ ...base, selection: new Set([at, at + 1]) });
+  assert.equal(multi.applyDisabled, true);
+  assert.equal(multi.pad[0].label, "1 넣기");
+  assert.equal(multi.pad[0].pressed, null);
+  assert.equal(multi.guideMode, "숫자 · 2칸");
+  assert.equal(controlsView({ ...base, multiMode: true }).applyDisabled, true);
+  // 일시정지·힌트 중에는 안내가 되돌아간다
+  assert.equal(controlsView({ ...base, locked: true }).activeDigitText, "입력 숫자 고르기");
+  assert.equal(controlsView({ ...base, hinting: true }).activeDigitText, "입력 숫자 고르기");
+});
+
+test("메모 모드: 숫자 키는 core가 정한 눌림·이름을 따르고(메모 모드일 때만 부른다), 메모 빼기는 여러 칸일 때만", () => {
+  const g = createGame(4242, "medium");
+  const at = empty(g);
+  const calls = [];
+  const noteKey = (/** @type {number} */ n) => {
+    calls.push(n);
+    return { pressed: n === 2 ? "mixed" : "true", label: `후보 ${n}` };
+  };
+  controlsView(input(g, { noteKey }));
+  assert.deepEqual(calls, [], "숫자 모드는 메모 키 상태를 묻지 않는다");
+  const v = controlsView(input(g, { noteMode: true, noteKey, selection: new Set([at]), head: at }));
+  assert.deepEqual(calls, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(v.pad[1], { disabled: false, label: "후보 2", pressed: "mixed", title: "후보 2" });
+  assert.equal(v.eraseLabel, "후보 메모 지우기");
+  assert.equal(v.guideMode, "메모");
+  assert.equal(v.notePressed, "true");
+  assert.equal(v.removeDisabled, true);
+  // 여러 칸에서는 숫자 패드가 꺼진다(메모는 켜져 있다)
+  const multi = controlsView(input(g, { noteMode: true, noteKey, selection: new Set([at, at + 1]), head: at }));
+  assert.equal(multi.removeDisabled, false);
+  assert.equal(multi.pad[0].disabled, false);
+  const numberMulti = controlsView(input(g, { selection: new Set([at, at + 1]), head: at }));
+  assert.equal(numberMulti.pad[0].disabled, true, "숫자 모드 여러 칸에는 숫자를 넣지 못한다");
+  assert.equal(numberMulti.removeDisabled, true);
+  // 숫자 우선 + 메모 모드는 '고르는 중'이라 메모 키 이름을 쓰지 않는다
+  calls.length = 0;
+  const arming = controlsView(input(g, { noteMode: true, digitFirst: true, activeDigit: 3, noteKey }));
+  assert.deepEqual(calls, []);
+  assert.equal(arming.pad[2].pressed, "true");
+  // 메모 빼기 눌림은 읽기 값 그대로
+  assert.equal(controlsView(input(g, { removeNotes: true })).removePressed, "true");
+});
+
+test("색칠 모드: 숫자 현황은 감추고 색 견본을 보이며, 칸 선택 중에는 칠한 색만 켠다", () => {
+  const g = createGame(4242, "medium");
+  g.colors[0] = 2;
+  const color = controlsView(input(g, { colorMode: true }));
+  assert.equal(color.digitStripInvisible, true);
+  assert.equal(color.colorStripInvisible, false);
+  assert.equal(color.stripLabel, "같은 색 선택");
+  assert.equal(color.stripPressed, "false");
+  assert.equal(color.guideMode, "색칠");
+  assert.equal(color.eraseLabel, "색 지우기");
+  assert.deepEqual(
+    color.pad.map(p => p.disabled),
+    [false, false, false, false, false, false, true, true, true],
+    "색은 6가지"
+  );
+  assert.equal(color.pad[0].label, "색 1 칠하기");
+  assert.deepEqual(
+    color.colorChips.map(c => c.label),
+    [1, 2, 3, 4, 5, 6].map(n => `색 ${n} 칠하기`)
+  );
+  assert.equal(controlsView(input(g)).colorStripInvisible, true);
+  // 같은 색 선택 중: 칠한 색(2)만 켜고, 지우기는 끈다
+  const picking = controlsView(input(g, { colorMode: true, pickingColor: true }));
+  assert.equal(picking.stripPressed, "true");
+  assert.deepEqual(
+    picking.colorChips.map(c => c.disabled),
+    [true, false, true, true, true, true]
+  );
+  assert.equal(picking.colorChips[1].label, "색 2 칸 선택");
+  assert.equal(picking.pad[1].label, "색 2 칸 선택");
+  assert.equal(picking.colorEraseDisabled, true);
+  assert.equal(picking.eraseDisabled, true);
+  assert.equal(color.colorEraseDisabled, false);
+  // 편집 중에는 색칠을 쓰지 않는다
+  const editing = controlsView(input(g, { colorMode: true, editing: true }));
+  assert.equal(editing.colorDisabled, true);
+  assert.ok(editing.colorChips.every(c => c.disabled));
+});
+
+test("후보 위치 보기: 숫자 현황이 칸 수·눌림을 바꾸고, 도구는 보일 때만 켠다", () => {
+  const g = createGame(4242, "medium");
+  const shown = displayedNotes(g, { autoCandidates: true });
+  const mask = 1 << 4; // 5
+  const normal = controlsView(input(g));
+  assert.match(normal.digits[0].meta, /^\d\/9$/);
+  assert.match(normal.digits[0].label, /^1, \d개 배치, 위치 강조$/);
+  assert.equal(normal.candidateToolsInvisible, true);
+  assert.equal(normal.candidateToolsDisabled, true);
+  assert.equal(normal.stripPressed, "false");
+  const focused = controlsView(input(g, { digitFocus: 3 }));
+  assert.deepEqual(
+    focused.digits.map(d => d.pressed),
+    ["false", "false", "true", "false", "false", "false", "false", "false", "false"]
+  );
+  const v = controlsView(input(g, { shown, candidateMask: mask, viewingCandidates: true, multiCandidate: true }));
+  const count = shown.filter(m => m & mask).length;
+  assert.equal(v.digits[4].meta, `${count}칸`);
+  assert.equal(v.digits[4].label, `후보 5, ${count}칸`);
+  assert.equal(v.digits[4].pressed, "true");
+  assert.equal(v.digits[3].pressed, "false");
+  assert.equal(v.candidateToolsInvisible, false);
+  assert.equal(v.candidateToolsDisabled, false);
+  assert.equal(v.digitStripCandidateMode, true);
+  assert.equal(v.multiCandidatePressed, "true");
+  assert.equal(v.stripPressed, "true");
+  // 후보 위치 보기를 켠 채 힌트·일시정지·색칠이면 도구는 가린다(강조값은 읽기 값에 남아 돌아오면 다시 보인다)
+  const hidden = controlsView(input(g, { shown, candidateMask: mask, viewingCandidates: false, hinting: true }));
+  assert.equal(hidden.candidateToolsInvisible, true);
+  assert.equal(hidden.stripPressed, "true");
+  assert.equal(hidden.digits[4].meta, `${count}칸`);
+});
+
+test("잠금·힌트·편집·후보 제거 연습·힌트 찾는 중이 컨트롤을 어떻게 끄는가", () => {
+  const g = createGame(4242, "medium");
+  const at = empty(g);
+  /** @param {Partial<Input>} o */
+  const off = o => {
+    const v = controlsView(input(g, { selection: new Set([at]), head: at, ...o }));
+    return Object.entries({
+      pause: v.pauseDisabled,
+      hint: v.hintDisabled,
+      step: v.stepDisabled,
+      fill: v.fillDisabled,
+      fillAll: v.fillAllDisabled,
+      color: v.colorDisabled,
+      note: v.noteDisabled,
+      unit: v.unitDisabled,
+      erase: v.eraseDisabled,
+      strip: v.stripDisabled,
+      pad: v.pad.every(p => p.disabled),
+      digits: v.digits.every(d => d.disabled),
+    })
+      .filter(([, disabled]) => disabled)
+      .map(([name]) => name);
+  };
+  assert.deepEqual(off({}), [], "평소에는 모두 켜짐(칸을 골랐다)");
+  const all = ["pause", "hint", "step", "fill", "fillAll", "color", "note", "unit", "erase", "strip", "pad", "digits"];
+  assert.deepEqual(off({ locked: true }), all, "일시정지·결과: 전부");
+  assert.deepEqual(
+    off({ hinting: true }),
+    ["fill", "fillAll", "color", "note", "unit", "erase", "strip", "pad", "digits"],
+    "힌트 보는 중: 힌트·일시정지 버튼은 남는다(카드가 쥔다)"
+  );
+  assert.deepEqual(
+    off({ editing: true }),
+    ["pause", "hint", "step", "fill", "fillAll", "color", "note", "strip"],
+    "직접 입력: 숫자 판은 그대로, 힌트·메모·색칠·일시정지는 쓰지 않는다"
+  );
+  assert.deepEqual(off({ eliminates: true }), ["hint", "fill", "fillAll", "note"], "후보 제거 연습");
+  assert.deepEqual(off({ finding: "digit" }), ["hint"], "다음 숫자를 찾는 중");
+  assert.deepEqual(off({ finding: "step" }), ["step"], "다음 한 수를 찾는 중");
+  // 후보 채우기(선택): 고른 칸에 채울 빈칸이 없으면 꺼짐
+  assert.equal(controlsView(input(g)).fillDisabled, true);
+  const given = g.puzzle.findIndex(d => d !== 0);
+  assert.equal(controlsView(input(g, { selection: new Set([given]), head: given })).fillDisabled, true);
+  g.noteDefined[at] = 1;
+  assert.equal(controlsView(input(g, { selection: new Set([at]), head: at })).fillDisabled, true, "이미 메모한 칸");
+});
+
+test("컨트롤 상태 계산은 판·읽기 값을 바꾸지 않는다", () => {
+  const g = createGame(4242, "medium");
+  const at = empty(g);
+  g.colors[at] = 1;
+  const before = JSON.stringify(serializeGame(g));
+  const selection = new Set([at, at + 1]);
+  const shown = displayedNotes(g, { autoCandidates: true });
+  const copy = [...shown];
+  controlsView(input(g, { selection, shown, noteMode: true, candidateMask: 2 }));
+  assert.equal(JSON.stringify(serializeGame(g)), before);
+  assert.deepEqual([...selection], [at, at + 1]);
+  assert.deepEqual(shown, copy);
+});
