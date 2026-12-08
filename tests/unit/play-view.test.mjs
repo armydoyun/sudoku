@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPlayView } from "../../js/ui/play-view.js";
+import { normalizeView } from "../../js/core/game.js";
 
 /** 읽기 조회 둘을 바꿀 수 있게 만든다 */
 const setup = (/** @type {{ eliminates?: boolean, digitFirst?: boolean }} */ o = {}) => {
@@ -152,4 +153,112 @@ test("후보 위치 보기: 켤 때만 처음 숫자를 묻고, 0(고른 숫자 
   assert.equal(asked, 1, "끌 때는 처음 숫자를 묻지 않는다");
   nav.toggleCandidateView(() => 9);
   assert.equal(nav.candidateMask, 1 << 8);
+});
+
+test("capture: 입력 숫자는 숫자 우선일 때만, 후보 보기는 strip·candidateMask·candidateMap으로 적는다", () => {
+  const { env, nav } = setup();
+  nav.selectGroup([4, 2], 2);
+  nav.toggleActiveDigit(6);
+  nav.toggleCandidateView(() => 0);
+  assert.deepEqual(nav.capture(), {
+    head: 2,
+    selection: [4, 2],
+    mode: "value",
+    multi: false,
+    digitFocus: 0,
+    strip: true,
+    candidateMask: 0,
+    activeColor: 0,
+    activeDigit: 0,
+  });
+  env.digitFirst = true;
+  assert.equal(nav.capture().activeDigit, 6);
+  nav.setColorMode(true);
+  const color = nav.capture();
+  assert.equal(color.strip, false, "색칠 모드의 strip은 색 고르기");
+  assert.equal(color.candidateMap, true, "색칠 모드에서 켜 둔 후보 보기는 candidateMap");
+  nav.toggleCandidateView(() => 0);
+  assert.equal("candidateMap" in nav.capture(), false);
+});
+
+test("apply: 재개 때 입력 숫자는 0, 후보 제거 연습은 메모 모드, 후보 보기는 null/0/candidateMap을 되살린다", () => {
+  {
+    const { env, nav } = setup({ digitFirst: true });
+    nav.toggleActiveDigit(5);
+    env.eliminates = true;
+    nav.apply(/** @type {any} */ (normalizeView({ head: 3, selection: [8, 3], mode: "value", activeDigit: 4 })));
+    assert.equal(nav.activeDigit, 0, "재개 후 첫 칸 누르기는 선택");
+    assert.equal(nav.mode, "note", "후보 제거 연습은 숫자 모드로 돌아가지 않는다");
+    assert.deepEqual(order(nav), [8, 3]);
+    assert.equal(nav.head, 3);
+    assert.equal(nav.candidateMask, null, "strip이 없으면 꺼짐");
+  }
+  {
+    const { nav } = setup();
+    nav.apply(/** @type {any} */ (normalizeView({ head: 1, strip: true, candidateMask: 0 })));
+    assert.equal(nav.candidateMask, 0, "켜 둔 채 고른 숫자가 없던 보기는 0으로");
+    nav.apply(/** @type {any} */ (normalizeView({ head: 1, mode: "color", strip: true, candidateMask: 0 })));
+    assert.equal(nav.candidateMask, null, "색칠 모드의 strip은 색 고르기라 후보 보기가 아니다");
+    assert.equal(nav.pickingColor, true);
+    nav.apply(/** @type {any} */ (normalizeView({ head: 1, mode: "color", candidateMap: true, candidateMask: 0 })));
+    assert.equal(nav.candidateMask, 0, "candidateMap이면 색칠 모드에서도 후보 보기");
+    assert.equal(nav.pickingColor, false);
+    nav.apply(/** @type {any} */ (normalizeView({ head: 1, mode: "note", multi: true, digitFocus: 7 })));
+    assert.equal(nav.multi, true);
+    assert.equal(nav.digitFocus, 7);
+  }
+});
+
+test("capture → normalizeView → apply 왕복은 저장 맥락을 그대로 되살린다(입력 숫자 제외)", () => {
+  const { nav } = setup({ digitFirst: true });
+  nav.selectGroup([30, 31, 32], 31);
+  nav.setNoteMode(true);
+  nav.setMulti(true);
+  nav.toggleDigitFocus(2);
+  nav.toggleCandidateView(() => 4);
+  nav.toggleActiveDigit(9);
+  const saved = normalizeView(nav.capture());
+  const { nav: back } = setup({ digitFirst: true });
+  back.apply(/** @type {any} */ (saved));
+  assert.deepEqual(back.capture(), { ...saved, activeDigit: 0 });
+});
+
+test("reset은 모드·강조를 처음으로 돌리고 선택은 건드리지 않는다(기본 모드는 후보 제거 연습이면 메모)", () => {
+  const { env, nav } = setup({ digitFirst: true });
+  nav.selectGroup([1, 2], 2);
+  nav.setColorMode(true);
+  nav.togglePicking();
+  nav.toggleActiveDigit(3);
+  nav.toggleDigitFocus(3);
+  nav.setMulti(true);
+  nav.toggleRemoveNotes();
+  nav.toggleCandidateView(() => 1);
+  nav.toggleMultiCandidate();
+  nav.reset();
+  assert.deepEqual(
+    {
+      mode: nav.mode,
+      activeDigit: nav.activeDigit,
+      removeNotes: nav.removeNotes,
+      pickingColor: nav.pickingColor,
+      candidateMask: nav.candidateMask,
+      multiCandidate: nav.multiCandidate,
+      digitFocus: nav.digitFocus,
+      multi: nav.multi,
+    },
+    {
+      mode: "value",
+      activeDigit: 0,
+      removeNotes: false,
+      pickingColor: false,
+      candidateMask: null,
+      multiCandidate: false,
+      digitFocus: 0,
+      multi: false,
+    }
+  );
+  assert.deepEqual(order(nav), [1, 2]);
+  env.eliminates = true;
+  nav.reset();
+  assert.equal(nav.mode, "note");
 });

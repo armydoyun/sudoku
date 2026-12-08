@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-04B — 탐색 상태·view 저장 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04B) |
-| Status | IN PROGRESS — B1(탐색 상태 소유권) 완료. B2·B3·04A 후속 남음 |
+| Status | IN PROGRESS — B1(탐색 상태 소유권)·B2(저장·복원 계약) 완료. B3·04A 후속 남음 |
 | Branch | `claude/determined-allen-eto329` → `main` |
 | Base SHA | `202f247` (main; 04A PR #112 병합 확인) |
-| PR | Draft PR 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
-| 다음 | B2(저장·복원 계약 시험) → B3(지연 저장 분리) → 04A 후속 → 최종 검증·Draft 해제(자동 머지 금지). 04C·UI 개편은 시작하지 않는다 |
+| PR | Draft [#113](https://github.com/armydoyun/sudoku/pull/113) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
+| 다음 | B3(지연 저장 분리) → 04A 후속 → 최종 검증·Draft 해제(자동 머지 금지). 04C·UI 개편은 시작하지 않는다 |
 
 기준선(변경 전 `202f247`, 별도 워크트리): unit 429 통과, browser 171 통과(전부 1회).
 
@@ -25,3 +25,17 @@
 
 - lint·typecheck·format:check 통과. `unit/play-view` 6개(새) 통과. unit candidates·game·progress·settings·compat-v3·play-clock·design-rules + play-view = 107 통과.
 - browser play·convenience·progress·storage·layout·hint·hint-scene = 103 통과(1회).
+
+## B2 — 탐색 상태 저장·복원 (완료)
+
+- 코드: 저장·복원 경로는 B1에서 소유자와 함께 옮겼다(`capture`·`apply`·`reset`·`restoreSelection`). B2는 그 경로의 계약을 고정하고 보존 근거를 적는다. `PlayView` 모양·`normalizeView`·v4 저장 형식은 그대로.
+- 보존 근거:
+  - 힌트 동결: `showHint` 진입(`hs = { …, view: captureView() }`)이 힌트 직전 맥락을 잡고, 힌트 중 `captureView()`는 `hs.view`를 돌려준다 → 힌트 중 저장·떠나기도 힌트 직전 맥락. `clearHint`는 `hs`를 비우기 전에 `nav.restoreSelection(hs.view)`(기준 셀·선택 순서). 모드·강조는 힌트가 바꾸지 않으므로 되돌리지 않는다(원래 코드와 같음).
+  - 재개: `start`는 `nav.reset()` → `clearHint()` → (연습 완료 검사) → `nav.apply(view)` 또는 첫 빈칸 `selectOnly` → `savedView` 기록 → render 순서 그대로. `apply`는 입력 숫자 0, 후보 제거 연습이면 "value"→"note", `pickingColor`는 색칠 모드에서만, `candidateMask`는 `candidateMap || (!color && strip) || mask`일 때만 값(그 외 null) — 0(켜 두었지만 고른 숫자 없음)과 null(꺼짐)을 구별한다.
+  - `capture`: 입력 숫자는 숫자 우선일 때만, `strip`은 색칠 모드면 `pickingColor` 아니면 `candidateMask !== null`, `candidateMap`은 색칠 모드 + 후보 보기를 켜 둔 때만, `activeColor`는 0.
+- 시험(새): `unit/play-view` 4개 — capture 모양·apply(재개 입력 숫자 0, 연습 메모 모드, null/0/candidateMap)·capture→normalizeView→apply 왕복·reset(선택 보존, 기본 모드). `browser/progress` "탐색 맥락 동결(AICO-04B)" 1개 — 선택 순서 [b, c, a]·기준 셀 a, 힌트 중 판 선택 0칸이어도 저장 맥락은 힌트 직전 것, 닫으면 선택·기준 셀 복원, 힌트를 연 채 떠났다 이어서 열면 힌트 직전 맥락. 변이 확인: `captureView`를 `nav.capture()`만 쓰게 바꾸면 이 시험이 실패한다(되돌림).
+
+### B2 검증
+
+- unit/play-view 10개, compat-v3·progress·game 47개 통과.
+- browser progress·play·hint·storage 64개 통과(1회, 새 시험 포함).
