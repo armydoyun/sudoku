@@ -324,3 +324,138 @@ test("완료 재시도: 오늘 날짜는 다시 시도할 때마다 새로 읽�
     globalThis.Date = RealDate;
   }
 });
+
+test("다른 탭 읽기: 화면의 판(game.current) 칸이 바뀌면 충돌, 화면이 다른 판이면 현재 칸을 새로 읽고, 강제 인수는 이 탭의 판을 쓴다", async () => {
+  const area = shared();
+  const a = openTab(area, "A");
+  const b = openTab(area, "B");
+  const g = plain();
+  const p = practice();
+  // 이 탭이 연 연습 판의 칸(화면이 바뀔 때 쓰는 판)과 현재 칸의 판
+  assert.equal(await a.session.activate(p, { wanted: always }), p);
+  a.session.persistGame(g);
+  await flush();
+  const calls = { settings: 0, refreshed: 0 };
+  /** @param {() => Game | null} playing */
+  const view = playing => ({
+    playing,
+    settingsChanged: () => void calls.settings++,
+    refreshed: () => void calls.refreshed++,
+  });
+
+  // 다른 탭이 설정과 현재 칸을 바꿨다
+  b.session.saveSettings(normalizeSettings({ scheme: "dark" }));
+  await b.session.activate(other(), { wanted: always });
+  await flush();
+  a.session.syncOtherTabs(view(() => g));
+  assert.equal(calls.settings, 1);
+  assert.equal(a.session.settings().scheme, "dark");
+  assert.equal(calls.refreshed, 1);
+  assert.equal(a.store.status, "conflict", "화면의 판 칸을 다른 탭이 바꿨으면 덮어쓰지 않고 멈춘다");
+  assert.equal(a.store.conflictId, KEYS.current);
+  assert.equal(a.session.saved(), g);
+
+  assert.equal(await a.session.takeOver(always), true);
+  assert.equal(stored(area, KEYS.current).attemptId, "a-plain", "이 탭의 판으로 다시 쓴다");
+  assert.equal(a.store.status, "clean");
+
+  // 화면은 연습 판(game.current ≠ 현재 칸): 다른 탭의 현재 칸을 그대로 받아들인다
+  await b.session.activate(other("a-other-2"), { wanted: always });
+  await flush();
+  a.session.syncOtherTabs(view(() => p));
+  assert.equal(a.session.saved()?.attemptId, "a-other-2");
+  assert.equal(a.store.status, "clean");
+});
+
+test("저널이 남아 있으면 다른 탭의 변경은 전환 잠금 안에서(복구한 값으로) 읽는다", async () => {
+  const area = shared();
+  // 브라우저처럼 전환을 잠금(Web Locks)의 차례로 미룬다
+  /** @type {Promise<unknown>} */
+  let tail = Promise.resolve();
+  const locks = {
+    request: (/** @type {string} */ _name, /** @type {() => unknown} */ fn) => (tail = tail.then(fn, fn)),
+  };
+  const { session } = openTab(area, "A", locks);
+  const next = { n: 1, tab: "B" };
+  area.data.set(
+    KEYS.journal,
+    JSON.stringify({
+      expect: { n: 0, tab: "" },
+      next,
+      writes: { [KEYS.settings]: JSON.stringify(normalizeSettings({ scheme: "dark" })) },
+    })
+  );
+  let refreshed = 0;
+  session.syncOtherTabs({ playing: () => null, settingsChanged: () => {}, refreshed: () => void refreshed++ });
+  assert.equal(refreshed, 0, "저널이 있으면 바로 읽지 않는다");
+  await flush();
+  assert.equal(refreshed, 1);
+  assert.equal(session.settings().scheme, "dark", "복구가 끝까지 쓴 값을 읽는다");
+  assert.equal(area.data.has(KEYS.journal), false);
+});
+
+test("미저장 백업: 저장하지 못한 현재 판·연습 판·설정은 메모리 값으로, 읽지 못한 현재 판은 보관함 원소로 담는다", async () => {
+  const area = shared();
+  const { session } = openTab(area);
+  const g = plain();
+  const p = practice();
+  area.failing = true;
+  session.persistGame(g);
+  session.persistGame(p);
+  session.saveSettings(normalizeSettings({ scheme: "dark" }));
+  await flush();
+  const bad = { v: 99 };
+  /** @type {Record<string, unknown>} */
+  const data = { [KEYS.current]: bad, [KEYS.library]: [] };
+  session.overlayBackup(data);
+  assert.deepEqual(data[KEYS.library], [bad]);
+  assert.equal(/** @type {{ attemptId: string }} */ (data[KEYS.current]).attemptId, "a-plain");
+  assert.equal(
+    /** @type {{ attemptId: string }} */ (data[practiceKey(/** @type {string} */ (p.practice))]).attemptId,
+    "a-practice"
+  );
+  assert.equal(/** @type {{ scheme: string }} */ (data[KEYS.settings]).scheme, "dark");
+  assert.equal(area.data.size, 0, "저장소에는 쓰지 않는다");
+});
+
+test("다시 열기 직전(leave): 판·설정을 더 쓰지 않고 다른 탭의 변경도 읽지 않는다", async () => {
+  const area = shared();
+  const { session } = openTab(area);
+  session.leave();
+  session.persistGame(plain());
+  session.saveSettings(normalizeSettings({ scheme: "dark" }));
+  await flush();
+  assert.equal(area.data.has(KEYS.current), false);
+  assert.equal(area.data.has(KEYS.settings), false);
+  let refreshed = 0;
+  session.syncOtherTabs({ playing: () => null, settingsChanged: () => {}, refreshed: () => void refreshed++ });
+  await flush();
+  assert.equal(refreshed, 0);
+  assert.equal(await session.activate(plain(), { wanted: always }), null);
+});
+
+test("다른 탭 읽기: 이 탭이 저장하지 못한 값(pending)이 먼저이고, 손상된 원문은 기본값으로 읽기 전에 따로 남긴다", async () => {
+  const area = shared();
+  const a = openTab(area, "A");
+  const mine = normalizeSettings({ scheme: "light" });
+  area.failing = true;
+  a.session.saveSettings(mine);
+  await flush();
+  area.failing = false;
+  // 다른 탭이 설정을 바꾸고, 기록 칸에는 읽을 수 없는 글자를 남겼다
+  area.data.set(KEYS.settings, JSON.stringify(normalizeSettings({ scheme: "dark" })));
+  area.data.set(KEYS.records, "{broken");
+  let changed = 0;
+  a.session.syncOtherTabs({ playing: () => null, settingsChanged: () => void changed++, refreshed: () => {} });
+  assert.equal(changed, 0, "기다리는 설정은 다시 읽지 않는다");
+  assert.equal(a.session.settings(), mine);
+  assert.deepEqual(a.session.records(), normalizeRecords(null, LEVELS), "손상된 기록은 기본값으로 읽는다");
+  await flush();
+  const kept = JSON.parse(area.data.get(KEYS.unreadable) ?? "[]");
+  assert.ok(
+    kept.some((/** @type {{ key: string, text: string }} */ e) => e.key === KEYS.records && e.text === "{broken"),
+    "원문은 따로 남긴다"
+  );
+  assert.equal(await a.store.retry(), true);
+  assert.equal(stored(area, KEYS.settings).scheme, "light", "다시 저장은 이 탭의 마지막 값");
+});

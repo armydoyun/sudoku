@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-03D — 저장 세션 소유권 및 전환 ([설계서](../AICO_03_BLUEPRINT.md) §4) |
-| Status | IN PROGRESS — D1(소유권)·D2(전환·완료 계약) 완료. D3 진행 전 |
+| Status | IN PROGRESS — D1(소유권)·D2(전환·완료 계약)·D3(다른 탭·백업·문서) 완료. 최종 HEAD CI는 GitHub 확인 전까지 미검증 |
 | Branch | `claude/amazing-newton-55oa2h` → `main` |
 | Base SHA | `f206b0e` (main; AICO-03C PR #108 병합 확인) |
 | PR | Draft [PR #109](https://github.com/armydoyun/sudoku/pull/109) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
-| 다음 | D2(전환·완료 계약과 03C 후속) → D3(다른 탭·백업 계약) → 문서 → 최종 HEAD CI → Draft 해제(자동 머지 금지). 03E는 시작하지 않는다 |
+| 다음 | 최종 HEAD CI 확인 → Draft 해제 → 조율자 검토·병합(자동 머지 금지). 03E는 그 뒤에만 |
 
 기준선(변경 전 `f206b0e`): unit 395 통과, browser 171 통과.
 
@@ -50,4 +50,48 @@
 - 시험 추가: `unit/completion`(+2) "같은 퍼즐이라도 시도 ID가 다른…", "오늘 날짜는 계획마다 한 번…"(읽기 순서와 재계획). 기존 completion 시험은 입력의 `today`만 함수로(단언 그대로). `unit/session`(+7): 막힌 저장소(denied)의 메모리 열기·quota에서 보관할 진행이 있으면 열지 않음, 생성 취소와 전환의 경합(전환 안·뒤 각 한 번 묻기), 완료 거절 → fallback·백업 재생(처음 완료 시각)·다시 저장 한 번, 두 탭 같은 시도 완료, 미뤄진 연속 끊기(winEpoch), 지우기·다시 시작(같은 객체·되살리지 않음), 자정을 넘긴 완료 재시도(가짜 시계: 날짜는 새로, 완료 시각은 처음).
 - ROADMAP: 03C 병합(PR #108)·03D 진행(PR #109).
 - 검증(D2 작업 트리): lint·typecheck·format 통과, unit 408 통과(395 + completion 2 + session 11), browser storage·cycle·lifecycle·progress·learning·learning-flows 76 통과.
+
+## D3 — 다른 탭·백업·다시 열기
+
+| 메서드 | 원래(main) | 화면 연결(main에 남김) |
+| --- | --- | --- |
+| `syncOtherTabs(view)` | `syncOtherTabs`·`readOtherTabs` | `tabView`: `playing: () => game.current`, `settingsChanged`(applyScheme·applyPad·game.refresh), `refreshed`(메뉴면 refreshHome, refreshCalendar). storage 이벤트 병합(`syncQueued`·setTimeout 0)과 focus·visibilitychange → `checkDay` 순서는 main 그대로 |
+| `takeOver(wanted)` | `takeOver` | main `takeOver`가 부를 때의 generation을 잡아 넘기고, `mountSaveStatus`의 `onTakeOver`에 연결 |
+| `overlayBackup(data)` | `exportBackup`의 overlay 콜백 | `exportBackup`: 게임 화면이면 `game.persist()` 뒤 `downloadBackup(store, session.overlayBackup)` |
+| `leave()` | `reloadApp`의 `leaving = true` | `reloadApp`: `session.leave()` 뒤 `location.reload()` |
+
+- 보존: 저널이 남아 있으면 전환 잠금 안에서(복구한 뒤) 읽는다, pending 키는 다시 읽지 않는다(이 탭의 값 우선), 화면의 판(`game.current`) 칸이 바뀌면 덮어쓰지 않고 충돌, 화면이 다른 판이면 현재 칸을 새로 읽는다(`game.current`와 `saved`를 같다고 가정하지 않는다), 같은 시도 중복 완료·백업 재생(처음 완료 시각), leaving 뒤 읽기·쓰기 없음.
+- 시험 추가 `unit/session`(+5): 다른 탭 읽기(충돌·강제 인수·game.current≠현재 칸), 저널 잠금 안 읽기(가짜 Web Locks), 미저장 백업(현재·연습·설정·읽지 못한 현재 판), leave, pending 우선·손상 원문 보존.
+- 문서: 기능 지도("게임 세션·완료"·"저장·다중 탭·복원"·"기록·보관·백업" 행), 계약 색인 K1·K5·K8에 `js/app/session.js`·`unit/session`.
+
+## 최종 검증(로컬, D3 작업 트리)
+
+- lint·typecheck·format 통과, unit 413 통과(기준 395 + completion 2 + session 16), build·build:pages 성공(447.1 KB).
+- browser 전체 171 중 170 통과, 1 실패: `browser/learning` "퀴즈 재개(7-5)"의 414행 — 답한 직후 `page.reload()`가 비동기 퀴즈 저장(전환·Web Locks)보다 먼저 일어나 4번째 답이 남지 않았다(`.is-correct` 대기 시간 초과).
+  - 원인 판단: 이 변경과 무관한 기존 시험 경합. 퀴즈 저장 경로(`saveQuiz` 본문·keepAsync·전환 수)는 그대로이고, **변경 없는 `origin/main`에서도 같은 행·같은 증상으로 재현**했다.
+  - 재실행 결과(원인 해결이 아니다): `learning.test.mjs` 전체 HEAD 3회 중 1회·main 3회 중 0회 실패, 같은 시험 단독을 HEAD·main 동시에 10회씩(같은 부하) HEAD 0회·main 1회 실패. 합계 HEAD 1/13, main 1/13.
+  - 같은 모양(저장 직후 읽기)의 시험은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md) "검사 결과"에서 UI-06 간헐 실패 점검 대상으로 남아 있다. 시험·타임아웃은 바꾸지 않았다.
+- 판정은 최종 HEAD의 CI(all checks pass)로 한다.
+
+## main에 남은 저장 접근(조사 결과와 근거)
+
+main에는 세션 상태의 대입·Map/Set 변경이 없다(`saved`·`library`·`pendingPractice`·`records` 등 식별자 자체가 없다). 남은 `store` 사용과 이유:
+
+- `createStore` 한 인스턴스·`previewRecovery`·남은 저널 쓰기: 초기화 순서의 권위(세션 생성보다 먼저여야 한다).
+- `play`의 `store.status === "conflict"`·`store.conflictId`: 화면 결정(메뉴로·저장 상태 창 열기). store 자체 상태를 읽기만.
+- `startPractice`·`startLesson`의 `store.read(key)`: 이어 할 판을 찾는 읽기 전용 조회(학습 흐름 — 03E 검토 대상).
+- `favoritesNow`·`historyNow`·`setFavorite`·`removeFromHistory`: 세션 상태와 무관한 독립 전환(설계서 D2가 허용).
+- `store.quarantined` 시작 알림, `mountSaveStatus({ store })`: 화면.
+
+## 결과 요약
+
+- 크기: `js/main.js` 1596 → 1126줄, `js/app/session.js` 656줄(머리·타입 56, 시작 읽기·상태 선언 49, 판 저장 56, 판을 여는 전환 120, 완료 65, 지우기·다시 시작·실패·고정 168, 다른 탭·백업·다시 열기 101, 읽기·반환 41 — 주석 포함). 한 책임(저장 세션)만 담고 화면·generation을 모른다.
+- 의존 방향: main → app/session → app/{persistence, practice-slots(타입), completion(타입), backup, settings, attempt, links, daily-date, storage} · core. session을 import하는 것은 main뿐. 새 순환 없음(기존 `ui/components ↔ ui/dom`만, AICO-07 대상).
+- 공개 API: 읽기 10개(`settings`·`records`·`course`·`skills`·`quiz`·`saved`·`archived`·`isArchived`·`findSaved`·`waitingPractice`), 작업 메서드 16개(D1~D3 표). 범용 setter·내부 Map 노출 없음.
+
+## 남은 위험·미검증
+
+- 전환 본문은 그대로 옮겼으므로 기존 동작(예: 전환이 쓴 뒤 `wanted()`가 false면 저장소에는 쓰였지만 projection은 갱신하지 않음)도 그대로다 — `unit/session` "생성 취소와 저장 전환의 경합"이 이 현행 동작을 고정한다. 바꿀지는 별도 결정.
+- `normalizeRecords`는 0ms 일일 기록을 버린다(기존 정규화). 실제 플레이에서는 생기지 않는 값이라 시험은 저장된 원문으로 확인했다.
+- 실제 브라우저 quota·Web Locks 경합은 `browser/storage`의 기존 시험 범위만큼만 확인했다(새 브라우저 시험은 추가하지 않음).
 
