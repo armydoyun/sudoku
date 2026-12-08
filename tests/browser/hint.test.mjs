@@ -420,3 +420,83 @@ test("힌트(S03, 5-5): 틀린 숫자 여러 개를 힌트로 지우면 되돌�
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test("힌트 요청 경쟁(AICO-04C): 찾는 중에 다른 종류를 누르면 앞 응답은 버리고 새 힌트만 보인다. 같은 판 상태는 한 번만 세고, 다른 판으로 옮기면 늦은 응답이 새 판을 바꾸지 않는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  // 힌트 요청은 종류별로 붙잡아 두었다가 테스트가 놓아줄 때 Worker에 보낸다. 실제로 답이 온 수를 종류별로 센다
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    /** @type {Record<string, Array<() => void>>} */
+    const held = { hint: [], nextStep: [] };
+    window.__answers = { hint: 0, nextStep: 0 };
+    Worker.prototype.postMessage = function (message, ...args) {
+      const task = message?.task;
+      if (task !== "hint" && task !== "nextStep") return post.call(this, message, ...args);
+      this.addEventListener("message", e => {
+        if (e.data?.id === message.id) window.__answers[task] += 1;
+      });
+      held[task].push(() => post.call(this, message, ...args));
+    };
+    addEventListener("test-release", e => held[e.detail].splice(0).forEach(send => send()));
+  });
+  await page.reload();
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  const { puzzle } = await openPuzzle(page);
+  await cell(page, puzzle.indexOf(0)).click();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "null"));
+  const release = (/** @type {string} */ task) =>
+    page.evaluate(t => dispatchEvent(new CustomEvent("test-release", { detail: t })), task);
+  const answered = (/** @type {string} */ task, /** @type {number} */ n) =>
+    page.waitForFunction(([t, k]) => window.__answers[t] >= k, /** @type {[string, number]} */ ([task, n]));
+  const card = page.locator("#hint-card");
+
+  // 다음 숫자를 찾는 중에 다음 한 수를 눌렀다 → 찾는 중은 다음 한 수
+  await page.keyboard.press("h");
+  await page.locator("#hint-feedback").filter({ hasText: "찾는 중" }).waitFor();
+  assert.deepEqual(
+    [await page.locator("#hint").isDisabled(), await page.locator("#hint-step").isDisabled()],
+    [true, false]
+  );
+  await page.keyboard.press("g");
+  assert.deepEqual(
+    [await page.locator("#hint").isDisabled(), await page.locator("#hint-step").isDisabled()],
+    [false, true]
+  );
+  // 앞(다음 숫자) 응답이 먼저 와도 버린다: 카드도, 찾는 중 해제도 없다
+  await release("hint");
+  await answered("hint", 1);
+  await page.waitForTimeout(200);
+  assert.equal(await card.isHidden(), true, "버린 응답은 힌트를 띄우지 않는다");
+  assert.match(await hintFeedback(page), /찾는 중/);
+  assert.equal(await page.locator("#hint-step").isDisabled(), true);
+  assert.equal((await saved()).hints, 0);
+  await release("nextStep");
+  await waitHint(page);
+  assert.equal(await page.locator("#hint-step").isDisabled(), false);
+  assert.equal((await saved()).hints, 1);
+
+  // 같은 판 상태에서 닫고 다른 종류를 다시 열어도 힌트 횟수는 한 번
+  await page.keyboard.press("Escape");
+  assert.equal(await card.isHidden(), true);
+  await page.keyboard.press("h");
+  await release("hint");
+  await waitHint(page);
+  assert.equal((await saved()).hints, 1, "같은 판 상태는 한 번만 센다");
+
+  // 찾는 중에 다른 판으로 옮겼다: 늦은 응답이 새 판에 힌트를 띄우거나 횟수를 바꾸지 않는다
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("g");
+  await page.locator("#hint-feedback").filter({ hasText: "찾는 중" }).waitFor();
+  await page.keyboard.press("Escape");
+  assert.doesNotMatch(await hintFeedback(page), /찾는 중/, "닫으면 찾는 중 표시를 지운다");
+  await page.keyboard.press("Escape");
+  await page.locator("body[data-screen='menu']").waitFor();
+  const next = await openPuzzle(page, SEED + 1);
+  await release("nextStep");
+  await page.waitForTimeout(400);
+  assert.equal(await card.isHidden(), true, "새 판에 늦은 힌트가 뜨지 않는다");
+  assert.deepEqual(await boardDigits(page), next.puzzle, "새 판은 그대로");
+  assert.equal((await saved())?.hints ?? 0, 0, "새 판의 힌트 횟수는 0");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

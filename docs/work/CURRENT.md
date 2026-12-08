@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-04C — 힌트 요청·장면·적용 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04C) |
-| Status | IN PROGRESS — C1(장면 계획) 완료. C2(요청·상태 소유권)·C3(표시·적용) 대기 |
+| Status | IN PROGRESS — C1(장면 계획)·C2(요청·상태 소유권) 완료. C3(표시·적용) 대기 |
 | Branch | `claude/aico-04c-session-0rcgj9` → `main` |
 | Base SHA | `5a5198f` (main; 04B PR #113 병합 확인) |
-| PR | 첫 Push 뒤 Draft PR 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
-| 다음 | C2 → C3 → 최종 검증·Draft 해제(자동 머지 금지). 04D·UI 개편은 시작하지 않는다 |
+| PR | Draft [#114](https://github.com/armydoyun/sudoku/pull/114) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
+| 다음 | C3 → 최종 검증·Draft 해제(자동 머지 금지). 04D·UI 개편은 시작하지 않는다 |
 
 기준선(변경 전 `5a5198f`, 별도 워크트리): unit 447 통과, browser 173 통과(전부 1회).
 
@@ -25,3 +25,17 @@
 
 - lint·typecheck·format 통과. unit 전체 453 통과(447 + 6).
 - browser hint·hint-scene·learning·learning-flows 59 통과(1회).
+
+## C2 — 요청·상태 소유권 (완료)
+
+- 실제 결합(조사): 요청 쪽 `hintAbort`·`hintTicket`·`findingHintType`은 `hintForward`(시작·결과 검사)·`cancelHintRequest`(취소)만 쓰고, render는 `findingHintType`으로 힌트 버튼을 끈다. `hs`는 약 70곳에서 읽히지만(입력 차단 조건·render·힌트 nav) 쓰기는 `applyFoundHint`(열기)·`clearHint`(닫기)·장면 이동 세 곳·근거 보기·자세히/요약 전환뿐이다. `lastHintState`는 `applyFoundHint`(집계)와 `prepare`·`edit`·`start`(잊기), `ghosted`는 `showHint`(그림 결과)·`clearHint`(비우기)·render(`is-ghosted`)뿐이다. 즉 요청·보이는 힌트·횟수는 한 묶음으로 바뀌고 읽기만 흩어져 있다.
+- 새 소유자 `js/ui/play-hint.js` `createHintSession({ request? })`(DOM 없음, 기본 계산은 `generate-client` `requestHint`): 위 여섯 상태를 모두 옮겼다. 읽기 `shown`(얼린 객체 — 밖에서 바꾸면 TypeError)·`finding`·`ghosted`, 명령 `begin(type)` → `ask(game, fresh)`·`cancel()`(찾는 중이었는가)·`open`·`goTo`(범위 맞춤)·`showEvidence`·`replan`·`ghost`·`close()`(직전 맥락 반환)·`tally(revision)`·`forget()`. 범용 setter 없음, `game.js`에 같은 상태의 복제 없음.
+- 순서 보존: `begin`은 번호 증가·찾는 중 표시만 하고, `game.js`가 "힌트를 찾는 중…"을 쓰고 render한 뒤 `ask`가 AbortController를 만들어 계산을 맡긴다(원래 순서). 결과 검사는 번호 일치 → `fresh()`(`game === targetGame` → `noteRevision` → `!paused` → `!finished` → `!editing`, 원래 `||` 사슬 순서) — 번호가 다르면 `fresh`를 부르지 않는다. 결과: `found`(찾는 중 해제 → `applyFoundHint`), `none`(힌트 없음 또는 같은 번호의 오래된 판 → 찾는 중 해제·"찾는 중" 글 지우기·render), `failed`(실패 안내·render), `dropped`(번호가 다르거나 AbortError — 아무것도 안 함, 같은 번호의 AbortError도 원래처럼 찾는 중을 건드리지 않는다). 다른 종류를 새로 찾을 때 앞 요청은 원래처럼 취소하지 않고 결과만 버린다. 연습 판의 동기 경로(`checkPractice` → `applyFoundHint`)는 요청을 거치지 않아 그대로.
+- 힌트 직전 맥락: `applyFoundHint`가 `open({ …, view: captureView() })` — 인자를 먼저 계산하므로 이미 다른 종류 힌트를 보던 중이면 그 힌트의 `view`가 이어진다(원래와 같음). `clearHint`는 `close()`가 돌려준 맥락으로 `nav.restoreSelection`. `captureView`는 `hintSession.shown?.view ?? nav.capture()`(04B의 play-view·play-view-save 재사용).
+- 횟수: `applyFoundHint`의 `counts && hintSession.tally(revision)` — 비운 메모 안내(cleared)는 `tally`를 부르지 않아 기억도 바꾸지 않는다(원래 `counts && revision !== lastHintState`의 단락 평가와 같음, S13-F1). `prepare`·`edit`·`start`의 `lastHintState = ""` → `forget()` 같은 자리.
+- 시험(새): `unit/play-hint` 7개 — 요청 하나(그리기 전에는 계산을 맡기지 않음), 취소(신호 abort·늦은 성공/실패/AbortError 버림·새 요청 보존·새 요청 없이 닫은 뒤 늦은 성공 버림), 요청 경쟁(앞 요청 신호 그대로·응답 순서 바뀌어도), 다른 판·상태(같은 번호면 none, 검사는 응답 뒤 한 번), 보이는 힌트(얼림·범위·replan·close), 횟수(tally·forget), 실제 Worker 연결(가짜 Worker로 취소 시 Worker 종료·늦은 답 버림·새 Worker). `browser/hint` "힌트 요청 경쟁(AICO-04C)" 1개 — 찾는 중 다른 종류(앞 응답 먼저 와도 카드·찾는 중 해제 없음, 버튼 상태), 같은 판 상태 재열기 횟수 1, 찾는 중 다른 판으로 옮긴 뒤 늦은 응답이 새 판을 바꾸지 않음. 이 브라우저 시험은 기준 `5a5198f`에서도 통과(동작 보존). 변이 확인: 번호 검사 제거(unit 2개·browser 1개 실패), 취소 시 번호 유지(1), AbortError를 실패로(1), abort 호출 제거(2), 같은 판 중복 허용(1) — 모두 되돌림.
+
+### C2 검증
+
+- lint·typecheck·format 통과. unit 전체 460 통과(453 + 7).
+- browser hint·hint-scene·learning·learning-flows·play·progress·convenience 103 통과(1회, 새 시험 포함). S13-F1(`convenience` "메모 모두 지우기 직후 힌트(S13-F1)"), S07 힌트 복귀(`play` "S07 후보 합집합", `progress` "탐색 맥락 동결(AICO-04B)"), Worker 취소(`hint` "힌트(S03·S05)…", "힌트를 찾는 중에 숫자를 넣으면…") 포함.
