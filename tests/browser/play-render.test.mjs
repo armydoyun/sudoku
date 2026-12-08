@@ -90,6 +90,13 @@ const openGame = async ({
 
 const empties = g => g.puzzle.flatMap((d, i) => (d ? [] : [i]));
 const key = (page, k) => page.keyboard.press(k);
+/** 고른 칸 번호(칸 순서) */
+const selectedCells = page =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.cell[aria-selected="true"]')].map(e =>
+      Number(/** @type {HTMLElement} */ (e).dataset.index)
+    )
+  );
 
 test("판·메모·후보·색·후보 위치·다중 선택: 시나리오마다 같은 화면", async () => {
   const { ctx, page, errors, g } = await openGame();
@@ -119,9 +126,14 @@ test("판·메모·후보·색·후보 위치·다중 선택: 시나리오마다
   await check("전체 선택", page);
   await key(page, "Escape");
   await page.locator("#multi-select").click();
-  await cell(page, a)
-    .click({ modifiers: ["Shift"] })
-    .catch(() => {});
+  // Esc 뒤 남은 한 칸(d)에 Shift+클릭으로 a를 더한다. 클릭 실패를 삼키지 않고, 의도한 선택이 됐는지 먼저 확인한다(04F)
+  assert.equal(await page.locator("#multi-select").getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await selectedCells(page), [d]);
+  await cell(page, a).click({ modifiers: ["Shift"] });
+  assert.deepEqual(
+    await selectedCells(page),
+    [a, d].sort((x, y) => x - y)
+  );
   await check("다중 선택 모드", page);
   await page.locator("#multi-select").click();
   await key(page, "k");

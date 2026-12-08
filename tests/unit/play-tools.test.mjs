@@ -170,6 +170,45 @@ test("저장 쪽이 던져도 진행 중인 판은 바뀐 채 그대로고, 그 
   assert.equal(g.board[a], g.solution[a], "진행은 그대로");
 });
 
+test("메모 해제: 자동 후보 설정은 저장한 뒤에 읽는다(04E 이전 openTools 순서, 04F)", () => {
+  /** @type {string[]} */
+  const reads = [];
+  const { g, log, tools } = setup({
+    autoCandidates: () => {
+      reads.push(`read:auto 뒤 ${log.at(-1)}`);
+      log.push("read:auto");
+      return true;
+    },
+  });
+  const [a] = empties(g);
+  toggleNote(g, a, g.solution[a]);
+  tools.release([a]);
+  assert.deepEqual(log, [
+    "close",
+    "save",
+    "read:auto",
+    "say:선택한 칸의 메모를 해제했어요. 자동 후보가 다시 보여요.",
+    "render",
+  ]);
+  assert.deepEqual(reads, ["read:auto 뒤 save"]);
+  // 저장이 던지면 설정을 읽지도 안내하지도 않는다(원래와 같다)
+  reads.length = 0;
+  const thrown = setup({
+    save: () => {
+      throw new Error("저장 거절");
+    },
+    autoCandidates: () => {
+      reads.push("read:auto");
+      return false;
+    },
+  });
+  const [b] = empties(thrown.g);
+  toggleNote(thrown.g, b, thrown.g.solution[b]);
+  assert.throws(() => thrown.tools.release([b]), /저장 거절/);
+  assert.deepEqual(thrown.log, ["close"]);
+  assert.deepEqual(reads, []);
+});
+
 test("명령은 창을 연 그 판에만 한다", () => {
   const { g, tools } = setup();
   const other = createGame(31, "easy");

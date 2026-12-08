@@ -88,11 +88,14 @@ export const createToolCommands = ({
     release(targets) {
       close();
       if (!unsetNotes(g, targets)) return;
-      changed(
+      // 원래 순서 그대로: 저장한 뒤에 자동 후보 설정을 읽어 안내한다(changed(글)로 쓰면 글을 정하는 읽기가 저장보다 앞선다)
+      save(g);
+      say(
         autoCandidates()
           ? "선택한 칸의 메모를 해제했어요. 자동 후보가 다시 보여요."
           : "선택한 칸의 메모를 해제했어요. 자동 후보 보기를 켜면 가능한 후보가 보여요."
       );
+      render();
     },
     /** 저장한 뒤에 닫는다(저장이 실패해도 창과 판 상태는 session이 알린다) */
     checkpoint() {
