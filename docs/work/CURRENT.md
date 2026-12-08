@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-04B — 탐색 상태·view 저장 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04B) |
-| Status | IN PROGRESS — B1(탐색 상태 소유권)·B2(저장·복원 계약)·B3(지연 저장)·04A 후속 완료. 최종 검증 남음 |
+| Status | IN PROGRESS — B1(탐색 상태 소유권)·B2(저장·복원 계약)·B3(지연 저장)·04A 후속 완료. 로컬 최종 검증 완료, 최종 HEAD CI는 GitHub 확인 |
 | Branch | `claude/determined-allen-eto329` → `main` |
 | Base SHA | `202f247` (main; 04A PR #112 병합 확인) |
 | PR | Draft [#113](https://github.com/armydoyun/sudoku/pull/113) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
@@ -64,3 +64,12 @@
 - 줄인 방법(동작 그대로, 읽기 위치만): render·`input`·`paint`·`renderDigits`·`noteKeyState`·`initialCandidateDigit`·칸 pointerdown/click·`onKey` 분기·`move`·`selectMatchingCells`에서 명령보다 먼저 읽는 값을 한 번에 읽는다(render는 `dropActiveDigit` 뒤에 읽고, 그 아래에서 바뀌는 `removeNotes`는 `nav`에서 바로 읽는다). `toggleCandidateView`는 켜졌는지, `inspect`는 강조 비트를 돌려준다(명령 뒤 다시 읽지 않게). 읽기 `cursor`(기준 셀, 없으면 0)와 `focusCursor()`, 기존 `refocus()` 재사용(`finishDrag`·`showHint` 닫기 뒤·`checkCustom`·`edit`·`start` — 모두 기준 셀이 0 이상인 자리). `apply`가 `restoreSelection`을 다시 쓴다. `createViewSave`의 `delay` 인자·`Object.freeze` 제거(상태를 내보이지 않는 객체), `captureView`를 `nav` 옆으로 옮겨 그대로 넘긴다. 힌트 코드의 지역 `const nav = $("hint-nav")`는 새 소유자를 가리므로 `hintNav`로 바꿨다(그 블록만).
 - 결과: 460,788 bytes(450 KiB 한도에 여유 12). `game.js` 번들 몫 −456, 새 모듈 +2,285.
 - 한도 조정(사용자 지시): 사용자가 PR 진행 중 한도를 800 KiB로 올리라고 직접 지시했다 → `tests/unit/build.test.mjs`의 `450 * 1024`를 `800 * 1024`로 바꿨다(다른 단언은 그대로). 위 읽기 모음 정리는 동작이 같고 읽기 쉬워 그대로 둔다.
+
+## 최종 검증 (코드 HEAD `600b1f8` — 이후 `7324337`은 크기 한도 한 줄, 그 뒤는 문서만)
+
+- lint(`--max-warnings=0`)·typecheck·format:check 통과, build·build:pages 성공(460,788 bytes).
+- unit 446 통과(기준 429 + play-view 10 + play-view-save 6 + play-clock 1). `7324337`에서 `unit/build` 5개 다시 통과.
+- browser 173 통과 1회(기준 171 + progress "탐색 맥락 동결" + cycle "결과 카드 잠금").
+- 간헐: `1854a9a` 전체 실행에서 `browser/storage` "같은 마지막 수를 동시에 완료하거나…"가 1회 실패(두 탭 중 "이미 기록한 판" 안내 0개, 기대 1). 단독 6회씩 반복: HEAD 6/6·기준 `202f247` 6/6 통과, 다음 전체 실행(`600b1f8`)도 통과. 이 변경이 원인이라고도 아니라고도 단정하지 않는다(여러 탭·Web Lock 경합 모양 — [AICO_03_RESULT](../AICO_03_RESULT.md) §8의 알려진 간헐과 같은 부류). 시험·타임아웃·재시도는 바꾸지 않았다.
+- 사용 시나리오: S07 숫자 우선·혼합 메모·후보 합집합·명시적 메모 제거·키 반복(`browser/play` "S07 …", "메모: N으로…", "다중 선택(데스크톱)/(터치)"), 힌트 복귀(`play` "S07 후보 합집합", 새 `progress` 시험), v4 view 저장·새로고침(`progress` "탐색 맥락(4-1, U06)"), 3 viewport 좌표(`layout`) — 전부 위 실행에 포함.
+- 추출하지 않은 것: 제스처(`drag`·`suppressClick`·`digitTap`·`lastPointer`, 04D), 힌트 상태(`hs`·`hintTicket` 등, 04C — `captureView`가 `hs.view`를 읽는 것만 남김), `saveGame` 자체(편집 차단·Game 동일성·`onChange`의 연결), render 안의 정리 호출(04E).
