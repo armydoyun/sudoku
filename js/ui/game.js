@@ -23,16 +23,12 @@ import {
   noteRevision,
   outOfMistakes,
   paintCells,
-  place,
   restartGame,
   resetNotes,
   restoreCheckpoint,
   saveCheckpoint,
   noteTargets,
-  setNotes,
-  toggleNote,
   redo,
-  toggleNotes,
   undo,
   unsetNotes,
   clearAllColors,
@@ -40,7 +36,6 @@ import {
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { levelName } from "./puzzle-names.js";
-import { compileKeymap } from "../input/keymap.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
 import { josa } from "../core/logic/grid.js";
 import { copyText } from "../app/links.js";
@@ -50,7 +45,6 @@ import { createPlayView } from "./play-view.js";
 import { createViewSave } from "./play-view-save.js";
 import { applyHint, createHintSession } from "./play-hint.js";
 import { createHintCard } from "./play-hint-card.js";
-import { techniqueName } from "../core/hint.js";
 import { NAME_NOTE } from "../core/glossary.js";
 import { practiceProgress, practiceScene } from "../core/practice.js";
 import { createOverlay } from "./hint-overlay.js";
@@ -58,6 +52,8 @@ import { createBoardLines } from "./board-lines.js";
 import { bindLocationPeek } from "./hint-peek.js";
 import { atLastFrame, carriedEliminations as carriedOf, planHint, sameStepScene } from "./play-hint-frames.js";
 import { createCellPicker } from "./cell-picker.js";
+import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
+import { cellIndexAt, createGestures, keyActions, stepCell } from "./play-gesture.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
@@ -182,11 +178,6 @@ export const mountGame = ({
     save: saveGame,
   });
   /** 선택·모드만 바뀌었으면 잠시 뒤 한 번 저장한다(판 기록은 그대로 — 되돌리기 기록이 생기지 않는다) */
-  /** @type {null | { pointerId: number, start: number, moved: boolean, toggleOff: boolean }} */
-  let drag = null;
-  let suppressClick = false;
-  /** 마지막으로 판을 누른 포인터 종류(mouse·pen·touch): 칸 옆 숫자판은 마우스에서만 */
-  let lastPointer = "";
   /** 풀이 시계(js/ui/play-clock.js): 멈춘 이유가 하나도 없을 때만 흐른다. 판이 없으면 idle. 지금 판·편집 여부는 읽기로만 건넨다 */
   const playClock = createPlayClock({ game: () => game, editing: () => editing, timeEl: $("hud-time") });
   /**
@@ -231,150 +222,90 @@ export const mountGame = ({
     },
   });
 
-  /** @param {number} x @param {number} y */
-  const cellIndexAt = (x, y) => {
-    const hit = document.elementFromPoint(x, y)?.closest(".cell");
-    if (!hit || !boardEl.contains(hit)) return -1;
-    const idx = Number(hit.getAttribute("data-index"));
-    return Number.isInteger(idx) && idx >= 0 && idx < CELLS ? idx : -1;
-  };
-
-  /** @param {PointerEvent} e */
-  const finishDrag = e => {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    const ended = drag;
-    drag = null;
-    if (e.type === "pointerup" && ended.toggleOff && !ended.moved && nav.drop(ended.start)) render();
-    refocus();
-    setTimeout(() => {
-      suppressClick = false;
-    }, 0);
-  };
-
-  boardEl.addEventListener("pointermove", e => {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    if (!game || paused || finished || hintSession.shown) {
-      drag = null;
-      return;
-    }
-    const idx = cellIndexAt(e.clientX, e.clientY);
-    if (idx < 0 || idx === nav.head) return;
-    drag.moved = true;
-    drag.toggleOff = false;
-    nav.add(idx);
-    render();
+  /**
+   * 판 위 포인터 제스처(js/ui/play-gesture.js): 끌어서 고르기·누른 뒤 click 막기·숫자 우선 두 번째 탭·마지막 포인터 종류의 단일 소유자.
+   * 판·창 리스너(끌기 → 끌기 끝 → 탭 순서)는 여기서 한 번 달린다. 선택 변경·render·포커스는 아래 콜백이 쥔다
+   */
+  const gesture = createGestures({
+    board: boardEl,
+    view: window,
+    cellAt: (x, y) => cellIndexAt(boardEl, x, y),
+    blocked: () => !game || paused || finished || Boolean(hintSession.shown),
+    // 끌어서 닿은 칸을 더한다(기준 셀이면 그대로)
+    extend: i => {
+      if (i === nav.head) return false;
+      nav.add(i);
+      render();
+      return true;
+    },
+    // 끌지 않고 뗀 "이미 고른 칸"은 뺀다(마지막 한 칸은 남는다). 그다음 기준 셀에 포커스
+    release: toggle => {
+      if (toggle >= 0 && nav.drop(toggle)) render();
+      refocus();
+    },
   });
-  window.addEventListener("pointerup", finishDrag);
-  window.addEventListener("pointercancel", finishDrag);
-
-  /** @type {{ game: Game, pointer: number, cell: number, digit: number, x: number, y: number, time: number, released: boolean } | null} */
-  let digitTap = null;
-  window.addEventListener("pointermove", e => {
-    if (digitTap?.pointer === e.pointerId && Math.hypot(e.clientX - digitTap.x, e.clientY - digitTap.y) > 8)
-      digitTap = null;
-  });
-  window.addEventListener("pointerup", e => {
-    if (digitTap?.pointer !== e.pointerId) return;
-    if (e.timeStamp - digitTap.time >= 500 || cellIndexAt(e.clientX, e.clientY) !== digitTap.cell) digitTap = null;
-    else digitTap.released = true;
-  });
-  window.addEventListener("pointercancel", () => (digitTap = null));
-  window.addEventListener("blur", () => (digitTap = null));
 
   // 판 칸: 특수 버튼(.cell) — docs/DESIGN_SYSTEM.md "특수 버튼"
   const cells = Array.from({ length: CELLS }, (_, i) => {
     const cell = el("button", { type: "button", class: "cell", role: "gridcell", "data-index": String(i) });
     cell.addEventListener("pointerdown", e => {
-      lastPointer = e.pointerType;
-      digitTap = null;
+      gesture.down(e);
       if (e.button !== 0 || !game || paused || finished || hintSession.shown) return;
       // 누르기 전의 탐색 상태(읽기)
       const { multi, selection, activeDigit } = nav;
       const additive = e.shiftKey || multi;
-      if (
-        e.isPrimary &&
-        !additive &&
-        selection.size <= 1 &&
-        digitFirst() &&
-        activeDigit &&
-        !colorMode() &&
-        !game.board[i]
-      )
-        digitTap = {
-          game,
-          pointer: e.pointerId,
-          cell: i,
-          digit: activeDigit,
-          x: e.clientX,
-          y: e.clientY,
-          time: e.timeStamp,
-          released: false,
-        };
+      const tap =
+        e.isPrimary && !additive && selection.size <= 1 && digitFirst() && activeDigit && !colorMode() && !game.board[i]
+          ? { game, digit: activeDigit }
+          : null;
+      // 마우스·펜은 끌어서 여러 칸을 고른다. 터치는 다중 선택 모드에서만 끈다
       const canDrag = e.pointerType !== "touch" || multi;
-      suppressClick = true;
-      if (additive) {
-        if (selection.has(i)) {
-          drag = canDrag ? { pointerId: e.pointerId, start: i, moved: false, toggleOff: true } : null;
-          if (!canDrag && nav.drop(i)) render();
-        } else {
-          nav.add(i);
-          drag = canDrag ? { pointerId: e.pointerId, start: i, moved: false, toggleOff: false } : null;
-          render();
-        }
+      const toggleOff = additive && selection.has(i);
+      if (toggleOff) {
+        // 이미 고른 칸: 끌 수 있으면 뗄 때(끌지 않았으면) 빼고, 못 끌면 바로 뺀다
+        if (!canDrag && nav.drop(i)) render();
       } else {
-        nav.selectOnly(i);
-        drag = canDrag ? { pointerId: e.pointerId, start: i, moved: false, toggleOff: false } : null;
+        if (additive) nav.add(i);
+        else nav.selectOnly(i);
         render();
       }
-      if (!canDrag) {
-        setTimeout(() => {
-          suppressClick = false;
-        }, 0);
-      }
+      gesture.press(e, i, { drag: canDrag, toggleOff, tap });
     });
     cell.addEventListener("click", e => {
       // 누르기 전의 탐색 상태(읽기)
-      const { activeDigit, multi, selection, head } = nav;
-      const tap = digitTap;
-      digitTap = null;
+      const { activeDigit, multi, head } = nav;
+      const { tap, suppressed } = gesture.click();
+      // 숫자 우선: 고른 빈칸을 숫자가 골라진 채 다시 누르면 넣는다(마우스 더블클릭의 두 번째 click은 아니다)
       if (
         tap?.released &&
         tap.game === game &&
         tap.cell === i &&
         tap.digit === activeDigit &&
-        (e.detail === 1 || lastPointer === "touch") &&
+        (e.detail === 1 || gesture.pointer === "touch") &&
         !e.shiftKey &&
-        digitFirst() &&
-        !colorMode() &&
-        !multi &&
-        selection.size === 1 &&
+        armedEntry(nav, digitFirst(), Boolean(hintSession.shown)) &&
         head === i &&
         game &&
         !game.board[i] &&
         !paused &&
         !finished &&
-        !hintSession.shown &&
         !playClock.covered()
       ) {
-        suppressClick = false;
         input(activeDigit);
         return;
       }
-      if (suppressClick) {
-        suppressClick = false;
-        return;
-      }
+      if (suppressed) return;
       select(i, e.shiftKey || multi);
     });
     // 칸 옆 숫자판: 마우스 오른쪽 클릭·더블클릭(터치의 길게 누르기·두 번 탭은 그대로 둔다)
     cell.addEventListener("contextmenu", e => {
-      digitTap = null;
-      if (lastPointer === "touch") return;
+      gesture.forgetTap();
+      if (gesture.pointer === "touch") return;
       e.preventDefault();
       openPicker(i);
     });
     cell.addEventListener("dblclick", () => {
-      if (lastPointer === "mouse") openPicker(i);
+      if (gesture.pointer === "mouse") openPicker(i);
     });
     boardEl.append(cell);
     return cell;
@@ -942,14 +873,14 @@ export const mountGame = ({
   const setMultiSelectMode = on => {
     if (!game || paused || finished || hintSession.shown) return;
     nav.setMulti(on);
-    drag = null;
+    gesture.stopDrag();
     render();
     announce(on ? "다중 선택 모드" : "단일 선택 모드");
   };
 
   const clearMultiSelect = () => {
     nav.collapse();
-    drag = null;
+    gesture.stopDrag();
     render();
     announce("다중 선택을 해제했어요");
   };
@@ -1054,7 +985,7 @@ export const mountGame = ({
     playClock.stop();
     finished = true;
     nav.clearSelection();
-    drag = null;
+    gesture.stopDrag();
     render();
     // 완료 기록(저장 전환)이 끝난 뒤에 결과 카드를 보인다. 그사이 다른 판으로 옮겼으면 보이지 않는다
     const won = game;
@@ -1085,7 +1016,7 @@ export const mountGame = ({
     finished = true;
     failed = true;
     nav.clearSelection();
-    drag = null;
+    gesture.stopDrag();
     restartGame(game);
     // 새 시도로 다시 시작한다: 연속 완료를 한 번 끊고(설계 §6-3) 이 시도의 실패가 다시 세어지지 않는다
     onFail(game);
@@ -1113,20 +1044,22 @@ export const mountGame = ({
   /** @param {Game} g */
   const goalReached = g => (exercise ? Boolean(checkPractice(g)?.complete) : isComplete(g));
 
-  /** @param {number} digit @param {boolean} invert */
+  /**
+   * 숫자 패드·숫자 키(Shift는 이번만 반대 모드): 숫자 우선이면 입력할 숫자를 고르고, 아니면 input으로 넣는다
+   * @param {number} digit @param {boolean} invert
+   */
   const enterDigit = (digit, invert = false) => {
     if (!game || paused || finished || hintSession.shown) return;
-    if (!digit || invert || !digitFirst() || colorMode() || nav.selection.size > 1 || nav.multi)
-      return input(digit, invert);
+    if (!armsDigit(digit, invert, nav, digitFirst())) return input(digit, invert);
     const armed = nav.toggleActiveDigit(digit);
     render();
     announce(armed ? `${armed} 선택. 빈칸을 눌러 적용해요` : "입력할 숫자 선택을 해제했어요");
   };
 
   /**
-   * 숫자 하나를 넣거나(숫자 모드) 메모를 켜고 끈다(메모 모드). 0은 지우기.
-   * 여러 칸을 고른 상태의 메모는 고른 칸 전체에 같은 동작을 한다: 넣을 수 있는 칸이 있으면 넣고, 모두 보이면 뺀다.
-   * 메모 모드에서 Shift+숫자는 고른 칸 모두에서 그 숫자를 뺀다(일부 칸에만 보여도 넣지 않는 명시적 제거).
+   * 숫자 하나를 넣거나 메모를 켜고 끈다. 0은 지우기(입력 규칙은 js/ui/play-input.js enterValue).
+   * 패드·숫자 키(enterDigit을 거쳐)·칸 옆 숫자판·지우기 키·고른 칸에 적용·Enter·숫자 우선 탭이 모두 이 경로다.
+   * 판이 바뀌면: (직접 입력 자동 이동) → 연습 안내 → clearHint → 안내 → 완료 또는 실패 또는 saveGame → render
    * @param {number} value
    * @param {boolean} [invert] 이번 한 번만 반대 모드로(Shift+숫자)
    */
@@ -1134,43 +1067,30 @@ export const mountGame = ({
     // 고른 칸(읽기). 이 조작에서 선택이 바뀌는 것은 맨 끝의 직접 입력 자동 이동뿐이다
     const { head, selection } = nav;
     if (!game || paused || finished || hintSession.shown || head < 0) return;
-    // 색칠 모드: 1–6은 색, 0(지우기)은 색 지우기, 7–9는 쓰지 않는다
-    if (colorMode() && !invert) {
-      if (nav.pickingColor) {
-        if (value >= 1 && value <= COLORS) selectColor(value);
-      } else if (value <= COLORS) paint(value);
+    const entry = enterValue(game, value, invert, {
+      head,
+      selection,
+      mode: nav.mode,
+      picking: nav.pickingColor,
+      removeNotes: nav.removeNotes,
+      editing,
+      eliminates: eliminates(),
+      view: noteView(),
+      advance: getSettings().editAdvance,
+    });
+    if (entry.kind === "pick") return selectColor(entry.color);
+    if (entry.kind === "paint") return paint(entry.color);
+    if (entry.kind === "multi") return announce("여러 칸을 고른 상태에서는 메모나 지우기만 할 수 있어요");
+    if (entry.kind === "blocked") {
+      const reason = `${entry.multi ? "고른 칸에는" : "이 칸에는"} ${josa(value, "이")} 들어갈 수 없어요`;
+      clearHint(`${reason}. 자동 정리를 끄면 메모할 수 있어요.`);
+      announce(reason);
       return;
     }
-    const multi = selection.size > 1;
-    const asNote = !editing && (eliminates() || (!colorMode() && noteMode() !== (value !== 0 && invert)));
-    const view = noteView();
-    let changed = false;
-    if (value === 0) changed = clearCells(game, selection, head, { notesOnly: asNote, ...view });
-    else if (multi && !editing && (noteMode() || eliminates()) && (invert || nav.removeNotes))
-      changed = setNotes(game, selection, value, false, head, view);
-    else if (multi && !asNote) {
-      announce("여러 칸을 고른 상태에서는 메모나 지우기만 할 수 있어요");
-      return;
-    } else if (asNote) {
-      const { addable, blocked } = noteTargets(game, multi ? selection : [head], value, view);
-      changed = multi ? toggleNotes(game, selection, value, head, view) : toggleNote(game, head, value, view);
-      // 자동 정리가 켜져 있으면 지금 판에서 불가능한 숫자는 메모에 넣지 않는다(화면에 변화 없는 숨은 메모를 만들지 않게)
-      if (!changed && !addable.length && blocked.length) {
-        const reason = `${multi ? "고른 칸에는" : "이 칸에는"} ${josa(value, "이")} 들어갈 수 없어요`;
-        clearHint(`${reason}. 자동 정리를 끄면 메모할 수 있어요.`);
-        announce(reason);
-        return;
-      }
-    } else changed = place(game, head, value);
-    if (!changed) return;
-    // 직접 입력 자동 이동(8-10): 숫자를 넣었을 때만 다음 칸으로. 마지막 칸에서는 멈춘다(처음으로 돌아가 덮어쓰지 않는다)
-    if (editing && value && !multi && getSettings().editAdvance && head < CELLS - 1) nav.selectOnly(head + 1);
+    if (entry.kind !== "changed") return;
+    if (entry.next >= 0) nav.selectOnly(entry.next);
     const progress = checkPractice(game);
-    let feedback = "";
-    if (progress?.otherTechnique)
-      feedback = `맞는 숫자지만 ${techniqueName(progress.otherTechnique)}로 찾은 수예요. 이번 연습은 ${techniqueName(exercise.step.technique)}로 찾아봐요.`;
-    else if (progress?.correction)
-      feedback = "이 해법으로 바꿀 칸과 후보를 다시 살펴봐요. 되돌리거나 ‘다음 한 수’로 확인할 수 있어요.";
+    const feedback = practiceFeedback(progress, exercise?.step.technique ?? "");
     clearHint(feedback);
     if (feedback) announce(feedback);
     if (!editing && (progress?.complete ?? isComplete(game))) {
@@ -1288,8 +1208,8 @@ export const mountGame = ({
       scenes: hint.kind === "step" ? hint.scenes : hint.kind === "next" ? [hint.scene] : [],
       view: captureView(),
     });
-    drag = null;
-    digitTap = null;
+    gesture.stopDrag();
+    gesture.forgetTap();
     nav.selectOnly(-1);
     // 비워 둔 메모 안내(cleared)는 풀이 도움이 아니라 세지 않는다(S13-F1)
     const counts = !(hint.kind === "notes" && hint.cleared);
@@ -1725,7 +1645,7 @@ export const mountGame = ({
   const doRedo = () => travel(redo);
 
   const pause = () => {
-    digitTap = null;
+    gesture.forgetTap();
     if (!game || paused || finished || editing) return;
     cancelHintRequest();
     playClock.hold("pause");
@@ -1781,28 +1701,11 @@ export const mountGame = ({
     } else playClock.release("hidden");
   });
 
-  /** 키 배치는 설정이 바뀔 때만 다시 만든다 */
-  let compiled = { from: /** @type {unknown} */ (null), map: /** @type {Map<string, string>} */ (new Map()) };
-  const actionFor = (/** @type {string} */ code) => {
-    const keymap = getSettings().keymap;
-    if (compiled.from !== keymap) compiled = { from: keymap, map: compileKeymap(keymap) };
-    return compiled.map.get(code);
-  };
+  /** 키 코드 → 동작(js/ui/play-gesture.js). 키 배치는 설정이 바뀔 때만 다시 만든다 */
+  const actionFor = keyActions(() => getSettings().keymap);
 
   /** @param {string} action @param {boolean} [extend] */
-  const move = (action, extend = false) => {
-    const head = nav.head;
-    const cur = head < 0 ? 0 : head;
-    let r = Math.floor(cur / 9);
-    let c = cur % 9;
-    if (head >= 0) {
-      if (action === "UP") r = (r + 8) % 9;
-      if (action === "DOWN") r = (r + 1) % 9;
-      if (action === "LEFT") c = (c + 8) % 9;
-      if (action === "RIGHT") c = (c + 1) % 9;
-    }
-    moveTo(r * 9 + c, extend);
-  };
+  const move = (action, extend = false) => moveTo(stepCell(nav.head, action), extend);
 
   // 키는 e.code(물리 위치)로 본다: 한글 입력 상태에서도 같은 자리에서 동작하도록
   /** @param {KeyboardEvent} e */
@@ -1878,12 +1781,7 @@ export const mountGame = ({
     if (
       target?.closest(".cell") &&
       (e.code === "Enter" || e.code === "NumpadEnter") &&
-      digitFirst() &&
-      activeDigit &&
-      !colorMode() &&
-      selection.size === 1 &&
-      !multi &&
-      !hintSession.shown
+      armedEntry(nav, digitFirst(), Boolean(hintSession.shown))
     )
       input(activeDigit);
     else if (digit) enterDigit(Number(digit[1]), e.shiftKey);
@@ -1984,7 +1882,7 @@ export const mountGame = ({
       failed = false;
       // 모드·강조를 처음으로: 바로 위에서 exercise를 비웠으므로 기본 모드는 숫자
       nav.reset();
-      drag = null;
+      gesture.stopDrag();
       pauseCard.hidden = true;
       resultCard.hidden = true;
       boardEl.inert = true;
@@ -2063,7 +1961,7 @@ export const mountGame = ({
       failed = false;
       // 모드·강조를 처음으로: 바로 위에서 exercise를 비웠으므로 기본 모드는 숫자
       nav.reset();
-      drag = null;
+      gesture.stopDrag();
       pauseCard.hidden = true;
       resultCard.hidden = true;
       const first = game.board.indexOf(0);
@@ -2104,7 +2002,7 @@ export const mountGame = ({
       failed = false;
       // 모드·강조를 처음으로: 기본 모드는 바로 위에서 정한 exercise를 따른다(후보 제거 연습은 메모)
       nav.reset();
-      drag = null;
+      gesture.stopDrag();
       pauseCard.hidden = true;
       resultCard.hidden = true;
       clearHint();

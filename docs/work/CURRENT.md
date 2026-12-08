@@ -4,84 +4,104 @@
 
 | 항목 | 값 |
 | --- | --- |
-| Task | AICO-04C — 힌트 요청·장면·적용 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04C) |
-| Status | IN REVIEW — C1·C2·C3 완료, 독립 검토 후속(P1 Promise 경계·P2 예외 범위·P2 캡슐화) 반영. 최종 HEAD CI 확인 |
-| Branch | `claude/aico-04c-session-0rcgj9` → `main` |
-| Base SHA | `5a5198f` (main; 04B PR #113 병합 확인) |
-| PR | Draft [#114](https://github.com/armydoyun/sudoku/pull/114) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
-| 다음 | 검토 후속 최종 HEAD CI 확인(자동 머지 금지). 04D·UI 개편은 시작하지 않는다 |
+| Task | AICO-04D — 입력 명령·포인터·키보드 ([설계서](../AICO_04_BLUEPRINT.md) §4 AICO-04D) |
+| Status | IN REVIEW — D1(입력 명령)·D2(포인터·키보드 제스처) 완료, 로컬 최종 검증 통과. 최종 HEAD CI는 GitHub |
+| Branch | `claude/aico-04d-session-t4zh3v` → `main` |
+| Base SHA | `f238b17` (main; 04C PR #114 병합 확인) |
+| PR | Draft [#115](https://github.com/armydoyun/sudoku/pull/115) 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub(이 파일은 스냅숏) |
+| 다음 | 최종 HEAD 전체 검증·CI → Draft 해제(자동 머지 금지). 04E·UI 개편은 시작하지 않는다 |
 
-기준선(변경 전 `5a5198f`, 별도 워크트리): unit 447 통과, browser 173 통과(전부 1회).
+기준선(변경 전 `f238b17`, 별도 워크트리): unit 466 통과, browser 175 통과(전부 1회).
 
-## C1 — 힌트 장면 계획 (완료)
+## D1 — 입력 명령 (완료)
 
-- 실제 결합(조사): `hintFrames(hint, board)`가 화면 변수 `stagedFrames`(단계적 공개 장면)·`frameCounts`(해법 단계별 장면 수)를 남기고, `hintGroups(hint, frames)`가 그 둘을 읽었다. `showHint`도 `stagedFrames.length`로 장면 바 설명을 가렸다. 두 호출(`applyFoundHint`·`toggleHintDetail`)은 늘 같은 힌트로 연달아 불려, 변수는 언제나 지금 보이는 힌트(`hs`)의 계획이었다 — 숨은 전달 통로였을 뿐 독립 상태가 아니다. 읽는 설정은 `hintStaged`·`hintDetail`, 연습 여부(`exercise`)는 틀린 숫자·메모 안내의 말에만 쓴다.
-- 새 모듈 `js/ui/play-hint-frames.js`(DOM 없음): `planHint(hint, board, { practice, staged, detail })` → `{ frames, groups, staged }`. 장면 바 묶기·단계적 공개 장면은 계획 안에서 끝나고 화면 변수가 없다. 함께 옮긴 순수 읽기: `atLastFrame`·`timelineGroups`(단계적 공개면 마지막 장면 전 설명 가림)·`groupIndex`·`carriedEliminations`(앞 단계 취소선)·`sameStepScene`(자세히/요약 전환 뒤 장면).
-- `game.js`: `stagedFrames`·`frameCounts` 변수와 `stagedIntro`·`hintFrames`·`hintGroups`·`chipOf`·`focusCells`·`groupIndex` 삭제. `hs`에 `staged`(장면 수)가 들어간다. `planFor`가 설정을 계획할 때 읽는다(원래도 `hintFrames` 안에서 그때 읽었다). `toggleHintDetail`은 `onHintDetail` 호출 → 다시 계획 → `sameStepScene(이전 hs, 새 단계)` 순서 그대로(이전 값은 호출 전 `hs` 참조로 잡는다 — 계산이 순수라 원래의 "호출 전 계산"과 같다).
-- 보존 근거: 기존 구현(기준 `game.js`의 해당 구간을 그대로 떼어 낸 함수)과 새 `planHint`를 힌트 1,143개(다음 숫자 372·다음 한 수 767·틀린 숫자·메모 확인·비운 메모·답 보기, 강제 네트 구간 장면 포함) × 단계적 공개 2 × 자세히/요약 2 × 연습 여부 2에서 대조: 장면·단계·공개 장면 수, 장면마다(49,040개) 취소선·단계 번호·가린 장면 바·자세히/요약 전환 장면이 모두 같았다(일회성 대조 스크립트, 커밋하지 않음).
-- 시험(새): `unit/play-hint-frames` 6개 — 장면 순서(공개 → 시작 → 해법 단계)·장면 바가 장면을 빈틈없이 덮음·공개 장면에 결론 없음, 단계적 공개의 설명 가림(마지막 장면에서만 보임), 한 장면 힌트(공개 설정 무시·연습의 말), 앞 단계 취소선, 자세히/요약 전환 장면, 계획의 독립성(숨은 변수 없음). 변이 확인: 가림에서 마지막 장면 조건을 빼거나 취소선에 지금 단계를 넣으면 각각 1개 실패(되돌림).
+### 실제 의존 관계(조사)
 
-### C1 검증
+입구(모두 `js/ui/game.js`): 숫자 패드 `enterDigit(n, Shift)` · 숫자 키 `enterDigit(d, Shift)` · 지우기 키/패드 지우기/`ERASE` `input(0)` · 칸 옆 숫자판 숫자·지우기 `input(n)`·`input(0)` 뒤 `refocus` · 고른 칸에 적용 버튼 `input(activeDigit)` · 칸에서 Enter와 숫자 우선 두 번째 탭 `input(activeDigit)` · 색 견본 `pickingColor ? selectColor : paint`, 색 지우기 `paint(0)`. 즉 같은 조작은 이미 한 함수(`input`, 숫자 우선은 `enterDigit`을 거쳐)를 지났다 — 다시 구현된 경로는 없었다. 중복은 "숫자 우선 적용 조건"(Enter와 두 번째 탭이 같은 다섯 조건을 따로 적음)과 "숫자를 고르는가"(enterDigit) 판정뿐이었다.
 
-- lint·typecheck·format 통과. unit 전체 453 통과(447 + 6).
-- browser hint·hint-scene·learning·learning-flows 59 통과(1회).
+분기별 호출 순서(전후 같음):
 
-## C2 — 요청·상태 소유권 (완료)
+| 분기 | 순서 |
+| --- | --- |
+| `enterDigit` 고르기 | 조건 검사 → `nav.toggleActiveDigit` → render → announce |
+| `input` 색(고르기·칠하기) | 조건 검사 → `selectColor`(stopPicking → selectGroup → render → focus → announce) / `paint`(`paintCells` → 바뀌면 saveGame → render → announce) |
+| `input` 여러 칸 숫자 | announce만 |
+| `input` 자동 정리로 막힘 | `clearHint(이유)` → announce (render 없음, 원래대로) |
+| `input` 바뀜 | Core 변경 → (직접 입력 자동 이동 `nav.selectOnly`) → `checkPractice` → `clearHint(연습 안내)` → announce → 완료면 `finish()`(시계 멈춤 → finished → 선택 비움 → drag 끊기 → render → `await onWin` …) / 실수 제한이면 `fail()`(restartGame → onFail → saveGame → render → announce → focus) / 아니면 saveGame → render |
+| `travel`(Undo/Redo) | 조건 검사 → Core `undo`/`redo` → 중심 칸 없으면 끝 → clearHint → (힌트 중이 아니었으면 `nav.headTo`) → 연습 목표면 finish / saveGame → render → `focusCursor` |
+| `doFill` | 조건 검사 → `fillNotes` → 없으면 clearHint(안내) → announce → render / 있으면 clearHint(안내) → saveGame → render |
 
-- 실제 결합(조사): 요청 쪽 `hintAbort`·`hintTicket`·`findingHintType`은 `hintForward`(시작·결과 검사)·`cancelHintRequest`(취소)만 쓰고, render는 `findingHintType`으로 힌트 버튼을 끈다. `hs`는 약 70곳에서 읽히지만(입력 차단 조건·render·힌트 nav) 쓰기는 `applyFoundHint`(열기)·`clearHint`(닫기)·장면 이동 세 곳·근거 보기·자세히/요약 전환뿐이다. `lastHintState`는 `applyFoundHint`(집계)와 `prepare`·`edit`·`start`(잊기), `ghosted`는 `showHint`(그림 결과)·`clearHint`(비우기)·render(`is-ghosted`)뿐이다. 즉 요청·보이는 힌트·횟수는 한 묶음으로 바뀌고 읽기만 흩어져 있다.
-- 새 소유자 `js/ui/play-hint.js` `createHintSession({ request? })`(DOM 없음, 기본 계산은 `generate-client` `requestHint`): 위 여섯 상태를 모두 옮겼다. 읽기 `shown`(얼린 객체 — 밖에서 바꾸면 TypeError)·`finding`·`isGhosted(cell)`(검토 후속에서 `ghosted` Set 조회를 바꿈), 명령 `begin(type)` → `ask(game, fresh, settle)`(검토 후속에서 결과 반환을 settle 호출로 바꿈)·`cancel()`(찾는 중이었는가)·`open`·`goTo`(범위 맞춤)·`showEvidence`·`replan`·`ghost`·`close()`(직전 맥락 반환)·`tally(revision)`·`forget()`. 범용 setter 없음, `game.js`에 같은 상태의 복제 없음.
-- 순서 보존: `begin`은 번호 증가·찾는 중 표시만 하고, `game.js`가 "힌트를 찾는 중…"을 쓰고 render한 뒤 `ask`가 AbortController를 만들어 계산을 맡긴다(원래 순서). 결과 검사는 번호 일치 → `fresh()`(`game === targetGame` → `noteRevision` → `!paused` → `!finished` → `!editing`, 원래 `||` 사슬 순서) — 번호가 다르면 `fresh`를 부르지 않는다. 결과: `found`(찾는 중 해제 → `applyFoundHint`), `none`(힌트 없음 또는 같은 번호의 오래된 판 → 찾는 중 해제·"찾는 중" 글 지우기·render), `failed`(실패 안내·render), 번호가 다르거나 AbortError면 settle을 부르지 않는다(아무것도 안 함, 같은 번호의 AbortError도 원래처럼 찾는 중을 건드리지 않는다). 다른 종류를 새로 찾을 때 앞 요청은 원래처럼 취소하지 않고 결과만 버린다. 연습 판의 동기 경로(`checkPractice` → `applyFoundHint`)는 요청을 거치지 않아 그대로.
-- 힌트 직전 맥락: `applyFoundHint`가 `open({ …, view: captureView() })` — 인자를 먼저 계산하므로 이미 다른 종류 힌트를 보던 중이면 그 힌트의 `view`가 이어진다(원래와 같음). `clearHint`는 `close()`가 돌려준 맥락으로 `nav.restoreSelection`. `captureView`는 `hintSession.shown?.view ?? nav.capture()`(04B의 play-view·play-view-save 재사용).
-- 횟수: `applyFoundHint`의 `counts && hintSession.tally(revision)` — 비운 메모 안내(cleared)는 `tally`를 부르지 않아 기억도 바꾸지 않는다(원래 `counts && revision !== lastHintState`의 단락 평가와 같음, S13-F1). `prepare`·`edit`·`start`의 `lastHintState = ""` → `forget()` 같은 자리.
-- 시험(새): `unit/play-hint` 7개 — 요청 하나(그리기 전에는 계산을 맡기지 않음), 취소(신호 abort·늦은 성공/실패/AbortError 버림·새 요청 보존·새 요청 없이 닫은 뒤 늦은 성공 버림), 요청 경쟁(앞 요청 신호 그대로·응답 순서 바뀌어도), 다른 판·상태(같은 번호면 none, 검사는 응답 뒤 한 번), 보이는 힌트(얼림·범위·replan·close), 횟수(tally·forget), 실제 Worker 연결(가짜 Worker로 취소 시 Worker 종료·늦은 답 버림·새 Worker). `browser/hint` "힌트 요청 경쟁(AICO-04C)" 1개 — 찾는 중 다른 종류(앞 응답 먼저 와도 카드·찾는 중 해제 없음, 버튼 상태), 같은 판 상태 재열기 횟수 1, 찾는 중 다른 판으로 옮긴 뒤 늦은 응답이 새 판을 바꾸지 않음. 이 브라우저 시험은 기준 `5a5198f`에서도 통과(동작 보존). 변이 확인: 번호 검사 제거(unit 2개·browser 1개 실패), 취소 시 번호 유지(1), AbortError를 실패로(1), abort 호출 제거(2), 같은 판 중복 허용(1) — 모두 되돌림.
+### 변경
 
-### C2 검증
+- 새 모듈 `js/ui/play-input.js`(DOM·설정·render 없음, import: core/game·core/sudoku·core/hint):
+  - `enterValue(g, value, invert, state)` → `Entry`(`pick`·`paint`·`multi`·`blocked`·`none`·`changed{next}`). 원래 `input` 본문의 "어떤 Core 변경인가" 부분을 그대로 옮겼다: 색칠 분기 → 메모 여부(`asNote`) → 지우기 `clearCells`(메모 모드면 메모만) / 여러 칸 명시적 제거 `setNotes(…false)` / 여러 칸 숫자 거절 / 메모 `noteTargets` → `toggleNotes`·`toggleNote` → 막힘 판정 / 숫자 `place`. 직접 입력 자동 이동 칸(`next`, 마지막 칸·설정 끔·지우기·여러 칸이면 -1). 읽는 값은 부르는 쪽이 넘긴다(`head`·`selection`·`mode`·`picking`·`removeNotes`·`editing`·`eliminates`·`view`·`advance`).
+  - `armsDigit`(숫자 우선에서 숫자를 고르는가)·`armedEntry`(고른 숫자를 지금 한 칸에 넣을 수 있는가 — Enter와 두 번째 탭이 같은 함수)·`practiceFeedback`(연습 안내 글).
+- `game.js` `input`: 조건 검사·읽기 → `enterValue` → 결과별로 원래 자리의 `selectColor`·`paint`·announce·`clearHint` → 바뀌었으면 원래 순서(위 표). `enterDigit`은 `armsDigit`, `onKey`의 Enter와 칸 click의 탭 조건은 `armedEntry`를 쓴다(탭은 그 밖의 칸·판·시계 조건을 그대로 함께 본다).
+- 동치 근거: 옮긴 판정은 모두 부작용 없는 읽기(`getSettings`·`nav` 읽기·`eliminates`·`noteView`)라 먼저 읽어도 결과가 같다. `colorMode() && invert`이면 원래 `asNote = !editing && eliminates()`였다 — `mode !== "color"` 조건으로 그대로 둔다(시험이 고정). 탭 조건의 `activeDigit` 참은 원래도 `tap.digit === activeDigit`(탭은 숫자가 있을 때만 생긴다)로 보장됐다.
 
-- lint·typecheck·format 통과. unit 전체 460 통과(453 + 7).
-- browser hint·hint-scene·learning·learning-flows·play·progress·convenience 103 통과(1회, 새 시험 포함). S13-F1(`convenience` "메모 모두 지우기 직후 힌트(S13-F1)"), S07 힌트 복귀(`play` "S07 후보 합집합", `progress` "탐색 맥락 동결(AICO-04B)"), Worker 취소(`hint` "힌트(S03·S05)…", "힌트를 찾는 중에 숫자를 넣으면…") 포함.
+### 추출하지 않은 것(이유)
 
-## C3 — 표시·적용 (완료)
+- `travel`·`paint`·`doFill`·`finish`·`fail`·`checkPractice`·`goalReached`·`practiceOutcome`은 `game.js`에 남겼다. 본문이 Core 함수 하나 + 화면 소유 부작용(`clearHint`·힌트 세션·`saveGame`·render·announce·포커스·`nav`)의 순서이고, 읽는 상태(`game`·`paused`·`finished`·`editing`·`exercise`·`guide`·보이는 힌트)의 수명은 `prepare`·`edit`·`start`가 쥔다. 옮기면 콜백 8개 이상과 상태 읽기 6개를 넘겨야 해(거대한 context) 국소 이해에 실익이 없다. 입력 정책(어느 Core 변경인가)은 `enterValue`에 모였고, 그 뒤 순서는 위 표로 고정했다.
+- 색 견본의 `colorErase`는 원래처럼 늘 `paint(0)`이다(색으로 고르기 중 0 키는 아무것도 안 함과 다르다 — 기존 차이, 바꾸지 않음).
 
-- 실제 결합(조사): `showHint`는 카드 DOM(머리·설명·결과만/근거·장면 수·장면 바) → 판 그림(`overlay.draw`, 흐린 칸) → render → 포커스 정리 → 안내 순서다. 카드 컨트롤 생성·도크 이동(`placeHintPanel`·`layoutHint`, 측정 cache `measured`, ResizeObserver 둘·matchMedia 둘·resize)·`renderHintNav`는 보이는 힌트 읽기와 `locked`·`hintDetail`만 쓴다 — 게임 상태와 독립. 판 그림(`overlay`)·위치 짚기(`peek`)는 칸을 만든 뒤의 `boardLines`가 필요해 mount 뒤쪽에서 만든다. `hintApply`의 Game 변경·안내 글은 DOM 없이 core 함수만 쓴다.
-- 새 모듈 `js/ui/play-hint-card.js` `createHintCard({ shown, boardEl, inputControls, on })`: 컨트롤(이전·다음·결과로·적용·자세히/요약·닫기, `createTimeline`·`createResultSwitch` 재사용)과 `place`·`layout`·`renderNav(locked, brief)`·`show(state, notes, carried)`(그릴 그림 반환)·`settle(focused)`·`reveal`·`clear`·`contains`. 보이는 힌트는 읽기(`shown`)로만 받고 컨트롤은 `on`의 명령 7개(back·forward·go·apply·evidence·detail·close)만 부른다 — 조건 검사는 `game.js`. 결과로 건너뛰기와 장면 바는 같은 조건(`힌트 && !paused && !finished`)이라 `go` 하나로 묶었다.
-- `js/ui/play-hint.js` `applyHint(g, hint, { practice })`: `hintApply`의 적용·개수 계산을 그대로 옮겼다(실제 지운 후보만, 메모하지 않았던 칸 수, "이미 메모에 없어요", 연습의 "입력한" 숫자, 모두 `applyHintStep` 등 한 조작 → 되돌리기 한 번). 기존 코드와 대조: 2,488건(힌트·연습 여부, 메모 직접 적은 칸 섞음)에서 판 전체·안내 글·되돌리기 한 번 결과가 같았다(일회성 스크립트).
-- `game.js`에 남긴 것과 이유: `showHint`의 순서 조율(peek 초기화 → 카드 → 안내 글 비우기 → 판 그림·흐린 칸 → render → `card.settle` → announce), `hintApply`의 조건·revision 재검사·포커스·`goalReached`/`finish`·`saveGame`·render·`refocus` 순서, 장면 명령(`hintBack`·`goToFrame`·`hintForward`·`toggleHintDetail`·`closeHint`) — 모두 paused·finished·game·render를 함께 쓰므로 옮기면 상태를 넘겨야 한다. overlay·peek 생성 자리도 그대로(옮기면 board-lines의 ResizeObserver·resize 순서가 바뀐다). 카드는 원래 컨트롤을 만들던 자리에서 만들어 DOM 삽입·ResizeObserver·리스너 등록 순서와 첫 `layout()` 시점이 같다.
-- 순서가 바뀐 곳(서로 독립이라 결과 같음): `showHint`의 peek 초기화가 머리 글 쓰기보다 앞(peek는 판·설명 안 꼬리표만 만진다), 안내 글 비우기가 장면 수·장면 바 뒤(다른 요소). `clearHint`의 장면 바 초기화가 peek·닫기·overlay 정리 뒤로(카드 감추기와 함께). 포커스를 잡는 시점(`document.activeElement`를 판 그림 뒤·render 앞에서 읽기)은 그대로다.
-- 시험(새): `unit/play-hint` 적용 3개 — 다음 한 수 후보 제거(실제 지운 개수·메모하지 않았던 칸 1칸 안내·한 조작·되돌리기 한 번·이미 없는 후보), 다음 숫자(확정+앞 단계 제거 "앞 단계" 말·되돌리기 한 번·답 보기), 틀린 숫자(연습 "입력한")·비운 메모 해제·메모 다시 채우기. 변이 확인: 메모하지 않았던 칸 수를 모두로 세거나 지운 후보를 실제 여부와 관계없이 세면 각각 1개 실패(되돌림).
-- 화면 동일성(일회성, 커밋하지 않음): 기준 `5a5198f`와 이 변경을 각각 빌드해 같은 판(어려움 4242)·같은 조작으로 1280×800·390×844 터치·844×390 터치(짧은 가로 — 힌트 칸이 입력 영역으로 옮겨 감)에서 다음 숫자·다음 한 수·단계적 공개 다음 숫자를 장면마다 찍고 적용·되돌리기까지 75장: 장면마다 기록한 포커스·스크롤·카드/힌트 칸 부모·설명 칸 높이·카드 폭·장면 수·적용 버튼 설명·흐린 칸 수·적용 안내·적용 뒤 포커스가 기준과 바이트까지 같다. 픽셀은 같은 빌드를 두 번 찍어도 생기는 안티에일리어싱 차이(최대 41픽셀, 채널 차 2/255) 안에서만 달랐다(기준↔변경 최대 34픽셀, 2/255). 참고: Playwright의 전체 페이지 캡처는 모바일 에뮬레이션에서 `(pointer: coarse)`를 풀어 버려 짧은 가로 배치를 놓친다 — 화면 크기만 찍었다.
+### 시험(새)
 
-### C3 검증
+- `unit/play-input` 11개: 고정 자료 · 숫자 모드(실수·같은 숫자·주어진 칸 보호) · 메모 모드/Shift 반대 모드/메모 모드 지우기 · 자동 정리 막힘 · 여러 칸(숫자 거절·혼합 합집합·되돌리기 한 번) · 명시적 제거(Shift·메모 빼기) · 후보 제거 연습 · 색칠(paint·pick·Shift는 숫자 경로) · 직접 입력 자동 이동(마지막 칸·설정 끔·지우기·여러 칸) · `armsDigit`/`armedEntry` 조건표 · 연습 안내. 변이 확인(각각 1개 실패, 되돌림): 마지막 칸 조건 제거, Shift 명시적 제거 제거, `armedEntry`의 힌트 조건 제거, 막힘 판정 제거, 색 고르기 0 허용.
+- `browser/play` "입력 경로(AICO-04D)" 1개: 숫자 키·숫자 패드·칸 옆 숫자판으로 같은 숫자·메모·지우기를 하고 되돌리기 한 번씩 — 세 경로의 결과가 같다. 기준 `f238b17`에서도 통과(동작 보존 확인).
 
-- lint·typecheck·format 통과. unit 전체 463 통과(460 + 3).
-- browser 전체 174 통과(1회, 기준 173 + C2의 요청 경쟁 1). C3 대상 hint·hint-scene·learning·learning-flows·play·progress·convenience·layout 포함 — 3 viewport 판 좌표·버튼 가운데·가로 넘침(`layout`), 장면 바·근거·픽셀(`hint-scene`), 단계적 힌트(`learning`), 적용·Undo(`hint`).
-- build·build:pages 성공. 배포본 462,589 bytes(기준 460,797, +1,792) — 한도 800 KiB(819,200) 안. `game.js` 2,612 → 2,188줄, 새 모듈 play-hint-frames 238·play-hint 202·play-hint-card 268줄.
+### D1 검증
 
-## 독립 검토 후속 (P1·P2)
+- lint(`--max-warnings=0`)·typecheck·format:check 통과.
+- unit keymap·settings·game·candidates·progress·practice·play-view·play-hint·play-input·design-rules 196 통과.
+- browser play·convenience·progress·learning-flows 56 통과(1회, 새 시험 전), 새 시험 단독 통과.
 
-### P1 — 응답 검사와 반영 사이의 Promise 경계
+## D2 — 포인터·키보드 제스처 (완료)
 
-- 문제: 기준 `5a5198f`의 `hintForward`는 Worker 응답 뒤 번호·Game·revision·paused·finished·editing 검사와 `applyFoundHint`를 한 동기 구간에서 했다. C2(`c5732ec`)는 `ask` 안에서 검사하고 `finding = null` 뒤 결과를 돌려주고, `game.js`가 `await ask` 뒤에 반영했다 — 그 사이 마이크로태스크 틈에서 끼어든 코드는 (1) 취소: `finding`이 이미 null이라 `cancel()`이 false(번호도 안 올림), 보이는 힌트도 없어 닫기가 할 일이 없고 그 뒤 옛 힌트가 뜬다. Esc는 힌트도 찾는 중도 없다고 보고 다음 분기(메뉴로)까지 간다. (2) 새 요청: 새 번호·찾는 중을 세운 뒤 옛 결과가 `applyFoundHint`로 반영된다. (3) 판 전환: `fresh()`를 통과한 옛 결과가 `applyFoundHint`(지금 `game` 기준)로 새 판에 반영된다.
-- 재현: 사용자 입력(키·클릭)은 매크로태스크라 실제 조작으로는 이 틈에 들어갈 수 없다 — 마이크로태스크를 일부러 끼우면 결정적으로 재현된다. `c5732ec` API로 응답 직후 마이크로태스크 0번 뒤에 취소·새 요청·판 전환을 넣으면 셋 모두 행동 뒤에 옛 결과가 반영됐다(일회성 스크립트). 아래 브라우저 시험도 `c5732ec`에서 실패(microtask 0: Esc가 메뉴로 나감), 기준 main `5a5198f`와 수정본에서 통과.
-- 해결(최소 계약): `begin(type)`이 돌려주는 함수를 `ask(game, fresh, settle)`로 바꿨다. 번호 검사 → `finding = null` → `fresh()` → `settle(결과)`를 await 없이 이어 부른다(검사·찾는 중 해제·반영이 한 동기 구간). 번호가 다르거나 AbortError면 settle을 부르지 않는다(기존 dropped). `game.js` `hintForward`는 settle에서 found → `applyFoundHint`, failed → 실패 안내·render, none → 찾는 중 글 지우기·render를 한다(기준 main과 같은 분기). 취소·다른 종류 요청(앞 요청은 취소하지 않고 결과만 버림)·늦은 응답 정책·검사 순서는 그대로다. `finding` 해제는 settle 직전 같은 구간이라, `cancel()`이 false를 돌려주는 때는 이미 반영이 끝난 뒤뿐이다 — 그때 보이는 힌트는 `closeHint`가 닫는다.
-- 시험(새): `unit/play-hint` "검사와 반영 사이에 Promise 경계가 없다" — 취소·새 요청·판 전환을 응답 전(-1)과 응답 직후 마이크로태스크 0~6번 뒤에 넣어 결과 순서를 정확히 본다(응답 전: 반영 없음/none, 뒤: 반영 다음에만 행동, 찾는 중 상태). `browser/hint` "힌트 응답 직후 끼어든 닫기" — 앱 Worker의 `onmessage`를 감싸 응답 처리 직후 같은 작업에서 마이크로태스크 0~6번 뒤 Esc를 보낸다: 판에 머물고 카드가 닫혀 있고 찾는 중이 남지 않는다. 변이 확인: settle 직전 `await null`·검사와 찾는 중 해제 사이 `await null` 모두 unit 1개 실패(되돌림), C2 코드에서 browser 실패.
+### 실제 쓰기·읽기 지점(조사, 기준 `f238b17`)
 
-### P2 — 예외 처리 범위
+| 상태 | 쓰기 | 읽기 |
+| --- | --- | --- |
+| `drag` | 칸 pointerdown(시작), 판 pointermove(moved·toggleOff, 막히면 끊기), 창 pointerup·pointercancel(`finishDrag`), `setMultiSelectMode`·`clearMultiSelect`·`finish`·`fail`·`applyFoundHint`·`prepare`·`edit`·`start`(끊기) | 판 pointermove·`finishDrag` |
+| `suppressClick` | 칸 pointerdown(true, 못 끌면 다음 틱 false), `finishDrag`(다음 틱 false), 칸 click(모든 분기 끝에서 false) | 칸 click |
+| `digitTap` | 칸 pointerdown(비우고 조건이면 기억), 창 pointermove(8px 넘으면)·pointerup(500ms·같은 칸이면 released)·pointercancel·blur, 칸 click·contextmenu, `pause`·`applyFoundHint`(비우기) | 칸 click |
+| `lastPointer` | 칸 pointerdown | 칸 click(터치면 `e.detail` 무시)·contextmenu(터치면 숫자판 안 엶)·dblclick(마우스만) |
+| `compiled`(키 배치 cache) | `actionFor`(설정의 keymap 객체가 바뀌면) | `onKey` |
 
-- 기준 main의 try는 계산·검사·`applyFoundHint`·응답 뒤 render까지 감쌌고, catch는 번호가 같고 AbortError가 아니면 찾는 중 해제·실패 안내·render였다(catch 안 render 예외는 올라감). C2에서는 반영이 `ask` 밖이라 `applyFoundHint`·render 예외가 실패 안내 없이 `hintForward`의 거부로 새었다(의미 변경).
-- 해결: settle을 `ask`의 try 안에서 부르므로 범위가 기준과 같다 — found/none 반영 중 예외는 catch로 가서 번호가 그대로일 때만 `settle(failed)`(실패 안내·render), 반영 중 새 요청·취소로 번호가 바뀌었으면 아무것도 안 한다. failed 반영의 예외는 삼키지 않고 올라간다. 새 catch를 더하지 않았다.
-- 시험(새): `unit/play-hint` "반영 중 예외" — found 반영이 던지면 found → failed, 반영 중 새 요청을 열고 던지면 failed 없음·새 찾는 중 보존, failed 반영의 예외는 `ask`가 거부. 변이 확인: catch의 번호 검사 제거(3개 실패)·failed 반영 예외 삼키기(1개 실패) — 되돌림.
+`cellIndexAt`은 판 pointermove(끌기)와 창 pointerup(탭)만 쓴다. `move`는 기준 셀에서 방향 칸을 계산해 `moveTo`(힌트 중이면 무시 → `extendTo`/`select` → 포커스)로 보낸다.
 
-### P2 — 힌트 상태 캡슐화
+### 변경
 
-- 점검: `ghosted` 조회가 안의 Set을, `ghost(cells)`가 넘긴 Set을 그대로 공유했다. `shown`은 얕은 동결이라 `view`·`view.selection`·`frames`·`groups`와 각 장면·단계 객체, `scenes` 배열을 밖에서 바꿀 수 있었고, `open`·`replan`에 넘긴 원본을 나중에 바꿔도 세션 상태가 바뀌었다.
-- 경계(코드 머리 주석에 적음): 세션 소유 = 보이는 힌트 객체, `view`(+`selection`), `frames`·`groups` 배열과 각 장면·단계 객체(장면의 `part` 포함), `scenes` 배열, 흐린 칸. core에서 빌린 읽기 전용 = `hint`, `scenes`의 각 단계, 장면의 `visual`·`cands`·`examples` — 복사·동결하지 않는다(core 힌트 객체를 얼리지 않고, 읽을 때마다 깊은 복사하지 않는다).
-- 해결: `open`·`replan`이 받을 때 한 번 한 층씩 복사해 얼린다(`ownPlan`·`frozenList`, Proxy·범용 관리자 없음). 장면 이동·근거 보기는 같은 배열을 이어 써 카드 측정 캐시(`frames` 정체 비교)가 그대로다. `ghost`는 `new Set(cells)`로 복사, 조회는 `isGhosted(cell)`만(render가 칸마다 부름, Set을 내주지 않음). 타입은 기존 가변 배열 타입을 그대로 두고 동결은 실행 중에 지킨다(타입을 readonly로 바꾸면 카드·장면 바·계획 모듈까지 번진다). 앱 안에서 이 객체들을 바꾸는 곳이 없음을 확인했다(`normalizeView`·`restoreSelection`·저장 직렬화는 복사, 장면 바는 읽기만).
-- 참조 동일성 계약 변경: 기존 "보이는 힌트" 시험의 `close()`가 넘긴 `view`와 같은 참조라는 단언은, view를 복사해 쥐므로 같은 값(`deepEqual`)·얼린 객체(`view`·`selection`) 단언으로 바꿨다. 원본과 분리되는지는 새 "소유 경계" 시험이 대신 본다. `[...s.ghosted]`·`s.ghosted.size` 단언은 81칸 `isGhosted` 목록 비교로 같은 내용을 본다.
-- 시험(새): `unit/play-hint` "소유 경계" — 넘긴 view·selection·frames·장면 title·part·groups·scenes를 바꿔도 그대로, 읽은 값의 view·selection·frames·장면·part·groups·단계·scenes 변경은 TypeError, 빌린 hint·visual·scene은 같은 참조이고 얼리지 않음, 장면 이동 뒤 같은 frames, replan 원본 변경 무영향, ghost에 넘긴 Set 변경 무영향, `ghosted` 조회 없음. 변이 확인: ghost 공유·open의 계획 복사 제거·view 복사 제거·replan 복사 제거 각각 실패(되돌림).
+- 새 모듈 `js/ui/play-gesture.js`(import: core/sudoku·input/keymap). 제스처 상태 네 개의 단일 소유자 `createGestures({ board, view, cellAt, blocked, extend, release })` → `pointer`(읽기)·`down(e)`·`press(e, cell, { drag, toggleOff, tap })`·`click()`(탭과 click 막기를 꺼내고 비움)·`stopDrag()`·`forgetTap()`. 판·창 리스너 일곱 개를 원래 자리·순서(판 pointermove → 창 pointerup·pointercancel → 창 pointermove·pointerup·pointercancel·blur)로 만들 때 단다. `cellIndexAt(board, x, y)`, 키 배치 cache `keyActions(keymap)`, 방향 이동 `stepCell(head, action)`도 옮겼다. 탐색·힌트 상태는 갖지 않는다(콜백 `blocked`·`extend`·`release`로만 묻고 시킨다).
+- `game.js`에 남긴 얇은 연결: 칸 생성(`el("button", … "cell")`, 설계서 §1 단일 예외 — 경로 그대로)과 칸마다의 pointerdown·click·contextmenu·dblclick 리스너. 칸 리스너는 조건 검사·탐색 명령·render를 그대로 하고 제스처 상태만 `gesture`에 맡긴다. `onKey`는 그대로(우선순위·반복·예외 순서 불변), `actionFor`만 `keyActions`, `move`는 `stepCell`.
+- 보존 근거:
+  - 리스너 수·대상·등록 순서 같음(모듈 생성 자리 = 원래 등록 자리, unit 시험이 순서를 고정). 칸 리스너는 그 뒤 칸 생성 때 달린다(원래대로).
+  - pointerdown: 원래는 `suppressClick = true`·`drag` 대입을 선택 변경과 render 사이에 했다. 이제 선택 변경·render 다음 `press`에서 한다 — 그사이(탐색 명령·render)는 두 값을 읽지 않으므로 관찰 결과가 같다. 못 끌 때의 다음 틱 해제(setTimeout 0)는 원래처럼 render 뒤에 예약된다. `toggleOff = additive && selection.has(i)`는 원래 세 분기의 drag 값과 같다.
+  - click: 원래 세 분기 모두 끝에서 `suppressClick = false`였다 → `click()`이 처음에 꺼내며 비운다(조건은 그 값을 읽지 않는다). 탭 조건은 `armedEntry`(D1)와 나머지 칸·판·시계 조건 그대로.
+  - 판 pointermove: 원래 `moved·toggleOff` 대입 → `nav.add` → render였다. 이제 `extend`(기준 셀이면 false, 아니면 add·render) 뒤에 대입 — render는 drag를 읽지 않는다. `drag.moved`는 늘 `toggleOff = false`와 함께 바뀌어 사실상 중복이다(원래 그대로 둠).
+  - preventDefault는 contextmenu(마우스·펜)와 `onKey`에만 있고 자리 그대로. 키 repeat·Shift/Ctrl·Esc·방향키 우선순위·힌트 중 차단·대화상자/입력 요소 예외는 `onKey` 본문을 바꾸지 않았다(Enter 조건만 D1의 `armedEntry`).
+- 기준 대비 비교(일회성 스크립트, 커밋 안 함): 같은 조작 83단계(데스크톱 마우스 끌기·Shift 클릭 빼기·여러 칸 메모/Shift 제거/숫자 거절·오른쪽 클릭·더블클릭 숫자판·키 반복·Shift 방향키·Ctrl+A/Z/Y/Shift+Z·색칠·주어진 칸·힌트 중 입력·일시정지·완료, 숫자 우선 첫 클릭 선택/두 번째 클릭 적용/더블클릭 미적용/Enter, 390×844·844×390 터치 탭·패드·메모·다중 선택·두 번 탭·Undo/Redo, 숫자 우선 터치, 실수 제한 실패)을 기준과 HEAD에 3회씩: 포커스·선택·기준 셀·판·안내·카드·눌림·preventDefault 기록이 같다. 다른 것은 (1) 맥락 지연 저장 횟수 — 기준 실행끼리도 달라지는 600ms 타이머 타이밍(최종 횟수 6 동일), (2) 숫자 우선에서 고른 숫자를 끈 뒤 비활성화된 "고른 칸에 적용" 버튼의 포커스가 BODY로 풀리는 시점 — 그 장면만 10회씩: 기준 2/10, HEAD 2/10(브라우저의 비동기 포커스 해제, 기존 동작).
 
-### 검토 후속 검증
+### 추출하지 않은 것(이유)
 
-- lint·typecheck·format 통과. unit 전체 466 통과(463 + 3). 기존 단언은 약화하지 않았다(위 동일성 변경 1건만, 대체 검증 기록). timeout·retry·skip 변경 없음.
-- browser 전체 175 통과(1회, C3 174 + 끼어든 닫기 1).
-- build 성공. 배포본 462,820 bytes(C3 462,589, +231) — 한도 800 KiB 안.
+- `onKey`: 분기마다 `game.js`의 명령 25개 이상(`input`·`enterDigit`·`selectUnit`·`setNoteMode`·`doUndo`·`hintForward`·`hintBack`·`goToFrame`·`closeHint`·`clearMultiSelect`·`toggleStripMode`·`openTools`·`pause`·`resume`·`selectAll`·`onHome` …)와 상태(`paused`·`finished`·힌트·picker·탐색)를 부른다. 옮기면 그만큼의 콜백 묶음(거대한 context 또는 범용 dispatch)이 필요해 금지 조건에 걸린다. 순서가 곧 우선순위라 한 함수로 읽는 편이 낫다. 순수한 두 조각(키 배치 cache·방향 계산)만 옮겼다.
+- 칸 리스너: 칸 생성과 같은 루프에 있고 디자인 규칙 예외가 `js/ui/game.js:cell`에 묶여 있어 그대로 둔다(예외 경로·수 불변). 리스너 본문의 조건 검사·탐색 명령은 화면 상태를 읽어야 하므로 연결부로 남긴다.
+- `moveTo`·`select`·`selectUnit`·`selectAll`: 조건 검사 + 탐색 명령 + render + 포커스의 연결부(04B의 결정과 같음).
 
+### 시험(새)
+
+- `unit/play-gesture` 8개: 리스너 순서·수 · 마우스 끌기(다른 칸만 더함·기준 셀·다른 포인터 무시·끝난 끌기·새로 고른 칸은 빼지 않음·click 한 번 막기·다음 틱 해제) · toggleOff(끌지 않고 떼면 빼기, 끌었거나 pointercancel이면 아님) · 끌던 중 막힘·`stopDrag` · 터치(끌기 없음, 같은 틱 click만 막기, 포인터 종류) · 숫자 우선 탭(500ms·8px·같은 칸·다른 포인터·pointercancel·blur·새 누름·`forgetTap`) · 키 배치 cache(모든 동작·같은 객체 cache·새 객체 다시 만듦) · 방향 이동(끝에서 돌기·기준 셀 없음). 변이 확인(각각 실패, 되돌림): toggleOff 조건 제거, 8px 경계 `>=`, 막힘 시 끊기 제거, `down`의 탭 비우기 제거, 못 끌 때 해제 예약 제거, `click`의 막기 비우기 제거, cache 무시, pointercancel도 빼기, 500ms 경계 `>`, blur 리스너 제거.
+- `browser/play` "키 동작(AICO-04D)" 1개: 키 설정·안내의 동작 목록(`ACTIONS` 18개) 전부를 기본 키로 눌러 `onKey`가 처리(기본 동작 막음)하고, 되돌리는 키(N·Esc·K·V·P, 힌트 Esc, 도구 창 닫기)도 처리된다. 기준 `f238b17`에서도 통과.
+
+### D2 검증
+
+- lint·typecheck·format:check 통과.
+- unit keymap·settings·game·candidates·progress·practice·play-view·play-hint·play-input·play-gesture·design-rules 204 통과.
+- browser play·convenience·progress·learning-flows·layout·home·cycle·hint 119 통과(1회).
+- 배포본(`npm run build`): 463,911 bytes(기준 462,820, +1,091). 한도 800 KiB(819,200) 안.
+
+## 최종 검증 (코드 HEAD `62e5ad2` — 이후는 이 문서만)
+
+- lint(`--max-warnings=0`)·typecheck·format:check 통과. build·build:pages 성공: 463,911 bytes(기준 462,820, +1,091 / 한도 819,200).
+- unit 485 통과(기준 466 + play-input 11 + play-gesture 8). browser 177 통과 1회(기준 175 + play "입력 경로(AICO-04D)" + "키 동작(AICO-04D)"). 기존 시험의 이름·수·단언·timeout·retry는 바꾸지 않았다. 간헐 실패는 이번 실행에서 보지 못했다.
+- 디자인 규칙: 칸 생성 예외는 `js/ui/game.js:cell` 그대로(허용 목록·hidden 목록 불변, `unit/design-rules` 통과).
+- 남은 위험: (1) 칸 리스너와 `onKey`는 여전히 `game.js`의 화면 상태를 직접 읽는다(의도적으로 남김, 위 이유). (2) 브라우저 비교는 일회성 스크립트라 커밋하지 않았다 — 계약은 unit/play-gesture·play-input과 브라우저 시험 두 개가 고정한다. (3) 맥락 지연 저장 횟수와 비활성 버튼 포커스 해제는 타이밍에 따라 달라지는 기존 동작이다(기준에서도 같은 분포).

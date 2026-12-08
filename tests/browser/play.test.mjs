@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { canPlace } from "../../js/core/sudoku.js";
+import { ACTIONS, DEFAULT_KEYMAP } from "../../js/input/keymap.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
 import {
   createOpenApp,
@@ -1190,4 +1191,127 @@ test("S07 숫자 현황: 실수 표시가 꺼졌을 때 중복 9개와 초과 10
   assert.equal(await chip.locator(".btn-meta svg").count(), 0);
   await chip.click();
   assert.equal(await page.locator(".cell.is-digit-focus").count(), 10);
+});
+
+test("입력 경로(AICO-04D): 숫자 키·숫자 패드·칸 옆 숫자판은 같은 입력 명령 — 숫자·메모·지우기의 결과와 되돌리기 한 번이 같다", async t => {
+  const { ctx, page, errors } = await openApp();
+  t.after(() => ctx.close());
+  await page.locator("#open-settings").click();
+  await page.locator('#set-pad button[data-value="show"]').click();
+  await page.keyboard.press("Escape");
+  const { puzzle, solution } = await openPuzzle(page);
+  const [a, b, c] = puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const picker = page.locator(".cell-picker");
+  /** 경로마다 칸 i에 숫자 d(0은 지우기)를 넣는다 */
+  const paths = {
+    key: async (i, d) => {
+      await cell(page, i).click();
+      await page.keyboard.press(d ? `Digit${d}` : "Delete");
+    },
+    pad: async (i, d) => {
+      await cell(page, i).click();
+      await page.locator(`.pad .pad-key[data-value="${d}"]`).click();
+    },
+    picker: async (i, d) => {
+      await cell(page, i).click({ button: "right" });
+      await (
+        d
+          ? picker.locator(`.picker-key[data-value="${d}"]`)
+          : picker.getByRole("button", { name: "지우기", exact: true })
+      ).click();
+      if (await picker.evaluate(n => n.classList.contains("is-open"))) await page.keyboard.press("Escape");
+    },
+  };
+  const notes = i =>
+    cell(page, i)
+      .locator(".note")
+      .evaluateAll(n => n.map(x => x.textContent).join(""));
+  const undo = () => page.locator("#undo").click();
+  const results = [];
+  for (const [[name, enter], i] of Object.entries(paths).map((p, k) => [p, [a, b, c][k]])) {
+    const legal = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(d => canPlace(puzzle, i, d));
+    const seen = [];
+    // 숫자: 넣고 되돌리기 한 번
+    await enter(i, solution[i]);
+    seen.push(await cell(page, i).textContent());
+    await undo();
+    seen.push(await cell(page, i).textContent());
+    // 메모 모드: 켜고 되돌리기 한 번
+    await page.keyboard.press("n");
+    await enter(i, legal);
+    seen.push(await notes(i));
+    await undo();
+    seen.push(await notes(i));
+    await page.keyboard.press("n");
+    // 지우기: 넣은 숫자를 지우고 되돌리기 한 번이면 다시 보인다
+    await enter(i, solution[i]);
+    await enter(i, 0);
+    seen.push(await cell(page, i).textContent());
+    await undo();
+    seen.push(await cell(page, i).textContent());
+    await undo();
+    seen.push(await cell(page, i).textContent());
+    assert.deepEqual(seen, [String(solution[i]), "", String(legal), "", "", String(solution[i]), ""], name);
+    results.push(seen.map(s => s.replace(/\d/g, "#")));
+  }
+  assert.deepEqual(results[1], results[0], "패드 = 키");
+  assert.deepEqual(results[2], results[0], "칸 옆 숫자판 = 키");
+  assert.deepEqual(errors, []);
+});
+
+test("키 동작(AICO-04D): 기본 키 배치의 모든 동작이 판에서 처리되고, 상태를 되돌리는 키도 처리된다", async t => {
+  const { ctx, page, errors } = await openApp();
+  t.after(() => ctx.close());
+  await openPuzzle(page);
+  // onKey(document)가 처리한 키는 기본 동작을 막는다 — 그 뒤(window)에서 결과를 적는다
+  await page.evaluate(() => {
+    window.__keys = [];
+    window.addEventListener("keydown", e => window.__keys.push([e.code, e.defaultPrevented]));
+  });
+  const handled = async code => {
+    await page.keyboard.press(code);
+    const last = await page.evaluate(() => window.__keys.at(-1));
+    assert.deepEqual(last, [code, true], code);
+  };
+  const shown = id => page.locator(id).isVisible();
+  /** @type {Record<string, () => Promise<void>>} 동작 뒤 처음 상태로 되돌리기(그 키도 처리돼야 한다) */
+  const restore = {
+    NOTE: () => handled("KeyN"),
+    SELECT_ROW: () => handled("Escape"),
+    SELECT_COL: () => handled("Escape"),
+    SELECT_BOX: () => handled("Escape"),
+    HINT: async () => {
+      await waitHint(page);
+      await handled("Escape");
+    },
+    NEXT_STEP: async () => {
+      await waitHint(page);
+      await handled("Escape");
+    },
+    FILL: async () => {
+      await page.keyboard.press("Control+KeyZ");
+    },
+    COLOR: () => handled("KeyK"),
+    CANDIDATE_MAP: () => handled("KeyV"),
+    TOOLS: async () => {
+      assert.equal(await page.locator("#play-tools").evaluate(d => d.open), true);
+      await page.keyboard.press("Escape");
+      assert.equal(await page.locator("#play-tools").evaluate(d => d.open), false);
+      await page.locator(".cell.is-selected").first().focus();
+    },
+    PAUSE: async () => {
+      assert.equal(await shown("#pause-card"), true);
+      await handled("KeyP");
+      assert.equal(await shown("#pause-card"), false);
+    },
+  };
+  // 키 설정 창·키 안내가 보여 주는 동작 목록 그대로(js/input/keymap.js ACTIONS)
+  const ids = ACTIONS.map(a => a.id);
+  assert.equal(ids.length, 18);
+  for (const id of ids) {
+    await handled(DEFAULT_KEYMAP[id][0]);
+    await restore[id]?.();
+  }
+  assert.equal(await page.locator(".cell.is-selected").count(), 1);
+  assert.deepEqual(errors, []);
 });
