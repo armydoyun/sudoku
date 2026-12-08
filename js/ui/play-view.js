@@ -93,9 +93,12 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
     get cursor() {
       return head < 0 ? 0 : head;
     },
-    /** 고른 칸(넣은 순서). 바꾸려면 아래 명령을 쓴다 @returns {ReadonlySet<number>} */
+    /**
+     * 고른 칸(넣은 순서)의 복사본. 읽을 때마다 새 Set이라 밖에서 바꿔도 내부 선택·기준 셀은 그대로다.
+     * 바꾸려면 아래 명령을 쓴다 @returns {ReadonlySet<number>}
+     */
     get selection() {
-      return selection;
+      return new Set(selection);
     },
     get mode() {
       return mode;

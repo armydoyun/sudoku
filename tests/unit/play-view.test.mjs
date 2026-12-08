@@ -36,6 +36,29 @@ test("탐색 상태는 읽기 속성만 보인다: 대입·Set 직접 변경 대
   assert.equal(nav.cursor, 0, "기준 셀이 없으면 포커스 기준은 첫 칸");
   nav.selectOnly(40);
   assert.equal(nav.cursor, 40);
+  // 읽은 선택 집합을 바꿔도(add·delete·clear) 내부 선택은 그대로
+  const read = /** @type {Set<number>} */ (nav.selection);
+  read.add(7);
+  read.delete(40);
+  assert.deepEqual([...nav.selection], [40], "읽기 속성으로 받은 Set은 내부 선택을 바꾸지 못한다");
+});
+
+test("밖에서 선택 집합을 바꿔도 내부 선택 순서·기준 셀·명령 동작은 그대로다", () => {
+  const { nav } = setup();
+  nav.selectGroup([5, 6, 7], 7);
+  const outside = /** @type {Set<number>} */ (nav.selection);
+  assert.notEqual(outside, nav.selection, "읽을 때마다 새 Set");
+  outside.delete(7);
+  outside.add(99);
+  assert.deepEqual(order(nav), [5, 6, 7]);
+  assert.equal(nav.head, 7);
+  outside.clear();
+  assert.deepEqual(order(nav), [5, 6, 7], "clear도 내부에 닿지 않는다");
+  assert.equal(nav.drop(7), true, "기준 셀이 내부 선택 안에 그대로 있다");
+  assert.equal(nav.head, 6, "남은 마지막 칸이 기준 셀");
+  assert.deepEqual(order(nav), [5, 6]);
+  assert.deepEqual(nav.capture().selection, [5, 6], "저장 맥락도 내부 선택 그대로");
+  assert.deepEqual([...outside], [], "앞서 받은 복사본은 명령을 따라 바뀌지 않는다");
 });
 
 test("선택 집합은 조작 순서를 지킨다: 다시 더하면 맨 끝, 빼면 남은 마지막 칸이 기준 셀, 마지막 한 칸은 남는다", () => {

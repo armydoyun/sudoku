@@ -73,3 +73,10 @@
 - 간헐: `1854a9a` 전체 실행에서 `browser/storage` "같은 마지막 수를 동시에 완료하거나…"가 1회 실패(두 탭 중 "이미 기록한 판" 안내 0개, 기대 1). 단독 6회씩 반복: HEAD 6/6·기준 `202f247` 6/6 통과, 다음 전체 실행(`600b1f8`)도 통과. 이 변경이 원인이라고도 아니라고도 단정하지 않는다(여러 탭·Web Lock 경합 모양 — [AICO_03_RESULT](../AICO_03_RESULT.md) §8의 알려진 간헐과 같은 부류). 시험·타임아웃·재시도는 바꾸지 않았다.
 - 사용 시나리오: S07 숫자 우선·혼합 메모·후보 합집합·명시적 메모 제거·키 반복(`browser/play` "S07 …", "메모: N으로…", "다중 선택(데스크톱)/(터치)"), 힌트 복귀(`play` "S07 후보 합집합", 새 `progress` 시험), v4 view 저장·새로고침(`progress` "탐색 맥락(4-1, U06)"), 3 viewport 좌표(`layout`) — 전부 위 실행에 포함.
 - 추출하지 않은 것: 제스처(`drag`·`suppressClick`·`digitTap`·`lastPointer`, 04D), 힌트 상태(`hs`·`hintTicket` 등, 04C — `captureView`가 `hs.view`를 읽는 것만 남김), `saveGame` 자체(편집 차단·Game 동일성·`onChange`의 연결), render 안의 정리 호출(04E).
+
+## 독립 검토 후속 — 선택 집합 읽기 (PR #113)
+
+- 문제: `createPlayView`의 `selection` 읽기 속성이 내부 `Set`을 그대로 돌려줬다. `Object.freeze(nav)`와 JSDoc `ReadonlySet`은 그 Set의 `add`·`delete`·`clear`를 막지 못해, 밖에서 바꾸면 내부 선택과 기준 셀이 어긋날 수 있었다.
+- 수정: 읽을 때마다 복사본(`new Set(selection)`)을 돌려준다. 넣은 순서는 복사에서도 그대로다. 소비처(`game.js`)는 읽기만 하므로 바뀐 코드가 없다. 명령 API·조작 동작·Game 객체 동일성·저장 형식은 그대로다. 빌드 한도(800 KiB)는 건드리지 않았다.
+- 시험: `unit/play-view` 첫 시험에 받은 Set을 바꿔도 내부 선택이 그대로인지 단언을 더했다(기존 단언은 그대로). 새 시험 "밖에서 선택 집합을 바꿔도 내부 선택 순서·기준 셀·명령 동작은 그대로다" 1개: 받은 Set의 delete·add·clear 뒤에도 순서·기준 셀·`drop`·`capture`가 그대로다. 내부 Set을 그대로 돌려주게 되돌리면 두 시험이 실패한다(확인 뒤 되돌림).
+- 검증: lint·typecheck·format:check 통과. unit 전체 447 통과(446 + 1). browser play·convenience·progress·layout·hint·hint-scene 89 통과(1회). 최종 HEAD CI는 GitHub에서 확인한다.
