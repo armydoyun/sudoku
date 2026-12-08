@@ -1,6 +1,8 @@
 // 한 수를 보드에서 차례대로 읽을 수 있는 설명 장면으로 바꾼다.
 // 장면 = 관찰 → 이유 → 결론. 마지막 장면(결과)은 앞 장면들에서 보인 근거(단서 칸·막힌 후보·근거 후보·링크)를
 // 모두 모아 "근거와 결과"로 함께 보인다 — 마지막에 본 단위의 근거만 남지 않게.
+// 공개 경로(export 5개)이자 조립만 한다: 자세히 고르기(lessonOf)·요약 고르기와 guard(briefRule — 순서가 lessonOf와 다르다)·
+// 결과 장면(resultFrame·resultText·lessonBasis)·모드 처리(explainStepForDetail). 해법별 장면·요약 글은 ./explanation/*.js에 있다.
 import { cellName, digitsOf, josa, unitName } from "./logic/grid.js";
 import { ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "./logic/extended.js";
 import { SUMMARY } from "./glossary.js";

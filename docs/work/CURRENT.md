@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-05F — 공개 조립·전체 동등성 최종 검토 ([설계서](../AICO_05_BLUEPRINT.md) §4 05F) |
-| Status | IN PROGRESS — F0 착수 |
+| Status | IN PROGRESS — F0·F1 완료, F2 진행 |
 | Branch | `claude/practical-edison-dfqgkw` → `main` |
 | Base SHA | `96bee63` (PR #123 = AICO-05E 병합, 2026-12-08). 출력 기준 코드는 그대로 `fee5c03`(기준 지문의 기준) |
 | PR | 첫 푸시 뒤 Draft 하나를 계속 쓴다. 상태·CI·머지의 권위는 GitHub |
@@ -18,3 +18,14 @@
 - 출력 기준: `tests/fixtures/hint-explanation.baseline.json`(sha256 `54f8e913…`)·`play-render.golden.json`(`aec98434…`)은 이 작업에서 만들거나 바꾸지 않는다(전후 sha256 비교).
 - 대상: `js/core/hint-explanation.js` 361줄(공개 API·`lessonOf`·`briefRule`·`resultFrame`·`lessonBasis`·`explainStepForDetail`). 줄 수를 줄이려는 추가 추출은 하지 않는다. 검증 도구 `tools/hint-explanation-baseline.mjs`·`tests/helpers/hint-explanation-snapshot.mjs`·`tests/unit/hint-explanation-baseline-tool.test.mjs`.
 - 범위 밖: 제품 동작·설명 문구·해법·증명·UI·HTML/CSS·저장 포맷, AICO-06, UI 개편.
+
+## F1 — 공개 조립·의존 관계 최종 검토
+
+- **공개 API 5개와 소비처**(실제 `import` 문 검색, 기준 `fee5c03` 워크트리와 같음): `explainStep` ← `ui/technique.js`·`ui/quiz.js`(+ 시험 `unit/logic`·`unit/practice`), `explainStepForDetail` ← `ui/play-hint-frames.js`·`hint-preview/main.js`(+ `unit/practice`), `collectGroups`·`parseHintRefs` ← `ui/hint-scene.js`(+ `unit/hint`), `isExpertTechnique` ← 제품 소비처 없음(공개 파일 안 `explainStepForDetail`과 시험 `unit/practice`·동등성 도구). 제품에서 `explanation/*`를 직접 import하는 파일 0(UI·코어 해법·hint-preview 모두 공개 파일만).
+- **공개 파일 책임**(기준과 글자 비교): `lessonOf`·`resultFrame`·`resultText`·`lessonBasis`·`FOCUSED_RESULT`·`explainStep`·`explainStepForDetail`·`isExpertTechnique`·`keyOf`·`uniqueBy`는 기준 `fee5c03`의 같은 함수와 **본문이 글자까지 같다**. `briefRule`은 최상위 guard 30개의 조건식·순서가 기준과 같고(espree로 조건식 원문 비교), 달라진 것은 분기 본문이 해법 모듈 함수 호출로 바뀐 것과, 안쪽 guard 세 곳(Medusa `contradiction`, ALS-XZ `x !== undefined && …`, ALS 체인 `labels.length >= 2`)이 해법 모듈 안으로 들어가 실패 시 `undefined`를 돌려주고 공개 파일이 `text !== undefined`로 이어 가는 것뿐이다(05D). 강제 네트의 `"contradiction" in proof`는 `briefForcingNet` 안(항상 글을 돌려줌).
+  - 자세히(`lessonOf`): kite → petals → forcing → forcingNet → skLoop → chain → nodes → 해법 switch → 기본 두 장면. 요약(`briefRule`): petals → skLoop → forcingNet → forcing → 해법별 guard → chain → nodes → `SUMMARY`. 두 순서를 하나로 합치지 않는다. `explainStepForDetail`은 brief에서도 `explainStep`(full)을 먼저 계산하고 마지막 장면을 재사용, 히든 싱글 대상 칸 제외·BUG+1 후보 복원·전문가 체인 도입 장면 그대로.
+  - 판단: 조립 책임(두 dispatch·결과 병합·모드)은 서로 얽혀 있고(결과 장면이 `lesson`과 `step.visual`을 함께 씀, brief가 full 결과를 재사용) 361줄로 한 번에 읽힌다 — 결과 조립을 따로 떼면 공개 파일과 새 모듈을 함께 읽어야 해서 문맥 이점이 없다. **추가 추출 없음.** 공개 파일 머리 주석에 이 파일이 맡는 책임(조립만)과 해법 모듈 위치를 두 줄 더했다(배포본은 minify라 크기 영향 없음).
+- **import graph**(제품 `js/**/*.js` 정적 `import`/`export … from`, 임시 스크립트 — Tarjan SCC): 기준 104파일·391간선·SCC 102 → HEAD 115파일·431간선·SCC 113. 순환 SCC는 둘 다 기존 UI 하나(`ui/select.js`·`ui/dom.js`·`ui/components.js`, AICO-07 범위)뿐 — **새 순환 없음**. 동적 import는 기존 `bundle.js` 둘뿐. `core/` → `app/`·`ui/` 의존 0(기준·HEAD). `explanation/*`는 `logic/grid.js`·`logic/step.js`·`shared.js`만 import(refs·shared는 `grid.js`만), 해법 모듈끼리 직접 import 0, 공개 파일을 import하는 내부 모듈 0. JSDoc 타입 import(`core/hint.js`·`logic/forcing.js`)는 실행 의존이 아니다.
+  - 공개 파일의 전이 의존: 기준 23파일·5,259줄 → HEAD 34파일·5,546줄(+11 모듈·+287줄 — 모듈 머리 주석·import/export 문).
+- **공용화 점검**(`shared.js` export 21개의 실제 import처): 20개는 둘 이상의 모듈이 쓴다. `strongReason`만 소비 모듈이 하나(`colors.js`)지만 기준에서도 공용 구간(기준 31~110줄)에 있던 것을 05A가 그대로 옮긴 것이고, 같은 판단 함수 `strongHouse`(W-Wing이 씀)의 글 형태라 함께 둔다 — 새로 공용화한 것이 아니어서 옮기지 않는다.
+- **설계서 §2 정정**: "houseOf는 ALS·blossom·SK 계열" → 실제 공유는 ALS(`alsFrame` — ALS-XZ·ALS 체인)·Death Blossom(꽃잎 장면)·강제 증명(`forcingEvidence`). SK 설명은 `houseOf`를 쓰지 않는다(기준 `fee5c03`의 `houseOf(` 호출 1074·1521·1581줄도 같은 세 곳).
