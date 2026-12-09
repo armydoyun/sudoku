@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-07B — DOM 기초와 대화상자 조립의 순환 해소 ([설계서](../AICO_07_BLUEPRINT.md) §4 07B, [기준선](../AICO_07_BASELINE.md) §5~§10). 제품 JS는 `fillDialog` 이동과 import 수정만, CSS·HTML·게임 규칙은 바꾸지 않는다 |
-| Status | IN PROGRESS — B1·B2·B3 측정 완료, B4 문서 갱신, 정식 전체 검증(unit·browser·build)·최종 HEAD CI 전 |
+| Status | IN PROGRESS — B1~B4 완료, 정식 검증 통과(아래), 최종 HEAD CI 확인 전 |
 | Branch | `ccr-570d6f9e-dou0sn` → `main` |
 | Base SHA | `99f6b40`(PR #131 07A 병합 확인). AICO-07 기준 SHA `0614e12` — 제품 파일은 글자까지 같다 |
 | PR | Draft 하나를 계속 쓴다(상태·CI는 GitHub가 권위). 최종 HEAD CI 성공 전에는 Draft 유지, 자동 머지 금지 |
@@ -27,5 +27,9 @@
 
 ## 미검증·남은 것
 
-- 정식 전체 검증(unit·browser·build)과 최종 HEAD CI는 이 표를 적은 뒤에 한다(결과는 아래 검증 기록 또는 GitHub).
+- 최종 HEAD CI는 GitHub가 권위다. 이 기록 커밋은 문서만 바꾼다.
 - 이월(07C): OVERVIEW `ui→app` 9건·`generate-client→workers/tasks` fallback 설명 정정, 분석기의 루트 상대 경로 해석·잘못된 HTML 진입점 누락·반복 AST 파싱, `--init-refs` 과소 보고.
+
+## 검증 기록
+
+코드 HEAD `cfed5aa`(이후는 문서만): `eslint --max-warnings=0`·`tsc`·`prettier --check` 통과, unit **562/562**(기존 558 + `ui-module-init` 4, 2분 20초), browser **197/197**(기존 192 + `dialog-layout` 5, 4분 45초), `^not ok`·skip 0. `build` 469,390 B `3929dda2…`(기준 469,304 B, +86 B), `build:pages` 469,446 B·sw `f0cdc3d1e3eb`(기준 `4fdd98125571`) — 모듈이 하나 늘어난 결과이고 CSS 68,960 B·정적 HTML은 불변, 819,200 B 미만. 각 1회. 그래프·초기화·동등성 실측은 [BASELINE §12](../AICO_07_BASELINE.md). 최종 HEAD CI는 GitHub가 권위.
