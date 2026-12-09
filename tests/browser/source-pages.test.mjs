@@ -137,7 +137,7 @@ for (const [label, viewport, touch] of /** @type {const} */ ([
   ["1280×800 마우스", { width: 1280, height: 800 }, false],
   ["390×844 터치", { width: 390, height: 844 }, true],
 ])) {
-  test(`소스 index.html (${label}): 스타일시트 9개가 순서대로 적용되고 첫 화면이 오류 없이 뜬다`, async () => {
+  test(`소스 index.html (${label}): 스타일시트 ${SHEETS["index.html"].length}개가 순서대로 적용되고 첫 화면이 오류 없이 뜬다`, async () => {
     const { ctx, page, problems, responses } = await open("index.html", viewport, touch);
     try {
       await page.locator("#mode-list .menu-row").first().waitFor();
@@ -145,7 +145,7 @@ for (const [label, viewport, touch] of /** @type {const} */ ([
       const tokens = await probeTokens(page);
       assert.notEqual(tokens.token, "", "--bg 토큰");
       assert.equal(tokens.bodyBg, tokens.bg, "body 배경이 --bg");
-      // 컨트롤(controls.css)·화면(game.css)이 적용돼 첫 화면의 머리와 목록이 실제 크기를 가진다
+      // 컨트롤(controls.css)·화면(shell-home.css)이 적용돼 첫 화면의 머리와 목록이 실제 크기를 가진다
       const sizes = await page.evaluate(() => ({
         header: document.querySelector(".app-header")?.getBoundingClientRect().height ?? 0,
         row: document.querySelector("#mode-list .menu-row")?.getBoundingClientRect().height ?? 0,
@@ -167,7 +167,7 @@ for (const [label, viewport, touch] of /** @type {const} */ ([
   });
 }
 
-test("소스 hint-preview.html: print.css 없이 스타일시트 8개와 자체 style이 적용되고 장면이 오류 없이 뜬다", async () => {
+test(`소스 hint-preview.html: print.css 없이 스타일시트 ${SHEETS["hint-preview.html"].length}개와 자체 style이 적용되고 장면이 오류 없이 뜬다`, async () => {
   const { ctx, page, problems, responses } = await open("hint-preview.html", { width: 1280, height: 800 }, false);
   try {
     await page.locator("#preview .board-wrap").first().waitFor();

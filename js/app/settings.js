@@ -129,7 +129,7 @@ export const mistakeAdvice = settings =>
       : "";
 
 /**
- * 숫자 패드 표시를 body[data-pad]로 건다(css/game.css가 "auto"일 때 기기 종류를 본다)
+ * 숫자 패드 표시를 body[data-pad]로 건다(css/play.css가 "auto"일 때 기기 종류를 본다)
  * @param {PadMode} pad
  */
 export const applyPad = pad => {

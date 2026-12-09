@@ -57,10 +57,11 @@ export const startSourceServer = async root => {
 
 /**
  * 여러 자원(브라우저·서버)을 모두 닫는다. 하나의 종료가 실패해도 나머지를 반드시 닫고, 실패한 종료는 숨기지 않고 돌려준다.
+ * 실패는 비동기 거부뿐 아니라 `close()`가 동기적으로 던진 예외도 같다(async 함수로 감싸 거부로 바꾼다).
  * @param {(({ close: () => Promise<unknown> }) | undefined)[]} resources 없는 항목은 건너뛴다
  * @returns {Promise<unknown[]>} 종료에 실패한 이유들(없으면 빈 배열)
  */
 export const closeAll = async resources => {
-  const results = await Promise.allSettled(resources.map(r => r?.close()));
+  const results = await Promise.allSettled(resources.map(async r => r?.close()));
   return results.filter(r => r.status === "rejected").map(r => /** @type {PromiseRejectedResult} */ (r).reason);
 };

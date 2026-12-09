@@ -76,7 +76,7 @@ const fitViewBox = (svg, { dpr }) => {
   return [x0, y0];
 };
 
-/** 칸 바탕 조각에 옮겨 다는 칸의 상태 class(색은 css/game.css .cell-fill) */
+/** 칸 바탕 조각에 옮겨 다는 칸의 상태 class(색은 css/play.css .cell-fill) */
 const FILL_STATES = ["is-peer", "is-same", "is-selected", "is-head", "is-error", "is-hint-clue", "is-hint-clue-past"];
 
 /**

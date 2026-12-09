@@ -107,10 +107,11 @@ if (args.includes("--browser")) {
   const DPR = 1;
   const SEED = 4242;
   out("browser.dpr", DPR);
+  // 덤프 폴더는 서버·브라우저를 얻기 전에 만든다: 만들지 못하면 열린 자원 없이 원래 오류로 끝난다
+  if (dumpDir) fs.mkdirSync(dumpDir, { recursive: true });
   const server = await startSourceServer(root);
   /** @type {import("playwright").Browser | undefined} */
   let browser;
-  if (dumpDir) fs.mkdirSync(dumpDir, { recursive: true });
 
   /** 페이지 안에서: 모든 요소의 computed style 줄과 rect 줄 */
   const snapshot = () => {
