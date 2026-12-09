@@ -1,6 +1,7 @@
 // 따라 하며 배우기: 첫 화면의 한 줄과 단계 목록 대화상자. 단계와 안내 글은 js/core/tutorial.js.
 import { menuRow } from "./components.js";
-import { el, fillDialog } from "./dom.js";
+import { el } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { TUTORIAL } from "../core/tutorial.js";
 
 /** @typedef {ReturnType<typeof import("../core/tutorial.js").tutorialProgress>} TutorialProgress */

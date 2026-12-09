@@ -1,7 +1,8 @@
 // 해법 상세(설계 §7-1): 도감·퀴즈·결과·코스가 함께 쓰는 한 화면. 요약·이름의 뜻·익히기 안내·고정 예제(읽기 전용)를
 // 데이터에 따라 그린다 — 50개 해법마다 새 화면을 만들지 않는다. 여기서는 저장소에 아무것도 쓰지 않고, 연습은 명시적으로 눌러야 시작한다.
 import { button } from "./components.js";
-import { el, fillDialog } from "./dom.js";
+import { el } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { staticBoard } from "./static-board.js";
 import { bindLocationPeek } from "./hint-peek.js";
 import { renderExplanation } from "./hint-scene.js";

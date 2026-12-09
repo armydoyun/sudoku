@@ -6,7 +6,8 @@
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
 import { button, confirmButton, iconButton, textInput, toggle } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
-import { byId as $, el, fieldRow, fillDialog } from "./dom.js";
+import { byId as $, el, fieldRow } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { CELLS } from "../core/sudoku.js";
 import {
   COLORS,

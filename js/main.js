@@ -1,7 +1,8 @@
 // 시작점: 저장된 설정·기록·진행 중인 판을 읽고, 첫 화면과 게임 화면을 오간다.
 import { EASTER_MESSAGE, EASTER_MONSTER, watchTaps } from "./ui/easter-egg.js";
 import { hydrateIcons } from "./ui/icons.js";
-import { byId as $, el, fillDialog } from "./ui/dom.js";
+import { byId as $, el } from "./ui/dom.js";
+import { fillDialog } from "./ui/dialog-layout.js";
 import { confirmButton } from "./ui/components.js";
 import { mountHome } from "./ui/home.js";
 import { DIFFICULTY_ORDER, levelName, practiceTitle, puzzleName, titleParts } from "./ui/puzzle-names.js";

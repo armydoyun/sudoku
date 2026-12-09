@@ -1,6 +1,7 @@
 // 대화상자: 설정(일반 · 키 설정) · 기록 · 조작법. 모양은 fillDialog(머리·몸통·발) 하나로 같다.
 import { button, confirmButton, dropdown, fileButton, segmented, setSegmented, tabBar, toggle } from "./components.js";
-import { el, fieldRow, fillDialog, focusKey, restoreFocus } from "./dom.js";
+import { el, fieldRow, focusKey, restoreFocus } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { ACTIONS, DEFAULT_KEYMAP, SLOTS, assignKey, clearKey, keyLabel } from "../input/keymap.js";
 import { keycap, keyGuideRows } from "./keycap.js";
 import { formatTime } from "../core/time.js";

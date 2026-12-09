@@ -1,7 +1,8 @@
 // 퍼즐 보관함 대화상자(설계 §4-4): 검색·종류·난이도·정렬로 거르고, 판마다 고정·삭제한다.
 // 거르기는 이미 읽은 판만 본다(순수 함수 js/core/library.js) — 검색·정렬이 판을 다시 복원하거나 저장소에 쓰지 않는다.
 import { button, confirmButton, dropdown, iconButton, menuRow, textInput } from "./components.js";
-import { el, fillDialog } from "./dom.js";
+import { el } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { DEFAULT_VIEW, isFiltered, progressOf, viewLibrary } from "../core/library.js";
 import { emptyCount } from "../core/game.js";
 import { linkHash } from "../app/links.js";

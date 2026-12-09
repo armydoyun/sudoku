@@ -104,7 +104,7 @@ AICO_05_RESULT §4는 "기준 104 노드·391 간선·102 SCC → 최종 115·43
 | 실제 트리 변이 주입(임시 복사본, 제품 트리 무변경) | `core/rng.js`에 `import "../ui/dom.js"`·존재하지 않는 `./nope.js`·`import(someVar)`, `ui/dom.js`에 `import "../core/rng.js"`·`import "./dom.js"`, 주석·문자열 속 가짜 import를 넣었다 → 순환 SCC가 `rng`를 포함한 4파일로 커짐 · 자기 루프 `dom.js` · `core → ui` 간선 1 · 미해결 `rng.js:35` · 비리터럴 `rng.js:36` · 가짜 import는 간선 0. 전부 검출 |
 | 결정성 | 같은 입력 두 번 → 출력 동일(`cmp`). 입력 키 순서를 뒤집어도 같음(시험) |
 
-한계: ① TypeScript가 노드에 붙이지 않은 JSDoc 속 `import()`는 간선이 아니라 "붙지 않은 주석" 목록으로만 보고된다(현재 0개). ② `--init-refs`는 지역 변수의 이름 가림을 가리지 않아 **과대 보고**할 수 있다(과소 보고는 아님). ③ `export * from`이 만드는 이름 충돌·실제 사용 여부는 보지 않는다(간선 존재만). ④ 번들러의 tree-shaking 결과는 보지 않는다.
+한계: ① TypeScript가 노드에 붙이지 않은 JSDoc 속 `import()`는 간선이 아니라 "붙지 않은 주석" 목록으로만 보고된다(현재 0개). ② `--init-refs`는 지역 변수의 이름 가림을 가리지 않아 **과대 보고**할 수 있다. **(07B 정정)** 반대로 **과소 보고도 할 수 있다**("과소 보고는 아님"이라고 적은 것은 틀렸다): `initTimeUses`는 함수·메서드 본문을 통째로 건너뛰므로 모듈 평가 때 바로 실행되는 함수 본문(즉시 실행 함수 `(() => {…})()`, 최상위에서 부른 지역 함수가 안에서 쓰는 import 바인딩)과 클래스의 계산된 멤버 이름 `[expr]`·decorator 같은 평가 시점 사용을 놓친다. 완전한 실행 흐름 분석기는 만들지 않으므로, 순환에 든 파일의 안전성은 이 도구 하나가 아니라 **실제 대상 소스 판독과 실행 시험**으로 확인한다(07B §B2 — 아래 §12). ③ `export * from`이 만드는 이름 충돌·실제 사용 여부는 보지 않는다(간선 존재만). ④ 번들러의 tree-shaking 결과는 보지 않는다.
 
 ## 5. 기존 순환 — components · dom · select
 
@@ -228,7 +228,7 @@ AICO_05_RESULT §4는 "기준 104 노드·391 간선·102 SCC → 최종 115·43
 
 - **tetri-sharp 쪽 `dom.js`**(D5): 이 저장소의 `dom.js`에서 `fillDialog`를 옮기면 두 저장소의 `dom.js`가 더 이상 같지 않게 된다. 공유가 실제로 글자 단위 동기화인지, `fillDialog`가 거기에도 있는지 확인하지 못했다. 설계서는 "외부 계약의 증거가 있으면 무리하게 적용하지 말고 조율자에게 보고"라고 한다. 이 저장소 안에서는 외부 계약 증거가 없다(§6.1).
 - **런타임 동작의 새 증명 없음**: 07A는 제품을 바꾸지 않았다. 이동의 동작 동등성(DOM·포커스·Esc·탭·footClose·notice 높이·슬라이더 폭)은 07B에서 전/후로 측정해야 한다(§10). 시뮬레이션(§6.2)은 그래프·타입·린트·빌드·`design-rules`까지만이다.
-- `--init-refs`는 지역 변수 가림을 구분하지 못해 과대 보고 가능. 순환 세 파일의 "0곳"에는 영향 없다(과소 보고가 아님).
+- `--init-refs`는 지역 변수 가림을 구분하지 못해 과대 보고할 수 있고, 함수 본문을 건너뛰므로 **과소 보고할 수도 있다**(07B 정정, §4 ②). 순환 세 파일의 "0곳"은 이 도구만으로 증명된 것이 아니었다 — 07B에서 대상 5개 파일(`dom`·`components`·`select`·`icons`·`dialog-layout`)의 최상위 문장을 직접 판독하고 실행 시험으로 확인했다(§12).
 - 타입 전용 순환 2개(§2)와 `ui/glossary→storage`(D3)는 07 범위 밖이라 그대로 둔다.
 - 배포본 크기 변화(시뮬레이션 +86 B)는 모듈 순서 때문일 것으로 보이나 원인을 증명하지 않았다(07B 기록).
 - 실제 AI 토큰 절감·범용 지도 자동 검증은 측정하지 않았다(AICO-09). 기존 05F 반복 비용·UI-01 도구 정리·간헐 저장/퀴즈/reload·학습 안내 누출은 별도 항목으로 유지한다.
@@ -266,3 +266,50 @@ AICO_05_RESULT §4는 "기준 104 노드·391 간선·102 SCC → 최종 115·43
 ## 11. 이번 세션의 변경
 
 추가: `tools/module-graph.mjs`(분석기, 읽기 전용) · `tests/unit/module-graph.test.mjs`(12개: 합성 fixture 11 + 실제 트리 정합 1) · 이 문서. 수정: `docs/work/CURRENT.md`·`docs/work/ROADMAP.md`·`docs/README.md`(색인). **제품 JS·CSS·HTML·`tools/build.mjs`·기존 시험·fixtures 무변경**(`git diff 0e9c8aa HEAD -- js css index.html hint-preview.html tools/build.mjs tests/browser tests/fixtures` 빈 출력).
+
+## 12. 07B 실측 — `fillDialog` 이동 뒤(2026-12-09)
+
+07B(`fillDialog`를 `ui/dialog-layout.js`로 이동)의 **측정 기록**이다. 위 §1~§11은 07A 시점의 기준선이라 의미를 바꾸지 않았고, 정정은 §4 ②·§9에만 표시했다. 기준 = `0614e12` 워크트리(제품 파일은 `99f6b40`과 같다), HEAD = 이 PR. 같은 환경·같은 도구 버전(HEAD의 `tools/module-graph.mjs`·`tools/css-baseline.mjs`를 두 트리에 적용).
+
+### 12.1 그래프(`node tools/module-graph.mjs`, 두 트리)
+
+| 항목 | 기준 | HEAD | 예상(§6.2) |
+| --- | ---: | ---: | --- |
+| 노드 | 115 | **116** | 116 |
+| 정적 고유 간선 | 431 | **445** | 445 — 제거 1(`dom→components`) · 추가 15(소비처 13 + `dialog-layout→components`·`→dom`) |
+| 순환 SCC(정적) · SCC 수 | 1 · 113 | **0 · 116** | 0 · 116 |
+| `dom.js` 정적 전이 의존(자기 제외) | 3 | **0** | 0 |
+| `select.js` 전이 의존 | 3 | 2(`dom`·`icons`) | 2 |
+| components 전이 소비처(자기 제외) | 28 | **20** | 20 — 빠진 9(`dom`·`select`·`hint-overlay`·`hint-peek`·`hint-timeline`·`keycap`·`play-board`·`play-controls`·`static-board`), `dialog-layout` 합류 |
+| `dom.js` 직접 fan-in | 27 | 28 | `dialog-layout` 합류 |
+| 계층 방향 위반(§7 표 기준) | 0 | 0 | 신규 순환·미해결 0, 자기 루프 0, 타입 전용 순환 2개 그대로 |
+| esbuild 교차 확인 | 차이 0 | 차이 0 | `main.js` 112→113·419→433, `hint-preview/main.js` 50→50·148→147, `workers/generate.js` 31·87 불변, `bundle.js` 114→115·423→437 |
+
+예상과 실제의 차이는 **없다**(116 노드·445 간선·20 소비처 모두 일치). 계층 표에서 바뀐 칸은 `ui→ui` 91→104와 `root→ui` 19→20뿐이다. `workers/generate.js`(Worker) 도달 집합과 `app→workers` 1건은 그대로다.
+
+### 12.2 초기화(직접 판독 + 새 realm 실행)
+
+- **직접 판독**: `dom`·`dialog-layout`·`components`·`select`·`icons`의 최상위 문장은 import·arrow 함수 선언·`Object.freeze(리터럴)`(icons)·`let current = null`과 `if (typeof document !== "undefined") document.addEventListener("cancel", …, true)`(select)뿐이다. 즉시 실행 함수·클래스(계산된 멤버·static)·최상위 호출은 **없다**. 평가 시점에 일어나는 일은 `select`의 리스너 한 번뿐이고 import 바인딩을 쓰지 않는다. (이 판독이 `--init-refs`의 한계(§4 ②)를 메운다.)
+- **실행**: 4모듈 가능한 첫 import 24순서 × {`document` 있음·없음}, 기준 3모듈 6순서 — 모두 오류 0, `components.dropdown === select.dropdown`, `cancel` 캡처 리스너 **1개**(`document` 없으면 0), 공개 export 같음(`dom`에서 `fillDialog`만 빠지고 `dialog-layout`에 있음). 소비처 12개 모듈(`dialogs`·`library`·`history`·`calendar`·`tutorial`·`course`·`glossary`·`technique`·`quiz`·`print`·`save-status`·`game`)을 각각 새 realm에서 불러도 기준/HEAD 같다.
+- **알려진 변화(동작 영향 없음)**: `dom.js`만 쓰는 모듈(예: `play-board.js`)은 이제 `select.js`를 평가하지 않아 리스너가 등록되지 않는다(기준 1→HEAD 0). `dropdown`을 만들려면 반드시 `select`/`components`를 가져와야 하므로 리스너는 목록이 열리기 전에 항상 등록돼 있다(§5.2). 새 시험: `tests/unit/ui-module-init.test.mjs`.
+
+### 12.3 동작 동등성
+
+- `fillDialog` 함수·JSDoc 블록: 기준 `dom.js` 28~61줄 = HEAD `dialog-layout.js` 7줄 이후, **바이트 동일**(2,130 B, `cmp` 통과).
+- 15개 대화상자 전부(탭 변형 `settings`·`history`·`glossary` 둘째 탭 포함 18 시나리오) × 데스크톱 1280×800·휴대폰 360×740 터치: 열린 `dialog.outerHTML`·모든 자손의 위치·크기(rect)·`aria-labelledby`·자식·발·머리 순서·열 때 포커스·Tab 한 바퀴·닫기 3방법(Esc·×·닫기/취소 버튼) 뒤 포커스 복귀·알림 칸 글자 주입 시 단추 위치 — 기준/HEAD **JSON 36개 `diff -r` 차이 0**(퀴즈 한 건은 비동기 문항 로딩을 기다리지 않은 덤프 도구의 타이밍 차이였고, 대기를 넣어 3회 재실행해 동일). `footClose=false`(`quiz`: `#quiz-close`가 ×), `closeLabel`(`technique` "도감으로"·`puzzle-confirm` "취소"), `save-status` 포커스 복원 모두 같다.
+- 43개 화면 지문(`css-baseline --browser --extra`): 기준/HEAD 출력 `diff`가 환경 줄(`root`)과 빌드 줄뿐, 원문 덤프 86개 `diff -r` 차이 0.
+- 슬라이더 값 칸 폭: 제품 소비처가 없어 합성 DOM으로 확인 — 같은 구역 `.range output[data-ch]`의 `minWidth`가 최댓값(ch)으로 같고, `data-ch` 없는 칸·`.range` 밖 칸은 그대로. 기준(`dom.js` 경로)·HEAD 모두 통과. 드롭다운: 대화상자 안 Esc가 목록만 닫고 포커스가 열기 버튼으로 돌아옴, 두 번째 Esc가 대화상자를 닫음, 두 번째 목록을 열면 첫 목록이 닫힘, 키보드 선택·같은 값 무시·disabled·`setValue`·`onChange` — 기준·HEAD 모두 통과. 새 시험: `tests/browser/dialog-layout.test.mjs`(5개, 변이 주입으로 검출력 확인).
+
+### 12.4 배포본
+
+| 항목 | 기준 | HEAD |
+| --- | --- | --- |
+| 단일 HTML | 469,304 B `ff495428…` | **469,390 B**(+86 B) `3929dda2…` |
+| JS · CSS | 387,395 B · 68,960 B | 387,481 B · 68,960 B(**CSS·정적 HTML 불변**) |
+| Pages `index.html` · SW 버전 | 469,360 B · `4fdd98125571` | 469,446 B · `f0cdc3d1e3eb` |
+
+원인: esbuild가 `bundle.js`의 `import("./main.js")` 하위 모듈을 `__esm` 초기화 래퍼로 감싸는데(순환 때문이 아니다 — 기준·HEAD 모두 같다), HEAD는 모듈이 하나 늘어 `init_dialog_layout` 초기화 선언 1개와 소비처 13곳의 `init_dialog_layout()` 호출이 더해지고 `dom`의 `init_components()` 호출 1개가 빠진다. 같은 옵션으로 압축 안 한 번들·압축한 번들을 따로 만들어 비교한 결과 순증 +86 B로 실제 빌드와 같다(시뮬레이션 §6.2 +86 B와도 일치). 내용이 바뀌었으므로 내용 기반 SW 버전도 바뀐다(정상). 819,200 B 한도 미만. 동일 해시는 합격 조건이 아니다.
+
+### 12.5 이월(07C 검토)
+
+OVERVIEW의 `ui→app` 9건 누락·`generate-client→workers/tasks` fallback 설명 정정(D1·D2), `--init-refs`의 과소 보고(§4 ②)는 07C로 남긴다. 조율자가 07C 검토 사항으로 지정한 분석기 항목 — 루트 상대(`/…`) 경로 해석, 잘못된 HTML 진입점 누락 처리, 파일 반복 AST 파싱 — 도 07C에서 다룬다(이 세션에서는 재현·수정하지 않았다). 이 PR에서는 모두 고치지 않는다.

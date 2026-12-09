@@ -46,7 +46,7 @@
 
 ## 4. 대화상자 15개와 인쇄 출력
 
-`<dialog>`는 모두 빈 껍데기이고, 내용은 열 때 `ui/dom.js` `fillDialog`(머리·탭·몸통·바닥)가 채운다(15개 모두). 열기 함수 연결은 `js/main.js`(`openHistory`·`openCourse` 등을 부르고, 풀이 도구·저장 상태는 각 모듈이 `$("play-tools")`·`$("save-status")`로 직접 잡는다). 틀·탭·설정 줄은 `components`, 기능별 내용은 `dialog-features`이다(양쪽 구간은 [CSS_MAP §2.2·2.2b](CSS_MAP.md)). 아래 JS는 모두 `js/ui/`.
+`<dialog>`는 모두 빈 껍데기이고, 내용은 열 때 `ui/dialog-layout.js` `fillDialog`(머리·탭·몸통·바닥)가 채운다(15개 모두). 열기 함수 연결은 `js/main.js`(`openHistory`·`openCourse` 등을 부르고, 풀이 도구·저장 상태는 각 모듈이 `$("play-tools")`·`$("save-status")`로 직접 잡는다). 틀·탭·설정 줄은 `components`, 기능별 내용은 `dialog-features`이다(양쪽 구간은 [CSS_MAP §2.2·2.2b](CSS_MAP.md)). 아래 JS는 모두 `js/ui/`.
 
 | dialog id | 채우는 모듈 · 심볼 | 기능별 CSS | 검증 |
 | --- | --- | --- | --- |

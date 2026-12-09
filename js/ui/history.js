@@ -1,7 +1,8 @@
 // 완료한 퍼즐 대화상자(설계 §6-1·8-08): [완료 이력 | 즐겨찾기]. 이력은 최근 시도의 요약, 즐겨찾기는 원본 퍼즐 보존.
 // 이력에서 지워도 완료 횟수·연속·업적은 되돌리지 않는다. 다시 풀기는 원본 격자로 새 시도를 연다(생성기를 부르지 않는다).
 import { confirmButton, iconButton, menuRow, tabBar } from "./components.js";
-import { el, fillDialog } from "./dom.js";
+import { el } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { formatTime } from "../core/time.js";
 import { HISTORY_KEEP } from "../core/ledger.js";
 import { todayKey } from "../app/daily-date.js";

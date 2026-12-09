@@ -1,7 +1,8 @@
 // 오늘의 퍼즐 달력: 달마다 [일 월 화 수 목 금 토] 격자. 푼 날은 강조, 오늘은 테두리, 앞으로 올 날은 누를 수 없다.
 // 날짜를 누르면 그날의 판을 연다(지난 날짜도 그날 판 그대로 — 기록은 그날 것으로 남고, 연속 일수는 날짜 순서로만 잇는다).
 import { button, iconButton } from "./components.js";
-import { el, fillDialog, focusKey, restoreFocus } from "./dom.js";
+import { el, focusKey, restoreFocus } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { dailyLevel, monthDays, shiftMonth, weekdayOf } from "../core/daily.js";
 import { dailyStreakOn } from "../core/records.js";
 import { formatTime } from "../core/time.js";

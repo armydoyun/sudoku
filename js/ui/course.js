@@ -1,6 +1,7 @@
 // 단계별 코스: 첫 화면의 한 줄과 단계 지도(장마다 단계 목록). 단계 구성은 js/core/course.js.
 import { menuRow } from "./components.js";
-import { el, fillDialog } from "./dom.js";
+import { el } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { COURSE, COURSE_CHAPTERS } from "../core/course.js";
 import { techniqueName } from "../core/hint.js";
 import { DIFFICULTY_INFO, levelName } from "./puzzle-names.js";

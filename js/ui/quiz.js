@@ -2,7 +2,8 @@
 // 답하면 그 해법의 근거와 결과를 판에 그리고, 도감 요약과 결론을 보인다. 문제 만들기는 js/core/quiz.js,
 // 풀던 한 라운드의 저장·점수는 js/core/quiz-session.js(설계 §7-5) — 닫았다 열어도 이어서 풀고, 답한 문제는 다시 채점하지 않는다.
 import { button, confirmButton, menuRow, segmented, setSegmented } from "./components.js";
-import { el, fillDialog } from "./dom.js";
+import { el } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { staticBoard } from "./static-board.js";
 import { bindLocationPeek } from "./hint-peek.js";
 import { renderExplanation } from "./hint-scene.js";

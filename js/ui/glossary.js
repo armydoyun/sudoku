@@ -1,6 +1,7 @@
 // 해법 도감에서 등급별로 둘러보거나 이름으로 검색하고, 원하는 해법 연습을 연다.
 import { menuRow, segmented, setSegmented, textInput } from "./components.js";
-import { el, fillDialog } from "./dom.js";
+import { el } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { KEYS, load, save } from "../app/storage.js";
 import { GLOSSARY_GROUPS, NAME_NOTE, SUMMARY } from "../core/glossary.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
