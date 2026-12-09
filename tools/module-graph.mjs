@@ -107,8 +107,10 @@ const scan = (file, text) => {
  * 블록 주석 안의 `import("…")` 글자 중 AST가 type 간선으로 잡지 못한 것(TypeScript가 JSDoc을 노드에 붙이지 않았거나 설명 글).
  * 간선으로 세지 않고 따로 보고해, 놓친 타입 참조가 있는지 사람이 판단하게 한다.
  */
-export const unattachedImportText = (file, text) => {
-  const { typeRanges, comments, sf } = scan(file, text);
+export const unattachedImportText = (file, text) => unattachedOf(scan(file, text), text);
+
+/** scan 결과 하나로 붙지 않은 주석 속 import 글자를 찾는다(analyze가 같은 파일을 두 번 파싱하지 않게, AICO-07C) */
+const unattachedOf = ({ typeRanges, comments, sf }, text) => {
   const out = [];
   for (const c of comments)
     for (const m of text.slice(c.pos, c.end).matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) {
@@ -121,7 +123,12 @@ export const unattachedImportText = (file, text) => {
 
 /**
  * 모듈이 평가되는 순간(함수·메서드 본문 밖)에 import한 바인딩을 쓰는 곳. 순환 안에서 이런 사용이 있으면 평가 순서에 따라
- * 아직 초기화되지 않은 바인딩을 읽을 수 있다. 함수 본문은 호출될 때 평가되므로 제외한다(같은 이름의 지역 변수 가림은 가리지 않는다 → 과대 보고 가능).
+ * 아직 초기화되지 않은 바인딩을 읽을 수 있다. 함수 본문은 호출될 때 평가되므로 제외한다. 실행 흐름은 따라가지 않는 근사다:
+ * - 과대 보고: 같은 이름의 지역 변수 가림을 가리지 않는다(`{ const a = 1; a; }`의 선언 이름·사용 모두 센다).
+ * - 과소 보고(AICO-07B 정정, 07C 실측): 평가 시점에 실행되는 함수 본문을 놓친다 — 즉시 실행 함수(화살표·`function`, 기본 매개변수 포함),
+ *   최상위에서 부른 지역 함수·`new`한 지역 클래스의 생성자, 최상위에서 읽은 getter. 클래스의 계산된 멤버 이름 `[expr]`
+ *   (메서드·필드, static 필드의 이름 포함)과 decorator도 보지 않는다. 상속식·static 필드 값·static 블록·`export default 식`은 잡는다.
+ * 그래서 순환에 든 파일의 안전성은 이 결과만으로 판단하지 않고 대상 소스 판독과 실행 시험으로 확인한다(AICO_07_BASELINE §12.2).
  * @param {string} file
  * @param {string} text
  * @returns {{ name: string, line: number, call: boolean }[]}
@@ -171,17 +178,38 @@ export const initTimeUses = (file, text) => {
   return out;
 };
 
-/** 상대 경로 지정자를 파일 집합 안의 경로로 푼다. 못 풀면 null(= unresolved), 상대 경로가 아니면 "external" */
-const resolveSpec = (from, spec, kind, base, files) => {
-  if (!spec.startsWith("./") && !spec.startsWith("../") && !spec.startsWith("/")) return "external";
-  // Worker 주소는 기준에 따라 푼다: document.baseURI = 저장소 루트(HTML 위치), import.meta.url = 그 파일 폴더
-  let target;
+/** URL 스킴(`https:`·`data:`·`blob:` …) 또는 프로토콜 상대(`//host/…`) — 이 저장소 파일이 아니다 */
+const isUrlLike = spec => /^[a-z][a-z\d+.-]*:/i.test(spec) || spec.startsWith("//");
+
+/**
+ * 지정자를 파일 집합 안의 경로(저장소 기준 posix)로 푼다. 브라우저 규칙을 따른다(AICO-07C):
+ * - ESM `import`·`export from`·`import()`: `./`·`../`는 가져오는 파일의 폴더 기준. 그 밖의 맨 이름은 외부(bare)다.
+ * - Worker 주소 `new URL(spec, base)`: base가 정확히 `document.baseURI`면 문서 위치(= 저장소 루트의 HTML) 기준,
+ *   `import.meta.url`이면 그 파일 폴더 기준. 다른 base는 기준을 알 수 없어 미해결로 보고한다.
+ * - 루트 상대 `/…`는 서버 루트 기준이라 개발 서버(저장소 루트)와 Pages(하위 경로)에서 대상이 달라진다 — 상대 경로처럼 풀지 않고
+ *   미해결(지원하지 않음)로 보고하며, 개발 서버 기준으로 가리킬 파일을 `target`에 남긴다.
+ * - URL 스킴·`//host`는 외부다.
+ * @returns {{ to: string } | { external: true } | { why: string, target?: string }}
+ */
+export const resolveSpec = (from, spec, kind, base, files) => {
+  if (isUrlLike(spec)) return { external: true };
+  if (spec.startsWith("/"))
+    return {
+      why: "루트 상대 경로(서버 루트 기준 — 배포 위치에 따라 대상이 달라 지원하지 않음)",
+      target: posix.normalize(spec.slice(1)),
+    };
+  let dir;
   if (kind === "worker-url") {
-    if (base.includes("document.baseURI")) target = posix.normalize(spec);
-    else if (base.includes("import.meta.url")) target = posix.join(posix.dirname(from), spec);
-    else return null;
-  } else target = posix.join(posix.dirname(from), spec);
-  return files.has(target) ? target : null;
+    // new URL은 맨 이름도 base 기준 상대 경로로 푼다(ESM의 bare 지정자와 다르다)
+    const b = base.trim();
+    if (b === "document.baseURI") dir = "";
+    else if (b === "import.meta.url") dir = posix.dirname(from);
+    else return { why: `Worker 주소의 기준을 알 수 없음(${b || "base 없음"})` };
+  } else if (spec.startsWith("./") || spec.startsWith("../")) dir = posix.dirname(from);
+  else return { external: true };
+  const target = posix.normalize(posix.join(dir, spec));
+  if (target.startsWith("../")) return { why: "저장소 밖을 가리킴", target };
+  return files.has(target) ? { to: target } : { why: "대상 파일이 없음", target };
 };
 
 /** Tarjan SCC(반복형). 결과의 각 성분과 성분 안은 정렬된다 */
@@ -265,16 +293,17 @@ export const analyze = ({ files, entries = [] }) => {
   const nonliteral = [];
   const unattached = [];
   for (const file of names) {
-    for (const u of unattachedImportText(file, files[file])) unattached.push({ from: file, ...u });
-    for (const r of parseModule(file, files[file])) {
+    const scanned = scan(file, files[file]); // 파일마다 한 번만 파싱한다
+    for (const u of unattachedOf(scanned, files[file])) unattached.push({ from: file, ...u });
+    for (const r of scanned.refs) {
       const rec = { from: file, ...r };
       if (r.kind === "dynamic-nonliteral" || r.kind === "worker-nonliteral") nonliteral.push(rec);
       else if (r.spec === null) unresolved.push({ ...rec, why: "지정자가 리터럴이 아님" });
       else {
-        const to = resolveSpec(file, r.spec, r.kind, r.detail ?? "", fileSet);
-        if (to === "external") external.push(rec);
-        else if (to === null) unresolved.push({ ...rec, why: "대상 파일이 없음" });
-        else refs.push({ ...rec, to });
+        const res = resolveSpec(file, r.spec, r.kind, r.detail ?? "", fileSet);
+        if ("external" in res) external.push(rec);
+        else if ("to" in res) refs.push({ ...rec, to: res.to });
+        else unresolved.push({ ...rec, ...res });
       }
     }
   }
@@ -339,18 +368,7 @@ export const analyze = ({ files, entries = [] }) => {
     };
   }
 
-  // 진입점별 도달 범위(자기 포함). 동적 import 대상은 따로 센다
-  const reaches = entries.map(({ file, via }) => {
-    const out = { file, via };
-    for (const name of ["static", "runtime"]) {
-      const set = reach(file, views[name].adj);
-      out[name] = { size: set.size, byLayer: countBy([...set], layerOf), files: [...set].sort() };
-    }
-    out.dynamic = edges.filter(e => e.from === file && e.kinds.dynamic).map(e => e.to);
-    return out;
-  });
-
-  return {
+  const graph = {
     nodes: names.length,
     refs,
     unresolved,
@@ -360,9 +378,35 @@ export const analyze = ({ files, entries = [] }) => {
     edges,
     kindCounts,
     views,
-    reaches,
-    workerUrls: refs.filter(r => r.kind === "worker-url"),
   };
+  const { reaches, missingEntries } = entryReaches(graph, entries);
+  // 결과 키 순서는 07A와 같다(--json 출력 비교용). missingEntries만 끝에 더해졌다
+  return { ...graph, reaches, workerUrls: refs.filter(r => r.kind === "worker-url"), missingEntries };
+};
+
+/**
+ * 진입점별 도달 범위(자기 포함). 동적 import 대상은 따로 센다. 파일 집합에 없거나 풀지 못한(`why`가 있는) 진입점은 빼지 않고
+ * missingEntries로 돌려준다(AICO-07C — 잘못된 진입점이 조용히 사라지지 않게).
+ * @param {{ views: Record<string, { adj: Map<string, string[]> }>, edges: { from: string, to: string, kinds: Record<string, number> }[] }} graph
+ * @param {{ file: string, via: string, why?: string }[]} entries
+ */
+export const entryReaches = (graph, entries) => {
+  const reaches = [];
+  const missingEntries = [];
+  for (const { file, via, why } of entries) {
+    if (why || !graph.views.static.adj.has(file)) {
+      missingEntries.push({ file, via, why: why ?? "진입점 파일이 없음" });
+      continue;
+    }
+    const out = { file, via };
+    for (const name of ["static", "runtime"]) {
+      const set = reach(file, graph.views[name].adj);
+      out[name] = { size: set.size, byLayer: countBy([...set], layerOf), files: [...set].sort() };
+    }
+    out.dynamic = graph.edges.filter(e => e.from === file && e.kinds.dynamic).map(e => e.to);
+    reaches.push(out);
+  }
+  return { reaches, missingEntries };
 };
 
 const countBy = (items, fn) => {
@@ -386,21 +430,39 @@ const walk = dir =>
     return d.isDirectory() ? walk(p) : d.name.endsWith(".js") ? [p] : [];
   });
 
-/** 저장소에서 제품 JS를 읽고 진입점을 정한다: HTML script, Worker 주소, esbuild 진입점(js/bundle.js) */
+/**
+ * HTML `<script src>`를 저장소 경로로 푼다. HTML 속 상대 URL은 맨 이름(`js/main.js`)도 문서 위치(저장소 루트) 기준이다(ESM의 bare와 다르다).
+ * @returns {{ file: string, why?: string }}
+ */
+const resolveHtmlSrc = (html, src) => {
+  if (isUrlLike(src)) return { file: src, why: "외부 주소(오프라인 원칙 — 제품 진입점이 아님)" };
+  const res = resolveSpec(html, src.startsWith("/") || src.startsWith(".") ? src : `./${src}`, "import", "", new Set());
+  const file = "target" in res ? res.target : src;
+  return "why" in res && res.why !== "대상 파일이 없음" ? { file, why: res.why } : { file };
+};
+
+/**
+ * 저장소에서 제품 JS를 읽고 진입점을 정한다: HTML script, Worker 주소, esbuild 진입점(js/bundle.js).
+ * 전체 트리는 한 번만 분석해 `result`로 함께 돌려준다(진입점 도달 범위 포함). 파일이 없거나 풀 수 없는 진입점은 entries에 남고
+ * result.missingEntries로 보고된다 — 하나가 정상이어도 다른 하나의 누락을 숨기지 않는다.
+ */
 export const loadRepo = (root = ROOT) => {
   const files = {};
   for (const abs of walk(path.join(root, "js")))
     files[path.relative(root, abs).split(path.sep).join("/")] = fs.readFileSync(abs, "utf8");
-  /** @type {{ file: string, via: string }[]} */
+  /** @type {{ file: string, via: string, why?: string }[]} */
   const entries = [];
   for (const html of ["index.html", "hint-preview.html"]) {
     const text = fs.readFileSync(path.join(root, html), "utf8");
-    for (const m of text.matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+)"/g)) entries.push({ file: m[1], via: html });
+    for (const m of text.matchAll(/<script\b[^>]*\bsrc=(["'])([^"']+)\1/g))
+      entries.push({ ...resolveHtmlSrc(html, m[2]), via: html });
   }
-  const result = analyze({ files });
-  for (const w of result.workerUrls) entries.push({ file: w.to, via: `Worker 주소(${w.from}:${w.line})` });
+  const graph = analyze({ files });
+  for (const w of graph.workerUrls) entries.push({ file: w.to, via: `Worker 주소(${w.from}:${w.line})` });
   entries.push({ file: "js/bundle.js", via: "esbuild 진입점(tools/build.mjs)" });
-  return { files, entries: entries.filter(e => e.file in files) };
+  const { reaches, missingEntries } = entryReaches(graph, entries);
+  const result = { ...graph, reaches, workerUrls: graph.workerUrls, missingEntries };
+  return { files, entries, result };
 };
 
 const table = (head, rows) =>
@@ -441,7 +503,9 @@ export const report = result => {
   );
   for (const u of result.unattached) out.push(`- 주석 ${u.from}:${u.line} import("${u.spec}") — 간선으로 세지 않음`);
   for (const r of [...result.unresolved, ...result.external, ...result.nonliteral])
-    out.push(`- ${r.kind} ${r.from}:${r.line} ${r.spec ?? r.detail ?? ""}${r.why ? ` (${r.why})` : ""}`);
+    out.push(
+      `- ${r.kind} ${r.from}:${r.line} ${r.spec ?? r.detail ?? ""}${r.why ? ` (${r.why}${r.target ? ` → ${r.target}` : ""})` : ""}`
+    );
   out.push("", "계층별 고유 간선(정적)", "");
   out.push(table(["계층 → 계층", "간선"], Object.entries(views.static.layerEdges)), "");
   const nonStatic = result.edges.filter(e => !Object.keys(e.kinds).some(k => STATIC_KINDS.has(k)));
@@ -484,6 +548,7 @@ export const report = result => {
       result.reaches.map(r => [r.file, r.via, r.static.size, r.runtime.size, r.dynamic.join(", ") || "-"])
     )
   );
+  for (const m of result.missingEntries ?? []) out.push(`- 진입점 문제: ${m.file} (${m.via}) — ${m.why}`);
   return out.join("\n");
 };
 
@@ -496,6 +561,7 @@ export const esbuildCheck = async (result, root = ROOT) => {
     const meta = (
       await build({
         entryPoints: [path.join(root, file)],
+        absWorkingDir: root, // metafile 경로를 root 기준으로(다른 폴더의 트리를 잴 때도 현재 폴더와 무관하게)
         bundle: true,
         metafile: true,
         write: false,
@@ -527,13 +593,15 @@ export const esbuildCheck = async (result, root = ROOT) => {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const { files, entries } = loadRepo();
-  const result = analyze({ files, entries });
+  const { files, result } = loadRepo();
+  // 진입점이 없거나 풀리지 않으면 어떤 보기에서든 실패로 끝낸다(보고서·JSON에도 missingEntries로 나온다)
+  for (const m of result.missingEntries) console.error(`진입점 문제: ${m.file} (${m.via}) — ${m.why}`);
+  if (result.missingEntries.length) process.exitCode = 1;
   if (args.includes("--esbuild-check")) {
     const { rows, diffs } = await esbuildCheck(result);
     console.log(table(["진입점", "esbuild 노드", "분석기 노드", "esbuild 간선", "분석기 간선"], rows));
     console.log(diffs.length ? `차이 ${diffs.length}건\n${diffs.join("\n")}` : "차이 0건");
-    process.exitCode = diffs.length ? 1 : 0;
+    if (diffs.length) process.exitCode = 1;
   } else if (args.includes("--init-refs")) {
     // 정적 순환(SCC) 구성원마다: 평가 시점에 import 바인딩을 쓰는 곳. 인자 파일 이름을 주면 그 파일만, 없으면 전체 파일 중 있는 것만
     const only = args[args.indexOf("--init-refs") + 1];

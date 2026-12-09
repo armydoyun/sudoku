@@ -41,8 +41,10 @@ after(async () => {
   if (failures.length) throw failures[0];
 });
 
-const openFixture = async () => {
+/** 시험이 실패해도 context가 남지 않게 시험 끝(after)에 닫는다(다른 브라우저 시험과 같은 방식) @param {import("node:test").TestContext} t */
+const openFixture = async t => {
   const ctx = await browser.newContext({ viewport: { width: 800, height: 700 }, locale: "ko-KR" });
+  t.after(() => ctx.close());
   const page = await ctx.newPage();
   /** @type {string[]} */ const problems = [];
   page.on("pageerror", e => problems.push(`pageerror: ${e.message}`));
@@ -52,11 +54,11 @@ const openFixture = async () => {
   );
   await page.goto(`${server.origin}/__fixture.html`);
   await page.waitForFunction(() => /** @type {any} */ (window).t);
-  return { ctx, page, problems };
+  return { page, problems };
 };
 
-test("fillDialog: 머리·몸통·발 순서, aria-labelledby, 닫기 버튼 id, 탭 자리, 알림 칸이 발 맨 앞", async () => {
-  const { ctx, page, problems } = await openFixture();
+test("fillDialog: 머리·몸통·발 순서, aria-labelledby, 닫기 버튼 id, 탭 자리, 알림 칸이 발 맨 앞", async t => {
+  const { page, problems } = await openFixture(t);
   const layout = await page.evaluate(() => {
     const { el, fillDialog, button } = /** @type {any} */ (window).t;
     const d = /** @type {HTMLDialogElement} */ (document.getElementById("d"));
@@ -138,11 +140,10 @@ test("fillDialog: 머리·몸통·발 순서, aria-labelledby, 닫기 버튼 id,
     });
   }
   assert.deepEqual(problems, []);
-  await ctx.close();
 });
 
-test("fillDialog: 같은 구역의 슬라이더 값 칸은 가장 긴 data-ch에 맞춰 minWidth(ch)가 같다", async () => {
-  const { ctx, page, problems } = await openFixture();
+test("fillDialog: 같은 구역의 슬라이더 값 칸은 가장 긴 data-ch에 맞춰 minWidth(ch)가 같다", async t => {
+  const { page, problems } = await openFixture(t);
   const widths = await page.evaluate(() => {
     const { el, fillDialog } = /** @type {any} */ (window).t;
     const out = (/** @type {string | undefined} */ ch) => el("output", ch === undefined ? {} : { "data-ch": ch });
@@ -179,7 +180,6 @@ test("fillDialog: 같은 구역의 슬라이더 값 칸은 가장 긴 data-ch에
   assert.equal(widths.plain, "", "data-ch가 없는 칸은 그대로");
   assert.equal(widths.outside, "", ".range 밖의 칸은 그대로");
   assert.deepEqual(problems, []);
-  await ctx.close();
 });
 
 /** 합성 대화상자 두 개(드롭다운 둘 + 하나는 사용 불가)를 만든다. 값 변경은 window.t.changes에 쌓는다 */
@@ -221,8 +221,8 @@ const state = page =>
     focus: document.activeElement?.id || document.activeElement?.className || document.activeElement?.tagName,
   }));
 
-test("드롭다운: 대화상자 안에서 Esc는 목록만 닫고 포커스는 열기 버튼으로, 두 번째 Esc가 대화상자를 닫는다", async () => {
-  const { ctx, page, problems } = await openFixture();
+test("드롭다운: 대화상자 안에서 Esc는 목록만 닫고 포커스는 열기 버튼으로, 두 번째 Esc가 대화상자를 닫는다", async t => {
+  const { page, problems } = await openFixture(t);
   await mountDropdowns(page);
   await page.locator("#first").click();
   assert.deepEqual(await state(page), {
@@ -241,11 +241,10 @@ test("드롭다운: 대화상자 안에서 Esc는 목록만 닫고 포커스는 
   await page.keyboard.press("Escape");
   assert.equal((await state(page)).dialogOpen, false);
   assert.deepEqual(problems, []);
-  await ctx.close();
 });
 
-test("드롭다운: 두 번째 목록을 열면 첫 목록이 닫힌다(목록은 하나만 열림)", async () => {
-  const { ctx, page, problems } = await openFixture();
+test("드롭다운: 두 번째 목록을 열면 첫 목록이 닫힌다(목록은 하나만 열림)", async t => {
+  const { page, problems } = await openFixture(t);
   await mountDropdowns(page);
   await page.locator("#first").click();
   // 첫 목록이 둘째 열기 버튼을 덮을 수 있으므로 버튼의 click()으로 둘째를 연다(마우스 좌표를 쓰지 않는다)
@@ -262,11 +261,10 @@ test("드롭다운: 두 번째 목록을 열면 첫 목록이 닫힌다(목록�
   await page.locator("#d .dialog-title").click();
   assert.deepEqual((await state(page)).lists, []);
   assert.deepEqual(problems, []);
-  await ctx.close();
 });
 
-test("드롭다운: 키보드 선택·onChange·같은 값 무시·disabled·setValue", async () => {
-  const { ctx, page, problems } = await openFixture();
+test("드롭다운: 키보드 선택·onChange·같은 값 무시·disabled·setValue", async t => {
+  const { page, problems } = await openFixture(t);
   await mountDropdowns(page);
   const changes = () => page.evaluate(() => /** @type {any} */ (window).t.changes);
   const label = id => page.locator(`#${id} .select-value`).textContent();
@@ -307,5 +305,34 @@ test("드롭다운: 키보드 선택·onChange·같은 값 무시·disabled·set
   await page.evaluate(() => /** @type {any} */ (document.getElementById("first")).setValue("zzz"));
   assert.equal((await changes()).length, 4);
   assert.deepEqual(problems, []);
-  await ctx.close();
+});
+
+test("드롭다운: select.js의 cancel 캡처 리스너 — 열린 목록이 있으면 기본 동작을 막고 목록만 닫고, 없으면 가로채지 않는다", async t => {
+  const { page, problems } = await openFixture(t);
+  await mountDropdowns(page);
+  // 키보드 없이 대화상자에 실제와 같은 cancel 이벤트(취소 가능, 버블 없음)를 보낸다. 대상의 리스너가 받을 때 이미 막혔는지도 본다
+  const fireCancel = () =>
+    page.evaluate(() => {
+      const d = /** @type {HTMLDialogElement} */ (document.getElementById("d"));
+      /** @type {boolean[]} */ const atTarget = [];
+      const onTarget = (/** @type {Event} */ e) => atTarget.push(e.defaultPrevented);
+      d.addEventListener("cancel", onTarget);
+      const ev = new Event("cancel", { cancelable: true });
+      const dispatched = d.dispatchEvent(ev);
+      d.removeEventListener("cancel", onTarget);
+      return { prevented: ev.defaultPrevented, dispatched, atTarget };
+    });
+  await page.locator("#first").click();
+  assert.deepEqual((await state(page)).lists, ["first-list"]);
+  // 열린 목록: 캡처 단계에서 기본 동작(대화상자 닫기)을 막고, 이벤트는 대상까지 그대로 간다(전파를 끊지 않는다)
+  assert.deepEqual(await fireCancel(), { prevented: true, dispatched: false, atTarget: [true] });
+  assert.deepEqual(
+    await state(page),
+    { lists: [], expanded: ["false", "false"], dialogOpen: true, focus: "first" },
+    "목록만 닫히고 포커스는 열기 버튼으로"
+  );
+  // 열린 목록 없음: 가로채지 않는다(기본 동작이 남아 있다)
+  assert.deepEqual(await fireCancel(), { prevented: false, dispatched: true, atTarget: [false] });
+  assert.deepEqual(await state(page), { lists: [], expanded: ["false", "false"], dialogOpen: true, focus: "first" });
+  assert.deepEqual(problems, []);
 });

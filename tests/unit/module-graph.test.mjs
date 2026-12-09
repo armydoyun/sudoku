@@ -2,6 +2,9 @@
 // 실제 그래프의 숫자(간선 수 등)는 고정하지 않는다 — 제품 구조가 바뀌어도 이 시험은 그대로여야 한다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   analyze,
   esbuildCheck,
@@ -243,6 +246,130 @@ test("module-graph: 실제 제품 트리를 모두 읽고 미해결 경로가 �
     entries.map(e => e.file),
     ["js/main.js", "js/hint-preview/main.js", "js/workers/generate.js", "js/bundle.js"]
   );
+  assert.deepEqual(r.missingEntries, []);
   const { diffs } = await esbuildCheck(r);
   assert.deepEqual(diffs, []);
+});
+
+// ───────── AICO-07C 보완: 경로 해석·진입점 누락·파싱 재사용 ─────────
+
+test("module-graph: 루트 상대 경로는 상대 경로처럼 풀지 않고 지원하지 않음으로 보고한다(URL·//host는 외부)", () => {
+  const files = {
+    "js/a/x.js": [
+      'import "./y.js";', // 상대: 가져오는 파일 폴더 기준
+      'import "/js/b.js";', // 루트 상대: 서버 루트 기준 — js/a/js/b.js가 아니다
+      'import "//cdn.example/m.js";',
+      'import "https://cdn.example/m.js";',
+      'import("/js/b.js");',
+    ].join("\n"),
+    "js/a/y.js": "",
+    "js/b.js": "",
+    "js/a/js/b.js": "", // 예전 해석(폴더 기준 join)이 잘못 가리키던 파일 — 간선이 생기면 안 된다
+  };
+  const r = analyze({ files });
+  assert.deepEqual(
+    r.edges.map(e => `${e.from}→${e.to}`),
+    ["js/a/x.js→js/a/y.js"]
+  );
+  assert.deepEqual(
+    r.unresolved.map(u => [u.kind, u.spec, u.target, /루트 상대/.test(u.why)]),
+    [
+      ["side-effect", "/js/b.js", "js/b.js", true],
+      ["dynamic", "/js/b.js", "js/b.js", true],
+    ]
+  );
+  assert.deepEqual(
+    r.external.map(e => e.spec),
+    ["//cdn.example/m.js", "https://cdn.example/m.js"]
+  );
+});
+
+test("module-graph: Worker 주소는 document.baseURI(문서 = 저장소 루트)·import.meta.url(파일 폴더)만 기준으로 푼다", () => {
+  const src = [
+    'new Worker(new URL("./js/w.js", document.baseURI));',
+    'new Worker(new URL("w2.js", import.meta.url));', // new URL은 맨 이름도 기준 상대 경로다
+    'new Worker(new URL("/js/w.js", document.baseURI));',
+    'new Worker(new URL("./w2.js", location.href));',
+    'new Worker(new URL("./w2.js", base(document.baseURI)));', // 기준 글자를 포함하기만 하는 식은 모른다
+    'new Worker(new URL("./w2.js"));',
+    'new Worker(new URL("../../../w.js", document.baseURI));',
+  ].join("\n");
+  const r = analyze({ files: { "js/a/x.js": src, "js/w.js": "", "js/a/w2.js": "" } });
+  assert.deepEqual(
+    r.workerUrls.map(w => `${w.line}:${w.to}`),
+    ["1:js/w.js", "2:js/a/w2.js"]
+  );
+  assert.deepEqual(
+    r.unresolved.map(u => `${u.line}:${u.why.split("(")[0]}`),
+    [
+      "3:루트 상대 경로",
+      "4:Worker 주소의 기준을 알 수 없음",
+      "5:Worker 주소의 기준을 알 수 없음",
+      "6:Worker 주소의 기준을 알 수 없음",
+      "7:저장소 밖을 가리킴",
+    ]
+  );
+});
+
+test("module-graph: 잘못된 HTML 진입점은 빠지지 않고 보고된다(정상 진입점이 하나 남아 있어도)", t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "module-graph-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  };
+  write("js/main.js", 'import "./ui/u.js";');
+  write("js/ui/u.js", 'new Worker(new URL("./js/workers/w.js", document.baseURI));');
+  write("js/workers/w.js", "");
+  write("js/bundle.js", 'import("./main.js");');
+  write("index.html", '<script type="module" src="./js/main.js"></script>');
+  write(
+    "hint-preview.html",
+    [
+      "<script type='module' src='./js/hint-preview/gone.js'></script>", // 없는 파일
+      '<script src="js/main.js"></script>', // 맨 이름은 HTML에서 문서 기준 상대 경로 — 정상
+      '<script src="/js/main.js"></script>', // 루트 상대
+      '<script src="https://cdn.example/x.js"></script>', // 외부
+    ].join("\n")
+  );
+  const { files, entries, result } = loadRepo(root);
+  assert.deepEqual(
+    result.reaches.map(r => `${r.file}@${r.via}`),
+    [
+      "js/main.js@index.html",
+      "js/main.js@hint-preview.html",
+      "js/workers/w.js@Worker 주소(js/ui/u.js:1)",
+      "js/bundle.js@esbuild 진입점(tools/build.mjs)",
+    ]
+  );
+  assert.deepEqual(
+    result.missingEntries.map(m => [m.file, m.via, m.why.split("(")[0]]),
+    [
+      ["js/hint-preview/gone.js", "hint-preview.html", "진입점 파일이 없음"],
+      ["js/main.js", "hint-preview.html", "루트 상대 경로"],
+      ["https://cdn.example/x.js", "hint-preview.html", "외부 주소"],
+    ]
+  );
+  assert.equal(entries.length, 7); // 진입점 목록에서도 지우지 않는다
+  // 같은 트리를 analyze에 직접 넘겨도 같은 판정(loadRepo의 result는 전체를 한 번만 분석한 결과)
+  assert.deepEqual(analyze({ files, entries }).missingEntries, result.missingEntries);
+});
+
+test("module-graph: analyze는 파일을 한 번 파싱해 참조와 붙지 않은 주석을 함께 얻는다(공개 함수와 같은 결과)", () => {
+  const src = [
+    'import a from "./a.js";',
+    'export const x = 1; /** @type {import("./late.js").T} */',
+    '/** 글 속 import("./prose.js") */',
+    '/** @type {import("./a.js").A} */',
+    "export let y;",
+  ].join("\n");
+  const r = analyze({ files: { "js/x.js": src, "js/a.js": "" } });
+  assert.deepEqual(
+    r.unattached,
+    unattachedImportText("js/x.js", src).map(u => ({ from: "js/x.js", ...u }))
+  );
+  assert.deepEqual(
+    r.refs.map(({ from: _f, to: _t, ...rest }) => rest),
+    parseModule("js/x.js", src)
+  );
 });
