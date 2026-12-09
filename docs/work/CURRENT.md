@@ -36,6 +36,7 @@
 - **minified CSS**: 68,960 B `50c7767f…b6935` — 기준과 같다. 단일 HTML 469,304 B `ff495428…fb1d3a2ec`, Pages `index.html` 469,360 B, 서비스 워커 `4fdd98125571` 모두 같다.
 - **도구 출력의 차이는 구조 줄뿐**: `root`·링크(6→10, 5→9)·`css.files`·파일별 줄/바이트/sha·`css.total` 줄 수·두 HTML의 줄/바이트/sha. 읽는 법은 [기준선 §6](../AICO_06_BASELINE.md).
 - **화면**: 26개 상태 지문(computed style·rect) 모두 같고, `--dump` 원문 52개 파일 `diff -r` 0, 콘솔 오류·요청 실패·404·가로 넘침 0(favicon 404 예외 그대로).
+- **C2 커밋(`d3d1a38`) 뒤 재측정**: 위 결과가 그대로이고(이은 원문·minify·단일 HTML·Pages·SW·26개 지문·덤프), 달라진 것은 `index.html` 소스 바이트(주석 두 줄: 18,020→18,058 B)뿐이다 — 배포본은 한 줄 주석을 지우므로 같다.
 
 ## C2 — 정적 HTML 탐색 지도
 
@@ -50,3 +51,9 @@
 2. `tests/helpers/source-server.mjs` `closeAll`: 동기적으로 던지는 `close` 예외는 처리하지 못한다(비동기 실패만 모은다).
 3. 기존 한계 유지: DPR 2·브라우저 배율·reduced motion·실제 PDF 인쇄·호버/포커스 등 상호작용 중 computed style은 26개 지문에 없다(기존 browser 시험이 본다).
 4. 제품 JS 주석의 옛 `game.css` 참조(`js/ui/board-lines.js`·`hint-timeline.js`·`app/settings.js`)는 제품 JS 변경 금지 범위라 06C에서 고치지 않았다. 06D가 주석만 정리할 수 있는지 판단한다(옛 줄은 [CSS_MAP §4](../architecture/CSS_MAP.md)로 찾는다). `UX_SESSION_HANDOFF.md` 같은 역사 문서는 바꾸지 않는다.
+
+## 검증 기록
+
+- 코드 HEAD(`d3d1a38`과 CSS·JS 동일): lint(`--max-warnings=0`)·typecheck·format:check 통과. unit **543/543**(2분 40초), browser **192/192**, `not ok` 0, skip 0 — 시험 수는 06B와 같다(신규 시험 없음, `stylesheet-links`의 링크 순서·표지만 갱신). `build` 469,304 B(한도 819,200 B 안)·`build:pages` 469,360 B. 각 1회 실행, 간헐 실패는 보지 못했다(해결됐다는 뜻은 아니다). unit·browser는 C2 문서·`index.html` 주석 커밋 중에 돌았으나 CSS·JS·DOM은 같은 상태이고, 주석 수정 뒤 동등성 도구는 위처럼 다시 돌렸다.
+- 변경 안 한 것: 제품 JS(`git diff 64d55e7 -- js` 비어 있음)·`tools/build.mjs`·tokens/base/controls/print·play 계열 CSS·golden·기존 시험의 단언·timeout·retry·skip·허용 목록. 시험 파일 변경은 `unit/stylesheet-links`의 링크·표지 두 줄뿐이다.
+- 미검증: DPR 2·브라우저 배율·reduced motion·실제 PDF·호버/포커스 상태의 computed style은 26개 지문에 없다(기존 browser 시험 `layout` 등이 통과). 최종 HEAD CI는 PR #128.
