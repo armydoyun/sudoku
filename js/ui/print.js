@@ -2,7 +2,8 @@
 import { requestPuzzle } from "../app/generate-client.js";
 import { MAX_SEED, displayedNotes, noteDigits, practiceStartNotes } from "../core/game.js";
 import { button, dropdown, segmented, setSegmented, toggle } from "./components.js";
-import { byId, el, fieldRow, fillDialog } from "./dom.js";
+import { byId, el, fieldRow } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { DIFFICULTY_ORDER, levelName, puzzleName } from "./puzzle-names.js";
 
 /** @typedef {import("../core/game.js").Game} Game */

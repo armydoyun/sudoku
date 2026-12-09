@@ -1,6 +1,7 @@
 // 저장 상태(S04): 저장하지 못했거나(failed) 다른 탭과 엇갈리면(conflict) 머리글 가운데에 표시를 띄우고,
 // 대화상자에서 다시 저장 · 백업 파일 받기 · 어느 쪽을 남길지 고르기를 한다. 상태와 저장은 js/app/store.js.
-import { byId as $, el, fillDialog } from "./dom.js";
+import { byId as $, el } from "./dom.js";
+import { fillDialog } from "./dialog-layout.js";
 import { button, confirmButton } from "./components.js";
 
 /** @typedef {import("../app/store.js").SaveStatus} SaveStatus */
