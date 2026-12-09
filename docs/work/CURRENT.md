@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-07A — 실제 의존 그래프·계약 기준선 ([설계서](../AICO_07_BLUEPRINT.md) §4 07A). **제품 JS·CSS·HTML·빌드 로직은 바꾸지 않는다** |
-| Status | IN PROGRESS — A1·A2·A3 완료(기준선 문서·ROADMAP), 정식 검증·최종 HEAD CI 전 |
+| Status | IN PROGRESS — A1·A2·A3 완료(기준선 문서·ROADMAP), 정식 검증 통과, 최종 HEAD CI 확인 전 |
 | Branch | `ccr-d4894d75-jwxt6y` → `main` |
 | Base SHA | `0e9c8aa`(PR #130 AICO-07 설계 병합). AICO-07 기준 SHA `0614e12`(PR #129 06D 병합) — 둘의 차이는 설계서 한 파일뿐 |
 | PR | Draft 하나를 계속 쓴다(상태·CI는 GitHub가 권위). 최종 HEAD CI 성공 전에는 Draft 유지, 자동 머지 금지 |
-| 다음 | 정식 검증 → 최종 HEAD CI → Draft 해제(자동 머지 안 함). 07B·07C, AICO-08/09, UI-03~06은 시작하지 않는다 |
+| 다음 | 최종 HEAD CI → Draft 해제(자동 머지 안 함). 07B·07C, AICO-08/09, UI-03~06은 시작하지 않는다 |
 
 ## 선행 확인
 
@@ -29,4 +29,4 @@
 
 ## 검증 기록
 
-최종 검증은 PR 본문과 이 절에 적는다(측정하지 않은 것은 PASS로 적지 않는다).
+코드 HEAD `4dbd623`(이후는 문서만): lint·typecheck·format:check 통과, unit **558/558**(기존 546 + 분석기 12, 2분 26초), browser **192/192**(4분 53초), `not ok`·skip 0. `build` 469,304 B `ff495428…`·`build:pages` 469,360 B·sw `4fdd98125571` — 기준과 같다(제품 무변경). 각 1회. 분석기 교차 확인·재현·변이 주입은 [BASELINE](../AICO_07_BASELINE.md) §4. 최종 HEAD CI는 GitHub가 권위.
