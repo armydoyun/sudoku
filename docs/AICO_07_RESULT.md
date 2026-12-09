@@ -135,9 +135,9 @@ OVERVIEW의 문서–구현 차이(07A D1·D2)는 이번에 고쳤다: `ui→app
 | 기준 `0614e12` | 546 | 192 | [인용] 06D·설계서 |
 | 07A | 558 | 192 | [인용] PR #131 |
 | 07B | 562 (2분 20초) | 197 (4분 45초) | [인용] PR #132 |
-| **07C 최종** | 결과 기록 대기 | 결과 기록 대기 | [직접] 아래 |
+| **07C 최종**(코드 HEAD `f4acc8e`) | **601** (2분 11초) | **198** (4분 35초) | [직접] 각 1회, 실패·skip·`^not ok` 0 |
 
-07C 추가: `unit/module-contracts` 35 · `unit/module-graph` +4(16) · `browser/dialog-layout` +1(6). 새 계약 시험 파일 실행 약 0.9초(전체 그래프 1회 읽기 포함).
+07C 추가: `unit/module-contracts` 35 · `unit/module-graph` +4(16) · `browser/dialog-layout` +1(6) = 562+39 · 197+1. 새 계약 시험 파일 실행 약 0.9초(전체 그래프 1회 읽기 포함). 같은 HEAD에서 `eslint --max-warnings=0`·`tsc`·`prettier --check`·`build`(469,390 B `3929dda2…`)·`build:pages`(469,446 B·sw `f0cdc3d1e3eb`) 통과. 이후 커밋은 문서만 바꾸며 최종 HEAD CI는 GitHub가 권위다.
 
 ## 10. 미검증·남은 위험
 
