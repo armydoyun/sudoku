@@ -4,6 +4,7 @@
 //   node tools/module-graph.mjs                  # 보고서(Markdown) 출력
 //   node tools/module-graph.mjs --json           # 같은 내용을 JSON으로(같은 입력이면 같은 출력)
 //   node tools/module-graph.mjs --esbuild-check  # esbuild metafile과 진입점별 간선·노드 집합을 교차 확인
+//   node tools/module-graph.mjs --init-refs [파일]  # 모듈 평가 시점(함수 본문 밖)에 import 바인딩을 쓰는 곳
 //   node tools/module-graph.mjs --deps js/ui/dom.js   # 한 파일이 (정적으로) 전이 의존하는 파일과 계층
 //
 // 간선 종류(kind): import(바인딩 있는 정적) · side-effect(`import "x"`) · export-from(`export … from`, 별칭·star 포함) ·
@@ -115,6 +116,58 @@ export const unattachedImportText = (file, text) => {
       if (!typeRanges.some(([a, b]) => a <= at && at < b))
         out.push({ line: sf.getLineAndCharacterOfPosition(at).line + 1, spec: m[1] });
     }
+  return out;
+};
+
+/**
+ * 모듈이 평가되는 순간(함수·메서드 본문 밖)에 import한 바인딩을 쓰는 곳. 순환 안에서 이런 사용이 있으면 평가 순서에 따라
+ * 아직 초기화되지 않은 바인딩을 읽을 수 있다. 함수 본문은 호출될 때 평가되므로 제외한다(같은 이름의 지역 변수 가림은 가리지 않는다 → 과대 보고 가능).
+ * @param {string} file
+ * @param {string} text
+ * @returns {{ name: string, line: number, call: boolean }[]}
+ */
+export const initTimeUses = (file, text) => {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2023, true, ts.ScriptKind.JS);
+  const imported = new Set();
+  for (const st of sf.statements) {
+    const c = ts.isImportDeclaration(st) ? st.importClause : undefined;
+    if (!c) continue;
+    if (c.name) imported.add(c.name.text);
+    if (c.namedBindings)
+      if (ts.isNamespaceImport(c.namedBindings)) imported.add(c.namedBindings.name.text);
+      else for (const e of c.namedBindings.elements) imported.add(e.name.text);
+  }
+  const out = [];
+  const visit = (/** @type {ts.Node} */ node) => {
+    if (ts.isImportDeclaration(node)) return;
+    if (ts.isFunctionLike(node)) return; // 호출될 때 평가
+    if (ts.isClassLike(node)) {
+      // 상속식·계산된 이름·static 초기화만 평가 시점이다. 인스턴스 필드·메서드는 나중에
+      for (const h of node.heritageClauses ?? []) visit(h);
+      for (const m of node.members)
+        if (ts.isClassStaticBlockDeclaration(m)) visit(m.body);
+        else if (
+          ts.isPropertyDeclaration(m) &&
+          m.modifiers?.some(x => x.kind === ts.SyntaxKind.StaticKeyword) &&
+          m.initializer
+        )
+          visit(m.initializer);
+      return;
+    }
+    if (ts.isIdentifier(node) && imported.has(node.text)) {
+      const p = node.parent;
+      const isName =
+        (ts.isPropertyAccessExpression(p) && p.name === node) || (ts.isPropertyAssignment(p) && p.name === node);
+      if (!isName)
+        out.push({
+          name: node.text,
+          line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+          call: ts.isCallExpression(p) && p.expression === node,
+        });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
   return out;
 };
 
@@ -481,6 +534,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(table(["진입점", "esbuild 노드", "분석기 노드", "esbuild 간선", "분석기 간선"], rows));
     console.log(diffs.length ? `차이 ${diffs.length}건\n${diffs.join("\n")}` : "차이 0건");
     process.exitCode = diffs.length ? 1 : 0;
+  } else if (args.includes("--init-refs")) {
+    // 정적 순환(SCC) 구성원마다: 평가 시점에 import 바인딩을 쓰는 곳. 인자 파일 이름을 주면 그 파일만, 없으면 전체 파일 중 있는 것만
+    const only = args[args.indexOf("--init-refs") + 1];
+    const targets = only && only in files ? [only] : Object.keys(files).sort();
+    let total = 0;
+    for (const f of targets) {
+      const uses = initTimeUses(f, files[f]);
+      total += uses.length;
+      if (uses.length || only in files)
+        console.log(
+          `${f}: ${uses.length ? uses.map(u => `${u.name}${u.call ? "()" : ""}@${u.line}`).join(", ") : "없음"}`
+        );
+    }
+    console.log(`평가 시점의 import 바인딩 사용 ${total}곳`);
   } else if (args.includes("--deps")) {
     const file = args[args.indexOf("--deps") + 1];
     if (!(file in files)) throw new Error(`제품 JS가 아닙니다: ${file}`);

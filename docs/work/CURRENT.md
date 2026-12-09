@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-07A — 실제 의존 그래프·계약 기준선 ([설계서](../AICO_07_BLUEPRINT.md) §4 07A). **제품 JS·CSS·HTML·빌드 로직은 바꾸지 않는다** |
-| Status | IN PROGRESS — A1 분석기(`tools/module-graph.mjs`)·합성 fixture 시험 작성, A2·A3 조사·문서 전 |
+| Status | IN PROGRESS — A1·A2·A3 완료(기준선 문서·ROADMAP), 정식 검증·최종 HEAD CI 전 |
 | Branch | `ccr-d4894d75-jwxt6y` → `main` |
 | Base SHA | `0e9c8aa`(PR #130 AICO-07 설계 병합). AICO-07 기준 SHA `0614e12`(PR #129 06D 병합) — 둘의 차이는 설계서 한 파일뿐 |
 | PR | Draft 하나를 계속 쓴다(상태·CI는 GitHub가 권위). 최종 HEAD CI 성공 전에는 Draft 유지, 자동 머지 금지 |
-| 다음 | A1 실측 → A2 대조 → A3 `docs/AICO_07_BASELINE.md`·ROADMAP → 정식 검증·최종 HEAD CI → Draft 해제. 07B·07C, AICO-08/09, UI-03~06은 시작하지 않는다 |
+| 다음 | 정식 검증 → 최종 HEAD CI → Draft 해제(자동 머지 안 함). 07B·07C, AICO-08/09, UI-03~06은 시작하지 않는다 |
 
 ## 선행 확인
 
@@ -19,6 +19,14 @@
 
 | CP | 내용 | 상태 |
 | --- | --- | --- |
-| A1 | 분석기 `tools/module-graph.mjs`(AST·간선 종류 구분·SCC·계층·도달 범위·esbuild 교차 확인), `tests/unit/module-graph.test.mjs`(합성 fixture 11개) | 작성 — 실제 그래프 정리는 BASELINE에 |
-| A2 | components/dom/select·`fillDialog` 소비처 전수·K1~K11 대조·계층 예외 | 대기 |
-| A3 | `docs/AICO_07_BASELINE.md`, ROADMAP(06D 병합 반영), 07B 검증 범위 | 대기 |
+| A1 | 분석기 `tools/module-graph.mjs`(AST·간선 종류 구분·SCC·계층·진입점 도달·esbuild 교차 확인·`--init-refs`), `tests/unit/module-graph.test.mjs`(12개) | 완료 — 실측: 115 노드·정적 431·SCC 113·순환 1(이전 보고와 같음, 두 과거 SHA에서도 재현) |
+| A2 | components/dom/select 초기화(평가 시점 사용 0곳, 6가지 순서 통과)·`fillDialog` 15호출/13파일·이동 시뮬레이션(순환 1→0, 임시 복사본)·K1~K11·계층 예외 | 완료 — [BASELINE](../AICO_07_BASELINE.md) §5~§8 |
+| A3 | `docs/AICO_07_BASELINE.md`, ROADMAP(06D 병합·07 진행), 07B 검증 범위(§10) | 완료 |
+
+## 미해결(조율자 확인)
+
+- **tetri-sharp `dom.js` 공유**: `DESIGN_SYSTEM.md:4`가 `dom.js`를 tetri-sharp에서 가져온 공유 파일로 적는다. `fillDialog`를 옮기면 두 저장소가 달라질 수 있는데 저장소 접근이 거부돼 확인하지 못했다(BASELINE D5·§9). 07B 착수 전에 정해야 한다.
+
+## 검증 기록
+
+최종 검증은 PR 본문과 이 절에 적는다(측정하지 않은 것은 PASS로 적지 않는다).

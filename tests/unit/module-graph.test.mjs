@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {
   analyze,
   esbuildCheck,
+  initTimeUses,
   loadRepo,
   parseModule,
   transitiveDeps,
@@ -168,6 +169,24 @@ test("module-graph: 타입 전용 순환은 정적 SCC가 아니다(전체 보�
   });
   assert.deepEqual(r.views.static.cyclic, []);
   assert.deepEqual(r.views.all.cyclic, [["js/a.js", "js/b.js"]]);
+});
+
+test("module-graph: 평가 시점의 import 바인딩 사용만 찾는다(함수·메서드 본문·속성 이름은 제외)", () => {
+  const src = [
+    'import { a, b, c, d } from "./m.js";',
+    'import * as ns from "./n.js";',
+    "const top = a();", // 평가 시점 호출
+    "const table = { b, key: 1, c: 2 };", // 단축 속성 b는 값 사용, c는 이름이라 제외
+    "const lazy = () => d();", // 호출될 때 평가
+    "function f() { return ns.x; }",
+    "export const viaMember = ns.make;", // 네임스페이스 객체 사용(평가 시점)
+    "class K extends a { m() { return b; } static s = c; field = d; }",
+    "if (typeof document !== 'undefined') { document.addEventListener('x', () => d()); }",
+  ].join("\n");
+  assert.deepEqual(
+    initTimeUses("js/x.js", src).map(u => `${u.name}${u.call ? "()" : ""}@${u.line}`),
+    ["a()@3", "b@4", "ns@7", "a@8", "c@8"]
+  );
 });
 
 test("module-graph: 같은 쌍의 중복·종류 혼합은 고유 간선 하나이고 종류별로 센다", () => {
