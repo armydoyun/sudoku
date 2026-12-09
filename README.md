@@ -64,7 +64,8 @@ UI를 고칠 때는 [AGENTS.md](AGENTS.md)와 [docs/DESIGN_SYSTEM.md](docs/DESIG
 
 ```
 index.html        개발용 진입점(ES 모듈). 빌드가 CSS·JS·아이콘을 인라인한다
-css/              tokens(색·간격) → base → controls(버튼·세그먼트·드롭다운·입력…) → components(대화상자·설정 줄) → game(화면 배치)
+css/              tokens(색·간격) → base → controls(버튼·세그먼트·드롭다운·입력…) → components(대화상자·설정 줄) → dialog-features(기록·퀴즈 등)
+                  → shell-home(머리글·홈) → play(판·입력·결과) → play-hint(힌트) → play-overrides(후행·반응형) → print. 링크 순서 = 우선순위(docs/architecture/CSS_MAP.md)
 js/core/          순수 JS: 시드 난수, 백트래킹 풀이·판정, 난이도를 재는 생성기, 한 판의 상태·되돌리기·다시 하기, 기록 (DOM 없음)
 js/core/logic/    논리 풀이기: 기본 27가지와 추가 힌트 23가지(기초·중급·고급·전문가), 한 수 단위 풀이, 등급·점수
 js/core/explanation/  힌트 설명의 해법 계열별 장면·요약 글(공개 경로는 js/core/hint-explanation.js — 조립만)

@@ -140,7 +140,7 @@
 | 1~419 | `components.css` | 1~419 | 같음 |
 | 421~815 | `dialog-features.css` | 1~395 | 줄 − 420 |
 
-**06B**가 옛 `css/game.css`(2,125줄)를 **연속 구간 그대로** 4개 파일로 옮겼다. 선언·순서·`@media`·중복·`!important`는 그대로이고, 링크 순서대로 `"\n"`으로 이은 네 파일은 옛 `game.css`와 바이트 단위로 같다(옛 414·1050·1697줄은 구간 사이의 빈 줄이라, 파일 끝 빈 줄 대신 빌드가 끼우는 `"\n"`이 그 자리를 채운다). 옛 문서·주석(`js/ui/*.js`·`UX_SESSION_HANDOFF`)의 `game.css` 참조는 이 표로 찾는다.
+**06B**가 옛 `css/game.css`(2,125줄)를 **연속 구간 그대로** 4개 파일로 옮겼다. 선언·순서·`@media`·중복·`!important`는 그대로이고, 링크 순서대로 `"\n"`으로 이은 네 파일은 옛 `game.css`와 바이트 단위로 같다(옛 414·1050·1697줄은 구간 사이의 빈 줄이라, 파일 끝 빈 줄 대신 빌드가 끼우는 `"\n"`이 그 자리를 채운다). 옛 문서(`UX_SESSION_HANDOFF` 등 역사 기록)·PR의 `game.css` 참조는 이 표로 찾는다. 제품 JS 주석 세 곳(`js/ui/board-lines.js`·`hint-timeline.js`·`js/app/settings.js`)의 옛 `css/game.css`는 06D가 실제 파일(`play.css`·`play-hint.css`)로 고쳤다(주석만, 빌드 결과 같음).
 
 | 옛 `game.css` 줄 | 새 파일 | 새 줄 | 바꾸는 법 |
 | --- | --- | ---: | --- |
