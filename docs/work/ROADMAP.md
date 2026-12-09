@@ -9,12 +9,12 @@ AI 문맥·인수인계 개선 트랙. 범위·완료 조건은 각 설계서가
 | AICO-03 | `js/main.js` 책임·상태 소유권 분리 | [설계서](../AICO_03_BLUEPRINT.md) · 저장·완료·탭 충돌 회귀 검증, 작은 CP · 세션별 PR·조율자 병합 | 03A 병합 완료(PR #106) · 03B 병합 완료(PR #107) · 03C 병합 완료(PR #108) · 03D 병합 완료(PR #109) · 03E 병합 완료(PR #110) · 최종 결과 [AICO_03_RESULT](../AICO_03_RESULT.md) |
 | AICO-04 | `js/ui/game.js` 분리(04A~F) | [설계서](../AICO_04_BLUEPRINT.md) · UI-03~06과 충돌 방지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #111) · 04A 병합 완료(PR #112) · 04B 병합 완료(PR #113) · 04C 병합 완료(PR #114) · 04D 병합 완료(PR #115) · 04E 병합 완료(PR #116) · 04F 병합 완료(PR #117) · 최종 결과 [AICO_04_RESULT](../AICO_04_RESULT.md) |
 | AICO-05 | 힌트 설명 해법별 분리(05A~F) | [설계서](../AICO_05_BLUEPRINT.md) · 공개 API·설명 출력 동등성·연구 보존 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #118) · 05A 병합 완료(PR #119) · 05B 병합 완료(PR #120) · 05C 병합 완료(PR #121) · 05D 병합 완료(PR #122) · 05E 병합 완료(PR #123) · 05F 병합 완료(PR #124) · 최종 결과 [AICO_05_RESULT](../AICO_05_RESULT.md) |
-| AICO-06 | HTML/CSS 책임 정리(06A~D) | [설계서](../AICO_06_BLUEPRINT.md) · 캐스케이드·빌드·화면 계약 보존 · UI-03~06과 병행 금지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #125) · 06A 병합 완료(PR #126, [기준선](../AICO_06_BASELINE.md)) · 06B 병합 완료(PR #127 — `game.css`를 `shell-home`·`play`·`play-hint`·`play-overrides`로 분리) · 06C 병합 완료(PR #128 — `components.css` 뒤쪽을 `dialog-features`로 분리·정적 HTML 지도, [CSS 지도](../architecture/CSS_MAP.md)·[HTML 지도](../architecture/HTML_MAP.md)) · 06D 진행 중(PR #129 — 통합 동등성 검증·후속 부채, 최종 결과 [AICO_06_RESULT](../AICO_06_RESULT.md), [CURRENT](CURRENT.md)) |
-| AICO-07 | 모듈 계약·순환 의존성 | 공용 디자인 시스템 보존 | 설계 전 |
+| AICO-06 | HTML/CSS 책임 정리(06A~D) | [설계서](../AICO_06_BLUEPRINT.md) · 캐스케이드·빌드·화면 계약 보존 · UI-03~06과 병행 금지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #125) · 06A 병합 완료(PR #126, [기준선](../AICO_06_BASELINE.md)) · 06B 병합 완료(PR #127 — `game.css`를 `shell-home`·`play`·`play-hint`·`play-overrides`로 분리) · 06C 병합 완료(PR #128 — `components.css` 뒤쪽을 `dialog-features`로 분리·정적 HTML 지도, [CSS 지도](../architecture/CSS_MAP.md)·[HTML 지도](../architecture/HTML_MAP.md)) · 06D 병합 완료(PR #129 — 통합 동등성 검증·후속 부채) · 최종 결과 [AICO_06_RESULT](../AICO_06_RESULT.md) |
+| AICO-07 | 모듈 계약·순환 의존성(07A~C) | [설계서](../AICO_07_BLUEPRINT.md) · 공용 디자인 시스템·공개 계약·초기화 순서 보존 · UI-03~06과 병행 금지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #130) · 07A 진행 중(PR #131 — 실제 그래프·계약 기준선, [AICO_07_BASELINE](../AICO_07_BASELINE.md), [CURRENT](CURRENT.md)) · 07B·07C 대기 |
 | AICO-08 | 선택적 코어 분리·테스트 헬퍼 | 효과가 입증되는 범위만 | 설계 전 |
 | AICO-09 | 지도·계층 자동 검사·비용 재측정 | 과도한 관리 도구 금지 | 설계 전 |
 
-AICO-07 이후는 앞 단계 조율자 검토 뒤에 각자 설계서를 만든다. 이 로드맵의 "설계 전"은 아무 작업도 시작하지 않았다는 뜻이다.
+AICO-08 이후는 앞 단계 조율자 검토 뒤에 각자 설계서를 만든다. 이 로드맵의 "설계 전"은 아무 작업도 시작하지 않았다는 뜻이다.
 
 ## UI 트랙(별도)
 

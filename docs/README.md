@@ -31,6 +31,8 @@
 [AICO_06_BLUEPRINT.md](AICO_06_BLUEPRINT.md) — HTML·CSS 책임 정리와 캐스케이드 동등성 설계(06A~D 세션).
 [AICO_06_BASELINE.md](AICO_06_BASELINE.md) — 06A 기준선: 기준·측정 시점 CSS/HTML/배포본 크기·sha, 소스 서버 computed style 지문, 재현 명령(`tools/css-baseline.mjs`).
 [AICO_06_RESULT.md](AICO_06_RESULT.md) — 06A~D 최종 결과: 기준/최종 CSS·HTML 크기·링크 순서, 원문·minify·배포본 동등성, 제품 JS·정적 DOM 불변, 브라우저 상태 비교, 기능별 탐색 범위, 시험·미검증 범위, UI-03~06 경계.
+[AICO_07_BLUEPRINT.md](AICO_07_BLUEPRINT.md) — 모듈 계약·의존 방향 설계(07A 기준선 → 07B `fillDialog` 이동으로 순환 해소 → 07C 회귀 방지·최종 결과).
+[AICO_07_BASELINE.md](AICO_07_BASELINE.md) — 07A 기준선: 실제 import 그래프(노드·종류별 간선·SCC·계층·진입점 도달)와 재현 명령(`tools/module-graph.mjs`), 순환·`fillDialog` 소비처·계층 예외·K1~K11 대조, 07B 검증 범위.
 [architecture/CSS_MAP.md](architecture/CSS_MAP.md) — 기능별 CSS 탐색 지도(기능→구간→selector→소비 JS→시험, 후행 규칙).
 [architecture/HTML_MAP.md](architecture/HTML_MAP.md) — 정적 `index.html` 탐색 지도(영역→id·class→소유 JS→CSS 구간→시험, dialog 15개·두 hint dock).
 
