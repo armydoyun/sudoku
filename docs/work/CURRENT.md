@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-07C — 계약 경계 회귀 방지 및 최종 통합 ([설계서](../AICO_07_BLUEPRINT.md) §4 07C, [기준선](../AICO_07_BASELINE.md)). 제품 JS·CSS·HTML은 바꾸지 않는다 |
-| Status | IN PROGRESS — 착수 |
+| Status | IN PROGRESS — C0·C1·C2(분석기) 완료 |
 | Branch | `claude/aico-07c-session-no8g2d` → `main` |
 | Base SHA | `9b6a33d`(PR #132 07B 병합 확인). AICO-07 기준 SHA `0614e12` |
 | PR | Draft 하나를 계속 쓴다(상태·CI는 GitHub가 권위). 최종 HEAD CI 성공 전에는 Draft 유지, 자동 머지 금지 |
@@ -15,9 +15,9 @@
 
 | CP | 내용 | 상태 |
 | --- | --- | --- |
-| C0 | 착수 기록·Draft PR | 진행 |
-| C1 | 핵심 의존 계약 정식 시험(실제 트리 + 합성 위반 검출) | 대기 |
-| C2 | 분석기 보완(루트 상대 경로·진입점 누락·반복 파싱·초기화 분석 한계), `select.js` cancel 시험·context 정리 | 대기 |
+| C0 | 착수 기록·Draft PR #133 | 완료 |
+| C1 | `tests/unit/module-contracts.test.mjs`(35개: 실제 트리 2 + 대조군 1 + 위반 유형 32). 임시 복사본 변이 8종 검출 | 완료 |
+| C2 | 분석기 보완(루트 상대 경로·진입점 누락·파일당 1회 파싱·초기화 분석 한계, 합성 시험 4개) 완료 · `select.js` cancel 시험·context 정리 | 진행 |
 | C3 | 기준 `0614e12` vs 최종 HEAD 동등성, `AICO_07_RESULT.md`, OVERVIEW·색인·ROADMAP 정합 | 대기 |
 
 ## 사용자 결정(이어받음)
