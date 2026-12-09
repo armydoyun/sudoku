@@ -2,6 +2,7 @@
 
 [tetri-sharp](https://github.com/armydoyun/tetri-sharp)의 디자인 시스템을 그대로 따른다. 토큰(`css/tokens.css`), 바탕(`css/base.css`), 컨트롤(`css/controls.css`),
 컴포넌트 코드(`js/ui/components.js` · `js/ui/select.js` · `js/ui/dom.js` · `js/ui/icons.js`)는 tetri-sharp에서 가져왔고, 바꿀 때도 두 저장소가 같은 모양을 유지하도록 한다.
+> **AICO-07B 조율자 승인(구현 경로만 기록)**: 대화상자 틀 `fillDialog`는 `js/ui/dom.js`에서 `js/ui/dialog-layout.js`로 옮겨졌다(`dom.js`가 `components.js`를 가져오던 순환을 없애려는 내부 구조 이동). 사용자가 Sudoku 디자인 시스템을 tetri-sharp에서 독립시키기로 결정해 이 이동을 승인했고, tetri-sharp 저장소는 바꾸지 않았으며 그쪽과 파일 구조를 같게 둘 필요도 없다. 시각 표현·공용 컴포넌트·접근성·레이아웃 계약은 그대로다. 위 "같은 모양을 유지" 문구와 독립 선언은 AICO-08 설계 PR에서 개정할 예정이라 이번에는 고치지 않았다.
 
 시각 언어는 **블록**이다. 모서리는 거의 각지고(2–4px), 누를 수 있는 것은 블록처럼 아래쪽에 턱(`--ledge`, 3px)이 있어 누르면 1px 내려앉는다. 화면은 게임 메뉴처럼 목록과 계기판으로 짜고, 홍보 문구나 장식 카드는 두지 않는다. 브라우저 기본 모양의 입력 요소는 쓰지 않는다.
 
@@ -68,7 +69,7 @@
 | 목록 줄 | `menuRow({ index?, title, desc, meta?, onClick })` | `.menu-row` (번호 없으면 `.menu-row-stacked`) | 번호 있음: [번호 \| 이름·설명 \| 정보 \| >]. 번호 없음: [이름·설명 / 정보 \| >](첫 화면 난이도 목록, 2열 카드). 왼쪽 4px 막대가 호버·포커스에 강조색. 600px 이하에서는 정보가 설명 아래로 |
 | 도구 줄 | (정적 HTML) | `.tool-row` | [`.tool-label` \| `small.tool-meta`(늘 보임) 또는 `small.tool-note`(누를 수 없을 때 이유) \| >], 선으로만 나뉜 한 줄 |
 | 설정 한 줄 | `fieldRow({ id, label, hint, control })` (`js/ui/dom.js`) | `.field-row` | [이름 + 설명 줄 \| 조작]. 설명 줄은 비어도 자리를 차지 |
-| 대화상자 | `fillDialog(dialog, { title, body, notice, actions, closeId, tabs?, footClose? })` (`js/ui/dom.js`) | `.dialog` | 위쪽 4px 강조 띠 · 제목과 닫기 · 탭 · 스크롤 몸통 · 알림 칸과 동작. 바닥에 동작 버튼이 둘 이상이면 `footClose: false`로 바닥 "닫기"를 빼고 머리 X가 `closeId`를 받는다(해법 퀴즈: 320px에서도 바닥이 한 줄) |
+| 대화상자 | `fillDialog(dialog, { title, body, notice, actions, closeId, tabs?, footClose? })` (`js/ui/dialog-layout.js`) | `.dialog` | 위쪽 4px 강조 띠 · 제목과 닫기 · 탭 · 스크롤 몸통 · 알림 칸과 동작. 바닥에 동작 버튼이 둘 이상이면 `footClose: false`로 바닥 "닫기"를 빼고 머리 X가 `closeId`를 받는다(해법 퀴즈: 320px에서도 바닥이 한 줄) |
 
 ### 버튼
 

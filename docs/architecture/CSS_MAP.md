@@ -47,7 +47,7 @@
 | 기능 | 구간 | 대표 selector | 소비 JS | 시험 |
 | --- | --- | --- | --- | --- |
 | 키캡·배지·공용 줄 | `components:1-134`(키캡 5, 배지 32, 풀이 도구 구역 59, 직접 복사 칸 72, 보관함 줄·필터 81·90·97, 알림 줄 103, 제목 116) | `.keycap` `.badge` `.is-soft` `.notice-slot` `.section-title` `.copy-slot` `.library-*` `.dialog-tools` | `ui/dialogs.js`·`ui/game.js`·`ui/history.js`·`ui/library.js` | `browser/layout`·`lifecycle`·`play` |
-| 대화상자 | `components:135-311`(용어 도감 필터·개수 194·204, 탭 213·239·273, `@231`·`@241`·`@275`) | `.dialog` `.dialog-tabbed` `.dialog-head` `.dialog-body` `.dialog-foot` `.dialog-tabs` `.technique-filters` `.technique-count` | `ui/dom.js`(`fillDialog`)·`ui/dialogs.js`·`ui/glossary.js`·`ui/history.js` | `browser/layout`·`lifecycle`·`learning-flows`, `unit/design-rules` |
+| 대화상자 | `components:135-311`(용어 도감 필터·개수 194·204, 탭 213·239·273, `@231`·`@241`·`@275`) | `.dialog` `.dialog-tabbed` `.dialog-head` `.dialog-body` `.dialog-foot` `.dialog-tabs` `.technique-filters` `.technique-count` | `ui/dialog-layout.js`(`fillDialog`)·`ui/dialogs.js`·`ui/glossary.js`·`ui/history.js` | `browser/layout`·`lifecycle`·`learning-flows`, `unit/design-rules` |
 | 설정 줄·키 설정 표 | `components:312-419`, `@349`·`@399` | `.field-section` `.field-row` `.field-label` `.key-row` `.key-head` | `ui/dialogs.js`·`ui/dom.js` | `browser/cycle`·`convenience` |
 
 ### 2.2b 기능별 대화상자 내용(`dialog-features.css`)
