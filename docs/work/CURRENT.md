@@ -5,11 +5,11 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | AICO-06C — 공용 컴포넌트와 기능별 화면 스타일·정적 HTML 지도 ([설계서](../AICO_06_BLUEPRINT.md) §4 06C) |
-| Status | IN PROGRESS — C1 완료(분리·동등성), C2 전 |
+| Status | IN REVIEW(Draft) — C1·C2 완료, 정식 검증·최종 HEAD CI 확인 전 |
 | Branch | `claude/aico-06c-session-exqax0` → `main` |
 | Base SHA | `64d55e7`(PR #127 06B 병합, 2026-12-09). AICO-06 기준 `a97e9c8`과 제품 JS·HTML 본문·CSS 선언 동일 |
 | PR | Draft 하나를 계속 쓴다(상태·CI는 GitHub가 권위). 최종 HEAD CI 성공 전에는 Draft 유지, 자동 머지 금지 |
-| 다음 | C2(정적 HTML 탐색 지도) → 정식 검증 → 최종 HEAD CI → Draft 해제. 06D·UI-03~06은 시작하지 않는다 |
+| 다음 | 최종 HEAD CI → Draft 해제. 06D·UI-03~06은 시작하지 않는다 |
 
 ## 선행 확인
 
@@ -26,7 +26,7 @@
 - **캐스케이드 위험 0**: 새 파일은 `components` 바로 뒤라 두 구간의 상대 순서·뒤 시트(`shell-home`~`print`)와의 순서가 그대로다. 앞 구간의 `.dialog-tools > .records-subtitle:first-child`(`components:67`)가 뒤 구간이 정의하는 `.records-subtitle`(`dialog-features:112`)을 한정해 덧붙이는 관계는 specificity가 더 높아 순서와 무관하고, 그대로 두었다.
 - **이익**: 퀴즈·달력·기록 스타일을 고칠 때 대화상자 틀·설정 줄 395줄을 안 읽고, 대화상자 틀을 고칠 때 기능별 395줄을 안 읽는다. 06B가 `game.css`를 나눈 것과 같은 종류의 탐색 경계이며 파일은 하나만 늘었다.
 - **UI-05 관계**: UI-05(학습·기록·결과)가 바꿀 구간은 이 파일에 모여 있어 착륙 지점이 분명해진다. 내용은 재분류하지 않았으므로 UI-05 설계를 선취하지 않는다. 구간별(기록·달력·퀴즈) 작은 파일로 쪼개지 않았다.
-- **옮기지 않은 것**: `components:66-102`의 풀이 도구·보관함 줄(`.copy-slot`·`.library-*`)은 기능 전용이지만 공용 줄 사이의 연속 구간이 아니라 그대로 두었다. `components.css` 머리 주석은 원문 일치를 위해 고치지 않았다.
+- **옮기지 않은 것**: `components:59-102`의 풀이 도구·보관함 줄(`.dialog-tools`·`.copy-slot`·`.library-*`)은 기능 전용이지만 공용 줄 사이의 연속 구간이 아니라 그대로 두었다. `components.css` 머리 주석은 원문 일치를 위해 고치지 않았다.
 
 링크 순서(양쪽 HTML 같은 커밋): tokens → base → controls → components → **dialog-features** → shell-home → play → play-hint → play-overrides → print. `hint-preview.html`은 print 없이 같은 순서 뒤에 기존 inline style. HTML 변경은 링크 한 줄씩뿐이다. `unit/stylesheet-links`: `INDEX_SHEETS`·파일별 표지(`.record-summary,.record-stats{`)를 새 구조에 맞췄다(검사 의미 그대로).
 
@@ -36,6 +36,13 @@
 - **minified CSS**: 68,960 B `50c7767f…b6935` — 기준과 같다. 단일 HTML 469,304 B `ff495428…fb1d3a2ec`, Pages `index.html` 469,360 B, 서비스 워커 `4fdd98125571` 모두 같다.
 - **도구 출력의 차이는 구조 줄뿐**: `root`·링크(6→10, 5→9)·`css.files`·파일별 줄/바이트/sha·`css.total` 줄 수·두 HTML의 줄/바이트/sha. 읽는 법은 [기준선 §6](../AICO_06_BASELINE.md).
 - **화면**: 26개 상태 지문(computed style·rect) 모두 같고, `--dump` 원문 52개 파일 `diff -r` 0, 콘솔 오류·요청 실패·404·가로 넘침 0(favicon 404 예외 그대로).
+
+## C2 — 정적 HTML 탐색 지도
+
+- 새 [HTML_MAP.md](../architecture/HTML_MAP.md)(작은 표 4개): 영역(header·home·stage·board·HUD·pad·힌트 카드·**두 hint dock**·result·가림·dialog 15개·`#print-output`) → id/class → 소유 JS·주요 심볼 → CSS 구간(CSS_MAP 줄) → 시험. HTML을 다시 설명하지 않고 기존 FEATURE_MAP·CSS_MAP 링크로 잇는다. 소유 관계는 JS가 `$("id")`·클래스 문자열을 쓰는 곳과 CSS selector를 대조해 확인했다(전수 보장은 아니다).
+- 대조 중 찾은 것: `.keys`·`.keys-label`은 조작법 창과 풀이 화면 `#key-guide`가 함께 쓰는데 규칙은 `dialog-features:75-93`에 있다(지도에 기록, 이동 없음). 용어 도감 필터(`.technique-filters`·`.technique-count`)는 이름과 달리 `components:194-210`(대화상자 구간)에 있다. 지도의 옛 `openDialog` 표기(실재하지 않음)는 `fillDialog`로 고쳤다.
+- `index.html` 주석 두 곳만 고쳤다(DOM 불변): 옛 `js/ui/game.js layoutHint`(없음) → `js/ui/play-hint-card.js createHintCard`의 `place`·`layout`, `#result-extra`를 채우는 곳 `js/ui/game.js` → `js/ui/play-result.js`. 한 줄 주석은 빌드가 지우므로 배포본 바이트는 그대로다.
+- FEATURE_MAP·CSS_MAP·docs/README에서 HTML_MAP을 링크했다. 제품 JS·`UX_SESSION_HANDOFF` 등 역사 문서는 건드리지 않았다.
 
 ## 06B 후속 기술 부채 — 06D로 이관(코드 변경 안 함)
 

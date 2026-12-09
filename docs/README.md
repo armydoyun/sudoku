@@ -31,6 +31,7 @@
 [AICO_06_BLUEPRINT.md](AICO_06_BLUEPRINT.md) — HTML·CSS 책임 정리와 캐스케이드 동등성 설계(06A~D 세션).
 [AICO_06_BASELINE.md](AICO_06_BASELINE.md) — 06A 기준선: 기준·측정 시점 CSS/HTML/배포본 크기·sha, 소스 서버 computed style 지문, 재현 명령(`tools/css-baseline.mjs`).
 [architecture/CSS_MAP.md](architecture/CSS_MAP.md) — 기능별 CSS 탐색 지도(기능→구간→selector→소비 JS→시험, 후행 규칙).
+[architecture/HTML_MAP.md](architecture/HTML_MAP.md) — 정적 `index.html` 탐색 지도(영역→id·class→소유 JS→CSS 구간→시험, dialog 15개·두 hint dock).
 
 ## HISTORY (완료된 UX 검수·구현 기록 — 필요할 때만 해당 절)
 

@@ -1,7 +1,7 @@
 # 기능 지도
 
 사용자가 요청하는 기능 단위의 **시작점**이다(모듈 전수 목록이 아니다). 현재 존재하는 경로·심볼만 적는다. 검증 범위는 맨 아래.
-스타일(CSS) 구간은 [CSS_MAP.md](CSS_MAP.md).
+스타일(CSS) 구간은 [CSS_MAP.md](CSS_MAP.md), `index.html` 영역(header·home·stage·dock·dialog 15개)의 소유 JS·CSS는 [HTML_MAP.md](HTML_MAP.md).
 계약 열은 [contracts/README.md](../contracts/README.md)의 항목 번호 또는 문서 절. 큰 파일은 심볼로 찾아 해당 구간만 읽는다.
 
 | 기능 | 주 소유 (파일 · 심볼) | 보조 | 계약 | 국소 테스트 (`tests/`) | 통합 테스트 |
