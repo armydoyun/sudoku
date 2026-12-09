@@ -1,0 +1,395 @@
+/* ---- 기록 표: 칸 사이 가는 선, 숫자는 고정폭 ---- */
+/* ---- 기록: 요약 세 칸 + 난이도마다 카드(세 칸 격자). 좁은 화면에서도 넘치지 않는다 ---- */
+.record-summary,
+.record-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.record-summary {
+  margin-bottom: var(--space-3);
+}
+
+:is(.record-summary, .record-stats) > div {
+  min-width: 0;
+}
+
+.record-summary > div {
+  padding: var(--space-2);
+  border: var(--border-w) solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+}
+
+:is(.record-summary, .record-stats) dt {
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:is(.record-summary, .record-stats) dd {
+  margin: 0;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.record-summary dd {
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+
+.record-stats dd {
+  font-size: var(--text-l);
+  font-weight: 700;
+}
+
+.record-levels {
+  display: grid;
+}
+
+.record-level {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-w) solid var(--border);
+}
+
+.record-level-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.record-level-head > span {
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
+/* ---- 조작 안내: 줄마다 [동작 | 키캡…] ---- */
+.keys {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: var(--text-m);
+  color: var(--text-dim);
+}
+
+.keys > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  border-bottom: var(--border-w) solid var(--border);
+}
+
+.keys .keys-label {
+  margin-right: auto;
+}
+
+/* ---- 단계별 코스: 장 제목 옆 진행(n/m) ---- */
+.course-chapter-meta {
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+/* ---- 기록: 백업 [내보내기][가져오기][바꾸기] · 저장 상태 [다시 저장][백업]… — 좁으면 줄을 바꾼다 ---- */
+.backup-actions,
+.save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* ---- 기록: 업적 목록 [아이콘 | 이름·설명 | 진행] ---- */
+.records-subtitle {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-l);
+  font-weight: 800;
+}
+
+.achievement-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.achievement {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-w) solid var(--border);
+  color: var(--text-dim);
+}
+
+.achievement > .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.achievement.is-done {
+  color: var(--text);
+}
+
+.achievement.is-done > .icon {
+  color: var(--accent);
+}
+
+.achievement-text {
+  display: grid;
+  min-width: 0;
+}
+
+.achievement-text > small {
+  color: var(--text-dim);
+  font-size: var(--text-s);
+}
+
+.achievement-progress {
+  font-size: var(--text-s);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.achievement.is-done .achievement-progress {
+  color: var(--accent);
+}
+
+/* ---- 오늘의 퍼즐 달력: [이전 | 달 | 다음] + 7칸 격자. 푼 날은 강조색, 오늘은 진한 테두리 ---- */
+.calendar {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.calendar-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.calendar-month {
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.calendar-weekday {
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-align: center;
+}
+
+.cal-day {
+  --btn-px: 0px;
+  --btn-size: var(--control-h);
+  width: 100%;
+  min-width: 0;
+}
+
+.cal-day[data-today] {
+  border-color: var(--text);
+}
+
+.cal-day[data-done] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 푸는 중: 점선 테두리. 다 푼 날을 다시 푸는 중이어도 완료 색은 그대로 두고 테두리만 점선 */
+.cal-day[data-playing] {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+/* ---- 해법 퀴즈: [범위 | 진행] / 판 / 질문 / 보기 2×2 / 해설. 답하면 정답 보기는 강조색, 고른 오답은 오류색 ---- */
+.quiz-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.quiz-progress {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--text-m);
+  font-weight: 700;
+}
+
+.quiz-stage,
+.technique-example {
+  --cell-size: min(34px, calc((100vw - 24px - 2 * var(--space-4) - 4px) / 9));
+  --quiz-board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.quiz-stage > :is(.quiz-loading, .board-wrap),
+.technique-example > .board-wrap {
+  justify-self: center;
+  width: var(--quiz-board-size);
+  height: var(--quiz-board-size);
+}
+
+/* 문제를 만드는 동안: 보드 크기와 3×3 격자 윤곽을 유지한 스켈레톤 */
+.quiz-loading {
+  display: grid;
+  place-items: center;
+  border: var(--board-border) solid var(--border);
+  border-radius: var(--radius-m);
+  --g: calc(var(--cell-size) * 3);
+  --s: calc(var(--g) - 1px);
+  --gx: repeating-linear-gradient(90deg, transparent 0 var(--s), var(--border) var(--s) var(--g));
+  --gy: repeating-linear-gradient(0deg, transparent 0 var(--s), var(--border) var(--s) var(--g));
+  background: var(--gx), var(--gy), var(--surface-2);
+  color: var(--text-dim);
+  font-weight: 700;
+}
+
+.btn.quiz-option-skeleton:disabled {
+  --ledge-color: transparent;
+  border-color: var(--border);
+  border-style: dashed;
+  background: var(--surface-2);
+  opacity: 1;
+}
+
+.quiz-board-row {
+  display: contents;
+}
+
+.quiz-stage .cell:focus-visible,
+.technique-example .cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.quiz-question {
+  margin: 0;
+  font-weight: 700;
+}
+
+.quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 420px) {
+  .quiz-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.quiz-option:disabled {
+  opacity: 0.55;
+}
+
+.quiz-option.is-correct,
+.quiz-option.is-correct:disabled {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  opacity: 1;
+}
+
+.quiz-option.is-wrong,
+.quiz-option.is-wrong:disabled {
+  border-color: var(--cell-error);
+  color: var(--cell-error);
+  opacity: 1;
+}
+
+/* 해설 자리는 답하기 전에도 비워 둔다 → 답해도 보기와 판이 움직이지 않는다 */
+.quiz-feedback {
+  display: grid;
+  gap: var(--space-1);
+  min-height: 7.5em;
+}
+
+.quiz-verdict {
+  min-block-size: 2lh;
+  margin: 0;
+  font-weight: 700;
+}
+
+.quiz-summary {
+  margin: 0;
+}
+
+/* 이름의 뜻: 요약 아래 옅게 */
+.quiz-name-note {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--text-s);
+}
+
+.quiz-name-note:empty {
+  display: none;
+}
+
+.quiz-result {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.quiz-score {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: 800;
+}
+
+.quiz-again {
+  margin-top: var(--space-2);
+}
+
+/* ---- 해법 상세: 요약 / 이름의 뜻 / 익히기 안내 / 읽기 전용 예제(판 + 장면 이동 + 설명) ---- */
+.technique-detail {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.technique-detail > :is(p, h3, ul) {
+  margin: 0;
+}
+
+.technique-summary {
+  font-weight: 700;
+}
+
+.technique-intro {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: 1.2em;
+}
+
+.technique-frames {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.technique-frames .quiz-progress {
+  text-align: center;
+}
