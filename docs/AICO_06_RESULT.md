@@ -107,7 +107,7 @@
 | 설정 / 퀴즈 | 390×844 다크 설정 창, 라이트 퀴즈 창 | 같음 |
 
 - 17개 모두 오류·404·요청 실패·가로 넘침 0. HEAD에서 두 번 돌려 17개 지문이 같았다(결정성) — 수치는 §8.
-- 명시 라이트(시스템 다크)는 시스템 라이트의 풀이 화면과 지문이 같다(토큰이 같은 값을 주는 기존 동작).
+- 명시 라이트(시스템 다크)·명시 다크(시스템 라이트)는 각각 시스템 라이트·다크 풀이 화면(§5.1)과 지문이 같다 — `html[data-scheme]`이 시스템 설정을 이기고 같은 토큰 값을 준다는 기존 동작의 확인이다.
 
 ### 5.3 기존 시험이 맡은 부분(반복하지 않음)
 
@@ -117,7 +117,18 @@
 
 ### 6.1 실행 결과(최종 코드 HEAD)
 
-(정식 검증 뒤 채움)
+코드 HEAD `8059e24`(이후 커밋은 문서만), 위 §5 환경에서 각 1회:
+
+| 검사 | 결과 | 시간 |
+| --- | --- | --- |
+| `npx eslint . --max-warnings=0` · `npx tsc -p tsconfig.json` · `npx prettier --check js tools tests css` | 통과 | — |
+| `npm run test:unit` | **546/546**, fail·skip·cancelled 0 | 2분 40초 |
+| `npm run test:browser` | **192/192**, `not ok` 0, skip 0 | 5분 8초 |
+| `npm run build` | `deploy/index.html` 469,304 B, sha256 `ff495428…fb1d3a2ec`(기준과 같음) | — |
+| `npm run build:pages` | `deploy-pages/index.html` 469,360 B `eb5273d4…2cf02`, sw `4fdd98125571`(기준과 같음) | — |
+| 최종 HEAD CI(all checks pass) | PR #129에서 확인(GitHub가 권위) | — |
+
+시험 수 변화(기준 → 최종): unit 535 → 546(06A `stylesheet-links` +8, 06D `verify-tools` +3), browser 189 → 192(06A `source-pages` +3). 06B·06C는 시험 수를 바꾸지 않았다. 기존 시험의 단언·timeout·retry·skip·허용 목록은 바꾸지 않았다. 간헐 실패는 이번 실행에서 보지 못했다(해결됐다는 뜻은 아니다).
 
 ### 6.2 06D 신규 시험 `unit/verify-tools`(3개, 약 0.5초, 브라우저·코퍼스 없음)
 
@@ -142,7 +153,7 @@
 
 ### 6.4 검사 범위·민감도
 
-- `unit/design-rules`: (정식 검증 때 변이로 확인한 결과를 채움)
+- `unit/design-rules`: 분리로 생긴 파일 6개(`components`·`dialog-features`·`shell-home`·`play`·`play-hint`·`play-overrides`) 끝에 각각 `.quiz-x .btn { padding: 0; }`를 임시로 붙이면 6번 모두 "controls.css 밖의 CSS는 컨트롤의 여백·높이·정렬을 직접 덮어쓰지 않는다"가 `not ok`, `play-hint.css`에 닫히지 않은 `{`를 붙이면 "CSS 파일마다 중괄호 짝"이 `not ok`였다(확인 뒤 원본 복원, `git status` 깨끗). 시험 파일은 기준과 같고 `walk("css")`가 새 파일을 자동으로 읽는다.
 - 기준선 §4의 민감도(링크 두 개 순서만 바꿔도 이은 원문·minify·단일 HTML·Pages 버전과 21개 지문이 달라짐)는 06A에서 확인했다. 06D 추가 상태는 각자 기본 풀이 화면과 다른 지문을 내(명시 라이트 제외 — 같은 값이 맞다) 상태를 실제로 바꾼다는 것만 확인했고, 상태별 변이 민감도는 따로 재지 않았다.
 
 ## 7. 미검증·남은 위험
@@ -164,7 +175,7 @@ diff base.txt head.txt          # 구조 줄(§3)만 다르면 동등
 diff -r <임시>/dump-base <임시>/dump-head   # 비어 있어야 한다
 ```
 
-소요: (채움). 정적 DOM·JS 비교는 scratch 스크립트로 했다(§4의 방법 — 영구 도구로 두지 않음).
+소요(4코어 컨테이너): 한쪽 `--build --browser --extra` 약 2분 30초, 기존 26개 상태만(`--build --browser`) 약 70초. 06D에서는 기준 1회·HEAD 2회(결정성)를 돌렸다. 정적 DOM·JS 비교는 scratch 스크립트로 했다(§4의 방법 — 영구 도구로 두지 않음).
 
 ## 9. 탐색 지도와 UI-03~06 경계
 
