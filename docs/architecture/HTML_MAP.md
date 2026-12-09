@@ -71,4 +71,4 @@
 
 - 풀이 시계를 멈추는 이유(대화상자·인쇄)는 `ui/browser-lifecycle.js`가 `dialog[open]`에서 본다 — 새 대화상자를 더하면 풀이 중에도 시계가 가야 하는지(`SOLVING_DIALOGS`) 정한다.
 - `#hint-card`는 풀이 화면에서 `.board-column`의 마지막 근처에 있지만 실제 자리는 `layout`이 두 dock 중 하나로 옮긴다. 두 dock과 카드 순서를 HTML에서 바꾸지 않는다(포커스 순서·`hint-scene` 픽셀).
-- 제품 JS 주석에 남은 옛 `game.css` 줄 참조(`js/ui/board-lines.js`·`hint-timeline.js`·`app/settings.js`)는 06D가 정리할 수 있는지 판단한다 — [CSS_MAP §4](CSS_MAP.md)의 대응표로 찾는다.
+- 제품 JS 주석의 옛 `game.css` 참조(`js/ui/board-lines.js`·`hint-timeline.js`·`app/settings.js`)는 06D가 실제 파일로 고쳤다(주석만). 역사 문서의 옛 줄은 [CSS_MAP §4](CSS_MAP.md)의 대응표로 찾는다.
