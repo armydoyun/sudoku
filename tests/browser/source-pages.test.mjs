@@ -8,7 +8,7 @@ import fs from "node:fs";
 import { chromium } from "playwright";
 import { cssHrefs } from "../../tools/build.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
-import { startSourceServer } from "../helpers/source-server.mjs";
+import { closeAll, startSourceServer } from "../helpers/source-server.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SHEETS = {
@@ -20,11 +20,18 @@ const SHEETS = {
 /** @type {import("playwright").Browser} */ let browser;
 before(async () => {
   server = await startSourceServer(ROOT);
-  browser = await chromium.launch(launchOptions(chromium));
+  try {
+    browser = await chromium.launch(launchOptions(chromium));
+  } catch (error) {
+    // 브라우저를 못 띄우면 이미 연 서버를 닫고 원래 오류를 그대로 던진다
+    await closeAll([server]);
+    throw error;
+  }
 });
 after(async () => {
-  await browser?.close();
-  await server?.close();
+  // 브라우저 종료가 실패해도 서버는 반드시 닫고, 종료 실패는 숨기지 않는다
+  const failures = await closeAll([browser, server]);
+  if (failures.length) throw failures[0];
 });
 
 /**
@@ -49,7 +56,13 @@ const open = async (name, viewport, touch) => {
   page.on("response", r =>
     responses.push({ url: r.url(), status: r.status(), type: r.headers()["content-type"] ?? "" })
   );
-  await page.goto(`${server.origin}/${name}`);
+  try {
+    await page.goto(`${server.origin}/${name}`);
+  } catch (error) {
+    // 호출한 쪽의 try/finally 밖이므로 여기서 닫는다
+    await ctx.close();
+    throw error;
+  }
   return { ctx, page, problems, responses };
 };
 
@@ -124,7 +137,7 @@ for (const [label, viewport, touch] of /** @type {const} */ ([
   ["1280×800 마우스", { width: 1280, height: 800 }, false],
   ["390×844 터치", { width: 390, height: 844 }, true],
 ])) {
-  test(`소스 index.html (${label}): 스타일시트 6개가 순서대로 적용되고 첫 화면이 오류 없이 뜬다`, async () => {
+  test(`소스 index.html (${label}): 스타일시트 9개가 순서대로 적용되고 첫 화면이 오류 없이 뜬다`, async () => {
     const { ctx, page, problems, responses } = await open("index.html", viewport, touch);
     try {
       await page.locator("#mode-list .menu-row").first().waitFor();
@@ -154,7 +167,7 @@ for (const [label, viewport, touch] of /** @type {const} */ ([
   });
 }
 
-test("소스 hint-preview.html: print.css 없이 스타일시트 5개와 자체 style이 적용되고 장면이 오류 없이 뜬다", async () => {
+test("소스 hint-preview.html: print.css 없이 스타일시트 8개와 자체 style이 적용되고 장면이 오류 없이 뜬다", async () => {
   const { ctx, page, problems, responses } = await open("hint-preview.html", { width: 1280, height: 800 }, false);
   try {
     await page.locator("#preview .board-wrap").first().waitFor();

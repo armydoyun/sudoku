@@ -1,8 +1,8 @@
 # CSS 탐색 지도
 
-기능의 스타일을 고칠 때 **어느 파일의 어느 구간을 읽을지** 찾는 지도다(AICO-06A 초기본). 규칙 자체의 권위는 `css/*.css`와 [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md)이고, 여기는 위치·소비처·시험·덮어쓰기 관계만 적는다. 대응하는 JS·시험 시작점은 [기능 지도](FEATURE_MAP.md).
+기능의 스타일을 고칠 때 **어느 파일의 어느 구간을 읽을지** 찾는 지도다(AICO-06A 초기본, 06B에서 `game.css`를 4개 파일로 분리). 규칙 자체의 권위는 `css/*.css`와 [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md)이고, 여기는 위치·소비처·시험·덮어쓰기 관계만 적는다. 대응하는 JS·시험 시작점은 [기능 지도](FEATURE_MAP.md).
 
-- **줄 번호는 기준 `3c0f116`(AICO-05F·06 설계 병합 직후)의 것**이다. 구간은 모두 완전한 규칙의 연속 범위이고 시작 줄은 구간 제목 주석 또는 첫 규칙이다. 줄은 움직이므로 **제목 주석·첫 selector를 검색어**로 쓴다. CSS 파일을 나누거나 옮기면 같은 PR에서 이 표를 고친다(AICO-06B~C).
+- **줄 번호는 06B 분리 직후의 각 파일 안 줄**이다(`game.css`는 없어졌고, 옛 `game.css` 줄 N은 §4의 표로 옮긴다 — 옛 문서·주석·PR의 `game.css:N` 참조용). 구간은 모두 완전한 규칙의 연속 범위이고 시작 줄은 구간 제목 주석 또는 첫 규칙이다. 줄은 움직이므로 **제목 주석·첫 selector를 검색어**로 쓴다. CSS 파일을 나누거나 옮기면 같은 PR에서 이 표를 고친다(AICO-06C).
 - 소비 JS·시험은 구간의 클래스·id가 소스에 나오는 파일을 세어 고른 **시작점**이다(전수가 아니다). 시험 열이 비어 있으면 전용 시험이 없다는 뜻이고, 화면 크기별 가로 넘침·버튼 가운데 맞춤은 `browser/layout`이 공통으로 본다.
 
 ## 1. 적용 순서(곧 우선순위)
@@ -15,8 +15,11 @@
 | 2 | `css/base.css` | 122 | 문서 바탕·기본 요소·`[hidden]`·`.is-invisible`·`.sr-only`·아이콘 | |
 | 3 | `css/controls.css` | 907 | 버튼·세그먼트·드롭다운·스위치·슬라이더·글자 입력·목록 줄·도구 줄·키 칸 | 컨트롤 크기·여백·정렬의 **단일 권위**(`design-rules`) |
 | 4 | `css/components.css` | 815 | 공용 조각(키캡·배지·제목)·대화상자·설정 줄·기록/달력/퀴즈/해법 상세 | |
-| 5 | `css/game.css` | 2,125 | 머리글·첫 화면·판·입력·힌트·결과·편집·반응형·cell-picker | 파일 안 순서가 중요하다(§4) |
-| 6 | `css/print.css` | 292 | 인쇄 대화상자·미리보기·종이·`@media print` | preview는 읽지 않는다 |
+| 5 | `css/shell-home.css` | 413 | 머리글·로고·저장 경고·화면 전환·첫 화면(카드·난이도·퍼즐 열기) | 옛 `game.css` 1~413 |
+| 6 | `css/play.css` | 635 | 판 자리·SVG 선·칸·계기판·숫자 패드·결과·가림·키 안내·메모·만드는 중 | 옛 415~1049 |
+| 7 | `css/play-hint.css` | 646 | 힌트 도구·장면 바·보드 근거·범례·가상 배치·도크·링크·가정 | 옛 1051~1696. 도크 두 조건·링크 강조 순서(§3) |
+| 8 | `css/play-overrides.css` | 428 | 숫자 현황·위치 참조·이전 제거·색칠·직접 입력·터치/짧은 가로·cell-picker | 옛 1698~2125. 앞 시트를 덮는 후행 규칙이라 재배열하지 않는다 |
+| 9 | `css/print.css` | 292 | 인쇄 대화상자·미리보기·종이·`@media print` | preview는 읽지 않는다 |
 
 ## 2. 기능별 지도
 
@@ -52,48 +55,48 @@
 
 공통 클래스(`.btn`·`.board-wrap`·`.cell`)가 기능별 구간에서도 쓰인다. 기능별 구간은 컨트롤 크기를 직접 덮지 않고 변수만 바꾼다(`design-rules`).
 
-### 2.3 첫 화면·머리글(`game.css` 앞부분)
+### 2.3 첫 화면·머리글(`shell-home.css`)
 
 | 기능 | 구간 | 대표 selector | 소비 JS | 시험 |
 | --- | --- | --- | --- | --- |
-| 머리글·로고·저장 경고 | `game:1-141`, `@43`·`@75`·`@94` | `.app` `.app-header` `.header-actions` `.logo*` `.save-alert` `#share-game` `#print-game` | `index.html`·`ui/save-status.js`·`ui/game.js`·`ui/dialogs.js` | `browser/layout`·`home`·`storage` |
-| 화면 전환 | `game:142-147`(+첫 화면 전체 148-414) | `.stage` `.home` `.home-main` `.home-side` `.home-block` | `js/main.js`(`body[data-screen]`)·`app/session.js` | `browser/home`·`learning` |
-| 대표 카드·진행 막대·수치 | `game:194-317` | `.home-hero` `.hero-card` `.continue-card` `.hero-progress*` `.hero-stats` | `ui/home.js`·`index.html` | `browser/home`·`cycle`·`storage` |
-| 난이도 목록·다른 퍼즐 열기 | `game:318-414`, `@358` | `.level-groups` `.level-grid` `.open-panels` `.open-by-number` `.input-error` | `ui/home.js`·`ui/components.js` | `browser/home`·`convenience`·`cycle` |
+| 머리글·로고·저장 경고 | `shell-home:1-141`, `@43`·`@75`·`@94` | `.app` `.app-header` `.header-actions` `.logo*` `.save-alert` `#share-game` `#print-game` | `index.html`·`ui/save-status.js`·`ui/game.js`·`ui/dialogs.js` | `browser/layout`·`home`·`storage` |
+| 화면 전환 | `shell-home:142-147`(+첫 화면 전체 148-413) | `.stage` `.home` `.home-main` `.home-side` `.home-block` | `js/main.js`(`body[data-screen]`)·`app/session.js` | `browser/home`·`learning` |
+| 대표 카드·진행 막대·수치 | `shell-home:194-317` | `.home-hero` `.hero-card` `.continue-card` `.hero-progress*` `.hero-stats` | `ui/home.js`·`index.html` | `browser/home`·`cycle`·`storage` |
+| 난이도 목록·다른 퍼즐 열기 | `shell-home:318-413`, `@358` | `.level-groups` `.level-grid` `.open-panels` `.open-by-number` `.input-error` | `ui/home.js`·`ui/components.js` | `browser/home`·`convenience`·`cycle` |
 
-### 2.4 판·입력·결과(`game.css` 가운데)
-
-| 기능 | 구간 | 대표 selector | 소비 JS | 시험 |
-| --- | --- | --- | --- | --- |
-| 판 자리(stage·board-column) | `game:415-469`, `@430` | `.stage` `.board-column` `.board-wrap` `.board` | `index.html`·`ui/game.js`·`ui/board-lines.js` | `browser/layout`·`play`·`hint-scene` |
-| 판 선·칸·바탕·선택 | `game:470-656`(SVG 선 470, 칸 496, 바탕 557, 단서 598, 숫자 강조 611, 선택 632, 다중 선택 643) | `.board-lines` `.cell` `.is-given` `.is-error` `.board-fills` `.is-digit-focus` | `ui/board-lines.js`·`ui/play-board.js`·`ui/static-board.js`·`ui/hint-overlay.js` | `browser/play`·`play-render`·`hint-scene`, `unit/play-board` |
-| 계기판(HUD) | `game:658-735`, `@702` | `.stage-side` `.hud` `.hud-time` | `ui/game.js`·`ui/play-clock.js` | `browser/progress`·`play-render` |
-| 숫자 패드·상시 조작 | `game:736-815`, `@796` | `.input-controls` `.pad` `.pad-key` `.pad-tools` `.pad-history` `.pad-units` | `ui/play-controls.js`·`ui/game.js` | `browser/play`·`layout`, `unit/play-controls` |
-| 결과 카드·일시정지·가림 | `game:816-912` | `.result-card` `.result-status` `.actions-row` `.is-covered` `.pause-card` | `ui/play-result.js`·`ui/game.js` | `browser/cycle`·`lifecycle`·`progress` |
-| 키 안내·후보 메모 | `game:913-1015`, `@926`·`@962`·`@970` | `.key-guide` `.key-none` `.cell-notes` `.note` | `ui/play-board.js`·`ui/game.js` | `browser/play`·`hint-scene`, `unit/play-board` |
-| 만드는 중·결과 요약 | `game:1016-1050` | `.loading-card` `.is-loading` `.result-rating` `.result-techniques` | `ui/play-result.js`·`ui/game.js` | `browser/learning`·`cycle`·`lifecycle` |
-
-### 2.5 힌트(`game.css` 1051~1697)
+### 2.4 판·입력·결과(`play.css`)
 
 | 기능 | 구간 | 대표 selector | 소비 JS | 시험 |
 | --- | --- | --- | --- | --- |
-| 힌트 도구·설명 카드 | `game:1051-1117`, `@1069` | `.hint-panel` `.hint-buttons` `.hint-card` `.hint-head` `.hint-chip` | `ui/play-hint-card.js`·`js/hint-preview/main.js` | `browser/hint`·`play`·`convenience` |
-| 장면 바(타임라인) | `game:1118-1270`(밀집 1173), `@1265` | `.hint-timeline` `.timeline-seg` `.timeline-tip` `.hint-text` `.hint-nav` | `ui/hint-timeline.js`·`ui/play-hint-card.js` | `browser/hint-scene`·`hint` |
-| 보드 근거(하우스·후보·그룹 꼬리표·단서) | `game:1271-1443` | `.hint-overlay` `.area-*` `.mark-*` `.hint-candidates` `.hint-tags` `.badge-slot` | `ui/hint-overlay.js`·`ui/board-lines.js`·`ui/static-board.js`·`ui/hint-scene.js` | `browser/hint-scene`·`hint` |
-| 범례·링크 꼬리표·가상 배치 | `game:1444-1582` | `.hint-tag*` `.loc-ref` `.tag-key` `.hint-examples` | `ui/hint-scene.js`·`ui/hint-peek.js` | `browser/hint-scene` |
-| 설명 카드 도크 | `game:1583-1631`, `@1605`·`@1619` | `.hint-dock` `.hint-dock-side` `.hint-dock-pad` `.hint-card` | `index.html`·`ui/play-hint-card.js`·`js/hint-preview/main.js` | `browser/hint-scene`·`hint`·`layout` |
-| 링크 선·맥락·가정 | `game:1632-1697` | `.hint-links` `.link-strong` `.link-weak` `.is-faint` `.board[data-link-focus]` `.mark-assumed-*` | `ui/hint-overlay.js`·`ui/board-lines.js`·`ui/hint-peek.js` | `browser/hint-scene`·`hint`, `unit/links` |
+| 판 자리(stage·board-column) | `play:1-55`, `@16` | `.stage` `.board-column` `.board-wrap` `.board` | `index.html`·`ui/game.js`·`ui/board-lines.js` | `browser/layout`·`play`·`hint-scene` |
+| 판 선·칸·바탕·선택 | `play:56-242`(SVG 선 56, 칸 82, 바탕 143, 단서 184, 숫자 강조 197, 선택 218, 다중 선택 229) | `.board-lines` `.cell` `.is-given` `.is-error` `.board-fills` `.is-digit-focus` | `ui/board-lines.js`·`ui/play-board.js`·`ui/static-board.js`·`ui/hint-overlay.js` | `browser/play`·`play-render`·`hint-scene`, `unit/play-board` |
+| 계기판(HUD) | `play:244-321`, `@288` | `.stage-side` `.hud` `.hud-time` | `ui/game.js`·`ui/play-clock.js` | `browser/progress`·`play-render` |
+| 숫자 패드·상시 조작 | `play:322-401`, `@382` | `.input-controls` `.pad` `.pad-key` `.pad-tools` `.pad-history` `.pad-units` | `ui/play-controls.js`·`ui/game.js` | `browser/play`·`layout`, `unit/play-controls` |
+| 결과 카드·일시정지·가림 | `play:402-498` | `.result-card` `.result-status` `.actions-row` `.is-covered` `.pause-card` | `ui/play-result.js`·`ui/game.js` | `browser/cycle`·`lifecycle`·`progress` |
+| 키 안내·후보 메모 | `play:499-601`, `@512`·`@548`·`@556` | `.key-guide` `.key-none` `.cell-notes` `.note` | `ui/play-board.js`·`ui/game.js` | `browser/play`·`hint-scene`, `unit/play-board` |
+| 만드는 중·결과 요약 | `play:602-635` | `.loading-card` `.is-loading` `.result-rating` `.result-techniques` | `ui/play-result.js`·`ui/game.js` | `browser/learning`·`cycle`·`lifecycle` |
 
-### 2.6 후행 구간·반응형 override(`game.css` 1698~2125)
+### 2.5 힌트(`play-hint.css`)
 
 | 기능 | 구간 | 대표 selector | 소비 JS | 시험 |
 | --- | --- | --- | --- | --- |
-| 숫자 현황·후보 위치 보기 | `game:1698-1728` | `.digit-strip` `.digit-chip` `.is-candidate-mode` `.candidate-tools` | `ui/play-controls.js`·`ui/game.js` | `browser/play`·`play-render` |
-| 힌트 글 위치 이름·후보 짚기·다음 숫자 | `game:1729-1809` | `.loc-ref` `.loc-peek*` `.hint-candidate` `.is-gone` | `ui/hint-peek.js`·`ui/hint-overlay.js`·`ui/board-lines.js` | `browser/hint-scene`·`hint` |
-| 칸 색칠 | `game:1810-1866` | `.strip-slot` `.color-strip` `.color-chip` `.cell-mark` | `ui/game.js`·`ui/play-board.js`·`ui/play-controls.js` | `browser/play`·`cycle` |
-| 직접 입력(편집) | `game:1867-1897` | `.edit-bar` `.stage.is-editing` | `ui/game.js`·`main.js` | `browser/home`·`layout`·`learning-flows` |
-| 터치·짧은 가로 화면 | `game:1898-2070` — `@1899`(coarse ≤680 또는 짧은 가로) · `@1927`(coarse ≤680) · `@1970`(coarse ≤680, 높이 ≤590) · `@1987`(짧은 가로) | `.app` `.app-header` `.board-column` `.pad-key` `.hint-dock-pad` `.stage-info` `.hint-buttons` | `ui/game.js`·`ui/play-hint-card.js` `createHintCard` | `browser/play`·`hint-scene`·`progress`·`layout` |
-| 칸 옆 숫자판 | `game:2071-2125` | `.cell-picker` `.picker-digits` `.picker-colors` `.picker-key` | `ui/cell-picker.js` | `browser/play` |
+| 힌트 도구·설명 카드 | `play-hint:1-67`, `@19` | `.hint-panel` `.hint-buttons` `.hint-card` `.hint-head` `.hint-chip` | `ui/play-hint-card.js`·`js/hint-preview/main.js` | `browser/hint`·`play`·`convenience` |
+| 장면 바(타임라인) | `play-hint:68-220`(밀집 123), `@215` | `.hint-timeline` `.timeline-seg` `.timeline-tip` `.hint-text` `.hint-nav` | `ui/hint-timeline.js`·`ui/play-hint-card.js` | `browser/hint-scene`·`hint` |
+| 보드 근거(하우스·후보·그룹 꼬리표·단서) | `play-hint:221-393` | `.hint-overlay` `.area-*` `.mark-*` `.hint-candidates` `.hint-tags` `.badge-slot` | `ui/hint-overlay.js`·`ui/board-lines.js`·`ui/static-board.js`·`ui/hint-scene.js` | `browser/hint-scene`·`hint` |
+| 범례·링크 꼬리표·가상 배치 | `play-hint:394-532` | `.hint-tag*` `.loc-ref` `.tag-key` `.hint-examples` | `ui/hint-scene.js`·`ui/hint-peek.js` | `browser/hint-scene` |
+| 설명 카드 도크 | `play-hint:533-581`, `@555`·`@569` | `.hint-dock` `.hint-dock-side` `.hint-dock-pad` `.hint-card` | `index.html`·`ui/play-hint-card.js`·`js/hint-preview/main.js` | `browser/hint-scene`·`hint`·`layout` |
+| 링크 선·맥락·가정 | `play-hint:582-646` | `.hint-links` `.link-strong` `.link-weak` `.is-faint` `.board[data-link-focus]` `.mark-assumed-*` | `ui/hint-overlay.js`·`ui/board-lines.js`·`ui/hint-peek.js` | `browser/hint-scene`·`hint`, `unit/links` |
+
+### 2.6 후행 구간·반응형 override(`play-overrides.css`)
+
+| 기능 | 구간 | 대표 selector | 소비 JS | 시험 |
+| --- | --- | --- | --- | --- |
+| 숫자 현황·후보 위치 보기 | `play-overrides:1-31` | `.digit-strip` `.digit-chip` `.is-candidate-mode` `.candidate-tools` | `ui/play-controls.js`·`ui/game.js` | `browser/play`·`play-render` |
+| 힌트 글 위치 이름·후보 짚기·다음 숫자 | `play-overrides:32-112` | `.loc-ref` `.loc-peek*` `.hint-candidate` `.is-gone` | `ui/hint-peek.js`·`ui/hint-overlay.js`·`ui/board-lines.js` | `browser/hint-scene`·`hint` |
+| 칸 색칠 | `play-overrides:113-169` | `.strip-slot` `.color-strip` `.color-chip` `.cell-mark` | `ui/game.js`·`ui/play-board.js`·`ui/play-controls.js` | `browser/play`·`cycle` |
+| 직접 입력(편집) | `play-overrides:170-200` | `.edit-bar` `.stage.is-editing` | `ui/game.js`·`main.js` | `browser/home`·`layout`·`learning-flows` |
+| 터치·짧은 가로 화면 | `play-overrides:201-373` — `@202`(coarse ≤680 또는 짧은 가로) · `@230`(coarse ≤680) · `@273`(coarse ≤680, 높이 ≤590) · `@290`(짧은 가로) | `.app` `.app-header` `.board-column` `.pad-key` `.hint-dock-pad` `.stage-info` `.hint-buttons` | `ui/game.js`·`ui/play-hint-card.js` `createHintCard` | `browser/play`·`hint-scene`·`progress`·`layout` |
+| 칸 옆 숫자판 | `play-overrides:374-428` | `.cell-picker` `.picker-digits` `.picker-colors` `.picker-key` | `ui/cell-picker.js` | `browser/play` |
 
 ### 2.7 인쇄(`print.css`)
 
@@ -107,15 +110,24 @@
 
 규칙을 옮기거나 합치지 않는다. 순서에 기대는 관계만 적는다.
 
-- **컨트롤 vs 화면**: `.btn` 같은 컨트롤의 크기·여백·정렬은 `controls.css`가 정하고, 화면 CSS(`components`·`game`)는 `--btn-size`·`--btn-min` 같은 변수만 바꾼다. 예: `game:736-815`의 패드, `game:1898-` 터치 override의 `.pad .pad-key { --btn-size: … }`.
-- **두 번 나오는 터치 조건**: `controls:@483`·`@892`(any-pointer/pointer coarse — 컨트롤 최소 크기)와 `game:@796`·`@1899~@1987`(화면 배치)은 서로 다른 책임이다. 뒤쪽이 앞선 `game` 규칙을 덮는다.
-- **도크 조건**: `game:@1605`(좁은 화면 또는 짧은 가로)와 `@1619`(그 부정, `@media not (…)`)는 서로 반대 조건이고 `.hint-dock-side`·`.hint-dock-pad`의 자리를 번갈아 접는다. 터치 배치 override(`@1899`·`@1987`)의 조건은 `pointer: coarse`를 함께 요구하므로 도크 조건과 같지 않다 — 둘을 하나로 합치지 않는다.
-- **링크 강조**: `game:1662`(`data-link-focus`)는 `1651`(맥락·밀집) 뒤에 있어야 앞선다(주석에 이유가 적혀 있다).
-- **숫자 현황 ↔ 색 견본**: `game:1698-1728`·`1810-1866`은 한 자리에 겹쳐 두고 `.is-invisible`(`base`)로 하나만 보인다.
-- **후보 메모 vs 힌트 후보**: `game:976-1015`(메모)와 `1426`(힌트 후보 — 원래 메모와 겹치지 않게)이 같은 칸 안 3×3 자리를 쓴다.
-- **판 선 SVG**: 선·테두리·힌트 외곽선은 JS가 그리는 `.board-lines`(`ui/board-lines.js`)에 있고 CSS는 `game:470-495`·`632-657`·`1632-1697`에서 색·두께만 정한다.
-- **미리보기**: `hint-preview.html`의 inline `.preview*`는 공통 시트 5개 뒤에 있고 `.preview-scene .board-wrap` 등으로 `game.css`의 판을 덮는다 — 제품 화면에는 없다.
+- **컨트롤 vs 화면**: `.btn` 같은 컨트롤의 크기·여백·정렬은 `controls.css`가 정하고, 화면 CSS(`components`·`shell-home`·`play*`)는 `--btn-size`·`--btn-min` 같은 변수만 바꾼다. 예: `play:322-401`의 패드, `play-overrides:201-` 터치 override의 `.pad .pad-key { --btn-size: … }`.
+- **두 번 나오는 터치 조건**: `controls:@483`·`@892`(any-pointer/pointer coarse — 컨트롤 최소 크기)와 `play:@382`·`play-overrides:@202~@290`(화면 배치)은 서로 다른 책임이다. 뒤쪽(`play-overrides`)이 앞선 `play`·`play-hint` 규칙을 덮는다.
+- **도크 조건**: `play-hint:@555`(좁은 화면 또는 짧은 가로)와 `@569`(그 부정, `@media not (…)`)는 서로 반대 조건이고 `.hint-dock-side`·`.hint-dock-pad`의 자리를 번갈아 접는다. 터치 배치 override(`play-overrides:@202`·`@290`)의 조건은 `pointer: coarse`를 함께 요구하므로 도크 조건과 같지 않다 — 둘을 하나로 합치지 않는다.
+- **링크 강조**: `play-hint:612`(`data-link-focus`)는 `601`(맥락·밀집) 뒤에 있어야 앞선다(주석에 이유가 적혀 있다). 둘 다 `play-hint.css` 안이라 파일을 나눠도 순서가 유지된다.
+- **숫자 현황 ↔ 색 견본**: `play-overrides:1-31`·`113-169`는 한 자리에 겹쳐 두고 `.is-invisible`(`base`)로 하나만 보인다.
+- **후보 메모 vs 힌트 후보**: `play:562-601`(메모)와 `play-hint:376`(힌트 후보 — 원래 메모와 겹치지 않게)이 같은 칸 안 3×3 자리를 쓴다. 메모는 `play`, 힌트 후보는 `play-hint`(뒤)에 있다.
+- **판 선 SVG**: 선·테두리·힌트 외곽선은 JS가 그리는 `.board-lines`(`ui/board-lines.js`)에 있고 CSS는 `play:56-81`·`218-243`·`play-hint:582-646`에서 색·두께만 정한다.
+- **미리보기**: `hint-preview.html`의 inline `.preview*`는 공통 시트 8개 뒤에 있고 `.preview-scene .board-wrap` 등으로 `play.css`의 판을 덮는다 — 제품 화면에는 없다.
 
-## 4. 이후 분리(AICO-06B~C)를 위한 경계 메모
+## 4. 옛 `game.css` 줄 → 새 파일 줄
 
-설계서 §2 "game.css의 실제 순서"의 권장 경계(1~414 / 415~1050 / 1051~1697 / 1698~2125)는 위 표의 구간 경계와 모두 규칙 사이에 있다(어느 `@media`·규칙 블록 안에도 경계가 없다 — 이 문서의 모든 구간 시작 줄에서 괄호 깊이가 0임을 주석을 뺀 글자 수준 스캔으로 확인, 영구 시험은 아님). 마지막 구간(1698~2125)은 여러 기능의 후행 규칙이 섞인 것이라 기능별로 재배열하지 않는다.
+06B가 옛 `css/game.css`(2,125줄)를 **연속 구간 그대로** 4개 파일로 옮겼다. 선언·순서·`@media`·중복·`!important`는 그대로이고, 링크 순서대로 `"\n"`으로 이은 네 파일은 옛 `game.css`와 바이트 단위로 같다(옛 414·1050·1697줄은 구간 사이의 빈 줄이라, 파일 끝 빈 줄 대신 빌드가 끼우는 `"\n"`이 그 자리를 채운다). 옛 문서·주석(`js/ui/*.js`·`UX_SESSION_HANDOFF`)의 `game.css` 참조는 이 표로 찾는다.
+
+| 옛 `game.css` 줄 | 새 파일 | 새 줄 | 바꾸는 법 |
+| --- | --- | ---: | --- |
+| 1~413 | `shell-home.css` | 1~413 | 같음 |
+| 415~1049 | `play.css` | 1~635 | 줄 − 414 |
+| 1051~1696 | `play-hint.css` | 1~646 | 줄 − 1050 |
+| 1698~2125 | `play-overrides.css` | 1~428 | 줄 − 1697 |
+
+마지막 구간은 여러 기능의 후행 규칙이 섞인 것이라 기능별로 재배열하지 않는다. 구간 경계는 모두 규칙 사이(괄호 깊이 0)이며 어느 `@media`·규칙 블록 안에도 없다(분리 직후 파일별 괄호 깊이 0과 이은 원문 일치로 확인, 영구 시험은 아님).

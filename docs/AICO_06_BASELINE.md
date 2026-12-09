@@ -70,3 +70,12 @@ diff head.txt base.txt      # root 줄만 다르면 동등
 - 옵션: `--root <폴더>`(기본은 이 저장소) · `--build`(단일 HTML·Pages 바이트·sha) · `--browser`(위 26개 상태) · `--dump <폴더>`(상태마다 원문 `*.style.txt`·`*.rect.txt` — `diff -r`로 어디가 다른지 본다). 소요 약 45초(`--browser` 포함, 4코어).
 - 도구는 `tools/css-baseline.mjs`, 소스 서버는 `tests/helpers/source-server.mjs`(시험 `browser/source-pages`와 공용). 기준 워크트리에는 도구를 복사하지 않고 **이 저장소의 도구에 `--root`를 준다** — 두 쪽이 같은 esbuild·같은 코드로 재어진다.
 - 시험(`unit/stylesheet-links`·`browser/source-pages`)은 기준 값을 고정하지 않고 링크 순서·존재·빌드 포함·실제 로딩의 계약만 지킨다(§4와 별개).
+
+## 6. 06B 비교 읽는 법(분리 뒤)
+
+파일을 나눈 뒤 같은 도구를 기준 워크트리와 HEAD에 돌리면 줄은 **두 종류**로 갈린다.
+
+- **구조가 바뀌어서 다른 줄(정상)**: `root`, `index.links`·`preview.links`(파일 6→9개·5→8개), `css.files`, `css.file …`(파일별 줄·바이트·sha), `css.total`의 **줄 수**(4,475→4,472: 옛 414·1050·1697줄의 빈 줄 3개가 파일 끝 빈 줄이 되는 대신 빌드가 끼우는 `"\n"`이 같은 빈 줄을 만든다), `html …`(링크 줄만 늘어난 두 HTML). 06B 분리본은 이 줄들만 다르다.
+- **규칙·결과가 바뀌면 다른 줄(동등성 게이트)**: `css.total`의 **바이트**(111,455)와 `css.joined.sha256`(`75dd059b…193d6` — 분리본을 `"\n"`으로 이은 원문이 옛 `game.css`를 이은 것과 **바이트 단위로 같다**), `css.minified`, `build.*`(단일 HTML·Pages 바이트·sha·서비스 워커 버전), `browser …` 26개 지문. 이 줄이 하나라도 다르면 규칙 내용·순서가 바뀐 것이다(§4 민감도: 링크 순서 교체 시 전부 달라진다).
+
+파일 경계를 줄 수만 맞추려 다시 옮기지 않는다.

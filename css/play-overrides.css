@@ -1,0 +1,428 @@
+/* 숫자 현황(1~9): 판과 같은 폭의 아홉 칸. 배치 수는 숫자 아래에 표시한다. */
+.digit-strip {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: var(--space-1);
+  width: calc(var(--cell-size) * 9 + 4px);
+}
+
+.digit-strip .digit-chip {
+  --btn-px: 0px;
+  --btn-font: var(--text-xl);
+  font-family: var(--font-num);
+}
+
+.digit-chip > .btn-meta {
+  color: var(--text-dim);
+}
+
+/* 후보 위치 보기 모드: 숫자 현황과 구분되도록 강조색 테두리·바탕으로 전환 */
+.digit-strip.is-candidate-mode .digit-chip:not([aria-pressed="true"]) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+}
+
+.candidate-tools {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---- 힌트 글의 위치 이름(칸·행·열·상자): 점선 밑줄, 올리거나 누르면 판에서 그 자리를 보인다 ---- */
+/* 굵은 글자와 아주 옅은 밑줄로만 구분한다(한 문장에 위치가 여럿이어도 어수선하지 않게). 올리거나 누르면 또렷하게 */
+.loc-ref {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline dotted color-mix(in srgb, var(--text-faint) 55%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.loc-ref:hover,
+.loc-ref[aria-pressed="true"] {
+  background: var(--surface-2);
+}
+
+.loc-ref[data-group]:not(.hint-tag) {
+  text-decoration-color: color-mix(in srgb, var(--hint-ink) 70%, transparent);
+}
+
+.loc-ref:not(.hint-tag):is(:hover, [aria-pressed="true"]) {
+  text-decoration: underline solid var(--text);
+}
+
+.loc-ref[data-group]:not(.hint-tag):is(:hover, [aria-pressed="true"]) {
+  text-decoration-color: var(--hint-ink);
+}
+
+.loc-ref:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+:is(.loc-peek, .loc-peek-cands) {
+  --peek: var(--peek-ink, var(--accent));
+}
+
+.loc-peek-fill {
+  fill: color-mix(in srgb, var(--peek) 12%, transparent);
+}
+
+.loc-peek-outline {
+  fill: var(--peek);
+}
+
+.loc-peek-dim {
+  fill: var(--surface);
+  fill-opacity: var(--peek-dim);
+}
+
+/* 후보 짚기: 후보 표시와 같은 사각형 자리(칸 안 3×3 메모 자리)에 얇은 테두리. */
+.loc-peek-cands {
+  --grid-right-width: var(--border-w);
+  --grid-bottom-width: var(--border-w);
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border: 0 solid transparent;
+  border-right-width: var(--grid-right-width);
+  border-bottom-width: var(--grid-bottom-width);
+  pointer-events: none;
+  display: grid;
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+  padding: var(--hint-note-inset);
+}
+
+.loc-peek-cands > span {
+  background: color-mix(in srgb, var(--peek) 10%, transparent);
+  box-shadow: inset 0 0 0 var(--border-w) var(--peek);
+}
+
+/* 다음 숫자 힌트: 앞 단계에서 지워진 후보는 자리에 옅은 취소선으로 남긴다(지금 단계의 근거보다 눈에 덜 띄게) */
+.note.is-gone,
+.hint-overlay .hint-candidate.carried {
+  color: var(--text-faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  opacity: 0.45;
+}
+
+/* ---- 칸 색칠 ---- */
+/* 숫자 현황과 색 견본은 한 자리에 겹쳐 두고 하나만 보인다(.is-invisible) → 판 아래 자리가 흔들리지 않는다 */
+.strip-slot {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.strip-slot > :is(.digit-strip, .color-strip) {
+  grid-area: 1 / 1;
+}
+
+.color-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  width: calc(var(--cell-size) * 9 + 4px);
+}
+
+.color-strip .color-chip {
+  --btn-size: 100%;
+  --btn-px: 0px;
+  --btn-font: var(--text-xl);
+  aspect-ratio: auto;
+  font-family: var(--font-num);
+}
+
+/* 견본: 칠할 색 위에 번호(숫자 키 1–6과 같다) */
+:is(.color-strip, .cell-picker) .color-chip[data-color]:not([data-color="0"]) {
+  background-image: linear-gradient(var(--chip-mark), var(--chip-mark));
+}
+
+.color-chip[data-color="1"] {
+  --chip-mark: var(--mark-1);
+}
+.color-chip[data-color="2"] {
+  --chip-mark: var(--mark-2);
+}
+.color-chip[data-color="3"] {
+  --chip-mark: var(--mark-3);
+}
+.color-chip[data-color="4"] {
+  --chip-mark: var(--mark-4);
+}
+.color-chip[data-color="5"] {
+  --chip-mark: var(--mark-5);
+}
+.color-chip[data-color="6"] {
+  --chip-mark: var(--mark-6);
+}
+
+/* 칠한 칸: 선택·강조 바탕 위에 색을 한 겹 더 얹는다(선택이 보이게). 색은 칸의 --mark(.board-fills .cell-mark) */
+/* 힌트를 보는 동안과 다 푼 뒤(결과 카드 뒤)는 색을 감춘다(힌트 그림·결과와 섞이지 않게) */
+.board:is(.has-hint, .is-finished) .cell-mark {
+  display: none;
+}
+
+/* ---- 직접 입력(편집): 판·숫자 현황·패드만 쓰고, 힌트·계기판·키 안내 대신 [비우기 | 검사하고 시작] ---- */
+.edit-bar {
+  display: none;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  width: calc(var(--cell-size) * 9 + 4px);
+}
+
+.stage.is-editing .edit-bar {
+  display: grid;
+}
+
+.stage.is-editing :is(.stage-side, .hud, .hint-panel, .key-guide) {
+  display: none;
+}
+
+/* 넓은 화면: 오른쪽 칸이 없으니 판을 가운데로 */
+.stage.is-editing {
+  grid-template-columns: var(--board-size);
+  grid-template-areas: "board";
+}
+
+/* 편집 중에는 공유할 판이 아직 없다 */
+body.is-editing :is(.share-game, .print-game) {
+  visibility: hidden;
+}
+
+.stage.is-editing .hint-feedback {
+  color: var(--text);
+}
+
+/* 터치 화면에서는 보드와 입력부를 먼저 배치하고 기존 보드 좌표를 그대로 사용한다. */
+@media (pointer: coarse) and (max-width: 680px),
+  (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  body[data-screen="play"] .app {
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+  }
+
+  body[data-screen="play"] .app-header {
+    height: var(--control-h-touch);
+  }
+
+  .board-column {
+    gap: var(--space-2);
+  }
+
+  .pad {
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .pad .pad-key {
+    --btn-size: var(--control-h-touch);
+  }
+
+  .hint-dock-pad :is(.hint-card, .timeline-tip) {
+    box-shadow: none;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 680px) {
+  .stage {
+    gap: var(--space-2);
+  }
+
+  .stage-info {
+    gap: var(--space-1);
+  }
+
+  .hint-buttons {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.9fr);
+  }
+
+  .pad {
+    column-gap: var(--space-1);
+  }
+
+  .hint-buttons > .btn {
+    --btn-px: var(--space-1);
+    --btn-font: var(--text-s);
+  }
+
+  .hint-buttons .btn > :is(.icon, .btn-icon) {
+    display: none;
+  }
+
+  .board-column > .board-wrap {
+    order: -3;
+  }
+
+  .board-column > .edit-bar {
+    order: -2;
+  }
+
+  .board-column > :is(.hint-dock-pad, .input-controls) {
+    order: -1;
+  }
+
+  .hint-dock-pad {
+    margin-block-end: calc(-1 * var(--space-2));
+  }
+}
+
+@media (pointer: coarse) and (max-width: 680px) and (max-height: 590px) {
+  body[data-screen="play"] .app {
+    gap: var(--space-1);
+    padding-block: var(--space-1);
+  }
+
+  .stage {
+    --cell-size: min(calc((100vw - 2 * var(--space-4) - 4px) / 9), 26.5px);
+    --board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+    gap: var(--space-1);
+  }
+
+  .board-column {
+    gap: var(--space-1);
+  }
+}
+
+@media (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  .stage:not(.is-editing) {
+    --side-width: clamp(calc(5 * var(--control-h-touch) + 4 * var(--space-2)), 38vw, 20rem);
+    --landscape-cell-height: calc((100dvh - var(--space-5) - var(--control-h-touch) - 2 * var(--board-border)) / 9);
+    --landscape-cell-width: calc((100vw - 3 * var(--space-4) - var(--side-width) - 2 * var(--board-border)) / 9);
+    --cell-size: clamp(var(--space-5), min(var(--landscape-cell-height), var(--landscape-cell-width)), 52px);
+    --board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+    grid-template-columns: var(--board-size) var(--side-width);
+    grid-template-areas: "board board" "hud hud";
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .stage:not(.is-editing) :is(.board-column, .stage-side) {
+    grid-template-columns: var(--board-size) var(--side-width);
+    column-gap: var(--space-4);
+  }
+
+  .stage:not(.is-editing) .stage-side {
+    display: grid;
+  }
+
+  .stage:not(.is-editing) .stage-info {
+    display: contents;
+  }
+
+  .stage:not(.is-editing) .hint-panel {
+    width: auto;
+    grid-column: 1 / -1;
+  }
+
+  .stage:not(.is-editing) .hint-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stage:not(.is-editing) .hud {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stage:not(.is-editing) .hud > div {
+    padding: var(--space-1);
+  }
+
+  .stage:not(.is-editing) .hud dd {
+    font-size: var(--text-l);
+  }
+
+  .stage:not(.is-editing) .hint-buttons > :is(.hint-fill, #color-mode, #strip-mode, #open-play-tools) {
+    grid-column: auto;
+  }
+
+  .stage:not(.is-editing) .key-guide {
+    grid-column: 2;
+  }
+
+  .stage:not(.is-editing) .board-column {
+    grid-template-rows: var(--board-size) auto;
+  }
+
+  .stage:not(.is-editing) .board-wrap {
+    grid-area: 1 / 1;
+  }
+
+  .stage:not(.is-editing) .strip-slot {
+    grid-area: 2 / 1;
+  }
+
+  .stage:not(.is-editing) :is(.hint-dock-pad, .input-controls) {
+    grid-area: 1 / 2 / span 2;
+    align-self: start;
+  }
+
+  .stage:not(.is-editing) .pad {
+    width: 100%;
+  }
+
+  .stage:not(.is-editing) .hint-panel {
+    grid-row: 2;
+  }
+
+  .stage:not(.is-editing) .hint-dock-pad {
+    margin: 0;
+  }
+}
+
+/* ---- 칸 옆 숫자판(js/ui/cell-picker.js): 마우스로 칸을 오른쪽 클릭·더블클릭하면 그 칸 옆에 겹쳐 뜬다 ----
+   [1 2 3 / 4 5 6 / 7 8 9 / 메모 · 지우기], 색칠 모드는 [색 1–6 / 지우기]. 판 위에 떠서 판·버튼 자리는 그대로 */
+.cell-picker {
+  --picker-key: 36px;
+  position: absolute;
+  z-index: 5;
+  display: none;
+  padding: var(--space-2);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.cell-picker.is-open {
+  display: block;
+}
+
+.picker-digits,
+.picker-colors {
+  display: grid;
+  grid-template-columns: repeat(3, var(--picker-key));
+  gap: var(--space-1);
+}
+
+.cell-picker[data-mode="color"] .picker-digits,
+.cell-picker:not([data-mode="color"]) .picker-colors {
+  display: none;
+}
+
+.picker-foot {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--picker-key);
+  gap: var(--space-1);
+}
+
+.cell-picker .picker-key,
+.cell-picker .picker-erase {
+  --btn-size: var(--picker-key);
+  --btn-px: 0px;
+  --btn-font: var(--text-xl);
+  font-family: var(--font-num);
+}
+
+.cell-picker .picker-note {
+  --btn-size: var(--picker-key);
+  --btn-px: var(--space-2);
+  --btn-font: var(--text-m);
+}
+
+.picker-colors > .picker-erase {
+  grid-column: 1 / -1;
+  width: 100%;
+}
