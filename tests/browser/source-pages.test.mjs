@@ -8,7 +8,7 @@ import fs from "node:fs";
 import { chromium } from "playwright";
 import { cssHrefs } from "../../tools/build.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
-import { startSourceServer } from "../helpers/source-server.mjs";
+import { closeAll, startSourceServer } from "../helpers/source-server.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SHEETS = {
@@ -20,11 +20,18 @@ const SHEETS = {
 /** @type {import("playwright").Browser} */ let browser;
 before(async () => {
   server = await startSourceServer(ROOT);
-  browser = await chromium.launch(launchOptions(chromium));
+  try {
+    browser = await chromium.launch(launchOptions(chromium));
+  } catch (error) {
+    // 브라우저를 못 띄우면 이미 연 서버를 닫고 원래 오류를 그대로 던진다
+    await closeAll([server]);
+    throw error;
+  }
 });
 after(async () => {
-  await browser?.close();
-  await server?.close();
+  // 브라우저 종료가 실패해도 서버는 반드시 닫고, 종료 실패는 숨기지 않는다
+  const failures = await closeAll([browser, server]);
+  if (failures.length) throw failures[0];
 });
 
 /**
@@ -49,7 +56,13 @@ const open = async (name, viewport, touch) => {
   page.on("response", r =>
     responses.push({ url: r.url(), status: r.status(), type: r.headers()["content-type"] ?? "" })
   );
-  await page.goto(`${server.origin}/${name}`);
+  try {
+    await page.goto(`${server.origin}/${name}`);
+  } catch (error) {
+    // 호출한 쪽의 try/finally 밖이므로 여기서 닫는다
+    await ctx.close();
+    throw error;
+  }
   return { ctx, page, problems, responses };
 };
 

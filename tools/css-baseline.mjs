@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { transform } from "esbuild";
 import { chromium } from "playwright";
 import { launchOptions } from "../tests/helpers/browser.mjs";
-import { startSourceServer } from "../tests/helpers/source-server.mjs";
+import { closeAll, startSourceServer } from "../tests/helpers/source-server.mjs";
 import { cssHrefs } from "./build.mjs";
 
 const SELF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -108,8 +108,8 @@ if (args.includes("--browser")) {
   const SEED = 4242;
   out("browser.dpr", DPR);
   const server = await startSourceServer(root);
-  const browser = await chromium.launch(launchOptions(chromium));
-  out("browser.chromium", browser.version());
+  /** @type {import("playwright").Browser | undefined} */
+  let browser;
   if (dumpDir) fs.mkdirSync(dumpDir, { recursive: true });
 
   /** 페이지 안에서: 모든 요소의 computed style 줄과 rect 줄 */
@@ -150,7 +150,7 @@ if (args.includes("--browser")) {
 
   /** @param {{ name: string, width: number, height: number, touch: boolean }} vp */
   const capture = async (state, vp, scheme, prepare, media = "screen") => {
-    const ctx = await browser.newContext({
+    const ctx = await /** @type {import("playwright").Browser} */ (browser).newContext({
       viewport: { width: vp.width, height: vp.height },
       locale: "ko-KR",
       colorScheme: scheme,
@@ -217,6 +217,9 @@ if (args.includes("--browser")) {
   };
 
   try {
+    // 실행도 try 안에 둔다: 브라우저를 못 띄워도 이미 연 소스 서버가 finally에서 닫힌다
+    browser = await chromium.launch(launchOptions(chromium));
+    out("browser.chromium", browser.version());
     for (const vp of VIEWPORTS)
       for (const scheme of SCHEMES) {
         await capture("home", vp, scheme, home);
@@ -226,8 +229,11 @@ if (args.includes("--browser")) {
     await capture("home", VIEWPORTS[0], "light", home, "print");
     await capture("preview", VIEWPORTS[0], "light", preview, "print");
   } finally {
-    await browser.close();
-    await server.close();
+    // 하나의 종료가 실패해도 다른 하나는 닫고, 종료 실패는 숨기지 않고 알린다(위에서 던진 원래 오류는 그대로 전파된다)
+    for (const reason of await closeAll([browser, server])) {
+      failed = true;
+      out("browser 종료 실패", reason instanceof Error ? reason.message : String(reason));
+    }
   }
 }
 
