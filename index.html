@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="./css/base.css">
     <link rel="stylesheet" href="./css/controls.css">
     <link rel="stylesheet" href="./css/components.css">
+    <link rel="stylesheet" href="./css/dialog-features.css">
     <link rel="stylesheet" href="./css/shell-home.css">
     <link rel="stylesheet" href="./css/play.css">
     <link rel="stylesheet" href="./css/play-hint.css">
@@ -148,7 +149,7 @@
               </div>
             </section>
           </div>
-          <!-- 넓은 화면에서 힌트 설명 카드가 머무는 자리: 키보드 안내 위에 겹쳐 놓는다(js/ui/game.js layoutHint) -->
+          <!-- 넓은 화면에서 힌트 설명 카드가 머무는 자리: 키보드 안내 위에 겹쳐 놓는다(js/ui/play-hint-card.js createHintCard의 place·layout) -->
           <div id="hint-dock" class="hint-dock hint-dock-side"></div>
           <!-- 키보드 조작: 숫자 패드가 숨겨질 때(마우스·키보드 기기) 대신 보인다 -->
           <section id="key-guide" class="keys key-guide" aria-label="키보드 조작">
@@ -180,7 +181,7 @@
                 <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
                 <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
               </div>
-              <!-- 일반·일일·직접 입력 결과의 보조 행동(난이도 바꾸기 · 같은 판 다시 · 즐겨찾기 · 달력): js/ui/game.js가 채운다 -->
+              <!-- 일반·일일·직접 입력 결과의 보조 행동(난이도 바꾸기 · 같은 판 다시 · 즐겨찾기 · 달력): js/ui/play-result.js가 채운다 -->
               <div id="result-extra" class="actions-row result-extra"></div>
               <p id="result-status" class="result-status" role="status"></p>
             </div>

@@ -1,0 +1,74 @@
+# 정적 HTML 탐색 지도
+
+`index.html`(약 230줄, 정적 진입점)의 **영역마다 누가 채우고 어디서 꾸미고 무엇이 지키는지**만 적는다(AICO-06C). HTML을 다시 설명하지 않는다 — 구조는 파일을 열면 보이고, 이 지도는 기능별 **진입점**이다. 심볼·시험은 [기능 지도](FEATURE_MAP.md), 스타일 구간은 [CSS 지도](CSS_MAP.md)(`파일:줄` 표기와 줄 번호의 약속은 거기와 같다 — 제목 주석·id를 검색어로 쓴다).
+
+- DOM 구조·id·class·`data-*`·ARIA·`hidden`·`inert`·`tabindex`·버튼 자식 순서는 시험과 JS가 기대는 계약이다. 영역을 옮기거나 id를 바꾸지 않는다. `index.html`을 조립·분할하지 않는다(HTML 템플릿·fetch 조립·Shadow DOM 없음) — 빌드가 이 파일 하나를 읽는다(`tools/build.mjs`).
+- 버튼은 `[<span data-icon>] [<span class="btn-label">] [<small class="btn-meta">] [<kbd>]` 구조를 지킨다(AGENTS.md). 런타임이 만드는 컨트롤은 `js/ui/components.js`가 만든다.
+- 칸 안의 내용(판 칸 `.cell`, 패드 키, 힌트 SVG 등)은 JS가 그린다 — HTML에는 빈 컨테이너만 있다. 그 그림의 소유자는 아래 표의 모듈이다.
+- 단일 HTML 배포본에서는 소스의 **한 줄짜리 `<!-- … -->` 주석 줄이 지워진다**(`tools/build.mjs`). 주석을 고쳐도 배포본 바이트는 같다.
+
+## 1. 문서 머리와 진입
+
+| 영역 | id · class | 소유 | CSS | 검증 |
+| --- | --- | --- | --- | --- |
+| 스타일시트 링크 10개 | `<link rel="stylesheet">` | `tools/build.mjs` `cssHrefs`·`build`(링크 순서대로 이어 minify해 `<style>` 하나로) | 순서 = 우선순위, [CSS_MAP §1](CSS_MAP.md) | `unit/stylesheet-links`, `unit/build`, `browser/source-pages`(소스 서버에서 두 HTML 로딩)·`browser/pages` |
+| 앱 진입 | `<script type="module" src="./js/main.js">` | `js/main.js`(저장소 한 개 → `createSession` → `mountHome`·`mountGame`), 배포본은 `js/bundle.js` IIFE | — | `unit/build`, `browser/home`(오류·외부 요청 0) |
+| 힌트 견본(개발용) | `hint-preview.html` | `js/hint-preview/main.js` — `index.html`과 같은 CSS 9개(print 제외) + 자기 inline `.preview*` | `play-hint`·`play`의 판을 재사용 | `unit/stylesheet-links`, `browser/source-pages` |
+
+## 2. 머리글과 첫 화면
+
+| 영역 | id · class | 소유(JS) | CSS | 검증 |
+| --- | --- | --- | --- | --- |
+| 머리글 | `.app-header`, `#go-home`(로고, 7회 누르면 이스터 에그), `#session-title`, `.header-actions` | `js/main.js`(홈 이동·제목·`open-help`·`open-settings` 연결), `ui/game.js`(게임 중 `#share-game`·`#print-game` 상태) | `shell-home:1-141` | `browser/layout`·`home`·`lifecycle` |
+| 저장 경고·저장 상태 창 | `#save-alert`(`.is-invisible`로 자리 유지), `#save-status`(dialog) | `ui/save-status.js` `mountSaveStatus` | `shell-home` `.save-alert`, `dialog-features` `.save-actions` | `browser/storage`·`play-render` |
+| 화면 전환 | `body[data-screen]`, `#menu.home`, `#stage.stage` | `js/main.js` `showMenu`·`enterPlay`·`exitToMenu`, `ui/browser-lifecycle.js` | `shell-home:142-147` | `browser/home`·`cycle`·`play` |
+| 새 게임(대표 카드·난이도·번호·직접 입력) | `.home-main`, `#link-row`, `#continue-card`·`#continue-*`, `#daily-card`·`#daily-*`, `#mode-list`, `#open-panel-number`·`#open-by-number`, `#open-panel-custom`·`#custom-input`(`inert` 탭) | `ui/home.js` `mountHome`, `#tutorial-quick`은 `js/main.js` | `shell-home:148-413`, 목록 줄 `controls:575-771` | `browser/home`·`convenience`·`cycle`·`storage` |
+| 배우기·기록과 도구 | `.home-side`, `#tutorial-row`·`#course-row`·`#glossary-row`·`#quiz-row`, `.tool-list`(`#open-library`·`#open-history`·`#open-records`·`#open-calendar`·`#open-worksheet`), `#menu-notice` | 줄 내용 `ui/tutorial.js` `tutorialRow`·`ui/course.js` `courseRow`·`ui/glossary.js` `glossaryRow`·`ui/quiz.js` `quizRow`(`js/main.js`가 채움), 도구 줄 클릭·`*-meta` 글은 `js/main.js` | 도구 줄 `controls:772-833`, `.menu-list` `controls:575-771` | `browser/home`·`learning-flows`·`layout` |
+
+## 3. 풀이 화면(`#stage`)
+
+풀이 화면의 소유자는 `ui/game.js` `mountGame` 하나이고, 아래 하위 모듈을 여기서만 조립한다([FEATURE_MAP "풀이 화면 수명·조립"](FEATURE_MAP.md)). 영역별 그림·표현 소유자는 다음과 같다.
+
+| 영역 | id · class | 소유(JS) | CSS | 검증 |
+| --- | --- | --- | --- | --- |
+| 자리 | `.stage` = `.stage-side` + `.board-column` | `ui/game.js` | `play:1-55`, `@16` | `browser/layout`(문서 좌표 불변)·`play` |
+| 판 | `.board-wrap` > `#board`(`role=grid`) | `ui/play-board.js` `projectBoard`·`drawCell`, `ui/board-lines.js`(SVG 선·칸 바탕), `ui/play-gesture.js`(포인터), `ui/static-board.js`(읽기 전용 판) | `play:56-242` | `browser/play`·`play-render`·`hint-scene`, `unit/play-board` |
+| 계기판 | `.hud`(`#hud-*`) | `ui/play-board.js` `projectHud`(값), `ui/game.js`(쓰기), `ui/play-clock.js` `createPlayClock`(`#hud-time`) | `play:244-321`, `@288` | `browser/progress`·`play-render` |
+| 힌트 도구·설명 카드 | `#hint-panel`>`.hint-buttons`(`#hint`·`#hint-step`·`#fill-notes`·`#color-mode`·`#strip-mode`·`#open-play-tools`), `#hint-card`(`#hint-head`·`#hint-text`·`#hint-nav`), `#hint-feedback` | 카드 `ui/play-hint-card.js` `createHintCard`, 세션 `ui/play-hint.js` `createHintSession`, 장면 `ui/play-hint-frames.js` `planHint`·`ui/hint-timeline.js`·`hint-overlay.js`·`hint-peek.js`, 버튼 연결 `ui/game.js` `showHint` | `play-hint:1-220` | `browser/hint`·`hint-scene`·`convenience`, `unit/play-hint-*` |
+| **두 hint dock** | `#hint-dock.hint-dock-side`(넓은 화면, 키 안내 위), `#hint-dock-pad.hint-dock-pad`(좁은 화면·짧은 가로, 숫자 패드 위) | `ui/play-hint-card.js` `place`·`layout`(카드를 둘 중 한 곳에 옮김, ResizeObserver) | `play-hint:533-581`, 조건 `@555`·`@569`(반대 조건), 터치 배치 `play-overrides:201-373` | `browser/hint-scene`·`hint`·`layout` |
+| 숫자 현황·색 견본·후보 도구 | `.strip-slot`>`#digit-strip`·`#color-strip`·`#candidate-tools`(겹쳐 두고 `.is-invisible`) | `ui/play-controls.js` `controlsView`·`drawControls`, `ui/game.js` | `play-overrides:1-31`, `113-169` | `browser/play`·`play-render` |
+| 직접 입력(편집) | `#edit-bar` | `ui/game.js`(`edit`·편집 버튼), `js/main.js` | `play-overrides:170-200`, `.stage.is-editing` | `browser/home`("직접 입력") |
+| 숫자 패드·상시 조작 | `#input-controls`>`#pad`·`#play-controls` | `ui/play-controls.js` `controlsView`·`drawControls`·`drawActions`, 키 반응 `ui/game.js` `onKey`·`enterDigit` | `play:322-401`, `@382` | `browser/play`·`layout`, `unit/play-controls` |
+| 키보드 안내 | `#key-guide.keys`(`#key-guide-mode`·`#key-guide-rows`) | `ui/play-controls.js` `createKeyGuide`(keymap이 바뀔 때만) | `play:499-601` + 공유 `.keys`·`.keys-label`(`dialog-features:75-93`, 조작법 창과 같은 클래스) | `browser/play`·`layout`·`hint-scene` |
+| 가림·만드는 중·결과 | `#pause-card`(`hidden`)·`#loading-card`·`#result-card`(`role=dialog`)·`#result-*`·`#result-extra` | 결과 `ui/play-result.js` `createResultCard`(`#result-extra` 보조 행동 포함), 가림·일시정지 `ui/game.js`, 만드는 중 `ui/game.js`·`js/main.js` | `play:402-498`, `602-635` | `browser/cycle`·`lifecycle`·`progress`·`home`("전문가") |
+| 칸 옆 숫자판 | (HTML에 없음 — 런타임) | `ui/cell-picker.js` `createCellPicker` | `play-overrides:374-428` | `browser/play` |
+| 스크린 리더 안내 | `#sr-status`(`aria-live`) | `js/main.js`(`announce`) | `base` `.sr-only` | `browser/play`·`hint` |
+
+## 4. 대화상자 15개와 인쇄 출력
+
+`<dialog>`는 모두 빈 껍데기이고, 내용은 열 때 `ui/dom.js` `fillDialog`(머리·탭·몸통·바닥)가 채운다(15개 모두). 열기 함수 연결은 `js/main.js`(`openHistory`·`openCourse` 등을 부르고, 풀이 도구·저장 상태는 각 모듈이 `$("play-tools")`·`$("save-status")`로 직접 잡는다). 틀·탭·설정 줄은 `components`, 기능별 내용은 `dialog-features`이다(양쪽 구간은 [CSS_MAP §2.2·2.2b](CSS_MAP.md)). 아래 JS는 모두 `js/ui/`.
+
+| dialog id | 채우는 모듈 · 심볼 | 기능별 CSS | 검증 |
+| --- | --- | --- | --- |
+| `#settings` | `dialogs.js` `mountSettings`(탭: 일반·키 설정), 키 칸 `ui/keycap.js`·`input/keymap.js` | `components:312-419`(설정 줄·키 설정 표), 컨트롤 `controls:834-890` | `browser/cycle`·`convenience`, `unit/keymap` |
+| `#help` | `dialogs.js` `openHelp`(조작 안내) | `dialog-features:74-94`(`.keys`는 풀이 화면 `#key-guide`도 쓴다) | `browser/play`("키 동작") |
+| `#records` | `dialogs.js` `openRecords`(기록·업적·백업) | `dialog-features:1-73`, `102-167` | `browser/lifecycle`·`storage` |
+| `#library` | `library.js` `openLibrary` | `components:81-102`(`.library-*`) | `browser/cycle`·`lifecycle`·`storage` |
+| `#history` | `history.js` `openHistory` | `components:81-102` | `browser/cycle`·`layout` |
+| `#calendar` | `calendar.js` `openCalendar` | `dialog-features:168-221` | `browser/home`·`cycle` |
+| `#tutorial` | `tutorial.js` `openTutorial` | `controls:575-771`(목록 줄) | `browser/learning`·`learning-flows` |
+| `#course` | `course.js` `openCourse` | `dialog-features:95-101` | `browser/learning`·`learning-flows` |
+| `#glossary` | `glossary.js` `openGlossary`(필터·개수 `.technique-filters`·`.technique-count`) | `components:194-210` | `browser/learning`·`learning-flows` |
+| `#technique`(`.dialog-wide`) | `technique.js` `openTechnique` | `dialog-features:365-395` | `browser/learning`·`learning-flows` |
+| `#quiz`(`.dialog-wide`) | `quiz.js` `openQuiz` | `dialog-features:222-364`, `@298` | `browser/learning`·`learning-flows`·`layout` |
+| `#play-tools` | `game.js` `openTools` + `play-tools.js` `createToolCommands`(풀이 중에도 시계를 멈추지 않는 유일한 창, `browser-lifecycle` `SOLVING_DIALOGS`) | `components:59-79`(`.dialog-tools`·`.copy-slot`) | `browser/play-render`·`play`·`convenience`·`cycle` |
+| `#print-dialog` | `print.js` `openPrint`(학습지·미리보기) | `print:1-51` | `browser/layout`(학습지 인쇄) |
+| `#puzzle-confirm` | `js/main.js`(진행 중인 판이 있을 때 새 판 확인) | `components`(대화상자 틀) | `browser/home`·`cycle` |
+| `#save-status` | `save-status.js` `mountSaveStatus` | `dialog-features:102-110`(`.save-actions`) | `browser/storage`·`play-render` |
+| `#print-output`(`aria-hidden`) | `print.js`가 종이 DOM을 채우고 `window.print()` | `print:52-292`, `html:has(#print-output:not(:empty))` `@258 print` | `browser/layout`(PDF 쪽수·좌표)·`source-pages` |
+
+## 5. 알려둘 것
+
+- 풀이 시계를 멈추는 이유(대화상자·인쇄)는 `ui/browser-lifecycle.js`가 `dialog[open]`에서 본다 — 새 대화상자를 더하면 풀이 중에도 시계가 가야 하는지(`SOLVING_DIALOGS`) 정한다.
+- `#hint-card`는 풀이 화면에서 `.board-column`의 마지막 근처에 있지만 실제 자리는 `layout`이 두 dock 중 하나로 옮긴다. 두 dock과 카드 순서를 HTML에서 바꾸지 않는다(포커스 순서·`hint-scene` 픽셀).
+- 제품 JS 주석에 남은 옛 `game.css` 줄 참조(`js/ui/board-lines.js`·`hint-timeline.js`·`app/settings.js`)는 06D가 정리할 수 있는지 판단한다 — [CSS_MAP §4](CSS_MAP.md)의 대응표로 찾는다.
