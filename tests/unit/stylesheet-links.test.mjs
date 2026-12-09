@@ -18,6 +18,8 @@ const INDEX_SHEETS = [
   "css/base.css",
   "css/controls.css",
   "css/components.css",
+  "css/shell-home.css",
+  "css/play.css",
   "css/game.css",
   "css/print.css",
 ];
@@ -125,7 +127,9 @@ test("빌드: 파일마다 그 파일의 규칙이 들어 있고 순서가 링�
     ["css/base.css", "html{"],
     ["css/controls.css", ".btn{"],
     ["css/components.css", ".section-title{"],
-    ["css/game.css", ".app-header{"],
+    ["css/shell-home.css", ".app-header{"],
+    ["css/play.css", ".stage{"],
+    ["css/game.css", ".hint-panel{"],
     ["css/print.css", ".print-settings{"],
   ];
   const css = /<style>([\s\S]*?)<\/style>/.exec(built)?.[1] ?? "";

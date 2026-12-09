@@ -124,7 +124,7 @@ for (const [label, viewport, touch] of /** @type {const} */ ([
   ["1280×800 마우스", { width: 1280, height: 800 }, false],
   ["390×844 터치", { width: 390, height: 844 }, true],
 ])) {
-  test(`소스 index.html (${label}): 스타일시트 6개가 순서대로 적용되고 첫 화면이 오류 없이 뜬다`, async () => {
+  test(`소스 index.html (${label}): 스타일시트 8개가 순서대로 적용되고 첫 화면이 오류 없이 뜬다`, async () => {
     const { ctx, page, problems, responses } = await open("index.html", viewport, touch);
     try {
       await page.locator("#mode-list .menu-row").first().waitFor();
@@ -154,7 +154,7 @@ for (const [label, viewport, touch] of /** @type {const} */ ([
   });
 }
 
-test("소스 hint-preview.html: print.css 없이 스타일시트 5개와 자체 style이 적용되고 장면이 오류 없이 뜬다", async () => {
+test("소스 hint-preview.html: print.css 없이 스타일시트 7개와 자체 style이 적용되고 장면이 오류 없이 뜬다", async () => {
   const { ctx, page, problems, responses } = await open("hint-preview.html", { width: 1280, height: 800 }, false);
   try {
     await page.locator("#preview .board-wrap").first().waitFor();
