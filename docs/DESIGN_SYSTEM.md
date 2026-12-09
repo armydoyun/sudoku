@@ -1,8 +1,8 @@
 # Sudoku 디자인 시스템
 
-[tetri-sharp](https://github.com/armydoyun/tetri-sharp)의 디자인 시스템을 그대로 따른다. 토큰(`css/tokens.css`), 바탕(`css/base.css`), 컨트롤(`css/controls.css`),
-컴포넌트 코드(`js/ui/components.js` · `js/ui/select.js` · `js/ui/dom.js` · `js/ui/icons.js`)는 tetri-sharp에서 가져왔고, 바꿀 때도 두 저장소가 같은 모양을 유지하도록 한다.
-> **AICO-07B 조율자 승인(구현 경로만 기록)**: 대화상자 틀 `fillDialog`는 `js/ui/dom.js`에서 `js/ui/dialog-layout.js`로 옮겨졌다(`dom.js`가 `components.js`를 가져오던 순환을 없애려는 내부 구조 이동). 사용자가 Sudoku 디자인 시스템을 tetri-sharp에서 독립시키기로 결정해 이 이동을 승인했고, tetri-sharp 저장소는 바꾸지 않았으며 그쪽과 파일 구조를 같게 둘 필요도 없다. 시각 표현·공용 컴포넌트·접근성·레이아웃 계약은 그대로다. 위 "같은 모양을 유지" 문구와 독립 선언은 AICO-08 설계 PR에서 개정할 예정이라 이번에는 고치지 않았다.
+[tetri-sharp](https://github.com/armydoyun/tetri-sharp)에서 토큰·바탕·컨트롤·컴포넌트의 기본 언어를 계승했으나, **Sudoku는 독립 디자인 시스템**이다(AICO-08 설계 시 사용자 결정). 다른 저장소와 외형·파일 구조·토큰·컴포넌트를 동일하게 유지할 의무는 없다.
+기존 블록 기반 철학·컨트롤 일관성·접근성·상태 안정성은 유지한다. 스도쿠의 플레이·추론·학습·분석에 기존 표현이 부족하면 요구 근거와 상태·접근성 계약을 먼저 정하고, 필요한 토큰·컴포넌트·화면 패턴 및 관련 검사를 같은 UI 작업에서 발전시킬 수 있다. 기존 조합 우선, 한 화면 전용 구조는 로컬에 두고 공용화는 실수요에 따른다. 검사를 약화하거나 기존 규칙을 우회하지 않는다.
+AICO-07B의 대화상자 틀 `fillDialog`는 `js/ui/dialog-layout.js`에 있다. 이번 정책 결정은 제품 디자인 변경이나 tetri-sharp 저장소 수정이 아니다.
 
 시각 언어는 **블록**이다. 모서리는 거의 각지고(2–4px), 누를 수 있는 것은 블록처럼 아래쪽에 턱(`--ledge`, 3px)이 있어 누르면 1px 내려앉는다. 화면은 게임 메뉴처럼 목록과 계기판으로 짜고, 홍보 문구나 장식 카드는 두지 않는다. 브라우저 기본 모양의 입력 요소는 쓰지 않는다.
 
@@ -108,7 +108,7 @@ button({ id: "open-seed-go", label: "열기", onClick: open });
 iconButton({ icon: "erase", label: "지우기", variant: "default", size: "m", onClick: () => input(0) });
 ```
 
-버튼 안 단축키(`kbd`)는 글자가 아니라 **키캡**(`.keycap`, `js/ui/keycap.js`)으로 보인다 — 지금 키 배치의 첫 키를 채우고(화살표 키는 아이콘), 키를 바꾸면 따라 바뀐다. tetri-sharp의 버튼과 같은 모양이다. 터치 화면에서는 숨긴다.
+버튼 안 단축키(`kbd`)는 글자가 아니라 **키캡**(`.keycap`, `js/ui/keycap.js`)으로 보인다 — 지금 키 배치의 첫 키를 채우고(화살표 키는 아이콘), 키를 바꾸면 따라 바뀐다. 터치 화면에서는 숨긴다.
 
 정적 HTML(`index.html`)도 같은 구조를 그대로 적는다. 아이콘은 `<span data-icon="이름">`(시작할 때 SVG로 바뀐다),
 JS가 나중에 아이콘·글자를 바꾸는 자리는 `.btn-icon`·`.btn-label`에 훅 class를 덧붙인다.
@@ -184,7 +184,7 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
 | 요소 | class | 위치 |
 | --- | --- | --- |
 | 스도쿠 판 칸 | `.cell` | `js/ui/game.js` |
-| 키 칸(키 설정) | `.key-slot` | `js/ui/dialogs.js` — tetri-sharp의 키 칸과 같다. 점선 테두리 = 비어 있음, 강조색 면 = 키를 기다리는 중 |
+| 키 칸(키 설정) | `.key-slot` | `js/ui/dialogs.js` — 점선 테두리 = 비어 있음, 강조색 면 = 키를 기다리는 중 |
 | 로고 | `.logo-btn` | `index.html` 머리글 |
 
 ### 그 밖의 표면
@@ -251,7 +251,7 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
 
 ### 화면 조합 패턴 (P01–P08)
 
-컨트롤 여럿을 한 화면 기능으로 묶는 규칙이다. **새 컨트롤을 만들지 않는다** — 위 컴포넌트를 조합하고, 두 곳 이상에서 같은 구조·동작이 반복될 때만 `components.js`로 올린다. 패턴 견본은 개발·테스트에서만 쓰고 배포본에 실험 UI를 남기지 않는다.
+컨트롤 여럿을 한 화면 기능으로 묶는 규칙이다. 기존 컴포넌트 조합을 우선한다. 기존 표현으로 부족하면 위 독립 디자인 시스템의 확장 기준에 따라 신규 컨트롤을 제안할 수 있다. 같은 구조·동작의 공용화는 실제 소비 수요에 따른다. 패턴 견본은 개발·테스트에서만 쓰고 배포본에 실험 UI를 남기지 않는다.
 근거와 소비 단계는 [UI 인수인계](UI_ARCHITECTURE_HANDOFF.md)(UI-02)에 있고, 설계서는 [UI Architecture 설계서](UI_ARCHITECTURE_BLUEPRINT.md) §2.3·§3이다.
 
 #### 상태 변화의 세 종류
@@ -288,7 +288,7 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
 
 ### 검사
 
-- `tests/unit/design-rules.test.mjs`(tetri-sharp와 같은 검사)
+- `tests/unit/design-rules.test.mjs`(Sudoku의 현행 디자인 계약 검사)
   - 이모지·글자 기호 아이콘 금지, 아이콘은 24 격자 선 요소만
   - `controls.css` 밖의 CSS가 컨트롤의 `padding` `height` `line-height` `display` `align-items` `gap` `font-size` `box-shadow` 등을 덮어쓰면 실패
   - `index.html`의 `.btn` 안에 정해진 구조 밖의 내용(맨 글자 등)이 있으면 실패
