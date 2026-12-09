@@ -1,7 +1,9 @@
 // 모듈 의존 계약(AICO-07C). 07A/07B 실측으로 확인한 최소 규칙만 지킨다 — 간선 수·노드 수·export 목록은 고정하지 않는다.
 // 실제 트리는 tools/module-graph.mjs로 한 번 읽고(loadRepo), 같은 검사 함수가 작은 합성 그래프에서 위반 유형마다 걸리는지도 본다.
 // 근거: docs/AICO_07_BASELINE.md §2·§7, docs/AICO_07_RESULT.md §3. 이미 다른 시험이 지키는 것은 여기서 다시 단언하지 않는다
-// (미해결·외부·진입점 목록·esbuild 대조 = module-graph.test, 순환 세 파일의 초기화 = ui-module-init.test, core 순수성 = eslint).
+// (미해결·외부·진입점 목록·esbuild 대조 = module-graph.test, 순환 세 파일의 초기화 = ui-module-init.test, core 순수성 = eslint,
+// explanation 내부 → 공개 파일 역방향 = hint-explanation-equivalence.test). 그 시험의 facade 검사는 `from` 구문 글자만 보므로,
+// 여기서는 AST로 푼 실제 경로로 side-effect import·다른 core 파일의 재노출 우회까지 본다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";

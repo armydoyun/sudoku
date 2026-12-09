@@ -561,6 +561,7 @@ export const esbuildCheck = async (result, root = ROOT) => {
     const meta = (
       await build({
         entryPoints: [path.join(root, file)],
+        absWorkingDir: root, // metafile 경로를 root 기준으로(다른 폴더의 트리를 잴 때도 현재 폴더와 무관하게)
         bundle: true,
         metafile: true,
         write: false,

@@ -72,8 +72,10 @@ js/core/explanation/  힌트 설명의 해법 계열별 장면·요약 글(공�
 js/app/           저장(localStorage — store.js가 저장 상태·탭 충돌·여러 키 전환을 맡는다), 설정, 퍼즐 생성 요청(Worker)
 js/workers/       퍼즐 생성 Worker
 js/input/         키 배치(동작 ↔ 키 코드)
-js/ui/            컴포넌트(components·select·dom·icons)와 화면(home·game·dialogs·calendar)
+js/ui/            컴포넌트(components·select·dom·icons)·대화상자 틀(dialog-layout)과 화면(home·game·dialogs·calendar)
+js/bundle.js      한 파일 배포본 진입점(페이지는 main.js, Worker는 workers/generate.js) — 계층·예외는 docs/architecture/OVERVIEW.md
 tools/build.mjs   esbuild로 한 파일 배포본·Pages 폴더 생성
+tools/module-graph.mjs  모듈 의존 그래프 분석(읽기 전용). 의존 계약은 tests/unit/module-contracts.test.mjs가 지킨다
 tests/            node:test 단위 테스트(디자인 규칙 포함), Playwright 브라우저 테스트
 ```
 

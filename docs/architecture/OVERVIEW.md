@@ -6,20 +6,28 @@
 
 ```
 js/main.js ──▶ js/ui/*  ──▶ js/core/*  (core/logic/*·core/explanation/* 포함)
-     │            │ └─────▶ js/input/keymap.js
-     └──▶ js/app/*  ─────▶ js/core/*, js/input/, js/workers/(생성기 소스 글)
-js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ main.js · Worker 겸용 진입점
+     │            ├─────▶ js/input/keymap.js
+     │            └─────▶ js/app/*  (서비스: 생성 요청·시계·설정·링크·UI 선호값)
+     └──▶ js/app/*  ─────▶ js/core/*, js/input/
+                └─ generate-client.js ──▶ js/workers/tasks.js (Worker 불가 시 메인 스레드 fallback — 이 쌍 하나)
+js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ app/generate-client.js(정적) · main.js | workers/generate.js(조건부 동적)
 ```
 
 | 계층 | 역할 | 규칙 |
 | --- | --- | --- |
-| `js/core/` | 판·규칙·해법·힌트·기록의 순수 로직. 직렬화·정규화(`normalize*`) 포함 | DOM·`Math.random`·`Date.now` 금지. 같은 번호면 같은 퍼즐. `core`는 `core` 안에서만 import한다(2026-12-07 grep 확인) |
-| `js/app/` | 브라우저 저장소·Worker 클라이언트·설정·백업 입출력 | 저장 상태 기계는 `store.js`, 원시 읽기·쓰기는 `storage.js` |
+| `js/core/` | 판·규칙·해법·힌트·기록의 순수 로직. 직렬화·정규화(`normalize*`) 포함 | DOM·`Math.random`·`Date.now` 금지. 같은 번호면 같은 퍼즐. `core`는 `core` 안에서만 import한다. `core/explanation/*`는 공개 facade `core/hint-explanation.js`와 가족끼리만 가져온다(K4) |
+| `js/app/` | 브라우저 저장소·Worker 클라이언트·설정·백업 입출력 | 저장 상태 기계는 `store.js`, 원시 읽기·쓰기는 `storage.js`. `core`·`input`·`app`만 import한다(예외 아래 1) |
 | `js/input/` | 키 배치(`keymap.js`) | 다른 계층을 import하지 않는다 |
-| `js/ui/` | 화면·대화상자·컨트롤. 판 화면은 `game.js`의 `mountGame`(수명·조립)과 그것만 만드는 `play-*.js` 12개([AICO_04_RESULT.md](../AICO_04_RESULT.md)) | 컨트롤은 `components.js`로만 만든다([DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md) "컴포넌트", [AGENTS.md](../../AGENTS.md)) |
-| `js/workers/` | 퍼즐·힌트·연습·퀴즈 생성 작업(`tasks.js` `runTask`) | 순수 코어만 부른다 |
+| `js/ui/` | 화면·대화상자·컨트롤. 판 화면은 `game.js`의 `mountGame`(수명·조립)과 그것만 만드는 `play-*.js` 12개([AICO_04_RESULT.md](../AICO_04_RESULT.md)) | 컨트롤은 `components.js`로만 만든다([DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md) "컴포넌트", [AGENTS.md](../../AGENTS.md)). `core`·`input`·`app`·`ui`를 import한다(아래 2). `play-*`는 `game.js`와 서로만, `game.js`는 `main.js`만 가져온다 |
+| `js/workers/` | 퍼즐·힌트·연습·퀴즈 생성 작업(`tasks.js` `runTask`) | `core`와 `workers`만 부른다 |
+| `js/hint-preview/` | 개발용 힌트 견본 | `core`·`ui`만. 제품 코드는 견본을 가져오지 않는다 |
 
-예외·주의: `js/app/generate-client.js`가 `js/workers/`를 가리킨다(Worker 주소·소스 글). 단일 HTML 배포본은 `js/bundle.js` 한 진입점이 같은 스크립트를 페이지와 Worker 양쪽에서 돌린다.
+예외·주의(실측 [AICO_07_BASELINE.md](../AICO_07_BASELINE.md) §7, 회귀 시험 `tests/unit/module-contracts.test.mjs`):
+
+1. `js/app/generate-client.js`는 `js/workers/tasks.js`의 `runTask`를 **정적 import**한다. Worker를 만들 수 없거나 Worker가 오류를 내면 같은 작업을 메인 스레드에서 직접 실행하는 fallback이다(K6). Worker 주소 `new URL("./js/workers/generate.js", document.baseURI)`(개발)와 배포본의 Blob Worker(`new Worker(sourceUrl)`)는 ESM 간선이 아니라 새 실행 맥락의 진입 주소다. `app→workers`는 이 한 쌍뿐이다.
+2. `ui → app`은 서비스 관계로 허용한다(9쌍): `play-hint`·`print`·`quiz → generate-client`(Worker 작업 요청·취소), `play-clock → clock`, `dialogs → settings`, `game`·`library → links`, `history → daily-date`, `glossary → storage`(도감 단계 UI 선호값 — 판·진행 저장은 session이 단일 소유, K5). `app → ui`는 없다.
+3. 단일 HTML 배포본은 `js/bundle.js` 한 진입점이 같은 스크립트를 페이지와 Worker 양쪽에서 돌린다: `generate-client`의 `WORKER_SOURCE_GLOBAL`만 정적으로 가져오고, `typeof document === "undefined"`면 `workers/generate.js`, 아니면 `main.js`를 리터럴 동적 import한다. 제품의 동적 import는 이 둘뿐이다.
+4. 타입 전용 JSDoc 순환 2개(`core/logic/index↔advanced`, `step↔forcing·sk-loop·basic`)는 실행 순환이 아니다. 정적·실행 순환은 0이다(AICO-07B에서 `components·dom·select` 순환 해소).
 
 ## 진입점
 
