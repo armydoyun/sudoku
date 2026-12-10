@@ -1,7 +1,7 @@
 # Sudoku 작업 안내 (에이전트용)
 
 브라우저에서 바로 도는 스도쿠. 런타임 의존성 없는 바닐라 HTML/CSS/JS(ES 모듈)이고, `npm run build`가 파일 하나(`deploy/index.html`)로 묶는다.
-오프라인이 원칙이다: 서버·계정·외부 요청을 더하지 않는다. 디자인 시스템은 [tetri-sharp](https://github.com/armydoyun/tetri-sharp)와 같다.
+오프라인이 원칙이다: 서버·계정·외부 요청을 더하지 않는다. 디자인 시스템은 tetri-sharp의 블록 기반 시각 언어를 계승한 Sudoku 자체 시스템이다. 다른 저장소와의 호환 의무는 없다. 현행 기준은 [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)다.
 UI·UX 검수 후속 작업의 순서와 완료 기준은 [개선 로드맵](docs/UX_ROADMAP.md)에 있다.
 화면 구조 개편(UI-01~06)의 설계는 [UI Architecture 설계서](docs/UI_ARCHITECTURE_BLUEPRINT.md), 진행과 기준선은 [UI 인수인계](docs/UI_ARCHITECTURE_HANDOFF.md)에 있다.
 
@@ -28,7 +28,7 @@ UI·UX 검수 후속 작업의 순서와 완료 기준은 [개선 로드맵](doc
 - 버튼 안 내용은 **아래 턱(3px)을 뺀 면**의 가운데에 놓인다. 다른 CSS에서는 컨트롤의 `padding` `height` `line-height` `display` `align-items` `gap` `font-size` `box-shadow` 등을
   덮어쓰지 않고 변수만 바꾼다: `--btn-size` `--btn-min` `--btn-px` `--btn-py` `--btn-gap` `--btn-font` `--btn-icon`, 세그먼트 `--seg-*`, 드롭다운 `--select-size`, 글자 입력 `--input-size`.
 - 컨트롤·작업 중 상태(눌림·선택·비활성, 숫자·메모·모드·선택·힌트)가 바뀌어도 판과 컨트롤의 크기·위치가 그대로여야 한다(판 좌표 변화 0px). 흐름 안의 요소를 `hidden`으로 빼지 말고 `disabled`나 `.is-invisible`로 자리를 남긴다.
-  사용자가 탭·접이식·상세를 직접 고르는 전환과 창 크기·방향 변화에서만 배치가 바뀔 수 있다 — `docs/DESIGN_SYSTEM.md` "화면 조합 패턴". 여러 컨트롤을 묶는 화면 구조는 새 컨트롤이 아니라 그 표의 조합으로 만든다.
+  사용자가 탭·접이식·상세를 직접 고르는 전환과 창 크기·방향 변화에서만 배치가 바뀔 수 있다 — `docs/DESIGN_SYSTEM.md` "화면 조합 패턴". 여러 컨트롤을 묶는 화면 구조는 그 표의 조합을 우선한다. 기존 표현으로 부족한 Sudoku 전용 요구는 근거·접근성·상태 계약을 제시하고 디자인 시스템과 관련 검사를 같은 UI 작업에서 갱신할 수 있다. 승인 없이 기존 규칙을 우회하지 않는다.
 - 되돌릴 수 없는 일은 `window.confirm` 대신 `confirmButton()`(두 번 눌러 확정)으로. `window.confirm·alert·prompt`는 테스트가 막는다.
 - 색·간격·크기는 `css/tokens.css` 변수만 쓴다. 이모지·기호 글자 아이콘(× ← ✓ 등)은 쓰지 않는다 — `js/ui/icons.js`의 SVG.
 - 코어(`js/core/`)는 DOM·`Math.random`·`Date.now`를 쓰지 않는다(같은 번호면 같은 퍼즐, Node 테스트에서 그대로 돈다).
