@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01 — 다중 탭 저장 일관성 안정화 ([설계서](../SAVE_01_BLUEPRINT.md)) |
-| Status | SAVE-01B1 B5 완료 · 불명확한 결과와 연결 정리 |
+| Status | SAVE-01B1 B6 완료 · 성능·저장량 측정 |
 | A 기준 SHA | `c8e830bc5488e083f03202d37caab58e8ea8b745` (08A PR #135 병합) · A 세션 시작 main `e84465f11fc9bd94450755122ed7f6dba66d0f55` (#136) |
 | B1 기준 main | `6eddc0de5eb68d39649f20f98ad09a1438be0c0e` (#137 병합) |
 | 다음 | B1 결과 검토 뒤 별도 승인 시 B2 제품 통합·명시적 migration. 배포 정책도 별도 결정 |
@@ -37,3 +37,5 @@
 - B4 완료 · 신규 권위 회귀. 두 실제 탭(같은 context의 두 page)에서 동일 완료·서로 다른 완료·같은 칸 guard × B가 A의 커밋을 못 본 일정/본 일정/동시 일정 9조합 직접 통과: 중복은 정확히 한 번 duplicate=true이며 무변경, 서로 다른 완료는 ID·승리·이력 2와 보관함 0, guard는 한쪽 conflict. 완료는 둘 다 성공해야 하므로 오래된 rev 거절만으로 통과할 수 없다. 검출력: 엔진이 표시본으로 계획하는 변이와 표시본 rev가 head와 다르면 거절하는 변이를 임시 적용해 둘 다 실패를 확인한 뒤 원복했다. 계획에는 store 대역을 넘겨 트랜잭션 밖 읽기·격리·쓰기가 생기면 실패하게 했다. 제품 `persistence.protect`가 별도 store.transaction을 여는 점은 B2 통합 항목이다. Firefox·WebKit 실행은 이전 세션 보고만 있고 저장소에 기록이 없어 이번에 미검증으로 둔다.
 
 - B5 완료 · 연산 상태를 idle/running/applied/unknown으로 나눴다. 확정 실패(abort·quota·conflict, commit 전 시한 초과·close로 abort()가 성공한 경우)는 idle이며 다시 부르면 최신 head에서 다시 계획한다. abort()가 실패하고 put을 요청했으면 unknown("unconfirmed"). unknown은 head로만 판정한다: 자기 증표면 적용, head가 계획 기준 rev 또는 그 다음 rev(다른 커밋)이면 미적용 증명 뒤 1회 재계획, 그보다 뒤면 증표 한 건으로는 판정할 수 없어 거절하고 재계획하지 않는다. complete를 본 탭은 증표가 밀려도 결과를 그대로 반환한다(B3의 "밀리면 unconfirmed"는 ID만 가진 새 연결에만 남김). Chromium 실제 트랜잭션에서 complete/abort 통지를 지운 네 경우와 commit 전 시한 초과, 진행 중 close를 시험했고 계획 횟수 1→3→5→6→9로 분기를 확인했다. 시험용 `deadline`(≤15초) 옵션 추가. B1 브라우저 시험 8/8.
+
+- B6 완료 · `tools/save-bench.mjs`(개발 도구, CI 밖). Chromium 158.0.8127.88, 이 컨테이너, 60회. 실제 직렬화로 만든 세 프로필: small(2판, head 5,583 B), heavy(상한 키 전부 + 보관함 60판 + 연습 칸 전부 + 8 KiB 손상 원문 20개, 57키 683,605 B), huge(보관함 400판, 1,334,130 B). strict 쓰기 p50/p95 1.0/2.0 · 4.3/5.7 · 7.3/9.8 ms, 읽기 0.7/1.8 · 2.3/5.3 · 3.2/6.3 ms, 무변경 0.8/2.1 · 2.3/3.4 · 3.3/7.5 ms, 첫 생성 5.4 · 9.6 · 15.7 ms, 재열기 1.3 · 3.0 · 4.6 ms. relaxed와 차이는 표본 잡음 안. 같은 조건의 기존 localStorage 단일 칸+rev 쓰기 p50 0.1 ms. 한 칸(1,740 B) 변경에 head 전체를 다시 쓰므로 논리 쓰기량은 heavy 393배·huge 767배. `storage.estimate()` 사용량(74~111 KB)은 압축된 추정치라 저장량 근거로 쓰지 않는다. 실제 quota 초과는 여전히 미재현.
