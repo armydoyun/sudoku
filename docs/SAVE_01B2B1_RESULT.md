@@ -80,3 +80,7 @@ D의 `readCopies`가 `openAuthority`(정상 head 검증 필수)로 IDB를 읽어
 
 - **lease 폐기 후 status 잔존**: `store.js`의 `status()`는 `writeAllowed`를 보지 않는다. 협력 lease가 폐기돼도 대기 쓰기가 없으면 다음 쓰기 시도 전까지 `clean`이다(격리 확인: 폐기 직후 `status === "clean"`). 쓰기는 실제로 실패하지만 상태 구독자에게 통지되지 않는다.
 - B2B3는 (1) lease 폐기를 상태 통지 경로에 올릴지, (2) BFCache 복귀(pageshow `persisted`) 시 lease와 head 재검증 및 폐기된 store 사용 금지, (3) pagehide·종료 직전에 끝나지 못한 저장은 보장할 수 없다는 한계의 사용자 표시, (4) 상태 UI에서 clean이 아닌 "쓰기 불가"를 구분할지를 결정해야 한다. 이번에는 별도 생명주기 프레임워크나 복구 UI를 만들지 않았다.
+
+### 실행 결과 (HEAD `836d14b` 이후 시험 접근 경로 1건 수정)
+
+lint·typecheck·format·test:unit(616)·build·build:pages 통과. test:browser 256개 중 255 통과, 1건은 marker 미게시 시험이 새 계약의 `idb.recovery` 경로로 값을 읽어야 해 접근 경로를 고치고 `confirmed:false`·`mismatch:"marker-absent"`·`head/original:null` 단언을 더했다(값 단언은 그대로). 해당 시험 파일 두 개 28개 통과. 전체 browser는 최종 HEAD의 GitHub Actions에서 확인한다.

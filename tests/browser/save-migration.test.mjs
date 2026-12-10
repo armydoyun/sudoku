@@ -700,7 +700,8 @@ test("a visible noncooperating write before marker publication preserves both hi
       migration,
       kind: startup.kind,
       marker: localStorage.getItem(SAVE_MARKER),
-      copies: [legacy[key], idb.head.raw[key], idb.original[key]],
+      copies: [legacy[key], idb.recovery.head.raw[key], idb.recovery.original[key]],
+      adopted: [idb.confirmed, idb.mismatch, idb.head, idb.original],
     };
   });
   assert.deepEqual(result, {
@@ -710,5 +711,6 @@ test("a visible noncooperating write before marker publication preserves both hi
     kind: "hold",
     marker: null,
     copies: ["foreign", "  null  ", "  null  "],
+    adopted: [false, "marker-absent", null, null],
   });
 });
