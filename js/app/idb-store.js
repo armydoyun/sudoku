@@ -39,6 +39,7 @@ export function createIdbStore(authority, tab) {
   let busy = 0;
   let added = 0;
   let unavailable = false;
+  let onQuarantined = () => {};
   /** @type {SaveStatus} */
   let last = "clean";
 
@@ -84,7 +85,10 @@ export function createIdbStore(authority, tab) {
   };
 
   /** @param {string} key */
-  const text = key => (planning?.head ?? display).raw[key] ?? null;
+  const text = key => {
+    const { raw } = planning?.head ?? display;
+    return Object.hasOwn(raw, key) ? raw[key] : null;
+  };
   /** @param {string} key */
   const read = key => parseStored(text(key));
   /** @param {string} key @param {string | null} value @param {number} n */
@@ -154,6 +158,7 @@ export function createIdbStore(authority, tab) {
               publish(out.head);
               const committed = out.head;
               for (const key of approved) note(key, committed.raw[key] ?? null, committed.rev.n);
+              const beforeAdded = added;
               const previous = basis.raw[KEYS.unreadable];
               const current = committed.raw[KEYS.unreadable];
               if (current !== previous && current !== undefined) {
@@ -172,6 +177,7 @@ export function createIdbStore(authority, tab) {
               }
               if (unknown === intent) unknown = null;
               unavailable = false;
+              if (added !== beforeAdded) queueMicrotask(onQuarantined);
               return {
                 result: "ok",
                 value: "value" in out ? out.value : null,
@@ -204,7 +210,18 @@ export function createIdbStore(authority, tab) {
     /** @type {TransactionRun | null} */
     let run = null;
     /** @type {Job} */
-    const job = { id, cancelled: false, run: async () => save(plan => (run ??= makeIntent(plan, job))()) };
+    const job = {
+      id,
+      cancelled: false,
+      async run() {
+        let submitted = false;
+        return save(plan => {
+          if (submitted) fail("multiple-transactions");
+          submitted = true;
+          return (run ??= makeIntent(plan, job))();
+        });
+      },
+    };
     return job;
   };
 
@@ -314,6 +331,10 @@ export function createIdbStore(authority, tab) {
     keepAsync,
     retry,
     pending,
+    get inTransaction() {
+      return planning !== null;
+    },
+    unconfirmed: (/** @type {string} */ id) => unknown?.owner?.id === id,
     get held() {
       return unknown !== null;
     },
@@ -336,6 +357,9 @@ export function createIdbStore(authority, tab) {
     },
     get quarantined() {
       return added;
+    },
+    onQuarantined(/** @type {() => void} */ listener) {
+      onQuarantined = listener;
     },
     get status() {
       return status();

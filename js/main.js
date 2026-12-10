@@ -155,6 +155,7 @@ const game = mountGame({
     const stage = g.daily || g.custom || g.practice ? null : coursePuzzleIndex(g);
     // 연습을 끝낸 방식(outcome)은 완료 계획이 읽도록 세션이 받아 둔다
     const score = await session.finishGame(g, stage, outcome);
+    if (!score) return null;
     // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
     const result = score.win ?? {
       isBest: false,

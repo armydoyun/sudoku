@@ -885,3 +885,308 @@ test("IDB store: 같은 operation 정산, 대기 작업 교체와 drop, 연결 �
   assert.equal(r.value, 2);
   assert.equal(r.status, "failed");
 });
+
+test("제품 IDB session: 두 탭의 완료와 guard, Undo/Redo 및 Game 동일성", async t => {
+  const { context, page: a } = await session(t);
+  const b = await tab(context);
+  const start = (page, name, tabId) =>
+    page.evaluate(
+      async ([name, tabId]) => {
+        const { K, open, initial } = window.lab;
+        const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+        const { createGame, serializeGame } = await import("/js/core/game.js");
+        const raw = initial();
+        const survivor = Object.assign(createGame(111, "easy"), { attemptId: "survivor" });
+        raw[K.library] = JSON.stringify([...JSON.parse(raw[K.library]), serializeGame(survivor)]);
+        const db = await open({ name, tab: tabId, ...(tabId === "A" ? { initial: raw } : {}) });
+        window.app = idbSession(db, tabId);
+        await afterDirty(window.app.store);
+        return window.app.session.saved().attemptId;
+      },
+      [name, tabId]
+    );
+  const act = (page, kind, tabId, refresh) =>
+    page.evaluate(
+      async ([kind, tabId, refresh]) => {
+        const { store, session } = window.app;
+        if (refresh) await store.refresh();
+        const g = kind === "different" && tabId === "B" ? session.archived()[1] : session.saved();
+        if (kind !== "guard") {
+          const score = await session.finishGame(g, null, null);
+          return { duplicate: score?.duplicate ?? null, status: store.status };
+        }
+        const { afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+        const { place, undo, redo } = await import("/js/core/game.js");
+        const i = g.board.indexOf(0);
+        place(g, i, g.solution[i]);
+        const undoWorks = undo(g) === i && g.board[i] === 0;
+        const redoWorks = redo(g) === i && g.board[i] === g.solution[i];
+        g.elapsed = tabId === "A" ? 100 : 200;
+        session.persistGame(g);
+        return { status: await afterDirty(store), sameGame: session.saved() === g, undoWorks, redoWorks };
+      },
+      [kind, tabId, refresh]
+    );
+  for (const kind of ["same", "different", "guard"]) {
+    for (const order of ["stale", "refreshed", "concurrent"]) {
+      const label = `${kind}/${order}`;
+      assert.equal(await start(a, label, "A"), "lab-0");
+      assert.equal(await start(b, label, "B"), "lab-0");
+      const results =
+        order === "concurrent"
+          ? await Promise.all([act(a, kind, "A"), act(b, kind, "B")])
+          : [await act(a, kind, "A"), await act(b, kind, "B", order === "refreshed")];
+      const final = await a.evaluate(async () => {
+        const { K, facts } = window.lab;
+        const head = await window.app.store.refresh();
+        return { ...facts(head.raw), elapsed: JSON.parse(head.raw[K.current] ?? "null")?.elapsed, rev: head.rev.n };
+      });
+      if (kind === "guard") {
+        assert.deepEqual(results.map(r => r.status).sort(), ["clean", "conflict"], label);
+        assert.ok(
+          results.every(r => r.sameGame && r.undoWorks && r.redoWorks),
+          label
+        );
+        assert.equal(final.elapsed, results[0].status === "clean" ? 100 : 200, label);
+        assert.equal(final.rev, 1, label);
+      } else {
+        assert.deepEqual(
+          results.map(r => r.status),
+          ["clean", "clean"],
+          label
+        );
+        assert.deepEqual(results.map(r => r.duplicate).sort(), kind === "same" ? [false, true] : [false, false], label);
+        assert.equal(final.wins, kind === "same" ? 1 : 2, label);
+        assert.equal(final.history, final.wins, label);
+        assert.equal(final.rev, final.wins, label);
+        assert.deepEqual(final.library, kind === "same" ? ["lab-1", "survivor"] : ["survivor"], label);
+        assert.deepEqual([...final.done].sort(), kind === "same" ? ["lab-0"] : ["lab-0", "lab-1"], label);
+      }
+    }
+  }
+});
+
+test("제품 IDB session: 늦은 완료 응답 동안 표시본과 새 활성 Game 유지", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, initial, K } = window.lab;
+    const { idbSession, afterDirty, delayNextComplete } = await import("/tests/browser/helpers/save-session.mjs");
+    const { createGame } = await import("/js/core/game.js");
+    const db = await open({ initial: initial() });
+    const other = await open({ tab: "B" });
+    const app = idbSession(db, "A");
+    const peer = idbSession(other, "B");
+    await Promise.all([afterDirty(app.store), afterDirty(peer.store)]);
+    const later = Object.assign(createGame(111, "easy"), { attemptId: "later" });
+    const won = app.session.saved();
+    let answered = false;
+    const complete = delayNextComplete();
+    const finish = app.session.finishGame(won, null, null).then(score => {
+      answered = true;
+      return score;
+    });
+    const release = await complete;
+    const before = [answered, app.session.records().levels.easy.wins, app.store.status, app.store.revision().n];
+    await peer.session.finishGame(peer.session.archived()[1], null, null);
+    await app.store.refresh();
+    app.store.note(K.current, app.store.text(K.current));
+    app.session.persistGame(later);
+    release();
+    const score = await finish;
+    await afterDirty(app.store);
+    return {
+      before,
+      duplicate: score?.duplicate,
+      wins: app.session.records().levels.easy.wins,
+      sameGame: app.session.saved() === later,
+      revision: app.store.revision().n,
+      current: app.store.read(K.current).value.attemptId,
+    };
+  });
+  assert.deepEqual(r.before, [false, 0, "dirty", 0]);
+  assert.equal(r.duplicate, false);
+  assert.equal(r.wins, 2);
+  assert.equal(r.sameGame, true);
+  assert.equal(r.revision, 3);
+  assert.equal(r.current, "later");
+});
+
+test("제품 IDB session: 응답 유실 뒤 완료 값을 지어내지 않고 확인된 head만 반영", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, initial, K } = window.lab;
+    const { idbSession, afterDirty, delayNextComplete } = await import("/tests/browser/helpers/save-session.mjs");
+    const db = await open({ initial: initial(), deadline: 300 });
+    const { store, session } = idbSession(db, "A");
+    await afterDirty(store);
+    const game = session.saved();
+    const complete = delayNextComplete();
+    const win = session.finishGame(game, null, null);
+    await complete;
+    const result = await win;
+    const before = [store.held, store.status, session.records().levels.easy.wins, store.waitingIds];
+    const fresh = await open({ tab: "B" });
+    db.close();
+    await store.replaceAuthority(fresh);
+    const overlay = Object.fromEntries(store.keys().map(key => [key, store.read(key).value]));
+    session.overlayBackup(overlay);
+    return {
+      result,
+      before,
+      wins: session.records().levels.easy.wins,
+      attempts: overlay[K.attempts].done,
+      status: store.status,
+      waiting: store.waitingIds,
+      rev: store.revision().n,
+    };
+  });
+  assert.equal(r.result, null);
+  assert.deepEqual(r.before, [true, "failed", 0, ["finish:lab-0"]]);
+  assert.equal(r.wins, 1);
+  assert.deepEqual(r.attempts, ["lab-0"]);
+  assert.equal(r.status, "clean");
+  assert.deepEqual(r.waiting, []);
+  assert.equal(r.rev, 1);
+});
+
+test("제품 IDB 원문: 중첩 보호의 취소·guard·abort, 격리 전용 커밋, 20개와 중복", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, initial, damage, interceptPut, K } = window.lab;
+    const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+    const db = await open({ initial: initial() });
+    let notifications = 0;
+    const { store, persistence, session, collections } = idbSession(db, "A", () => notifications++);
+    await afterDirty(store);
+    const original = store.display;
+    const libraryText = '  {"broken":"library"} ';
+    await damage(head => {
+      Object.assign(head.raw, {
+        [K.library]: libraryText,
+        [K.unreadable]: " null ",
+        [K.favorites]: "broken favorites",
+      });
+      return { ...head, keys: Object.keys(head.raw) };
+    });
+    const nested = read => persistence.parseLibrary(persistence.readIn(read, K.library).value, new Set());
+    const cancelled = await store.transaction(read => {
+      nested(read);
+      return null;
+    });
+    store.note(K.current, "wrong basis");
+    const conflict = await store.transaction(read => {
+      nested(read);
+      return { writes: { [K.current]: null }, guard: [K.current] };
+    });
+    const abort = interceptPut((_object, tx) => tx.abort());
+    const score = await session.finishGame(session.saved(), null, null);
+    abort();
+    const unchanged = (await store.refresh()).raw;
+    // A plan may retain raw text on its own, with no application writes.
+    const protection = await store.transaction(read => {
+      nested(read);
+      return { writes: {}, value: true };
+    });
+    const protectedList = store.read(K.unreadable).value;
+    const duplicate = await store.transaction(read => {
+      nested(read);
+      return { writes: {}, value: true };
+    });
+    const favorite = await collections.setFavorite(
+      { puzzle: JSON.parse(original.raw[K.current]).puzzle, difficulty: "easy", seed: 5 },
+      true
+    );
+    const collectionsList = store.read(K.unreadable).value;
+    const retried = await store.retry();
+    const protectMany = await store.transaction(() => {
+      for (let n = 0; n < 21; n++) store.quarantine(K.settings, "raw-" + n, "test");
+      store.quarantine(K.settings, "raw-20", "duplicate");
+      return { writes: {}, value: null };
+    });
+    return {
+      cancelled,
+      conflict,
+      score,
+      unchanged: unchanged[K.unreadable],
+      protection,
+      duplicate,
+      protectedList,
+      favorite,
+      collectionsList,
+      retried,
+      protectMany,
+      list: store.read(K.unreadable).value,
+      notifications,
+      wins: session.records().levels.easy.wins,
+    };
+  });
+  assert.equal(r.cancelled.result, "ok");
+  assert.deepEqual(r.cancelled.revision, { n: 0, tab: "" });
+  assert.equal(r.conflict.result, "conflict");
+  assert.equal(r.score, null);
+  assert.equal(r.unchanged, " null ");
+  assert.equal(r.protection.result, "ok");
+  assert.deepEqual(r.protection.revision, r.duplicate.revision);
+  assert.deepEqual(r.protectedList, [
+    { key: "sudoku.unreadable", text: " null ", reason: "json" },
+    { key: "sudoku.library", text: '  {"broken":"library"} ', reason: "library" },
+  ]);
+  assert.equal(r.favorite, "ok");
+  assert.deepEqual(r.collectionsList.at(-1), {
+    key: "sudoku.favorites",
+    text: "broken favorites",
+    reason: "json",
+  });
+  assert.equal(r.retried, true);
+  assert.equal(r.wins, 1);
+  assert.equal(r.protectMany.result, "ok");
+  assert.equal(r.list.length, 20);
+  assert.equal(r.list[0].text, "raw-1");
+  assert.deepEqual(r.list.at(-1), { key: "sudoku.settings", text: "raw-20", reason: "test" });
+  assert.equal(r.notifications, 3);
+});
+
+test("제품 IDB 원문: 연습 칸을 원문과 함께 커밋하고 deferred 보호 실패는 알리지 않는다", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, interceptPut, K } = window.lab;
+    const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+    const { createPractice } = await import("/js/core/practice.js");
+    const { TUTORIAL } = await import("/js/core/tutorial.js");
+    const technique = TUTORIAL[0].technique;
+    const key = K.practice + "." + technique;
+    const settingsText = " {broken settings ";
+    const practiceText = '  {"broken":"practice"} ';
+    const db = await open({ initial: { [K.settings]: settingsText, [key]: practiceText } });
+    let notices = 0;
+    const abort = interceptPut((_object, tx) => tx.abort());
+    const { store, session } = idbSession(db, "A", () => notices++);
+    const failed = await afterDirty(store);
+    const before = [failed, notices, store.read(K.unreadable).state];
+    const g = Object.assign(createPractice(technique, 0), { attemptId: "practice-A" });
+    const rejected = await session.activate(g, { wanted: () => true });
+    abort();
+    const retried = await store.retry();
+    const active = await session.activate(g, { wanted: () => true });
+    return {
+      before,
+      rejected,
+      retried,
+      same: active === g,
+      list: store.read(K.unreadable).value,
+      notices,
+      raw: store.read(key).value.attemptId,
+    };
+  });
+  assert.deepEqual(r.before, ["failed", 0, "missing"]);
+  assert.equal(r.rejected, null);
+  assert.equal(r.retried, true);
+  assert.equal(r.same, true);
+  assert.deepEqual(r.list, [
+    { key: "sudoku.settings", text: " {broken settings ", reason: "json" },
+    { key: r.list[1].key, text: '  {"broken":"practice"} ', reason: "practice" },
+  ]);
+  assert.match(r.list[1].key, /^sudoku\.practice\./);
+  assert.equal(r.notices, 2);
+  assert.equal(r.raw, "practice-A");
+});

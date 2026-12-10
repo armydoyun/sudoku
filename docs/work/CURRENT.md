@@ -5,9 +5,9 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01B2A — [제품 통합 설계](../SAVE_01B2_BLUEPRINT.md) |
-| Status | A1 IDB store facade 및 실제 IDB 오류 시험 |
+| Status | A2 중첩 원문 보호와 제품 session 회귀 통과 |
 | 기준 main | `c0b524b25c3a59db6acb10cf0bdb8fd886d02d07` (#139 병합 확인) |
-| 다음 | A2 원문 보호 및 제품 소비처. B2B/C/활성화는 별도 검토·승인. |
+| 다음 | A3 백업 연결과 전체 회귀. B2B/C/활성화는 별도 검토·승인. |
 
 ## A0 호출 관계
 
@@ -24,6 +24,13 @@
 - IDB 표시본과 최신 transaction 읽기 분리. 원문 guard, no-op revision, complete 이후의 seen 및 상태를 검증한다.
 - 같은 탭 쓰기를 직렬화하고 미확정 operation과 대기 작업을 각각 보존한다. 새 연결은 같은 ID의 영수증을 확인하며 영수증이 밀리면 보류한다.
 - A0의 legacy 대조군은 한 문서의 두 session으로 변경했다. 별개 문서에서는 Web Locks로 순서를 맞춰도 localStorage 관측이 불안정했다. 완료·guard 단언은 유지하고 실제 두 탭의 검증은 IDB에서 수행한다.
+
+## A2 체크포인트
+
+- 실제 IDB 두 탭에서 동일 완료·다른 완료·같은 슬롯 guard를 세 일정으로 검증했다. 보관함의 제3 판, Undo/Redo와 활성 Game 동일성을 확인했다.
+- 원문 단계는 전환 안에서는 해당 쓰기에 속하고, 전환 밖에서는 재시도 가능한 격리 전용 쓰기다. 실제 abort와 guard, 계획 취소, 손상된 목록, 정확한 원문, 중복 및 20개 한도를 검사했다.
+- 완료 정보가 유실되면 IDB session은 결과 카드를 요청하지 않는다. 같은 실행 안에서 확인한 head로 기록을 갱신한다. 기존 제품의 legacy 완료 fallback과 알림 경로를 유지한다.
+- session/store 등 표적 단위 파일 8개와 Chromium A2 시나리오 5개 통과. 백업 키 열거와 내보내기·가져오기 검증은 A3.
 
 ## 결정 및 남은 위험
 
