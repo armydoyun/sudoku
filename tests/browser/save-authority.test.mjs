@@ -241,3 +241,119 @@ test("put 성공 후 complete 전 실제 탭을 닫으면 이전 head 전체 보
   const disk = await page.evaluate(() => window.authority.refresh());
   assert.deepEqual(disk, before);
 });
+
+// SAVE-01A의 12조합(공유·지연·rev 먼저·attempts 먼저 × 세 유형)은 tests/unit/save-race에서 기존 저장소의 결함을 재현한다.
+// 새 권위에는 부분 전파가 없다(head 한 레코드). 남는 축은 B가 A의 커밋을 보았는가와 두 쓰기가 겹치는가다.
+test("신규 권위: 두 탭의 동일 완료·서로 다른 완료·같은 칸 guard를 지연·갱신·동시 일정에서 모두 지킨다", async t => {
+  const { context, page: a } = await session(t);
+  const b = await tab(context);
+  const open = (page, name, tabId, seed) =>
+    page.evaluate(
+      async ([name, tabId, seed]) => {
+        const { open, initial, K } = window.lab;
+        window.dbs ??= {};
+        window.seen ??= {};
+        const db = await open({ name, tab: tabId, ...(seed ? { initial: initial() } : {}) });
+        window.dbs[name] = db;
+        // The screen's guard basis is what this tab displayed before either write.
+        window.seen[name] = new Map([[K.current, db.display.raw[K.current]]]);
+        return db.display.rev;
+      },
+      [name, tabId, seed]
+    );
+  const write = (page, name, kind, refresh) =>
+    page.evaluate(
+      async ([name, kind, refresh]) => {
+        const { plan, inert, attempt, duplicate } = window.lab;
+        const db = window.dbs[name];
+        if (refresh) await db.refresh();
+        const r = await attempt(() => db.operation(plan(inert, window.tabId, kind), window.seen[name]).run());
+        return { error: r.error ?? null, duplicate: r.value ? duplicate(r.value) : null };
+      },
+      [name, kind, refresh]
+    );
+  await a.evaluate(() => (window.tabId = "A"));
+  await b.evaluate(() => (window.tabId = "B"));
+  for (const kind of ["same", "different", "guard"]) {
+    for (const order of ["stale", "refreshed", "concurrent"]) {
+      const name = `race-${kind}-${order}`;
+      assert.deepEqual(await open(a, name, "A", true), { n: 0, tab: "" });
+      assert.deepEqual(await open(b, name, "B", false), { n: 0, tab: "" });
+      let results;
+      if (order === "concurrent") results = await Promise.all([write(a, name, kind), write(b, name, kind)]);
+      else {
+        const first = await write(a, name, kind);
+        results = [first, await write(b, name, kind, order === "refreshed")];
+      }
+      const final = await a.evaluate(async name => {
+        const head = await window.dbs[name].refresh();
+        return { rev: head.rev, facts: window.lab.facts(head.raw) };
+      }, name);
+      const label = `${kind}/${order}`;
+      const errors = results.map(r => r.error);
+      if (kind === "guard") {
+        // Exactly one writer of the shown text wins; the other is refused, never silently overwritten.
+        assert.deepEqual([...errors].sort(), ["conflict", null], label);
+        assert.equal(final.facts.current, errors[0] === null ? "A" : "B", label);
+        assert.equal(final.rev.n, 1, label);
+        continue;
+      }
+      // A stale-revision refusal would also stop the defect; completions must still succeed.
+      assert.deepEqual(errors, [null, null], label);
+      if (kind === "same") {
+        assert.deepEqual(results.map(r => r.duplicate).sort(), [false, true], label);
+        assert.equal(final.facts.wins, 1, label);
+        assert.equal(final.facts.history, 1, label);
+        assert.equal(final.rev.n, 1, label); // the duplicate is a no-op
+      } else {
+        assert.deepEqual(
+          results.map(r => r.duplicate),
+          [false, false],
+          label
+        );
+        assert.deepEqual([...final.facts.done].sort(), ["lab-0", "lab-1"], label);
+        assert.equal(final.facts.wins, 2, label);
+        assert.equal(final.facts.history, 2, label);
+        assert.deepEqual(final.facts.library, [], label);
+        assert.equal(final.rev.n, 2, label);
+      }
+    }
+  }
+});
+
+// 위 단언의 검출력: B가 트랜잭션의 최신 head 대신 자기 표시본으로 계획하는 변이는 기존 결함을 그대로 되살린다.
+test("검출력: 표시본으로 계획하는 변이는 중복 판정·완료 손실·guard 덮어쓰기를 되살린다", async t => {
+  const { page } = await session(t);
+  const mutated = await page.evaluate(async () => {
+    const { open, initial, plan, inert, planHead, facts, duplicate, K } = window.lab;
+    const out = {};
+    for (const kind of ["same", "different", "guard"]) {
+      const name = "mutant-" + kind;
+      const a = await open({ name, initial: initial() });
+      const b = await open({ name, tab: "B" });
+      const stale = b.display;
+      const seen = new Map([[K.current, stale.raw[K.current]]]);
+      await a.operation(plan(inert, "A", kind), seen).run();
+      // The mutant engine: plan B on the display snapshot, then publish over the committed head.
+      let r;
+      try {
+        r = planHead(stale, "B", "mutant", seen, plan(inert, "B", kind), () => "ok");
+      } catch (error) {
+        r = { error: error.code };
+      }
+      out[kind] = {
+        error: r.error ?? null,
+        duplicate: r.value ? duplicate(r) : null,
+        facts: r.head && facts(r.head.raw),
+      };
+      a.close();
+      b.close();
+    }
+    return out;
+  });
+  assert.equal(mutated.same.duplicate, false); // the second tab believes it finished first
+  assert.equal(mutated.different.facts.wins, 1); // A's win is lost
+  assert.deepEqual(mutated.different.facts.library, ["lab-0"]); // and A's finished game returns
+  assert.equal(mutated.guard.error, null); // B overwrites A's cell without a conflict
+  assert.equal(mutated.guard.facts.current, "B");
+});

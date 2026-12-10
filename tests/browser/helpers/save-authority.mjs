@@ -9,6 +9,15 @@ export const initial = () => {
   return raw;
 };
 export const options = { name: "save-01b1-lab", epoch: "epoch", tab: "A" };
+// Plans receive this instead of a legacy store: any read or write escaping the transaction fails the test.
+const escaped = name => () => {
+  throw Error("escaped authority: " + name);
+};
+export const inert = Object.fromEntries(
+  ["read", "note", "protect", "quarantine", "transaction", "commit"].map(name => [name, escaped(name)])
+);
+export const duplicate = result => result.value?.score?.duplicate ?? null;
+export { planHead } from "../../../js/app/save-head.js";
 export const open = (extra = {}) => openAuthority({ ...options, ...extra });
 export const attempt = async job => {
   try {
