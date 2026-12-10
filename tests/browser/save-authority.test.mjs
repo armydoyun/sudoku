@@ -1,0 +1,693 @@
+import assert from "node:assert/strict";
+import { before, after, test } from "node:test";
+import { resolve } from "node:path";
+import { chromium, firefox, webkit } from "playwright";
+import { startSourceServer, closeAll } from "../helpers/source-server.mjs";
+import { launchOptions } from "../helpers/browser.mjs";
+
+let browser, server;
+const engine = process.env.SAVE_BROWSER ?? "chromium";
+before(async () => {
+  const type = { chromium, firefox, webkit }[engine];
+  browser = await type.launch(
+    engine === "chromium" ? launchOptions(type) : { executablePath: process.env.SAVE_BROWSER_PATH }
+  );
+  server = await startSourceServer(resolve(import.meta.dirname, "../.."));
+});
+after(async () => {
+  const errors = await closeAll([browser, server]);
+  if (errors.length) throw errors[0];
+});
+async function tab(context) {
+  const page = await context.newPage();
+  await page.route("**/save-lab.html", route =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><title>save lab</title>" })
+  );
+  await page.goto(server.origin + "/save-lab.html");
+  await page.evaluate(async () => {
+    window.lab = await import("/tests/browser/helpers/save-authority.mjs");
+  });
+  return page;
+}
+async function session(t) {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  return { context, page: await tab(context) };
+}
+
+test("put 성공 뒤 실제 abort · quota 주입 · no-op · 완료 통지 유실", async t => {
+  const { page } = await session(t);
+  const result = await page.evaluate(async () => {
+    const { K, open, attempt, interceptPut } = window.lab;
+    const db = await open({ initial: { [K.current]: "broken", [K.settings]: "null" } });
+    const old = db.display;
+    let puts = 0;
+    const restore = interceptPut((_store, tx) => {
+      puts++;
+      tx.abort();
+    });
+    let plans = 0;
+    const increment = read => ({
+      writes: { [K.records]: (read(K.records).value ?? 0) + 1, [K.current]: null },
+      value: ++plans,
+    });
+    const aborted = await attempt(() => db.operation(increment).run());
+    const published = db.display;
+    restore();
+    const disk = await db.refresh();
+    const orig = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      throw new DOMException("injected", "QuotaExceededError");
+    };
+    const quota = await attempt(() => db.operation(increment).run());
+    IDBObjectStore.prototype.put = orig;
+    const afterQuota = await db.refresh();
+    const count = interceptPut(() => puts++);
+    const op = db.operation(increment, new Map(), () => "first");
+    const first = await op.run();
+    const fresh = await open(); // a new connection has only the ID, as after a lost response
+    const confirmed = await fresh.confirm(op.id);
+    const replay = await op.run();
+    const noop = await db.operation(() => ({ writes: { [K.records]: 1, [K.current]: null } })).run();
+    const after = await fresh.operation(() => ({ writes: { [K.settings]: false } })).run();
+    const displaced = await attempt(() => fresh.confirm(op.id));
+    const known = await op.run();
+    count();
+    return {
+      old,
+      aborted,
+      published,
+      disk,
+      quota,
+      afterQuota,
+      first,
+      confirmed,
+      replay,
+      noop,
+      after,
+      displaced,
+      known,
+      puts,
+      plans,
+    };
+  });
+  assert.equal(result.aborted.error, "abort");
+  assert.deepEqual(result.published, result.old);
+  assert.deepEqual(result.disk, result.old);
+  assert.equal(result.quota.error, "quota");
+  assert.deepEqual(result.afterQuota, result.old);
+  assert.equal(result.confirmed.outcome, "first");
+  assert.deepEqual(result.confirmed.head, result.first.head);
+  assert.deepEqual(result.replay, result.first);
+  assert.deepEqual(result.noop.head, result.confirmed.head);
+  assert.deepEqual(JSON.parse(result.noop.head.raw["sudoku.unreadable"]), [
+    { key: "sudoku.current", reason: "json", text: "broken" },
+  ]);
+  assert.equal(result.after.head.rev.n, 2);
+  assert.equal(result.after.head.raw["sudoku.records"], "1");
+  assert.equal(result.displaced.error, "unconfirmed"); // the ID alone cannot prove a displaced receipt
+  assert.deepEqual(result.known, result.first); // the tab that saw complete keeps its result without re-planning
+  assert.equal(result.puts, 3);
+  assert.equal(result.plans, 3);
+});
+
+test("명시적 동시 초기화 · 누락된 head 재생성 차단 · 손상 및 epoch", async t => {
+  const { page } = await session(t);
+  const state = await page.evaluate(async () => {
+    const { open, K, attempt, damage } = window.lab;
+    const missing = await attempt(() => open());
+    // The probe's aborted upgrade must leave no database behind: nothing is created by looking.
+    const probed = (await indexedDB.databases()).map(info => info.name);
+    const raw = { [K.current]: ' { "v" : 7 } ', [K.settings]: "null" };
+    const starts = await Promise.all([open({ initial: raw }), open({ initial: raw, tab: "B" })]);
+    const unlike = await Promise.all(
+      ["first", "other"].map(text =>
+        attempt(async () => (await open({ name: "other-seed", initial: { [K.current]: text } })).display)
+      )
+    );
+    const wrong = await attempt(() => open({ epoch: "wrong" }));
+    const db = starts[0],
+      initial = db.display;
+    await damage(h => {
+      delete h.raw[K.settings];
+      return h;
+    });
+    const partial = await attempt(() => db.operation(() => ({ writes: { [K.settings]: true } })).run());
+    await damage(h => {
+      delete h.rev;
+      return h;
+    });
+    const format = await attempt(() => db.refresh());
+    await damage(() => undefined);
+    const gone = await attempt(() => db.refresh());
+    const reset = await attempt(() => open({ initial: {} }));
+    return {
+      missing,
+      probed,
+      raw,
+      initial,
+      other: starts[1].display,
+      unlike,
+      wrong,
+      partial,
+      format,
+      gone,
+      reset,
+      display: db.display,
+    };
+  });
+  assert.equal(state.missing.error, "missing-head");
+  assert.deepEqual(state.probed, []);
+  assert.deepEqual(state.initial.raw, state.raw);
+  assert.deepEqual(state.other, state.initial);
+  assert.deepEqual(state.unlike.map(r => r.error ?? "ok").sort(), ["initial-conflict", "ok"]);
+  assert.equal(state.wrong.error, "epoch");
+  assert.equal(state.partial.error, "partial-head");
+  assert.equal(state.format.error, "format");
+  assert.equal(state.gone.error, "missing-head");
+  assert.equal(state.reset.error, "missing-head");
+  assert.deepEqual(state.display, state.initial);
+});
+
+test("실제 blocked/versionchange · 대기 중 취소 · 제한 환경", async t => {
+  const { page } = await session(t);
+  const result = await page.evaluate(async () => {
+    const { open, options, attempt, nativeOpen, K } = window.lab;
+    localStorage.setItem("other.score", "17");
+    localStorage.setItem(K.current, "legacy");
+    Object.defineProperty(navigator, "locks", {
+      get() {
+        throw Error("locks denied");
+      },
+    });
+    const denied = await attempt(() =>
+      open({
+        initial: {},
+        factory: {
+          open() {
+            throw new DOMException("denied", "SecurityError");
+          },
+        },
+      })
+    );
+    const db = await open({ initial: { [K.current]: "123" } });
+    const blocker = await nativeOpen();
+    // A real higher-version request through the open boundary forces blocked even for schema v1.
+    const blocked = await attempt(() => open({ factory: { open: () => indexedDB.open(options.name, 2) } }));
+    const retired = await attempt(() => db.refresh());
+    const controller = new AbortController();
+    const pending = attempt(() => open({ signal: controller.signal }));
+    controller.abort();
+    const cancelled = await pending;
+    blocker.close();
+    const reopened = await open(); // queued after the abandoned upgrade/open
+    const before = reopened.display;
+    localStorage.setItem(K.current, "changed");
+    localStorage.removeItem(K.current);
+    const after = await reopened.refresh();
+    const live = new AbortController();
+    const leaving = await open({ signal: live.signal });
+    const queued = attempt(() => leaving.operation(() => ({ writes: { [K.current]: 456 } })).run());
+    live.abort();
+    return {
+      denied,
+      blocked,
+      retired,
+      cancelled,
+      queued: await queued,
+      before,
+      after,
+      last: await reopened.refresh(),
+      other: localStorage.getItem("other.score"),
+    };
+  });
+  for (const [key, code] of Object.entries({
+    denied: "open",
+    blocked: "blocked",
+    retired: "versionchange",
+    cancelled: "cancelled",
+    queued: "cancelled",
+  }))
+    assert.equal(result[key].error, code);
+  assert.deepEqual(result.after, result.before);
+  assert.deepEqual(result.last, result.before);
+  assert.equal(result.other, "17");
+});
+
+test("put 성공 후 complete 전 실제 탭을 닫으면 이전 head 전체 보존", async t => {
+  const { context, page } = await session(t);
+  const before = await page.evaluate(async () => {
+    window.authority = await window.lab.open({ initial: window.lab.initial() });
+    return window.authority.display;
+  });
+  const writer = await tab(context);
+  let arrived;
+  const pending = new Promise(resolve => {
+    arrived = resolve;
+  });
+  await writer.exposeFunction("putReached", arrived);
+  await writer.evaluate(async () => {
+    const { open, K, interceptPut } = window.lab;
+    const db = await open({ tab: "B" });
+    interceptPut(store => {
+      // Keep this transaction active until the test driver closes the tab.
+      const hold = () => {
+        store.get("head").onsuccess = hold;
+      };
+      hold();
+      void window.putReached();
+    });
+    window.inFlight = db.operation(() => ({ writes: { [K.current]: null, [K.library]: null, [K.records]: 1 } })).run();
+  });
+  await pending;
+  await writer.close();
+  const disk = await page.evaluate(() => window.authority.refresh());
+  assert.deepEqual(disk, before);
+});
+
+// SAVE-01A의 12조합(공유·지연·rev 먼저·attempts 먼저 × 세 유형)은 tests/unit/save-race에서 기존 저장소의 결함을 재현한다.
+// 새 권위에는 부분 전파가 없다(head 한 레코드). 남는 축은 B가 A의 커밋을 보았는가와 두 쓰기가 겹치는가다.
+test("신규 권위: 두 탭의 동일 완료·서로 다른 완료·같은 칸 guard를 지연·갱신·동시 일정에서 모두 지킨다", async t => {
+  const { context, page: a } = await session(t);
+  const b = await tab(context);
+  const open = (page, name, tabId, seed) =>
+    page.evaluate(
+      async ([name, tabId, seed]) => {
+        const { open, initial, K } = window.lab;
+        window.dbs ??= {};
+        window.seen ??= {};
+        const db = await open({ name, tab: tabId, ...(seed ? { initial: initial() } : {}) });
+        window.dbs[name] = db;
+        // The screen's guard basis is what this tab displayed before either write.
+        window.seen[name] = new Map([[K.current, db.display.raw[K.current]]]);
+        return db.display.rev;
+      },
+      [name, tabId, seed]
+    );
+  const write = (page, name, kind, refresh) =>
+    page.evaluate(
+      async ([name, kind, refresh]) => {
+        const { plan, inert, attempt, duplicate } = window.lab;
+        const db = window.dbs[name];
+        if (refresh) await db.refresh();
+        const r = await attempt(() => db.operation(plan(inert, window.tabId, kind), window.seen[name]).run());
+        return { error: r.error ?? null, duplicate: r.value ? duplicate(r.value) : null };
+      },
+      [name, kind, refresh]
+    );
+  await a.evaluate(() => (window.tabId = "A"));
+  await b.evaluate(() => (window.tabId = "B"));
+  for (const kind of ["same", "different", "guard"]) {
+    for (const order of ["stale", "refreshed", "concurrent"]) {
+      const name = `race-${kind}-${order}`;
+      assert.deepEqual(await open(a, name, "A", true), { n: 0, tab: "" });
+      assert.deepEqual(await open(b, name, "B", false), { n: 0, tab: "" });
+      let results;
+      if (order === "concurrent") results = await Promise.all([write(a, name, kind), write(b, name, kind)]);
+      else {
+        const first = await write(a, name, kind);
+        results = [first, await write(b, name, kind, order === "refreshed")];
+      }
+      const final = await a.evaluate(async name => {
+        const head = await window.dbs[name].refresh();
+        return { rev: head.rev, facts: window.lab.facts(head.raw) };
+      }, name);
+      const label = `${kind}/${order}`;
+      const errors = results.map(r => r.error);
+      if (kind === "guard") {
+        // Exactly one writer of the shown text wins; the other is refused, never silently overwritten.
+        assert.deepEqual([...errors].sort(), ["conflict", null], label);
+        assert.equal(final.facts.current, errors[0] === null ? "A" : "B", label);
+        assert.equal(final.rev.n, 1, label);
+        continue;
+      }
+      // A stale-revision refusal would also stop the defect; completions must still succeed.
+      assert.deepEqual(errors, [null, null], label);
+      if (kind === "same") {
+        assert.deepEqual(results.map(r => r.duplicate).sort(), [false, true], label);
+        assert.equal(final.facts.wins, 1, label);
+        assert.equal(final.facts.history, 1, label);
+        assert.equal(final.rev.n, 1, label); // the duplicate is a no-op
+      } else {
+        assert.deepEqual(
+          results.map(r => r.duplicate),
+          [false, false],
+          label
+        );
+        assert.deepEqual([...final.facts.done].sort(), ["lab-0", "lab-1"], label);
+        assert.equal(final.facts.wins, 2, label);
+        assert.equal(final.facts.history, 2, label);
+        assert.deepEqual(final.facts.library, [], label);
+        assert.equal(final.rev.n, 2, label);
+      }
+    }
+  }
+});
+
+// 위 단언의 검출력: B가 트랜잭션의 최신 head 대신 자기 표시본으로 계획하는 변이는 기존 결함을 그대로 되살린다.
+test("검출력: 표시본으로 계획하는 변이는 중복 판정·완료 손실·guard 덮어쓰기를 되살린다", async t => {
+  const { page } = await session(t);
+  const mutated = await page.evaluate(async () => {
+    const { open, initial, plan, inert, planHead, facts, duplicate, K } = window.lab;
+    const out = {};
+    for (const kind of ["same", "different", "guard"]) {
+      const name = "mutant-" + kind;
+      const a = await open({ name, initial: initial() });
+      const b = await open({ name, tab: "B" });
+      const stale = b.display;
+      const seen = new Map([[K.current, stale.raw[K.current]]]);
+      await a.operation(plan(inert, "A", kind), seen).run();
+      // The mutant engine: plan B on the display snapshot, then publish over the committed head.
+      let r;
+      try {
+        r = planHead(stale, "B", "mutant", seen, plan(inert, "B", kind), () => "ok");
+      } catch (error) {
+        r = { error: error.code };
+      }
+      out[kind] = {
+        error: r.error ?? null,
+        duplicate: r.value ? duplicate(r) : null,
+        facts: r.head && facts(r.head.raw),
+      };
+      a.close();
+      b.close();
+    }
+    return out;
+  });
+  assert.equal(mutated.same.duplicate, false); // the second tab believes it finished first
+  assert.equal(mutated.different.facts.wins, 1); // A's win is lost
+  assert.deepEqual(mutated.different.facts.library, ["lab-0"]); // and A's finished game returns
+  assert.equal(mutated.guard.error, null); // B overwrites A's cell without a conflict
+  assert.equal(mutated.guard.facts.current, "B");
+});
+
+// 엔진이 받을 complete/abort 통지를 실제 트랜잭션에서 지운다. 저장소에는 실제 결과가 남고 엔진만 모른다.
+test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면 다시 계획하지 않는다", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, K, attempt } = window.lab;
+    const db = await open({ name: "unknown", initial: { [K.records]: "0" }, deadline: 300 });
+    const other = await open({ name: "unknown", tab: "B" });
+    let plans = 0;
+    const inc = read => {
+      plans++;
+      return { writes: { [K.records]: (read(K.records).value ?? 0) + 1 } };
+    };
+    // One-shot hooks on the next readwrite transaction (only the engine under test creates one).
+    const nextWrite = hook => {
+      const original = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (...args) {
+        const tx = original.apply(this, args);
+        if (args[1] === "readwrite") {
+          IDBDatabase.prototype.transaction = original;
+          hook(tx);
+        }
+        return tx;
+      };
+    };
+    const mute = (tx, type) => Object.defineProperty(tx, "on" + type, { set() {}, get: () => null });
+    const abortAfterPut = tx => {
+      mute(tx, "abort");
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        IDBObjectStore.prototype.put = put;
+        const request = put.apply(this, args);
+        request.addEventListener("success", () => tx.abort());
+        return request;
+      };
+    };
+    const records = async () => (await other.refresh()).raw[K.records];
+    const step = async (label, arrange, between) => {
+      const op = db.operation(inc);
+      nextWrite(arrange);
+      const first = await attempt(() => op.run());
+      const stored = await records();
+      const unknownState = op.state;
+      if (between) await other.operation(between).run();
+      const second = await attempt(() => op.run());
+      return {
+        label,
+        first: first.error,
+        unknownState,
+        stored,
+        second: second.error ?? second.value.outcome ?? "ran",
+        state: op.state,
+        records: await records(),
+        plans,
+      };
+    };
+    const out = [];
+    // committed, complete event lost → own receipt proves success, no second plan
+    out.push(await step("applied", tx => mute(tx, "complete")));
+    // aborted, abort event lost → unchanged next revision proves failure, plan again on the latest head
+    out.push(await step("aborted", abortAfterPut));
+    // aborted unseen, then another commit took the next revision → still provably not applied
+    out.push(await step("aborted-then-other", abortAfterPut, () => ({ writes: { [K.settings]: true } })));
+    // committed unseen, then another commit → ambiguous from a single receipt: refuse, never re-plan
+    out.push(
+      await step(
+        "applied-then-other",
+        tx => mute(tx, "complete"),
+        () => ({ writes: { [K.settings]: false } })
+      )
+    );
+    // The last step left an unresolved operation on db: a new operation is held without planning or writing.
+    const plansBefore = plans;
+    const held = await attempt(() => db.operation(inc).run());
+    const heldPlanned = plans - plansBefore;
+    const heldStored = await records();
+    // The deadline and abort checks below need a connection with nothing unresolved.
+    const fresh = await open({ name: "unknown", tab: "C", deadline: 300 });
+    const op = fresh.operation(inc);
+    // Kept open past the deadline before commit: abort() succeeds, so the failure is definite.
+    nextWrite(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        IDBObjectStore.prototype.put = put;
+        const request = put.apply(this, args);
+        const hold = () => {
+          this.get("head").onsuccess = hold;
+        };
+        request.addEventListener("success", hold);
+        return request;
+      };
+    });
+    const late = await attempt(() => op.run());
+    const lateState = op.state;
+    const lateStored = await records();
+    await op.run();
+    return { out, held, heldPlanned, heldStored, late, lateState, lateStored, final: await records(), plans };
+  });
+  const [applied, aborted, abortedOther, ambiguous] = r.out;
+  for (const step of r.out) {
+    assert.equal(step.first, "unconfirmed", step.label);
+    assert.equal(step.unknownState, "unknown", step.label);
+  }
+  assert.deepEqual([applied.stored, applied.second, applied.state, applied.plans], ["1", "ok", "applied", 1]);
+  assert.deepEqual(
+    [aborted.stored, aborted.second, aborted.state, aborted.records, aborted.plans],
+    ["1", "ran", "applied", "2", 3]
+  );
+  assert.deepEqual(
+    [abortedOther.stored, abortedOther.state, abortedOther.records, abortedOther.plans],
+    ["2", "applied", "3", 5]
+  );
+  assert.deepEqual(
+    [ambiguous.stored, ambiguous.second, ambiguous.state, ambiguous.records, ambiguous.plans],
+    ["4", "unconfirmed", "unknown", "4", 6]
+  );
+  // An unresolved operation holds new writes on its connection (see the next test for the full contract).
+  assert.deepEqual([r.held.error, r.heldPlanned, r.heldStored], ["held", 0, "4"]);
+  assert.deepEqual([r.late.error, r.lateState, r.lateStored], ["timeout", "idle", "4"]);
+  assert.deepEqual([r.final, r.plans], ["5", 8]);
+});
+
+test("연결 정리: 진행 중 close는 확정 실패이며 다른 연결과 저장소는 그대로다", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, K, attempt, interceptPut } = window.lab;
+    const db = await open({ name: "closing", initial: { [K.records]: "0" } });
+    const other = await open({ name: "closing", tab: "B" });
+    let release;
+    const reached = new Promise(resolve => (release = resolve));
+    const restore = interceptPut(store => {
+      restore();
+      const hold = () => {
+        store.get("head").onsuccess = hold;
+      };
+      hold();
+      release();
+    });
+    const op = db.operation(() => ({ writes: { [K.records]: 1 } }));
+    const inFlight = attempt(() => op.run());
+    await reached;
+    db.close();
+    const closed = await inFlight;
+    const state = op.state;
+    const again = await attempt(() => op.run());
+    const refresh = await attempt(() => db.refresh());
+    const fresh = await attempt(() => db.operation(() => null).run());
+    const stored = (await other.refresh()).raw[K.records];
+    const written = await other.operation(() => ({ writes: { [K.records]: 2 } })).run();
+    return { closed, state, again, refresh, fresh, stored, written: written.head.raw[K.records] };
+  });
+  assert.deepEqual(
+    [r.closed.error, r.state, r.again.error, r.refresh.error, r.fresh.error],
+    ["closed", "idle", "closed", "closed", "closed"]
+  );
+  assert.deepEqual([r.stored, r.written], ["0", "2"]);
+});
+
+// The hold is per connection and per unresolved operation. It never plans or writes; it only refuses to start.
+test("불명확한 작업이 남으면 같은 연결의 신규 쓰기를 보류하고 같은 작업의 확인·정산은 허용한다", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, K, attempt } = window.lab;
+    const db = await open({ name: "hold", initial: { [K.records]: "0" }, deadline: 300 });
+    const other = await open({ name: "hold", tab: "B" });
+    let plans = 0;
+    const inc = read => {
+      plans++;
+      return { writes: { [K.records]: (read(K.records).value ?? 0) + 1 } };
+    };
+    const nextWrite = hook => {
+      const original = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (...args) {
+        const tx = original.apply(this, args);
+        if (args[1] === "readwrite") {
+          IDBDatabase.prototype.transaction = original;
+          hook(tx);
+        }
+        return tx;
+      };
+    };
+    const mute = (tx, type) => Object.defineProperty(tx, "on" + type, { set() {}, get: () => null });
+    const abortAfterPut = tx => {
+      mute(tx, "abort");
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        IDBObjectStore.prototype.put = put;
+        const request = put.apply(this, args);
+        request.addEventListener("success", () => tx.abort());
+        return request;
+      };
+    };
+    const stored = async () => (await other.refresh()).raw[K.records];
+    const out = {};
+    // Run `arrange` on the next transaction so the first run() ends unknown; `late` is created before and run after.
+    const unknown = async (arrange, between) => {
+      const late = db.operation(inc);
+      const op = db.operation(inc);
+      nextWrite(arrange);
+      const first = await attempt(() => op.run());
+      if (between) await other.operation(between).run();
+      return { op, late, first: first.error };
+    };
+
+    // 1. committed, complete lost. The waiting operation is held; refresh, confirm and the operation's own run work.
+    let s = await unknown(tx => mute(tx, "complete"));
+    let before = plans;
+    out.applied = {
+      first: s.first,
+      held: (await attempt(() => s.late.run())).error,
+      heldAgain: (await attempt(() => db.operation(inc).run())).error,
+      heldState: s.late.state,
+      planned: plans - before,
+      stored: await stored(),
+      refresh: (await attempt(() => db.refresh())).error ?? null,
+      confirm: (await attempt(() => db.confirm(s.op.id))).value?.outcome,
+      settled: (await attempt(() => s.op.run())).value?.outcome,
+      state: s.op.state,
+      planned2: plans - before,
+    };
+    out.applied.released = (await attempt(() => s.late.run())).error ?? "ran";
+    out.applied.releasedStored = await stored();
+
+    // 2. aborted, abort lost: proven not applied, so the operation's own run plans again; then the hold ends.
+    s = await unknown(abortAfterPut);
+    before = plans;
+    out.aborted = {
+      first: s.first,
+      held: (await attempt(() => s.late.run())).error,
+      planned: plans - before,
+      stored: await stored(),
+      settled: (await attempt(() => s.op.run())).value?.outcome ?? "ran",
+      plannedSettle: plans - before,
+    };
+    out.aborted.released = (await attempt(() => s.late.run())).error ?? "ran";
+    out.aborted.releasedStored = await stored();
+
+    // 3. committed, complete lost, then another commit moved on: ambiguous. Stays held; nothing is planned.
+    s = await unknown(
+      tx => mute(tx, "complete"),
+      () => ({ writes: { [K.settings]: true } })
+    );
+    await other.operation(() => ({ writes: { [K.settings]: false } })).run();
+    before = plans;
+    const heldStored = await stored();
+    out.ambiguous = {
+      first: s.first,
+      held: (await attempt(() => s.late.run())).error,
+      settled: (await attempt(() => s.op.run())).error,
+      confirm: (await attempt(() => db.confirm(s.op.id))).error,
+      heldAgain: (await attempt(() => s.late.run())).error,
+      refresh: (await attempt(() => db.refresh())).error ?? null,
+      state: s.op.state,
+      planned: plans - before,
+      unchanged: heldStored === (await stored()),
+    };
+    // A reconnect forgets the hold: carrying the operation across it is the B2 integration's job.
+    db.close();
+    const again = await open({ name: "hold", tab: "A", deadline: 300 });
+    out.reconnect = {
+      closed: (await attempt(() => s.late.run())).error,
+      confirm: (await attempt(() => again.confirm(s.op.id))).error,
+      fresh: (await attempt(() => again.operation(inc).run())).error ?? "ran",
+    };
+    again.close();
+    other.close();
+
+    // 4. in flight: an operation already running when another becomes unknown is neither blocked nor aborted. It
+    // displaces the receipt, so the first stays unresolved and the next new operation is held.
+    const db2 = await open({ name: "hold2", initial: { [K.records]: "0" }, deadline: 300 });
+    const peer = await open({ name: "hold2", tab: "B" });
+    const op = db2.operation(inc);
+    nextWrite(tx => mute(tx, "complete"));
+    const first = op.run().then(
+      () => null,
+      error => error.code
+    );
+    const running = db2.operation(inc);
+    const flight = attempt(() => running.run());
+    out.flight = {
+      first: await first,
+      running: (await flight).error ?? "ran",
+      state: [op.state, running.state],
+      stored: (await peer.refresh()).raw[K.records],
+      held: (await attempt(() => db2.operation(inc).run())).error,
+      settled: (await attempt(() => op.run())).error,
+    };
+    db2.close();
+    peer.close();
+    return out;
+  });
+  const a = r.applied;
+  assert.deepEqual(
+    [a.first, a.held, a.heldAgain, a.heldState, a.planned, a.stored],
+    ["unconfirmed", "held", "held", "idle", 0, "1"]
+  );
+  assert.deepEqual([a.refresh, a.confirm, a.settled, a.state, a.planned2], [null, "ok", "ok", "applied", 0]);
+  assert.deepEqual([a.released, a.releasedStored], ["ran", "2"]);
+  const b = r.aborted;
+  assert.deepEqual([b.first, b.held, b.planned, b.stored], ["unconfirmed", "held", 0, "2"]);
+  assert.deepEqual([b.settled, b.plannedSettle, b.released, b.releasedStored], ["ran", 1, "ran", "4"]);
+  const c = r.ambiguous;
+  assert.deepEqual(
+    [c.first, c.held, c.settled, c.confirm, c.heldAgain, c.refresh, c.state, c.planned, c.unchanged],
+    ["unconfirmed", "held", "unconfirmed", "unconfirmed", "held", null, "unknown", 0, true]
+  );
+  assert.deepEqual([r.reconnect.closed, r.reconnect.confirm, r.reconnect.fresh], ["closed", "unconfirmed", "ran"]);
+  const d = r.flight;
+  assert.deepEqual([d.first, d.running, d.state, d.stored], ["unconfirmed", "ran", ["unknown", "applied"], "2"]);
+  assert.deepEqual([d.held, d.settled], ["held", "unconfirmed"]);
+});
