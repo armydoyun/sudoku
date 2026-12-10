@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01 — 다중 탭 저장 일관성 안정화 ([설계서](../SAVE_01_BLUEPRINT.md)) |
-| Status | SAVE-01A A0 착수. #135 및 #136 병합 확인, 정식 시험은 첫 푸시와 Draft PR 생성 후 시작 |
+| Status | SAVE-01A A3 실험 완료. A4 보고서 작성 중 |
 | Base SHA | `c8e830bc5488e083f03202d37caab58e8ea8b745` (08A PR #135 병합) · A 세션 시작 main `e84465f11fc9bd94450755122ed7f6dba66d0f55` (#136) |
 | 다음 | SAVE-01A 기준선·프로토콜 검증 → 조율자 승인 후 B/C. AICO-08B/C·09 및 UI-03~06 보류 |
 
@@ -20,3 +20,5 @@
 - A1 완료 · 원본 08A job의 storage:238 오류와 bfb0a8f…e84465f 문서 전용 차이를 확인했다. startup preview 직후 동기 session 초기화, quarantine의 직접 쓰기, 백업의 localStorage 키 열거, 잠금 요청 거절 후 재실행을 확인했다. 결과표는 A4에 통합한다.
 
 - A2 완료 · 동일 시도, 서로 다른 완료와 보관함, 같은 칸 guard에 대해 4개 전파 일정 × 3개 사례를 실행했다. 전파 보류 시 직렬 잠금에서도 두 완료의 wins/history가 1, guard는 두 번 ok. Chromium 동일 부하에서 기존/PoC 각각 80+20+20회, 이번 표본의 실패 0건. 08A 원본 결과와 별도.
+
+- A3 완료 · 실제 IndexedDB abort 및 put 성공 뒤 탭 종료에서 원본 보존, 완료 뒤 같은 시도 재실행 무변경 확인. B는 비협력 작성자가 검사 뒤 쓴 값을 덮었다. C는 단일 권위 경계 안에서만 성립한다. 혼용·migration·제한 환경 정책은 조율자 결정 대기.
