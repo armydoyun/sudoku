@@ -23,7 +23,7 @@ const TEXT = {
 
 /**
  * @param {{
- *   store: import("../app/store.js").Store,
+ *   store: import("../app/idb-store.js").SessionStore,
  *   announce: (text: string) => void,
  *   onBackup: () => Promise<boolean>,
  *   onTakeOver: () => Promise<boolean>,

@@ -19,7 +19,7 @@ export const libraryValue = (games, keep) =>
 
 /**
  * 한 저장 세션(store) 위의 읽기 정책. 호출 순서(저널 복구 → 읽기)와 보호 알림 시점은 호출자가 정한다
- * @param {{ store: import("./store.js").Store, onQuarantined: () => void }} deps
+ * @param {{ store: import("./idb-store.js").SessionStore, onQuarantined: () => void }} deps
  *   onQuarantined: 읽지 못한 원문을 따로 남긴 뒤(전환이 끝난 다음 비동기로) 한 번 불린다. 화면에 알릴지는 호출자가 정한다
  */
 export const createPersistence = ({ store, onQuarantined }) => {

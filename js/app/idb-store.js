@@ -373,3 +373,5 @@ export function createIdbStore(authority, tab) {
     },
   };
 }
+
+/** @typedef {import("./store.js").Store | ReturnType<typeof createIdbStore>} SessionStore */

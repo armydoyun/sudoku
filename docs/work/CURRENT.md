@@ -37,6 +37,7 @@
 - [SAVE-01B2A 결과](../SAVE_01B2A_RESULT.md)에 소비자 계약, 제품 진입점과 남은 검증을 정리했다.
 - readonly export와 확인본 fallback, import의 실제 최신 키·격리 병합, v1/v2와 500/50/20, 완료 UI 및 원래 진입점의 Chromium 표적 검사를 통과했다.
 - 재시도 중 이전 작업의 complete 응답이 유실되고 같은 ID의 후속 작업이 들어오는 경합을 보완했다. 양쪽 작업의 정산을 고정하는 Chromium 회귀를 추가했다.
+- 연습 상태의 기존 콜백 시그니처를 유지하고, 모듈 계약이 검출한 타입 참조 순환을 제거했다. 표적 학습 시험과 모듈 계약 35개가 통과했다.
 - 최종 lint/typecheck/format/unit/browser/build/build:pages와 GitHub Actions 확인 뒤 Draft를 해제하고 독립 검토를 기다린다.
 
 ## 결정 및 남은 위험

@@ -424,4 +424,4 @@ export const createStore = ({ area, locks = null, tab }) => {
   };
 };
 
-/** @typedef {ReturnType<typeof createStore> | ReturnType<typeof import("./idb-store.js").createIdbStore>} Store */
+/** @typedef {ReturnType<typeof createStore>} Store */

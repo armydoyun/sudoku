@@ -17,7 +17,7 @@ const list = value => (Array.isArray(value) ? value : []);
 
 /**
  * 마지막으로 확인한 head에서 읽는 경우나 미확정 완료를 재생할 수 없는 경우 complete가 false다.
- * @param {import("./store.js").Store} store
+ * @param {import("./idb-store.js").SessionStore} store
  * @param {(data: Record<string, unknown>) => void} overlay
  */
 export const snapshotBackup = async (store, overlay) => {
@@ -54,7 +54,7 @@ export const snapshotBackup = async (store, overlay) => {
 };
 
 /**
- * @param {import("./store.js").Store} store
+ * @param {import("./idb-store.js").SessionStore} store
  * @param {(data: Record<string, unknown>) => void} overlay
  */
 export const downloadBackup = async (store, overlay) => {
@@ -78,7 +78,7 @@ export const downloadBackup = async (store, overlay) => {
  * 백업으로 바꾼다: 지금 저장된 설정·기록·진행을 지우고 백업의 것을 넣는다(다른 게임·다른 키는 건드리지 않는다).
  * 한 번의 전환(저널)으로 쓰므로 도중에 거절되거나 창이 닫혀도 반만 바뀐 채로 남지 않는다.
  * 따로 남겨 둔 읽지 못한 원문(sudoku.unreadable)은 백업의 것과 합친다
- * @param {import("./store.js").Store} store
+ * @param {import("./idb-store.js").SessionStore} store
  * @param {Record<string, unknown>} data
  * @returns {Promise<boolean>} 모두 저장했는가
  */
@@ -110,7 +110,7 @@ export const restoreBackup = async (store, data) => {
 /**
  * 판 저장본 v4로 처음 다시 쓰기 전에, 예전(v3) 판 저장본(진행 중·보관함·해법 연습)을 한 번만 따로 남긴다.
  * 바뀐 메모 규칙으로 옮기다 문제가 생겨도 원래 값을 되찾을 수 있게 — 이미 남겼으면 다시 쓰지 않는다(백업에 담지 않는 키)
- * @param {import("./store.js").Store} store
+ * @param {import("./idb-store.js").SessionStore} store
  */
 export const preserveLegacySaves = store =>
   store.transaction(read => {

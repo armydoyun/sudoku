@@ -22,7 +22,7 @@ import { normalizeSettings } from "./settings.js";
 import { KEYS, parseStored } from "./storage.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
-/** @typedef {import("./store.js").Store} Store */
+/** @typedef {import("./idb-store.js").SessionStore} Store */
 /** @typedef {import("./storage.js").ReadResult} ReadResult */
 /** @typedef {ReturnType<typeof import("./persistence.js").createPersistence>} Persistence */
 /** @typedef {ReturnType<typeof import("./practice-slots.js").createPracticeSlots>} PracticeSlots */

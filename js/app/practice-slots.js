@@ -24,7 +24,7 @@ export const isPracticeMark = v =>
 
 /**
  * 한 저장 세션(store) 위의 학습 슬롯 정책
- * @param {{ store: import("./store.js").Store }} deps
+ * @param {{ store: import("./idb-store.js").SessionStore }} deps
  */
 export const createPracticeSlots = ({ store }) => {
   /**
@@ -45,8 +45,9 @@ export const createPracticeSlots = ({ store }) => {
   /**
    * 그 해법 연습을 한 번 이상 끝냈는가: 끝내면 practiced: true를 적고, 푸는 중인 판을 저장할 때도 그 표시를 이어 적는다.
    * (예전 저장: 판 번호가 차례였을 때는 끝내면 next가, 다음 예제를 푸는 중이면 seed가 1 이상이었다)
+   * @param {string} id @param {(key: string) => ReadResult} read
    */
-  const practiced = (/** @type {string} */ id, read = store.read) => {
+  const readPracticed = (id, read) => {
     const raw = read(practiceKey(id)).value;
     if (!raw || typeof raw !== "object") return false;
     const r = /** @type {Record<string, unknown>} */ (raw);
@@ -54,6 +55,8 @@ export const createPracticeSlots = ({ store }) => {
     const n = "next" in r ? r.next : r.seed;
     return typeof n === "number" && n >= 1;
   };
+
+  const practiced = (/** @type {string} */ id) => readPracticed(id, store.read);
 
   /** 따라 하며 배우기 단계의 판이면 그 단계(TUTORIAL 안 번호), 아니면 -1 @param {Game} g */
   const lessonOf = g => lessonIndex(origins.get(g));
@@ -74,7 +77,7 @@ export const createPracticeSlots = ({ store }) => {
     const at = lessonOf(g);
     if (at >= 0) return { ...serializeGame(g), example: lessonExample(TUTORIAL[at]), origin };
     if (!g.practice) return serializeGame(g);
-    return { ...serializeGame(g), practiced: practiced(g.practice, read), ...(origin ? { origin } : {}) };
+    return { ...serializeGame(g), practiced: readPracticed(g.practice, read), ...(origin ? { origin } : {}) };
   };
 
   /**
