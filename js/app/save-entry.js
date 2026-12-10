@@ -132,7 +132,13 @@ export async function startSave(input) {
     if (marker.state !== "present" || marker.epoch !== epoch) return held(input, evidence, "marker-changed");
     const store = createIdbStore(authority, tab);
     ready = true;
-    return { kind: /** @type {const} */ ("idb"), store, close: authority.close };
+    // Restart report and explicit decisions about other documents' operation records. Nothing here runs by itself.
+    const intents = {
+      list: () => authority.inspectIntents(),
+      resolve: (/** @type {string} */ id, /** @type {"revoke" | "acknowledge"} */ decision) =>
+        authority.resolveIntent(id, decision),
+    };
+    return { kind: /** @type {const} */ ("idb"), store, close: authority.close, intents };
   } catch {
     return held(input, evidence, "startup-read");
   } finally {
