@@ -4,14 +4,15 @@
 | --- | --- |
 | Task | SAVE-01B2B2 — 영속 작업 증거와 재시작 복구 ([설계](../SAVE_01B2_BLUEPRINT.md) §4.3) |
 | 기준 main | `38c109f105036fbb91dc3fb9c26881e89ecabf5f` (#141 병합, main CI 성공 확인) |
-| 상태 | R2 엔진 구현 중(체크포인트 1): 별도 최소 레코드 방식, 기존 B1/B2A 시험 적응 완료 |
-| 다음 | R0 결정적 재현 시험 · R1 PoC 측정 · R3 orphan 경쟁 · R4 복구 내보내기 입력 · 결과 문서 |
+| 상태 | R0~R5 구현·표적 검증 완료(브라우저 270 통과, 변이 5종 검출). 최종 HEAD 전체 검증과 CI 확인 대기 |
+| 다음 | all checks pass 확인 뒤 Draft 해제, 조율자 독립 검토 대기(B2B3 임의 착수 금지) |
 
 ## B2B2 선택 요약
 
 - 후보 C(IDB 내부)에서 **같은 `save` 저장소의 작업별 최소 레코드 `intent:<id>`**를 선택한다. 스키마·DB 버전 변경이 없고 head를 복제하지 않는다.
 - 쓰기 전에 `pending`을 먼저 커밋하고, 계획·guard·head put은 같은 트랜잭션에서 레코드를 `committed`(또는 head 불변의 `noop`)로 바꾼다. 레코드가 `pending`일 때만 커밋할 수 있으므로 폐기(`revoked`)와 늦은 커밋은 IDB 트랜잭션 순서로 원자적으로 갈린다.
-- 상세와 비교는 [SAVE-01B2B2 결과](../SAVE_01B2B2_RESULT.md)(작성 중).
+- 재시작 보고(`inspectIntents`)와 명시적 `resolveIntent`(revoke/acknowledge)는 자동 호출·UI가 없다. 복구 내보내기 입력(`memoryRecovery`·`snapshotRecovery`)은 IDB·전환 원본·메모리를 병합하지 않고 나란히 둔다.
+- 비교·변이·한계·B2B3 인수인계와 승인 항목은 [SAVE-01B2B2 결과](../SAVE_01B2B2_RESULT.md).
 
 ## 이전 작업(B2B1) 기록
 

@@ -63,7 +63,7 @@ export const RECOVERY_FORMAT = "sudoku-recovery";
  * `memory`(이 탭에만 있던 저장되지 않은 값). 실제 파일 형식·UI·자동 채택은 별도 승인 대상이다.
  * 탭이 닫히기 전에 내려받지 않았다면 메모리 값은 되찾을 수 없다.
  * @param {import("./idb-store.js").SessionStore} store IDB store(그 연결의 확인된 head)
- * @param {ReturnType<ReturnType<typeof import("./session.js").createSession>["memoryRecovery"]>} memory
+ * @param {{ settings: unknown, current: unknown, quiz: unknown, practice: Record<string, unknown>, finishes: unknown[] }} memory 세션의 memoryRecovery()
  * @param {{ migrationSource?: Record<string, string> | null, intents?: unknown }} [extra]
  */
 export const snapshotRecovery = async (store, memory, extra = {}) => {

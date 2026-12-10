@@ -527,3 +527,24 @@ test("reload-required 뒤 이전 Game은 덮어쓰지 못하고, 복구 내보�
   assert.notEqual(r.file.memory.current.elapsed, r.diskCurrent);
   assert.equal(r.accepted.ok, false); // not importable as a v1/v2 backup
 });
+
+test("결과를 증명할 레코드도 receipt도 없으면 같은 작업을 자동으로 다시 계획하지 않는다", async t => {
+  const { page } = await lab(t);
+  const r = await run(
+    page,
+    `
+    const db = await open({ name: "ev14", initial: { [K.records]: "0" }, deadline: 300 });
+    const peer = await open({ name: "ev14", tab: "B" });
+    const op = db.operation(inc);
+    nextCommit(tx => Object.defineProperty(tx, "oncomplete", { set() {}, get: () => null }));
+    const first = await attempt(() => op.run());
+    await peer.operation(() => ({ writes: { [K.settings]: true } })).run(); // the receipt is displaced
+    await dropEvidence("ev14"); // and the record is gone: nothing can prove what happened
+    const second = await attempt(() => op.run());
+    const third = await attempt(() => db.operation(inc).run());
+    return { first: first.error, second: second.error, third: third.error, state: op.state, plans: window.plans, stored: await records(peer) };
+    `
+  );
+  assert.deepEqual([r.first, r.second, r.third, r.state], ["unconfirmed", "unconfirmed", "held", "unknown"]);
+  assert.deepEqual([r.plans, r.stored], [1, "1"]);
+});
