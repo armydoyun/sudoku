@@ -5,9 +5,9 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01 — 다중 탭 저장 일관성 안정화 ([설계서](../SAVE_01_BLUEPRINT.md)) |
-| Status | 설계 PR 검토 단계. SAVE-01A 미착수, 제품 수정 없음 |
-| Base SHA | `c8e830bc5488e083f03202d37caab58e8ea8b745` (08A PR #135 병합) |
-| 다음 | 설계 PR 병합 → SAVE-01A 기준선·프로토콜 검증 → 조율자 승인 후 B/C. AICO-08B/C·09 및 UI-03~06 보류 |
+| Status | SAVE-01A A0 착수. #135 및 #136 병합 확인, 정식 시험은 첫 푸시와 Draft PR 생성 후 시작 |
+| Base SHA | `c8e830bc5488e083f03202d37caab58e8ea8b745` (08A PR #135 병합) · A 세션 시작 main `e84465f11fc9bd94450755122ed7f6dba66d0f55` (#136) |
+| 다음 | SAVE-01A 기준선·프로토콜 검증 → 조율자 승인 후 B/C. AICO-08B/C·09 및 UI-03~06 보류 |
 
 ## 결정 및 남은 위험
 
