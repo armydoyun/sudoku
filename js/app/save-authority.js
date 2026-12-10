@@ -5,6 +5,7 @@ export const SAVE_DB = "sudoku.save";
 
 const STORE = "save";
 const HEAD = "head";
+const SOURCE = "migration-source";
 const DEADLINE = 15000;
 const errorCode = (error, fallback) =>
   error?.name === "QuotaExceededError" ? "quota" : error instanceof SaveError ? error.code : fallback;
@@ -44,20 +45,31 @@ export async function probeAuthority(options = {}) {
   }
 }
 
-/** @param {Omit<AuthorityOptions, "epoch"> & {epoch?: string}} options @param {boolean} probe */
+/** Create the head and original source within a single versionchange.
+ * @param {OpenOptions & {epoch:string, tab:string, initial:Record<string,string>, original:Record<string,string>}} options
+ */
+export function createMigratedAuthority({ original, ...options }) {
+  return connect({ ...options, name: SAVE_DB }, false, Object.freeze({ ...original }));
+}
+
+/** @param {Omit<AuthorityOptions, "epoch"> & {epoch?: string}} options @param {boolean} probe
+ * @param {Readonly<Record<string,string>>} [original]
+ */
 async function connect(
   { name, epoch, tab, initial, factory, signal, durability = "strict", deadline = DEADLINE },
-  probe
+  probe,
+  original
 ) {
   if ((!probe && !identifier(epoch)) || !identifier(tab) || !name || !(deadline > 0 && deadline <= DEADLINE))
     fail("format");
   const seed = initial === undefined ? undefined : initialHead(epoch, initial);
   if (signal?.aborted) fail("cancelled");
-  const openFailure = error => (probe ? openError(error) : errorCode(error, "open"));
+  const openFailure = error => (probe || original ? openError(error) : errorCode(error, "open"));
   const db = await new Promise((resolve, reject) => {
     let stopped = false;
     let upgrade;
     let abortedNewDatabase = false;
+    let seeded = false;
     const stop = code => {
       stopped = true;
       if (upgrade) {
@@ -95,14 +107,27 @@ async function connect(
           return;
         }
         // The store and its first immutable input are created atomically or neither exists.
-        request.result.createObjectStore(STORE).add(seed, HEAD);
+        try {
+          const store = request.result.createObjectStore(STORE);
+          const initialize = (data, key) => {
+            const add = store.add(data, key);
+            if (original) add.addEventListener("error", () => stop(openFailure(add.error)));
+          };
+          initialize(seed, HEAD);
+          if (original) initialize({ format: 1, epoch, raw: original }, SOURCE);
+          seeded = true;
+        } catch (error) {
+          stop(openFailure(error));
+        }
       };
       request.onerror = () =>
         stop(abortedNewDatabase && request.error?.name === "AbortError" ? "absent" : openFailure(request.error));
       request.onsuccess = () => {
         cleanup();
-        if (stopped) request.result.close();
-        else resolve(request.result);
+        if (stopped || (original && !seeded)) {
+          request.result.close();
+          stop("initial-conflict");
+        } else resolve(request.result);
       };
     } catch (error) {
       stop(openFailure(error));
@@ -129,7 +154,7 @@ async function connect(
 
   // inspect runs synchronously in get.onsuccess. Only complete publishes and resolves.
   // trace.read is the revision the transaction planned on; trace.put says a write was requested.
-  function access(mode, inspect, trace = {}) {
+  function access(mode, inspect, trace = {}, includeSource = false) {
     return new Promise((resolve, reject) => {
       if (closed) {
         reject(new SaveError(closed));
@@ -187,6 +212,8 @@ async function connect(
         tx.abort();
         return;
       }
+      // Requests in a transaction are processed in order. Both records come from the same snapshot.
+      const source = includeSource ? store.get(SOURCE) : null;
       const get = store.get(HEAD);
       get.onsuccess = () => {
         try {
@@ -197,7 +224,7 @@ async function connect(
           )
             fail("conflict");
           trace.read = head.rev;
-          next = inspect(head);
+          next = inspect(head, source?.result);
           if (next.head !== head) {
             trace.put = true;
             store.put(next.head, HEAD);
@@ -236,6 +263,7 @@ async function connect(
   return {
     close: () => close(),
     refresh,
+    readMigration: () => access("readonly", (head, source) => ({ head, source }), {}, true),
     confirm,
     get display() {
       return display;

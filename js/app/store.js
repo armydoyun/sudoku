@@ -53,7 +53,7 @@ export const mergeUnreadable = entries => {
 };
 
 /** @param {unknown} r @returns {r is Revision} */
-const isRevision = r =>
+export const isRevision = r =>
   Boolean(r) &&
   typeof r === "object" &&
   Number.isInteger(/** @type {Revision} */ (r).n) &&
@@ -61,7 +61,20 @@ const isRevision = r =>
   typeof (/** @type {Revision} */ (r).tab) === "string";
 
 /** @param {Revision} a @param {Revision} b */
-const sameRevision = (a, b) => a.n === b.n && a.tab === b.tab;
+export const sameRevision = (a, b) => a.n === b.n && a.tab === b.tab;
+
+/** @param {unknown} j @returns {j is { expect: Revision, next: Revision, writes: Record<string, string | null> }} */
+export const isJournal = j => {
+  if (!j || typeof j !== "object") return false;
+  const o = /** @type {Record<string, any>} */ (j);
+  return (
+    isRevision(o.expect) &&
+    isRevision(o.next) &&
+    Boolean(o.writes) &&
+    typeof o.writes === "object" &&
+    Object.values(o.writes).every(v => v === null || typeof v === "string")
+  );
+};
 
 /**
  * @param {{ area: Area | null, locks?: Locks | null, tab: string, writeAllowed?: () => boolean }} o
@@ -147,19 +160,6 @@ export const createStore = ({ area, locks = null, tab, writeAllowed }) => {
     if (!put(KEYS.unreadable, JSON.stringify([...list, { key, reason, text }].slice(-UNREADABLE_KEEP)))) return false;
     added++;
     return true;
-  };
-
-  /** @param {unknown} j @returns {j is { expect: Revision, next: Revision, writes: Record<string, string | null> }} */
-  const isJournal = j => {
-    if (!j || typeof j !== "object") return false;
-    const o = /** @type {Record<string, any>} */ (j);
-    return (
-      isRevision(o.expect) &&
-      isRevision(o.next) &&
-      Boolean(o.writes) &&
-      typeof o.writes === "object" &&
-      Object.values(o.writes).every(v => v === null || typeof v === "string")
-    );
   };
 
   /**

@@ -17,7 +17,7 @@ export const fail = code => {
 const record = value =>
   value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
 export const identifier = value => typeof value === "string" && value.length > 0 && value.length <= 128;
-const gameKey = key => isBackupKey(key) || key === KEYS.legacy;
+export const gameKey = key => isBackupKey(key) || key === KEYS.legacy;
 const validRaw = raw =>
   record(raw) && Object.entries(raw).every(([key, text]) => gameKey(key) && typeof text === "string");
 const outcomeCode = value => typeof value === "string" && value.length <= 128;
