@@ -11,7 +11,7 @@ AI 문맥·인수인계 개선 트랙. 범위·완료 조건은 각 설계서가
 | AICO-05 | 힌트 설명 해법별 분리(05A~F) | [설계서](../AICO_05_BLUEPRINT.md) · 공개 API·설명 출력 동등성·연구 보존 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #118) · 05A 병합 완료(PR #119) · 05B 병합 완료(PR #120) · 05C 병합 완료(PR #121) · 05D 병합 완료(PR #122) · 05E 병합 완료(PR #123) · 05F 병합 완료(PR #124) · 최종 결과 [AICO_05_RESULT](../AICO_05_RESULT.md) |
 | AICO-06 | HTML/CSS 책임 정리(06A~D) | [설계서](../AICO_06_BLUEPRINT.md) · 캐스케이드·빌드·화면 계약 보존 · UI-03~06과 병행 금지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #125) · 06A 병합 완료(PR #126, [기준선](../AICO_06_BASELINE.md)) · 06B 병합 완료(PR #127 — `game.css`를 `shell-home`·`play`·`play-hint`·`play-overrides`로 분리) · 06C 병합 완료(PR #128 — `components.css` 뒤쪽을 `dialog-features`로 분리·정적 HTML 지도, [CSS 지도](../architecture/CSS_MAP.md)·[HTML 지도](../architecture/HTML_MAP.md)) · 06D 병합 완료(PR #129 — 통합 동등성 검증·후속 부채) · 최종 결과 [AICO_06_RESULT](../AICO_06_RESULT.md) |
 | AICO-07 | 모듈 계약·순환 의존성(07A~C) | [설계서](../AICO_07_BLUEPRINT.md) · 공용 디자인 시스템·공개 계약·초기화 순서 보존 · UI-03~06과 병행 금지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #130) · 07A 병합 완료(PR #131 — 실제 그래프·계약 기준선, [AICO_07_BASELINE](../AICO_07_BASELINE.md)) · 07B 병합 완료(PR #132 — `fillDialog` 이동으로 순환 해소, [BASELINE §12](../AICO_07_BASELINE.md)) · 07C 병합 완료(PR #133 — 의존 계약 시험 `unit/module-contracts`·분석기 보완·최종 결과 [AICO_07_RESULT](../AICO_07_RESULT.md), [CURRENT](CURRENT.md)) |
-| AICO-08 | 선택적 코어 분리·테스트 헬퍼 | 효과가 입증되는 범위만 · **설계 PR에 사용자 결정 반영**: Sudoku 디자인 시스템의 tetri-sharp 독립 선언과 호환 의무 해제(`AGENTS`·`DESIGN_SYSTEM`·`README`·UI 설계서 문구) — AICO-07 종료 뒤 | 설계 전 |
+| AICO-08 | 선택적 코어 분리·테스트 헬퍼 | [설계서](../AICO_08_BLUEPRINT.md) · 효과가 입증되는 범위만 · Sudoku 디자인 시스템 독립 선언 및 호환 의무 해제(현행 정책 문서에 반영) | 설계 PR · 08A~C 대기 |
 | AICO-09 | 지도·계층 자동 검사·비용 재측정 | 과도한 관리 도구 금지 | 설계 전 |
 
 AICO-08 이후는 앞 단계 조율자 검토 뒤에 각자 설계서를 만든다. 이 로드맵의 "설계 전"은 아무 작업도 시작하지 않았다는 뜻이다.
