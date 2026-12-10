@@ -425,8 +425,17 @@ test("실제 저장 공간 부족(S03-F3): v3 원본(sudoku.legacy.v3)이 있는
   // 수 하나의 차이가 남은 공간보다 작을 수 있다 → 거절될 때까지 둔다(대화상자가 뜨면 멈춘다)
   /** @type {number[]} */
   const placed = [];
-  for (let k = 0; k < 6 && !(await page.locator("#save-status").evaluate(d => d.hasAttribute("open"))); k++)
-    placed.push(await placeAnswer(page, made, k));
+  for (let k = 0; k < 6 && !(await page.locator("#save-status").evaluate(d => d.hasAttribute("open"))); k++) {
+    const at = await placeAnswer(page, made, k);
+    placed.push(at);
+    // Web Locks can settle the save after the keyboard action returns.
+    await page.waitForFunction(
+      ({ at, digit }) =>
+        document.querySelector("#save-status[open]") !== null ||
+        JSON.parse(localStorage.getItem("sudoku.current") ?? "null")?.board[at] === digit,
+      { at, digit: String(made.solution[at]) }
+    );
+  }
   await page.locator("#save-status[open]").waitFor();
   await alertShows(page, "저장 안 됨");
   assert.deepEqual((await read(page, "sudoku.legacy.v3")).data, legacy.data, "v3 원본은 그대로");
