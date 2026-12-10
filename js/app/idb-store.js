@@ -1,9 +1,8 @@
 // SAVE-01B2A. Only the test entry imports this factory.
-import { openAuthority } from "./save-authority.js";
 import { displayHead, fail } from "./save-head.js";
 import { KEYS, parseStored } from "./storage.js";
 
-/** @typedef {Awaited<ReturnType<typeof openAuthority>>} Authority */
+/** @typedef {Awaited<ReturnType<typeof import("./save-authority.js").openAuthority>>} Authority */
 /** @typedef {ReturnType<Authority["operation"]>} Operation */
 /** @typedef {import("./store.js").Plan<any>} Plan */
 /** @typedef {import("./store.js").WriteResult} WriteResult */
@@ -228,7 +227,10 @@ export function createIdbStore(authority, tab) {
 
   /** @param {Job} job @param {WriteResult} result */
   const settle = (job, result) => {
-    if (waiting.get(job.id) === job || !waiting.has(job.id)) {
+    // A newer job can start while retry waits for the older job's receipt.
+    // The unknown intent remains tracked independently of the latest waiting job.
+    const latest = active.get(job.id) ?? waiting.get(job.id);
+    if (!latest || latest === job) {
       if (result === "ok" || (job.cancelled && unknown?.owner !== job)) {
         waiting.delete(job.id);
         conflicts.delete(job.id);

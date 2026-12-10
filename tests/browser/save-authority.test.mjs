@@ -1462,3 +1462,54 @@ test("일반 제품 진입점은 기존 localStorage로 저장하고 IndexedDB�
     [0, ["legacy-entry"]]
   );
 });
+
+test("IDB store: retry 도중 미확정이 된 작업과 같은 ID의 후속 저장을 모두 보존", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { K, open, interceptPut } = window.lab;
+    const { createIdbStore } = await import("/js/app/idb-store.js");
+    const { delayNextComplete } = await import("/tests/browser/helpers/save-session.mjs");
+    const db = await open({ initial: {}, deadline: 300 });
+    const store = createIdbStore(db, "A");
+    let firstPlans = 0;
+    let secondPlans = 0;
+    const first = async tx =>
+      (
+        await tx(read => {
+          firstPlans++;
+          return { writes: { [K.records]: (read(K.records).value ?? 0) + 1 } };
+        })
+      ).result;
+    const abort = interceptPut((_object, tx) => tx.abort());
+    const failure = await store.keepAsync("replace", first);
+    abort();
+    const complete = delayNextComplete();
+    const retry = store.retry();
+    await complete;
+    const successor = store.keepAsync(
+      "replace",
+      async tx => (await tx(() => ({ writes: { [K.settings]: ++secondPlans } }))).result
+    );
+    const during = await Promise.all([retry, successor]);
+    const held = [store.held, store.status, firstPlans, secondPlans];
+    const settled = await store.retry();
+    return {
+      failure,
+      during,
+      held,
+      settled,
+      firstPlans,
+      secondPlans,
+      record: store.read(K.records).value,
+      settings: store.read(K.settings).value,
+      rev: store.revision().n,
+    };
+  });
+  assert.equal(r.failure, "failed");
+  assert.deepEqual(r.during, [false, "failed"]);
+  assert.deepEqual(r.held, [true, "failed", 2, 0]);
+  assert.equal(r.settled, true);
+  assert.equal(r.firstPlans, 2);
+  assert.equal(r.secondPlans, 1);
+  assert.deepEqual([r.record, r.settings, r.rev], [1, 1, 2]);
+});
