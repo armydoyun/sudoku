@@ -18,3 +18,5 @@
 - reload 간헐 실패·05F 반복 코퍼스 비용·UI-01 도구 정리·학습 안내 누출은 별도 과제.
 
 - A1 완료 · 원본 08A job의 storage:238 오류와 bfb0a8f…e84465f 문서 전용 차이를 확인했다. startup preview 직후 동기 session 초기화, quarantine의 직접 쓰기, 백업의 localStorage 키 열거, 잠금 요청 거절 후 재실행을 확인했다. 결과표는 A4에 통합한다.
+
+- A2 완료 · 동일 시도, 서로 다른 완료와 보관함, 같은 칸 guard에 대해 4개 전파 일정 × 3개 사례를 실행했다. 전파 보류 시 직렬 잠금에서도 두 완료의 wins/history가 1, guard는 두 번 ok. Chromium 동일 부하에서 기존/PoC 각각 80+20+20회, 이번 표본의 실패 0건. 08A 원본 결과와 별도.
