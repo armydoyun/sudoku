@@ -1,0 +1,400 @@
+// SAVE-01B2A. Only the test entry imports this factory.
+import { displayHead, fail } from "./save-head.js";
+import { KEYS, parseStored } from "./storage.js";
+
+/** @typedef {Awaited<ReturnType<typeof import("./save-authority.js").openAuthority>>} Authority */
+/** @typedef {ReturnType<Authority["operation"]>} Operation */
+/** @typedef {import("./store.js").Plan<any>} Plan */
+/** @typedef {import("./store.js").WriteResult} WriteResult */
+/** @typedef {import("./store.js").SaveStatus} SaveStatus */
+/** @typedef {import("./store.js").Transaction} Transaction */
+/** @typedef {import("./store.js").SaveJob} SaveJob */
+/** @typedef {{ key: string, text: string, reason: string }} ProtectedText */
+/** @typedef {{ id: string, run: () => Promise<WriteResult>, cancelled: boolean }} Job */
+/** @typedef {{ owner: Job | null, connection: Authority, operation: Operation, run: TransactionRun }} Intent */
+/** @typedef {() => Promise<import("./store.js").TransactionResult<any>>} TransactionRun */
+
+/** @param {Authority} authority @param {string} tab */
+export function createIdbStore(authority, tab) {
+  let display = authority.display;
+  /** @type {Map<string, { text: string | null, n: number }>} */
+  const seen = new Map();
+  /** @type {Map<string, Job>} */
+  const waiting = new Map();
+  /** @type {Map<string, Job>} */
+  const active = new Map();
+  const conflicts = new Set();
+  /** @type {Set<(status: SaveStatus) => void>} */
+  const listeners = new Set();
+  /** @type {ProtectedText[]} */
+  const unsafe = [];
+  /** @type {{ head: Authority["display"], quarantine: (key: string, text: string, reason: string) => boolean } | null} */
+  let planning = null;
+  /** @type {Intent | null} */
+  let unknown = null;
+  /** @type {Intent | null} */
+  let running = null;
+  let tail = Promise.resolve();
+  let busy = 0;
+  let added = 0;
+  let unavailable = false;
+  let reloadRequired = false;
+  let onQuarantined = () => {};
+  /** @type {SaveStatus} */
+  let last = "clean";
+
+  const status = () =>
+    reloadRequired
+      ? "failed"
+      : conflicts.size
+        ? "conflict"
+        : unknown || waiting.size || unavailable
+          ? "failed"
+          : busy || active.size
+            ? "dirty"
+            : "clean";
+  const notify = () => {
+    const next = status();
+    if (next === last) return;
+    last = next;
+    for (const listener of listeners) listener(next);
+  };
+  /** @template T @param {() => Promise<T>} fn */
+  const enqueue = fn => {
+    const result = tail.then(fn);
+    tail = result.then(
+      () => {},
+      () => {}
+    );
+    return result;
+  };
+  /** @param {Authority["display"]} head */
+  const publish = head => {
+    display = displayHead(display, head);
+    return head;
+  };
+  const refresh = async () => {
+    try {
+      const head = publish(await authority.refresh());
+      unavailable = false;
+      return head;
+    } catch (error) {
+      unavailable = true;
+      throw error;
+    } finally {
+      notify();
+    }
+  };
+
+  /** @param {string} key */
+  const text = key => {
+    const { raw } = planning?.head ?? display;
+    return Object.hasOwn(raw, key) ? raw[key] : null;
+  };
+  /** @param {string} key */
+  const read = key => parseStored(text(key));
+  /** @param {string} key @param {string | null} value @param {number} n */
+  const note = (key, value, n = display.rev.n) => {
+    if (!(seen.get(key)?.n > n)) seen.set(key, { text: value, n });
+  };
+  /** @param {string} key @param {string} raw @param {string} reason */
+  const quarantine = (key, raw, reason) => {
+    if (!planning) fail("outside-transaction");
+    return planning.quarantine(key, raw, reason);
+  };
+
+  /** @param {Plan} plan @param {Job | null} owner @param {import("./store.js").SettleTransition<any>} [settleTransition] */
+  const makeIntent = (plan, owner, settleTransition) => {
+    /** @type {Authority["display"]} */
+    let basis;
+    let approved = [];
+    const planInside = (read, stage, head) => {
+      basis = head;
+      approved = [];
+      if (owner?.cancelled) return null;
+      planning = { head, quarantine: stage };
+      try {
+        const p = plan(read);
+        if (p) {
+          approved = [...new Set([...Object.keys(p.writes), ...(p.guard ?? [])])];
+          if (p.mergeUnreadable !== undefined) approved.push(KEYS.unreadable);
+          for (const hold of unsafe) {
+            if (!Object.hasOwn(p.writes, hold.key)) continue;
+            const current = read(hold.key);
+            if (
+              current.text === hold.text ||
+              (Array.isArray(current.value) && current.value.some(value => JSON.stringify(value) === hold.text))
+            )
+              stage(hold.key, hold.text, hold.reason);
+          }
+        }
+        return p;
+      } finally {
+        planning = null;
+      }
+    };
+    /** @type {Intent} */
+    const intent = { owner, connection: authority, operation: null, run: () => run() };
+    /** @type {TransactionRun} */
+    const run = () => {
+      busy++;
+      notify();
+      return enqueue(
+        /** @type {TransactionRun} */ (
+          async () => {
+            if (reloadRequired || (unknown && unknown !== intent)) return { result: "failed", value: null };
+            if (owner?.cancelled && unknown !== intent) return { result: "ok", value: null };
+            if (!intent.operation || (intent.connection !== authority && unknown !== intent)) {
+              intent.connection = authority;
+              intent.operation = authority.operation(
+                planInside,
+                new Map([...seen].map(([key, entry]) => [key, entry.text]))
+              );
+            }
+            running = intent;
+            try {
+              const out =
+                unknown === intent && (!owner || intent.connection !== authority)
+                  ? await authority.confirm(intent.operation.id)
+                  : await intent.operation.run();
+              publish(out.head);
+              const committed = out.head;
+              const recovered = "outcome" in out;
+              const value = "value" in out ? out.value : null;
+              // A direct caller has already returned on a lost response. Its receipt can prove the
+              // commit, but cannot finish the caller's in-memory transition or grant a new guard basis.
+              let settled = !(recovered && !owner);
+              if (settleTransition && settled) {
+                try {
+                  const decision = display.rev.n === committed.rev.n && settleTransition(value);
+                  if (decision === "reload-required") reloadRequired = true;
+                  settled = Boolean(decision);
+                } catch {
+                  settled = false;
+                }
+              }
+              if (!settled && committed.rev.n !== basis.rev.n) reloadRequired = true;
+              if (settled && !reloadRequired)
+                for (const key of approved) note(key, committed.raw[key] ?? null, committed.rev.n);
+              const beforeAdded = added;
+              const previous = basis.raw[KEYS.unreadable];
+              const current = committed.raw[KEYS.unreadable];
+              if (current !== previous && current !== undefined) {
+                const entries = parseStored(current).value;
+                const old = parseStored(previous ?? null).value;
+                if (Array.isArray(entries)) {
+                  const prior = Array.isArray(old) ? old : [];
+                  added += entries.filter(
+                    entry => !prior.some(e => e?.key === entry?.key && e?.text === entry?.text)
+                  ).length;
+                  for (let i = unsafe.length - 1; i >= 0; i--) {
+                    const hold = unsafe[i];
+                    if (entries.some(e => e?.key === hold.key && e?.text === hold.text)) unsafe.splice(i, 1);
+                  }
+                }
+              }
+              if (unknown === intent) unknown = null;
+              unavailable = false;
+              if (added !== beforeAdded) queueMicrotask(onQuarantined);
+              return {
+                result: settled ? "ok" : "failed",
+                value: settled ? value : null,
+                revision: committed.rev,
+                recovered,
+              };
+            } catch (error) {
+              if (intent.operation.state === "unknown" || (unknown === intent && intent.connection !== authority)) {
+                unknown = intent;
+              } else if (unknown === intent) unknown = null;
+              return { result: error?.code === "conflict" && unknown !== intent ? "conflict" : "failed", value: null };
+            } finally {
+              running = null;
+            }
+          }
+        )
+      ).finally(() => {
+        busy--;
+        notify();
+      });
+    };
+    return run;
+  };
+
+  /** @type {Transaction} */
+  const transaction = (plan, settle) => makeIntent(plan, null, settle)();
+  /** @param {string} id @param {SaveJob} save */
+  const jobFor = (id, save) => {
+    /** @type {TransactionRun | null} */
+    let run = null;
+    /** @type {Job} */
+    const job = {
+      id,
+      cancelled: false,
+      async run() {
+        let submitted = false;
+        return save(plan => {
+          if (submitted) fail("multiple-transactions");
+          submitted = true;
+          return (run ??= makeIntent(plan, job))();
+        });
+      },
+    };
+    return job;
+  };
+
+  /** @param {Job} job @param {WriteResult} result */
+  const settle = (job, result) => {
+    // A newer job can start while retry waits for the older job's receipt.
+    // The unknown intent remains tracked independently of the latest waiting job.
+    const latest = active.get(job.id) ?? waiting.get(job.id);
+    if (!latest || latest === job) {
+      if (result === "ok" || (job.cancelled && unknown?.owner !== job)) {
+        waiting.delete(job.id);
+        conflicts.delete(job.id);
+      } else {
+        waiting.set(job.id, job);
+        if (result === "conflict") conflicts.add(job.id);
+      }
+    }
+    notify();
+    return result;
+  };
+
+  /** @type {Promise<boolean> | null} */
+  let retrying = null;
+  const retry = () =>
+    (retrying ??= (async () => {
+      if (reloadRequired) return false;
+      const uncertain = unknown;
+      if (uncertain) {
+        const job = uncertain.owner;
+        if (job) settle(job, await job.run());
+        else await uncertain.run();
+        if (unknown || reloadRequired) return false;
+      }
+      for (const job of [...waiting.values()]) {
+        if (job === uncertain?.owner || active.has(job.id) || waiting.get(job.id) !== job) continue;
+        settle(job, await job.run());
+        if (unknown || reloadRequired) break;
+      }
+      return !reloadRequired && !unknown && !waiting.size && !active.size && !unavailable;
+    })().finally(() => {
+      retrying = null;
+    }));
+
+  /** @param {string} id @param {SaveJob} save */
+  const keepAsync = async (id, save) => {
+    if (reloadRequired) return "failed";
+    const job = jobFor(id, save);
+    const prior = active.get(id);
+    if (prior && running?.owner !== prior && unknown?.owner !== prior) prior.cancelled = true;
+    const pending = waiting.get(id);
+    if (pending && unknown?.owner !== pending) pending.cancelled = true;
+    waiting.delete(id);
+    active.set(id, job);
+    notify();
+    const result = await job.run();
+    if (active.get(id) === job) {
+      active.delete(id);
+      settle(job, result);
+      if (result === "ok" && waiting.size && !conflicts.size && !unknown && !reloadRequired)
+        queueMicrotask(() => void retry());
+    }
+    return result;
+  };
+
+  /** @param {string} id */
+  const pending = id => waiting.has(id) || active.has(id) || unknown?.owner?.id === id;
+  /** @param {string} id */
+  const drop = id => {
+    for (const job of [waiting.get(id), active.get(id), running?.owner, unknown?.owner])
+      if (job?.id === id) job.cancelled = true;
+    waiting.delete(id);
+    active.delete(id);
+    conflicts.delete(id);
+    notify();
+  };
+
+  return {
+    kind: /** @type {const} */ ("idb"),
+    tab,
+    read,
+    text,
+    note: (/** @type {string} */ key, /** @type {string | null} */ raw) => note(key, raw),
+    seen: (/** @type {string} */ key) => seen.get(key)?.text,
+    changed: (/** @type {string} */ key) => text(key) !== seen.get(key)?.text,
+    revision: () => display.rev,
+    keys: () => (planning?.head ?? display).keys,
+    get display() {
+      return display;
+    },
+    refresh,
+    /** @param {Authority} connection */
+    async replaceAuthority(connection) {
+      await enqueue(async () => {
+        publish(connection.display);
+        authority = connection;
+        unavailable = false;
+      });
+      if (retrying) await retrying;
+      if (unknown) await retry();
+      notify();
+    },
+    transaction,
+    keep: () => fail("async-required"),
+    commit: () => fail("legacy-only"),
+    recover: () => fail("legacy-only"),
+    previewRecovery: () => fail("legacy-only"),
+    quarantine,
+    /** @param {string} key @param {string} raw @param {string} reason */
+    protect(key, raw, reason) {
+      if (planning) quarantine(key, raw, reason);
+      else if (!unsafe.some(h => h.key === key && h.text === raw)) unsafe.push({ key, text: raw, reason });
+    },
+    keepAsync,
+    retry,
+    pending,
+    get inTransaction() {
+      return planning !== null;
+    },
+    unconfirmed: (/** @type {string} */ id) => unknown?.owner?.id === id,
+    get held() {
+      return reloadRequired || unknown !== null;
+    },
+    get recovery() {
+      return reloadRequired ? "reload-required" : unknown && !unknown.owner ? "unconfirmed" : null;
+    },
+    get waitingIds() {
+      return [...new Set([...waiting.keys(), ...active.keys(), ...(unknown?.owner ? [unknown.owner.id] : [])])];
+    },
+    drop,
+    /** @param {string} id @param {SaveJob} save */
+    markConflict(id, save) {
+      conflicts.add(id);
+      if (!pending(id)) waiting.set(id, jobFor(id, save));
+      notify();
+    },
+    resolve() {
+      const id = conflicts.values().next().value;
+      if (id !== undefined) drop(id);
+    },
+    get conflictId() {
+      return conflicts.values().next().value ?? null;
+    },
+    get quarantined() {
+      return added;
+    },
+    onQuarantined(/** @type {() => void} */ listener) {
+      onQuarantined = listener;
+    },
+    get status() {
+      return status();
+    },
+    /** @param {(status: SaveStatus) => void} fn */
+    onStatus(fn) {
+      listeners.add(fn);
+    },
+  };
+}
+
+/** @typedef {import("./store.js").Store | ReturnType<typeof createIdbStore>} SessionStore */

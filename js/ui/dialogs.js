@@ -496,7 +496,7 @@ const recordsBody = ctx => {
 
 /**
  * @typedef {{
- *   onExport: () => Promise<boolean>,
+ *   onExport: () => Promise<import("../app/backup.js").BackupDownload>,
  *   onCheck: (text: string) => import("../core/backup.js").BackupCheck,
  *   onRestore: (data: Record<string, unknown>) => Promise<boolean>,
  * }} BackupActions
@@ -525,9 +525,12 @@ const backupSection = (actions, status) => {
     label: "파일로 내보내기",
     icon: "download",
     onClick: async () => {
-      status.textContent = (await actions.onExport())
-        ? "백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요."
-        : "백업 파일을 만들지 못했어요.";
+      const { downloaded, complete } = await actions.onExport();
+      status.textContent = !downloaded
+        ? "백업 파일을 만들지 못했어요."
+        : complete
+          ? "백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요."
+          : "백업 파일을 내려받았어요. 전체 내용은 확인되지 않았어요.";
     },
   });
   const importButton = fileButton({

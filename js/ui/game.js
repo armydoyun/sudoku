@@ -64,7 +64,7 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
  *   onChange: (game: Game) => void,
  *   onAutoCandidates: (on: boolean) => void,
  *   onHintDetail?: (detail: "full" | "brief") => void,
- *   onWin: (game: Game, outcome: { direct: boolean } | null) => Promise<import("./play-result.js").WinResult>,
+ *   onWin: (game: Game, outcome: { direct: boolean } | null) => Promise<import("./play-result.js").WinResult | null>,
  *   onHome: () => void,
  *   onNext: (game: Game) => void | boolean | Promise<boolean | void>,
  *   source: (game: Game) => import("../core/ledger.js").CompletionSource,
@@ -897,7 +897,7 @@ export const mountGame = ({
     // 완료 기록(저장 전환)이 끝난 뒤에 결과 카드를 보인다. 그사이 다른 판으로 옮겼으면 보이지 않는다
     const won = game;
     const win = await onWin(won, practiceOutcome(won));
-    if (game !== won) return;
+    if (game !== won || !win) return;
     const origin = source(won);
     const title = resultUi.showWin({
       game: won,

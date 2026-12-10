@@ -155,6 +155,7 @@ const game = mountGame({
     const stage = g.daily || g.custom || g.practice ? null : coursePuzzleIndex(g);
     // 연습을 끝낸 방식(outcome)은 완료 계획이 읽도록 세션이 받아 둔다
     const score = await session.finishGame(g, stage, outcome);
+    if (!score) return null;
     // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
     const result = score.win ?? {
       isBest: false,
@@ -846,11 +847,7 @@ const showRecords = () =>
       onExport: exportBackup,
       onCheck: text => readBackup(text, DIFFICULTY_ORDER),
       // 백업으로 바꾼 뒤에는 처음부터 다시 읽는다(설정·기록·진행 중인 판·연습 진행이 모두 바뀐다)
-      onRestore: async data => {
-        if (!(await restoreBackup(store, data))) return false;
-        reloadApp();
-        return true;
-      },
+      onRestore: data => restoreBackup(store, data, reloadApp),
     }
   );
 /** 코스 한 단계: 해법 연습 판 또는 정해진 번호의 퍼즐(손댄 그 판이 있으면 이어서) */
@@ -968,7 +965,7 @@ window.addEventListener("pagehide", () => {
 // ---- 저장 상태(S04): 저장 실패 · 다른 탭과의 충돌 ----
 
 /** 저장하지 못하고 메모리에만 있는 값을 저장소의 값 대신 담은 백업 파일(탭을 닫기 전에 받아 둘 수 있게). 담을 값은 세션이 정한다 */
-const exportBackup = () => {
+const exportBackup = async () => {
   if (document.body.dataset.screen === "play") game.persist();
   return downloadBackup(store, session.overlayBackup);
 };

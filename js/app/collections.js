@@ -15,7 +15,7 @@ import { KEYS } from "./storage.js";
 
 /**
  * 한 저장 세션(store) 위의 즐겨찾기·완료 이력
- * @param {{ store: import("./store.js").Store, readIn: ReturnType<typeof import("./persistence.js").createPersistence>["readIn"], now?: () => number }} deps
+ * @param {{ store: import("./idb-store.js").SessionStore, readIn: ReturnType<typeof import("./persistence.js").createPersistence>["readIn"], now?: () => number }} deps
  *   readIn: 전환 안 읽기(js/app/persistence.js) · now: 즐겨찾기에 넣은 시각(기본 Date.now)
  */
 export const createCollections = ({ store, readIn, now = Date.now }) => {

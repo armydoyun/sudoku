@@ -13,17 +13,44 @@ import { KEYS, parseStored } from "./storage.js";
 /** @typedef {"ok" | "failed" | "conflict"} WriteResult */
 /** @typedef {"clean" | "dirty" | "failed" | "conflict"} SaveStatus */
 /** @typedef {{ n: number, tab: string }} Revision */
+/**
+ * @template T
+ * @typedef {{ result: WriteResult, value: T | null, revision?: Revision, recovered?: boolean }} TransactionResult
+ */
+/**
+ * Synchronous settlement for a direct IDB transaction whose original result is current.
+ * Return false if the local transition could not finish, or reload-required if it ended the session.
+ * @template T
+ * @typedef {(value: T | null) => boolean | "reload-required"} SettleTransition
+ */
+/** @typedef {<T>(plan: Plan<T>, settle?: SettleTransition<T>) => Promise<TransactionResult<T>>} Transaction */
+/** @typedef {(transact: Transaction) => WriteResult | Promise<WriteResult>} SaveJob */
 /** @typedef {Pick<Storage, "getItem" | "setItem" | "removeItem">} Area */
 /** @typedef {{ request: (name: string, callback: () => unknown) => Promise<unknown> }} Locks */
 /**
  * 전환 계획: 저장소의 지금 값을 읽어 쓸 값을 정한다. null이면 아무것도 쓰지 않는다
  * @template T
- * @typedef {(read: (key: string) => ReadResult) => { writes: Record<string, unknown>, guard?: string[], value: T } | null} Plan
+ * @typedef {(read: (key: string) => ReadResult) => { writes: Record<string, unknown>, guard?: string[], mergeUnreadable?: unknown[], value: T } | null} Plan
  */
 
 export const LOCK_NAME = "sudoku.storage";
 /** 따로 남기는 읽지 못한 원문 수(오래된 것부터 버린다) */
 export const UNREADABLE_KEEP = 20;
+
+/** @param {unknown[]} entries */
+export const mergeUnreadable = entries => {
+  const byText = new Map();
+  for (const entry of entries) {
+    const record = /** @type {{ key?: unknown, text?: unknown } | null} */ (entry);
+    const id =
+      typeof record?.key === "string" && typeof record.text === "string"
+        ? JSON.stringify([record.key, record.text])
+        : "value:" + JSON.stringify(entry);
+    byText.delete(id);
+    byText.set(id, entry);
+  }
+  return [...byText.values()].slice(-UNREADABLE_KEEP);
+};
 
 /** @param {unknown} r @returns {r is Revision} */
 const isRevision = r =>
@@ -44,10 +71,10 @@ export const createStore = ({ area, locks = null, tab }) => {
   /** 키마다 이 탭이 마지막으로 읽거나 쓴 글자 @type {Map<string, string | null>} */
   const seen = new Map();
   /** 저장소가 거절했거나(failed) 다른 탭과 부딪혀(conflict) 아직 못 한 저장. 같은 id의 새 일이 앞의 일을 대신한다 */
-  /** @type {Map<string, () => WriteResult | Promise<WriteResult>>} */
+  /** @type {Map<string, SaveJob>} */
   const waiting = new Map();
   /** 같은 키에 새 저장이 들어오면 앞서 대기한 저장의 결과를 무시한다 */
-  /** @type {Map<string, () => Promise<WriteResult>>} */
+  /** @type {Map<string, (transact: Transaction) => Promise<WriteResult>>} */
   const active = new Map();
   /** 다른 탭과 부딪힌 저장의 id */
   const conflicts = new Set();
@@ -241,7 +268,7 @@ export const createStore = ({ area, locks = null, tab }) => {
    * 전환: Web Locks 안에서(없으면 바로) 저장소의 지금 값으로 계획을 세우고 한 번에 쓴다.
    * @template T
    * @param {Plan<T>} plan
-   * @returns {Promise<{ result: WriteResult, value: T | null }>}
+   * @returns {Promise<TransactionResult<T>>}
    */
   const transaction = plan => {
     const job = () => {
@@ -272,7 +299,7 @@ export const createStore = ({ area, locks = null, tab }) => {
     });
   };
 
-  /** @param {string} id @param {() => WriteResult | Promise<WriteResult>} job @param {WriteResult} result */
+  /** @param {string} id @param {SaveJob} job @param {WriteResult} result */
   const settle = (id, job, result) => {
     if (result === "ok") {
       waiting.delete(id);
@@ -290,7 +317,7 @@ export const createStore = ({ area, locks = null, tab }) => {
     try {
       for (const [id, job] of [...waiting]) {
         if (active.has(id) || waiting.get(id) !== job) continue;
-        const result = await job();
+        const result = await job(transaction);
         if (!active.has(id) && waiting.get(id) === job) settle(id, job, result);
       }
     } finally {
@@ -312,11 +339,11 @@ export const createStore = ({ area, locks = null, tab }) => {
   };
   /**
    * keep의 전환판(완료 기록처럼 Web Locks 안에서 해야 하는 일)
-   * @param {string} id @param {() => Promise<WriteResult>} job
+   * @param {string} id @param {(transact: Transaction) => Promise<WriteResult>} job
    */
   const keepAsync = async (id, job) => {
     active.set(id, job);
-    const result = await job();
+    const result = await job(transaction);
     if (active.get(id) === job) {
       active.delete(id);
       if (settle(id, job, result) === "ok" && waiting.size && !conflicts.size) queueMicrotask(() => void retry());
@@ -325,6 +352,7 @@ export const createStore = ({ area, locks = null, tab }) => {
   };
 
   return {
+    kind: /** @type {const} */ ("legacy"),
     tab,
     read,
     /** 저널 복구와 쓰기를 직접 실행한다. 잠금 없는 저장 단위 테스트에서도 쓴다. */
@@ -372,7 +400,7 @@ export const createStore = ({ area, locks = null, tab }) => {
       conflicts.delete(id);
       notify();
     },
-    /** 다른 탭과 부딪혔다(판 칸이 바뀐 것을 먼저 알아챘다) @param {string} id @param {() => WriteResult | Promise<WriteResult>} job */
+    /** 다른 탭과 부딪혔다(판 칸이 바뀐 것을 먼저 알아챘다) @param {string} id @param {SaveJob} job */
     markConflict(id, job) {
       settle(id, job, "conflict");
     },
