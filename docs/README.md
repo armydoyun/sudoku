@@ -34,6 +34,7 @@
 [AICO_07_BLUEPRINT.md](AICO_07_BLUEPRINT.md) — 모듈 계약·의존 방향 설계(07A 기준선 → 07B `fillDialog` 이동으로 순환 해소 → 07C 회귀 방지·최종 결과).
 [AICO_07_BASELINE.md](AICO_07_BASELINE.md) — 07A 기준선: 실제 import 그래프(노드·종류별 간선·SCC·계층·진입점 도달)와 재현 명령(`tools/module-graph.mjs`), 순환·`fillDialog` 소비처·계층 예외·K1~K11 대조, 07B 검증 범위·실측(§12).
 [AICO_07_RESULT.md](AICO_07_RESULT.md) — 07A~C 최종 결과: 기준/최종 그래프·계층·공개 API·전이 탐색 범위, 제품 코드량·배포본, 의존 계약 시험(`unit/module-contracts`)과 검출력, 시험 수·시간, 미검증·남은 위험, AICO-08 인계.
+[AICO_08_BASELINE.md](AICO_08_BASELINE.md) — 08A 기준선: `core/game.js` 직접·전이 의존과 후보 투영 소비처 실측, 임시 이동판 실험(순수 소비처 3곳 전이 감소·진입점 +1파일·배포본 +31 B), 동작 보존 기준(K1~K8·K11 시험 지도·`tools/candidate-compare.mjs`·검출력), 저장 codec 분리 대안, 테스트 helper 조사, 08B/C 권장 범위·미검증.
 [architecture/CSS_MAP.md](architecture/CSS_MAP.md) — 기능별 CSS 탐색 지도(기능→구간→selector→소비 JS→시험, 후행 규칙).
 [architecture/HTML_MAP.md](architecture/HTML_MAP.md) — 정적 `index.html` 탐색 지도(영역→id·class→소유 JS→CSS 구간→시험, dialog 15개·두 hint dock).
 
