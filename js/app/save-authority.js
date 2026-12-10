@@ -69,6 +69,9 @@ export async function openAuthority({
   let closed;
   let display;
   const active = new Set();
+  // IDs of this connection's operations whose outcome is unknown. While any exists, no other operation may start.
+  // The set lives and dies with the connection; B2 must carry an unresolved operation across a reconnect.
+  const unresolved = new Set();
   const cancel = () => close("cancelled");
   function close(reason = "closed") {
     if (closed) return;
@@ -193,10 +196,19 @@ export async function openAuthority({
     // plans again on the latest head. An unknown result is resolved only from the head: the own receipt proves it
     // applied; a head whose next revision belongs to another commit proves it did not, since every committed change
     // takes the next revision. Anything later is ambiguous and is never re-planned automatically.
+    // While an operation is unknown, run() of any other operation that is not already in flight is held ("held",
+    // nothing planned or written): a write can still be landing that this connection cannot see. refresh, confirm and
+    // the unknown operation's own run() stay allowed. In-flight operations are not interrupted: each finishes on its
+    // own result and joins the unresolved set if it is unknown too. The hold covers this connection only.
     operation(plan, seen = new Map(), summarize = () => "ok") {
       const id = crypto.randomUUID();
       const basis = new Map(seen);
       let state = "idle";
+      const enter = next => {
+        state = next;
+        if (next === "unknown") unresolved.add(id);
+        else if (next !== "running") unresolved.delete(id);
+      };
       let pending;
       let result;
       let read;
@@ -205,12 +217,12 @@ export async function openAuthority({
         state = "running";
         return access("readwrite", head => planHead(head, tab, id, basis, plan, summarize), trace).then(
           value => {
-            state = "applied";
+            enter("applied");
             result = value;
             return value;
           },
           error => {
-            state = error?.unknown ? "unknown" : "idle";
+            enter(error?.unknown ? "unknown" : "idle");
             read = trace.read;
             throw error;
           }
@@ -223,16 +235,16 @@ export async function openAuthority({
         try {
           head = await refresh();
         } catch (error) {
-          state = "unknown";
+          enter("unknown");
           throw error;
         }
         if (head.receipt?.id === id) {
-          state = "applied";
+          enter("applied");
           result = { head, outcome: head.receipt.outcome };
           return result;
         }
         if (head.rev.n <= read.n + 1) return submit();
-        state = "unknown";
+        enter("unknown");
         fail("unconfirmed");
       };
       return {
@@ -242,6 +254,7 @@ export async function openAuthority({
         },
         run() {
           if (state === "applied") return Promise.resolve(result);
+          if (state === "idle" && unresolved.size > 0 && !closed) return Promise.reject(new SaveError("held"));
           if (state !== "running") pending = state === "unknown" ? settle() : submit();
           return pending;
         },

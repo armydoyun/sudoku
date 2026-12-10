@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01 — 다중 탭 저장 일관성 안정화 ([설계서](../SAVE_01_BLUEPRINT.md)) |
-| Status | SAVE-01B1 B7 완료 · [결과와 B2 계획](../SAVE_01B1_RESULT.md) · 최종 검사 뒤 Draft 해제, 사용자 병합 대기 |
+| Status | SAVE-01B1 조율자 검토(CONDITIONAL) 후속 보완 진행 중 · Draft · [결과와 B2 계획](../SAVE_01B1_RESULT.md) |
 | A 기준 SHA | `c8e830bc5488e083f03202d37caab58e8ea8b745` (08A PR #135 병합) · A 세션 시작 main `e84465f11fc9bd94450755122ed7f6dba66d0f55` (#136) |
 | B1 기준 main | `6eddc0de5eb68d39649f20f98ad09a1438be0c0e` (#137 병합) |
 | 다음 | B1 결과 검토 뒤 [승인 질문 5개](../SAVE_01B1_RESULT.md#58-조율자-승인-질문)에 대한 결정과 별도 승인 시 B2 제품 통합·명시적 migration. 배포 정책도 별도 결정. B2 자동 착수 금지 |
@@ -41,3 +41,6 @@
 - B6 완료 · `tools/save-bench.mjs`(개발 도구, CI 밖). Chromium 158.0.8127.88, 이 컨테이너, 60회. 실제 직렬화로 만든 세 프로필: small(2판, head 5,583 B), heavy(상한 키 전부 + 보관함 60판 + 연습 칸 전부 + 8 KiB 손상 원문 20개, 57키 683,605 B), huge(보관함 400판, 1,334,130 B). strict 쓰기 p50/p95 1.0/2.0 · 4.3/5.7 · 7.3/9.8 ms, 읽기 0.7/1.8 · 2.3/5.3 · 3.2/6.3 ms, 무변경 0.8/2.1 · 2.3/3.4 · 3.3/7.5 ms, 첫 생성 5.4 · 9.6 · 15.7 ms, 재열기 1.3 · 3.0 · 4.6 ms. relaxed와 차이는 표본 잡음 안. 같은 조건의 기존 localStorage 단일 칸+rev 쓰기 p50 0.1 ms. 한 칸(1,740 B) 변경에 head 전체를 다시 쓰므로 논리 쓰기량은 heavy 393배·huge 767배. `storage.estimate()` 사용량(74~111 KB)은 압축된 추정치라 저장량 근거로 쓰지 않는다. 실제 quota 초과는 여전히 미재현.
 
 - B7 완료 · [SAVE_01B1_RESULT.md](../SAVE_01B1_RESULT.md)에 엔진 프로토콜·실패 판정표·시험 행렬·비용·한계와 B2 통합 계획(시작·store 어댑터·session·원문 격리·백업·명시적 migration·D·체크포인트·승인 질문 5개)을 기록했다. 문서 색인·기능 지도·ROADMAP 갱신. 엔진은 tests/tools만 import하며 배포물 밖이다.
+
+- 후속 보완 1 · 불명확한 작업의 보류. 같은 연결에 `unknown` 연산이 있으면 다른 연산의 새 `run()`은 `held`(계획·쓰기 0). `refresh`·`confirm`·자기 `run()`은 허용, 실행 중이던 연산은 중단하지 않는다. 판정 불가(n+2)는 해제 없음. 다른 탭을 막는 잠금 없음. 연결 재생성 뒤 보존은 B2 어댑터 책임([결과 §5.2](../SAVE_01B1_RESULT.md)). browser 9번 시험 추가, 기존 "신규 쓰기 허용" 단언은 보류 계약으로 교체.
+- 후속 보완 3 · B2 시작 프로토콜을 §5.1에 기록(표식 denied/invalid/present/absent, 생성 없는 head 탐색, `{head,value}`와 `{head,outcome}` 처리 계약). 설계 준비만이며 제품 연결·migration 없음. 빈 DB가 남지 않음은 실제 Chromium 시험으로 확인.

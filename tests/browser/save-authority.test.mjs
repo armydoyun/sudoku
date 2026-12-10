@@ -116,6 +116,8 @@ test("명시적 동시 초기화 · 누락된 head 재생성 차단 · 손상 �
   const state = await page.evaluate(async () => {
     const { open, K, attempt, damage } = window.lab;
     const missing = await attempt(() => open());
+    // The probe's aborted upgrade must leave no database behind: nothing is created by looking.
+    const probed = (await indexedDB.databases()).map(info => info.name);
     const raw = { [K.current]: ' { "v" : 7 } ', [K.settings]: "null" };
     const starts = await Promise.all([open({ initial: raw }), open({ initial: raw, tab: "B" })]);
     const unlike = await Promise.all(
@@ -141,6 +143,7 @@ test("명시적 동시 초기화 · 누락된 head 재생성 차단 · 손상 �
     const reset = await attempt(() => open({ initial: {} }));
     return {
       missing,
+      probed,
       raw,
       initial,
       other: starts[1].display,
@@ -154,6 +157,7 @@ test("명시적 동시 초기화 · 누락된 head 재생성 차단 · 손상 �
     };
   });
   assert.equal(state.missing.error, "missing-head");
+  assert.deepEqual(state.probed, []);
   assert.deepEqual(state.initial.raw, state.raw);
   assert.deepEqual(state.other, state.initial);
   assert.deepEqual(state.unlike.map(r => r.error ?? "ok").sort(), ["initial-conflict", "ok"]);
@@ -447,13 +451,14 @@ test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면
         () => ({ writes: { [K.settings]: false } })
       )
     );
-    const usable = await attempt(() =>
-      db
-        .operation(inc)
-        .run()
-        .then(() => null)
-    );
-    const op = db.operation(inc);
+    // The last step left an unresolved operation on db: a new operation is held without planning or writing.
+    const plansBefore = plans;
+    const held = await attempt(() => db.operation(inc).run());
+    const heldPlanned = plans - plansBefore;
+    const heldStored = await records();
+    // The deadline and abort checks below need a connection with nothing unresolved.
+    const fresh = await open({ name: "unknown", tab: "C", deadline: 300 });
+    const op = fresh.operation(inc);
     // Kept open past the deadline before commit: abort() succeeds, so the failure is definite.
     nextWrite(() => {
       const put = IDBObjectStore.prototype.put;
@@ -471,7 +476,7 @@ test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면
     const lateState = op.state;
     const lateStored = await records();
     await op.run();
-    return { out, usable, late, lateState, lateStored, final: await records(), plans };
+    return { out, held, heldPlanned, heldStored, late, lateState, lateStored, final: await records(), plans };
   });
   const [applied, aborted, abortedOther, ambiguous] = r.out;
   for (const step of r.out) {
@@ -491,9 +496,10 @@ test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면
     [ambiguous.stored, ambiguous.second, ambiguous.state, ambiguous.records, ambiguous.plans],
     ["4", "unconfirmed", "unknown", "4", 6]
   );
-  assert.equal(r.usable.error, undefined); // an unresolved operation does not block new ones
-  assert.deepEqual([r.late.error, r.lateState, r.lateStored], ["timeout", "idle", "5"]);
-  assert.deepEqual([r.final, r.plans], ["6", 9]);
+  // An unresolved operation holds new writes on its connection (see the next test for the full contract).
+  assert.deepEqual([r.held.error, r.heldPlanned, r.heldStored], ["held", 0, "4"]);
+  assert.deepEqual([r.late.error, r.lateState, r.lateStored], ["timeout", "idle", "4"]);
+  assert.deepEqual([r.final, r.plans], ["5", 8]);
 });
 
 test("연결 정리: 진행 중 close는 확정 실패이며 다른 연결과 저장소는 그대로다", async t => {
@@ -530,4 +536,158 @@ test("연결 정리: 진행 중 close는 확정 실패이며 다른 연결과 �
     ["closed", "idle", "closed", "closed", "closed"]
   );
   assert.deepEqual([r.stored, r.written], ["0", "2"]);
+});
+
+// The hold is per connection and per unresolved operation. It never plans or writes; it only refuses to start.
+test("불명확한 작업이 남으면 같은 연결의 신규 쓰기를 보류하고 같은 작업의 확인·정산은 허용한다", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, K, attempt } = window.lab;
+    const db = await open({ name: "hold", initial: { [K.records]: "0" }, deadline: 300 });
+    const other = await open({ name: "hold", tab: "B" });
+    let plans = 0;
+    const inc = read => {
+      plans++;
+      return { writes: { [K.records]: (read(K.records).value ?? 0) + 1 } };
+    };
+    const nextWrite = hook => {
+      const original = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (...args) {
+        const tx = original.apply(this, args);
+        if (args[1] === "readwrite") {
+          IDBDatabase.prototype.transaction = original;
+          hook(tx);
+        }
+        return tx;
+      };
+    };
+    const mute = (tx, type) => Object.defineProperty(tx, "on" + type, { set() {}, get: () => null });
+    const abortAfterPut = tx => {
+      mute(tx, "abort");
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        IDBObjectStore.prototype.put = put;
+        const request = put.apply(this, args);
+        request.addEventListener("success", () => tx.abort());
+        return request;
+      };
+    };
+    const stored = async () => (await other.refresh()).raw[K.records];
+    const out = {};
+    // Run `arrange` on the next transaction so the first run() ends unknown; `late` is created before and run after.
+    const unknown = async (arrange, between) => {
+      const late = db.operation(inc);
+      const op = db.operation(inc);
+      nextWrite(arrange);
+      const first = await attempt(() => op.run());
+      if (between) await other.operation(between).run();
+      return { op, late, first: first.error };
+    };
+
+    // 1. committed, complete lost. The waiting operation is held; refresh, confirm and the operation's own run work.
+    let s = await unknown(tx => mute(tx, "complete"));
+    let before = plans;
+    out.applied = {
+      first: s.first,
+      held: (await attempt(() => s.late.run())).error,
+      heldAgain: (await attempt(() => db.operation(inc).run())).error,
+      heldState: s.late.state,
+      planned: plans - before,
+      stored: await stored(),
+      refresh: (await attempt(() => db.refresh())).error ?? null,
+      confirm: (await attempt(() => db.confirm(s.op.id))).value?.outcome,
+      settled: (await attempt(() => s.op.run())).value?.outcome,
+      state: s.op.state,
+      planned2: plans - before,
+    };
+    out.applied.released = (await attempt(() => s.late.run())).error ?? "ran";
+    out.applied.releasedStored = await stored();
+
+    // 2. aborted, abort lost: proven not applied, so the operation's own run plans again; then the hold ends.
+    s = await unknown(abortAfterPut);
+    before = plans;
+    out.aborted = {
+      first: s.first,
+      held: (await attempt(() => s.late.run())).error,
+      planned: plans - before,
+      stored: await stored(),
+      settled: (await attempt(() => s.op.run())).value?.outcome ?? "ran",
+      plannedSettle: plans - before,
+    };
+    out.aborted.released = (await attempt(() => s.late.run())).error ?? "ran";
+    out.aborted.releasedStored = await stored();
+
+    // 3. committed, complete lost, then another commit moved on: ambiguous. Stays held; nothing is planned.
+    s = await unknown(
+      tx => mute(tx, "complete"),
+      () => ({ writes: { [K.settings]: true } })
+    );
+    await other.operation(() => ({ writes: { [K.settings]: false } })).run();
+    before = plans;
+    const heldStored = await stored();
+    out.ambiguous = {
+      first: s.first,
+      held: (await attempt(() => s.late.run())).error,
+      settled: (await attempt(() => s.op.run())).error,
+      confirm: (await attempt(() => db.confirm(s.op.id))).error,
+      heldAgain: (await attempt(() => s.late.run())).error,
+      refresh: (await attempt(() => db.refresh())).error ?? null,
+      state: s.op.state,
+      planned: plans - before,
+      unchanged: heldStored === (await stored()),
+    };
+    // A reconnect forgets the hold: carrying the operation across it is the B2 integration's job.
+    db.close();
+    const again = await open({ name: "hold", tab: "A", deadline: 300 });
+    out.reconnect = {
+      closed: (await attempt(() => s.late.run())).error,
+      confirm: (await attempt(() => again.confirm(s.op.id))).error,
+      fresh: (await attempt(() => again.operation(inc).run())).error ?? "ran",
+    };
+    again.close();
+    other.close();
+
+    // 4. in flight: an operation already running when another becomes unknown is neither blocked nor aborted. It
+    // displaces the receipt, so the first stays unresolved and the next new operation is held.
+    const db2 = await open({ name: "hold2", initial: { [K.records]: "0" }, deadline: 300 });
+    const peer = await open({ name: "hold2", tab: "B" });
+    const op = db2.operation(inc);
+    nextWrite(tx => mute(tx, "complete"));
+    const first = op.run().then(
+      () => null,
+      error => error.code
+    );
+    const running = db2.operation(inc);
+    const flight = attempt(() => running.run());
+    out.flight = {
+      first: await first,
+      running: (await flight).error ?? "ran",
+      state: [op.state, running.state],
+      stored: (await peer.refresh()).raw[K.records],
+      held: (await attempt(() => db2.operation(inc).run())).error,
+      settled: (await attempt(() => op.run())).error,
+    };
+    db2.close();
+    peer.close();
+    return out;
+  });
+  const a = r.applied;
+  assert.deepEqual(
+    [a.first, a.held, a.heldAgain, a.heldState, a.planned, a.stored],
+    ["unconfirmed", "held", "held", "idle", 0, "1"]
+  );
+  assert.deepEqual([a.refresh, a.confirm, a.settled, a.state, a.planned2], [null, "ok", "ok", "applied", 0]);
+  assert.deepEqual([a.released, a.releasedStored], ["ran", "2"]);
+  const b = r.aborted;
+  assert.deepEqual([b.first, b.held, b.planned, b.stored], ["unconfirmed", "held", 0, "2"]);
+  assert.deepEqual([b.settled, b.plannedSettle, b.released, b.releasedStored], ["ran", 1, "ran", "4"]);
+  const c = r.ambiguous;
+  assert.deepEqual(
+    [c.first, c.held, c.settled, c.confirm, c.heldAgain, c.refresh, c.state, c.planned, c.unchanged],
+    ["unconfirmed", "held", "unconfirmed", "unconfirmed", "held", null, "unknown", 0, true]
+  );
+  assert.deepEqual([r.reconnect.closed, r.reconnect.confirm, r.reconnect.fresh], ["closed", "unconfirmed", "ran"]);
+  const d = r.flight;
+  assert.deepEqual([d.first, d.running, d.state, d.stored], ["unconfirmed", "ran", ["unknown", "applied"], "2"]);
+  assert.deepEqual([d.held, d.settled], ["held", "unconfirmed"]);
 });

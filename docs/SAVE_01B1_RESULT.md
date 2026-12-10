@@ -21,6 +21,19 @@
 | complete/abort 통지를 받지 못했고 `abort()`가 실패, `put`을 요청함 | `unconfirmed`(`unknown`) | head만 다시 읽는다. 자기 receipt → 적용(`{head, outcome}`), head의 rev가 계획 기준 n 또는 n+1이고 receipt가 다르면 미적용 증명 → 1회 재계획, 그보다 뒤면 `unconfirmed` 유지·재계획 없음 |
 | 이미 `applied` | complete를 본 결과 | 저장한 결과를 그대로 반환. 다른 커밋이 receipt를 밀어도 재계획 없음 |
 
+**불명확한 작업의 보류(후속 보완).** 같은 연결에 `unknown` 연산이 하나라도 있으면 다른 연산의 새 `run()`은 계획도 쓰기도 없이 `held`(확정 미적용)로 거절한다. 판정이 나기 전에는 이미 반영 중인 쓰기가 있을 수 있어 새 쓰기가 그 위에 쌓이면 사용자가 결과를 설명할 수 없기 때문이다(기준선 §4의 D). 범위와 해제는 다음과 같다.
+
+| 대상 | 보류 중 동작 |
+| --- | --- |
+| `refresh`·`confirm(id)` | 허용. 읽기 전용이며 `display`만 전진시킨다 |
+| 그 `unknown` 연산 자신의 `run()` | 허용(`settle`). 자기 receipt면 `applied`, 밀리지 않은 미적용 증명이면 그 연산만 1회 재계획 |
+| 아직 `run()`하지 않았거나 확정 실패로 `idle`인 다른 연산 | `held`. 만든 시점이 보류보다 앞서도 같다(계획 함수 호출 0) |
+| 이미 실행 중(`running`)이던 연산 | 중단하지 않는다. 자기 결과대로 끝나며, 그 결과도 불명확이면 같은 집합에 들어간다 |
+| 해제 | 집합이 비면 즉시: `unknown` 연산이 `applied`가 되거나 재계획 결과가 확정(`applied`·`idle`)일 때 |
+| 판정 불가(`unconfirmed`, n+2 이후) | 해제되지 않는다. 자동 재계획 없음. 연결이 닫히면 `closed`만 남고, 새 연결은 이 정보를 모른다 |
+
+범위는 연결 하나다. 다른 탭·다른 연결을 막는 분산 잠금이나 별도 계층은 두지 않는다. 다른 연결의 쓰기는 exact-text guard와 head 최신성이 지킨다. 실행 중이던 연산이 영수증을 밀어 먼저 보류된 연산이 판정 불가로 남는 경로는 시험으로 고정했다(browser 9의 "in flight").
+
 n+1 판정의 근거: 같은 epoch에서 변화가 있는 커밋만 rev를 정확히 1 올리므로 n+1은 커밋 하나에만 배정된다. 그 커밋의 receipt가 자기 것이 아니면 자기 쓰기는 반영되지 않았다. receipt는 한 건만 남기므로 n+2 이후에는 판정할 수 없다(기준선 §4 C-5의 가용성 비용). ID만 가진 새 연결의 `confirm(id)`도 receipt가 밀리면 `unconfirmed`다.
 
 ## 2. 시험 행렬
@@ -35,8 +48,9 @@ n+1 판정의 근거: 같은 epoch에서 변화가 있는 커밋만 rev를 정�
 | browser 4 | `put` 성공 후 complete 전 실제 탭 종료 → 이전 head 전체 | 통과 |
 | browser 5 **신규 권위 회귀** | 두 실제 탭, 세 유형 × B가 A의 커밋을 못 봄/봄/동시. 중복은 정확히 한 번 duplicate 및 무변경, 서로 다른 완료는 ID·승리·이력 2와 보관함 0, guard는 한쪽 conflict. 완료는 둘 다 성공해야 하므로 오래된 rev 거절만으로 통과할 수 없다 | 9/9 조합 |
 | browser 6 검출력 | 표시본으로 계획하는 변이에서 중복 판정·완료 손실·guard 덮어쓰기가 되살아남 | 통과 |
-| browser 7 불명확한 결과 | complete 유실(적용), abort 유실(미적용 증명→재계획), abort 유실+다른 커밋(n+1, 재계획), complete 유실+다른 커밋(n+2, 거절), commit 전 시한 초과(확정 실패). 계획 횟수 1→3→5→6→9 | 통과 |
+| browser 7 불명확한 결과 | complete 유실(적용), abort 유실(미적용 증명→재계획), abort 유실+다른 커밋(n+1, 재계획), complete 유실+다른 커밋(n+2, 거절), commit 전 시한 초과(확정 실패). 계획 횟수 1→3→5→6→8. 마지막 불명확 연산이 남은 연결의 신규 쓰기는 `held`(**기존 "신규 쓰기 허용" 단언을 보류 계약으로 교체**, 시한 초과 시험은 새 연결에서 수행) | 통과 |
 | browser 8 연결 정리 | 진행 중 close는 `closed` 확정 실패, 이후 호출 거절, 다른 연결과 저장소 무변경 | 통과 |
+| browser 9 불명확한 작업의 보류 | 적용(complete 유실)·미적용 증명(abort 유실)·판정 불가(n+2) 각각에서 신규·대기 연산 `held`(계획 0, 저장소 무변경), `refresh`·`confirm`·자기 `run()` 허용, 해제 뒤 정상 쓰기, 연결 재생성 뒤 보류 정보 소실, 실행 중이던 연산과의 관계 | 통과 |
 
 엔진 변이 대조(임시 적용 뒤 원복): ① 트랜잭션 head 대신 표시본으로 계획, ② 표시본 rev가 head와 다르면 거절(오래된 rev만 막는 수정). 둘 다 browser 5의 `same/stale`에서 실패했다. 계획 함수에는 store 대역을 넘겨 트랜잭션 밖 읽기·격리·쓰기가 생기면 즉시 실패한다.
 
@@ -71,20 +85,42 @@ B2는 기존 localStorage 경로를 지우지 않는다. 전환하지 않은 프
 
 현재는 `createStore` → `previewRecovery` → `createSession`의 동기 초기 읽기다. 빌드가 `iife`·es2020이라 top-level await를 쓸 수 없으므로 시작을 async 함수 하나로 감싼다.
 
-1. 전환 표식 `sudoku.authority`(localStorage, `{v, epoch, db}`)를 읽는다. 구버전 HTML은 이 키를 모른다. 표식은 권위가 아니라 "이 프로필은 전환됐다"는 단서다.
-2. 표식 없음 → 현행 legacy 경로. IDB를 열지 않는다(시작 비용 0).
-3. 표식 있음 → `openAuthority({ epoch })`(initial 없음) → `refresh` complete → 그 표시본으로 store 어댑터와 session을 만든 뒤 첫 render.
-4. 표식이 있는데 `missing-head`·`epoch`·`partial-head`·`format`·`blocked`·IDB 거부 → **D 보류**(§5.6). 빈 head를 만들거나 localStorage를 읽어 채우지 않는다.
-5. IDB에 head가 있는데 표식이 없음(전환 커밋 뒤 표식 쓰기 실패) → 자동 채택하지 않고 D 보류 + 복구 선택(승인 질문 2).
+**모순과 해결.** "표식 없음 → IDB를 열지 않는다"(시작 비용 0)와 "표식 없음 + head 존재 → 보류"는 둘 다 지킬 수 없다. 표식은 단서일 뿐 권위가 아니므로(구버전 HTML·저장소 삭제·접근 거부로 사라질 수 있다) 표식 없음을 근거로 head 부재를 단정하지 않는다. 대신 **생성 없는 존재 탐색**을 표식 부재일 때만 한 번 한다. 시작 비용 0은 포기하고 측정 대상으로 돌린다(B2-5).
 
-측정상 재열기+읽기(p50 합)는 heavy 5.3 ms, huge 7.8 ms다. 첫 render 전 대기의 표시 여부는 UI 승인 범위다.
+표식 `sudoku.authority`(localStorage, `{v, epoch, db, rev}`) 읽기 결과는 세 가지로 나눈다. `getItem`이 예외를 던지거나 `localStorage` 접근 자체가 거부되면 **denied**, 정상적으로 null이면 **absent**, 값이 있으나 파싱·형식 위반이면 **invalid**, 형식이 맞으면 **present**.
+
+| 표식 | 탐색 | 결과 |
+| --- | --- | --- |
+| denied | 하지 않는다 | D 보류. 표식이 없는 것이 아니라 읽지 못한 것이므로 legacy 경로로 내려가지 않고, IDB도 열지 않는다. 새 데이터의 localStorage 쓰기도 없다(이 경우 legacy 저장 자체가 불가능한 환경이다) |
+| invalid | 하지 않는다 | D 보류 + 복구 선택(승인 질문 2). 표식을 덮어쓰지 않는다 |
+| present | `openAuthority({ epoch })` → `refresh` | 정상 시작. `missing-head`·`epoch`·`partial-head`·`format`·`blocked`·IDB 거부는 D 보류. 빈 head 생성·localStorage 채움 없음 |
+| absent | **생성 없는 head 탐색** | head 없음 → legacy 경로. head 있음 → D 보류 + 복구 선택(전환 커밋 뒤 표식 쓰기 실패 또는 표식 삭제). 자동 채택하지 않는다 |
+
+생성 없는 head 탐색은 두 가지로 구현할 수 있다. 어느 쪽도 `initial`을 쓰지 않으므로 DB를 만들지 않는다.
+
+1. `indexedDB.databases()`가 있으면 이름 목록만 본다(열지 않는다). 브라우저마다 지원·정확도가 다르므로 최적화일 뿐이며 단독 근거로 쓰지 않는다.
+2. 엔진의 열기를 그대로 쓴다. 없는 DB를 `open(name, 1)`하면 `onupgradeneeded`가 `oldVersion === 0`에서 `initial`이 없다는 이유로 upgrade를 abort하고 `missing-head`로 끝난다. **이 경로가 DB를 남기지 않는다는 것을 실제 Chromium에서 확인했다**(`browser/save-authority` "명시적 동시 초기화" — `missing-head` 직후 `indexedDB.databases()`가 빈 배열). 탐색 결과는 `missing-head`(없음)와 그 밖(있음 또는 열기 실패)으로 나눈다. 열기가 `blocked`·거부·시한 초과면 "없음"으로 간주하지 않고 D 보류다.
+
+탐색에는 epoch가 없어 `epoch` 검사를 통과할 수 없다. B2는 읽기 전용 탐색 함수(존재 여부와 head의 `epoch`·`rev.n`만 반환, 쓰기·구독 없음)를 엔진에 하나 더하되 이 문서의 B1 범위에서는 만들지 않는다. 그 함수의 시험 조건은 위 두 경로, 동시에 다른 탭이 전환을 커밋하는 경우(탐색은 단서이지 잠금이 아니다: 탐색 직후 생기는 head는 다음 시작·표식 기록 단계에서 드러난다), 탐색이 어떤 상황에서도 DB·store·head를 만들지 않는 것이다.
+
+측정상 재열기+읽기(p50 합)는 heavy 5.3 ms, huge 7.8 ms다. 첫 render 전 대기의 표시 여부는 UI 승인 범위다. 전환하지 않은 프로필의 탐색 비용(미측정)은 B2-5에서 잰다.
 
 ### 5.2 store 어댑터와 session
 
 `js/app/store.js`에 IDB 모드 factory를 더해 session이 쓰는 API 모양(`transaction`·`read`·`text`·`seen`·`note`·`revision`·`keep`/`keepAsync`/`retry`/`drop`/`resolve`, 상태 clean/dirty/failed/conflict)을 유지한다. 범용 adapter 계층은 만들지 않는다.
 
 - `transaction(plan)` → `authority.operation(plan, seen).run()`. 계획 안의 `read`는 트랜잭션 head, 밖의 `read`/`text`는 `display`. Web Locks와 무잠금 재실행 경로는 IDB 모드에 없다.
-- 결과 대응: `conflict` → conflict, `unconfirmed` → failed이되 **같은 operation 객체를 waiting에 보관**해 retry가 새 계획이 아니라 `settle`을 부르게 한다. 그 밖의 오류 → failed(새 계획 허용).
+- 결과 대응: `conflict` → conflict, `unconfirmed` → failed이되 **같은 operation 객체를 waiting에 보관**해 retry가 새 계획이 아니라 `settle`을 부르게 한다. `held` → 확정 미적용이므로 보류 해제까지 failed로 두고 해제 뒤 같은 연산을 다시 실행한다. 그 밖의 오류 → failed(새 계획 허용).
+
+**결과 두 형태.** 정상 `run()`은 `{head, value}`(`value`는 계획 함수의 메모리 값: 완료 카드·중복 판정 등)를 돌려주고, 응답 유실 뒤 자기 receipt로 확인된 결과(`settle`·`confirm`)는 `{head, outcome}`뿐이다. `value`는 응답과 함께 사라졌고 엔진이 지어내지 않는다. 어댑터는 `"value" in r`과 `"outcome" in r`을 구분해 처리한다.
+  - `{head, value}`: 현행처럼 `value`로 UI·후속 처리를 한다.
+  - `{head, outcome}`: 제품 완료 결과(완료 카드, 승리 수 증가 표시, 중복 판정)를 `outcome` 코드 한 줄에서 재구성하지 않는다. 계획을 다시 실행하지도 않는다. 확인된 사실은 "이 연산이 커밋됐다"와 `head`뿐이다. 필요한 상태는 `head`(복구된 `display`)에서 읽는다. 연산별로 `summarize(value)`가 남기는 코드를 정하고(예: `finish:ok`·`finish:duplicate`), 어댑터가 코드 → 제품 반응 표를 가진다. 표에 없는 코드는 중립 상태("저장됨")이며 결과 카드를 만들지 않는다. 이 표와 카드 재현 범위는 UI 승인 항목이다.
+
+**불명확한 연산의 보존 책임(B2).** 엔진의 보류는 연결 객체의 메모리 상태다(`unresolved`). 연결이 닫히거나 재생성되면(versionchange·onclose·재열기) 보류 정보도 사라지고 새 연결에서는 새 쓰기가 막히지 않는다. 따라서 B2 어댑터가 다음을 맡는다.
+  1. `unconfirmed`를 받은 operation 객체(id 포함)를 연결 수명과 분리해 보관한다. 연결 재생성 뒤 새 연결에서 `confirm(id)`를 먼저 한다. 자기 receipt면 `{head, outcome}`으로 정산한다.
+  2. `confirm`이 `unconfirmed`이면 어댑터 수준에서 신규 쓰기를 계속 보류한다(엔진의 `held`와 같은 의미). 해제는 사용자가 결과를 확인하고(파일 백업 후) 명시적으로 넘기는 경우뿐이며 자동 재계획은 없다. 문구와 진입점은 UI 승인 범위다.
+  3. 새로고침으로 어댑터 메모리가 사라지면 id도 잃는다. 이 경우를 복구할 증거는 head뿐이고 receipt가 밀렸으면 판정할 수 없다. id를 `sessionStorage`에 보존할지는 B2 설계 결정이며, 보존하지 않는다면 재시작 뒤 이 한계를 사용자에게 알리는 경로가 필요하다. B2-4에 "불명확할 때 새 커밋 0"과 함께 시험으로 둔다.
+  4. 엔진은 다른 탭·연결의 쓰기를 막지 않는다. 다른 탭이 이미 이어서 쓴 head는 n+2 이후이므로 그 자체가 판정 불가의 대표 경로이며, 어댑터는 이를 위 2번으로 처리한다.
 - 동기 `commit`·`recover`·`previewRecovery`·journal은 localStorage 개념이라 IDB 모드에서 호출되면 예외로 드러낸다(권위 쓰기로 가장하지 않는다).
 - 다른 탭 동기화: `storage` 이벤트는 IDB 쓰기에서 오지 않는다. complete 뒤 `BroadcastChannel` 알림 + focus/visible에서 `refresh`. 알림은 힌트일 뿐이고 다음 쓰기의 최신성은 트랜잭션 head가 보장한다. `readOtherTabs`·`changed(key)`는 `display` 원문과 seen 비교로 그대로 쓴다.
 - `pendingFinishes`·winEpoch·완료 전 UI 성공 금지·Game 동일성(K11)은 현행 유지. 결과 카드 문구는 complete 뒤 값만 쓴다.
