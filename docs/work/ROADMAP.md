@@ -11,10 +11,14 @@ AI 문맥·인수인계 개선 트랙. 범위·완료 조건은 각 설계서가
 | AICO-05 | 힌트 설명 해법별 분리(05A~F) | [설계서](../AICO_05_BLUEPRINT.md) · 공개 API·설명 출력 동등성·연구 보존 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #118) · 05A 병합 완료(PR #119) · 05B 병합 완료(PR #120) · 05C 병합 완료(PR #121) · 05D 병합 완료(PR #122) · 05E 병합 완료(PR #123) · 05F 병합 완료(PR #124) · 최종 결과 [AICO_05_RESULT](../AICO_05_RESULT.md) |
 | AICO-06 | HTML/CSS 책임 정리(06A~D) | [설계서](../AICO_06_BLUEPRINT.md) · 캐스케이드·빌드·화면 계약 보존 · UI-03~06과 병행 금지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #125) · 06A 병합 완료(PR #126, [기준선](../AICO_06_BASELINE.md)) · 06B 병합 완료(PR #127 — `game.css`를 `shell-home`·`play`·`play-hint`·`play-overrides`로 분리) · 06C 병합 완료(PR #128 — `components.css` 뒤쪽을 `dialog-features`로 분리·정적 HTML 지도, [CSS 지도](../architecture/CSS_MAP.md)·[HTML 지도](../architecture/HTML_MAP.md)) · 06D 병합 완료(PR #129 — 통합 동등성 검증·후속 부채) · 최종 결과 [AICO_06_RESULT](../AICO_06_RESULT.md) |
 | AICO-07 | 모듈 계약·순환 의존성(07A~C) | [설계서](../AICO_07_BLUEPRINT.md) · 공용 디자인 시스템·공개 계약·초기화 순서 보존 · UI-03~06과 병행 금지 · 세션별 PR·조율자 병합 | 설계 병합 완료(PR #130) · 07A 병합 완료(PR #131 — 실제 그래프·계약 기준선, [AICO_07_BASELINE](../AICO_07_BASELINE.md)) · 07B 병합 완료(PR #132 — `fillDialog` 이동으로 순환 해소, [BASELINE §12](../AICO_07_BASELINE.md)) · 07C 병합 완료(PR #133 — 의존 계약 시험 `unit/module-contracts`·분석기 보완·최종 결과 [AICO_07_RESULT](../AICO_07_RESULT.md), [CURRENT](CURRENT.md)) |
-| AICO-08 | 선택적 코어 분리·테스트 헬퍼 | [설계서](../AICO_08_BLUEPRINT.md) · 효과가 입증되는 범위만 · Sudoku 디자인 시스템 독립 선언 및 호환 의무 해제(현행 정책 문서에 반영) | 설계 병합 완료(PR #134) · 08A 진행 중(PR #135 — 기준선 [AICO_08_BASELINE](../AICO_08_BASELINE.md), 조율자 검토 대기 · CI 간헐 실패는 기존 다중 탭 저장 경쟁으로 확인·보고, [CURRENT](CURRENT.md)) · 08B 범위 승인·미착수 · 08C 대기 |
+| AICO-08 | 선택적 코어 분리·테스트 헬퍼 | [설계서](../AICO_08_BLUEPRINT.md) · 효과가 입증되는 범위만 · Sudoku 디자인 시스템 독립 선언 및 호환 의무 해제(현행 정책 문서에 반영) | 설계 병합 완료(PR #134) · 08A 병합 완료(PR #135, [기준선](../AICO_08_BASELINE.md)) · 08B/C는 SAVE-01 종료 후 재개 |
 | AICO-09 | 지도·계층 자동 검사·비용 재측정 | 과도한 관리 도구 금지 | 설계 전 |
 
 AICO-08 이후는 앞 단계 조율자 검토 뒤에 각자 설계서를 만든다. 이 로드맵의 "설계 전"은 아무 작업도 시작하지 않았다는 뜻이다.
+
+## 저장 안정화 트랙(별도)
+
+SAVE-01 — 다중 탭 저장 일관성 결함([설계서](../SAVE_01_BLUEPRINT.md), [08A 발견 근거](../AICO_08_BASELINE.md#112-ci-실패--기존-제품의-다중-탭-경쟁-상태08a-변경과-인과-없음)). 설계 검토 후 SAVE-01A(기준선·프로토콜 검증) → B(승인 구현) → C(검증·배포 판정). AICO-08B/C와 UI-03~06 착수 보류. 기존 08A 기준 SHA는 역사적 자료로 유지하고 SAVE 병합 뒤 08B 실측 기준을 갱신한다.
 
 ## UI 트랙(별도)
 
