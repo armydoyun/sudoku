@@ -312,6 +312,8 @@ JSDoc 타입 순환(`logic/index ⇄ advanced`, `step ⇄ forcing·sk-loop·basi
 - **처리**: 08A 승인 범위 밖의 제품 결함이므로 제품·시험을 고치지 않았다. 시험은 이 결함을 정확히 잡고 있으므로 완화·재시도·skip하지 않는다. 조율자 결정이 필요하다.
 - **최소 수정안(구현하지 않음, 조율자 검토용)**: 잠금 순서와 같은 순서로 보이는 값이 필요하다. 프로세스 사이에서 일관된 저장소(IndexedDB)에 마지막 커밋 revision만 잠금 안에서 함께 기록하고(쓰기 완료를 기다린 뒤 잠금 해제), 다음 잠금 보유자는 계획 전에 그 값과 `localStorage`의 `sudoku.rev`를 비교해 뒤처졌으면 `storage` 이벤트로 따라잡을 때까지 기다리거나(상한을 넘으면 기존 "failed" → 다시 저장 경로) 전환을 미룬다. 범위는 `js/app/store.js` `transaction` 하나와 그 단위·브라우저 시험이다. 고정 지연(sleep)은 해결이 아니다. 별도 설계·승인 과제(예: UI-06 저장 안정화 또는 독립 저장 과제)로 다루기를 권한다.
 
+- 통합 뒤 로컬 전체 실행(`93534e5`): unit 601/601, browser 197/198 — 다른 시험 `hint-scene.test.mjs:953`이 `page.reload()` 뒤 `#continue-game` 30초 대기 초과로 1회 실패했고, 같은 시험만 HEAD·기준 각 12회(병렬)에서는 재현되지 않았다(기존 reload 계열 간헐 실패로 기록, 원인 미확정). 같은 HEAD의 CI [48450191792](https://github.com/armydoyun/sudoku/actions/runs/48450191792)는 전부 통과.
+
 ### 11.3 조율자 결정(08B·08C 범위)
 
 - 08B: 후보 투영 다섯 함수의 `game-candidates.js` 이동과 순수 소비처 세 곳(`hint.js`·`ui/play-board.js`·`ui/static-board.js`)의 import 변경**만** 승인. 연습 후보 마스크 무시 변이를 잡는 시험과 배열 참조·별칭 회귀 시험은 08B에서 추가한다. **아직 착수하지 않았다.**

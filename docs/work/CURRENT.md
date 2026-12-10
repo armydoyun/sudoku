@@ -44,4 +44,5 @@
 ## 검증 기록
 
 - 08A 정식 검증(`da8fbeb`): 제품 JS·CSS·HTML·빌드 무변경(변경: `tools/candidate-compare.mjs`·문서). `eslint . --max-warnings=0`·`tsc`·`prettier --check js tools tests css` 통과, unit **601/601**(152초), browser **198/198**(284초), `^not ok`·skip 0. `build` 469,390 B `3929dda2…`, `build:pages` 469,446 B·sw `f0cdc3d1e3eb`(모두 기준과 같음, 819,200 B 미만). 임시 이동판 결과는 [BASELINE §5.4](../AICO_08_BASELINE.md).
-- 통합 뒤(`95ff993` 이후): 결과는 PR #135와 아래 최종 검증 줄에 적는다. 최종 HEAD CI는 GitHub가 권위.
+- 통합·문서 뒤(`93534e5`, 로컬 1회씩): eslint·tsc·prettier 통과, unit **601/601**(105초), `build` 469,390 B `3929dda2…`, `build:pages` 469,446 B·sw `f0cdc3d1e3eb`(모두 기준과 같음). browser **197/198**(249초) — 실패 1건은 `hint-scene.test.mjs:953` "히든 싱글: 좁은 화면…"의 `page.reload()` 뒤 `#continue-game` 30초 대기 초과(storage 199행은 이 실행에서 통과). 같은 시험만 HEAD·기준 번갈아 4+4 병렬 × 3회: HEAD 0/12·기준 0/12 실패 — **재현 안 됨**. 배포본이 기준과 바이트가 같아 08A와의 인과는 없고, 기존 reload 계열 간헐 실패로 기록만 한다(원인 미확정, 해결 주장 없음).
+- CI: `93534e5` [48450191792](https://github.com/armydoyun/sudoku/actions/runs/48450191792) lint·unit·browser·build·all checks pass 성공. 이 문서 커밋 뒤 최종 HEAD CI는 PR #135가 권위.
