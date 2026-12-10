@@ -1,6 +1,6 @@
 # AICO-08A 기준선 — 코어·시험 의존 실측과 분리 가치 판정
 
-AICO-08([설계서](AICO_08_BLUEPRINT.md) §3 08A, 설계 PR #134)의 첫 세션 결과다. **제품 JS·CSS·HTML·빌드 로직은 바꾸지 않았다.** 추가한 것은 읽기 전용 개발 도구 `tools/candidate-compare.mjs`와 이 문서뿐이다. 수치는 모두 아래 §2의 명령으로 다시 낼 수 있고, 직접 잰 값은 **[직접]**, 이전 문서에서 가져온 값은 **[인용]**으로 구분한다.
+AICO-08([설계서](AICO_08_BLUEPRINT.md) §3 08A, 설계 PR #134)의 첫 세션 결과다. **제품 JS·CSS·HTML·빌드 로직은 바꾸지 않았다.** 추가한 것은 읽기 전용 개발 도구 `tools/candidate-compare.mjs`와 이 문서(및 색인·진행 기록 문서 3개, §10)뿐이다. 수치는 모두 아래 §2의 명령으로 다시 낼 수 있고, 직접 잰 값은 **[직접]**, 이전 문서에서 가져온 값은 **[인용]**으로 구분한다.
 
 - 기준: `origin/main` `6fd8298`(= AICO-08 기준 SHA, PR #133 07C 병합 확인). **설계 PR #134는 이 세션 시점에 Draft·미병합**이라 설계서는 PR 브랜치(`docs/aico-08-blueprint`)에서 읽었다 — 위 설계서 링크는 #134가 병합돼야 열린다.
 - 환경: Node v22.23.5 · TypeScript 5.6.3 · esbuild 0.24.2 · Linux x64 · 4 코어. 새 패키지 없음.
@@ -127,7 +127,7 @@ esbuild 번들을 minify 없이 만들어 정렬 비교하면 차이는 새 모�
 
 ### 4.4 문서 비용(08B가 하게 될 일)
 
-`FEATURE_MAP`(선택·후보 행·힌트 행), `contracts/README.md`의 K2·K4 구현 경로, `OVERVIEW` core 표, `AICO_07` 계열이 아닌 현행 지도만 갱신한다(역사 기준선은 바꾸지 않는다).
+`FEATURE_MAP`(선택·후보 행·힌트 행), `contracts/README.md`의 K2·K4 구현 경로, `OVERVIEW` core 표 — 현행 지도만 갱신하고 역사 기준선(AICO_07 등)·연구 자료는 바꾸지 않는다.
 
 ## 5. 동작 보존 기준선(A2)
 

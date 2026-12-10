@@ -27,3 +27,7 @@
 ## 미검증·남은 것
 
 - 실제 AI 토큰 절감 미측정(AICO-09). 05F 반복 비용·UI-01 도구 정리·간헐 저장/퀴즈/reload·학습 안내 누출은 별도 과제.
+
+## 검증 기록
+
+제품 JS·CSS·HTML·빌드 무변경(변경: `tools/candidate-compare.mjs`·문서). `eslint . --max-warnings=0`·`tsc`·`prettier --check js tools tests css` 통과, unit **601/601**(기준과 같은 수, 152초), browser **198/198**(284초), `^not ok`·skip 0. `build` 469,390 B `3929dda2…`(기준과 같음), `build:pages` 469,446 B·sw `f0cdc3d1e3eb`(기준과 같음, 819,200 B 미만). 각 1회. 임시 이동판(저장소 밖)에서 같은 시험을 따로 돌린 결과는 [BASELINE §5.4](../AICO_08_BASELINE.md). 최종 HEAD CI는 GitHub가 권위.
