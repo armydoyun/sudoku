@@ -1,30 +1,159 @@
 // Independent SAVE-01B1 engine. The caller owns the epoch, guard bases and all session/UI state.
 import { checkedHead, displayHead, fail, identifier, initialHead, planHead, SaveError } from "./save-head.js";
 
+export const SAVE_DB = "sudoku.save";
+
 const STORE = "save";
 const HEAD = "head";
+const SOURCE = "migration-source";
 const DEADLINE = 15000;
 const errorCode = (error, fallback) =>
   error?.name === "QuotaExceededError" ? "quota" : error instanceof SaveError ? error.code : fallback;
 
-/** @param {{name:string, epoch:string, tab:string, initial?:Record<string,string>, factory?: IDBFactory,
- * signal?: AbortSignal, durability?:IDBTransactionDurability, deadline?: number}} options */
-export async function openAuthority({
-  name,
-  epoch,
-  tab,
-  initial,
-  factory,
-  signal,
-  durability = "strict",
-  deadline = DEADLINE,
-}) {
-  if (!identifier(epoch) || !identifier(tab) || !name || !(deadline > 0 && deadline <= DEADLINE)) fail("format");
-  const seed = initial === undefined ? undefined : initialHead(epoch, initial);
+const openError = error => {
+  switch (error?.name) {
+    case "SecurityError":
+    case "NotAllowedError":
+      return "denied";
+    case "VersionError":
+      return "version";
+    case "AbortError":
+      return "abort";
+    default:
+      return errorCode(error, "open");
+  }
+};
+
+/** @typedef {{ factory?: IDBFactory, signal?: AbortSignal, deadline?: number }} OpenOptions */
+/** @typedef {OpenOptions & {name:string, epoch:string, tab:string, initial?:Record<string,string>,
+ * durability?:IDBTransactionDurability}} AuthorityOptions */
+
+/** @param {AuthorityOptions} options */
+export function openAuthority(options) {
+  return connect(options, false);
+}
+
+/** Check the fixed database without leaving an upgrade, even if a blocked open resumes later.
+ * @param {OpenOptions} [options]
+ */
+export async function probeAuthority(options = {}) {
+  const authority = await connect({ ...options, name: SAVE_DB, tab: "probe" }, true);
+  try {
+    return { epoch: authority.display.epoch };
+  } finally {
+    authority.close();
+  }
+}
+
+/**
+ * Recovery-only raw read of the fixed database: never creates or changes anything and does not require a normal head.
+ * Both records come from one readonly snapshot and are returned unvalidated; the caller judges each independently.
+ * @param {OpenOptions} [options]
+ * @returns {Promise<{head: unknown, source: unknown}>}
+ */
+export async function readRecovery({ factory, signal, deadline = DEADLINE } = {}) {
+  if (!(deadline > 0 && deadline <= DEADLINE)) fail("format");
   if (signal?.aborted) fail("cancelled");
   const db = await new Promise((resolve, reject) => {
     let stopped = false;
     let upgrade;
+    let absent = false;
+    const stop = code => {
+      stopped = true;
+      try {
+        upgrade?.abort();
+      } catch {
+        /* already finished */
+      }
+      cleanup();
+      reject(new SaveError(code));
+    };
+    const cancel = () => stop("cancelled");
+    const timer = setTimeout(() => stop("open-timeout"), deadline);
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
+    };
+    signal?.addEventListener("abort", cancel, { once: true });
+    try {
+      const request = (factory === undefined ? globalThis.indexedDB : factory).open(SAVE_DB, 1);
+      request.onblocked = () => stop("blocked");
+      request.onupgradeneeded = () => {
+        // A recovery read never upgrades: a missing database is reported only after the abort is confirmed.
+        upgrade = request.transaction;
+        absent = true;
+        upgrade.abort();
+      };
+      request.onerror = () =>
+        stop(absent && request.error?.name === "AbortError" ? "absent" : openError(request.error));
+      request.onsuccess = () => {
+        cleanup();
+        if (stopped) request.result.close();
+        else resolve(request.result);
+      };
+    } catch (error) {
+      stop(openError(error));
+    }
+  });
+  try {
+    if (db.objectStoreNames.length !== 1 || !db.objectStoreNames.contains(STORE)) fail("schema");
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const store = tx.objectStore(STORE);
+      if (store.keyPath !== null || store.autoIncrement || store.indexNames.length !== 0) {
+        tx.abort();
+        reject(new SaveError("schema"));
+        return;
+      }
+      const source = store.get(SOURCE);
+      const head = store.get(HEAD);
+      const timer = setTimeout(() => {
+        try {
+          tx.abort();
+        } catch {
+          /* finished */
+        }
+        reject(new SaveError("timeout"));
+      }, deadline);
+      tx.oncomplete = () => {
+        clearTimeout(timer);
+        resolve({ head: head.result, source: source.result });
+      };
+      tx.onabort = tx.onerror = () => {
+        clearTimeout(timer);
+        reject(new SaveError(errorCode(tx.error, "abort")));
+      };
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** Create the head and original source within a single versionchange.
+ * @param {OpenOptions & {epoch:string, tab:string, initial:Record<string,string>, original:Record<string,string>}} options
+ */
+export function createMigratedAuthority({ original, ...options }) {
+  return connect({ ...options, name: SAVE_DB }, false, Object.freeze({ ...original }));
+}
+
+/** @param {Omit<AuthorityOptions, "epoch"> & {epoch?: string}} options @param {boolean} probe
+ * @param {Readonly<Record<string,string>>} [original]
+ */
+async function connect(
+  { name, epoch, tab, initial, factory, signal, durability = "strict", deadline = DEADLINE },
+  probe,
+  original
+) {
+  if ((!probe && !identifier(epoch)) || !identifier(tab) || !name || !(deadline > 0 && deadline <= DEADLINE))
+    fail("format");
+  const seed = initial === undefined ? undefined : initialHead(epoch, initial);
+  if (signal?.aborted) fail("cancelled");
+  const openFailure = error => (probe || original ? openError(error) : errorCode(error, "open"));
+  const db = await new Promise((resolve, reject) => {
+    let stopped = false;
+    let upgrade;
+    let abortedNewDatabase = false;
+    let seeded = false;
     const stop = code => {
       stopped = true;
       if (upgrade) {
@@ -49,21 +178,43 @@ export async function openAuthority({
       request.onblocked = () => stop("blocked");
       request.onupgradeneeded = event => {
         upgrade = request.transaction;
-        if (stopped || event.oldVersion !== 0 || !seed) {
-          stop("missing-head");
+        if (stopped) {
+          stop("cancelled");
+          return;
+        }
+        if (event.oldVersion !== 0 || !seed) {
+          if (probe && event.oldVersion === 0) {
+            // Report absence only after the request confirms the aborted versionchange.
+            abortedNewDatabase = true;
+            upgrade.abort();
+          } else stop("missing-head");
           return;
         }
         // The store and its first immutable input are created atomically or neither exists.
-        request.result.createObjectStore(STORE).add(seed, HEAD);
+        try {
+          const store = request.result.createObjectStore(STORE);
+          const initialize = (data, key) => {
+            const add = store.add(data, key);
+            if (original) add.addEventListener("error", () => stop(openFailure(add.error)));
+          };
+          initialize(seed, HEAD);
+          if (original) initialize({ format: 1, epoch, raw: original }, SOURCE);
+          seeded = true;
+        } catch (error) {
+          stop(openFailure(error));
+        }
       };
-      request.onerror = () => stop(errorCode(request.error, "open"));
+      request.onerror = () =>
+        stop(abortedNewDatabase && request.error?.name === "AbortError" ? "absent" : openFailure(request.error));
       request.onsuccess = () => {
         cleanup();
-        if (stopped) request.result.close();
-        else resolve(request.result);
+        if (stopped || (original && !seeded)) {
+          request.result.close();
+          stop("initial-conflict");
+        } else resolve(request.result);
       };
-    } catch {
-      stop("open");
+    } catch (error) {
+      stop(openFailure(error));
     }
   });
   let closed;
@@ -87,7 +238,7 @@ export async function openAuthority({
 
   // inspect runs synchronously in get.onsuccess. Only complete publishes and resolves.
   // trace.read is the revision the transaction planned on; trace.put says a write was requested.
-  function access(mode, inspect, trace = {}) {
+  function access(mode, inspect, trace = {}, includeSource = false) {
     return new Promise((resolve, reject) => {
       if (closed) {
         reject(new SaveError(closed));
@@ -140,17 +291,24 @@ export async function openAuthority({
         }
       };
       const store = tx.objectStore(STORE);
+      if (store.keyPath !== null || store.autoIncrement || store.indexNames.length !== 0) {
+        cause = "schema";
+        tx.abort();
+        return;
+      }
+      // Requests in a transaction are processed in order. Both records come from the same snapshot.
+      const source = includeSource ? store.get(SOURCE) : null;
       const get = store.get(HEAD);
       get.onsuccess = () => {
         try {
-          const head = checkedHead(get.result, epoch);
+          const head = checkedHead(get.result, epoch, probe);
           if (
             display &&
             (head.rev.n < display.rev.n || (head.rev.n === display.rev.n && head.rev.tab !== display.rev.tab))
           )
             fail("conflict");
           trace.read = head.rev;
-          next = inspect(head);
+          next = inspect(head, source?.result);
           if (next.head !== head) {
             trace.put = true;
             store.put(next.head, HEAD);
@@ -165,7 +323,8 @@ export async function openAuthority({
 
   const refresh = async () => (await access("readonly", head => ({ head }))).head;
   try {
-    if (db.objectStoreNames.length !== 1 || !db.objectStoreNames.contains(STORE)) fail("partial-head");
+    if (db.objectStoreNames.length !== 1 || !db.objectStoreNames.contains(STORE))
+      fail(probe ? "schema" : "partial-head");
     const head = await refresh();
     if (
       seed &&
@@ -188,6 +347,7 @@ export async function openAuthority({
   return {
     close: () => close(),
     refresh,
+    readMigration: () => access("readonly", (head, source) => ({ head, source }), {}, true),
     confirm,
     get display() {
       return display;

@@ -53,7 +53,7 @@ export const mergeUnreadable = entries => {
 };
 
 /** @param {unknown} r @returns {r is Revision} */
-const isRevision = r =>
+export const isRevision = r =>
   Boolean(r) &&
   typeof r === "object" &&
   Number.isInteger(/** @type {Revision} */ (r).n) &&
@@ -61,13 +61,28 @@ const isRevision = r =>
   typeof (/** @type {Revision} */ (r).tab) === "string";
 
 /** @param {Revision} a @param {Revision} b */
-const sameRevision = (a, b) => a.n === b.n && a.tab === b.tab;
+export const sameRevision = (a, b) => a.n === b.n && a.tab === b.tab;
+
+/** @param {unknown} j @returns {j is { expect: Revision, next: Revision, writes: Record<string, string | null> }} */
+export const isJournal = j => {
+  if (!j || typeof j !== "object") return false;
+  const o = /** @type {Record<string, any>} */ (j);
+  return (
+    isRevision(o.expect) &&
+    isRevision(o.next) &&
+    Boolean(o.writes) &&
+    typeof o.writes === "object" &&
+    Object.values(o.writes).every(v => v === null || typeof v === "string")
+  );
+};
 
 /**
- * @param {{ area: Area | null, locks?: Locks | null, tab: string }} o
+ * @param {{ area: Area | null, locks?: Locks | null, tab: string, writeAllowed?: () => boolean }} o
  *   area: localStorage(막혔으면 null) · locks: navigator.locks(없으면 null) · tab: 이 탭의 ID
  */
-export const createStore = ({ area, locks = null, tab }) => {
+export const createStore = ({ area, locks = null, tab, writeAllowed }) => {
+  // A participating legacy session may never use the pre-transition best-effort fallback.
+  const canWrite = () => writeAllowed?.() ?? true;
   /** 키마다 이 탭이 마지막으로 읽거나 쓴 글자 @type {Map<string, string | null>} */
   const seen = new Map();
   /** 저장소가 거절했거나(failed) 다른 탭과 부딪혀(conflict) 아직 못 한 저장. 같은 id의 새 일이 앞의 일을 대신한다 */
@@ -102,7 +117,7 @@ export const createStore = ({ area, locks = null, tab }) => {
   };
   /** @param {string} key @param {string | null} text */
   const put = (key, text) => {
-    if (!area) return false;
+    if (!area || !canWrite()) return false;
     try {
       if (text === null) area.removeItem(key);
       else area.setItem(key, text);
@@ -136,6 +151,7 @@ export const createStore = ({ area, locks = null, tab }) => {
    * @returns {boolean} 남겼는가(이미 있으면 true)
    */
   const quarantine = (key, text, reason) => {
+    if (!canWrite()) return false;
     const stored = parseStored(raw(KEYS.unreadable));
     const list = Array.isArray(stored.value) ? stored.value : [];
     if (list.some(e => e && e.key === key && e.text === text)) return true;
@@ -146,25 +162,13 @@ export const createStore = ({ area, locks = null, tab }) => {
     return true;
   };
 
-  /** @param {unknown} j @returns {j is { expect: Revision, next: Revision, writes: Record<string, string | null> }} */
-  const isJournal = j => {
-    if (!j || typeof j !== "object") return false;
-    const o = /** @type {Record<string, any>} */ (j);
-    return (
-      isRevision(o.expect) &&
-      isRevision(o.next) &&
-      Boolean(o.writes) &&
-      typeof o.writes === "object" &&
-      Object.values(o.writes).every(v => v === null || typeof v === "string")
-    );
-  };
-
   /**
    * 남은 저널을 끝까지 다시 쓴다(같은 글자를 다시 쓰므로 몇 번이어도 같다).
    * 저널 뒤에 다른 쓰기가 있었으면(revision이 예상과 다르면) 낡은 저널이므로 따로 남기고 지운다
    * @returns {boolean} 남은 저널이 없는가
    */
   const recover = () => {
+    if (!canWrite()) return false;
     const entry = read(KEYS.journal);
     if (entry.state === "denied") return false;
     const text = entry.text;
@@ -285,12 +289,13 @@ export const createStore = ({ area, locks = null, tab }) => {
     notify();
     /** @type {Promise<{ result: WriteResult, value: T | null }>} */
     let run;
+    const onLockFailure = () => (writeAllowed ? { result: /** @type {WriteResult} */ ("failed"), value: null } : job());
     try {
       run = locks
-        ? /** @type {Promise<any>} */ (locks.request(LOCK_NAME, job)).catch(() => job())
-        : Promise.resolve(job());
+        ? /** @type {Promise<any>} */ (locks.request(LOCK_NAME, job)).catch(onLockFailure)
+        : Promise.resolve(onLockFailure());
     } catch {
-      run = Promise.resolve(job());
+      run = Promise.resolve(onLockFailure());
     }
     return run.then(out => {
       busy--;

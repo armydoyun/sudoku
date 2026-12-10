@@ -35,3 +35,28 @@ export function facts(raw) {
     current: get(K.current)?.lab ?? null,
   };
 }
+
+// Each agent sees its own snapshot until the test propagates a specific key.
+export function propagation(raw, shared = false) {
+  const disk = new Map(Object.entries(raw));
+  const views = shared ? [disk, disk] : [new Map(disk), new Map(disk)];
+  const areas = views.map(view => ({
+    getItem: key => view.get(key) ?? null,
+    setItem(key, text) {
+      view.set(key, text);
+      disk.set(key, text);
+    },
+    removeItem(key) {
+      view.delete(key);
+      disk.delete(key);
+    },
+  }));
+  return {
+    disk,
+    areas,
+    propagate(key) {
+      if (disk.has(key)) views[1].set(key, disk.get(key));
+      else views[1].delete(key);
+    },
+  };
+}
