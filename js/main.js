@@ -969,9 +969,9 @@ window.addEventListener("pagehide", () => {
 // ---- 저장 상태(S04): 저장 실패 · 다른 탭과의 충돌 ----
 
 /** 저장하지 못하고 메모리에만 있는 값을 저장소의 값 대신 담은 백업 파일(탭을 닫기 전에 받아 둘 수 있게). 담을 값은 세션이 정한다 */
-const exportBackup = () => {
+const exportBackup = async () => {
   if (document.body.dataset.screen === "play") game.persist();
-  return downloadBackup(store, session.overlayBackup);
+  return (await downloadBackup(store, session.overlayBackup)).downloaded;
 };
 
 /** 저장된 것으로 다시 연다(이 탭은 더 쓰지 않는다 — 창을 닫을 때의 저장이 저장된 것을 덮지 않게) */

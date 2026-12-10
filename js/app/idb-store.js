@@ -116,6 +116,7 @@ export function createIdbStore(authority, tab) {
         const p = plan(read);
         if (p) {
           approved = [...new Set([...Object.keys(p.writes), ...(p.guard ?? [])])];
+          if (p.mergeUnreadable !== undefined) approved.push(KEYS.unreadable);
           for (const hold of unsafe) {
             if (!Object.hasOwn(p.writes, hold.key)) continue;
             const current = read(hold.key);

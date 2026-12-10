@@ -5,9 +5,9 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01B2A — [제품 통합 설계](../SAVE_01B2_BLUEPRINT.md) |
-| Status | A2 중첩 원문 보호와 제품 session 회귀 통과 |
+| Status | A3 백업과 제품 회귀 구현, 전체 검증 중 |
 | 기준 main | `c0b524b25c3a59db6acb10cf0bdb8fd886d02d07` (#139 병합 확인) |
-| 다음 | A3 백업 연결과 전체 회귀. B2B/C/활성화는 별도 검토·승인. |
+| 다음 | 최종 필수 검사 통과 뒤 PR #140 독립 검토. B2B/C/활성화는 별도 승인. |
 
 ## A0 호출 관계
 
@@ -31,6 +31,12 @@
 - 원문 단계는 전환 안에서는 해당 쓰기에 속하고, 전환 밖에서는 재시도 가능한 격리 전용 쓰기다. 실제 abort와 guard, 계획 취소, 손상된 목록, 정확한 원문, 중복 및 20개 한도를 검사했다.
 - 완료 정보가 유실되면 IDB session은 결과 카드를 요청하지 않는다. 같은 실행 안에서 확인한 head로 기록을 갱신한다. 기존 제품의 legacy 완료 fallback과 알림 경로를 유지한다.
 - session/store 등 표적 단위 파일 8개와 Chromium A2 시나리오 5개 통과. 백업 키 열거와 내보내기·가져오기 검증은 A3.
+
+## A3 체크포인트
+
+- [SAVE-01B2A 결과](../SAVE_01B2A_RESULT.md)에 소비자 계약, 제품 진입점과 남은 검증을 정리했다.
+- readonly export와 확인본 fallback, import의 실제 최신 키·격리 병합, v1/v2와 500/50/20, 완료 UI 및 원래 진입점의 Chromium 표적 검사를 통과했다.
+- 최종 lint/typecheck/format/unit/browser/build/build:pages와 GitHub Actions 확인 뒤 Draft를 해제하고 독립 검토를 기다린다.
 
 ## 결정 및 남은 위험
 

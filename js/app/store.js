@@ -24,12 +24,27 @@ import { KEYS, parseStored } from "./storage.js";
 /**
  * 전환 계획: 저장소의 지금 값을 읽어 쓸 값을 정한다. null이면 아무것도 쓰지 않는다
  * @template T
- * @typedef {(read: (key: string) => ReadResult) => { writes: Record<string, unknown>, guard?: string[], value: T } | null} Plan
+ * @typedef {(read: (key: string) => ReadResult) => { writes: Record<string, unknown>, guard?: string[], mergeUnreadable?: unknown[], value: T } | null} Plan
  */
 
 export const LOCK_NAME = "sudoku.storage";
 /** 따로 남기는 읽지 못한 원문 수(오래된 것부터 버린다) */
 export const UNREADABLE_KEEP = 20;
+
+/** @param {unknown[]} entries */
+export const mergeUnreadable = entries => {
+  const byText = new Map();
+  for (const entry of entries) {
+    const record = /** @type {{ key?: unknown, text?: unknown } | null} */ (entry);
+    const id =
+      typeof record?.key === "string" && typeof record.text === "string"
+        ? JSON.stringify([record.key, record.text])
+        : "value:" + JSON.stringify(entry);
+    byText.delete(id);
+    byText.set(id, entry);
+  }
+  return [...byText.values()].slice(-UNREADABLE_KEEP);
+};
 
 /** @param {unknown} r @returns {r is Revision} */
 const isRevision = r =>

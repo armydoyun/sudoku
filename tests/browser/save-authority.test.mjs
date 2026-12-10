@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { before, after, test } from "node:test";
 import { resolve } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
 import { startSourceServer, closeAll } from "../helpers/source-server.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
+import { createGame, serializeGame } from "../../js/core/game.js";
 
 let browser, server;
 const engine = process.env.SAVE_BROWSER ?? "chromium";
@@ -744,6 +746,7 @@ test("IDB store: exact-text seen, no-op, dirty/failed/conflict 및 확인된 쓰
     const states = [];
     store.onStatus(status => states.push(status));
     const deniedSync = await attempt(() => store.commit({ [K.settings]: true }));
+    const deniedKeep = await attempt(() => store.keep(K.settings, () => "ok"));
     store.note(K.current, store.text(K.current));
     const original = store.seen(K.current);
     await peer.operation(() => ({ writes: { [K.current]: null } })).run();
@@ -773,6 +776,7 @@ test("IDB store: exact-text seen, no-op, dirty/failed/conflict 및 확인된 쓰
       missing,
       seenAfterRefresh,
       deniedSync,
+      deniedKeep,
       guard,
       conflict,
       noop,
@@ -790,6 +794,7 @@ test("IDB store: exact-text seen, no-op, dirty/failed/conflict 및 확인된 쓰
   assert.deepEqual(r.missing, { text: null, state: "missing", value: null });
   assert.equal(r.seenAfterRefresh, "null");
   assert.equal(r.deniedSync.error, "legacy-only");
+  assert.equal(r.deniedKeep.error, "async-required");
   assert.equal(r.guard, "conflict");
   assert.equal(r.conflict, "sudoku.current");
   assert.equal(r.noop.value, 42);
@@ -1025,14 +1030,17 @@ test("제품 IDB session: 응답 유실 뒤 완료 값을 지어내지 않고 �
     await complete;
     const result = await win;
     const before = [store.held, store.status, session.records().levels.easy.wins, store.waitingIds];
+    const { snapshotBackup } = await import("/js/app/backup.js");
     const fresh = await open({ tab: "B" });
     db.close();
+    const unavailable = await snapshotBackup(store, session.overlayBackup);
     await store.replaceAuthority(fresh);
     const overlay = Object.fromEntries(store.keys().map(key => [key, store.read(key).value]));
     session.overlayBackup(overlay);
     return {
       result,
       before,
+      unavailable: { complete: unavailable.complete, guessed: Object.hasOwn(unavailable.backup.data, K.attempts) },
       wins: session.records().levels.easy.wins,
       attempts: overlay[K.attempts].done,
       status: store.status,
@@ -1042,6 +1050,7 @@ test("제품 IDB session: 응답 유실 뒤 완료 값을 지어내지 않고 �
   });
   assert.equal(r.result, null);
   assert.deepEqual(r.before, [true, "failed", 0, ["finish:lab-0"]]);
+  assert.deepEqual(r.unavailable, { complete: false, guessed: false });
   assert.equal(r.wins, 1);
   assert.deepEqual(r.attempts, ["lab-0"]);
   assert.equal(r.status, "clean");
@@ -1189,4 +1198,267 @@ test("제품 IDB 원문: 연습 칸을 원문과 함께 커밋하고 deferred �
   assert.match(r.list[1].key, /^sudoku\.practice\./);
   assert.equal(r.notices, 2);
   assert.equal(r.raw, "practice-A");
+});
+
+test("제품 IDB 백업: readonly head, 마지막 확인본에 미저장 진행과 완료 overlay", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, initial, interceptPut, K } = window.lab;
+    const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+    const { snapshotBackup } = await import("/js/app/backup.js");
+    const db = await open({ initial: initial() });
+    const peer = await open({ tab: "B" });
+    const { store, session } = idbSession(db, "A");
+    await afterDirty(store);
+    localStorage.setItem(K.settings, '{"scheme":"dark","oldMirror":true}');
+    localStorage.setItem(K.current, '{"attemptId":"mirror"}');
+    const abort = interceptPut((_object, tx) => tx.abort());
+    const active = session.saved();
+    active.elapsed = 987;
+    session.persistGame(active);
+    const finished = await session.finishGame(session.archived()[1], null, null);
+    await afterDirty(store);
+    abort();
+    await peer.operation(() => ({ writes: { [K.settings]: { scheme: "light" } } })).run();
+    const count = [];
+    const native = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (names, mode, ...options) {
+      count.push(mode);
+      return native.call(this, names, mode, ...options);
+    };
+    const live = await snapshotBackup(store, session.overlayBackup);
+    db.close();
+    const fallback = await snapshotBackup(store, session.overlayBackup);
+    IDBDatabase.prototype.transaction = native;
+    const facts = ({ backup, complete }) => ({
+      complete,
+      version: backup.version,
+      elapsed: backup.data[K.current].elapsed,
+      current: backup.data[K.current].attemptId,
+      attempts: backup.data[K.attempts].done,
+      records: backup.data[K.records].levels.easy.wins,
+      settings: backup.data[K.settings],
+    });
+    return {
+      finished,
+      live: facts(live),
+      fallback: facts(fallback),
+      count,
+      onDisk: (await peer.refresh()).raw[K.attempts] ?? null,
+      sameGame: session.saved() === active,
+    };
+  });
+  assert.equal(r.finished, null);
+  assert.deepEqual(r.count, ["readonly"]);
+  assert.deepEqual(r.live, {
+    complete: true,
+    version: 2,
+    elapsed: 987,
+    current: "lab-0",
+    attempts: ["lab-1"],
+    records: 1,
+    settings: { scheme: "light" },
+  });
+  assert.deepEqual(r.fallback, { ...r.live, complete: false });
+  assert.equal(r.onDisk, null);
+  assert.equal(r.sameGame, true);
+});
+
+test("제품 IDB 백업: 최신 키로 가져오기, 실제 손상 입력의 protection-conflict와 원자적 원문 병합", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, attempt, K, interceptPut } = window.lab;
+    const { createIdbStore } = await import("/js/app/idb-store.js");
+    const { restoreBackup } = await import("/js/app/backup.js");
+    const { delayNextComplete } = await import("/tests/browser/helpers/save-session.mjs");
+    const { readBackup } = await import("/js/core/backup.js");
+    const { LEVELS } = await import("/js/core/difficulty.js");
+    const { ATTEMPTS_KEEP } = await import("/js/app/attempt.js");
+    const { HISTORY_KEEP, summarizeAttempt } = await import("/js/core/ledger.js");
+    const { createGame } = await import("/js/core/game.js");
+    const { linkHash } = await import("/js/app/links.js");
+    const fixture = await fetch("/tests/fixtures/storage-v3.json").then(r => r.json());
+    const v1 = readBackup(fixture.backups.v1, LEVELS);
+    const raw = { [K.current]: " {broken progress ", [K.unreadable]: "broken list", [K.legacy]: '{"original":true}' };
+    const db = await open({ initial: raw });
+    const store = createIdbStore(db, "A");
+    const peer = await open({ tab: "B" });
+    localStorage.setItem("tetri.save", "keep");
+    localStorage.setItem(K.current, "legacy mirror");
+    const badPlan = await attempt(() =>
+      db
+        .operation(() => ({
+          writes: { [K.current]: null, [K.unreadable]: [] },
+        }))
+        .run()
+    );
+    const original = await peer.refresh();
+    const abort = interceptPut((_object, tx) => tx.abort());
+    const rejected = await restoreBackup(store, v1.data);
+    abort();
+    const afterAbort = await peer.refresh();
+    const completed = delayNextComplete();
+    const extra = K.practice + ".new";
+    const write = peer.operation(() => ({ writes: { [extra]: { practiced: true } } })).run();
+    const release = await completed;
+    const kept = Array.from({ length: 24 }, (_, i) => ({ key: K.settings, text: "import-" + i, reason: "file" }));
+    const game = Object.assign(createGame(5, "easy"), { attemptId: "summary" });
+    const summary = summarizeAttempt(game, linkHash(game), 1);
+    const attemptIds = Array.from({ length: ATTEMPTS_KEEP }, (_, i) => "id-" + i);
+    const history = Array.from({ length: HISTORY_KEEP }, (_, i) => ({ ...summary, attemptId: "history-" + i }));
+    const data = {
+      ...v1.data,
+      [K.attempts]: { v: 1, done: attemptIds },
+      [K.history]: { v: 1, items: history },
+      [K.unreadable]: kept,
+      "tetri.save": "ignored",
+    };
+    const restored = await restoreBackup(store, data);
+    release();
+    await write;
+    const head = await peer.refresh();
+    const { snapshotBackup } = await import("/js/app/backup.js");
+    const file = await snapshotBackup(store, () => {});
+    const v2 = readBackup(JSON.stringify(file.backup), LEVELS);
+    const restoredV2 = await restoreBackup(store, v2.data);
+    return {
+      v1: v1.ok,
+      badPlan: badPlan.error,
+      rejected,
+      aborted: afterAbort.raw,
+      original: original.raw,
+      restored,
+      rev: head.rev.n,
+      legacy: head.raw[K.legacy],
+      obsolete: head.raw[extra] ?? null,
+      storedAttemptVersion: store.read(K.current).value.v,
+      v2: v2.ok,
+      restoredV2,
+      v2Rev: store.revision().n,
+      history: v2.data[K.history].items.length,
+      attempts: v2.data[K.attempts].done.length,
+      unreadable: v2.data[K.unreadable],
+      other: localStorage.getItem("tetri.save"),
+      mirror: localStorage.getItem(K.current),
+    };
+  });
+  assert.equal(r.v1, true);
+  assert.equal(r.badPlan, "protection-conflict");
+  assert.equal(r.rejected, false);
+  assert.deepEqual(r.aborted, r.original);
+  assert.equal(r.restored, true);
+  assert.equal(r.rev, 2);
+  assert.equal(r.legacy, '{"original":true}');
+  assert.equal(r.obsolete, null);
+  assert.equal(r.storedAttemptVersion, 3);
+  assert.equal(r.v2, true);
+  assert.equal(r.restoredV2, true);
+  assert.equal(r.v2Rev, 2);
+  assert.equal(r.history, 500);
+  assert.equal(r.attempts, 50);
+  assert.equal(r.unreadable.length, 20);
+  assert.deepEqual(r.unreadable.slice(-2), [
+    { key: "sudoku.unreadable", text: "broken list", reason: "json" },
+    { key: "sudoku.current", text: " {broken progress ", reason: "json" },
+  ]);
+  assert.equal(r.other, "keep");
+  assert.equal(r.mirror, "legacy mirror");
+});
+
+test("제품 결과 UI는 IDB complete 뒤에 표시하고 receipt 복구 뒤에는 결과를 만들지 않는다", async t => {
+  const g = createGame(4242, "easy");
+  const last = g.puzzle.lastIndexOf(0);
+  g.board = g.solution.slice();
+  g.board[last] = 0;
+  g.attemptId = "product-ui";
+  const raw = { "sudoku.current": JSON.stringify(serializeGame(g)) };
+  const source = await readFile(new URL("../../js/main.js", import.meta.url), "utf8");
+  const start = source.indexOf("const store = createStore(");
+  const end = source.indexOf("/** 저장 읽기 정책", start);
+  assert.ok(start >= 0 && end > start && source.slice(start, end).includes("store.previewRecovery()"));
+  for (const lost of [false, true]) {
+    const context = await browser.newContext();
+    t.after(() => context.close());
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    // Only this browser context substitutes the constructor. UI, session and backup stay in main.js.
+    await page.route("**/js/main.js", route =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body:
+          source.slice(0, start) +
+          `import { openAuthority } from "./app/save-authority.js";
+           import { createIdbStore } from "./app/idb-store.js";
+           const db = await openAuthority({
+             name: "test-product", tab: "test", epoch: "test",
+             initial: ${JSON.stringify(raw)}, deadline: ${lost ? 800 : 15_000}
+           });
+           const store = createIdbStore(db, "test");
+           window.testStore = store;
+          ` +
+          source.slice(end),
+      })
+    );
+    await page.goto(server.origin);
+    await page.locator("#continue-game").click();
+    await page.locator('body[data-screen="play"]').waitFor();
+    await page.locator(`.cell[data-index="${last}"]`).click();
+    await page.evaluate(async digit => {
+      const { delayNextComplete, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+      await afterDirty(window.testStore);
+      window.testComplete = delayNextComplete();
+      document.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: digit, code: "Digit" + digit })
+      );
+    }, String(g.solution[last]));
+    await page.evaluate(async () => {
+      window.testRelease = await window.testComplete;
+    });
+    assert.equal(await page.locator("#result-card").isVisible(), false);
+    if (lost) {
+      await page.locator("#save-status[open]").waitFor();
+      assert.equal(await page.evaluate(() => window.testStore.held), true);
+      assert.equal(await page.evaluate(() => window.testStore.retry()), true);
+      assert.equal(await page.locator("#result-card").isVisible(), false);
+    } else {
+      await page.evaluate(() => window.testRelease());
+      await page.locator("#result-card:not([hidden])").waitFor();
+    }
+    assert.deepEqual(await page.evaluate(() => window.testStore.read("sudoku.attempts").value.done), ["product-ui"]);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test("일반 제품 진입점은 기존 localStorage로 저장하고 IndexedDB를 열지 않는다", async t => {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const g = createGame(4242, "easy");
+  const last = g.puzzle.lastIndexOf(0);
+  g.board = g.solution.slice();
+  g.board[last] = 0;
+  g.attemptId = "legacy-entry";
+  await context.addInitScript(
+    raw => {
+      localStorage.setItem("sudoku.current", raw);
+      window.idbOpens = 0;
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (...args) {
+        window.idbOpens++;
+        return open.apply(this, args);
+      };
+    },
+    JSON.stringify(serializeGame(g))
+  );
+  const page = await context.newPage();
+  await page.goto(server.origin);
+  await page.locator("#continue-game").click();
+  await page.locator(`.cell[data-index="${last}"]`).click();
+  await page.keyboard.press(String(g.solution[last]));
+  await page.locator("#result-card:not([hidden])").waitFor();
+  assert.deepEqual(
+    await page.evaluate(() => [window.idbOpens, JSON.parse(localStorage.getItem("sudoku.attempts")).done]),
+    [0, ["legacy-entry"]]
+  );
 });

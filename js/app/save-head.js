@@ -1,7 +1,7 @@
-// SAVE-01B1. Only the isolated authority imports this module.
+// IndexedDB head rules. Only the isolated authority and tests import this module.
 import { isBackupKey } from "../core/backup.js";
 import { KEYS, parseStored } from "./storage.js";
-import { UNREADABLE_KEEP } from "./store.js";
+import { mergeUnreadable, UNREADABLE_KEEP } from "./store.js";
 
 export class SaveError extends Error {
   /** @param {string} code @param {boolean} [unknown] the write may or may not have committed */
@@ -82,7 +82,7 @@ export function planHead(head, tab, id, seen, plan, summarize) {
     if (entries.some(entry => entry?.key === key && entry.text === text)) return true;
     if (previous.text !== null && !Array.isArray(previous.value))
       entries.push({ key: KEYS.unreadable, reason: "json", text: previous.text });
-    entries.push({ key, reason, text });
+    if (!entries.some(entry => entry?.key === key && entry.text === text)) entries.push({ key, reason, text });
     protectedText = JSON.stringify(entries.slice(-UNREADABLE_KEEP));
     return true;
   };
@@ -104,7 +104,19 @@ export function planHead(head, tab, id, seen, plan, summarize) {
       raw[key] = text;
     }
   }
-  if (protectedText !== undefined) {
+  if (p.mergeUnreadable !== undefined) {
+    if (!Array.isArray(p.mergeUnreadable)) fail("plan");
+    if (Object.hasOwn(p.writes, KEYS.unreadable)) fail("protection-conflict");
+    const before = read(KEYS.unreadable);
+    if (before.text !== null && !Array.isArray(before.value)) quarantine(KEYS.unreadable, before.text, "json");
+    const current = Array.isArray(before.value) ? before.value : [];
+    const staged = protectedText === undefined ? [] : JSON.parse(protectedText);
+    const additions = staged.filter(entry => !current.some(e => e?.key === entry?.key && e?.text === entry?.text));
+    // New protections from this transaction take priority over entries from the backup file.
+    const merged = mergeUnreadable([...current, ...p.mergeUnreadable, ...additions]);
+    if (merged.length) raw[KEYS.unreadable] = JSON.stringify(merged);
+    else delete raw[KEYS.unreadable];
+  } else if (protectedText !== undefined) {
     if (Object.hasOwn(p.writes, KEYS.unreadable)) fail("protection-conflict");
     raw[KEYS.unreadable] = protectedText;
   }

@@ -347,8 +347,10 @@ export const createSession = ({ store, persistence, slots, completion }) => {
       return out.result;
     };
     // 끝낸 판은 더 저장하지 않는다(저장하지 못하고 기다리던 수·엇갈린 칸도 이 전환이 대신한다)
-    store.drop(slotKey(g));
-    if (pendingPractice.get(slotKey(g)) === g) pendingPractice.delete(slotKey(g));
+    const key = slotKey(g);
+    const ownsSlot = g.practice ? pendingPractice.get(key) === g : saved?.attemptId === id;
+    if (store.kind !== "idb" || ownsSlot) store.drop(key);
+    if (pendingPractice.get(key) === g) pendingPractice.delete(key);
     if (saved && saved.attemptId === id) saved = null;
     await store.keepAsync(`finish:${id}`, job);
     if (first || store.kind === "idb") return first;
@@ -616,17 +618,14 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     }
     if (store.pending(KEYS.settings)) data[KEYS.settings] = settings;
     if (store.pending(KEYS.current) && saved) data[KEYS.current] = serializeGame(saved);
-    for (const [key, g] of pendingPractice) if (store.pending(key)) data[key] = slotValue(g);
+    if (store.kind === "idb" && store.pending(KEYS.quiz)) data[KEYS.quiz] = quiz;
+    const overlayRead = (/** @type {string} */ key) => parseStored(JSON.stringify(data[key]) ?? null);
+    for (const [key, g] of pendingPractice)
+      if (store.pending(key)) data[key] = slotValue(g, store.kind === "idb" ? overlayRead : undefined);
     // 완료가 실패한 경우 지금 디스크 기록을 기준으로 백업 안에서만 전환을 재생한다.
     for (const [id, { game: won, stage, completedAt }] of pendingFinishes) {
       if (store.kind === "idb" && store.unconfirmed(`finish:${id}`)) continue;
-      const { writes } = planFinish(
-        won,
-        stage,
-        key => parseStored(JSON.stringify(data[key]) ?? null),
-        false,
-        completedAt
-      );
+      const { writes } = planFinish(won, stage, overlayRead, false, completedAt);
       Object.assign(data, writes);
     }
   };

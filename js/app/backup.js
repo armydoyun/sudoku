@@ -1,7 +1,7 @@
 // 백업 파일 내보내기·가져오기(이 브라우저의 저장소 ↔ JSON 파일). 파일 모양과 검사는 js/core/backup.js.
 import { backupFileName, isBackupKey, makeBackup } from "../core/backup.js";
-import { KEYS } from "./storage.js";
-import { UNREADABLE_KEEP } from "./store.js";
+import { KEYS, parseStored } from "./storage.js";
+import { mergeUnreadable, UNREADABLE_KEEP } from "./store.js";
 
 /** 저장소에서 백업에 담을 키들 */
 const storedKeys = () => {
@@ -12,22 +12,54 @@ const storedKeys = () => {
   }
 };
 
+/** @param {unknown} value */
+const list = value => (Array.isArray(value) ? value : []);
+
 /**
- * 지금 저장된 것으로 백업 파일을 만들어 내려받는다
+ * 마지막으로 확인한 head에서 읽는 경우나 미확정 완료를 재생할 수 없는 경우 complete가 false다.
  * @param {import("./store.js").Store} store
- * @param {(data: Record<string, unknown>) => void} overlay 저장하지 못한 메모리 상태를 백업에 반영한다
- * @returns {Promise<boolean>} 내려받기를 시작했는가
+ * @param {(data: Record<string, unknown>) => void} overlay
+ */
+export const snapshotBackup = async (store, overlay) => {
+  const finish = (/** @type {Record<string, unknown>} */ data) => {
+    overlay(data);
+    return makeBackup(data, new Date().toISOString());
+  };
+  if (store.kind === "idb") {
+    let complete = true;
+    let head;
+    try {
+      head = await store.refresh();
+    } catch {
+      complete = false;
+      head = store.display;
+    }
+    /** @type {Record<string, unknown>} */
+    const data = {};
+    /** @type {{ key: string, text: string, reason: string }[]} */
+    const unreadable = [];
+    for (const key of head.keys.filter(isBackupKey)) {
+      const { state, text, value } = parseStored(head.raw[key]);
+      if (state === "corrupt" || (key === KEYS.unreadable && !Array.isArray(value))) {
+        unreadable.push({ key, text, reason: "json" });
+      } else data[key] = value;
+    }
+    const retained = mergeUnreadable([...list(data[KEYS.unreadable]), ...unreadable]);
+    if (retained.length) data[KEYS.unreadable] = retained;
+    return { backup: finish(data), complete: complete && !store.held };
+  }
+  const snapshot = () => finish(Object.fromEntries(storedKeys().map(key => [key, store.read(key).value])));
+  const { value } = await store.transaction(() => ({ writes: {}, value: snapshot() }));
+  return { backup: value ?? snapshot(), complete: value !== null };
+};
+
+/**
+ * @param {import("./store.js").Store} store
+ * @param {(data: Record<string, unknown>) => void} overlay
  */
 export const downloadBackup = async (store, overlay) => {
   try {
-    const snapshot = () => {
-      const data = Object.fromEntries(storedKeys().map(key => [key, store.read(key).value]));
-      overlay(data);
-      return makeBackup(data, new Date().toISOString());
-    };
-    // 다른 탭이 가져오기·완료 전환을 끝낸 뒤 읽는다. 저장소가 막혀도 이 탭의 진행은 파일로 받을 수 있다.
-    const { value } = await store.transaction(() => ({ writes: {}, value: snapshot() }));
-    const backup = value ?? snapshot();
+    const { backup, complete } = await snapshotBackup(store, overlay);
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
@@ -36,9 +68,9 @@ export const downloadBackup = async (store, overlay) => {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    return true;
+    return { downloaded: true, complete };
   } catch {
-    return false;
+    return { downloaded: false, complete: false };
   }
 };
 
@@ -54,15 +86,19 @@ export const restoreBackup = async (store, data) => {
   const { result } = await store.transaction(read => {
     /** @type {Record<string, unknown>} */
     const writes = {};
-    for (const key of storedKeys()) {
+    const keys = store.kind === "idb" ? store.keys().filter(isBackupKey) : storedKeys();
+    for (const key of keys) {
+      if (store.kind === "idb" && key === KEYS.unreadable) continue;
       const prior = read(key);
       if (prior.state === "denied") throw new Error("storage denied");
       if (prior.state === "corrupt" && prior.text !== null && !store.quarantine(key, prior.text, "json"))
         throw new Error("unsafe");
       if (!Object.hasOwn(data, key)) writes[key] = null;
     }
-    for (const [key, value] of Object.entries(data)) if (isBackupKey(key)) writes[key] = value;
-    const list = (/** @type {unknown} */ v) => (Array.isArray(v) ? v : []);
+    for (const [key, value] of Object.entries(data)) {
+      if (isBackupKey(key) && (store.kind !== "idb" || key !== KEYS.unreadable)) writes[key] = value;
+    }
+    if (store.kind === "idb") return { writes, mergeUnreadable: list(data[KEYS.unreadable]), value: true };
     const merged = [...list(read(KEYS.unreadable).value), ...list(data[KEYS.unreadable])];
     const unique = [...new Map(merged.map(e => [JSON.stringify(e), e])).values()];
     writes[KEYS.unreadable] = unique.length ? unique.slice(-UNREADABLE_KEEP) : null;
@@ -81,7 +117,8 @@ export const preserveLegacySaves = store =>
     if (read(KEYS.legacy).state !== "missing") return null;
     /** @type {Record<string, unknown>} */
     const data = {};
-    for (const key of storedKeys()) {
+    const keys = store.kind === "idb" ? store.keys() : storedKeys();
+    for (const key of keys) {
       if (key !== KEYS.current && key !== KEYS.library && !key.startsWith(`${KEYS.practice}.`)) continue;
       const value = read(key).value;
       const games = Array.isArray(value) ? value : [value];

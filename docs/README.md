@@ -27,6 +27,8 @@
 
 [SAVE_01B2_BLUEPRINT.md](SAVE_01B2_BLUEPRINT.md) — B2A 제품 소비자 계약, B2B 전환·복구 경계, C 최종 검증 및 별도 활성화 승인. 개발 중 실제 사용자 권위 전환 금지.
 
+[SAVE_01B2A_RESULT.md](SAVE_01B2A_RESULT.md) — 테스트 전용 IDB store와 제품 session·원문 보호·백업 연결, 회귀 시험 및 B2B 인수인계.
+
 ## AICO
 
 [AICO_01_BLUEPRINT.md](AICO_01_BLUEPRINT.md) — AI 문맥·인수인계 개선 설계.
