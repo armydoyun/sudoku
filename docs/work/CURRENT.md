@@ -5,9 +5,9 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01B2A — [제품 통합 설계](../SAVE_01B2_BLUEPRINT.md) |
-| Status | A0 계약 조사 및 제품 세션 경합 기준 |
+| Status | A1 IDB store facade 및 실제 IDB 오류 시험 |
 | 기준 main | `c0b524b25c3a59db6acb10cf0bdb8fd886d02d07` (#139 병합 확인) |
-| 다음 | A1 IDB store facade. B2B/C/활성화는 별도 검토·승인. |
+| 다음 | A2 원문 보호 및 제품 소비처. B2B/C/활성화는 별도 검토·승인. |
 
 ## A0 호출 관계
 
@@ -18,6 +18,12 @@
 | 원문 | persistence와 practice-slots는 transaction 안팎에서 read/보존을 호출한다. completion과 collections의 중첩 변환도 persistence를 경유한다. transaction 취소와 격리의 원자성을 IDB에서 검사한다. |
 | 백업 | backup의 키 열거는 localStorage 직접 접근이다. session overlay가 대기 설정·현재 판·연습과 pendingFinishes를 적용한다. export와 import의 권위 읽기를 이 경계에서 연결한다. |
 | 시험 기준 | B1의 전파 모형 12개 및 실제 탭 9개를 유지한다. source-only 브라우저에서 같은 제품 session을 조립해 동일 완료·다른 완료·같은 칸 guard의 Web Locks 대조군을 추가했다. |
+
+## A1 체크포인트
+
+- IDB 표시본과 최신 transaction 읽기 분리. 원문 guard, no-op revision, complete 이후의 seen 및 상태를 검증한다.
+- 같은 탭 쓰기를 직렬화하고 미확정 operation과 대기 작업을 각각 보존한다. 새 연결은 같은 ID의 영수증을 확인하며 영수증이 밀리면 보류한다.
+- A0의 legacy 대조군은 한 문서의 두 session으로 변경했다. 별개 문서에서는 Web Locks로 순서를 맞춰도 localStorage 관측이 불안정했다. 완료·guard 단언은 유지하고 실제 두 탭의 검증은 IDB에서 수행한다.
 
 ## 결정 및 남은 위험
 

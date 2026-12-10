@@ -86,7 +86,7 @@ export function planHead(head, tab, id, seen, plan, summarize) {
     protectedText = JSON.stringify(entries.slice(-UNREADABLE_KEEP));
     return true;
   };
-  const p = plan(read, quarantine);
+  const p = plan(read, quarantine, head);
   if (p === null) return { head };
   if (!record(p) || !record(p.writes)) fail("plan");
   for (const key of p.guard ?? []) {

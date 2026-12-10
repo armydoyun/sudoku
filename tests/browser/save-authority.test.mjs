@@ -693,41 +693,33 @@ test("불명확한 작업이 남으면 같은 연결의 신규 쓰기를 보류�
 });
 
 test("제품 세션의 Web Locks 대조군: 동일 완료·다른 완료·같은 칸 guard", async t => {
-  const { context, page: a } = await session(t);
-  const b = await tab(context);
-  for (const kind of ["same", "different", "guard"]) {
-    await a.evaluate(() => {
+  const { page } = await session(t);
+  const races = await page.evaluate(async () => {
+    const { K, initial, facts } = window.lab;
+    const { legacySession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+    const out = [];
+    // Run both sessions in one document to share a synchronous localStorage view.
+    // The actual cross-document schedules are exercised by the separate IDB matrix.
+    for (const kind of ["same", "different", "guard"]) {
       localStorage.clear();
-      for (const [key, text] of Object.entries(window.lab.initial())) localStorage.setItem(key, text);
-    });
-    const setup = (page, tabId) =>
-      page.evaluate(async tabId => {
-        const { legacySession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
-        const app = legacySession(tabId);
-        window.app = app;
-        await afterDirty(app.store);
-        return app.session.saved().attemptId;
-      }, tabId);
-    assert.deepEqual(await Promise.all([setup(a, "A"), setup(b, "B")]), ["lab-0", "lab-0"]);
-    const run = (page, tabId) =>
-      page.evaluate(
-        async ([kind, tabId]) => {
-          const { store, session } = window.app;
-          const { afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
-          const g = kind === "different" && tabId === "B" ? session.archived()[1] : session.saved();
+      for (const [key, text] of Object.entries(initial())) localStorage.setItem(key, text);
+      const apps = ["A", "B"].map(legacySession);
+      await Promise.all(apps.map(app => afterDirty(app.store)));
+      const results = await Promise.all(
+        apps.map(async ({ store, session }, i) => {
+          const g = kind === "different" && i === 1 ? session.archived()[1] : session.saved();
           if (kind !== "guard") return (await session.finishGame(g, null, null)).duplicate;
-          g.elapsed = tabId === "A" ? 100 : 200;
+          g.elapsed = i ? 200 : 100;
           session.persistGame(g);
           return { status: await afterDirty(store), sameGame: session.saved() === g };
-        },
-        [kind, tabId]
+        })
       );
-    const results = await Promise.all([run(a, "A"), run(b, "B")]);
-    const final = await a.evaluate(() => {
-      const { K, facts } = window.lab;
       const raw = Object.fromEntries(Object.values(K).map(key => [key, localStorage.getItem(key)]));
-      return { ...facts(raw), elapsed: JSON.parse(raw[K.current])?.elapsed };
-    });
+      out.push({ kind, results, final: { ...facts(raw), elapsed: JSON.parse(raw[K.current])?.elapsed } });
+    }
+    return out;
+  });
+  for (const { kind, results, final } of races) {
     if (kind === "guard") {
       assert.deepEqual(results.map(r => r.status).sort(), ["clean", "conflict"]);
       assert.ok(results.every(r => r.sameGame));
@@ -739,4 +731,157 @@ test("제품 세션의 Web Locks 대조군: 동일 완료·다른 완료·같은
       assert.deepEqual(final.library, kind === "same" ? ["lab-1"] : []);
     }
   }
+});
+
+test("IDB store: exact-text seen, no-op, dirty/failed/conflict 및 확인된 쓰기", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { K, open, attempt, interceptPut } = window.lab;
+    const { createIdbStore } = await import("/js/app/idb-store.js");
+    const db = await open({ initial: { [K.current]: "null", [K.settings]: " {} " } });
+    const store = createIdbStore(db, "A");
+    const peer = await open({ tab: "B" });
+    const states = [];
+    store.onStatus(status => states.push(status));
+    const deniedSync = await attempt(() => store.commit({ [K.settings]: true }));
+    store.note(K.current, store.text(K.current));
+    const original = store.seen(K.current);
+    await peer.operation(() => ({ writes: { [K.current]: null } })).run();
+    await store.refresh();
+    const missing = store.read(K.current);
+    const seenAfterRefresh = store.seen(K.current);
+    const guard = await store.keepAsync(
+      K.current,
+      async tx => (await tx(() => ({ writes: { [K.current]: { attempt: "A" } }, guard: [K.current] }))).result
+    );
+    const conflict = store.conflictId;
+    store.resolve();
+    store.note(K.current, null);
+    const noop = await store.transaction(() => ({ writes: { [K.current]: null }, guard: [K.current], value: 42 }));
+    const during = [];
+    const restore = interceptPut((_object, tx) => {
+      during.push({ status: store.status, text: store.text(K.settings) });
+      tx.abort();
+    });
+    const write = async tx => (await tx(() => ({ writes: { [K.settings]: {} }, value: "done" }))).result;
+    const failed = await store.keepAsync(K.settings, write);
+    restore();
+    const pending = store.waitingIds;
+    const retried = await store.retry();
+    return {
+      original,
+      missing,
+      seenAfterRefresh,
+      deniedSync,
+      guard,
+      conflict,
+      noop,
+      during,
+      failed,
+      pending,
+      retried,
+      states,
+      status: store.status,
+      settings: store.seen(K.settings),
+      revision: store.revision(),
+    };
+  });
+  assert.equal(r.original, "null");
+  assert.deepEqual(r.missing, { text: null, state: "missing", value: null });
+  assert.equal(r.seenAfterRefresh, "null");
+  assert.equal(r.deniedSync.error, "legacy-only");
+  assert.equal(r.guard, "conflict");
+  assert.equal(r.conflict, "sudoku.current");
+  assert.equal(r.noop.value, 42);
+  assert.deepEqual(r.noop.revision, { n: 1, tab: "B" });
+  assert.deepEqual(r.during, [{ status: "dirty", text: " {} " }]);
+  assert.equal(r.failed, "failed");
+  assert.deepEqual(r.pending, ["sudoku.settings"]);
+  assert.equal(r.retried, true);
+  assert.ok(r.states.includes("failed") && r.states.includes("conflict"));
+  assert.equal(r.status, "clean");
+  assert.equal(r.settings, "{}");
+  assert.deepEqual(r.revision, { n: 2, tab: "A" });
+});
+
+test("IDB store: 같은 operation 정산, 대기 작업 교체와 drop, 연결 교체 뒤 보류", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { K, open } = window.lab;
+    const { createIdbStore } = await import("/js/app/idb-store.js");
+    const db = await open({ initial: {}, deadline: 300 });
+    const store = createIdbStore(db, "A");
+    const peer = await open({ tab: "B" });
+    const lostComplete = () => {
+      const orig = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (...args) {
+        const tx = orig.apply(this, args);
+        if (args[1] === "readwrite") {
+          IDBDatabase.prototype.transaction = orig;
+          Object.defineProperty(tx, "oncomplete", { set() {} });
+        }
+        return tx;
+      };
+    };
+    let plans = 0;
+    const results = [];
+    const inc = async tx => {
+      const out = await tx(read => ({
+        writes: { [K.records]: (read(K.records).value ?? 0) + 1 },
+        value: ++plans,
+      }));
+      results.push({ result: out.result, value: out.value, recovered: out.recovered ?? false });
+      return out.result;
+    };
+    lostComplete();
+    const lost = store.keepAsync("job", inc);
+    let laterPlans = 0;
+    const later = tx => tx(() => ({ writes: { [K.settings]: ++laterPlans } })).then(out => out.result);
+    const first = await lost;
+    const held = await store.keepAsync("job", later);
+    const snapshot = [plans, laterPlans, store.status, store.held, store.pending("job")];
+    store.drop("job");
+    const dropped = [store.held, store.pending("job")];
+    const settled = await store.retry();
+
+    lostComplete();
+    await store.keepAsync("job", inc);
+    await peer.operation(() => ({ writes: { [K.settings]: true } })).run();
+    const reopened = await open({ tab: "C" });
+    db.close();
+    await store.replaceAuthority(reopened);
+    const stillHeld = await store.keepAsync("new", later);
+    const finalRetry = await store.retry();
+    return {
+      first,
+      held,
+      snapshot,
+      dropped,
+      settled,
+      stillHeld,
+      finalRetry,
+      results,
+      plans,
+      laterPlans,
+      revision: store.revision(),
+      value: store.read(K.records).value,
+      status: store.status,
+    };
+  });
+  assert.deepEqual(r.snapshot, [1, 0, "failed", true, true]);
+  assert.equal(r.first, "failed");
+  assert.equal(r.held, "failed");
+  assert.deepEqual(r.dropped, [true, true]);
+  assert.equal(r.settled, true);
+  assert.deepEqual(r.results.slice(0, 2), [
+    { result: "failed", value: null, recovered: false },
+    { result: "ok", value: null, recovered: true },
+  ]);
+  assert.equal(r.stillHeld, "failed");
+  assert.equal(r.finalRetry, false);
+  assert.equal(r.plans, 2);
+  assert.equal(r.laterPlans, 0);
+  assert.deepEqual(r.revision, { n: 3, tab: "B" });
+  assert.equal(r.value, 2);
+  assert.equal(r.status, "failed");
 });
