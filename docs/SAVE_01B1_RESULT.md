@@ -54,6 +54,20 @@ n+1 판정의 근거: 같은 epoch에서 변화가 있는 커밋만 rev를 정�
 
 엔진 변이 대조(임시 적용 뒤 원복): ① 트랜잭션 head 대신 표시본으로 계획, ② 표시본 rev가 head와 다르면 거절(오래된 rev만 막는 수정). 둘 다 browser 5의 `same/stale`에서 실패했다. 계획 함수에는 store 대역을 넘겨 트랜잭션 밖 읽기·격리·쓰기가 생기면 즉시 실패한다.
 
+**추가 변이 검증(후속 보완, 한 번에 하나씩 적용하고 `git checkout --`으로 원복).** 위 두 변이는 반복하지 않았다. 각 변이는 아래 명령으로 실행했고 실제로 실패한 시험을 기록한다. 원복 뒤 `git status` 깨끗함을 매번 확인했다.
+
+`node --test tests/browser/save-authority.test.mjs tests/unit/save-head.test.mjs`
+
+| # | 변이(위치) | 결과 · 실패한 단언 |
+| --- | --- | --- |
+| M1 | guard 제거: `save-head.js` `planHead`의 `seen.get(key) !== (head.raw[key] ?? null)` 비교 삭제 | 실패 2: browser 5(같은 칸 guard가 `conflict`여야 하는데 `null`), unit `save-head` "보호된 원문과 삭제는 같은 쓰기 집합이며…"(`Missing expected exception`) |
+| M2 | complete 이전 성공 통지: `save-authority.js` `store.put(...)`의 `onsuccess`에서 `resolve(next)` | 실패 3: browser 1(`abort`가 와야 하는데 성공 `undefined`), browser 7(`unconfirmed` 기대), browser 9(`applied` 기대) |
+| M3 | abort 뒤 잘못된 표시본: `tx.onabort`에서 `display = displayHead(display, next.head)`; 검사 없이 `display = next.head` 변형 | 둘 다 실패 1: browser 1. **약한 검출**: 표시본 값을 직접 단언해서 잡힌 것이 아니라, 오염된 표시본 때문에 같은 시험의 다음 트랜잭션이 `conflict`를 던져 `page.evaluate`가 예외로 끝났다. 기존 시험으로 잡히므로 시험을 더하지 않았다 |
+| M4 | 불명확한 작업 무조건 재실행: (a) `settle`의 자기 receipt 확인을 제거, (b) `head.rev.n <= read.n + 1` 판정을 제거하고 항상 `submit()` | (a) 실패 2: browser 7(`ok` 기대에 재실행 `ran`, 계획 횟수 1 기대에 2), browser 9. (b) 실패 2: browser 7(판정 불가 `unconfirmed`/`unknown`이 `ran`/`applied`로 바뀌고 저장값 4 → 5), browser 9 |
+| M5 | 신규 보류 계약 제거: `run()`의 `held` 거절 삭제 | 실패 2: browser 7(`held` 기대에 쓰기 수행, 저장값 4 → 5), browser 9 |
+
+변이 도구는 임시 스크립트이며 저장소에 넣지 않았다.
+
 ## 3. 비용
 
 `node tools/save-bench.mjs 60` · Chromium 158.0.8127.88 · 이 컨테이너 · 60회. 프로필은 실제 직렬화 함수로 만들었다(메모를 채우고 25수를 둔 판).
