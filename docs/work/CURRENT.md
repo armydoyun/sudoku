@@ -22,3 +22,9 @@ B2B2는 영속 작업 증거와 재시작 복구, B2B3는 호환성·성능·통
 - 고정 DB의 신규 upgrade를 중단하고 open 요청의 AbortError를 확인한 경우만 부재다. 기존 head 소실, 구조·형식·manifest 이상, 권한·blocked·버전·시간 초과는 각각 보류 증거다.
 - 시작 선택표는 marker의 부재·거부·형식 오류·정상 epoch를 구분한다. 정상 head와 marker epoch가 일치할 때만 IDB 후보, 둘 다 부재일 때만 legacy 후보다. 두 저장소 삭제와 신규 설치는 구별할 수 없다.
 - Chromium의 충돌·삭제·오류 행렬과 생성 없는 탐색, typecheck 통과. 실제 legacy 쓰기 권한은 B2에서 결정한다.
+
+## B2 협력 탭 전환 경계
+
+- A의 기존 lock 안 marker 재확인은 B1 전파 모델의 stale view에서 쓰기를 허용했다. IDB 재확인은 비동기 transaction에 넣을 수 있지만 직접 commit/recover/quarantine까지 같은 방법으로 보호하려면 동기 계약 변경이 필요하다.
+- B의 공유 세션 lease를 선택했다. migration은 같은 이름의 배타 mode, legacy transaction은 별도의 기존 `sudoku.storage`로 직렬화한다. 권한을 먼저 폐기한 뒤 lease를 풀고 대기 작업을 실행 시점에 다시 막는다. 협력 store에서는 잠금 거절의 무잠금 경로를 막았다.
+- startup 경쟁, 지연된 저장·retry·동기 쓰기, stale marker, 두 공유 lease의 독립 transaction, 잠금 거절·미지원·취소 및 문서 종료를 Chromium에서 확인했다. B1 전파 모델 포함 단위 13개 통과.

@@ -1,6 +1,8 @@
 // Only the source test entry uses this selection. Production startup still opens its legacy store directly.
 import { probeAuthority } from "./save-authority.js";
 import { identifier, SaveError } from "./save-head.js";
+import { acquireLegacyLease } from "./save-transition.js";
+import { createStore } from "./store.js";
 
 export const SAVE_MARKER = "sudoku.saveAuthority";
 
@@ -40,4 +42,28 @@ export async function inspectSaveStartup(area, options) {
   if (marker.state === "present" && "epoch" in database && database.epoch === marker.epoch)
     return { kind: /** @type {const} */ ("idb"), epoch: marker.epoch, ...evidence };
   return { kind: /** @type {const} */ ("hold"), ...evidence };
+}
+
+/** Re-probe while migration is excluded, regardless of what the first observation showed.
+ * @param {Storage | null} area @param {LockManager | null} locks @param {string} tab
+ * @param {Parameters<typeof probeAuthority>[0]} [options]
+ */
+export async function enterLegacy(area, locks, tab, options) {
+  let lease;
+  try {
+    lease = await acquireLegacyLease(locks, options?.signal);
+    const evidence = await inspectSaveStartup(area, options);
+    if (evidence.kind === "legacy-candidate" && lease.active()) {
+      const store = createStore({ area, locks, tab, writeAllowed: lease.active });
+      return { kind: /** @type {const} */ ("legacy"), store, close: lease.close };
+    }
+    lease.close();
+    return evidence.kind === "legacy-candidate"
+      ? { kind: /** @type {const} */ ("hold"), reason: "cancelled" }
+      : evidence;
+  } catch (error) {
+    lease?.close();
+    const reason = error instanceof SaveError ? error.code : error?.name === "AbortError" ? "cancelled" : "lock-error";
+    return { kind: /** @type {const} */ ("hold"), reason };
+  }
 }

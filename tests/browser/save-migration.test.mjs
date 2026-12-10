@@ -115,3 +115,143 @@ test("startup evidence matrix and non-creating probe", async t => {
     missingHead: ["hold", "absent", "missing-head"],
   });
 });
+
+test("a shared lease guards direct, queued, and retry writes through an exclusive transition", async t => {
+  const { context, page } = await session(t);
+  const other = await tab(context);
+  await page.evaluate(async () => {
+    const { enterLegacy, inspectSaveStartup } = await import("/js/app/save-startup.js");
+    const { LOCK_NAME } = await import("/js/app/store.js");
+    window.firstObservation = await inspectSaveStartup(localStorage);
+    window.legacy = await enterLegacy(localStorage, navigator.locks, "legacy");
+    const { store } = window.legacy;
+    store.commit({ "sudoku.current": "before" });
+    await new Promise(held => {
+      void navigator.locks.request(
+        LOCK_NAME,
+        () =>
+          new Promise(release => {
+            window.releaseWrites = release;
+            held();
+          })
+      );
+    });
+    window.phases = [];
+    window.waitingWrite = store.keepAsync(
+      "leave",
+      async transact =>
+        (
+          await transact(() => {
+            window.phases.push("planned");
+            return { writes: { "sudoku.current": "late" } };
+          })
+        ).result
+    );
+  });
+  const before = await other.evaluate(async () => {
+    const { TRANSITION_LOCK } = await import("/js/app/save-transition.js");
+    return navigator.locks.request(TRANSITION_LOCK, { ifAvailable: true }, lock => Boolean(lock));
+  });
+  assert.equal(before, false);
+  await page.evaluate(() => window.legacy.close());
+  await other.evaluate(async () => {
+    const { TRANSITION_LOCK } = await import("/js/app/save-transition.js");
+    const { SAVE_DB, openAuthority } = await import("/js/app/save-authority.js");
+    const { SAVE_MARKER } = await import("/js/app/save-startup.js");
+    await new Promise(held => {
+      window.transition = navigator.locks.request(TRANSITION_LOCK, async () => {
+        await new Promise(release => {
+          window.finishTransition = release;
+          held();
+        });
+        (await openAuthority({ name: SAVE_DB, epoch: "new", tab: "migration", initial: {} })).close();
+        localStorage.setItem(SAVE_MARKER, '{"format":1,"epoch":"new"}');
+      });
+    });
+  });
+  const during = await page.evaluate(async () => {
+    const { enterLegacy, SAVE_MARKER } = await import("/js/app/save-startup.js");
+    const { TRANSITION_LOCK } = await import("/js/app/save-transition.js");
+    const stale = new Proxy(localStorage, {
+      get(area, name) {
+        if (name === "getItem") return key => (key === SAVE_MARKER ? null : area.getItem(key));
+        return Reflect.get(area, name, area);
+      },
+    });
+    const { store } = window.legacy;
+    const cancelled = new AbortController();
+    const abortable = enterLegacy(stale, navigator.locks, "cancel", { signal: cancelled.signal });
+    cancelled.abort();
+    window.waitingStartup = enterLegacy(stale, navigator.locks, "stale");
+    const { pending } = await navigator.locks.query();
+    window.releaseWrites();
+    return {
+      startupPending: pending.some(lock => lock.name === TRANSITION_LOCK && lock.mode === "shared"),
+      first: window.firstObservation.kind,
+      cancelled: (await abortable).reason,
+      commit: store.commit({ "sudoku.current": "late" }),
+      recover: store.recover(),
+      quarantine: store.quarantine("sudoku.current", "bad", "json"),
+      write: await window.waitingWrite,
+      retry: await store.retry(),
+      planned: window.phases,
+      pendingWrite: store.pending("leave"),
+    };
+  });
+  assert.deepEqual(during, {
+    startupPending: true,
+    first: "legacy-candidate",
+    cancelled: "cancelled",
+    commit: "failed",
+    recover: false,
+    quarantine: false,
+    write: "failed",
+    retry: false,
+    planned: [],
+    pendingWrite: true,
+  });
+  await other.evaluate(() => {
+    window.finishTransition();
+    return window.transition;
+  });
+  assert.deepEqual(
+    await page.evaluate(async () => ({
+      result: (await window.waitingStartup).kind,
+      raw: localStorage.getItem("sudoku.current"),
+      unreadable: localStorage.getItem("sudoku.unreadable"),
+    })),
+    { result: "hold", raw: '"before"', unreadable: null }
+  );
+});
+
+test("separate lock names avoid nesting deadlock; lock failures and document disposal revoke access", async t => {
+  const { context, page } = await session(t);
+  const other = await tab(context);
+  const results = await page.evaluate(async () => {
+    const { enterLegacy } = await import("/js/app/save-startup.js");
+    const { LOCK_NAME } = await import("/js/app/store.js");
+    const deny = { request: () => Promise.reject(new Error("denied")) };
+    const one = await enterLegacy(localStorage, navigator.locks, "one");
+    const two = await enterLegacy(
+      localStorage,
+      {
+        request: (name, ...args) => (name === LOCK_NAME ? deny.request() : navigator.locks.request(name, ...args)),
+      },
+      "two"
+    );
+    window.leases = [one, two]; // This document has no pagehide cleanup handler.
+    const startupFailure = await enterLegacy(localStorage, deny, "denied");
+    const unsupported = await enterLegacy(localStorage, null, "unsupported");
+    const plan = () => ({ writes: { "sudoku.records": "one" } });
+    const forbidden = await two.store.transaction(() => ({ writes: { "sudoku.records": "bad" } }));
+    const allowed = await one.store.transaction(plan);
+    return [startupFailure.reason, unsupported.reason, forbidden.result, allowed.result];
+  });
+  assert.deepEqual(results, ["lock-error", "lock-unavailable", "failed", "ok"]);
+  await page.close({ runBeforeUnload: false });
+  const after = await other.evaluate(async () => {
+    const { TRANSITION_LOCK } = await import("/js/app/save-transition.js");
+    return navigator.locks.request(TRANSITION_LOCK, () => localStorage.getItem("sudoku.records"));
+  });
+  assert.equal(after, '"one"');
+});

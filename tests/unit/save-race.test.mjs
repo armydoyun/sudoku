@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createStore } from "../../js/app/store.js";
 import { KEYS as K } from "../../js/app/storage.js";
-import { fixture, plan, facts } from "../helpers/save-race.mjs";
+import { fixture, plan, facts, propagation } from "../helpers/save-race.mjs";
 
 function old(area, locks, tab, kind, basis) {
   const store = createStore({ area, tab, locks });
@@ -13,25 +13,13 @@ function old(area, locks, tab, kind, basis) {
 for (const mode of ["shared", "delayed", "rev-first", "attempts-first"]) {
   for (const kind of ["same", "different", "guard"]) {
     test(mode + " / " + kind, async () => {
-      const disk = new Map(Object.entries(fixture()));
-      const views = mode === "shared" ? [disk, disk] : [new Map(disk), new Map(disk)];
+      const { disk, areas, propagate } = propagation(fixture(), mode === "shared");
       const queue = [],
         trace = [],
         results = [];
       let live = 0,
         max = 0;
       const basis = disk.get(K.current);
-      const area = view => ({
-        getItem: k => view.get(k) ?? null,
-        setItem(k, v) {
-          view.set(k, v);
-          disk.set(k, v);
-        },
-        removeItem(k) {
-          view.delete(k);
-          disk.delete(k);
-        },
-      });
       const locks = {
         request(name, job) {
           return new Promise(resolve =>
@@ -46,13 +34,10 @@ for (const mode of ["shared", "delayed", "rev-first", "attempts-first"]) {
           );
         },
       };
-      const jobs = views.map((view, i) => old(area(view), locks, i ? "B" : "A", kind, basis));
+      const jobs = areas.map((area, i) => old(area, locks, i ? "B" : "A", kind, basis));
       assert.equal(queue.length, 2);
       queue.shift()();
-      if (mode === "rev-first" || mode === "attempts-first") {
-        const k = mode === "rev-first" ? K.rev : K.attempts;
-        if (disk.has(k)) views[1].set(k, disk.get(k));
-      }
+      if (mode === "rev-first" || mode === "attempts-first") propagate(mode === "rev-first" ? K.rev : K.attempts);
       queue.shift()();
       results.push(...(await Promise.all(jobs)));
       const f = facts(Object.fromEntries(disk));
@@ -86,3 +71,26 @@ for (const mode of ["shared", "delayed", "rev-first", "attempts-first"]) {
     });
   }
 }
+
+test("per-write recheck needs durable evidence and all synchronous store paths", async () => {
+  const marker = "sudoku.saveAuthority";
+  const {
+    disk,
+    areas: [migration, stale],
+  } = propagation(fixture());
+  const locks = { request: async (_name, job) => job() };
+  const store = createStore({ area: stale, locks, tab: "old" });
+  // A migration and a per-write marker check both take the old exclusive lock.
+  await locks.request("sudoku.storage", () => migration.setItem(marker, "new"));
+  const missed = await store.transaction(() =>
+    stale.getItem(marker) === null ? { writes: { [K.current]: "masked by stale marker" }, value: "wrote" } : null
+  );
+  assert.equal(missed.value, "wrote");
+  // An IDB recheck inside the asynchronous transaction could see the new head. The direct
+  // synchronous API still performs disk writes without ever entering that callback.
+  assert.equal(await locks.request("sudoku.storage", async () => "head-exists"), "head-exists");
+  assert.equal(store.commit({ [K.current]: "bypassed the transaction" }), "ok");
+  assert.equal(store.quarantine(K.current, "unreadable", "json"), true);
+  assert.equal(disk.get(K.current), '"bypassed the transaction"');
+  assert.equal(disk.get(marker), "new");
+});

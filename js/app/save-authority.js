@@ -53,6 +53,7 @@ async function connect(
     fail("format");
   const seed = initial === undefined ? undefined : initialHead(epoch, initial);
   if (signal?.aborted) fail("cancelled");
+  const openFailure = error => (probe ? openError(error) : errorCode(error, "open"));
   const db = await new Promise((resolve, reject) => {
     let stopped = false;
     let upgrade;
@@ -97,14 +98,14 @@ async function connect(
         request.result.createObjectStore(STORE).add(seed, HEAD);
       };
       request.onerror = () =>
-        stop(abortedNewDatabase && request.error?.name === "AbortError" ? "absent" : openError(request.error));
+        stop(abortedNewDatabase && request.error?.name === "AbortError" ? "absent" : openFailure(request.error));
       request.onsuccess = () => {
         cleanup();
         if (stopped) request.result.close();
         else resolve(request.result);
       };
     } catch (error) {
-      stop(openError(error));
+      stop(openFailure(error));
     }
   });
   let closed;
