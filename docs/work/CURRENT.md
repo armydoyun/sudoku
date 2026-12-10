@@ -5,9 +5,9 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01B2A — [제품 통합 설계](../SAVE_01B2_BLUEPRINT.md) |
-| Status | A3 백업과 제품 회귀 구현, 전체 검증 중 |
+| Status | A0~A3 구현 및 코드 HEAD 필수 검사 통과 |
 | 기준 main | `c0b524b25c3a59db6acb10cf0bdb8fd886d02d07` (#139 병합 확인) |
-| 다음 | 최종 필수 검사 통과 뒤 PR #140 독립 검토. B2B/C/활성화는 별도 승인. |
+| 다음 | 검증 기록 커밋의 최종 검사 뒤 PR #140 조율자 독립 검토. B2B/C/활성화는 별도 승인. |
 
 ## A0 호출 관계
 
@@ -38,7 +38,7 @@
 - readonly export와 확인본 fallback, import의 실제 최신 키·격리 병합, v1/v2와 500/50/20, 완료 UI 및 원래 진입점의 Chromium 표적 검사를 통과했다.
 - 재시도 중 이전 작업의 complete 응답이 유실되고 같은 ID의 후속 작업이 들어오는 경합을 보완했다. 양쪽 작업의 정산을 고정하는 Chromium 회귀를 추가했다.
 - 연습 상태의 기존 콜백 시그니처를 유지하고, 모듈 계약이 검출한 타입 참조 순환을 제거했다. 표적 학습 시험과 모듈 계약 35개가 통과했다.
-- 최종 lint/typecheck/format/unit/browser/build/build:pages와 GitHub Actions 확인 뒤 Draft를 해제하고 독립 검토를 기다린다.
+- 코드 HEAD `5fda751e2fcc8beec1668308d46b760d7928b9e7`에서 lint/typecheck/format/unit/browser/build/build:pages와 all checks pass가 성공했다. 검증 기록 커밋의 최종 Actions 뒤 Draft를 해제한다. [Actions](https://github.com/armydoyun/sudoku/actions/runs/48563334956)
 
 ## 결정 및 남은 위험
 

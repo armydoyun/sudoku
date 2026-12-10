@@ -31,7 +31,18 @@
 | 백업 | readonly 한 건, 오래된 localStorage mirror 배제, 읽기 장애와 미확정에서 complete=false, 진행·미저장 완료 overlay를 확인한다. 손상된 실제 입력의 protection-conflict, abort 뒤 head 동일성, 새 키가 생긴 뒤 import 삭제, v1/v2 왕복 및 500/50/20 경계를 확인한다. 다른 게임 키와 legacy 보존 키의 비간섭을 검사한다. |
 | 제품 진입점 | 테스트에서 생성부를 바꾼 Chromium의 실제 완료 결과 UI를 검증한다. 원래 진입점으로 연 페이지는 플레이와 완료를 localStorage로 기록하며 IDB open을 호출하지 않는다. |
 
-실행한 표적 검사와 전체 검사 결과는 최종 검증 뒤 아래에 기록한다.
+## 실행 기록
+
+검증한 코드 HEAD는 `5fda751e2fcc8beec1668308d46b760d7928b9e7`이다. 정적 검사, 단위, 브라우저, 두 빌드와 **all checks pass**가 모두 성공했다. 결과 기록 커밋의 전체 검사는 PR에서 확인할 수 있다. [코드 HEAD Actions](https://github.com/armydoyun/sudoku/actions/runs/48563334956)
+
+| 검사 | 확인 결과 |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run format:check` | 로컬 및 Actions 통과. |
+| `npm run test:unit` | 로컬 Node에서 615개 통과, Actions 통과. 모듈 계약의 표적 시험 35개와 기존 B1 모형을 포함했다. |
+| `npm run test:browser` | Actions 전체 통과. 로컬 Chromium 표적 시험에서 실제 두 탭, 중첩 격리, 응답 지연·유실, 백업 및 결과 UI를 확인했다. 새 회귀에서 활성 후속 작업 확인을 제거한 격리 사본의 실패도 확인했다. |
+| `npm run build`, `npm run build:pages` | 로컬 및 Actions 통과. 두 HTML과 Pages 서비스 워커에서 테스트 진입점과 IndexedDB 엔진이 제외된 것을 확인했다. esbuild 입력에서 두 권위 엔진 모듈과 IDB facade가 제품 그래프에 들어오지 않는 것을 확인했다. |
+
+첫 전체 실행에서 검출한 연습 상태 콜백의 호출 형태와 모듈 타입 참조 순환은 제품 소스에서 고쳤다. 기대값·대기 시간·skip 설정은 유지했다.
 
 ## 한계 및 B2B 인수인계
 
