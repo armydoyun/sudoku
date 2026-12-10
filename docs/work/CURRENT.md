@@ -16,3 +16,9 @@
 - B1 전파 모델에서 Web Lock이 풀린 뒤에도 다른 탭에 아무 값도 도착하지 않거나 revision만 도착할 수 있었다. marker, revision, 잠금만으로 최신 localStorage 원문을 증명할 수 없다. [기준선](../SAVE_01_BASELINE.md) · [#140 결과](../SAVE_01B2A_RESULT.md)
 
 B2B2는 영속 작업 증거와 재시작 복구, B2B3는 호환성·성능·통합 검증을 맡는다. main CI는 Pages 자동 배포를 실행하므로 일반 제품 경로의 사용자 저장 권위 활성화는 별도 승인 대상이다. AICO-08B 등 다른 작업의 인수인계는 [로드맵](ROADMAP.md)을 따른다.
+
+## B1 생성 없는 탐색
+
+- 고정 DB의 신규 upgrade를 중단하고 open 요청의 AbortError를 확인한 경우만 부재다. 기존 head 소실, 구조·형식·manifest 이상, 권한·blocked·버전·시간 초과는 각각 보류 증거다.
+- 시작 선택표는 marker의 부재·거부·형식 오류·정상 epoch를 구분한다. 정상 head와 marker epoch가 일치할 때만 IDB 후보, 둘 다 부재일 때만 legacy 후보다. 두 저장소 삭제와 신규 설치는 구별할 수 없다.
+- Chromium의 충돌·삭제·오류 행렬과 생성 없는 탐색, typecheck 통과. 실제 legacy 쓰기 권한은 B2에서 결정한다.

@@ -27,7 +27,7 @@ export function initialHead(epoch, raw) {
   return { format: 1, epoch, rev: { n: 0, tab: "" }, keys: Object.keys(raw), raw: { ...raw }, receipt: null };
 }
 
-export function checkedHead(head, epoch) {
+export function checkedHead(head, epoch, probe = false) {
   if (head === undefined) fail("missing-head");
   if (
     !record(head) ||
@@ -52,7 +52,7 @@ export function checkedHead(head, epoch) {
     ![...head.keys].every(key => typeof key === "string" && Object.hasOwn(head.raw, key))
   )
     fail("partial-head");
-  if (head.epoch !== epoch) fail("epoch");
+  if (!probe && head.epoch !== epoch) fail("epoch");
   return head;
 }
 
