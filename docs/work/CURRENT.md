@@ -5,9 +5,9 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01 — 다중 탭 저장 일관성 안정화 ([설계서](../SAVE_01_BLUEPRINT.md)) |
-| Status | 설계 PR 검토 단계. SAVE-01A 미착수, 제품 수정 없음 |
-| Base SHA | `c8e830bc5488e083f03202d37caab58e8ea8b745` (08A PR #135 병합) |
-| 다음 | 설계 PR 병합 → SAVE-01A 기준선·프로토콜 검증 → 조율자 승인 후 B/C. AICO-08B/C·09 및 UI-03~06 보류 |
+| Status | SAVE-01A A4 완료 · 조율자 결정 대기 |
+| Base SHA | `c8e830bc5488e083f03202d37caab58e8ea8b745` (08A PR #135 병합) · A 세션 시작 main `e84465f11fc9bd94450755122ed7f6dba66d0f55` (#136) |
+| 다음 | [기준선](../SAVE_01_BASELINE.md) 검토 → migration·제한 환경·시험 호환 정책 결정. 승인 전 01B 보류. AICO-08B/C·09 및 UI-03~06 보류 |
 
 ## 결정 및 남은 위험
 
@@ -16,3 +16,11 @@
 - Sudoku 디자인 독립 정책 유지(#134 병합). 연구 중단·베타 기본 OFF 유지.
 - 08B 승인 범위는 후보 투영 5개 함수 이동 및 순수 소비처 3곳, 마스크·별칭 회귀 시험. SAVE 종료 후 최신 main으로 비교 기준 재측정. codec 분리·타입 SCC 정리·helper 공용화·퍼즐 캐싱 기각; 08C는 통합 평가 중심.
 - reload 간헐 실패·05F 반복 코퍼스 비용·UI-01 도구 정리·학습 안내 누출은 별도 과제.
+
+- A1 완료 · 원본 08A job의 storage:238 오류와 bfb0a8f…e84465f 문서 전용 차이를 확인했다. startup preview 직후 동기 session 초기화, quarantine의 직접 쓰기, 백업의 localStorage 키 열거, 잠금 요청 거절 후 재실행을 확인했다. 결과표는 A4에 통합한다.
+
+- A2 완료 · 동일 시도, 서로 다른 완료와 보관함, 같은 칸 guard에 대해 4개 전파 일정 × 3개 사례를 실행했다. 전파 보류 시 직렬 잠금에서도 두 완료의 wins/history가 1, guard는 두 번 ok. Chromium 동일 부하에서 기존/PoC 각각 80+20+20회, 이번 표본의 실패 0건. 08A 원본 결과와 별도.
+
+- A3 완료 · 실제 IndexedDB abort 및 put 성공 뒤 탭 종료에서 원본 보존, 완료 뒤 같은 시도 재실행 무변경 확인. B는 비협력 작성자가 검사 뒤 쓴 값을 덮었다. C는 단일 권위 경계 안에서만 성립한다. 혼용·migration·제한 환경 정책은 조율자 결정 대기.
+
+- A4 완료 · [재현 코드·계약 지도·후보 비교·장애표·01B 계획](../SAVE_01_BASELINE.md). C+D는 명시적 전환 조건에서만 성립. 기존 HTML 무제한 혼용과 무잠금 영구 저장의 동시 보존을 요구하면 선택 후보 없음. [#137 최종 검사](https://github.com/armydoyun/sudoku/pull/137/checks) 확인 뒤 사용자 병합 대기.
