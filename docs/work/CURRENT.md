@@ -31,3 +31,5 @@
 - B1 엔진 · 명시적 입력으로만 schema 생성과 첫 head를 한 번에 커밋한다. 이후 쓰기는 같은 readwrite에서 최신 head를 읽어 계획·guard·격리·삭제·put하며 complete에서만 표시본을 발행한다. typecheck 직접 통과. 제품 import 없음.
 
 - B2 계약 확인 · 트랜잭션 read와 표시본 분리, 오래된 표시본 거절, exact-text guard, 취소·충돌·예외의 격리 폐기, 정상 다중 키 격리 및 삭제를 합성 시험 2/2로 확인했다. 제품 session 연결은 후속 SAVE-01B2 범위다.
+
+- B3 완료 · Chromium에서 실제 put 성공 후 abort, 커밋 전 탭 종료, blocked/versionchange 및 취소 정리를 확인했다. 응답을 버리고 새 연결에서 결과 증표를 확인했으며 후속 커밋으로 증표가 바뀌면 재계획 횟수 0. 격리 시험 4/4. quota 예외 주입은 실제 용량 시험과 구분한다.
