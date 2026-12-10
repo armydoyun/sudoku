@@ -17,6 +17,10 @@
 
 [UI_ARCHITECTURE_BLUEPRINT.md](UI_ARCHITECTURE_BLUEPRINT.md)(설계) · [UI_ARCHITECTURE_HANDOFF.md](UI_ARCHITECTURE_HANDOFF.md)(진행·기준선, UI-03 대기) · [ui-baseline/](ui-baseline/). UI 작업은 이 문서들이 우선한다.
 
+## 저장 안정화 (별도 트랙)
+
+[SAVE_01_BLUEPRINT.md](SAVE_01_BLUEPRINT.md) — 08A에서 확인한 다중 탭 저장 경쟁의 재현·프로토콜 선택·구현·검증 gate. AICO-08B 이전에 수행.
+
 ## AICO
 
 [AICO_01_BLUEPRINT.md](AICO_01_BLUEPRINT.md) — AI 문맥·인수인계 개선 설계.
