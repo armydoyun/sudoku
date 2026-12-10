@@ -122,4 +122,6 @@ Chromium에서 `origin/main` 소스로: ① 커밋은 됐지만 complete가 유�
 
 ## 8. 실행 기록
 
-최종 HEAD의 검사 결과와 Actions는 PR 검사에서 확인한다. [PR #142](https://github.com/armydoyun/sudoku/pull/142)
+로컬 최종 코드: lint·typecheck·format:check 통과, test:unit 616 통과, test:browser 270 통과(`# fail 0`), `npm run build`·`build:pages` 통과.
+
+GitHub Actions 첫 실행에서 `test (browser)`의 기존 시험 `퀴즈 재개(7-5)`(`learning.test.mjs`, 제품 localStorage 경로, 이 PR이 건드리지 않는 화면)가 15초 대기 시간 초과로 한 번 실패했다. 같은 시험을 로컬에서 5회 반복해 모두 통과했고 시험·대기 시간은 바꾸지 않았다. 실패한 job만 재실행했고 `all checks pass`를 포함해 모두 성공했다. 원인은 확정하지 못했으며 일시적 시간 경합으로 추정할 뿐이다. [PR #142 검사](https://github.com/armydoyun/sudoku/pull/142/checks)
