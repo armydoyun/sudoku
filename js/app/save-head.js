@@ -4,9 +4,11 @@ import { KEYS, parseStored } from "./storage.js";
 import { UNREADABLE_KEEP } from "./store.js";
 
 export class SaveError extends Error {
-  constructor(code) {
+  /** @param {string} code @param {boolean} [unknown] the write may or may not have committed */
+  constructor(code, unknown = false) {
     super(code);
     this.code = code;
+    this.unknown = unknown;
   }
 }
 export const fail = code => {

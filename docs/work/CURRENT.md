@@ -5,7 +5,7 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01 — 다중 탭 저장 일관성 안정화 ([설계서](../SAVE_01_BLUEPRINT.md)) |
-| Status | SAVE-01B1 B4 완료 · 신규 권위 회귀 시험 |
+| Status | SAVE-01B1 B5 완료 · 불명확한 결과와 연결 정리 |
 | A 기준 SHA | `c8e830bc5488e083f03202d37caab58e8ea8b745` (08A PR #135 병합) · A 세션 시작 main `e84465f11fc9bd94450755122ed7f6dba66d0f55` (#136) |
 | B1 기준 main | `6eddc0de5eb68d39649f20f98ad09a1438be0c0e` (#137 병합) |
 | 다음 | B1 결과 검토 뒤 별도 승인 시 B2 제품 통합·명시적 migration. 배포 정책도 별도 결정 |
@@ -35,3 +35,5 @@
 - B3 완료 · Chromium에서 실제 put 성공 후 abort, 커밋 전 탭 종료, blocked/versionchange 및 취소 정리를 확인했다. 응답을 버리고 새 연결에서 결과 증표를 확인했으며 후속 커밋으로 증표가 바뀌면 재계획 횟수 0. 격리 시험 4/4. quota 예외 주입은 실제 용량 시험과 구분한다.
 
 - B4 완료 · 신규 권위 회귀. 두 실제 탭(같은 context의 두 page)에서 동일 완료·서로 다른 완료·같은 칸 guard × B가 A의 커밋을 못 본 일정/본 일정/동시 일정 9조합 직접 통과: 중복은 정확히 한 번 duplicate=true이며 무변경, 서로 다른 완료는 ID·승리·이력 2와 보관함 0, guard는 한쪽 conflict. 완료는 둘 다 성공해야 하므로 오래된 rev 거절만으로 통과할 수 없다. 검출력: 엔진이 표시본으로 계획하는 변이와 표시본 rev가 head와 다르면 거절하는 변이를 임시 적용해 둘 다 실패를 확인한 뒤 원복했다. 계획에는 store 대역을 넘겨 트랜잭션 밖 읽기·격리·쓰기가 생기면 실패하게 했다. 제품 `persistence.protect`가 별도 store.transaction을 여는 점은 B2 통합 항목이다. Firefox·WebKit 실행은 이전 세션 보고만 있고 저장소에 기록이 없어 이번에 미검증으로 둔다.
+
+- B5 완료 · 연산 상태를 idle/running/applied/unknown으로 나눴다. 확정 실패(abort·quota·conflict, commit 전 시한 초과·close로 abort()가 성공한 경우)는 idle이며 다시 부르면 최신 head에서 다시 계획한다. abort()가 실패하고 put을 요청했으면 unknown("unconfirmed"). unknown은 head로만 판정한다: 자기 증표면 적용, head가 계획 기준 rev 또는 그 다음 rev(다른 커밋)이면 미적용 증명 뒤 1회 재계획, 그보다 뒤면 증표 한 건으로는 판정할 수 없어 거절하고 재계획하지 않는다. complete를 본 탭은 증표가 밀려도 결과를 그대로 반환한다(B3의 "밀리면 unconfirmed"는 ID만 가진 새 연결에만 남김). Chromium 실제 트랜잭션에서 complete/abort 통지를 지운 네 경우와 commit 전 시한 초과, 진행 중 close를 시험했고 계획 횟수 1→3→5→6→9로 분기를 확인했다. 시험용 `deadline`(≤15초) 옵션 추가. B1 브라우저 시험 8/8.

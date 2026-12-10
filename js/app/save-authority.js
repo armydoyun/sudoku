@@ -8,9 +8,18 @@ const errorCode = (error, fallback) =>
   error?.name === "QuotaExceededError" ? "quota" : error instanceof SaveError ? error.code : fallback;
 
 /** @param {{name:string, epoch:string, tab:string, initial?:Record<string,string>, factory?: IDBFactory,
- * signal?: AbortSignal, durability?:IDBTransactionDurability}} options */
-export async function openAuthority({ name, epoch, tab, initial, factory, signal, durability = "strict" }) {
-  if (!identifier(epoch) || !identifier(tab) || !name) fail("format");
+ * signal?: AbortSignal, durability?:IDBTransactionDurability, deadline?: number}} options */
+export async function openAuthority({
+  name,
+  epoch,
+  tab,
+  initial,
+  factory,
+  signal,
+  durability = "strict",
+  deadline = DEADLINE,
+}) {
+  if (!identifier(epoch) || !identifier(tab) || !name || !(deadline > 0 && deadline <= DEADLINE)) fail("format");
   const seed = initial === undefined ? undefined : initialHead(epoch, initial);
   if (signal?.aborted) fail("cancelled");
   const db = await new Promise((resolve, reject) => {
@@ -29,7 +38,7 @@ export async function openAuthority({ name, epoch, tab, initial, factory, signal
       reject(new SaveError(code));
     };
     const cancel = () => stop("cancelled");
-    const timer = setTimeout(() => stop("open-timeout"), DEADLINE);
+    const timer = setTimeout(() => stop("open-timeout"), deadline);
     const cleanup = () => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", cancel);
@@ -74,7 +83,8 @@ export async function openAuthority({ name, epoch, tab, initial, factory, signal
   if (signal?.aborted) cancel();
 
   // inspect runs synchronously in get.onsuccess. Only complete publishes and resolves.
-  function access(mode, inspect) {
+  // trace.read is the revision the transaction planned on; trace.put says a write was requested.
+  function access(mode, inspect, trace = {}) {
     return new Promise((resolve, reject) => {
       if (closed) {
         reject(new SaveError(closed));
@@ -89,16 +99,19 @@ export async function openAuthority({ name, epoch, tab, initial, factory, signal
       }
       let next;
       let cause;
+      // A successful abort() proves nothing commits. If it throws, the transaction already finished or is
+      // committing and only a later read can tell whether a requested write landed.
       const stop = reason => {
+        let unknown = false;
         try {
           tx.abort();
         } catch {
-          /* commit may already be irreversible */
+          unknown = trace.put === true;
         }
         cleanup();
-        reject(new SaveError(reason));
+        reject(new SaveError(unknown ? "unconfirmed" : reason, unknown));
       };
-      const timer = setTimeout(() => stop("unconfirmed"), DEADLINE);
+      const timer = setTimeout(() => stop("timeout"), deadline);
       const cleanup = () => {
         clearTimeout(timer);
         active.delete(stop);
@@ -108,6 +121,7 @@ export async function openAuthority({ name, epoch, tab, initial, factory, signal
         cause ??= errorCode(event.target.error, "abort");
       };
       tx.onabort = () => {
+        if (!active.has(stop)) return;
         cleanup();
         reject(new SaveError(cause ?? errorCode(tx.error, "abort")));
       };
@@ -132,8 +146,12 @@ export async function openAuthority({ name, epoch, tab, initial, factory, signal
             (head.rev.n < display.rev.n || (head.rev.n === display.rev.n && head.rev.tab !== display.rev.tab))
           )
             fail("conflict");
+          trace.read = head.rev;
           next = inspect(head);
-          if (next.head !== head) store.put(next.head, HEAD);
+          if (next.head !== head) {
+            trace.put = true;
+            store.put(next.head, HEAD);
+          }
         } catch (error) {
           cause = errorCode(error, "plan");
           tx.abort();
@@ -171,16 +189,61 @@ export async function openAuthority({ name, epoch, tab, initial, factory, signal
     get display() {
       return display;
     },
+    // One logical write. A definite failure (abort, quota, conflict, timeout before commit) leaves it idle and run()
+    // plans again on the latest head. An unknown result is resolved only from the head: the own receipt proves it
+    // applied; a head whose next revision belongs to another commit proves it did not, since every committed change
+    // takes the next revision. Anything later is ambiguous and is never re-planned automatically.
     operation(plan, seen = new Map(), summarize = () => "ok") {
       const id = crypto.randomUUID();
       const basis = new Map(seen);
-      let submitted = false;
+      let state = "idle";
+      let pending;
+      let result;
+      let read;
+      const submit = () => {
+        const trace = {};
+        state = "running";
+        return access("readwrite", head => planHead(head, tab, id, basis, plan, summarize), trace).then(
+          value => {
+            state = "applied";
+            result = value;
+            return value;
+          },
+          error => {
+            state = error?.unknown ? "unknown" : "idle";
+            read = trace.read;
+            throw error;
+          }
+        );
+      };
+      // A settled result carries the durable outcome summary; the plan's in-memory value died with the response.
+      const settle = async () => {
+        state = "running";
+        let head;
+        try {
+          head = await refresh();
+        } catch (error) {
+          state = "unknown";
+          throw error;
+        }
+        if (head.receipt?.id === id) {
+          state = "applied";
+          result = { head, outcome: head.receipt.outcome };
+          return result;
+        }
+        if (head.rev.n <= read.n + 1) return submit();
+        state = "unknown";
+        fail("unconfirmed");
+      };
       return {
         id,
+        get state() {
+          return state;
+        },
         run() {
-          if (submitted) return confirm(id);
-          submitted = true;
-          return access("readwrite", head => planHead(head, tab, id, basis, plan, summarize));
+          if (state === "applied") return Promise.resolve(result);
+          if (state !== "running") pending = state === "unknown" ? settle() : submit();
+          return pending;
         },
       };
     },

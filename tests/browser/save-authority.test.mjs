@@ -64,15 +64,32 @@ test("put 성공 뒤 실제 abort · quota 주입 · no-op · 완료 통지 유�
     const afterQuota = await db.refresh();
     const count = interceptPut(() => puts++);
     const op = db.operation(increment, new Map(), () => "first");
-    await op.run(); // discard entire response
-    const fresh = await open();
+    const first = await op.run();
+    const fresh = await open(); // a new connection has only the ID, as after a lost response
     const confirmed = await fresh.confirm(op.id);
     const replay = await op.run();
     const noop = await db.operation(() => ({ writes: { [K.records]: 1, [K.current]: null } })).run();
     const after = await fresh.operation(() => ({ writes: { [K.settings]: false } })).run();
-    const displaced = await attempt(() => op.run());
+    const displaced = await attempt(() => fresh.confirm(op.id));
+    const known = await op.run();
     count();
-    return { old, aborted, published, disk, quota, afterQuota, confirmed, replay, noop, after, displaced, puts, plans };
+    return {
+      old,
+      aborted,
+      published,
+      disk,
+      quota,
+      afterQuota,
+      first,
+      confirmed,
+      replay,
+      noop,
+      after,
+      displaced,
+      known,
+      puts,
+      plans,
+    };
   });
   assert.equal(result.aborted.error, "abort");
   assert.deepEqual(result.published, result.old);
@@ -80,14 +97,16 @@ test("put 성공 뒤 실제 abort · quota 주입 · no-op · 완료 통지 유�
   assert.equal(result.quota.error, "quota");
   assert.deepEqual(result.afterQuota, result.old);
   assert.equal(result.confirmed.outcome, "first");
-  assert.deepEqual(result.replay, result.confirmed);
+  assert.deepEqual(result.confirmed.head, result.first.head);
+  assert.deepEqual(result.replay, result.first);
   assert.deepEqual(result.noop.head, result.confirmed.head);
   assert.deepEqual(JSON.parse(result.noop.head.raw["sudoku.unreadable"]), [
     { key: "sudoku.current", reason: "json", text: "broken" },
   ]);
   assert.equal(result.after.head.rev.n, 2);
   assert.equal(result.after.head.raw["sudoku.records"], "1");
-  assert.equal(result.displaced.error, "unconfirmed");
+  assert.equal(result.displaced.error, "unconfirmed"); // the ID alone cannot prove a displaced receipt
+  assert.deepEqual(result.known, result.first); // the tab that saw complete keeps its result without re-planning
   assert.equal(result.puts, 3);
   assert.equal(result.plans, 3);
 });
@@ -356,4 +375,159 @@ test("검출력: 표시본으로 계획하는 변이는 중복 판정·완료 �
   assert.deepEqual(mutated.different.facts.library, ["lab-0"]); // and A's finished game returns
   assert.equal(mutated.guard.error, null); // B overwrites A's cell without a conflict
   assert.equal(mutated.guard.facts.current, "B");
+});
+
+// 엔진이 받을 complete/abort 통지를 실제 트랜잭션에서 지운다. 저장소에는 실제 결과가 남고 엔진만 모른다.
+test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면 다시 계획하지 않는다", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, K, attempt } = window.lab;
+    const db = await open({ name: "unknown", initial: { [K.records]: "0" }, deadline: 300 });
+    const other = await open({ name: "unknown", tab: "B" });
+    let plans = 0;
+    const inc = read => {
+      plans++;
+      return { writes: { [K.records]: (read(K.records).value ?? 0) + 1 } };
+    };
+    // One-shot hooks on the next readwrite transaction (only the engine under test creates one).
+    const nextWrite = hook => {
+      const original = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (...args) {
+        const tx = original.apply(this, args);
+        if (args[1] === "readwrite") {
+          IDBDatabase.prototype.transaction = original;
+          hook(tx);
+        }
+        return tx;
+      };
+    };
+    const mute = (tx, type) => Object.defineProperty(tx, "on" + type, { set() {}, get: () => null });
+    const abortAfterPut = tx => {
+      mute(tx, "abort");
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        IDBObjectStore.prototype.put = put;
+        const request = put.apply(this, args);
+        request.addEventListener("success", () => tx.abort());
+        return request;
+      };
+    };
+    const records = async () => (await other.refresh()).raw[K.records];
+    const step = async (label, arrange, between) => {
+      const op = db.operation(inc);
+      nextWrite(arrange);
+      const first = await attempt(() => op.run());
+      const stored = await records();
+      const unknownState = op.state;
+      if (between) await other.operation(between).run();
+      const second = await attempt(() => op.run());
+      return {
+        label,
+        first: first.error,
+        unknownState,
+        stored,
+        second: second.error ?? second.value.outcome ?? "ran",
+        state: op.state,
+        records: await records(),
+        plans,
+      };
+    };
+    const out = [];
+    // committed, complete event lost → own receipt proves success, no second plan
+    out.push(await step("applied", tx => mute(tx, "complete")));
+    // aborted, abort event lost → unchanged next revision proves failure, plan again on the latest head
+    out.push(await step("aborted", abortAfterPut));
+    // aborted unseen, then another commit took the next revision → still provably not applied
+    out.push(await step("aborted-then-other", abortAfterPut, () => ({ writes: { [K.settings]: true } })));
+    // committed unseen, then another commit → ambiguous from a single receipt: refuse, never re-plan
+    out.push(
+      await step(
+        "applied-then-other",
+        tx => mute(tx, "complete"),
+        () => ({ writes: { [K.settings]: false } })
+      )
+    );
+    const usable = await attempt(() =>
+      db
+        .operation(inc)
+        .run()
+        .then(() => null)
+    );
+    const op = db.operation(inc);
+    // Kept open past the deadline before commit: abort() succeeds, so the failure is definite.
+    nextWrite(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        IDBObjectStore.prototype.put = put;
+        const request = put.apply(this, args);
+        const hold = () => {
+          this.get("head").onsuccess = hold;
+        };
+        request.addEventListener("success", hold);
+        return request;
+      };
+    });
+    const late = await attempt(() => op.run());
+    const lateState = op.state;
+    const lateStored = await records();
+    await op.run();
+    return { out, usable, late, lateState, lateStored, final: await records(), plans };
+  });
+  const [applied, aborted, abortedOther, ambiguous] = r.out;
+  for (const step of r.out) {
+    assert.equal(step.first, "unconfirmed", step.label);
+    assert.equal(step.unknownState, "unknown", step.label);
+  }
+  assert.deepEqual([applied.stored, applied.second, applied.state, applied.plans], ["1", "ok", "applied", 1]);
+  assert.deepEqual(
+    [aborted.stored, aborted.second, aborted.state, aborted.records, aborted.plans],
+    ["1", "ran", "applied", "2", 3]
+  );
+  assert.deepEqual(
+    [abortedOther.stored, abortedOther.state, abortedOther.records, abortedOther.plans],
+    ["2", "applied", "3", 5]
+  );
+  assert.deepEqual(
+    [ambiguous.stored, ambiguous.second, ambiguous.state, ambiguous.records, ambiguous.plans],
+    ["4", "unconfirmed", "unknown", "4", 6]
+  );
+  assert.equal(r.usable.error, undefined); // an unresolved operation does not block new ones
+  assert.deepEqual([r.late.error, r.lateState, r.lateStored], ["timeout", "idle", "5"]);
+  assert.deepEqual([r.final, r.plans], ["6", 9]);
+});
+
+test("연결 정리: 진행 중 close는 확정 실패이며 다른 연결과 저장소는 그대로다", async t => {
+  const { page } = await session(t);
+  const r = await page.evaluate(async () => {
+    const { open, K, attempt, interceptPut } = window.lab;
+    const db = await open({ name: "closing", initial: { [K.records]: "0" } });
+    const other = await open({ name: "closing", tab: "B" });
+    let release;
+    const reached = new Promise(resolve => (release = resolve));
+    const restore = interceptPut(store => {
+      restore();
+      const hold = () => {
+        store.get("head").onsuccess = hold;
+      };
+      hold();
+      release();
+    });
+    const op = db.operation(() => ({ writes: { [K.records]: 1 } }));
+    const inFlight = attempt(() => op.run());
+    await reached;
+    db.close();
+    const closed = await inFlight;
+    const state = op.state;
+    const again = await attempt(() => op.run());
+    const refresh = await attempt(() => db.refresh());
+    const fresh = await attempt(() => db.operation(() => null).run());
+    const stored = (await other.refresh()).raw[K.records];
+    const written = await other.operation(() => ({ writes: { [K.records]: 2 } })).run();
+    return { closed, state, again, refresh, fresh, stored, written: written.head.raw[K.records] };
+  });
+  assert.deepEqual(
+    [r.closed.error, r.state, r.again.error, r.refresh.error, r.fresh.error],
+    ["closed", "idle", "closed", "closed", "closed"]
+  );
+  assert.deepEqual([r.stored, r.written], ["0", "2"]);
 });
