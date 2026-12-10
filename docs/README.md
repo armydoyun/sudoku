@@ -21,6 +21,10 @@
 
 [SAVE_01_BLUEPRINT.md](SAVE_01_BLUEPRINT.md) — 08A에서 확인한 다중 탭 저장 경쟁의 재현·프로토콜 선택·구현·검증 gate. AICO-08B 이전에 수행.
 
+[SAVE_01_BASELINE.md](SAVE_01_BASELINE.md) — SAVE-01A 재현 기준선·후보 비교·장애표. C+D 조건부 선택.
+
+[SAVE_01B1_RESULT.md](SAVE_01B1_RESULT.md) — B1 독립 IndexedDB 권위 엔진(제품 미연결)의 프로토콜·시험·비용과 B2 통합 계획·승인 질문.
+
 ## AICO
 
 [AICO_01_BLUEPRINT.md](AICO_01_BLUEPRINT.md) — AI 문맥·인수인계 개선 설계.
