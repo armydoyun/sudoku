@@ -17,7 +17,12 @@ import { KEYS, parseStored } from "./storage.js";
  * @template T
  * @typedef {{ result: WriteResult, value: T | null, revision?: Revision, recovered?: boolean }} TransactionResult
  */
-/** @template T @typedef {(value: T | null) => boolean | "reload-required"} SettleTransition */
+/**
+ * Synchronous settlement for a direct IDB transaction whose original result is current.
+ * Return false if the local transition could not finish, or reload-required if it ended the session.
+ * @template T
+ * @typedef {(value: T | null) => boolean | "reload-required"} SettleTransition
+ */
 /** @typedef {<T>(plan: Plan<T>, settle?: SettleTransition<T>) => Promise<TransactionResult<T>>} Transaction */
 /** @typedef {(transact: Transaction) => WriteResult | Promise<WriteResult>} SaveJob */
 /** @typedef {Pick<Storage, "getItem" | "setItem" | "removeItem">} Area */

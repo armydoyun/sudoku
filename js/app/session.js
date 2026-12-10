@@ -130,7 +130,12 @@ export const createSession = ({ store, persistence, slots, completion }) => {
         if (leaving || (g.practice ? pendingPractice.get(key) !== g : saved !== g)) return null;
         return { writes: { [key]: slotValue(g) }, guard: [key], value: true };
       },
-      transact === store.transaction ? () => true : undefined
+      transact === store.transaction
+        ? value => {
+            if (value) storedAttempts.add(g);
+            return true;
+          }
+        : undefined
     );
     if (
       result === "ok" &&
@@ -195,9 +200,11 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   const activatePuzzle = async (g, wanted, force) => {
     const key = linkHash(g);
     const previous = saved;
+    let plannedProgress = "";
     const { result, value } = await transition(
       read => {
         if (leaving || !wanted() || (!force && store.status === "conflict")) return null;
+        if (store.kind === "idb" && previous) plannedProgress = JSON.stringify(serializeGame(previous));
         const unsaved = store.pending(KEYS.current) && saved ? saved : null;
         const done = new Set(normalizeAttempts(readIn(read, KEYS.attempts).value));
         const lib = parseLibrary(readIn(read, KEYS.library).value, done);
@@ -230,6 +237,8 @@ export const createSession = ({ store, persistence, slots, completion }) => {
       },
       value => {
         if (!value || leaving || !wanted() || (store.kind === "idb" && saved !== previous)) return false;
+        if (store.kind === "idb" && previous && JSON.stringify(serializeGame(previous)) !== plannedProgress)
+          return false;
         library = value.lib.games;
         saved = value.next;
         storedAttempts.add(saved);
@@ -254,9 +263,11 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   const activatePractice = async (g, wanted, force) => {
     const key = slotKey(g);
     const previous = pendingPractice.get(key);
+    let plannedProgress = "";
     const { result, value } = await transition(
       read => {
         if (leaving || !wanted() || (!force && store.status === "conflict")) return null;
+        if (store.kind === "idb" && previous) plannedProgress = JSON.stringify(serializeGame(previous));
         const pending = pendingPractice.get(key);
         const slot = readIn(read, key);
         if (!force && pending && store.pending(key) && slot.text !== store.seen(key)) {
@@ -287,6 +298,8 @@ export const createSession = ({ store, persistence, slots, completion }) => {
       },
       value => {
         if (!value || leaving || !wanted() || (store.kind === "idb" && pendingPractice.get(key) !== previous))
+          return false;
+        if (store.kind === "idb" && previous && JSON.stringify(serializeGame(previous)) !== plannedProgress)
           return false;
         pendingPractice.delete(key);
         store.drop(key);
@@ -394,10 +407,10 @@ export const createSession = ({ store, persistence, slots, completion }) => {
 
   /**
    * 보관함·현재 칸에서 그 판을 지운다(손댄 판이면 연속 완료도 끊는다) — 저장소의 지금 값으로 한 번에
-   * @param {Game} g
+   * @param {Game} g @param {boolean} [discarding] 지우고 판 화면을 떠날 때 다시 저장되지 않게 한다
    * @returns {Promise<boolean>} 지웠는가
    */
-  const deleteSaved = async g => {
+  const deleteSaved = async (g, discarding = false) => {
     const key = linkHash(g);
     const { result, value } = await transition(
       read => {
@@ -426,6 +439,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
         if (!value) return false;
         library = value.lib.games;
         if (value.next) records = value.next;
+        if (discarding) discarded.add(g);
         if (saved && saved.attemptId === g.attemptId) {
           saved = null;
           store.drop(KEYS.current);
@@ -441,11 +455,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
    * @param {Game} g
    * @returns {Promise<boolean>}
    */
-  const discard = async g => {
-    if (!(await deleteSaved(g))) return false;
-    discarded.add(g);
-    return true;
-  };
+  const discard = g => deleteSaved(g, true);
 
   /**
    * 보관하고 메뉴로 가기 전: 그 판이 현재 칸의 판이면 지금 쓴다(저장소가 거절하면 false — 판 화면에 남는다)

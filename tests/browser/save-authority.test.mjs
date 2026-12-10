@@ -1365,6 +1365,33 @@ test("제품 IDB 백업: 최신 키로 가져오기, 실제 손상 입력의 pro
   assert.equal(r.mirror, "legacy mirror");
 });
 
+async function useProductIdb(page, raw, deadline = 15_000) {
+  const source = await readFile(new URL("../../js/main.js", import.meta.url), "utf8");
+  const start = source.indexOf("const store = createStore(");
+  const end = source.indexOf("/** 저장 읽기 정책", start);
+  assert.ok(start >= 0 && end > start && source.slice(start, end).includes("store.previewRecovery()"));
+  // Only this browser context substitutes the constructor. UI, session and backup stay in main.js.
+  await page.route("**/js/main.js", route =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body:
+        source.slice(0, start) +
+        `import { openAuthority } from "./app/save-authority.js";
+         import { createIdbStore } from "./app/idb-store.js";
+         const db = await openAuthority({
+           name: "test-product", tab: "test", epoch: "test",
+           initial: sessionStorage.productIdb ? undefined : ${JSON.stringify(raw)}, deadline: ${deadline}
+         });
+         sessionStorage.productIdb = "1";
+         const store = createIdbStore(db, "test");
+         window.testAuthority = db;
+         window.testStore = store;
+        ` +
+        source.slice(end),
+    })
+  );
+}
+
 test("제품 결과 UI는 IDB complete 뒤에 표시하고 receipt 복구 뒤에는 결과를 만들지 않는다", async t => {
   const g = createGame(4242, "easy");
   const last = g.puzzle.lastIndexOf(0);
@@ -1372,34 +1399,13 @@ test("제품 결과 UI는 IDB complete 뒤에 표시하고 receipt 복구 뒤에
   g.board[last] = 0;
   g.attemptId = "product-ui";
   const raw = { "sudoku.current": JSON.stringify(serializeGame(g)) };
-  const source = await readFile(new URL("../../js/main.js", import.meta.url), "utf8");
-  const start = source.indexOf("const store = createStore(");
-  const end = source.indexOf("/** 저장 읽기 정책", start);
-  assert.ok(start >= 0 && end > start && source.slice(start, end).includes("store.previewRecovery()"));
   for (const lost of [false, true]) {
     const context = await browser.newContext();
     t.after(() => context.close());
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    // Only this browser context substitutes the constructor. UI, session and backup stay in main.js.
-    await page.route("**/js/main.js", route =>
-      route.fulfill({
-        contentType: "text/javascript",
-        body:
-          source.slice(0, start) +
-          `import { openAuthority } from "./app/save-authority.js";
-           import { createIdbStore } from "./app/idb-store.js";
-           const db = await openAuthority({
-             name: "test-product", tab: "test", epoch: "test",
-             initial: ${JSON.stringify(raw)}, deadline: ${lost ? 800 : 15_000}
-           });
-           const store = createIdbStore(db, "test");
-           window.testStore = store;
-          ` +
-          source.slice(end),
-      })
-    );
+    await useProductIdb(page, raw, lost ? 800 : 15_000);
     await page.goto(server.origin);
     await page.locator("#continue-game").click();
     await page.locator('body[data-screen="play"]').waitFor();
@@ -1543,7 +1549,15 @@ for (const transition of ["restart", "import"]) {
       // A save while the intent is unknown waits. A save after confirmation also must not plan.
       session.saveSettings({ ...session.settings(), scheme: "dark" });
       await store.keepAsync("barrier", async tx => (await tx(() => null)).result);
+      if (transition === "import") {
+        db.close();
+        await store.replaceAuthority(await open({ tab: "A" }));
+      }
       const retry = await store.retry();
+      if (transition === "restart") {
+        db.close();
+        await store.replaceAuthority(await open({ tab: "A" }));
+      }
       game.elapsed = 987;
       session.persistGame(game);
       await store.keepAsync("barrier", async tx => (await tx(() => null)).result);
@@ -1574,3 +1588,274 @@ for (const transition of ["restart", "import"]) {
     assert.equal(result.memory, result.original);
   });
 }
+
+for (const transition of ["restart", "import"]) {
+  test(`제품 직접 전환 ${transition}: 실제 abort는 쓰기를 풀고, 밀린 receipt는 연결을 바꿔도 보류한다`, async t => {
+    const { page } = await session(t);
+    const facts = await page.evaluate(async transition => {
+      const { open, initial, K, interceptPut } = window.lab;
+      const { idbSession, afterDirty, delayNextComplete } = await import("/tests/browser/helpers/save-session.mjs");
+      const { restoreBackup } = await import("/js/app/backup.js");
+      const db = await open({ initial: initial(), deadline: 300 });
+      const peer = await open({ tab: "B" });
+      const { store, session } = idbSession(db, "A");
+      await afterDirty(store);
+      const game = session.saved();
+      const save = () =>
+        transition === "restart"
+          ? session.restart(game)
+          : restoreBackup(store, { [K.current]: { ...store.read(K.current).value, attemptId: "from-backup" } });
+      const original = await peer.refresh();
+      const abort = interceptPut((_object, tx) => tx.abort());
+      const aborted = await save();
+      abort();
+      const afterAbort = await peer.refresh();
+      const abortRecovery = store.recovery;
+      const abortRetry = await store.retry();
+      game.elapsed = 321;
+      session.persistGame(game);
+      const barrier = () => store.transaction(() => null);
+      await barrier();
+      const afterPersist = await peer.refresh();
+
+      const done = delayNextComplete();
+      const active = save();
+      await done;
+      const lost = await active;
+      const committed = await peer.refresh();
+      await peer.operation(() => ({ writes: { [K.settings]: { scheme: "light" } } })).run();
+      const moved = await peer.refresh();
+      let plans = 0;
+      const queued = await store.keepAsync(
+        "pending",
+        async tx => (await tx(() => ({ writes: { [K.settings]: { scheme: "dark" } }, value: ++plans }))).result
+      );
+      const pending = store.recovery;
+      const retry = await store.retry();
+      db.close();
+      await store.replaceAuthority(await open({ tab: "A" }));
+      const retryReopened = await store.retry();
+      const attempted = await store.transaction(() => ({ writes: { [K.current]: null }, value: ++plans }));
+      return {
+        aborted,
+        abortRecovery,
+        abortRetry,
+        afterAbort,
+        original,
+        afterPersist: JSON.parse(afterPersist.raw[K.current]),
+        lost,
+        committed: JSON.parse(committed.raw[K.current]),
+        moved,
+        final: await peer.refresh(),
+        pending,
+        queued,
+        retry,
+        retryReopened,
+        attempted: attempted.result,
+        recovery: store.recovery,
+        plans,
+        same: session.saved() === game,
+        gameId: game.attemptId,
+        seen: store.seen(K.current),
+        prior: afterPersist.raw[K.current],
+      };
+    }, transition);
+    assert.equal(facts.aborted, false);
+    assert.equal(facts.abortRecovery, null);
+    assert.equal(facts.abortRetry, true);
+    assert.deepEqual(facts.afterAbort, facts.original);
+    assert.deepEqual([facts.afterPersist.attemptId, facts.afterPersist.elapsed], ["lab-0", 321]);
+    assert.equal(facts.lost, false);
+    assert.notEqual(facts.committed.attemptId, "lab-0");
+    assert.equal(facts.queued, "failed");
+    assert.deepEqual([facts.pending, facts.recovery], ["unconfirmed", "unconfirmed"]);
+    assert.deepEqual([facts.retry, facts.retryReopened, facts.attempted, facts.plans], [false, false, "failed", 0]);
+    assert.deepEqual(facts.final, facts.moved);
+    assert.deepEqual([facts.same, facts.gameId, facts.seen], [true, "lab-0", facts.prior]);
+  });
+}
+
+test("제품 재시작: 지연된 정상 완료가 먼저 Game을 정산하고, 최신 revision이 보이면 쓰기를 닫는다", async t => {
+  const { page } = await session(t);
+  const results = await page.evaluate(async () => {
+    const { open, initial, K } = window.lab;
+    const { idbSession, afterDirty, delayNextComplete } = await import("/tests/browser/helpers/save-session.mjs");
+    const result = [];
+    for (const newer of [false, true]) {
+      const name = newer ? "restart-newer" : "restart-delayed";
+      const db = await open({ name, initial: initial() });
+      const peer = await open({ name, tab: "B" });
+      const { store, session } = idbSession(db, "A");
+      await afterDirty(store);
+      const game = session.saved();
+      game.elapsed = 777;
+      const oldSeen = store.seen(K.current);
+      const done = delayNextComplete();
+      const active = session.restart(game);
+      const release = await done;
+      const committed = await peer.refresh();
+      if (newer) {
+        await peer
+          .operation(() => ({
+            writes: { [K.current]: { ...JSON.parse(committed.raw[K.current]), attemptId: "peer", elapsed: 456 } },
+          }))
+          .run();
+        await store.refresh();
+      }
+      const disk = await peer.refresh();
+      session.persistGame(game);
+      const barrier = store.transaction(() => null);
+      release();
+      const success = await active;
+      await barrier;
+      const final = await peer.refresh();
+      result.push({
+        success,
+        same: session.saved() === game,
+        memory: [game.attemptId, game.elapsed],
+        disk: JSON.parse(final.raw[K.current]),
+        committedId: JSON.parse(committed.raw[K.current]).attemptId,
+        peerPreserved: final.raw[K.current] === disk.raw[K.current],
+        recovery: store.recovery,
+        seen: store.seen(K.current),
+        oldSeen,
+        finalText: final.raw[K.current],
+      });
+    }
+    return result;
+  });
+  const [same, newer] = results;
+  assert.equal(same.success, true);
+  assert.equal(same.same, true);
+  assert.deepEqual(same.memory, [same.committedId, 0]);
+  assert.deepEqual(
+    [same.disk.attemptId, same.disk.elapsed, same.recovery, same.seen],
+    [same.committedId, 0, null, same.finalText]
+  );
+  assert.equal(newer.success, false);
+  assert.equal(newer.same, true);
+  assert.deepEqual(newer.memory, ["lab-0", 777]);
+  assert.deepEqual([newer.disk.attemptId, newer.disk.elapsed], ["peer", 456]);
+  assert.deepEqual([newer.peerPreserved, newer.recovery, newer.seen], [true, "reload-required", newer.oldSeen]);
+});
+
+test("제품 내보내기: 다운로드와 내용 완전성을 실제 기록 화면에서 구분한다", async t => {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const { initial } = await import("./helpers/save-authority.mjs");
+  await useProductIdb(page, initial());
+  await page.goto(server.origin);
+  await page.locator("#open-records").click();
+  const notice = page.locator("#records .notice-slot");
+  const download = async () => {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-export").click()]);
+    assert.equal(await file.failure(), null);
+    return JSON.parse(await readFile(await file.path(), "utf8"));
+  };
+  const complete = await download();
+  await notice.filter({ hasText: "안전한 곳에 보관해 주세요" }).waitFor();
+  await page.evaluate(() => window.testAuthority.close());
+  const partial = await download();
+  await notice.filter({ hasText: "전체 내용은 확인되지 않았어요" }).waitFor();
+  assert.match(await notice.textContent(), /파일을 내려받았어요/);
+  assert.deepEqual(partial.data, complete.data);
+  assert.equal(partial.data["sudoku.current"].attemptId, "lab-0");
+});
+
+test("제품 가져오기: main은 정상 완료 때 새 세션을 열고 영수증 확인 때 기존 세션 쓰기를 닫는다", async t => {
+  const { initial } = await import("./helpers/save-authority.mjs");
+  const raw = initial();
+  const imported = {
+    ...JSON.parse(raw["sudoku.current"]),
+    attemptId: "import-product",
+    elapsed: 123,
+  };
+  for (const lost of [false, true]) {
+    const context = await browser.newContext();
+    t.after(() => context.close());
+    const page = await context.newPage();
+    await useProductIdb(page, raw, lost ? 800 : 15_000);
+    await page.goto(server.origin);
+    await page.locator("#open-records").click();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
+    const { makeBackup } = await import("../../js/core/backup.js");
+    await chooser.setFiles({
+      name: "import.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(makeBackup({ "sudoku.current": imported }, new Date().toISOString()))),
+    });
+    const restore = page.locator("#backup-restore");
+    await restore.click();
+    assert.equal(await restore.getAttribute("data-armed"), "1");
+    if (lost) {
+      await page.evaluate(async () => {
+        const { afterDirty, delayNextComplete } = await import("/tests/browser/helpers/save-session.mjs");
+        await afterDirty(window.testStore);
+        window.importComplete = delayNextComplete();
+      });
+      await restore.click();
+      await page.evaluate(async () => {
+        await window.importComplete;
+      });
+      await page.locator("#records .notice-slot", { hasText: "백업을 저장하지 못했어요" }).waitFor();
+      assert.deepEqual(
+        await page.evaluate(async () => {
+          const retry = await window.testStore.retry();
+          return [retry, window.testStore.recovery, window.testStore.read("sudoku.current").value.attemptId];
+        }),
+        [false, "reload-required", "import-product"]
+      );
+    } else {
+      await Promise.all([page.waitForEvent("load"), restore.click()]);
+      assert.deepEqual(
+        await page.evaluate(() => [window.testStore.recovery, window.testStore.read("sudoku.current").value.attemptId]),
+        [null, "import-product"]
+      );
+    }
+    await context.close();
+  }
+});
+
+test("제품 판 전환: 진행 중인 이전 Game이 응답 대기 중 바뀌면 메모리와 커밋을 보존한다", async t => {
+  const { page } = await session(t);
+  const facts = await page.evaluate(async () => {
+    const { open, initial, K } = window.lab;
+    const { idbSession, afterDirty, delayNextComplete } = await import("/tests/browser/helpers/save-session.mjs");
+    const db = await open({ initial: initial() });
+    const peer = await open({ tab: "B" });
+    const { store, session } = idbSession(db, "A");
+    await afterDirty(store);
+    const old = session.saved();
+    const next = session.archived()[0];
+    const oldSeen = store.seen(K.current);
+    const done = delayNextComplete();
+    const active = session.activate(next, { wanted: () => true });
+    const release = await done;
+    const committed = await peer.refresh();
+    old.elapsed = 4321;
+    session.persistGame(old);
+    const barrier = store.transaction(() => null);
+    release();
+    const opened = await active;
+    await barrier;
+    return {
+      opened,
+      same: session.saved() === old,
+      progress: old.elapsed,
+      recovery: store.recovery,
+      committed: JSON.parse(committed.raw[K.current]).attemptId,
+      next: next.attemptId,
+      seenUnchanged: store.seen(K.current) === oldSeen,
+      final: await peer.refresh(),
+      head: committed,
+    };
+  });
+  assert.equal(facts.opened, null);
+  assert.equal(facts.same, true);
+  assert.equal(facts.progress, 4321);
+  assert.equal(facts.recovery, "reload-required");
+  assert.equal(facts.committed, facts.next);
+  assert.equal(facts.seenUnchanged, true);
+  assert.deepEqual(facts.final, facts.head);
+});
