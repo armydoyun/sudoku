@@ -45,6 +45,90 @@ export async function probeAuthority(options = {}) {
   }
 }
 
+/**
+ * Recovery-only raw read of the fixed database: never creates or changes anything and does not require a normal head.
+ * Both records come from one readonly snapshot and are returned unvalidated; the caller judges each independently.
+ * @param {OpenOptions} [options]
+ * @returns {Promise<{head: unknown, source: unknown}>}
+ */
+export async function readRecovery({ factory, signal, deadline = DEADLINE } = {}) {
+  if (!(deadline > 0 && deadline <= DEADLINE)) fail("format");
+  if (signal?.aborted) fail("cancelled");
+  const db = await new Promise((resolve, reject) => {
+    let stopped = false;
+    let upgrade;
+    let absent = false;
+    const stop = code => {
+      stopped = true;
+      try {
+        upgrade?.abort();
+      } catch {
+        /* already finished */
+      }
+      cleanup();
+      reject(new SaveError(code));
+    };
+    const cancel = () => stop("cancelled");
+    const timer = setTimeout(() => stop("open-timeout"), deadline);
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
+    };
+    signal?.addEventListener("abort", cancel, { once: true });
+    try {
+      const request = (factory === undefined ? globalThis.indexedDB : factory).open(SAVE_DB, 1);
+      request.onblocked = () => stop("blocked");
+      request.onupgradeneeded = () => {
+        // A recovery read never upgrades: a missing database is reported only after the abort is confirmed.
+        upgrade = request.transaction;
+        absent = true;
+        upgrade.abort();
+      };
+      request.onerror = () =>
+        stop(absent && request.error?.name === "AbortError" ? "absent" : openError(request.error));
+      request.onsuccess = () => {
+        cleanup();
+        if (stopped) request.result.close();
+        else resolve(request.result);
+      };
+    } catch (error) {
+      stop(openError(error));
+    }
+  });
+  try {
+    if (db.objectStoreNames.length !== 1 || !db.objectStoreNames.contains(STORE)) fail("schema");
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const store = tx.objectStore(STORE);
+      if (store.keyPath !== null || store.autoIncrement || store.indexNames.length !== 0) {
+        tx.abort();
+        reject(new SaveError("schema"));
+        return;
+      }
+      const source = store.get(SOURCE);
+      const head = store.get(HEAD);
+      const timer = setTimeout(() => {
+        try {
+          tx.abort();
+        } catch {
+          /* finished */
+        }
+        reject(new SaveError("timeout"));
+      }, deadline);
+      tx.oncomplete = () => {
+        clearTimeout(timer);
+        resolve({ head: head.result, source: source.result });
+      };
+      tx.onabort = tx.onerror = () => {
+        clearTimeout(timer);
+        reject(new SaveError(errorCode(tx.error, "abort")));
+      };
+    });
+  } finally {
+    db.close();
+  }
+}
+
 /** Create the head and original source within a single versionchange.
  * @param {OpenOptions & {epoch:string, tab:string, initial:Record<string,string>, original:Record<string,string>}} options
  */

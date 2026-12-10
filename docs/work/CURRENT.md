@@ -5,7 +5,7 @@
 | Task | SAVE-01B2B1 — [제품 통합 설계](../SAVE_01B2_BLUEPRINT.md) |
 | 기준 main | `96132335622786b287b990e8fe8db602ce243fca` (#140 병합, CI·Pages 성공 확인) |
 | 상태 | B0~B4 구현과 표적 검증 완료 |
-| 다음 | 최종 HEAD 전체 검증과 all checks pass 확인 |
+| 다음 | 조율자 검토 후속(P1 D 독립 읽기·P2 인수인계) 반영 완료. 최종 HEAD 전체 검증과 all checks pass 확인 |
 
 ## B0 호출 경계
 
@@ -41,3 +41,8 @@ B2B2는 영속 작업 증거와 재시작 복구, B2B3는 호환성·성능·통
 - D의 읽기 전용 사본을 확인했다. revision이 그대로여도 정확한 원문과 키가 다르면 이력을 분리하며, 아직 전파되지 않은 변경은 확인할 수 없음을 테스트에 남겼다.
 - 전환 쓰기 경계 제거·missing-head 오분류·marker 실패 후 fallback의 세 변이를 모두 검출했다. 결과와 한계는 [SAVE-01B2B1 결과](../SAVE_01B2B1_RESULT.md)에 기록했다.
 - [PR #141](https://github.com/armydoyun/sudoku/pull/141)의 최종 HEAD 검사 성공 후 Draft를 풀고 조율자 독립 검토를 기다린다.
+
+## 조율자 검토 후속 (b2364b7, CONDITIONAL)
+
+- P1: D 보류의 IDB 사본을 정상 head 검증과 분리했다. `readRecovery`(생성·변경 없음)가 head와 `migration-source`를 한 readonly 스냅숏으로 읽고 `save-entry.js`가 각각 독립 판정한다. marker·epoch가 모두 일치할 때만 `idb.head`/`idb.original`을 채우고, 아니면 `idb.recovery` 증거와 `mismatch`로 분리한다. 표적 13개(`tests/browser/save-recovery.test.mjs`)는 수정 전 전부 실패한다.
+- P2: 공유 lease 폐기 뒤 `store.status`가 다음 쓰기 전까지 `clean`으로 남음을 확인했고 B2B3 인수인계로만 기록했다. 결과·한계는 [SAVE-01B2B1 결과](../SAVE_01B2B1_RESULT.md).

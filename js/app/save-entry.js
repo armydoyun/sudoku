@@ -1,6 +1,7 @@
 // Test-only startup composition. The ordinary main.js entry never imports this module.
 import { createIdbStore } from "./idb-store.js";
-import { openAuthority, SAVE_DB } from "./save-authority.js";
+import { openAuthority, readRecovery, SAVE_DB } from "./save-authority.js";
+import { checkedHead, identifier, SaveError } from "./save-head.js";
 import { captureLegacySource, sameRaw, validSource } from "./save-migration.js";
 import { enterLegacy, inspectSaveStartup, readSaveMarker } from "./save-startup.js";
 
@@ -11,40 +12,97 @@ const originalRaw = (source, epoch) =>
 /** @typedef {{ area: Storage | null, locks: LockManager | null, tab: string } &
  * NonNullable<Parameters<typeof inspectSaveStartup>[1]>} StartupOptions */
 
+const recordKeys = (value, keys) =>
+  value !== null &&
+  typeof value === "object" &&
+  Object.getPrototypeOf(value) === Object.prototype &&
+  Object.keys(value).length === keys.length &&
+  keys.every(key => Object.hasOwn(value, key));
+
+/** Strictly judge a raw migration-source record without reference to the head or the marker. */
+function judgeSource(value) {
+  if (value === undefined) return { problem: "source-missing" };
+  if (
+    !recordKeys(value, ["format", "epoch", "raw"]) ||
+    value.format !== 1 ||
+    !identifier(value.epoch) ||
+    !validSource(value.raw)
+  )
+    return { problem: "source-format" };
+  return { epoch: value.epoch, raw: Object.freeze(value.raw) };
+}
+
+/** Judge the head with the normal structural rules, but accept any epoch. */
+function judgeHead(value) {
+  try {
+    return { head: checkedHead(value, undefined, true) };
+  } catch (error) {
+    return { problem: error instanceof SaveError ? error.code : "format" };
+  }
+}
+
 /**
- * D exposes separate, best-effort read-only export inputs. A null copy means unavailable.
+ * Read the IDB history for a held start without a usable head. Head and source are judged separately. The result
+ * is `confirmed` (usable as the marker's authority evidence) only when the marker and every valid record agree on one
+ * epoch; otherwise the valid records are offered only as unadopted `recovery` evidence.
+ */
+/** @param {Pick<StartupOptions, "area" | "factory" | "deadline">} input */
+async function readIdbCopy({ area, factory, deadline }) {
+  let records;
+  try {
+    records = await readRecovery({ factory, deadline });
+  } catch (error) {
+    return { idb: null, idbFailure: error instanceof SaveError ? error.code : "open" };
+  }
+  const source = judgeSource(records.source);
+  const head = judgeHead(records.head);
+  const marker = readSaveMarker(area);
+  let mismatch = null;
+  if (!("epoch" in source)) mismatch = "source-unusable";
+  else if (marker.state !== "present") mismatch = `marker-${marker.state}`;
+  else if (marker.epoch !== source.epoch) mismatch = "epoch-mismatch";
+  else if ("head" in head && head.head.epoch !== source.epoch) mismatch = "head-epoch-mismatch";
+  const confirmed = mismatch === null;
+  const evidence = {
+    sourceEpoch: source.epoch ?? null,
+    headEpoch: head.head?.epoch ?? null,
+    sourceProblem: source.problem ?? null,
+    headProblem: head.problem ?? null,
+  };
+  const idb = {
+    confirmed,
+    mismatch,
+    ...evidence,
+    head: confirmed ? (head.head ?? null) : null,
+    original: confirmed ? source.raw : null,
+    // Valid records that no marker confirmed are evidence only, never an authority.
+    recovery: confirmed ? null : { head: head.head ?? null, original: source.raw ?? null },
+  };
+  return { idb, idbFailure: null };
+}
+
+/**
+ * D exposes separate, best-effort read-only export inputs. A null copy means unreadable; an empty object is a readable
+ * empty copy. The IDB read neither needs a normal head nor creates or changes anything.
  * @param {StartupOptions} input
  * @param {Evidence} evidence
  * @param {string} reason
  */
 function held(input, evidence, reason) {
-  const { area, tab, factory, deadline } = input;
+  const { area } = input;
   return {
     kind: /** @type {const} */ ("hold"),
     evidence,
     reason,
     async readCopies() {
       let legacy = null;
-      let idb = null;
       try {
         legacy = captureLegacySource(area);
       } catch {
         // Storage denial must remain distinguishable from an empty, readable source.
       }
-      if ("epoch" in evidence.database) {
-        const epoch = evidence.database.epoch;
-        let authority;
-        try {
-          authority = await openAuthority({ name: SAVE_DB, epoch, tab, factory, deadline });
-          const { head, source } = await authority.readMigration();
-          idb = { head, original: originalRaw(source, epoch) };
-        } catch {
-          // Leave this history unavailable without interfering with the other copy.
-        } finally {
-          authority?.close();
-        }
-      }
-      return { legacy, idb };
+      const { idb, idbFailure } = await readIdbCopy(input);
+      return { legacy, idb, idbFailure };
     },
   };
 }
