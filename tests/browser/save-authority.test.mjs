@@ -1808,6 +1808,8 @@ test("제품 가져오기: main은 정상 완료 때 새 세션을 열고 영수
       );
     } else {
       await Promise.all([page.waitForEvent("load"), restore.click()]);
+      // load can fire while the test entry is still awaiting the IndexedDB connection.
+      await page.waitForFunction(() => Boolean(window.testStore));
       assert.deepEqual(
         await page.evaluate(() => [window.testStore.recovery, window.testStore.read("sudoku.current").value.attemptId]),
         [null, "import-product"]
