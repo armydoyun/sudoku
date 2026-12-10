@@ -127,6 +127,11 @@ export async function openAuthority({ name, epoch, tab, initial, factory, signal
       get.onsuccess = () => {
         try {
           const head = checkedHead(get.result, epoch);
+          if (
+            display &&
+            (head.rev.n < display.rev.n || (head.rev.n === display.rev.n && head.rev.tab !== display.rev.tab))
+          )
+            fail("conflict");
           next = inspect(head);
           if (next.head !== head) store.put(next.head, HEAD);
         } catch (error) {

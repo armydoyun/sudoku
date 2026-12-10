@@ -47,7 +47,7 @@ export function checkedHead(head, epoch) {
   if (
     head.keys.length !== Object.keys(head.raw).length ||
     new Set(head.keys).size !== head.keys.length ||
-    !head.keys.every(key => typeof key === "string" && Object.hasOwn(head.raw, key))
+    ![...head.keys].every(key => typeof key === "string" && Object.hasOwn(head.raw, key))
   )
     fail("partial-head");
   if (head.epoch !== epoch) fail("epoch");
@@ -93,6 +93,8 @@ export function planHead(head, tab, id, seen, plan, summarize) {
   const raw = { ...head.raw };
   for (const [key, value] of Object.entries(p.writes)) {
     if (!gameKey(key)) fail("format");
+    const prior = read(key);
+    if (prior.state === "corrupt") quarantine(key, prior.text, "json");
     if (value === null) delete raw[key];
     else {
       const text = JSON.stringify(value);
