@@ -4,8 +4,8 @@
 | --- | --- |
 | Task | SAVE-01B2B1 — [제품 통합 설계](../SAVE_01B2_BLUEPRINT.md) |
 | 기준 main | `96132335622786b287b990e8fe8db602ce243fca` (#140 병합, CI·Pages 성공 확인) |
-| 상태 | B0 실제 진입·쓰기 경계 확인 |
-| 다음 | B1 생성 없는 탐색 및 시작 상태 분류 |
+| 상태 | B0~B4 구현과 표적 검증 완료 |
+| 다음 | 최종 HEAD 전체 검증과 all checks pass 확인 |
 
 ## B0 호출 경계
 
@@ -34,3 +34,10 @@ B2B2는 영속 작업 증거와 재시작 복구, B2B3는 호환성·성능·통
 - 사용자 확인과 별도 exact raw 사본을 입력으로 요구한다. 배타 lease에서 시작 증거를 재확인하고 전체 원문과 키 목록을 대조한다. 복구는 사본에서 기존 저널 함수로 실행하며 revision만 앞선 저널과 게임 범위 밖 쓰기는 보류한다.
 - 새 epoch의 head와 복구 전 원문을 같은 IndexedDB versionchange에 쓴다. 새 연결에서 두 레코드를 읽어 전부 비교하고, 현재 localStorage 원문과 marker까지 다시 확인한 뒤 marker를 쓴다. 게임 원문은 수정하거나 삭제하지 않는다.
 - Chromium 표적 11개 및 typecheck 통과. 실제 초기화 abort, quota 주입, 취소, 재조회 실패, marker 실패 후 보류, 두 탭 migration과 다른 epoch 초기화, 공백·null·손상·내부 키 보존과 타 게임·독립 선호값 비간섭을 확인했다.
+
+## B4 제품 시작 경로와 표적 검증
+
+- 소스 시험에서만 main의 store 생성 블록을 치환했다. 실제 제품 UI에서 명시적 전환, Web Locks 접근 거절 상태의 IDB 게임 저장·내보내기, pagehide의 협력 쓰기 권한 폐기와 일반 진입의 IDB open 0회를 확인했다.
+- D의 읽기 전용 사본을 확인했다. revision이 그대로여도 정확한 원문과 키가 다르면 이력을 분리하며, 아직 전파되지 않은 변경은 확인할 수 없음을 테스트에 남겼다.
+- 전환 쓰기 경계 제거·missing-head 오분류·marker 실패 후 fallback의 세 변이를 모두 검출했다. 결과와 한계는 [SAVE-01B2B1 결과](../SAVE_01B2B1_RESULT.md)에 기록했다.
+- [PR #141](https://github.com/armydoyun/sudoku/pull/141)의 최종 HEAD 검사 성공 후 Draft를 풀고 조율자 독립 검토를 기다린다.

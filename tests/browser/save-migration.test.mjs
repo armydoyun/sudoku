@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createGame, serializeGame } from "../../js/core/game.js";
 import { after, before, test } from "node:test";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
@@ -63,6 +65,8 @@ test("startup evidence matrix and non-creating probe", async t => {
     rows.blocked = await inspect(forge(() => indexedDB.open(SAVE_DB, 2)));
     held.close();
     authority.close();
+    // If the abandoned blocked probe upgraded late, opening v1 would fail here.
+    (await nativeOpen(SAVE_DB, 1)).close();
     (await nativeOpen(SAVE_DB, 2)).close();
     rows.version = await inspect();
     await eraseDb();
@@ -476,4 +480,235 @@ test("simultaneous explicit migrations and racing epoch initialization preserve 
     }),
     [["epoch-A", "epoch-A", "epoch-A"], "initial-conflict"]
   );
+});
+
+async function useProductStartup(page) {
+  const source = await readFile(new URL("../../js/main.js", import.meta.url), "utf8");
+  const start = source.indexOf("const store = createStore(");
+  const end = source.indexOf("/** 저장 읽기 정책", start);
+  assert.ok(start >= 0 && end > start && source.slice(start, end).includes("store.previewRecovery()"));
+  await page.route("**/js/main.js", route =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body:
+        source.slice(0, start) +
+        `import { startSave } from "./app/save-entry.js";
+         import { migrateSave } from "./app/save-migration.js";
+         const lifetime = new AbortController();
+         const options = { area: storageArea(), tab: newAttemptId(), signal: lifetime.signal };
+         try { options.locks = navigator.locks ?? null; } catch { options.locks = null; }
+         let started;
+         window.addEventListener("pagehide", () => {
+           if (!started || started.kind === "legacy") lifetime.abort();
+         }, { capture: true, once: true });
+         started = window.testStartup = await startSave(options);
+         if (started.kind === "hold") throw new Error("test startup held");
+         const store = started.store;
+         if (started.kind === "legacy") {
+           store.previewRecovery();
+           if (store.text(KEYS.journal) !== null)
+             void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
+           window.testMigrateSave = async backup => {
+             session.leave();
+             await started.close();
+             return migrateSave({ ...options, confirmed: true, backup });
+           };
+         }
+        ` +
+        source.slice(end),
+    })
+  );
+}
+
+test("test product startup migrates by explicit call, saves through IDB without locks, and keeps production on legacy", async t => {
+  const { context, page: seed } = await session(t);
+  const g = createGame(42, "easy");
+  g.attemptId = "migration-product";
+  await seed.evaluate(raw => localStorage.setItem("sudoku.current", raw), JSON.stringify(serializeGame(g)));
+  const page = await context.newPage();
+  await useProductStartup(page);
+  await page.goto(server.origin);
+  await page.locator("#continue-game").waitFor();
+  assert.equal(await page.evaluate(() => window.testStartup.kind), "legacy");
+  const migrated = await page.evaluate(async () => {
+    const { exportMigrationSource } = await import("/js/app/save-migration.js");
+    return window.testMigrateSave(exportMigrationSource(localStorage));
+  });
+  assert.equal(migrated.kind, "migrated", JSON.stringify(migrated));
+
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "locks", {
+      get() {
+        throw new DOMException("", "SecurityError");
+      },
+    });
+  });
+  await page.reload();
+  await page.locator("#continue-game").click();
+  assert.equal(await page.evaluate(() => window.testStartup.kind), "idb");
+  const field = g.puzzle.indexOf(0);
+  const value = String(g.solution[field]);
+  await page.locator(`.cell[data-index="${field}"]`).click();
+  await page.keyboard.press(String(value));
+  await page.waitForFunction(
+    ({ field, value }) => window.testStartup.store.read("sudoku.current").value?.board?.[field] === value,
+    { field, value }
+  );
+  assert.equal(
+    await seed.evaluate(field => JSON.parse(localStorage.getItem("sudoku.current")).board[field], field),
+    "0"
+  );
+  await page.locator("#go-home").click();
+  await page.locator("#open-records").click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-export").click()]);
+  const exported = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.equal(exported.data["sudoku.current"].board[field], value);
+
+  const ordinary = await context.newPage();
+  await ordinary.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    window.idbOpens = 0;
+    IDBFactory.prototype.open = function (...args) {
+      window.idbOpens++;
+      return open.apply(this, args);
+    };
+  });
+  await ordinary.goto(server.origin);
+  await ordinary.locator("#continue-game").click();
+  assert.equal(await ordinary.evaluate(() => window.idbOpens), 0);
+  assert.equal(await ordinary.locator(`.cell[data-index="${field}"]`).textContent(), "");
+});
+
+test("real main pagehide revokes the legacy store before game.persist and queued work can write", async t => {
+  const { context, page: seed } = await session(t);
+  const g = createGame(91, "easy");
+  g.attemptId = "leaving-product";
+  const raw = JSON.stringify(serializeGame(g));
+  await seed.evaluate(raw => localStorage.setItem("sudoku.current", raw), raw);
+  const page = await context.newPage();
+  await useProductStartup(page);
+  await page.goto(server.origin);
+  await page.locator("#continue-game").click();
+  const observed = await page.evaluate(async () => {
+    const { LOCK_NAME } = await import("/js/app/store.js");
+    const { TRANSITION_LOCK } = await import("/js/app/save-transition.js");
+    const { store } = window.testStartup;
+    let releaseWrites;
+    await new Promise(held => {
+      void navigator.locks.request(
+        LOCK_NAME,
+        () =>
+          new Promise(release => {
+            releaseWrites = release;
+            held();
+          })
+      );
+    });
+    const delayed = store.transaction(() => ({ writes: { "sudoku.current": "late" } }));
+    dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    const direct = store.commit({ "sudoku.current": "explicitly late" });
+    const lock = await navigator.locks.request(TRANSITION_LOCK, { signal: AbortSignal.timeout(5_000) }, Boolean);
+    releaseWrites();
+    return { lock, direct, delayed: (await delayed).result, pendingGame: store.pending("sudoku.current") };
+  });
+  assert.deepEqual(observed, { lock: true, direct: "failed", delayed: "failed", pendingGame: true });
+  assert.equal(await seed.evaluate(() => localStorage.getItem("sudoku.current")), raw);
+});
+
+test("a detected late noncooperating write opens D with both exact histories available for export", async t => {
+  const { page: seed, context } = await session(t);
+  const patch = async () => {
+    const { migrateSave, exportMigrationSource } = await import("/js/app/save-migration.js");
+    localStorage.setItem("sudoku.current", "  null ");
+    localStorage.setItem("sudoku.rev", '{"n":1,"tab":"old"}');
+    const outcome = await migrateSave({
+      area: localStorage,
+      locks: navigator.locks,
+      tab: "migration",
+      confirmed: true,
+      backup: exportMigrationSource(localStorage),
+    });
+    // An old writer ignores the migration lease and leaves the revision untouched.
+    localStorage.setItem("sudoku.current", "null");
+    localStorage.setItem("sudoku.practice.late", " damaged ");
+    return outcome;
+  };
+  assert.equal((await seed.evaluate(patch)).kind, "migrated");
+  const masked = await seed.evaluate(async () => {
+    const { startSave } = await import("/js/app/save-entry.js");
+    const original = { "sudoku.current": "  null ", "sudoku.rev": '{"n":1,"tab":"old"}' };
+    const keys = Object.keys(original);
+    const stale = {
+      length: keys.length,
+      key: index => keys[index] ?? null,
+      getItem: key => (Object.hasOwn(original, key) ? original[key] : localStorage.getItem(key)),
+    };
+    const started = await startSave({ area: stale, locks: null, tab: "stale-reader" });
+    started.close?.();
+    return started.kind;
+  });
+  assert.equal(masked, "idb");
+
+  const page = await context.newPage();
+  await useProductStartup(page);
+  const stopped = page.waitForEvent("pageerror");
+  await page.goto(server.origin);
+  assert.equal((await stopped).message, "test startup held");
+  const result = await page.evaluate(async () => {
+    const { kind, reason, readCopies, store } = window.testStartup;
+    return { kind, reason, copies: await readCopies(), canWrite: Boolean(store) };
+  });
+  assert.deepEqual([result.kind, result.reason, result.canWrite], ["hold", "late-legacy", false]);
+  assert.deepEqual(result.copies.legacy, {
+    "sudoku.current": "null",
+    "sudoku.rev": '{"n":1,"tab":"old"}',
+    "sudoku.practice.late": " damaged ",
+  });
+  assert.equal(result.copies.idb.head.raw["sudoku.current"], "  null ");
+  assert.equal(result.copies.idb.original["sudoku.current"], "  null ");
+});
+
+test("a visible noncooperating write before marker publication preserves both histories and holds", async t => {
+  const { page } = await session(t);
+  const result = await page.evaluate(async () => {
+    const { startSave } = await import("/js/app/save-entry.js");
+    const { exportMigrationSource, migrateSave } = await import("/js/app/save-migration.js");
+    const { SAVE_MARKER } = await import("/js/app/save-startup.js");
+    const key = "sudoku.current";
+    localStorage.setItem(key, "  null  ");
+    const backup = exportMigrationSource(localStorage);
+    const input = { area: localStorage, tab: "migration", confirmed: true, backup };
+    const denied = await migrateSave({
+      ...input,
+      locks: { request: () => Promise.reject(new Error("denied")) },
+    });
+    const unsupported = await migrateSave({ ...input, locks: null });
+    let opens = 0;
+    const factory = {
+      open(name, version) {
+        // An old HTML tab could write after DB initialization, while the new entry verifies it.
+        if (++opens === 3) localStorage.setItem(key, "foreign");
+        return indexedDB.open(name, version);
+      },
+    };
+    const migration = await migrateSave({ ...input, locks: navigator.locks, factory });
+    const startup = await startSave({ ...input, locks: navigator.locks });
+    const { legacy, idb } = await startup.readCopies();
+    return {
+      denied: denied.reason,
+      unsupported: unsupported.reason,
+      migration,
+      kind: startup.kind,
+      marker: localStorage.getItem(SAVE_MARKER),
+      copies: [legacy[key], idb.head.raw[key], idb.original[key]],
+    };
+  });
+  assert.deepEqual(result, {
+    denied: "lock",
+    unsupported: "lock-unavailable",
+    migration: { kind: "hold", reason: "verify", cause: "source-changed" },
+    kind: "hold",
+    marker: null,
+    copies: ["foreign", "  null  ", "  null  "],
+  });
 });

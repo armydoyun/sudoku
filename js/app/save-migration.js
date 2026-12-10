@@ -30,13 +30,13 @@ export function captureLegacySource(area) {
   return Object.freeze(raw);
 }
 
-const validSource = raw =>
+export const validSource = raw =>
   raw !== null &&
   typeof raw === "object" &&
   Object.getPrototypeOf(raw) === Object.prototype &&
   Object.entries(raw).every(([key, text]) => sourceKey(key) && typeof text === "string");
 
-const sameRaw = (left, right) =>
+export const sameRaw = (left, right) =>
   Object.keys(left).length === Object.keys(right).length &&
   Object.keys(left).every(key => Object.hasOwn(right, key) && left[key] === right[key]);
 

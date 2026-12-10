@@ -13,9 +13,11 @@ export async function acquireLegacyLease(locks, signal) {
   if (signal?.aborted) fail("cancelled");
   /** @type {{ active: () => boolean, close: () => void } | undefined} */
   let lease;
+  /** @type {Promise<unknown>} */
+  let released;
   /** @type {Promise<NonNullable<typeof lease>>} */
   const granted = new Promise((resolve, reject) => {
-    locks
+    released = locks
       .request(TRANSITION_LOCK, { mode: "shared", signal }, lock => {
         if (!lock) fail("lock-unavailable");
         if (signal?.aborted) fail("cancelled");
@@ -36,5 +38,12 @@ export async function acquireLegacyLease(locks, signal) {
         reject(error);
       });
   });
-  return granted;
+  const { active, close } = await granted;
+  return {
+    active,
+    close() {
+      close();
+      return released;
+    },
+  };
 }
