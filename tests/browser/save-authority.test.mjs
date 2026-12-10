@@ -1513,3 +1513,64 @@ test("IDB store: retry 도중 미확정이 된 작업과 같은 ID의 후속 저
   assert.equal(r.secondPlans, 1);
   assert.deepEqual([r.record, r.settings, r.rev], [1, 1, 2]);
 });
+
+for (const transition of ["restart", "import"]) {
+  test(`제품 직접 전환 ${transition}: complete 유실 뒤 이전 Game과 대기 쓰기를 차단한다`, async t => {
+    const { page } = await session(t);
+    const result = await page.evaluate(async transition => {
+      const { open, initial, K } = window.lab;
+      const { idbSession, afterDirty, delayNextComplete } = await import("/tests/browser/helpers/save-session.mjs");
+      const { restoreBackup } = await import("/js/app/backup.js");
+      const db = await open({ initial: initial(), deadline: 300 });
+      const peer = await open({ tab: "B" });
+      const { store, session } = idbSession(db, "A");
+      await afterDirty(store);
+      const game = session.saved();
+      const original = game.attemptId;
+      const originalText = store.seen(K.current);
+      const complete = delayNextComplete();
+      const request =
+        transition === "restart"
+          ? session.restart(game)
+          : restoreBackup(store, {
+              [K.current]: { ...JSON.parse(originalText), attemptId: "from-backup", elapsed: 123 },
+              [K.settings]: { scheme: "light" },
+            });
+      await complete;
+      const first = await request;
+      const committed = await peer.refresh();
+      const held = store.held;
+      // A save while the intent is unknown waits. A save after confirmation also must not plan.
+      session.saveSettings({ ...session.settings(), scheme: "dark" });
+      await store.keepAsync("barrier", async tx => (await tx(() => null)).result);
+      const retry = await store.retry();
+      game.elapsed = 987;
+      session.persistGame(game);
+      await store.keepAsync("barrier", async tx => (await tx(() => null)).result);
+      const after = await peer.refresh();
+      return {
+        first,
+        held,
+        retry,
+        recovery: store.recovery ?? null,
+        same: session.saved() === game,
+        original,
+        memory: game.attemptId,
+        seenUnchanged: store.seen(K.current) === originalText,
+        committedId: JSON.parse(committed.raw[K.current]).attemptId,
+        afterId: JSON.parse(after.raw[K.current]).attemptId,
+        afterElapsed: JSON.parse(after.raw[K.current]).elapsed,
+        unchanged: JSON.stringify(after) === JSON.stringify(committed),
+      };
+    }, transition);
+    assert.equal(result.first, false);
+    assert.equal(result.held, true);
+    assert.notEqual(result.committedId, result.original);
+    assert.deepEqual([result.afterId, result.unchanged], [result.committedId, true], JSON.stringify(result));
+    assert.equal(result.retry, false);
+    assert.equal(result.recovery, "reload-required");
+    assert.equal(result.seenUnchanged, true);
+    assert.equal(result.same, true);
+    assert.equal(result.memory, result.original);
+  });
+}

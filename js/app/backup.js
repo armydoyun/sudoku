@@ -3,6 +3,8 @@ import { backupFileName, isBackupKey, makeBackup } from "../core/backup.js";
 import { KEYS, parseStored } from "./storage.js";
 import { mergeUnreadable, UNREADABLE_KEEP } from "./store.js";
 
+/** @typedef {{ downloaded: boolean, complete: boolean }} BackupDownload */
+
 /** 저장소에서 백업에 담을 키들 */
 const storedKeys = () => {
   try {
@@ -56,6 +58,7 @@ export const snapshotBackup = async (store, overlay) => {
 /**
  * @param {import("./idb-store.js").SessionStore} store
  * @param {(data: Record<string, unknown>) => void} overlay
+ * @returns {Promise<BackupDownload>}
  */
 export const downloadBackup = async (store, overlay) => {
   try {
@@ -80,30 +83,40 @@ export const downloadBackup = async (store, overlay) => {
  * 따로 남겨 둔 읽지 못한 원문(sudoku.unreadable)은 백업의 것과 합친다
  * @param {import("./idb-store.js").SessionStore} store
  * @param {Record<string, unknown>} data
+ * @param {() => void} [onRestored] 제품 호출자가 새 세션을 열 때 쓰는 동기 경계
  * @returns {Promise<boolean>} 모두 저장했는가
  */
-export const restoreBackup = async (store, data) => {
-  const { result } = await store.transaction(read => {
-    /** @type {Record<string, unknown>} */
-    const writes = {};
-    const keys = store.kind === "idb" ? store.keys().filter(isBackupKey) : storedKeys();
-    for (const key of keys) {
-      if (store.kind === "idb" && key === KEYS.unreadable) continue;
-      const prior = read(key);
-      if (prior.state === "denied") throw new Error("storage denied");
-      if (prior.state === "corrupt" && prior.text !== null && !store.quarantine(key, prior.text, "json"))
-        throw new Error("unsafe");
-      if (!Object.hasOwn(data, key)) writes[key] = null;
+export const restoreBackup = async (store, data, onRestored) => {
+  const { result } = await store.transaction(
+    read => {
+      /** @type {Record<string, unknown>} */
+      const writes = {};
+      const keys = store.kind === "idb" ? store.keys().filter(isBackupKey) : storedKeys();
+      for (const key of keys) {
+        if (store.kind === "idb" && key === KEYS.unreadable) continue;
+        const prior = read(key);
+        if (prior.state === "denied") throw new Error("storage denied");
+        if (prior.state === "corrupt" && prior.text !== null && !store.quarantine(key, prior.text, "json"))
+          throw new Error("unsafe");
+        if (!Object.hasOwn(data, key)) writes[key] = null;
+      }
+      for (const [key, value] of Object.entries(data)) {
+        if (isBackupKey(key) && (store.kind !== "idb" || key !== KEYS.unreadable)) writes[key] = value;
+      }
+      if (store.kind === "idb") return { writes, mergeUnreadable: list(data[KEYS.unreadable]), value: true };
+      const merged = [...list(read(KEYS.unreadable).value), ...list(data[KEYS.unreadable])];
+      const unique = [...new Map(merged.map(e => [JSON.stringify(e), e])).values()];
+      writes[KEYS.unreadable] = unique.length ? unique.slice(-UNREADABLE_KEEP) : null;
+      return { writes, value: true };
+    },
+    value => {
+      if (!value) return false;
+      if (!onRestored) return true;
+      onRestored();
+      return "reload-required";
     }
-    for (const [key, value] of Object.entries(data)) {
-      if (isBackupKey(key) && (store.kind !== "idb" || key !== KEYS.unreadable)) writes[key] = value;
-    }
-    if (store.kind === "idb") return { writes, mergeUnreadable: list(data[KEYS.unreadable]), value: true };
-    const merged = [...list(read(KEYS.unreadable).value), ...list(data[KEYS.unreadable])];
-    const unique = [...new Map(merged.map(e => [JSON.stringify(e), e])).values()];
-    writes[KEYS.unreadable] = unique.length ? unique.slice(-UNREADABLE_KEEP) : null;
-    return { writes, value: true };
-  });
+  );
+  if (result === "ok" && store.kind !== "idb") onRestored?.();
   return result === "ok";
 };
 

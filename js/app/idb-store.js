@@ -38,18 +38,21 @@ export function createIdbStore(authority, tab) {
   let busy = 0;
   let added = 0;
   let unavailable = false;
+  let reloadRequired = false;
   let onQuarantined = () => {};
   /** @type {SaveStatus} */
   let last = "clean";
 
   const status = () =>
-    conflicts.size
-      ? "conflict"
-      : unknown || waiting.size || unavailable
-        ? "failed"
-        : busy || active.size
-          ? "dirty"
-          : "clean";
+    reloadRequired
+      ? "failed"
+      : conflicts.size
+        ? "conflict"
+        : unknown || waiting.size || unavailable
+          ? "failed"
+          : busy || active.size
+            ? "dirty"
+            : "clean";
   const notify = () => {
     const next = status();
     if (next === last) return;
@@ -100,16 +103,15 @@ export function createIdbStore(authority, tab) {
     return planning.quarantine(key, raw, reason);
   };
 
-  /** @param {Plan} plan @param {Job | null} owner */
-  const makeIntent = (plan, owner) => {
+  /** @param {Plan} plan @param {Job | null} owner @param {import("./store.js").SettleTransition<any>} [settleTransition] */
+  const makeIntent = (plan, owner, settleTransition) => {
     /** @type {Authority["display"]} */
     let basis;
     let approved = [];
-    let abandoned = false;
     const planInside = (read, stage, head) => {
       basis = head;
       approved = [];
-      if (abandoned || owner?.cancelled) return null;
+      if (owner?.cancelled) return null;
       planning = { head, quarantine: stage };
       try {
         const p = plan(read);
@@ -140,7 +142,7 @@ export function createIdbStore(authority, tab) {
       return enqueue(
         /** @type {TransactionRun} */ (
           async () => {
-            if (unknown && unknown !== intent) return { result: "failed", value: null };
+            if (reloadRequired || (unknown && unknown !== intent)) return { result: "failed", value: null };
             if (owner?.cancelled && unknown !== intent) return { result: "ok", value: null };
             if (!intent.operation || (intent.connection !== authority && unknown !== intent)) {
               intent.connection = authority;
@@ -152,12 +154,28 @@ export function createIdbStore(authority, tab) {
             running = intent;
             try {
               const out =
-                intent.connection === authority
-                  ? await intent.operation.run()
-                  : await authority.confirm(intent.operation.id);
+                unknown === intent && (!owner || intent.connection !== authority)
+                  ? await authority.confirm(intent.operation.id)
+                  : await intent.operation.run();
               publish(out.head);
               const committed = out.head;
-              for (const key of approved) note(key, committed.raw[key] ?? null, committed.rev.n);
+              const recovered = "outcome" in out;
+              const value = "value" in out ? out.value : null;
+              // A direct caller has already returned on a lost response. Its receipt can prove the
+              // commit, but cannot finish the caller's in-memory transition or grant a new guard basis.
+              let settled = !(recovered && !owner);
+              if (settleTransition && settled) {
+                try {
+                  const decision = display.rev.n === committed.rev.n && settleTransition(value);
+                  if (decision === "reload-required") reloadRequired = true;
+                  settled = Boolean(decision);
+                } catch {
+                  settled = false;
+                }
+              }
+              if (!settled && committed.rev.n !== basis.rev.n) reloadRequired = true;
+              if (settled && !reloadRequired)
+                for (const key of approved) note(key, committed.raw[key] ?? null, committed.rev.n);
               const beforeAdded = added;
               const previous = basis.raw[KEYS.unreadable];
               const current = committed.raw[KEYS.unreadable];
@@ -179,15 +197,14 @@ export function createIdbStore(authority, tab) {
               unavailable = false;
               if (added !== beforeAdded) queueMicrotask(onQuarantined);
               return {
-                result: "ok",
-                value: "value" in out ? out.value : null,
+                result: settled ? "ok" : "failed",
+                value: settled ? value : null,
                 revision: committed.rev,
-                recovered: "outcome" in out,
+                recovered,
               };
             } catch (error) {
               if (intent.operation.state === "unknown" || (unknown === intent && intent.connection !== authority)) {
                 unknown = intent;
-                if (!owner) abandoned = true;
               } else if (unknown === intent) unknown = null;
               return { result: error?.code === "conflict" && unknown !== intent ? "conflict" : "failed", value: null };
             } finally {
@@ -204,7 +221,7 @@ export function createIdbStore(authority, tab) {
   };
 
   /** @type {Transaction} */
-  const transaction = plan => makeIntent(plan, null)();
+  const transaction = (plan, settle) => makeIntent(plan, null, settle)();
   /** @param {string} id @param {SaveJob} save */
   const jobFor = (id, save) => {
     /** @type {TransactionRun | null} */
@@ -247,25 +264,27 @@ export function createIdbStore(authority, tab) {
   let retrying = null;
   const retry = () =>
     (retrying ??= (async () => {
+      if (reloadRequired) return false;
       const uncertain = unknown;
       if (uncertain) {
         const job = uncertain.owner;
         if (job) settle(job, await job.run());
         else await uncertain.run();
-        if (unknown) return false;
+        if (unknown || reloadRequired) return false;
       }
       for (const job of [...waiting.values()]) {
         if (job === uncertain?.owner || active.has(job.id) || waiting.get(job.id) !== job) continue;
         settle(job, await job.run());
-        if (unknown) break;
+        if (unknown || reloadRequired) break;
       }
-      return !unknown && !waiting.size && !active.size && !unavailable;
+      return !reloadRequired && !unknown && !waiting.size && !active.size && !unavailable;
     })().finally(() => {
       retrying = null;
     }));
 
   /** @param {string} id @param {SaveJob} save */
   const keepAsync = async (id, save) => {
+    if (reloadRequired) return "failed";
     const job = jobFor(id, save);
     const prior = active.get(id);
     if (prior && running?.owner !== prior && unknown?.owner !== prior) prior.cancelled = true;
@@ -278,7 +297,8 @@ export function createIdbStore(authority, tab) {
     if (active.get(id) === job) {
       active.delete(id);
       settle(job, result);
-      if (result === "ok" && waiting.size && !conflicts.size && !unknown) queueMicrotask(() => void retry());
+      if (result === "ok" && waiting.size && !conflicts.size && !unknown && !reloadRequired)
+        queueMicrotask(() => void retry());
     }
     return result;
   };
@@ -339,7 +359,10 @@ export function createIdbStore(authority, tab) {
     },
     unconfirmed: (/** @type {string} */ id) => unknown?.owner?.id === id,
     get held() {
-      return unknown !== null;
+      return reloadRequired || unknown !== null;
+    },
+    get recovery() {
+      return reloadRequired ? "reload-required" : unknown && !unknown.owner ? "unconfirmed" : null;
     },
     get waitingIds() {
       return [...new Set([...waiting.keys(), ...active.keys(), ...(unknown?.owner ? [unknown.owner.id] : [])])];

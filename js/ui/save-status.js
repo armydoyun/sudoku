@@ -25,7 +25,7 @@ const TEXT = {
  * @param {{
  *   store: import("../app/idb-store.js").SessionStore,
  *   announce: (text: string) => void,
- *   onBackup: () => Promise<boolean>,
+ *   onBackup: () => Promise<import("../app/backup.js").BackupDownload>,
  *   onTakeOver: () => Promise<boolean>,
  *   onReload: () => void,
  * }} o
@@ -49,9 +49,12 @@ export const mountSaveStatus = ({ store, announce, onBackup, onTakeOver, onReloa
       label: "백업 파일 받기",
       icon: "download",
       onClick: async () => {
-        info.textContent = (await onBackup())
-          ? "백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요."
-          : "백업 파일을 만들지 못했어요.";
+        const { downloaded, complete } = await onBackup();
+        info.textContent = !downloaded
+          ? "백업 파일을 만들지 못했어요."
+          : complete
+            ? "백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요."
+            : "백업 파일을 내려받았어요. 전체 내용은 확인되지 않았어요.";
       },
     });
     const actions =

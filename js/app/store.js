@@ -17,7 +17,8 @@ import { KEYS, parseStored } from "./storage.js";
  * @template T
  * @typedef {{ result: WriteResult, value: T | null, revision?: Revision, recovered?: boolean }} TransactionResult
  */
-/** @typedef {<T>(plan: Plan<T>) => Promise<TransactionResult<T>>} Transaction */
+/** @template T @typedef {(value: T | null) => boolean | "reload-required"} SettleTransition */
+/** @typedef {<T>(plan: Plan<T>, settle?: SettleTransition<T>) => Promise<TransactionResult<T>>} Transaction */
 /** @typedef {(transact: Transaction) => WriteResult | Promise<WriteResult>} SaveJob */
 /** @typedef {Pick<Storage, "getItem" | "setItem" | "removeItem">} Area */
 /** @typedef {{ request: (name: string, callback: () => unknown) => Promise<unknown> }} Locks */

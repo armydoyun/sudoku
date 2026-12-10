@@ -847,11 +847,7 @@ const showRecords = () =>
       onExport: exportBackup,
       onCheck: text => readBackup(text, DIFFICULTY_ORDER),
       // 백업으로 바꾼 뒤에는 처음부터 다시 읽는다(설정·기록·진행 중인 판·연습 진행이 모두 바뀐다)
-      onRestore: async data => {
-        if (!(await restoreBackup(store, data))) return false;
-        reloadApp();
-        return true;
-      },
+      onRestore: data => restoreBackup(store, data, reloadApp),
     }
   );
 /** 코스 한 단계: 해법 연습 판 또는 정해진 번호의 퍼즐(손댄 그 판이 있으면 이어서) */
@@ -971,7 +967,7 @@ window.addEventListener("pagehide", () => {
 /** 저장하지 못하고 메모리에만 있는 값을 저장소의 값 대신 담은 백업 파일(탭을 닫기 전에 받아 둘 수 있게). 담을 값은 세션이 정한다 */
 const exportBackup = async () => {
   if (document.body.dataset.screen === "play") game.persist();
-  return (await downloadBackup(store, session.overlayBackup)).downloaded;
+  return downloadBackup(store, session.overlayBackup);
 };
 
 /** 저장된 것으로 다시 연다(이 탭은 더 쓰지 않는다 — 창을 닫을 때의 저장이 저장된 것을 덮지 않게) */

@@ -5,9 +5,9 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01B2A — [제품 통합 설계](../SAVE_01B2_BLUEPRINT.md) |
-| Status | A0~A3 구현 및 코드 HEAD 필수 검사 통과 |
+| Status | PR #140 독립 검토 CONDITIONAL 후속 보완 중 |
 | 기준 main | `c0b524b25c3a59db6acb10cf0bdb8fd886d02d07` (#139 병합 확인) |
-| 다음 | 검증 기록 커밋의 최종 검사 뒤 PR #140 조율자 독립 검토. B2B/C/활성화는 별도 승인. |
+| 다음 | PR #140 Draft에서 표적 검사와 최종 HEAD 필수 검사 후 조율자 재검토. |
 
 ## A0 호출 관계
 
@@ -39,6 +39,12 @@
 - 재시도 중 이전 작업의 complete 응답이 유실되고 같은 ID의 후속 작업이 들어오는 경합을 보완했다. 양쪽 작업의 정산을 고정하는 Chromium 회귀를 추가했다.
 - 연습 상태의 기존 콜백 시그니처를 유지하고, 모듈 계약이 검출한 타입 참조 순환을 제거했다. 표적 학습 시험과 모듈 계약 35개가 통과했다.
 - 코드 HEAD `5fda751e2fcc8beec1668308d46b760d7928b9e7`에서 lint/typecheck/format/unit/browser/build/build:pages와 all checks pass가 성공했다. 검증 기록 커밋의 최종 Actions 뒤 Draft를 해제한다. [Actions](https://github.com/armydoyun/sudoku/actions/runs/48563334956)
+
+## PR #140 독립 검토 후속
+
+- 검토 HEAD `4d87037025d56787f2c26c9647d7a15cb8f91c65`에서 실제 session과 네이티브 IDB complete 유실로 재시작 및 백업 가져오기 후 이전 Game이 새 판을 덮는 현상을 재현했다.
+- IDB의 직접 전환은 다음 쓰기에 앞서 메모리 정산을 확인한다. 영수증만 확인했거나 커밋된 결과의 정산을 할 수 없으면 같은 store의 쓰기를 보류하며 새 세션이 필요하다.
+- 제품 백업 호출에 파일 다운로드 여부와 내용 완전성을 전달한다. 두 재현 회귀와 기존 완료·같은 ID 후속 저장의 표적 시험을 통과했다.
 
 ## 결정 및 남은 위험
 

@@ -56,6 +56,19 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   /** @param {import("./store.js").Revision | undefined} revision */
   const currentResult = revision => !revision || store.revision().n === revision.n;
 
+  /**
+   * IDB applies the local transition before the next queued write gets its guard basis.
+   * Legacy keeps its existing transaction and failure fallback contract.
+   * @template T
+   * @param {import("./store.js").Plan<T>} plan
+   * @param {(value: T | null) => boolean} apply
+   */
+  const transition = async (plan, apply) => {
+    if (store.kind === "idb") return store.transaction(plan, apply);
+    const out = await store.transaction(plan);
+    return out.result === "ok" && !apply(out.value) ? { ...out, value: null } : out;
+  };
+
   // ---- 시작 시 읽기 ----
   let settings = normalizeSettings(loadKept(KEYS.settings));
   let records = normalizeRecords(loadKept(KEYS.records), LEVELS);
@@ -69,18 +82,20 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   let library = parseLibrary(loadKept(KEYS.library), startDone).games;
   // 읽지 못한 진행 중인 판은 보관함 원소로 옮겨 두어, 새 판이 현재 칸을 덮어써도 사라지지 않게 한다
   if (storedCurrent !== null && !restoredCurrent)
-    void store
-      .transaction(read => {
+    void transition(
+      read => {
         const current = readIn(read, KEYS.current);
         if (current.text !== JSON.stringify(storedCurrent)) return null;
         const lib = parseLibrary(readIn(read, KEYS.library).value, finishedAttempts());
         if (lib.keep.some(raw => JSON.stringify(raw) === current.text)) return null;
         lib.keep.push(storedCurrent);
         return { writes: { [KEYS.library]: libraryValue(lib.games, lib.keep) }, value: lib };
-      })
-      .then(({ result, value, revision }) => {
-        if (result === "ok" && value && currentResult(revision)) library = value.games;
-      });
+      },
+      value => {
+        if (value) library = value.games;
+        return true;
+      }
+    );
 
   /** 단계별 코스: 끝낸 퍼즐 단계(해법 연습 단계는 연습 진행으로 센다) */
   let course = normalizeCourse(loadKept(KEYS.course));
@@ -110,10 +125,13 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   /** @param {Game} g @param {import("./store.js").Transaction} [transact] */
   const saveSlot = async (g, transact = store.transaction) => {
     const key = slotKey(g);
-    const { result, value, recovered } = await transact(() => {
-      if (leaving || (g.practice ? pendingPractice.get(key) !== g : saved !== g)) return null;
-      return { writes: { [key]: slotValue(g) }, guard: [key], value: true };
-    });
+    const { result, value, recovered } = await transact(
+      () => {
+        if (leaving || (g.practice ? pendingPractice.get(key) !== g : saved !== g)) return null;
+        return { writes: { [key]: slotValue(g) }, guard: [key], value: true };
+      },
+      transact === store.transaction ? () => true : undefined
+    );
     if (
       result === "ok" &&
       (value || (recovered && restoreGame(store.read(key).value, LEVELS)?.attemptId === g.attemptId))
@@ -177,52 +195,55 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   const activatePuzzle = async (g, wanted, force) => {
     const key = linkHash(g);
     const previous = saved;
-    const { result, value, revision } = await store.transaction(read => {
-      if (leaving || !wanted() || (!force && store.status === "conflict")) return null;
-      const unsaved = store.pending(KEYS.current) && saved ? saved : null;
-      const done = new Set(normalizeAttempts(readIn(read, KEYS.attempts).value));
-      const lib = parseLibrary(readIn(read, KEYS.library).value, done);
-      const current = readIn(read, KEYS.current);
-      const raw = current.value;
-      if (!force && unsaved && current.text !== store.seen(KEYS.current)) {
-        store.markConflict(KEYS.current, transact => saveSlot(unsaved, transact));
-        return null;
+    const { result, value } = await transition(
+      read => {
+        if (leaving || !wanted() || (!force && store.status === "conflict")) return null;
+        const unsaved = store.pending(KEYS.current) && saved ? saved : null;
+        const done = new Set(normalizeAttempts(readIn(read, KEYS.attempts).value));
+        const lib = parseLibrary(readIn(read, KEYS.library).value, done);
+        const current = readIn(read, KEYS.current);
+        const raw = current.value;
+        if (!force && unsaved && current.text !== store.seen(KEYS.current)) {
+          store.markConflict(KEYS.current, transact => saveSlot(unsaved, transact));
+          return null;
+        }
+        const stored = restoreStored(raw, KEYS.current);
+        let mustKeep = false;
+        if (raw !== null && !stored && !lib.keep.some(e => JSON.stringify(e) === JSON.stringify(raw))) {
+          lib.keep.push(raw);
+          mustKeep = true;
+        }
+        const live = stored && !isFinished(done, stored) ? stored : null;
+        for (const out of [live, unsaved]) {
+          if (!out || isFinished(done, out) || linkHash(out) === key || !hasProgress(out)) continue;
+          lib.games.set(linkHash(out), out);
+          mustKeep = true;
+        }
+        const fresher = live && linkHash(live) === key ? live : lib.games.get(key);
+        const next = force ? g : unsaved && linkHash(unsaved) === key ? unsaved : (fresher ?? g);
+        if (isFinished(done, next)) return null;
+        lib.games.delete(key);
+        return {
+          writes: { [KEYS.library]: libraryValue(lib.games, lib.keep), [KEYS.current]: serializeGame(next) },
+          value: { next, lib, mustKeep, basis: current.text },
+        };
+      },
+      value => {
+        if (!value || leaving || !wanted() || (store.kind === "idb" && saved !== previous)) return false;
+        library = value.lib.games;
+        saved = value.next;
+        storedAttempts.add(saved);
+        store.drop(KEYS.current);
+        return true;
       }
-      const stored = restoreStored(raw, KEYS.current);
-      let mustKeep = false;
-      if (raw !== null && !stored && !lib.keep.some(e => JSON.stringify(e) === JSON.stringify(raw))) {
-        lib.keep.push(raw);
-        mustKeep = true;
-      }
-      const live = stored && !isFinished(done, stored) ? stored : null;
-      for (const out of [live, unsaved]) {
-        if (!out || isFinished(done, out) || linkHash(out) === key || !hasProgress(out)) continue;
-        lib.games.set(linkHash(out), out);
-        mustKeep = true;
-      }
-      const fresher = live && linkHash(live) === key ? live : lib.games.get(key);
-      const next = force ? g : unsaved && linkHash(unsaved) === key ? unsaved : (fresher ?? g);
-      if (isFinished(done, next)) return null;
-      lib.games.delete(key);
-      return {
-        writes: { [KEYS.library]: libraryValue(lib.games, lib.keep), [KEYS.current]: serializeGame(next) },
-        value: { next, lib, mustKeep, basis: current.text },
-      };
-    });
-    if (leaving || !wanted() || !currentResult(revision) || (store.kind === "idb" && saved !== previous)) return null;
-    if (result === "ok" && !value) return null;
-    if (result !== "ok" || !value) {
-      const denied = store.read(KEYS.current).state === "denied";
-      if (force || (value ? value.mustKeep : !denied)) return null;
-      store.note(KEYS.current, value?.basis ?? null);
-      persistGame(value?.next ?? g);
-      return saved;
-    }
-    library = value.lib.games;
-    saved = value.next;
-    storedAttempts.add(saved);
-    store.drop(KEYS.current);
-    return value.next;
+    );
+    if (result === "ok") return value?.next ?? null;
+    if (store.kind === "idb" || leaving || !wanted()) return null;
+    const denied = store.read(KEYS.current).state === "denied";
+    if (force || (value ? value.mustKeep : !denied)) return null;
+    store.note(KEYS.current, value?.basis ?? null);
+    persistGame(value?.next ?? g);
+    return saved;
   };
 
   /**
@@ -233,51 +254,54 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   const activatePractice = async (g, wanted, force) => {
     const key = slotKey(g);
     const previous = pendingPractice.get(key);
-    const { result, value, revision } = await store.transaction(read => {
-      if (leaving || !wanted() || (!force && store.status === "conflict")) return null;
-      const pending = pendingPractice.get(key);
-      const slot = readIn(read, key);
-      if (!force && pending && store.pending(key) && slot.text !== store.seen(key)) {
-        store.markConflict(key, transact => saveSlot(pending, transact));
-        return null;
+    const { result, value } = await transition(
+      read => {
+        if (leaving || !wanted() || (!force && store.status === "conflict")) return null;
+        const pending = pendingPractice.get(key);
+        const slot = readIn(read, key);
+        if (!force && pending && store.pending(key) && slot.text !== store.seen(key)) {
+          store.markConflict(key, transact => saveSlot(pending, transact));
+          return null;
+        }
+        const done = new Set(normalizeAttempts(readIn(read, KEYS.attempts).value));
+        if (isFinished(done, g)) return null;
+        const latest = restoreStored(slot.value, key);
+        const lessonAt = lessonOf(g);
+        const sameExample =
+          lessonAt < 0 ||
+          /** @type {{ example?: unknown } | null} */ (slot.value)?.example === lessonExample(TUTORIAL[lessonAt]);
+        const next =
+          !force &&
+          pending !== g &&
+          latest &&
+          latest.practice === g.practice &&
+          !isFinished(done, latest) &&
+          sameExample &&
+          practiceScene(latest)
+            ? latest
+            : g;
+        const origin = originOf(g);
+        if (origin) setOrigin(next, origin);
+        keepSlotText(key, slot);
+        return { writes: { [key]: slotValue(next) }, value: { next, basis: slot.text } };
+      },
+      value => {
+        if (!value || leaving || !wanted() || (store.kind === "idb" && pendingPractice.get(key) !== previous))
+          return false;
+        pendingPractice.delete(key);
+        store.drop(key);
+        storedAttempts.add(value.next);
+        return true;
       }
-      const done = new Set(normalizeAttempts(readIn(read, KEYS.attempts).value));
-      if (isFinished(done, g)) return null;
-      const latest = restoreStored(slot.value, key);
-      const lessonAt = lessonOf(g);
-      const sameExample =
-        lessonAt < 0 ||
-        /** @type {{ example?: unknown } | null} */ (slot.value)?.example === lessonExample(TUTORIAL[lessonAt]);
-      const next =
-        !force &&
-        pending !== g &&
-        latest &&
-        latest.practice === g.practice &&
-        !isFinished(done, latest) &&
-        sameExample &&
-        practiceScene(latest)
-          ? latest
-          : g;
-      const origin = originOf(g);
-      if (origin) setOrigin(next, origin);
-      keepSlotText(key, slot);
-      return { writes: { [key]: slotValue(next) }, value: { next, basis: slot.text } };
-    });
-    if (leaving || !wanted() || !currentResult(revision)) return null;
-    if (store.kind === "idb" && pendingPractice.get(key) !== previous) return null;
-    if (result === "ok" && !value) return null;
-    if (result !== "ok") {
-      // 칸의 원문을 지키지 못했으면 열지 않는다. 쓰기만 거절됐거나 저장소가 막혔으면 메모리로 연다(저장은 다시 저장을 기다린다)
-      if (force || (!value && store.read(key).state !== "denied")) return null;
-      store.note(key, value?.basis ?? null);
-      const next = value?.next ?? g;
-      persistGame(next);
-      return next;
-    }
-    pendingPractice.delete(key);
-    store.drop(key);
-    if (value) storedAttempts.add(value.next);
-    return value?.next ?? null;
+    );
+    if (result === "ok") return value?.next ?? null;
+    if (store.kind === "idb" || leaving || !wanted()) return null;
+    // 칸의 원문을 지키지 못했으면 열지 않는다. 쓰기만 거절됐거나 저장소가 막혔으면 메모리로 연다(저장은 다시 저장을 기다린다)
+    if (force || (!value && store.read(key).state !== "denied")) return null;
+    store.note(key, value?.basis ?? null);
+    const next = value?.next ?? g;
+    persistGame(next);
+    return next;
   };
 
   /**
@@ -375,33 +399,41 @@ export const createSession = ({ store, persistence, slots, completion }) => {
    */
   const deleteSaved = async g => {
     const key = linkHash(g);
-    const { result, value, revision } = await store.transaction(read => {
-      const lib = parseLibrary(readIn(read, KEYS.library).value, new Set(normalizeAttempts(read(KEYS.attempts).value)));
-      /** @type {Record<string, unknown>} */
-      const writes = {};
-      if (lib.games.get(key)?.attemptId === g.attemptId) {
-        lib.games.delete(key);
-        writes[KEYS.library] = libraryValue(lib.games, lib.keep);
+    const { result, value } = await transition(
+      read => {
+        const lib = parseLibrary(
+          readIn(read, KEYS.library).value,
+          new Set(normalizeAttempts(read(KEYS.attempts).value))
+        );
+        /** @type {Record<string, unknown>} */
+        const writes = {};
+        if (lib.games.get(key)?.attemptId === g.attemptId) {
+          lib.games.delete(key);
+          writes[KEYS.library] = libraryValue(lib.games, lib.keep);
+        }
+        const raw = readIn(read, KEYS.current).value;
+        const stored = restoreStored(raw, KEYS.current);
+        if (stored?.attemptId === g.attemptId) writes[KEYS.current] = null;
+        if (!Object.keys(writes).length) return null;
+        // 값·메모를 손댄 일반·일일 판을 지우면 연속 완료가 끊긴다(직접 입력·연습·분석/색칠만 한 판은 그대로 — 설계 §6-3)
+        const before = normalizeRecords(readIn(read, KEYS.records).value, LEVELS);
+        const after = abandonRecords(before, g, "discard");
+        const next = after === before ? null : after;
+        if (next) writes[KEYS.records] = next;
+        return { writes, value: { lib, next } };
+      },
+      value => {
+        if (!value) return false;
+        library = value.lib.games;
+        if (value.next) records = value.next;
+        if (saved && saved.attemptId === g.attemptId) {
+          saved = null;
+          store.drop(KEYS.current);
+        }
+        return true;
       }
-      const raw = readIn(read, KEYS.current).value;
-      const stored = restoreStored(raw, KEYS.current);
-      if (stored?.attemptId === g.attemptId) writes[KEYS.current] = null;
-      if (!Object.keys(writes).length) return null;
-      // 값·메모를 손댄 일반·일일 판을 지우면 연속 완료가 끊긴다(직접 입력·연습·분석/색칠만 한 판은 그대로 — 설계 §6-3)
-      const before = normalizeRecords(readIn(read, KEYS.records).value, LEVELS);
-      const after = abandonRecords(before, g, "discard");
-      const next = after === before ? null : after;
-      if (next) writes[KEYS.records] = next;
-      return { writes, value: { lib, next } };
-    });
-    if (result !== "ok" || !value || !currentResult(revision)) return false;
-    library = value.lib.games;
-    if (value.next) records = value.next;
-    if (saved && saved.attemptId === g.attemptId) {
-      saved = null;
-      store.drop(KEYS.current);
-    }
-    return true;
+    );
+    return result === "ok" && Boolean(value);
   };
 
   /**
@@ -435,22 +467,27 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     restartGame(next);
     next.attemptId = newAttemptId();
     stampPlayed(next);
-    const { result, value, revision } = await store.transaction(read => {
-      if (leaving || saved !== g) return null;
-      const stored = normalizeRecords(readIn(read, KEYS.records).value, LEVELS);
-      const after = abandonRecords(stored, g, "restart");
-      /** @type {Record<string, unknown>} */
-      const writes = { [KEYS.current]: serializeGame(next) };
-      if (after !== stored) writes[KEYS.records] = after;
-      return { writes, guard: [KEYS.current], value: after };
-    });
-    if (result !== "ok" || !value || !currentResult(revision) || (revision && saved !== g)) return false;
-    records = value;
-    restartGame(g);
-    g.attemptId = next.attemptId;
-    g.lastPlayedAt = next.lastPlayedAt;
-    storedAttempts.add(g);
-    return true;
+    const { result, value } = await transition(
+      read => {
+        if (leaving || saved !== g) return null;
+        const stored = normalizeRecords(readIn(read, KEYS.records).value, LEVELS);
+        const after = abandonRecords(stored, g, "restart");
+        /** @type {Record<string, unknown>} */
+        const writes = { [KEYS.current]: serializeGame(next) };
+        if (after !== stored) writes[KEYS.records] = after;
+        return { writes, guard: [KEYS.current], value: after };
+      },
+      value => {
+        if (!value || (store.kind === "idb" && (leaving || saved !== g))) return false;
+        records = value;
+        restartGame(g);
+        g.attemptId = next.attemptId;
+        g.lastPlayedAt = next.lastPlayedAt;
+        storedAttempts.add(g);
+        return true;
+      }
+    );
+    return result === "ok" && Boolean(value);
   };
 
   /**
@@ -512,28 +549,41 @@ export const createSession = ({ store, persistence, slots, completion }) => {
       setPin(prior);
       return false;
     }
-    const { result, value, revision } = await store.transaction(read => {
-      const lib = parseLibrary(readIn(read, KEYS.library).value, new Set(normalizeAttempts(read(KEYS.attempts).value)));
-      const target = [...lib.games.values()].find(x => x.attemptId === g.attemptId);
-      if (!target) return null;
-      if (on) target.pinned = true;
-      else delete target.pinned;
-      return { writes: { [KEYS.library]: libraryValue(lib.games, lib.keep) }, value: lib };
-    });
-    if (result !== "ok" || !value || !currentResult(revision)) return false;
-    library = value.games;
-    if (on) g.pinned = true;
-    else delete g.pinned;
-    return true;
+    const { result, value } = await transition(
+      read => {
+        const lib = parseLibrary(
+          readIn(read, KEYS.library).value,
+          new Set(normalizeAttempts(read(KEYS.attempts).value))
+        );
+        const target = [...lib.games.values()].find(x => x.attemptId === g.attemptId);
+        if (!target) return null;
+        if (on) target.pinned = true;
+        else delete target.pinned;
+        return { writes: { [KEYS.library]: libraryValue(lib.games, lib.keep) }, value: lib };
+      },
+      value => {
+        if (!value) return false;
+        library = value.games;
+        if (on) g.pinned = true;
+        else delete g.pinned;
+        return true;
+      }
+    );
+    return result === "ok" && Boolean(value);
   };
 
   /** 기록을 처음으로(기록 창의 초기화). 쓰지 못하면 이 탭의 기록도 그대로이고 false @returns {Promise<boolean>} */
   const resetRecords = async () => {
     const empty = normalizeRecords(null, LEVELS);
-    const { result, revision } = await store.transaction(() => ({ writes: { [KEYS.records]: empty }, value: null }));
-    if (result !== "ok" || !currentResult(revision)) return false;
-    records = empty;
-    return true;
+    const { result } = await transition(
+      () => ({ writes: { [KEYS.records]: empty }, value: true }),
+      value => {
+        if (!value) return false;
+        records = empty;
+        return true;
+      }
+    );
+    return result === "ok";
   };
 
   // ---- 다른 탭·백업·다시 열기(D3) ----
@@ -544,7 +594,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
    * @param {TabView} view
    */
   const readOtherTabs = view => {
-    if (leaving) return;
+    if (leaving || (store.kind === "idb" && store.recovery)) return;
     const changed = (/** @type {string} */ key) => store.text(key) !== store.seen(key) && !store.pending(key);
     if (changed(KEYS.settings)) {
       settings = normalizeSettings(loadKept(KEYS.settings));
@@ -609,6 +659,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
    * @param {Record<string, unknown>} data 저장소에서 읽은 백업 데이터(이것만 바꾼다)
    */
   const overlayBackup = data => {
+    if (store.kind === "idb" && store.recovery) return;
     const current = data[KEYS.current];
     if (current != null && !restoreGame(current, LEVELS)) {
       const storedLibrary = data[KEYS.library];
