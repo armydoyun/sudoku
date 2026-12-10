@@ -4,10 +4,20 @@
 
 | 항목 | 값 |
 | --- | --- |
-| Task | SAVE-01B2 — [제품 통합 설계](../SAVE_01B2_BLUEPRINT.md) |
-| Status | B1 PASS 및 병합(#138), B2 설계 검토/병합 대기 |
-| 기준 main | `1938f31c58b543ee678fb5ecba45dd151808d4b7` (#138 병합) |
-| 다음 | 설계 PR 병합 확인 및 조율자 실행 프롬프트 후 B2A만 착수. B2B/C/활성화는 별도 검토·승인. |
+| Task | SAVE-01B2A — [제품 통합 설계](../SAVE_01B2_BLUEPRINT.md) |
+| Status | A0 계약 조사 및 제품 세션 경합 기준 |
+| 기준 main | `c0b524b25c3a59db6acb10cf0bdb8fd886d02d07` (#139 병합 확인) |
+| 다음 | A1 IDB store facade. B2B/C/활성화는 별도 검토·승인. |
+
+## A0 호출 관계
+
+| 경계 | 실제 소비자 및 관측 기준 |
+| --- | --- |
+| 읽기·guard | `persistence.loadKept`가 읽은 원문을 note하고 `session.saveSlot`이 그 seen으로 판 저장을 guard한다. 탭 동기화는 text를 비교해 대기 판과 충돌을 가린다. 연습 칸도 같은 계약을 쓴다. |
+| 쓰기·상태 | session의 판·설정·퀴즈·완료·실패 작업은 keepAsync/retry에 남고 전환과 collections는 transaction 결과를 기다린다. drop은 판 교체·완료에서, resolve는 저장 상태 UI에서 호출한다. main은 startup journal과 storage 이벤트를 연결한다. |
+| 원문 | persistence와 practice-slots는 transaction 안팎에서 read/보존을 호출한다. completion과 collections의 중첩 변환도 persistence를 경유한다. transaction 취소와 격리의 원자성을 IDB에서 검사한다. |
+| 백업 | backup의 키 열거는 localStorage 직접 접근이다. session overlay가 대기 설정·현재 판·연습과 pendingFinishes를 적용한다. export와 import의 권위 읽기를 이 경계에서 연결한다. |
+| 시험 기준 | B1의 전파 모형 12개 및 실제 탭 9개를 유지한다. source-only 브라우저에서 같은 제품 session을 조립해 동일 완료·다른 완료·같은 칸 guard의 Web Locks 대조군을 추가했다. |
 
 ## 결정 및 남은 위험
 

@@ -691,3 +691,52 @@ test("불명확한 작업이 남으면 같은 연결의 신규 쓰기를 보류�
   assert.deepEqual([d.first, d.running, d.state, d.stored], ["unconfirmed", "ran", ["unknown", "applied"], "2"]);
   assert.deepEqual([d.held, d.settled], ["held", "unconfirmed"]);
 });
+
+test("제품 세션의 Web Locks 대조군: 동일 완료·다른 완료·같은 칸 guard", async t => {
+  const { context, page: a } = await session(t);
+  const b = await tab(context);
+  for (const kind of ["same", "different", "guard"]) {
+    await a.evaluate(() => {
+      localStorage.clear();
+      for (const [key, text] of Object.entries(window.lab.initial())) localStorage.setItem(key, text);
+    });
+    const setup = (page, tabId) =>
+      page.evaluate(async tabId => {
+        const { legacySession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+        const app = legacySession(tabId);
+        window.app = app;
+        await afterDirty(app.store);
+        return app.session.saved().attemptId;
+      }, tabId);
+    assert.deepEqual(await Promise.all([setup(a, "A"), setup(b, "B")]), ["lab-0", "lab-0"]);
+    const run = (page, tabId) =>
+      page.evaluate(
+        async ([kind, tabId]) => {
+          const { store, session } = window.app;
+          const { afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+          const g = kind === "different" && tabId === "B" ? session.archived()[1] : session.saved();
+          if (kind !== "guard") return (await session.finishGame(g, null, null)).duplicate;
+          g.elapsed = tabId === "A" ? 100 : 200;
+          session.persistGame(g);
+          return { status: await afterDirty(store), sameGame: session.saved() === g };
+        },
+        [kind, tabId]
+      );
+    const results = await Promise.all([run(a, "A"), run(b, "B")]);
+    const final = await a.evaluate(() => {
+      const { K, facts } = window.lab;
+      const raw = Object.fromEntries(Object.values(K).map(key => [key, localStorage.getItem(key)]));
+      return { ...facts(raw), elapsed: JSON.parse(raw[K.current])?.elapsed };
+    });
+    if (kind === "guard") {
+      assert.deepEqual(results.map(r => r.status).sort(), ["clean", "conflict"]);
+      assert.ok(results.every(r => r.sameGame));
+      assert.equal(final.elapsed, results[0].status === "clean" ? 100 : 200);
+    } else {
+      assert.deepEqual(results.sort(), kind === "same" ? [false, true] : [false, false]);
+      assert.equal(final.wins, kind === "same" ? 1 : 2);
+      assert.equal(final.history, final.wins);
+      assert.deepEqual(final.library, kind === "same" ? ["lab-1"] : []);
+    }
+  }
+});
