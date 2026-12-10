@@ -22,6 +22,72 @@ const validRaw = raw =>
   record(raw) && Object.entries(raw).every(([key, text]) => gameKey(key) && typeof text === "string");
 const outcomeCode = value => typeof value === "string" && value.length <= 128;
 
+export const INTENT = "intent:";
+const INTENT_STATES = ["pending", "committed", "noop", "revoked"];
+
+/**
+ * Judge one durable operation record (SAVE-01B2B2). `pending` is written before the head is touched; the commit
+ * transaction turns it into `committed` (head changed, outcome and revision attached) or `noop` in the same
+ * transaction as the head; `revoked` is an explicit tombstone from a recovery decision.
+ * @typedef {{ format: 1, epoch: string, id: string, tab: string, state: string, outcome?: string,
+ * rev?: { n: number, tab: string } }} Intent
+ * @param {any} value
+ * @returns {{ intent: Intent, problem?: undefined } | { intent?: undefined, problem: string }}
+ */
+export function judgeIntent(value) {
+  if (value === undefined) return { problem: "evidence-missing" };
+  if (
+    !record(value) ||
+    value.format !== 1 ||
+    !identifier(value.epoch) ||
+    !identifier(value.id) ||
+    !identifier(value.tab) ||
+    !INTENT_STATES.includes(value.state)
+  )
+    return { problem: "evidence-corrupt" };
+  const keys = Object.keys(value).sort().join();
+  const committed = value.state === "committed";
+  if (keys !== (committed ? "epoch,format,id,outcome,rev,state,tab" : "epoch,format,id,state,tab"))
+    return { problem: "evidence-corrupt" };
+  if (
+    committed &&
+    !(
+      outcomeCode(value.outcome) &&
+      record(value.rev) &&
+      Number.isSafeInteger(value.rev.n) &&
+      value.rev.n >= 1 &&
+      value.rev.tab === value.tab
+    )
+  )
+    return { problem: "evidence-corrupt" };
+  return { intent: value };
+}
+
+/**
+ * Classify a stored record for restart recovery. `own` means this connection still holds that operation.
+ * A pending record never proves its writer is gone.
+ * @param {unknown} key @param {unknown} value @param {string} epoch @param {boolean} own
+ */
+export function classifyIntent(key, value, epoch, own) {
+  const judged = judgeIntent(value);
+  const id = typeof key === "string" ? key.slice(INTENT.length) : "";
+  if (!judged.intent || judged.intent.id !== id || key !== INTENT + id)
+    return { id, class: "damaged", problem: judged.problem ?? "evidence-key" };
+  const entry = judged.intent;
+  if (entry.epoch !== epoch) return { id, class: "damaged", problem: "evidence-epoch" };
+  const base = { id, tab: entry.tab, state: entry.state, outcome: entry.outcome ?? null, rev: entry.rev ?? null };
+  switch (entry.state) {
+    case "committed":
+      return { ...base, class: own ? "settleable" : "reassemble" };
+    case "noop":
+      return { ...base, class: own ? "settleable" : "unchanged" };
+    case "revoked":
+      return { ...base, class: "revoked" };
+    default:
+      return { ...base, class: "undetermined" };
+  }
+}
+
 export function initialHead(epoch, raw) {
   if (!identifier(epoch) || !validRaw(raw)) fail("format");
   return { format: 1, epoch, rev: { n: 0, tab: "" }, keys: Object.keys(raw), raw: { ...raw }, receipt: null };

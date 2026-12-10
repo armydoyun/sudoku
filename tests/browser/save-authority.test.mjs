@@ -58,7 +58,9 @@ test("put 성공 뒤 실제 abort · quota 주입 · no-op · 완료 통지 유�
     restore();
     const disk = await db.refresh();
     const orig = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function () {
+    // Quota at the head put (after planning). A quota at the durable record's put is its own test below.
+    IDBObjectStore.prototype.put = function (...args) {
+      if (args[1] !== "head") return orig.apply(this, args);
       throw new DOMException("injected", "QuotaExceededError");
     };
     const quota = await attempt(() => db.operation(increment).run());
@@ -72,6 +74,10 @@ test("put 성공 뒤 실제 abort · quota 주입 · no-op · 완료 통지 유�
     const replay = await op.run();
     const noop = await db.operation(() => ({ writes: { [K.records]: 1, [K.current]: null } })).run();
     const after = await fresh.operation(() => ({ writes: { [K.settings]: false } })).run();
+    // The durable record keeps the proof after another commit displaced the receipt (SAVE-01B2B2) ...
+    const byRecord = await attempt(() => fresh.confirm(op.id));
+    // ... and only once the record is gone does the displaced receipt leave the ID unprovable again.
+    await fresh.resolveIntent(op.id, "acknowledge");
     const displaced = await attempt(() => fresh.confirm(op.id));
     const known = await op.run();
     count();
@@ -87,6 +93,7 @@ test("put 성공 뒤 실제 abort · quota 주입 · no-op · 완료 통지 유�
       replay,
       noop,
       after,
+      byRecord,
       displaced,
       known,
       puts,
@@ -107,6 +114,7 @@ test("put 성공 뒤 실제 abort · quota 주입 · no-op · 완료 통지 유�
   ]);
   assert.equal(result.after.head.rev.n, 2);
   assert.equal(result.after.head.raw["sudoku.records"], "1");
+  assert.equal(result.byRecord.value.outcome, "first");
   assert.equal(result.displaced.error, "unconfirmed"); // the ID alone cannot prove a displaced receipt
   assert.deepEqual(result.known, result.first); // the tab that saw complete keeps its result without re-planning
   assert.equal(result.puts, 3);
@@ -396,17 +404,7 @@ test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면
       return { writes: { [K.records]: (read(K.records).value ?? 0) + 1 } };
     };
     // One-shot hooks on the next readwrite transaction (only the engine under test creates one).
-    const nextWrite = hook => {
-      const original = IDBDatabase.prototype.transaction;
-      IDBDatabase.prototype.transaction = function (...args) {
-        const tx = original.apply(this, args);
-        if (args[1] === "readwrite") {
-          IDBDatabase.prototype.transaction = original;
-          hook(tx);
-        }
-        return tx;
-      };
-    };
+    const nextWrite = hook => window.lab.nextCommit(hook);
     const mute = (tx, type) => Object.defineProperty(tx, "on" + type, { set() {}, get: () => null });
     const abortAfterPut = tx => {
       mute(tx, "abort");
@@ -419,13 +417,14 @@ test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면
       };
     };
     const records = async () => (await other.refresh()).raw[K.records];
-    const step = async (label, arrange, between) => {
+    const step = async (label, arrange, between, lose) => {
       const op = db.operation(inc);
       nextWrite(arrange);
       const first = await attempt(() => op.run());
       const stored = await records();
       const unknownState = op.state;
       if (between) await other.operation(between).run();
+      if (lose) await window.lab.dropEvidence("unknown");
       const second = await attempt(() => op.run());
       return {
         label,
@@ -445,12 +444,21 @@ test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면
     out.push(await step("aborted", abortAfterPut));
     // aborted unseen, then another commit took the next revision → still provably not applied
     out.push(await step("aborted-then-other", abortAfterPut, () => ({ writes: { [K.settings]: true } })));
-    // committed unseen, then another commit → ambiguous from a single receipt: refuse, never re-plan
+    // committed unseen, then another commit displaced the receipt → the durable record still proves it: no re-plan
+    out.push(
+      await step(
+        "applied-then-other-recorded",
+        tx => mute(tx, "complete"),
+        () => ({ writes: { [K.settings]: false } })
+      )
+    );
+    // the same, but the record is gone → ambiguous from a single receipt: refuse, never re-plan
     out.push(
       await step(
         "applied-then-other",
         tx => mute(tx, "complete"),
-        () => ({ writes: { [K.settings]: false } })
+        () => ({ writes: { [K.settings]: true } }),
+        true
       )
     );
     // The last step left an unresolved operation on db: a new operation is held without planning or writing.
@@ -480,7 +488,7 @@ test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면
     await op.run();
     return { out, held, heldPlanned, heldStored, late, lateState, lateStored, final: await records(), plans };
   });
-  const [applied, aborted, abortedOther, ambiguous] = r.out;
+  const [applied, aborted, abortedOther, recorded, ambiguous] = r.out;
   for (const step of r.out) {
     assert.equal(step.first, "unconfirmed", step.label);
     assert.equal(step.unknownState, "unknown", step.label);
@@ -495,13 +503,17 @@ test("불명확한 결과: 통지 유실은 head로만 판정하고 애매하면
     ["2", "applied", "3", 5]
   );
   assert.deepEqual(
+    [recorded.stored, recorded.second, recorded.state, recorded.records, recorded.plans],
+    ["4", "ok", "applied", "4", 6]
+  );
+  assert.deepEqual(
     [ambiguous.stored, ambiguous.second, ambiguous.state, ambiguous.records, ambiguous.plans],
-    ["4", "unconfirmed", "unknown", "4", 6]
+    ["5", "unconfirmed", "unknown", "5", 7]
   );
   // An unresolved operation holds new writes on its connection (see the next test for the full contract).
-  assert.deepEqual([r.held.error, r.heldPlanned, r.heldStored], ["held", 0, "4"]);
-  assert.deepEqual([r.late.error, r.lateState, r.lateStored], ["timeout", "idle", "4"]);
-  assert.deepEqual([r.final, r.plans], ["5", 8]);
+  assert.deepEqual([r.held.error, r.heldPlanned, r.heldStored], ["held", 0, "5"]);
+  assert.deepEqual([r.late.error, r.lateState, r.lateStored], ["timeout", "idle", "5"]);
+  assert.deepEqual([r.final, r.plans], ["6", 9]);
 });
 
 test("연결 정리: 진행 중 close는 확정 실패이며 다른 연결과 저장소는 그대로다", async t => {
@@ -552,17 +564,7 @@ test("불명확한 작업이 남으면 같은 연결의 신규 쓰기를 보류�
       plans++;
       return { writes: { [K.records]: (read(K.records).value ?? 0) + 1 } };
     };
-    const nextWrite = hook => {
-      const original = IDBDatabase.prototype.transaction;
-      IDBDatabase.prototype.transaction = function (...args) {
-        const tx = original.apply(this, args);
-        if (args[1] === "readwrite") {
-          IDBDatabase.prototype.transaction = original;
-          hook(tx);
-        }
-        return tx;
-      };
-    };
+    const nextWrite = hook => window.lab.nextCommit(hook);
     const mute = (tx, type) => Object.defineProperty(tx, "on" + type, { set() {}, get: () => null });
     const abortAfterPut = tx => {
       mute(tx, "abort");
@@ -625,6 +627,7 @@ test("불명확한 작업이 남으면 같은 연결의 신규 쓰기를 보류�
       () => ({ writes: { [K.settings]: true } })
     );
     await other.operation(() => ({ writes: { [K.settings]: false } })).run();
+    await window.lab.dropEvidence("hold"); // a durable record would prove it; this is the receipt-only boundary
     before = plans;
     const heldStored = await stored();
     out.ambiguous = {
@@ -666,9 +669,10 @@ test("불명확한 작업이 남으면 같은 연결의 신규 쓰기를 보류�
       running: (await flight).error ?? "ran",
       state: [op.state, running.state],
       stored: (await peer.refresh()).raw[K.records],
-      held: (await attempt(() => db2.operation(inc).run())).error,
-      settled: (await attempt(() => op.run())).error,
     };
+    await window.lab.dropEvidence("hold2"); // receipt-only boundary: the displaced receipt alone proves nothing
+    out.flight.held = (await attempt(() => db2.operation(inc).run())).error;
+    out.flight.settled = (await attempt(() => op.run())).error;
     db2.close();
     peer.close();
     return out;
@@ -817,17 +821,8 @@ test("IDB store: 같은 operation 정산, 대기 작업 교체와 drop, 연결 �
     const db = await open({ initial: {}, deadline: 300 });
     const store = createIdbStore(db, "A");
     const peer = await open({ tab: "B" });
-    const lostComplete = () => {
-      const orig = IDBDatabase.prototype.transaction;
-      IDBDatabase.prototype.transaction = function (...args) {
-        const tx = orig.apply(this, args);
-        if (args[1] === "readwrite") {
-          IDBDatabase.prototype.transaction = orig;
-          Object.defineProperty(tx, "oncomplete", { set() {} });
-        }
-        return tx;
-      };
-    };
+    const lostComplete = () =>
+      window.lab.nextCommit(tx => Object.defineProperty(tx, "oncomplete", { set() {}, get: () => null }));
     let plans = 0;
     const results = [];
     const inc = async tx => {
@@ -852,6 +847,7 @@ test("IDB store: 같은 operation 정산, 대기 작업 교체와 drop, 연결 �
     lostComplete();
     await store.keepAsync("job", inc);
     await peer.operation(() => ({ writes: { [K.settings]: true } })).run();
+    await window.lab.dropEvidence(); // receipt-only boundary: without a record the displaced receipt proves nothing
     const reopened = await open({ tab: "C" });
     db.close();
     await store.replaceAuthority(reopened);
@@ -1624,6 +1620,7 @@ for (const transition of ["restart", "import"]) {
       const lost = await active;
       const committed = await peer.refresh();
       await peer.operation(() => ({ writes: { [K.settings]: { scheme: "light" } } })).run();
+      await window.lab.dropEvidence(); // receipt-only boundary: a durable record would prove the commit
       const moved = await peer.refresh();
       let plans = 0;
       const queued = await store.keepAsync(
