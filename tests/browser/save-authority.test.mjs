@@ -1027,7 +1027,7 @@ test("제품 IDB session: 응답 유실 뒤 완료 값을 지어내지 않고 �
     const result = await win;
     const before = [store.held, store.status, session.records().levels.easy.wins, store.waitingIds];
     const { snapshotBackup } = await import("/js/app/backup.js");
-    const fresh = await open({ tab: "B" });
+    const fresh = await open({ tab: "A" });
     db.close();
     const unavailable = await snapshotBackup(store, session.overlayBackup);
     await store.replaceAuthority(fresh);

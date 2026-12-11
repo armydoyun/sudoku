@@ -125,3 +125,27 @@ Chromium에서 `origin/main` 소스로: ① 커밋은 됐지만 complete가 유�
 로컬 최종 코드: lint·typecheck·format:check 통과, test:unit 616 통과, test:browser 270 통과(`# fail 0`), `npm run build`·`build:pages` 통과.
 
 GitHub Actions 첫 실행에서 `test (browser)`의 기존 시험 `퀴즈 재개(7-5)`(`learning.test.mjs`, 제품 localStorage 경로, 이 PR이 건드리지 않는 화면)가 15초 대기 시간 초과로 한 번 실패했다. 같은 시험을 로컬에서 5회 반복해 모두 통과했고 시험·대기 시간은 바꾸지 않았다. 실패한 job만 재실행했고 `all checks pass`를 포함해 모두 성공했다. 원인은 확정하지 못했으며 일시적 시간 경합으로 추정할 뿐이다. [PR #142 검사](https://github.com/armydoyun/sudoku/pull/142/checks)
+
+## 9. 조율자 후속 보완 (Antigravity 인수인계)
+
+**인수인계 상태**: PR #142 head는 `armydoyun/sudoku:claude/confident-tesla-d5wmtw`로 명시와 일치했고 원격 HEAD는 마지막 확인 HEAD `03e065f`와 같았다. 미커밋·미푸시 변경은 없었다. 이전 에이전트의 보고가 아니라 코드와 시험으로 아래 결함을 확인했다.
+
+| 항목 | 확인된 결함 | 수정 | 시험 |
+| --- | --- | --- | --- |
+| P1-1 | 응답 유실 뒤 `confirm`/`settle`이 최신 head를 돌려주고, 저장소가 그 최신 원문을 `seen`에 기록했다(다른 탭이 같은 키를 바꿨어도) | 결과에 증명된 커밋 revision(`rev`)을 싣고, head가 그보다 앞서면 정산하지 않고 기존 `reload-required` 경계로 보낸다. head는 되돌리지 않는다. noop 레코드도 관찰한 revision을 담는다 | 같은 키·다른 키·단독 커밋 3경우 |
+| P1-2 | `settle`은 ID·작성자·epoch를 검사하지 않았고 `confirm`은 작성자를, `resolveIntent`는 키·epoch를 검사하지 않았다. 현재 head보다 큰 revision이나 head·receipt와 모순되는 커밋 증거를 걸러내지 않았다 | `save-head.js`의 `intentProblem` 하나를 confirm·settle·prepare·decide·resolve·정리·classify가 공유한다. `confirm`은 작성자만 가능(다른 문서는 `evidence-owner`) | 6가지 변조 + settle 일치 + resolve 비폐기 |
+| P1-3 | `prepare`가 "증거 생성 결과 불명"을 확정 실패로 취급해, revoke·acknowledge 뒤 같은 작성자가 pending을 다시 만들 수 있었다 | `prepare`의 결과 불명은 `unknown`이 되고 그 작업은 레코드를 읽기만 한다(재생성 없음). 확정 abort는 기존처럼 재시도 가능 | Chromium 실제 순서 + 확정 abort 대조 |
+| P2-1 | 직접 transaction의 확정 실패·취소된 job·연결 교체로 버려진 idle 작업의 pending이 남았다. 정리가 레코드의 ID·epoch·작성자를 검사하지 않았다 | 버려진 idle/applied 작업만 `discard`(미확정 작업은 거부). 정리는 `intentProblem`이 없는 자기 레코드만 삭제하고 손상·타 문서 레코드는 잊기만 한다 | maxIntents=2 반복 실패, 연결 교체, 타 탭 pending 보존, 두 탭 한도 동시 도달(총 3개 유지, 5개 거절·계획 0) |
+| P2-2 | `reload-required` 뒤 `keepAsync`가 job을 등록하지 않아 새 변경이 `memoryRecovery`에서 빠졌다 | 보류 중에도 job을 대기로 등록(실행은 안 함). `memoryRecovery().pending`으로 null 삭제와 부재를 구분한다 | 보류 뒤 설정·판 변경이 내보내기에 남음 |
+
+**기존 시험 변경**(완화 아님): `confirm`·연결 교체의 새 연결을 같은 작성자(tab)로 열도록 3곳(`save-evidence` 2, `save-authority` 1)을 바꾸고, 다른 문서의 confirm은 `evidence-owner`로 거절하는 단언으로 바꿨다.
+
+**변이(실제 수행 후 원복)**: M6 오래된 성공 정산 허용 → P1-1 시험 실패 / M7 증거 검사를 ID만으로 축소 → P1-2 시험 실패 / M8 prepare 결과 불명을 확정으로 처리 → P1-3 시험 실패 / M9 버려진 증거 정리 제거 → P2-1 시험 2개 실패 / M10 보류 중 keepAsync 등록 제거 → P2-2 시험 실패.
+
+**비용**: 정상 작업의 트랜잭션 수·put 순서는 불변(기존 `[intent, head, intent]`·readwrite 2개 시험 통과). noop 레코드에 revision 필드 하나가 더해졌다. 새 비용 측정은 하지 않았다.
+
+**실행 환경 제한**: 이 환경은 npm 레지스트리에 닿지 않아 `eslint`·`tsc`·pinned prettier·`esbuild`가 없다. 브라우저 시험은 playwright-core 1.65.1(고정 1.63.0과 다름)과 시스템 Chrome으로 실행했다. 로컬에서 통과: 저장 관련 시험 `save-authority`·`save-recovery`·`save-migration`·`save-evidence`·`save-evidence-followup` 전부. 로컬에서 실행 불가(미검증): `npm run lint`, `typecheck`, `build`, `build:pages`, esbuild·typescript를 쓰는 단위 시험 4개와 제품 페이지 브라우저 시험들. 서식은 전역 prettier 3.10.1로 변경 파일에만 적용했다. 이 항목은 CI 결과로만 확인한다.
+
+**한계·남은 위험**: (1) 응답 유실 뒤 head가 앞서면 같은 키·다른 키를 구분하지 못하고 둘 다 `reload-required`로 보낸다(레코드에 값이 없으므로 보수적). 이후 저장이 막히고 사용자는 새로 고쳐야 한다. (2) 정상 형식의 전체 데이터 롤백은 외부 증거 없이 검출할 수 없다. (3) 메모리 데이터는 탭 종료 전에 내려받지 않으면 복구를 보장하지 않는다. (4) `prepare` 결과 불명인 작업은 레코드가 사라지면 영구히 `unconfirmed`다(재생성 금지의 대가).
+
+**B2B3 인수인계 추가**: 위 §7 항목에 더해 — `reload-required`가 응답 유실+타 탭 커밋에서 늘어나는 빈도 평가, 결과 불명 prepare의 사용자 안내, 증거 정리 실패 누적 정책.
