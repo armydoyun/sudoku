@@ -136,7 +136,7 @@ test("head put 뒤 실제 abort는 레코드도 함께 되돌리고, 응답 유�
     const op2 = db.operation(inc, new Map(), () => "twice");
     nextCommit(tx => Object.defineProperty(tx, "oncomplete", { set() {}, get: () => null }));
     const lost = await attempt(() => op2.run());
-    const fresh = await open({ name: "ev3", tab: "C" });
+    const fresh = await open({ name: "ev3" }); // a new connection of the same author (tab A)
     const confirmed = await fresh.confirm(op2.id);
     // another commit displaces the single receipt; the record still proves the earlier commit
     await peer.operation(() => ({ writes: { [K.settings]: true } })).run();
@@ -168,7 +168,7 @@ test("no-op은 head revision을 올리지 않고 noop 레코드로 확정된다"
     const out = await same.run();
     const none = await db.operation(() => null).run();
     const listed = (await db.inspectIntents()).intents.map(i => [i.state, i.class]);
-    const fresh = await open({ name: "ev4", tab: "B" });
+    const fresh = await open({ name: "ev4" }); // a new connection of the same author (tab A)
     const confirmed = await fresh.confirm(same.id);
     return { before, after: (await db.refresh()).rev, same: out.head === db.display || out.head.rev.n, none: none.head.rev.n, listed, confirmed };
     `
@@ -413,6 +413,7 @@ test("문서가 증거 기록 뒤·커밋 직후 종료돼도 새 문서는 재�
     const db = await open({ name: "ev11", tab: "B" });
     const store = createIdbStore(db, "B");
     const report = (await db.inspectIntents()).intents.map(i => [i.id, i.class, i.state, i.outcome]);
+    // another document never confirms a record it did not write: it reads the report and sees the head
     const confirmed = await db.confirm(arg.committed).then(x => x.outcome, e => e.code);
     const pending = await db.confirm(arg.prepared).then(x => x.outcome, e => e.code);
     // the new document starts working immediately; it neither blocks nor replays the old plans
@@ -425,8 +426,8 @@ test("문서가 증거 기록 뒤·커밋 직후 종료돼도 새 문서는 재�
     ["reassemble", "committed", "saved"],
     ["undetermined", "pending", null],
   ]);
-  assert.equal(r.confirmed, "saved");
-  assert.equal(r.pending, "unconfirmed"); // nothing proves the prepared writer is gone
+  assert.equal(r.confirmed, "evidence-owner"); // confirm is the author's; the committed change is read via the report/head
+  assert.equal(r.pending, "evidence-owner");
   assert.deepEqual([r.written, r.recovery, r.plans, r.stored], [["ok", 1], null, 0, "1"]);
 });
 

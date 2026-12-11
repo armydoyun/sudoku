@@ -7,6 +7,7 @@ import {
   identifier,
   initialHead,
   INTENT,
+  intentProblem,
   judgeIntent,
   planHead,
   SaveError,
@@ -397,11 +398,14 @@ async function connect(
         last.onsuccess = () => {
           const removed = [];
           ids.forEach((id, i) => {
+            // Only a record that is verifiably this connection's own (ID, epoch, author) is deleted. A damaged one is
+            // left for the user's explicit decision and merely forgotten here.
             const judged = judgeIntent(reads[i].result);
-            if (!judged.intent ? judged.problem === "evidence-missing" : judged.intent.tab === tab) {
-              if (judged.intent) store.delete(INTENT + id);
+            if (!judged.intent) removed.push(id);
+            else if (!intentProblem(judged.intent, { id, epoch, tab })) {
+              store.delete(INTENT + id);
               removed.push(id);
-            }
+            } else removed.push(id);
           });
           set(removed);
         };
@@ -413,13 +417,17 @@ async function connect(
     );
   };
   const discard = id => {
+    // An operation whose outcome is unknown may still have a write landing: its record is its only proof.
+    if (unresolved.has(id)) return;
     garbage.add(id);
     live.delete(id);
     clearTimeout(flushTimer);
     flushTimer = setTimeout(() => void flush().catch(() => {}), cleanupDelay);
   };
   // Write-ahead record, created before the head is touched. Idempotent for the same operation. A definite failure
-  // here means no permanent write started; it never reports an unknown outcome.
+  // means no record was written. If the outcome of the creating transaction is unknown (its completion was lost) the
+  // error is `unknown`: the record may exist, may even have been revoked and acknowledged by now, so the caller may
+  // never create it again — only read it.
   const prepare = id =>
     transact(
       "readwrite",
@@ -434,11 +442,11 @@ async function connect(
             let deleted = 0;
             own.forEach((g, i) => {
               const judged = judgeIntent(trash[i].result);
-              if (judged.intent && judged.intent.tab === tab && g !== id) {
+              if (judged.intent && g !== id && !intentProblem(judged.intent, { id: g, epoch, tab })) {
                 store.delete(INTENT + g);
                 removed.push(g);
                 deleted++;
-              } else if (!judged.intent && judged.problem === "evidence-missing") removed.push(g);
+              } else if (g !== id) removed.push(g); // missing, damaged or foreign: forgotten, never deleted here
             });
             const judged = judgeIntent(stored.result);
             if (!judged.intent) {
@@ -450,8 +458,8 @@ async function connect(
               return;
             }
             const entry = judged.intent;
-            if (entry.id !== id || entry.tab !== tab) fail("evidence-owner");
-            if (entry.epoch !== epoch) fail("evidence-epoch");
+            const problem = intentProblem(entry, { id, epoch, tab });
+            if (problem) fail(problem);
             if (entry.state === "revoked") fail("revoked");
             set({ state: entry.state, removed });
           } catch (error) {
@@ -459,7 +467,7 @@ async function connect(
           }
         };
       },
-      {},
+      { put: true },
       value => {
         for (const g of value?.removed ?? []) garbage.delete(g);
         return value;
@@ -496,15 +504,17 @@ async function connect(
     const judged = judgeIntent(stored);
     if (judged.intent) {
       const entry = judged.intent;
-      if (entry.id !== id || entry.epoch !== epoch) fail("evidence-owner");
-      if (entry.state === "committed") return { head, outcome: entry.outcome };
-      if (entry.state === "noop") return { head, outcome: "", noop: true };
+      const problem = intentProblem(entry, { id, epoch, tab, head });
+      if (problem) fail(problem);
+      // `rev` is the revision this operation committed; `head` may be newer.
+      if (entry.state === "committed") return { head, outcome: entry.outcome, rev: entry.rev };
+      if (entry.state === "noop") return { head, outcome: "", noop: true, rev: entry.rev };
       if (entry.state === "revoked") fail("revoked");
       fail("unconfirmed");
     }
     if (judged.problem !== "evidence-missing") fail(judged.problem);
     if (head.receipt?.id !== id) fail("unconfirmed");
-    return { head, outcome: head.receipt.outcome };
+    return { head, outcome: head.receipt.outcome, rev: head.rev };
   };
   return {
     close: () => close(),
@@ -529,7 +539,7 @@ async function connect(
         { list: true }
       );
       const intents = listed.keys.map((key, i) =>
-        classifyIntent(key, listed.values[i], epoch, live.has(String(key).slice(INTENT.length)))
+        classifyIntent(key, listed.values[i], epoch, live.has(String(key).slice(INTENT.length)), head)
       );
       return { head, intents };
     },
@@ -549,7 +559,10 @@ async function connect(
           get.onsuccess = () => {
             try {
               const judged = judgeIntent(get.result);
-              if (!judged.intent) {
+              // A record whose content does not belong to this key and epoch is damaged evidence: never revoked as if
+              // it were a real operation, only removable by acknowledging.
+              if (judged.intent && intentProblem(judged.intent, { id, epoch })) judged.problem = "evidence-key";
+              if (!judged.intent || judged.problem) {
                 if (judged.problem === "evidence-missing") set({ state: "missing", changed: false });
                 else if (decision === "acknowledge") {
                   store.delete(INTENT + id);
@@ -605,15 +618,15 @@ async function connect(
         const judged = judgeIntent(stored);
         if (!judged.intent) fail(judged.problem);
         const entry = judged.intent;
-        if (entry.id !== id || entry.tab !== tab) fail("evidence-owner");
-        if (entry.epoch !== head.epoch) fail("evidence-epoch");
+        const problem = intentProblem(entry, { id, epoch, tab, head });
+        if (problem) fail(problem);
         if (entry.state === "revoked") fail("revoked");
         // Already finished although this operation believed it had not: only a read can tell what it did.
         if (entry.state !== "pending") throw new SaveError("unconfirmed", true);
         const next = planHead(head, tab, id, basis, plan, summarize);
         const done =
           next.head === head
-            ? { ...entry, state: "noop" }
+            ? { ...entry, state: "noop", rev: head.rev }
             : { ...entry, state: "committed", outcome: next.head.receipt.outcome, rev: next.head.rev };
         return { ...next, intent: done };
       };
@@ -651,14 +664,19 @@ async function connect(
         const judged = judgeIntent(stored);
         if (judged.intent) {
           const entry = judged.intent;
+          const problem = intentProblem(entry, { id, epoch, tab, head });
+          if (problem) {
+            enter("unknown");
+            fail(problem);
+          }
           if (entry.state === "committed") {
             enter("applied");
-            result = { head, outcome: entry.outcome };
+            result = { head, outcome: entry.outcome, rev: entry.rev };
             return result;
           }
           if (entry.state === "noop") {
             enter("applied");
-            result = { head, outcome: "", noop: true };
+            result = { head, outcome: "", noop: true, rev: entry.rev };
             return result;
           }
           if (entry.state === "revoked") {
@@ -671,7 +689,7 @@ async function connect(
         }
         if (judged.problem === "evidence-missing" && head.receipt?.id === id) {
           enter("applied");
-          result = { head, outcome: head.receipt.outcome };
+          result = { head, outcome: head.receipt.outcome, rev: head.rev };
           return result;
         }
         enter("unknown");
@@ -685,8 +703,14 @@ async function connect(
         /** Write only the durable record (idempotent). Normally run() does this first. */
         async prepare() {
           if (prepared || state !== "idle") return;
-          const evidence = await prepare(id);
-          if (evidence.state === "pending") prepared = true;
+          try {
+            const evidence = await prepare(id);
+            if (evidence.state === "pending") prepared = true;
+          } catch (error) {
+            // The record may exist: from now on it is only read (settle), never created again.
+            if (error?.unknown) enter("unknown");
+            throw error;
+          }
         },
         run() {
           if (state === "applied") return Promise.resolve(result);

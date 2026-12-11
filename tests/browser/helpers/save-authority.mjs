@@ -89,7 +89,7 @@ export function interceptPut(hook, which = "head") {
 // readwrite transaction for its durable record, so "the next readwrite transaction" is no longer the commit. The
 // hook runs when the engine requests the head put, after the transaction exists and its handlers are set. The
 // engine's handlers are routed through `tx.oncomplete` / `tx.onabort` so a hook can mute or defer them.
-export function nextCommit(hook) {
+export function nextCommit(hook, which = "head") {
   const transaction = IDBDatabase.prototype.transaction;
   const put = IDBObjectStore.prototype.put;
   const restore = () => {
@@ -115,7 +115,10 @@ export function nextCommit(hook) {
     return tx;
   };
   IDBObjectStore.prototype.put = function (...args) {
-    if (args[1] === "head" && this.transaction.engineHandlers) {
+    if (
+      (which === "head" ? args[1] === "head" : String(args[1]).startsWith("intent:")) &&
+      this.transaction.engineHandlers
+    ) {
       restore();
       hook(this.transaction);
       return IDBObjectStore.prototype.put.apply(this, args);

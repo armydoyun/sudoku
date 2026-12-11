@@ -159,6 +159,8 @@ export function createIdbStore(authority, tab) {
               return { result: "ok", value: null };
             }
             if (!intent.operation || (intent.connection !== authority && unknown !== intent)) {
+              // The replaced connection's idle operation can never run again: its record is abandoned evidence.
+              if (intent.operation) release(intent);
               intent.connection = authority;
               intent.operation = authority.operation(
                 planInside,
@@ -177,7 +179,12 @@ export function createIdbStore(authority, tab) {
               const value = "value" in out ? out.value : null;
               // A direct caller has already returned on a lost response. Its receipt can prove the
               // commit, but cannot finish the caller's in-memory transition or grant a new guard basis.
-              let settled = !(recovered && !owner);
+              // The proven commit may be older than the head a lost response is confirmed against. This tab then cannot
+              // tell its own values from later ones in the head, so the success is not settled into memory or guards
+              // (the reload-required boundary below applies). The head is never moved back.
+              const older =
+                recovered && out.rev && (out.rev.n !== committed.rev.n || out.rev.tab !== committed.rev.tab);
+              let settled = !(recovered && !owner) && !older;
               if (settleTransition && settled) {
                 try {
                   const decision = display.rev.n === committed.rev.n && settleTransition(value);
@@ -208,7 +215,7 @@ export function createIdbStore(authority, tab) {
                 }
               }
               if (unknown === intent) unknown = null;
-              if (settled && !reloadRequired) release(intent);
+              if ((settled && !reloadRequired) || !owner) release(intent);
               unavailable = false;
               if (added !== beforeAdded) queueMicrotask(onQuarantined);
               return {
@@ -224,6 +231,10 @@ export function createIdbStore(authority, tab) {
               if (EVIDENCE_LOST.has(error?.code)) {
                 reloadRequired = true;
                 notify();
+              }
+              // A definite failure of a call nobody will repeat leaves an idle record that could never be used again.
+              if (!owner || owner.cancelled) {
+                if (unknown !== intent) release(intent);
               }
               return { result: error?.code === "conflict" && unknown !== intent ? "conflict" : "failed", value: null };
             } finally {
@@ -303,8 +314,15 @@ export function createIdbStore(authority, tab) {
 
   /** @param {string} id @param {SaveJob} save */
   const keepAsync = async (id, save) => {
-    if (reloadRequired) return "failed";
     const job = jobFor(id, save);
+    if (reloadRequired) {
+      // Nothing runs any more, but this change is still unsaved memory: keep it visible to recovery export.
+      for (const prior of [active.get(id), waiting.get(id)]) if (prior) prior.cancelled = true;
+      active.delete(id);
+      waiting.set(id, job);
+      notify();
+      return "failed";
+    }
     const prior = active.get(id);
     if (prior && running?.owner !== prior && unknown?.owner !== prior) {
       prior.cancelled = true;

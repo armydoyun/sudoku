@@ -699,12 +699,27 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   const memoryRecovery = () => {
     const none = () => parseStored(null);
     /** @type {{ settings: unknown, current: unknown, quiz: unknown, practice: Record<string, unknown>,
-     * finishes: { id: string, state: "unsaved" | "unconfirmed", game: unknown, stage: unknown, completedAt: number }[] }} */
-    const unsaved = { settings: null, current: null, quiz: null, practice: {}, finishes: [] };
-    if (store.pending(KEYS.settings)) unsaved.settings = settings;
-    if (store.pending(KEYS.current) && saved) unsaved.current = serializeGame(saved);
-    if (store.pending(KEYS.quiz)) unsaved.quiz = quiz;
-    for (const [key, g] of pendingPractice) if (store.pending(key)) unsaved.practice[key] = slotValue(g, none);
+     * finishes: { id: string, state: "unsaved" | "unconfirmed", game: unknown, stage: unknown, completedAt: number }[],
+     * pending: string[] }} */
+    const unsaved = { settings: null, current: null, quiz: null, practice: {}, finishes: [], pending: [] };
+    // `pending` lists the keys whose change is unsaved, so a null value means "cleared in memory" rather than "no change".
+    if (store.pending(KEYS.settings)) {
+      unsaved.settings = settings;
+      unsaved.pending.push(KEYS.settings);
+    }
+    if (store.pending(KEYS.current)) {
+      if (saved) unsaved.current = serializeGame(saved);
+      unsaved.pending.push(KEYS.current);
+    }
+    if (store.pending(KEYS.quiz)) {
+      unsaved.quiz = quiz;
+      unsaved.pending.push(KEYS.quiz);
+    }
+    for (const [key, g] of pendingPractice)
+      if (store.pending(key)) {
+        unsaved.practice[key] = slotValue(g, none);
+        unsaved.pending.push(key);
+      }
     for (const [id, { game, stage, completedAt }] of pendingFinishes)
       unsaved.finishes.push({
         id,
