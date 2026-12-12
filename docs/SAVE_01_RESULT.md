@@ -22,3 +22,15 @@
 문서 근거는 [SAVE-01 설계](SAVE_01_BLUEPRINT.md), [A 기준선](SAVE_01_BASELINE.md), [B1](SAVE_01B1_RESULT.md), [B2 설계](SAVE_01B2_BLUEPRINT.md), [B2A](SAVE_01B2A_RESULT.md), [B2B1](SAVE_01B2B1_RESULT.md), [B2B2](SAVE_01B2B2_RESULT.md), [B2B3](SAVE_01B2B3_RESULT.md), [계약 색인](contracts/README.md), [기능 지도](architecture/FEATURE_MAP.md), [AICO-07](AICO_07_RESULT.md)이다.
 
 사용자 승인 대상으로 지원 환경과 오프라인 제공 범위, 성능 허용 기준, 복구 내보내기 및 권위 선택·증거 정리 UX, 명시적 전환과 배포 범위를 추적한다. 검증 PR과 실제 활성화는 각각 판정한다.
+
+## C1. 핵심 저장 안전성
+
+Chromium 156.0.8078.79, Node 24.22.3, Playwright 1.63.0에서 `save-race`, `save-head`, `save-authority` 합계 **48/48 통과**. 단위 모델 12가지의 비전파·revision 먼저·attempts 먼저·공유 스냅숏을 실제 legacy store와 완료 계획으로 돌렸다. 비전파에서는 같은 시도에 두 번 비중복 성공을 반환하고, 다른 완료에서는 한 기록과 이력이 사라지고 보관 판이 되살아나며, 같은 칸에서는 두 번째 쓰기가 첫 쓰기를 덮었다. revision 단독 전파도 이를 막지 못했다. [실행 기록](evidence/save-01c/c1-tests.txt)
+
+| 불변 조건 | 확인한 경계 | 판정 |
+| --- | --- | --- |
+| 동일 완료, 다른 완료, 같은 칸 | 신규 권위의 오래된 표시본·갱신·동시 실행 9조합에서 반환값과 final head/attempts/wins/history/library/revision 확인. 표시본 기반 계획 변형에서 이전 위반 재현 | PASS |
+| 판·슬롯과 늦은 Game | 제품 세션의 일반 판과 연습 슬롯, 늦은 정상/유실 응답, 교체된 Game, 동일 객체의 명시적 재개, undo/redo. 단계별 슬롯 사용은 K7과 별도 회귀 대조 대상 | 일반·연습 PASS |
+| 원자적 완료, no-op, 성공 시점 | head put 이후 실제 abort·탭 종료에서 이전 head 유지. 완료 UI는 complete 이후 표시. 중복 완료는 revision 유지. 응답 유실에는 확인한 head만 반영 | PASS |
+| 원문·격리 | 읽지 못한 원문과 격리를 같은 쓰기 집합에 넣고 충돌·abort 시 함께 되돌림. 중복과 보존 한도 확인 | PASS |
+| 가져오기·다른 게임 | 손상 원문 병합, 최신 키 기반 교체, 경쟁에서 guard, 가져오기 응답 유실·abort, 전환 검사에서 타 게임 키 원문 유지 | PASS |
