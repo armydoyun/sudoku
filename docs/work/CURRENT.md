@@ -2,6 +2,15 @@
 
 | 항목 | 값 |
 | --- | --- |
+| Task | SAVE-01D0 — 신규 저장 시스템 제품 적용 및 활성화 설계 |
+| 기준 main | `121a1fded7e536f353752da9e42a8dfa4f689060` (PR #144 병합) |
+| 상태 | [활성화 설계](../SAVE_01_ACTIVATION_BLUEPRINT.md) 작성 중. 실제 제품 활성화 및 후속 착수는 승인 대기 |
+| 다음 | 설계 Draft PR에서 보완 및 필수 검사 진행 후 조율자 독립 검토 |
+
+## 직전 작업 · SAVE-01C1
+
+| 항목 | 값 |
+| --- | --- |
 | Task | SAVE-01C1 — BFCache 복귀 시 권위 재검증 전 쓰기 차단 |
 | 기준 main | `7e718805c611bfb832decb5ba473e0c74dc7c9ae` (PR #143 병합, 원격 main 및 [전체 CI](https://github.com/armydoyun/sudoku/actions/runs/48979531815) 성공) |
 | 상태 | C4 P1 수정 후 네이티브 BFCache에서 다른 탭 원문·revision 2 보존. 표적 45/45, 변이 4/4 검출, 배포 바이트 동일. 병합 CONDITIONAL, 활성화 FAIL |
