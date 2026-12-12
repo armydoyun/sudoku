@@ -2,6 +2,15 @@
 
 | 항목 | 값 |
 | --- | --- |
+| Task | SAVE-01D2 — 제품 저장 비용 독립 측정 및 적합성 판정 |
+| 기준 main | `8d5bd8ca0e0ba183439bdc6371ae2f5b199dc7d2` · PR #146 병합 · [main CI](https://github.com/armydoyun/sudoku/actions/runs/49039380932) |
+| 상태 | D2-R0 측정 계약을 기록했다. [계획 및 원자료](../evidence/save-01d2/README.md) |
+| 다음 | Draft PR에서 일반 LS와 시험 전용 IDB 진입을 짝지어 계측한다. 실제 활성화와 제품 최적화는 별도 승인 대상이다. |
+
+## 직전 작업 · SAVE-01D1
+
+| 항목 | 값 |
+| --- | --- |
 | Task | SAVE-01D1 — 출처별 복구 데이터 조립 및 파일 내보내기 |
 | 기준 main | `de6b3f160bebaae8327e0f0dfa8abd6c7c81d178` (PR #145 병합, [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49033464137) 성공) |
 | 상태 | [PR #146](https://github.com/armydoyun/sudoku/pull/146)의 조율자 CONDITIONAL 후속. 검토 HEAD `74c5c4c`에서 정상 Game의 긴 이력이 `invalid/non-json`으로 분류되는 문제를 재현하고 메모리의 크기 한도와 구조 손상을 구분했다. 실제 다운로드를 포함한 표적 15개 통과 및 두 배포본 바이트 동등성 확인. [결과](../SAVE_01D1_RESULT.md) |
