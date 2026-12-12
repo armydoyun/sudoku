@@ -743,7 +743,7 @@ test("large real Game histories from pending slots and the screen round-trip wit
     };
   }, original);
 
-  const { file } = await actualDownload(page, () => window.largeMemory.request());
+  const { file, bytes } = await actualDownload(page, () => window.largeMemory.request());
   assert.equal(
     file.memory.status,
     "read",
@@ -753,6 +753,7 @@ test("large real Game histories from pending slots and the screen round-trip wit
   assert.deepEqual(file.memory.data, expected);
   assert.equal(file.memory.data.current.history.length, 8993);
   assert.equal(file.memory.data.current.future.length, 8);
+  t.diagnostic(`Complete UTF-8 file: ${bytes.length} bytes, 3 pending games and 1 screen projection`);
   assert.ok(file.memory.data.current.notes.includes(1));
   assert.equal(file.memory.data.settings.mistakeLimit, 3);
   assert.equal(file.memory.data.settings.showMistakes, false);
@@ -772,4 +773,166 @@ test("large real Game histories from pending slots and the screen round-trip wit
     })),
     { unchanged: true, calls: { modes: ["readonly"], writes: [], opens: [["sudoku.save", 1]] } }
   );
+});
+
+test("an actual memory limit retains the original history prefix and evidence from other sources", async t => {
+  const page = await lab(t);
+  const original = { "sudoku.records": "\t null \n" };
+  await page.evaluate(async original => {
+    const { audit, seed, state, writer } = window.d1;
+    const { createGame, place, serializeGame } = await import("/js/core/game.js");
+    const { afterDirty, idbSession } = await import("/tests/browser/helpers/save-session.mjs");
+    const game = Object.assign(createGame(42, "easy"), { attemptId: "capped" });
+    await seed({ "sudoku.current": JSON.stringify(serializeGame(game)) }, original);
+    const authority = await writer("capped-memory");
+    const { store, session } = idbSession(authority, "capped-memory");
+    await afterDirty(store);
+    await authority.operation(() => null).prepare();
+    store.requireRevalidation();
+    const current = session.saved();
+    const cell = current.board.indexOf(0);
+    for (let i = 0; i < 52000; i++) place(current, cell, (i % 2) + 1);
+    session.persistGame(current);
+    session.saveSettings({ ...session.settings(), mistakeLimit: 3, showMistakes: false });
+    session.saveQuiz(null);
+    store.protect("sudoku.current", " \r\n intact 🧩 \\ ", "capped");
+    const before = await state();
+    const memoryBefore = JSON.stringify(session.memoryRecovery());
+    window.cappedMemory = {
+      request: () => {
+        const stop = audit();
+        return window.recovery.downloadRecovery({ area: localStorage, store, session }).finally(() => {
+          window.cappedMemory.calls = stop();
+        });
+      },
+      check: async length => ({
+        unchanged:
+          JSON.stringify(await state()) === JSON.stringify(before) &&
+          JSON.stringify(session.memoryRecovery()) === memoryBefore,
+        fullLength: current.history.length,
+        prefix: current.history.slice(0, length),
+        calls: window.cappedMemory.calls,
+      }),
+    };
+  }, original);
+  const { file } = await actualDownload(page, () => window.cappedMemory.request());
+  assert.deepEqual(
+    [file.memory.status, file.memory.verification, file.memory.problem],
+    ["partial", "unconfirmed", "memory-structure-limit"]
+  );
+  const { retained, omissions } = file.memory.data;
+  assert.equal(retained.settings.mistakeLimit, 3);
+  assert.equal(retained.settings.showMistakes, false);
+  assert.deepEqual(retained.protectedRaw, [{ key: "sudoku.current", text: " \r\n intact 🧩 \\ ", reason: "capped" }]);
+  assert.ok(retained.pending.includes("sudoku.quiz"));
+  assert.equal(retained.quiz, null);
+  const { history } = retained.current;
+  const { unchanged, fullLength, prefix, calls } = await page.evaluate(
+    length => window.cappedMemory.check(length),
+    history.length
+  );
+  assert.ok(history.length > 9000 && history.length < fullLength);
+  t.diagnostic(`Size-limited history: retained ${history.length} of ${fullLength} frames with omission paths`);
+  for (const [index, frame] of history.entries()) {
+    // The final frame may itself be a prefix. Every retained value keeps its original index.
+    assert.deepEqual(
+      frame.map((change, i) => prefix[index][i].slice(0, change.length)),
+      frame
+    );
+  }
+  assert.ok(
+    omissions.some(
+      entry =>
+        entry.problem === "size-limit" &&
+        entry.remainingItems === fullLength - history.length &&
+        entry.path.join(".") === "current.history." + history.length
+    )
+  );
+  assert.equal(Object.hasOwn(retained.current, "future"), false);
+  assert.equal(unchanged, true);
+  assert.deepEqual(calls, { modes: ["readonly"], writes: [], opens: [["sudoku.save", 1]] });
+  assert.deepEqual(file.migrationSource.data.raw, original);
+  assert.deepEqual(file.legacy.data.raw, original);
+  assert.equal(file.observedHead.data.rev.n, 0);
+  assert.deepEqual(
+    file.intents.data.map(entry => entry.value.state),
+    ["pending"]
+  );
+
+  const altered = structuredClone(file);
+  altered.memory.status = "invalid";
+  assert.equal(readRecoveryFile(JSON.stringify(altered)), null);
+});
+
+test("memory depth limits and corrupt structures have distinct, independently verified reports", async t => {
+  const page = await lab(t);
+  await page.evaluate(async () => {
+    await window.d1.seed();
+    const authority = await window.d1.writer();
+    const { idbSession } = await import("/tests/browser/helpers/save-session.mjs");
+    const { store, session } = idbSession(authority, "writer");
+    const base = session.memoryRecovery();
+    const capture = kind => {
+      const shared = { enabled: true, level: 3 };
+      const settings = { shared, sameValue: shared, explicit: null, label: " \r\n keep é \\ " };
+      if (kind === "depth") {
+        let node = { label: "too deep" };
+        for (let i = 0; i < 66; i++) node = { next: node };
+        settings.nested = node;
+      } else {
+        const loop = { readable: 7 };
+        loop.self = loop;
+        settings.loop = loop;
+        settings.map = new Map([["a", 1]]);
+        settings.sparse = [false];
+        settings.sparse[2] = 9;
+      }
+      return window.recovery.downloadRecovery({
+        area: localStorage,
+        store,
+        session: {
+          memoryRecovery: () => ({
+            ...base,
+            settings,
+            quiz: null,
+            pending: ["sudoku.settings", "sudoku.quiz"],
+            pendingJobs: ["sudoku.settings", "sudoku.quiz"],
+          }),
+        },
+      });
+    };
+    window.d1MemoryFault = capture;
+  });
+
+  const { file: limited } = await actualDownload(page, () => window.d1MemoryFault("depth"));
+  assert.deepEqual([limited.memory.status, limited.memory.problem], ["partial", "memory-structure-limit"]);
+  assert.equal(limited.memory.data.omissions.length, 1);
+  assert.equal(limited.memory.data.omissions[0].path.length, 65);
+  assert.equal(limited.memory.data.omissions[0].problem, "depth-limit");
+  const { file: corrupt } = await actualDownload(page, () => window.d1MemoryFault("corrupt"));
+  assert.deepEqual([corrupt.memory.status, corrupt.memory.problem], ["invalid", "non-json"]);
+  const { retained, omissions } = corrupt.memory.data;
+  assert.deepEqual(retained.settings, {
+    shared: { enabled: true, level: 3 },
+    sameValue: { enabled: true, level: 3 },
+    explicit: null,
+    label: " \r\n keep é \\ ",
+    loop: { readable: 7 },
+    sparse: [false],
+  });
+  assert.deepEqual(omissions, [
+    { path: ["settings", "loop", "self"], problem: "reference" },
+    { path: ["settings", "map"], problem: "structured-type" },
+    { path: ["settings", "sparse", 1], problem: "array-shape", remainingItems: 2 },
+  ]);
+  assert.ok(retained.pending.includes("sudoku.quiz"));
+  assert.equal(retained.quiz, null);
+  const changed = structuredClone(corrupt);
+  changed.memory.data.retained.settings.map = null;
+  assert.equal(readRecoveryFile(JSON.stringify(changed)), null);
+  changed.memory.data = {
+    rawStrings: [{ path: ["settings", "label"], text: retained.settings.label }],
+    omissions: [{ path: ["settings", "map"], problem: "structured-type" }],
+  };
+  verify(changed); // The previous v1 representation remains readable.
 });

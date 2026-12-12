@@ -4,8 +4,8 @@
 | --- | --- |
 | Task | SAVE-01D1 — 출처별 복구 데이터 조립 및 파일 내보내기 |
 | 기준 main | `de6b3f160bebaae8327e0f0dfa8abd6c7c81d178` (PR #145 병합, [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49033464137) 성공) |
-| 상태 | [PR #146](https://github.com/armydoyun/sudoku/pull/146)의 조율자 CONDITIONAL 후속. 검토 HEAD `74c5c4c`에서 정상 Game의 긴 이력이 `invalid/non-json`으로 분류되는 문제를 재현하고 메모리의 크기 한도와 구조 손상을 구분했다. [결과](../SAVE_01D1_RESULT.md) |
-| 다음 | 후속 회귀와 최종 HEAD 필수 CI를 확인한 뒤 조율자 독립 검토. D2와 실제 활성화는 별도 승인 단계다. |
+| 상태 | [PR #146](https://github.com/armydoyun/sudoku/pull/146)의 조율자 CONDITIONAL 후속. 검토 HEAD `74c5c4c`에서 정상 Game의 긴 이력이 `invalid/non-json`으로 분류되는 문제를 재현하고 메모리의 크기 한도와 구조 손상을 구분했다. 실제 다운로드를 포함한 표적 15개 통과 및 두 배포본 바이트 동등성 확인. [결과](../SAVE_01D1_RESULT.md) |
+| 다음 | 최종 HEAD 필수 CI 성공 확인 뒤 조율자 독립 검토. D2와 실제 활성화는 별도 승인 단계다. |
 
 ## 직전 작업 · SAVE-01D0
 
