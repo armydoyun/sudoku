@@ -1,0 +1,23 @@
+{
+  "chromium": "156.0.8078.79",
+  "syntheticPageshow": true,
+  "events": [
+    "first native complete",
+    "persisted pageshow",
+    "restoration failed"
+  ],
+  "first": "ok",
+  "previouslyQueued": "failed",
+  "after": "failed",
+  "recovery": "reload-required",
+  "disk": {
+    "raw": {
+      "sudoku.settings": "{\"scheme\":\"dark\"}"
+    },
+    "rev": {
+      "n": 1,
+      "tab": "9db6d1dd-a0fa-4349-a9df-d3e706bc5bc1"
+    }
+  },
+  "violation": false
+}
