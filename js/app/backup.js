@@ -1,5 +1,6 @@
 // 백업 파일 내보내기·가져오기(이 브라우저의 저장소 ↔ JSON 파일). 파일 모양과 검사는 js/core/backup.js.
 import { backupFileName, isBackupKey, makeBackup } from "../core/backup.js";
+import { requestJsonDownload } from "./json-download.js";
 import { KEYS, parseStored } from "./storage.js";
 import { mergeUnreadable, UNREADABLE_KEEP } from "./store.js";
 
@@ -55,39 +56,6 @@ export const snapshotBackup = async (store, overlay) => {
   return { backup: value ?? snapshot(), complete: value !== null };
 };
 
-export const RECOVERY_FORMAT = "sudoku-recovery";
-
-/**
- * 복구용 내보내기 입력(SAVE-01B2B2). v1/v2 백업이 아니다(BACKUP_APP·version이 없어 readBackup이 거절한다).
- * 서로 다른 증거를 합치지 않고 나란히 둔다: `idb`(마지막으로 확인한 IDB head 사본), `migrationSource`(전환 시점의 원문),
- * `memory`(이 탭에만 있던 저장되지 않은 값). 실제 파일 형식·UI·자동 채택은 별도 승인 대상이다.
- * 탭이 닫히기 전에 내려받지 않았다면 메모리 값은 되찾을 수 없다.
- * @param {import("./idb-store.js").SessionStore} store IDB store(그 연결의 확인된 head)
- * @param {{ settings: unknown, current: unknown, quiz: unknown, practice: Record<string, unknown>, finishes: unknown[] }} memory 세션의 memoryRecovery()
- * @param {{ migrationSource?: Record<string, string> | null, intents?: unknown }} [extra]
- */
-export const snapshotRecovery = async (store, memory, extra = {}) => {
-  if (store.kind !== "idb") throw new Error("recovery export needs an IDB store");
-  let refreshed = true;
-  let head = store.display;
-  try {
-    head = await store.refresh();
-  } catch {
-    refreshed = false;
-  }
-  return {
-    format: RECOVERY_FORMAT,
-    version: 1,
-    savedAt: new Date().toISOString(),
-    held: store.held,
-    idb: { epoch: head.epoch, revision: head.rev, refreshed, keys: [...head.keys], raw: { ...head.raw } },
-    migrationSource: extra.migrationSource ?? null,
-    intents: extra.intents ?? null,
-    memory,
-    limits: ["memory-lost-on-exit", "not-a-backup", "histories-not-merged"],
-  };
-};
-
 /**
  * @param {import("./idb-store.js").SessionStore} store
  * @param {(data: Record<string, unknown>) => void} overlay
@@ -96,15 +64,8 @@ export const snapshotRecovery = async (store, memory, extra = {}) => {
 export const downloadBackup = async (store, overlay) => {
   try {
     const { backup, complete } = await snapshotBackup(store, overlay);
-    const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = backupFileName(backup.savedAt);
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    return { downloaded: true, complete };
+    const downloaded = requestJsonDownload(JSON.stringify(backup), backupFileName(backup.savedAt));
+    return { downloaded, complete };
   } catch {
     return { downloaded: false, complete: false };
   }

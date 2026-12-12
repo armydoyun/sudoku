@@ -22,6 +22,8 @@ const DEADLINE = 15000;
 /** Most durable operation records one database may hold. Creation is refused beyond it; nothing is ever dropped. */
 export const MAX_INTENTS = 256;
 const intentRange = () => IDBKeyRange.bound(INTENT, INTENT + "\uffff");
+// Recovery also covers malformed keys and stores inflated beyond the normal write limit.
+export const MAX_RECOVERY_INTENTS = 1024;
 const errorCode = (error, fallback) =>
   error?.name === "QuotaExceededError" ? "quota" : error instanceof SaveError ? error.code : fallback;
 
@@ -62,9 +64,11 @@ export async function probeAuthority(options = {}) {
 
 /**
  * Recovery-only raw read of the fixed database: never creates or changes anything and does not require a normal head.
- * Both records come from one readonly snapshot and are returned unvalidated; the caller judges each independently.
+ * All records come from one readonly snapshot. The caller judges the unvalidated records independently.
  * @param {OpenOptions} [options]
- * @returns {Promise<{head: unknown, source: unknown}>}
+ * @returns {Promise<{head?: unknown, source?: unknown, headPresent?: boolean, sourcePresent?: boolean,
+ *   intents: {key: string, value: unknown}[], problems: Partial<Record<"head" | "source" | "intents", string>>,
+ *   completionProblem?: string}>}
  */
 export async function readRecovery({ factory, signal, deadline = DEADLINE } = {}) {
   if (!(deadline > 0 && deadline <= DEADLINE)) fail("format");
@@ -111,6 +115,7 @@ export async function readRecovery({ factory, signal, deadline = DEADLINE } = {}
     }
   });
   try {
+    if (signal?.aborted) fail("cancelled");
     if (db.objectStoreNames.length !== 1 || !db.objectStoreNames.contains(STORE)) fail("schema");
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, "readonly");
@@ -120,24 +125,73 @@ export async function readRecovery({ factory, signal, deadline = DEADLINE } = {}
         reject(new SaveError("schema"));
         return;
       }
-      const source = store.get(SOURCE);
-      const head = store.get(HEAD);
-      const timer = setTimeout(() => {
+      /** @type {Awaited<ReturnType<typeof readRecovery>>} */
+      const result = { intents: [], problems: {} };
+      const unfinished = new Set(/** @type {const} */ (["head", "source", "intents"]));
+      /** @param {"head" | "source" | "intents"} name @param {IDBRequest} request */
+      const onError = (name, request) => {
+        request.onerror = event => {
+          // Allow independent requests in the same readonly transaction to settle.
+          event.preventDefault();
+          event.stopPropagation();
+          result.problems[name] = errorCode(request.error, "read");
+          unfinished.delete(name);
+        };
+      };
+      /** @param {"head" | "source"} name @param {string} key */
+      const readRecord = (name, key) => {
+        const request = store.openCursor(key);
+        onError(name, request);
+        request.onsuccess = () => {
+          const cursor = request.result;
+          result[`${name}Present`] = cursor !== null;
+          if (cursor) result[name] = cursor.value;
+          unfinished.delete(name);
+        };
+      };
+      readRecord("head", HEAD);
+      readRecord("source", SOURCE);
+      // "intent;" is the exclusive successor of the prefix "intent:" in IDB string key order.
+      const intents = store.openCursor(IDBKeyRange.bound(INTENT, "intent;", false, true));
+      onError("intents", intents);
+      intents.onsuccess = () => {
+        const cursor = intents.result;
+        if (cursor && result.intents.length < MAX_RECOVERY_INTENTS) {
+          result.intents.push({ key: String(cursor.key), value: cursor.value });
+          cursor.continue();
+          return;
+        }
+        if (cursor) result.problems.intents = "intent-limit";
+        unfinished.delete("intents");
+      };
+      let settled = false;
+      const finish = (problem, interrupted = false) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", cancel);
+        if (interrupted && unfinished.size === 3 && result.intents.length === 0) {
+          reject(new SaveError(problem));
+          return;
+        }
+        if (interrupted) result.completionProblem = problem;
+        for (const name of unfinished) result.problems[name] = problem;
+        resolve(result);
+      };
+      const stop = code => {
+        finish(code, true);
         try {
           tx.abort();
         } catch {
           /* finished */
         }
-        reject(new SaveError("timeout"));
-      }, deadline);
-      tx.oncomplete = () => {
-        clearTimeout(timer);
-        resolve({ head: head.result, source: source.result });
       };
-      tx.onabort = tx.onerror = () => {
-        clearTimeout(timer);
-        reject(new SaveError(errorCode(tx.error, "abort")));
-      };
+      const cancel = () => stop("cancelled");
+      const timer = setTimeout(() => stop("timeout"), deadline);
+      tx.oncomplete = () => finish("read");
+      tx.onabort = () => finish(errorCode(tx.error, "abort"), true);
+      signal?.addEventListener("abort", cancel, { once: true });
+      if (signal?.aborted) cancel();
     });
   } finally {
     db.close();

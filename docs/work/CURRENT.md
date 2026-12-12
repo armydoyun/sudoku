@@ -2,6 +2,15 @@
 
 | 항목 | 값 |
 | --- | --- |
+| Task | SAVE-01D1 — 출처별 복구 데이터 조립 및 파일 내보내기 |
+| 기준 main | `de6b3f160bebaae8327e0f0dfa8abd6c7c81d178` (PR #145 병합, [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49033464137) 성공) |
+| 상태 | [PR #146](https://github.com/armydoyun/sudoku/pull/146)의 조율자 CONDITIONAL 후속. 검토 HEAD `74c5c4c`에서 정상 Game의 긴 이력이 `invalid/non-json`으로 분류되는 문제를 재현하고 메모리의 크기 한도와 구조 손상을 구분했다. 실제 다운로드를 포함한 표적 15개 통과 및 두 배포본 바이트 동등성 확인. [결과](../SAVE_01D1_RESULT.md) |
+| 다음 | 최종 HEAD 필수 CI 성공 확인 뒤 조율자 독립 검토. D2와 실제 활성화는 별도 승인 단계다. |
+
+## 직전 작업 · SAVE-01D0
+
+| 항목 | 값 |
+| --- | --- |
 | Task | SAVE-01D0 — 신규 저장 시스템 제품 적용 및 활성화 설계 |
 | 기준 main | `121a1fded7e536f353752da9e42a8dfa4f689060` (PR #144 병합, [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49031319384) 성공) |
 | 상태 | [활성화 설계](../SAVE_01_ACTIVATION_BLUEPRINT.md) 작성 완료. 조율자 독립 검토 및 지원 환경·비용·복구·활성화 정책 승인 대기 |

@@ -70,11 +70,20 @@ test("한 번 연 뒤에는 서버 장애·오프라인에서도 열리고, 이�
   const context = await browser.newContext({ locale: "ko-KR" });
   const errors = [];
   try {
+    await context.addInitScript(() => {
+      const open = IDBFactory.prototype.open;
+      window.d1Opens = 0;
+      IDBFactory.prototype.open = function (...args) {
+        window.d1Opens++;
+        return open.apply(this, args);
+      };
+    });
     const page = await context.newPage();
     page.on("pageerror", e => errors.push(e.message));
     await page.goto(base);
     await menuReady(page);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 5000 });
+    assert.equal(await page.evaluate(() => window.d1Opens), 0);
 
     // 서버가 페이지를 못 주면 저장본을 연다. 같은 주소 아래 다른 페이지는 가로채지 않는다
     shellStatus = 503;
@@ -106,11 +115,13 @@ test("한 번 연 뒤에는 서버 장애·오프라인에서도 열리고, 이�
       ([at, digit]) => JSON.parse(localStorage.getItem("sudoku.current") ?? "{}").board?.[at] === digit,
       [empty, String(solution[empty])]
     );
+    assert.equal(await offline.evaluate(() => window.d1Opens), 0);
     await offline.reload();
     await menuReady(offline);
     await offline.locator("#continue-game").click();
     await boardReady(offline);
     assert.equal(await offline.locator(`.cell[data-index="${empty}"]`).textContent(), String(solution[empty]));
+    assert.equal(await offline.evaluate(() => window.d1Opens), 0);
     assert.deepEqual(errors, []);
   } finally {
     shellStatus = 200;

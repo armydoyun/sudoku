@@ -737,8 +737,10 @@ export const createSession = ({ store, persistence, slots, completion }) => {
       unsaved.pending.push(KEYS.settings);
     }
     if (store.pending(KEYS.current)) {
-      if (saved) unsaved.current = serializeGame(saved);
-      unsaved.pending.push(KEYS.current);
+      if (saved) {
+        unsaved.current = serializeGame(saved);
+        unsaved.pending.push(KEYS.current);
+      }
     }
     if (store.pending(KEYS.quiz)) {
       unsaved.quiz = quiz;
@@ -746,9 +748,14 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     }
     for (const [key, g] of pendingPractice)
       if (store.pending(key)) {
-        unsaved.practice[key] = slotValue(g, none);
+        const game = slotValue(g, none);
+        if ("practiced" in game) delete game.practiced;
+        unsaved.practice[key] = game;
         unsaved.pending.push(key);
       }
+    const { protectedRaw, operations } =
+      store.kind === "idb" ? store.recoveryMemory() : { protectedRaw: [], operations: [] };
+    const pendingJobs = store.waitingIds;
     for (const [id, { game, stage, completedAt }] of pendingFinishes)
       unsaved.finishes.push({
         id,
@@ -757,7 +764,21 @@ export const createSession = ({ store, persistence, slots, completion }) => {
         stage,
         completedAt,
       });
-    return unsaved;
+    const unavailableJobs = pendingJobs.filter(
+      key => !unsaved.pending.includes(key) && !unsaved.finishes.some(finish => key === `finish:${finish.id}`)
+    );
+    return structuredClone({
+      ...unsaved,
+      course,
+      finishes: unsaved.finishes.map(finish => {
+        const operation = operations.find(candidate => candidate.key === `finish:${finish.id}`);
+        return operation ? { ...finish, operationId: operation.id } : finish;
+      }),
+      protectedRaw,
+      operations,
+      pendingJobs,
+      unavailableJobs,
+    });
   };
 
   /** 다시 열기 직전: 이 탭은 더 쓰지 않는다(창을 닫을 때의 저장이 저장된 것을 덮지 않게). 되돌리지 않는다 */

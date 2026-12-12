@@ -1,6 +1,6 @@
 // Explicit, source-only transition. The original localStorage game keys are never written here.
 import { createMigratedAuthority, openAuthority, SAVE_DB } from "./save-authority.js";
-import { fail, gameKey, SaveError } from "./save-head.js";
+import { fail, gameKey, identifier, SaveError } from "./save-head.js";
 import { inspectSaveStartup, readSaveMarker, SAVE_MARKER } from "./save-startup.js";
 import { TRANSITION_LOCK } from "./save-transition.js";
 import { KEYS, parseStored } from "./storage.js";
@@ -8,26 +8,71 @@ import { createStore, isJournal, isRevision, sameRevision } from "./store.js";
 
 const sourceKey = key => gameKey(key) || key === KEYS.rev || key === KEYS.journal;
 
-/** @param {Pick<Storage, "length" | "key" | "getItem"> | null} area */
-export function captureLegacySource(area) {
-  if (!area) fail("source-denied");
+/**
+ * @param {Pick<Storage, "length" | "key" | "getItem"> | null} area
+ * @param {boolean} [strict] Migration requires a complete scan. Recovery retains independently read keys.
+ */
+export function inspectLegacySource(area, strict = false) {
+  /** @type {Record<string, string>} */
   const raw = {};
-  try {
-    const length = area.length;
-    for (let index = 0; index < length; index++) {
-      const key = area.key(index);
-      if (key === null) fail("source-changed");
-      if (!sourceKey(key)) continue;
-      const text = area.getItem(key);
-      if (text === null || Object.hasOwn(raw, key)) fail("source-changed");
-      raw[key] = text;
+  /** @type {{key: string | null, problem: string}[]} */
+  const failures = [];
+  /** @type {Set<string>} */
+  const visited = new Set();
+  let listed = true;
+  let readable = false;
+  const problem = (code, key = null) => {
+    if (strict) fail(code);
+    failures.push({ key, problem: code });
+    if (key === null) listed = false;
+  };
+  const read = (key, expected) => {
+    visited.add(key);
+    let text;
+    try {
+      text = area.getItem(key);
+    } catch {
+      problem("source-denied", key);
+      return;
     }
-    if (area.length !== length) fail("source-changed");
-  } catch (error) {
-    if (error instanceof SaveError) throw error;
-    fail("source-denied");
+    readable = true;
+    if (text !== null) raw[key] = text;
+    else if (expected) problem("source-changed", key);
+  };
+  let length;
+  try {
+    length = area.length;
+    readable = true;
+  } catch {
+    problem("source-denied");
   }
-  return Object.freeze(raw);
+  for (let index = 0; index < (length ?? 0); index++) {
+    let key;
+    try {
+      key = area.key(index);
+    } catch {
+      problem("source-denied");
+      continue;
+    }
+    if (key === null || visited.has(key)) problem("source-changed");
+    else if (sourceKey(key)) read(key, true);
+  }
+  if (length !== undefined) {
+    let after;
+    try {
+      after = area.length;
+    } catch {
+      problem("source-denied");
+    }
+    if (after !== undefined && after !== length) problem("source-changed");
+  }
+  if (!listed && area) for (const key of Object.values(KEYS).filter(sourceKey)) if (!visited.has(key)) read(key, false);
+  return { raw: Object.freeze(raw), failures, listed, readable };
+}
+
+/** @param {Parameters<typeof inspectLegacySource>[0]} area */
+export function captureLegacySource(area) {
+  return inspectLegacySource(area, true).raw;
 }
 
 export const validSource = raw =>
@@ -35,6 +80,15 @@ export const validSource = raw =>
   typeof raw === "object" &&
   Object.getPrototypeOf(raw) === Object.prototype &&
   Object.entries(raw).every(([key, text]) => sourceKey(key) && typeof text === "string");
+
+export const validMigrationSource = value =>
+  value !== null &&
+  typeof value === "object" &&
+  Object.getPrototypeOf(value) === Object.prototype &&
+  Object.keys(value).length === 3 &&
+  value.format === 1 &&
+  identifier(value.epoch) &&
+  validSource(value.raw);
 
 export const sameRaw = (left, right) =>
   Object.keys(left).length === Object.keys(right).length &&
