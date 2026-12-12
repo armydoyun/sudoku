@@ -601,7 +601,7 @@ async function connect(
     // nothing planned or written): a write can still be landing that this connection cannot see. refresh, confirm and
     // the unknown operation's own run() stay allowed. In-flight operations are not interrupted: each finishes on its
     // own result and joins the unresolved set if it is unknown too. The hold covers this connection only.
-    operation(plan, seen = new Map(), summarize = () => "ok") {
+    operation(plan, seen = new Map(), summarize = () => "ok", canCommit = () => true) {
       const id = crypto.randomUUID();
       live.add(id);
       const basis = new Map(seen);
@@ -631,7 +631,7 @@ async function connect(
             : { ...entry, state: "committed", outcome: next.head.receipt.outcome, rev: next.head.rev };
         return { ...next, intent: done };
       };
-      const submit = async () => {
+      const submit = async (settling = false) => {
         const trace = {};
         state = "running";
         try {
@@ -641,6 +641,9 @@ async function connect(
             if (evidence.state !== "pending") throw new SaveError("unconfirmed", true);
             prepared = true;
           }
+          // A suspended document can resume here after the prepare transaction completes.
+          // Check synchronously at the head transaction boundary, including after a pending receipt read.
+          if (!canCommit()) throw new SaveError("revalidation-required", settling);
           const value = await access("readwrite", decide, trace, { intent: id });
           enter("applied");
           result = value;
@@ -689,7 +692,7 @@ async function connect(
           // exists: the commit path only consumes it (a record revoked or removed since is refused before planning)
           // and must never create it again.
           prepared = true;
-          return submit();
+          return submit(true);
         }
         if (judged.problem === "evidence-missing" && head.receipt?.id === id && head.rev.tab === tab) {
           enter("applied");

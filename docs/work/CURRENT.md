@@ -2,10 +2,10 @@
 
 | 항목 | 값 |
 | --- | --- |
-| Task | SAVE-01C — 독립 검증 및 배포 판정 |
+| Task | SAVE-01C1 — BFCache 복귀 시 권위 재검증 전 쓰기 차단 |
 | 기준 main | `7e718805c611bfb832decb5ba473e0c74dc7c9ae` (PR #143 병합, 원격 main 및 [전체 CI](https://github.com/armydoyun/sudoku/actions/runs/48979531815) 성공) |
-| 상태 | C0~C8 독립 근거 기록. 실제 Chromium BFCache의 권위 재검증 순서 P1로 검증 PR 병합 및 제품 활성화 FAIL |
-| 다음 | [PR #144](https://github.com/armydoyun/sudoku/pull/144) 검토, 조율자의 P1 수정 범위 승인과 사용자 활성화 결정 대기 |
+| 상태 | PR #144 원격 기준 `5d9092438d7502cb8ae5c62a061e79132848e8e5`에서 P1 재현. 쓰기 대기열 진입과 prepare 뒤 head 시작에 복귀 보류를 적용 |
+| 다음 | [PR #144](https://github.com/armydoyun/sudoku/pull/144) 에서 수정 전후 head·영속 증거 및 실제 BFCache·변이·기존 회귀 검증 |
 
 [검증 계획과 결과](../SAVE_01_RESULT.md)
 
