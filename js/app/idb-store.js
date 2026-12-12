@@ -26,6 +26,7 @@ const EVIDENCE_LOST = new Set(["revoked", "evidence-missing", "evidence-corrupt"
  */
 export function createIdbStore(authority, tab, revalidate) {
   let display = authority.display;
+  let confirmedAt = new Date().toISOString();
   /** @type {Map<string, { text: string | null, n: number }>} */
   const seen = new Map();
   /** @type {Map<string, Job>} */
@@ -88,6 +89,7 @@ export function createIdbStore(authority, tab, revalidate) {
   /** @param {Authority["display"]} head */
   const publish = head => {
     display = displayHead(display, head);
+    if (head.rev.n === display.rev.n) confirmedAt = new Date().toISOString();
     return head;
   };
   /** @param {boolean} restored */
@@ -409,6 +411,20 @@ export function createIdbStore(authority, tab, revalidate) {
     keys: () => (planning?.head ?? display).keys,
     get display() {
       return display;
+    },
+    get confirmedAt() {
+      return confirmedAt;
+    },
+    recoveryMemory() {
+      const tracked = new Set([running, unknown, ...[...waiting.values(), ...active.values()].map(job => job.intent)]);
+      return {
+        protectedRaw: unsafe.map(entry => ({ ...entry })),
+        operations: [...tracked].flatMap(intent =>
+          intent?.operation
+            ? [{ id: intent.operation.id, key: intent.owner?.id ?? null, state: intent.operation.state }]
+            : []
+        ),
+      };
     },
     refresh,
     requireRevalidation,

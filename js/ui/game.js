@@ -27,6 +27,7 @@ import {
   restartGame,
   noteTargets,
   redo,
+  serializeGame,
   undo,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
@@ -1877,6 +1878,11 @@ export const mountGame = ({
       if (!game || finished || editing) return;
       playClock.bank();
       saveGame(game);
+    },
+    /** Read the live board and navigation without banking time or stamping the Game. */
+    recoveryView() {
+      if (!game || finished || editing || document.body.dataset.screen !== "play") return null;
+      return structuredClone({ ...serializeGame(game), elapsed: Math.round(playClock.elapsed()), view: captureView() });
     },
     /**
      * 관리 창·인쇄가 열린 동안 시계를 멈추고 판을 가린다(설계 §4-7). 이유마다 따로 넣고 빼므로 겹쳐 열어도, 그사이 일시정지해도 맞는다
