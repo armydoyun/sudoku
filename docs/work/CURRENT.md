@@ -4,8 +4,8 @@
 | --- | --- |
 | Task | SAVE-01B2B3 — 호환성·성능·통합 검증 ([설계](../SAVE_01B2_BLUEPRINT.md) §4.4) |
 | 기준 main | `d54393ba28e7e4f13d0c9897cf3c78dbf05781cd` (PR #142 병합, 원격 main 확인) |
-| 상태 | Draft PR #143에서 R0~R6 근거 수집 및 정책 초안 완료 |
-| 다음 | 최종 전체 명령 및 같은 HEAD의 CI 확인 |
+| 상태 | PR #143에 R0~R6 근거·원자료·검토 정책 제출 |
+| 다음 | 최종 HEAD의 CI 성공 확인 후 Draft 해제, 조율자 독립 검토 |
 
 ## B2B3 체크포인트
 
@@ -15,13 +15,13 @@
 - R0/R1 환경 기준과 R2 실제 탐색 기록 추가. Chromium HTTP(S)·두 PWA 경로의 저장 성공, 비보안 HTTP의 협력 시작 보류, Firefox/WebKit 설치와 `file://` 환경 제약 확인. 실제 BFCache 복귀는 관측되지 않았으며 합성 복귀 시험에서 폐기한 lease의 재사용을 막았다.
 - [결과](../SAVE_01B2B3_RESULT.md) · [환경 원자료](../evidence/save-01b2b3/compat.json)
 
-## B2B3 장애와 증거 체크포인트
+## B2B3 장애·증거·성능 체크포인트
 
 - R3/R5의 Chromium 네이티브 blocked/versionchange, 제한된 quota, 기본 256개 증거 한도 확인. 자연 quota 초과는 자원 상한 안에서 관측되지 않았다.
-- [결과](../SAVE_01B2B3_RESULT.md) · [원자료](../evidence/save-01b2b3/faults.json). R4 제품 비용의 표본과 트랜잭션 원자료 수집 완료.
+- [결과](../SAVE_01B2B3_RESULT.md) · [원자료](../evidence/save-01b2b3/faults.json). R4 제품 비용의 [표본과 트랜잭션 원자료](../evidence/save-01b2b3/product-bench.json) 및 R6 상태별 동작 정책을 기록했다.
+- 로컬 lint·typecheck·format:check·unit(616개)·build·build:pages 통과. [브라우저·CI 확인](https://github.com/armydoyun/sudoku/pull/143/checks) · [SAVE-01C 인수인계와 사용자 승인](../SAVE_01B2B3_RESULT.md#사용자-승인-항목과-save-01c-인수인계)
 
-
-## B2B2 후속 보완 (Antigravity 인수인계, 조율자 CONDITIONAL)
+## 이전 기록 · B2B2 후속 보완 (Antigravity 인수인계, 조율자 CONDITIONAL)
 
 - 인수인계: PR #142 head = `armydoyun/sudoku:claude/confident-tesla-d5wmtw`(명시된 저장소·브랜치와 일치), 원격 HEAD `03e065f`가 마지막 확인 HEAD와 같았고 작업 트리는 깨끗했다(미커밋·미푸시 변경 없음).
 - 환경 제약: 이 환경은 npm 레지스트리에 닿지 않아 `npm ci`가 실패했다(`EAI_AGAIN`). `eslint`·`tsc`·pinned `prettier`·`esbuild`는 로컬에서 실행하지 못한다. 브라우저 시험은 Python 패키지가 가진 playwright-core 1.65.1(저장소 고정 1.63.0과 다름)과 시스템 Chrome으로 돌렸다. lint·typecheck·build와 최종 판정은 CI에 의존한다.
