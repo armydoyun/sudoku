@@ -1,0 +1,24 @@
+# SAVE-01C — 독립 검증 및 배포 판정
+
+## C0. 기준선과 판정 기준
+
+검증 기준은 `armydoyun/sudoku`의 원격 `main`과 일치한 `7e718805c611bfb832decb5ba473e0c74dc7c9ae`다. PR #143의 병합 커밋이며 main push CI의 lint, browser, unit, build, all checks pass를 확인했다. [기준 CI](https://github.com/armydoyun/sudoku/actions/runs/48979531815)
+
+일반 시작은 `main.js`의 localStorage 경로다. IDB 제품 시험은 `tests/browser/helpers/save-product.mjs`가 테스트 번들에서 시작부를 치환하는 방식이다. C(단일 IDB head), D(불확실 시 쓰기 보류), C-meta(동일 저장소의 작업 증거)는 승인된 설계다. 적용·자동 migration·복구 화면 공개는 사용자 승인 범위에 있다.
+
+각 행은 지정한 관측이 성공 조건을 충족하면 **PASS**, 실패 조건을 재현하면 **FAIL**, 필요한 엔진·사건·자료를 관측하지 못하면 **미검증**이다. 합성 사건과 실제 사건은 독립적으로 기록한다. 이전 결과는 시험 설계의 입력이다.
+
+| 단위 | 이전 자료와 공백 | 성공 조건 | 실패 조건 |
+| --- | --- | --- | --- |
+| C1 핵심 저장 | SAVE-01A에서 전파 모델의 손실, B1/B2A에서 엔진·세션 대조. K1/K5/K7/K8/K11 | 구 모델에서 세 종류의 위반 검출. IDB의 같은 시도 1회, 다른 시도 2회, 경합 승자·슬롯·원문·원자적 기록·정산·revision·no-op 및 독립 키 검증 | 중복 성공, 승인된 변경 소실, guard 우회, 지연 Game 덮어쓰기, 원문 변형, complete 전 성공 |
+| C2 전환 | B2B1의 marker/head 행렬과 전환 초기화. 비협력 구버전과 전체 복원에는 관측 한계 | 부재 자동 생성 금지, 충돌/삭제/권한 오류 보류, 전환의 정확한 사본과 독립 복구 판정, 협력 권한 폐기 | 자동 LS fallback, 원본 삭제, 불일치를 정상 권위로 채택, 폐기 후 저장 |
+| C3 영속 증거 | B2B2 M1~M12와 B2B3 증거 한도. 동시 한도 공백 | pending과 head 전환·abort·응답 유실·작성자/epoch/revision·revoke/acknowledge·정리·두 탭 한도 및 격리 변이 검출 | 완료/증거 분리, 자동 재계획, 폐기 증거 재생성, 임의 삭제·한도 초과 |
+| C4 제품 수명 | B2B3 실제 focus·storage와 BFCache, 합성 실패. 타 탭 커밋과 재검증 공백 | 제품 UI/session/backup에서 실제 사건과 합성 주입 표기, 복귀 검증 전 쓰기 차단·실패 보류, 미저장 유지, PWA 재열기/전환 | 검증 전 쓰기·미확정 해제·메모리 삭제·오프라인 회귀 |
+| C5 환경 | B2B3 Chromium HTTP/HTTPS와 비보안 HTTP. Firefox/WebKit/file/실기기/standalone 공백 | 환경과 실행 파일을 특정하고 실제 저장·재열기·네임스페이스 및 거부 동작을 확인. quota 실측과 주입 분리 | 원본 소실, 환경에서 D 보류 누락, 범위 밖 파일/게임 간 간섭 |
+| C6 비용 | A 80/20/20, 병렬 4. B2B3 대형 일반 입력 논리 기록 약 99배 | 조건 일치한 표본에서 신규 안전성 위반 0건, 초기 로딩·migration·입력·rAF·정산·큐·논리 기록·정리·다중 탭·규모·크기 원자료 | 신규 안전성 1건 이상. 사용자가 승인한 비용 기준이 없으면 활성화 적합 판정 보류 |
+| C7 복구 | B2B3 R6 상태 정책. 독립 사본과 실제 파일 공개 승인 필요 | 확인 head·전환 원본·현재 LS·메모리·미확정 완료·영속 증거 각각 보존, 삭제 의도 표현, v1/v2와 복구 입력 구별 | 증거 혼합·유실 또는 삭제 의도 반전 |
+| C8 배포 | 기존 단일 HTML/Pages/PWA와 AICO-07 의존 계약 | 7개 프로젝트 명령과 최종 CI 성공, 800 KiB 이내, 배포에 시험 진입점과 IDB 권위 선택 없음, 기존 DOM·화면 계약 유지 | 검사 실패, 배포 권위 변경, 크기/회귀 계약 위반 |
+
+문서 근거는 [SAVE-01 설계](SAVE_01_BLUEPRINT.md), [A 기준선](SAVE_01_BASELINE.md), [B1](SAVE_01B1_RESULT.md), [B2 설계](SAVE_01B2_BLUEPRINT.md), [B2A](SAVE_01B2A_RESULT.md), [B2B1](SAVE_01B2B1_RESULT.md), [B2B2](SAVE_01B2B2_RESULT.md), [B2B3](SAVE_01B2B3_RESULT.md), [계약 색인](contracts/README.md), [기능 지도](architecture/FEATURE_MAP.md), [AICO-07](AICO_07_RESULT.md)이다.
+
+사용자 승인 대상으로 지원 환경과 오프라인 제공 범위, 성능 허용 기준, 복구 내보내기 및 권위 선택·증거 정리 UX, 명시적 전환과 배포 범위를 추적한다. 검증 PR과 실제 활성화는 각각 판정한다.
