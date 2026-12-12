@@ -2,6 +2,15 @@
 
 | 항목 | 값 |
 | --- | --- |
+| Task | SAVE-01D1 — 출처별 복구 데이터 조립 및 파일 내보내기 |
+| 기준 main | `de6b3f160bebaae8327e0f0dfa8abd6c7c81d178` (PR #145 병합, [main CI](https://github.com/armydoyun/sudoku/actions/runs/49033464137)) |
+| 상태 | R1에서 읽기 전용 트랜잭션에 head·전환 원본·작업 증거를 함께 연결했다. 작업 증거 수집 한도와 개별 읽기 실패를 반환한다. |
+| 다음 | 메모리 및 현재 localStorage 채집, 파일 계약·다운로드, 독립 검증 |
+
+## 직전 작업 · SAVE-01D0
+
+| 항목 | 값 |
+| --- | --- |
 | Task | SAVE-01D0 — 신규 저장 시스템 제품 적용 및 활성화 설계 |
 | 기준 main | `121a1fded7e536f353752da9e42a8dfa4f689060` (PR #144 병합, [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49031319384) 성공) |
 | 상태 | [활성화 설계](../SAVE_01_ACTIVATION_BLUEPRINT.md) 작성 완료. 조율자 독립 검토 및 지원 환경·비용·복구·활성화 정책 승인 대기 |
