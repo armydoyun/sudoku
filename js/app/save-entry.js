@@ -1,7 +1,7 @@
 // Test-only startup composition. The ordinary main.js entry never imports this module.
 import { createIdbStore } from "./idb-store.js";
 import { openAuthority, readRecovery, SAVE_DB } from "./save-authority.js";
-import { checkedHead, identifier, SaveError } from "./save-head.js";
+import { checkedHead, fail, identifier, SaveError } from "./save-head.js";
 import { captureLegacySource, sameRaw, validSource } from "./save-migration.js";
 import { enterLegacy, inspectSaveStartup, readSaveMarker } from "./save-startup.js";
 
@@ -124,13 +124,17 @@ export async function startSave(input) {
   try {
     const { epoch } = evidence;
     authority = await openAuthority({ ...options, name: SAVE_DB, epoch, tab });
-    const { source } = await authority.readMigration();
-    const original = originalRaw(source, epoch);
-    if (!original) return held(input, evidence, "migration-source");
-    if (!sameRaw(original, captureLegacySource(area))) return held(input, evidence, "late-legacy");
-    const marker = readSaveMarker(area);
-    if (marker.state !== "present" || marker.epoch !== epoch) return held(input, evidence, "marker-changed");
-    const store = createIdbStore(authority, tab);
+    const revalidate = async (/** @type {typeof authority} */ connection) => {
+      const { head, source } = await connection.readMigration();
+      const original = originalRaw(source, epoch);
+      if (!original) fail("migration-source");
+      if (!sameRaw(original, captureLegacySource(area))) fail("late-legacy");
+      const marker = readSaveMarker(area);
+      if (marker.state !== "present" || marker.epoch !== epoch) fail("marker-changed");
+      return head;
+    };
+    await revalidate(authority);
+    const store = createIdbStore(authority, tab, revalidate);
     ready = true;
     // Restart report and explicit decisions about other documents' operation records. Nothing here runs by itself.
     const intents = {
@@ -139,8 +143,12 @@ export async function startSave(input) {
         authority.resolveIntent(id, decision),
     };
     return { kind: /** @type {const} */ ("idb"), store, close: authority.close, intents };
-  } catch {
-    return held(input, evidence, "startup-read");
+  } catch (error) {
+    const reason =
+      error instanceof SaveError && ["migration-source", "late-legacy", "marker-changed"].includes(error.code)
+        ? error.code
+        : "startup-read";
+    return held(input, evidence, reason);
   } finally {
     if (!ready) authority?.close();
   }

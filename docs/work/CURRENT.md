@@ -4,8 +4,12 @@
 | --- | --- |
 | Task | SAVE-01B2B3 — 호환성·성능·통합 검증 ([설계](../SAVE_01B2_BLUEPRINT.md) §4.4) |
 | 기준 main | `d54393ba28e7e4f13d0c9897cf3c78dbf05781cd` (PR #142 병합, 원격 main 확인) |
-| 상태 | PR #143에 R0~R6 근거·원자료·검토 정책 제출 |
-| 다음 | 최종 HEAD의 CI 성공 확인 후 Draft 해제, 조율자 독립 검토 |
+| 상태 | 조율자 CONDITIONAL 후속 진행 중. 검토 기준 `15daf335325a6c6702dfbc83703acd719ccd7680`에서 PR #143의 동일 head 브랜치 확인 |
+| 다음 | 제품 이벤트의 IDB 동기화와 연습 슬롯 지연 저장 표적 검증 후 최종 HEAD CI 확인 |
+
+## 조율자 독립 검토 후속
+
+- P1-1: focus·visible visibilitychange·storage에서 IDB head를 읽고, persisted pageshow에서는 전환 원본과 marker까지 재확인한다. 이 단계의 표적 검증은 첫 푸시 뒤 진행한다.
 
 ## B2B3 체크포인트
 

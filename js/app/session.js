@@ -645,8 +645,16 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   /**
    * 다른 탭의 변경을 읽는다. 다른 탭이 남긴 저널이 있으면 전환의 잠금 안에서(그 전환이 끝난 뒤) 읽는다
    * @param {TabView} view
+   * @param {boolean} restored BFCache에서 돌아온 IDB 문서는 쓰기 권위도 다시 확인한다
    */
-  const syncOtherTabs = view => {
+  const syncOtherTabs = (view, restored = false) => {
+    if (leaving) return;
+    if (store.kind === "idb")
+      return store.refresh(restored).then(
+        () => readOtherTabs(view),
+        () => {}
+      );
+    if (restored) return;
     if (store.text(KEYS.journal) === null) readOtherTabs(view);
     else
       void store.transaction(() => {
