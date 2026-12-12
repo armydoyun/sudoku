@@ -17,3 +17,8 @@
 | K11 | 풀이 화면 수명: `mountGame` 인자·반환 API와 Game 객체 동일성(복제하지 않는다), `current`는 완료 판·`printable`은 편집 판을 숨긴다, 수명 함수의 초기화 순서(시계 정지가 판 교체보다 앞), 판이 바뀌면 늦은 힌트 응답·맥락 저장·숫자 우선 탭·완료 결과가 새 판에 닿지 않는다. 화면 상태는 `mountGame`, 저장은 session(AICO-03) | `AICO_04_BLUEPRINT.md` §1·§4 04F, 결과·순서 대조 `AICO_04_RESULT.md` §3·§7 | `js/ui/game.js` `mountGame`(`api`·`finish`·`hintForward`), 하위 상태 소유자 `js/ui/play-*.js`(표: `AICO_04_RESULT.md` §3) | `unit/play-hint`, `unit/play-view-save`, `unit/play-gesture`, `unit/play-clock`, `unit/module-contracts`(`play-*`는 `game.js`·서로만, `game.js`는 `main.js`만 import), `browser/cycle`, `browser/lifecycle`, `browser/progress`, `browser/home`, `browser/hint` |
 
 불확실·확인 필요: `UX_IMPLEMENTATION_BLUEPRINT.md`의 번호 절은 설계 당시 기준이며 구현 후 결정은 `UX_SESSION_HANDOFF.md`(예: 메모 비움 처리 S13-F1)에 있다. 둘이 다르면 인수인계의 결정이 현행이고, 소스 주석·시험이 마지막 근거다. 이 색인은 그 대조를 대신하지 않는다.
+
+
+K5의 일반 배포는 localStorage와 저널 경로다. 테스트 전용 IDB 권위의 복귀 대기열 결함과 보류 계약은 [SAVE-01C C4](../SAVE_01_RESULT.md#c4-제품-수명과-복귀)에 기록했다.
+
+K8의 제품 백업은 v1/v2 호환이다. 테스트 전용 복구 입력은 확인 IDB head, 전환 원문, 미저장 값 및 작업 증거를 다룬다. 현재 LS와 D의 영속 증거까지 포함한 실제 복구 파일은 향후 승인 범위다. [SAVE-01C C7](../SAVE_01_RESULT.md#c7-복구-입력과-사용자-보호)

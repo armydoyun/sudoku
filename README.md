@@ -58,6 +58,8 @@ npx serve .        # 또는 아무 정적 서버. ES 모듈이라 file://로는 
 | `npx serve .` → `/hint-preview.html` | 힌트 견본(개발용, 배포하지 않음): 해법을 드롭다운으로 골라 그 해법의 장면을 모두 본다. 장면마다 번호, "다른 판"(연습 판 36가지 중 무작위), 해법마다 "확인 완료"(이 브라우저에 저장), 화면 색·결과 장면 전환 |
 | `npm run lint` · `npm run typecheck` · `npm run format:check` | ESLint · JSDoc 타입 검사 · Prettier |
 
+일반 배포본의 게임 저장은 localStorage를 사용합니다. IndexedDB 전환 후보와 현재 검증 상태는 [SAVE-01C 결과](docs/SAVE_01_RESULT.md)에 있습니다.
+
 UI를 고칠 때는 [AGENTS.md](AGENTS.md)와 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)의 컴포넌트 약속을 따릅니다.
 
 ### 폴더

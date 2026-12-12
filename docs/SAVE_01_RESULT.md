@@ -30,7 +30,7 @@ Chromium 156.0.8078.79, Node 24.22.3, Playwright 1.63.0에서 `save-race`, `save
 | 불변 조건 | 확인한 경계 | 판정 |
 | --- | --- | --- |
 | 동일 완료, 다른 완료, 같은 칸 | 신규 권위의 오래된 표시본·갱신·동시 실행 9조합에서 반환값과 final head/attempts/wins/history/library/revision 확인. 표시본 기반 계획 변형에서 이전 위반 재현 | PASS |
-| 판·슬롯과 늦은 Game | 제품 세션의 일반 판과 연습 슬롯, 늦은 정상/유실 응답, 교체된 Game, 동일 객체의 명시적 재개, undo/redo. 단계별 슬롯 사용은 K7과 별도 회귀 대조 대상 | 일반·연습 PASS |
+| 판·슬롯과 늦은 Game | 제품 세션의 일반 판과 연습 슬롯, 늦은 정상/유실 응답, 교체된 Game, 동일 객체의 명시적 재개, undo/redo. 추가 Chromium 시험에서 튜토리얼 슬롯 교체 후 이전 Game의 쓰기가 거절되고, 다른 연습 슬롯을 유지하면서 코스 완료·시도·이력·현재 칸 제거가 같은 revision에 반영됐다. [단계별 표적](evidence/save-01c/c1-course.txt) | PASS |
 | 원자적 완료, no-op, 성공 시점 | head put 이후 실제 abort·탭 종료에서 이전 head 유지. 완료 UI는 complete 이후 표시. 중복 완료는 revision 유지. 응답 유실에는 확인한 head만 반영 | PASS |
 | 원문·격리 | 읽지 못한 원문과 격리를 같은 쓰기 집합에 넣고 충돌·abort 시 함께 되돌림. 중복과 보존 한도 확인 | PASS |
 | 가져오기·다른 게임 | 손상 원문 병합, 최신 키 기반 교체, 경쟁에서 guard, 가져오기 응답 유실·abort, 전환 검사에서 타 게임 키 원문 유지 | PASS |
@@ -88,11 +88,11 @@ B2B2의 M1~M12를 각각 기준 커밋의 별도 임시 복제본에서 주입�
 | Chromium 156, `file://` | 미검증 | 관리 정책의 `ERR_BLOCKED_BY_ADMINISTRATOR`. IDB 권위 및 파일 간 범위 미검증 |
 | Firefox 153.9.0 ESR, loopback HTTP·로컬 HTTPS | UI 저장 PASS | 실제 WebDriver 키 입력, 명시적 전환·입력·재열기·전환 원본 유지 PASS |
 | Firefox 153.9.0 ESR, `file://` | 단일 HTML 입력·재열기 PASS | 시험 전용 단일 HTML에서 전환·저장·재열기 PASS. 같은 디렉터리와 별도 하위 디렉터리 모두 동일 프로필의 LS·IDB 시험 표식을 읽었다. 다른 파일의 시험 번들도 marker와 새 IDB head를 채택했다 |
-| WebKit | 미검증 | Playwright CDN 및 대체 다운로드 403. 공식 Debian WebKitGTK 추출본은 직접 실행에서 하위 프로세스 고정 경로가 없어 실패했고 사설 마운트 재시도에서 드라이버 세션 호환성 확인 중 |
+| WebKitGTK 2.54.3 MiniBrowser, loopback HTTP | 원시 LS 정확 읽기 PASS. UI 입력 미검증 | 실제 엔진에서 협력 LS 진입→명시적 전환→IDB 선택→설정 쓰기→별도 연결 원문·전환 원본 확인 PASS. HTTPS·file·제품 UI·Safari 미검증 |
 | Chromium Pages PWA | 서비스 워커 업데이트·오프라인 입력·재열기 PASS | 시험용 IDB Pages 묶음에서도 업데이트·오프라인 입력·재열기 PASS |
-| 실제 모바일, 설치형 standalone | 모바일 실기기 미검증 | Linux에서 설치 API와 launch 반환은 관측. standalone 표시와 저장을 확인하는 표본은 아직 확보하지 못함 |
+| 실제 모바일, 설치형 standalone | 모바일 실기기 미검증 | Linux에서 설치 API와 launch 반환을 관측. 창의 standalone 표시·저장·오프라인은 미검증 |
 
-Firefox ESR은 공식 Debian 패키지와 geckodriver를 임시 경로에서 실행했다. 초기 기본 실행은 Firefox 하위 샌드박스가 읽기 전용 uid_map에서 실패해, 브라우저 자체 설정을 보존한 실행 권한에서 재시험했다. Firefox의 파일 공유는 관측한 릴리스·프로필의 결과이며 파일 위치에 따른 분리나 다른 브라우저의 동작을 전제로 사용할 수 없다. [Chromium 환경 원자료](evidence/save-01c/compat.json) · [Firefox 원자료](evidence/save-01c/firefox-file-authority.json) · [설치 관측](evidence/save-01c/standalone-exact.json)
+Firefox ESR은 공식 Debian 패키지와 geckodriver를 임시 경로에서 실행했다. 초기 기본 실행은 Firefox 하위 샌드박스가 읽기 전용 uid_map에서 실패해, 브라우저 자체 설정을 보존한 실행 권한에서 재시험했다. 고정 Playwright의 Firefox·WebKit 다운로드는 관리 네트워크 403이었다. Debian WebKitGTK는 임시 패키지와 고정 경로를 제공한 사설 마운트에서 실제 MiniBrowser를 실행했다. WebDriver 세션에는 응답 제한이 있어 페이지 자체 보고로 저장 API를 관측했다. Firefox의 파일 공유는 관측한 릴리스·프로필의 결과이며 파일 위치에 따른 분리나 다른 브라우저의 동작을 전제로 사용할 수 없다. [Chromium 환경 원자료](evidence/save-01c/compat.json) · [Firefox 원자료](evidence/save-01c/firefox-file-authority.json) · [WebKitGTK 원자료](evidence/save-01c/webkit-direct.json) · [설치 관측](evidence/save-01c/standalone-exact.json)
 
 Opaque iframe에서 LS·IDB·Web Locks의 실제 `SecurityError`를 확인했다. 연결 장애와 개별 저장소 삭제는 C2/C3 원자료를 참고한다. Chromium default quota 실험은 12 MiB 자원 상한에서 실제 초과가 없었다. CDP로 origin quota를 1 MiB로 낮춘 실험은 실제 엔진 `QuotaExceededError` 두 건을 관측했고 head는 유지됐다. 별도의 put 오류 주입은 분류·복구 경계를 시험했다. strict 옵션의 관찰과 OS 전원 손실 후 물리적 내구성은 다른 검증 항목이다. [quota 원자료](evidence/save-01c/faults.json)
 
@@ -161,3 +161,26 @@ Chromium에서 실제 migration 뒤 작업 증거를 prepare하고 구버전 LS 
 | 권위 불일치 | D에서 출처별 원문 유지 및 선택 가능한 권위의 검토. marker 재작성, 원본 삭제, 병합은 사용자 승인 항목 |
 
 일반 백업 버튼의 다운로드 성공은 미저장·미확정 데이터가 모두 담겼음을 뜻하지 않는다. 실제 활성화에는 실행 중 자료와 D 자료의 출처·확인 상태를 갖춘 복구 입력을 조립하고, 각 형식의 다운로드·가져오기·취소와 원본 복원 시 차이를 검증해야 한다. UI와 자동 복구 정책은 검증 PR의 승인 범위 밖이다.
+
+## C8. 배포 동등성과 회귀
+
+기준 main을 별도 임시 체크아웃으로 빌드해 이 브랜치의 결과와 비교했다. 단일 HTML은 `cmp`, Pages 전체는 `diff -qr`에서 동일했다. HTML 마커 검사에서도 시험 시작이나 저장 권위 활성화 문자열이 없었다. 제품 시작 표적은 기존 localStorage 쓰기와 IndexedDB open 0회를 단언한다. 변경 범위는 검증·원자료·문서다.
+
+| 배포 파일 | 바이트 | SHA-256 |
+| --- | ---: | --- |
+| `deploy/index.html` | 473,432 | `0c18b12a42529744def86e5bbcb9e2c1b88d7f8805c60c572c9eb91547887b56` |
+| `deploy-pages/index.html` | 473,488 | `f2af3f7d41d194526b5beb7c13de092c2b60309387366d50b4e60f2d6f3f4235` |
+| `deploy-pages/sw.js` | 빌드 버전 `12220f0364e7` | `7328ddbd87c4b66af74eb2d4b8e96a357d3c23abb75ccf603c1be9fefecdec13` |
+
+두 HTML 모두 800 KiB 이하이며 Pages 매니페스트·아이콘·서비스 워커도 동일하다. 일반 Pages와 시험 전용 IDB PWA의 실제 서비스 워커가 새 캐시로 넘어가고 오프라인에서 기존 입력과 추가 저장을 재열었다. 이전 배포판과 비협력 혼용의 한계는 C2에 기록했다.
+
+회귀 명령은 `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:unit`, `npm run test:browser`, `npm run build`, `npm run build:pages`다. 단위 검사는 생성·해법·AICO-07 모듈 계약·힌트 지문을, 브라우저 검사는 제품 회귀·디자인 규칙·DOM/화면 지문을 포함한다. 로컬 정적 세 검사·두 빌드·전체 단위 616개·추가 브라우저 표적 두 개가 통과했다. 전체 브라우저 시험과 대상 PR의 GitHub CI 및 집계 `all checks pass`는 [검사 페이지](https://github.com/armydoyun/sudoku/pull/144/checks)에서 같은 head SHA로 대조한다.
+
+## 독립 판정
+
+| 게이트 | 판정 | 근거 |
+| --- | --- | --- |
+| 검증 PR 병합 | **FAIL** | 기준 설계의 미해결 안전성 실패 병합 차단 조건이 C4 P1에 해당한다. 이 PR의 배포물 동등성은 확인됐다. 조율자 검토에서 재현과 수정 범위를 확인해야 한다 |
+| 실제 제품 활성화 | **FAIL** | 권위 재검증 앞에 남아 있던 작업이 실제로 커밋됐다. 상태별 복구 입력 조립, 대형 데이터 비용 승인, 대상 환경 확인도 남았다 |
+
+활성화 전에는 C4 P1 수정의 조율자 승인과 독립 재시험, 지원 브라우저 및 배포 형태의 판정, 비용 허용 기준, 원본·전환 원문·현재 LS·미저장 및 미확정 작업·영속 증거를 유지하는 복구 UX와 사용자 승인이 필요하다. 그 뒤의 활성화 PR 범위는 승인한 환경에서의 진입 선택, 전환 전 원본 내보내기와 명시적 전환, 보류 상태 대응, 전환 이후 호환성·되돌림 검증 및 배포 승인으로 한정한다. AICO-08B/C·09 및 UI-03~06은 현재 로드맵에 따라 대기한다.
