@@ -185,3 +185,44 @@ Chromium에서 실제 migration 뒤 작업 증거를 prepare하고 구버전 LS 
 | 실제 제품 활성화 | **FAIL** | 권위 재검증 앞에 남아 있던 작업이 실제로 커밋됐다. 상태별 복구 입력 조립, 대형 데이터 비용 승인, 대상 환경 확인도 남았다 |
 
 활성화 전에는 C4 P1 수정의 조율자 승인과 독립 재시험, 지원 브라우저 및 배포 형태의 판정, 비용 허용 기준, 원본·전환 원문·현재 LS·미저장 및 미확정 작업·영속 증거를 유지하는 복구 UX와 사용자 승인이 필요하다. 그 뒤의 활성화 PR 범위는 승인한 환경에서의 진입 선택, 전환 전 원본 내보내기와 명시적 전환, 보류 상태 대응, 전환 이후 호환성·되돌림 검증 및 배포 승인으로 한정한다. AICO-08B/C·09 및 UI-03~06은 현재 로드맵에 따라 대기한다.
+
+## SAVE-01C1 — C4 P1 후속 보완
+
+[PR #144](https://github.com/armydoyun/sudoku/pull/144)의 같은 저장소·브랜치에서 검토 기준 `5d9092438d7502cb8ae5c62a061e79132848e8e5`를 재현했다. 위 C0~C8 판정은 각 검증 때의 역사적 결과다.
+
+### 원인과 수정 계약
+
+기존 FIFO의 복귀 read는 먼저 등록된 쓰기와 prepare 이후의 continuation을 따라갔다. 그 사이 실제 IDB head를 열 수 있었다. 복귀 후 먼저 실행 대기열에 들어온 일도 일반 read 성공만으로 권위를 확인할 수 없었다.
+
+- IDB 시험용 제품 조립에서 `pagehide.persisted`의 capture 단계부터 쓰기를 보류한다. `pageshow.persisted`는 새 재검증 세대를 등록한다. 가장 최근의 권위 검증 성공만 보류를 해제한다. 일반 refresh는 원문을 읽을 수 있지만 보류 중 표시본과 권위 세대는 갱신하지 않는다.
+- 직렬 대기열에서 아직 시작하지 않은 작업은 보류 중 계획 없이 반환하고, prepare나 미확정 작업의 pending 증거를 읽은 뒤에도 head 트랜잭션을 열기 바로 전에 동기적으로 검사한다. 보류된 작업이 자기 뒤의 재검증을 기다리는 교착 경로를 만들지 않는다.
+- 이미 열린 head 트랜잭션은 실제 commit 또는 abort로 정산한다. 완료 콜백이 늦게 전달돼도 성공한 데이터를 되돌리지 않는다. prepare까지만 끝난 작업의 pending 증거와 결과 불명 작업의 기존 ID를 보존한다.
+- 보류 중 실행 순서가 된 직접 `transaction`은 `failed`를 반환한다. `keepAsync`는 기존 대기 작업과 guard 원문을 보존한다. 같은 연결에서 허용된 재시도는 기존 작업 ID를 사용하며 복귀 성공만으로 재시도하지 않는다. 보류 중 등록됐거나 보류 때문에 돌려보낸 쓰기는 이후에도 당시 guard 기준으로 최신 원문을 비교한다.
+- 권위 불일치는 `reload-required`를 유지한다. 이후 일반 refresh나 성공한 재검증이 이 상태를 해제하지 않는다. 미저장 판·설정·퀴즈 삭제 의도·완료와 미확정 작업을 별도 입력으로 유지한다. 일반 LS 제품과 협력 legacy lease의 시작·종료 경로는 기존 계약을 따른다.
+
+### 수정 전후와 독립 관측
+
+| 재현 | 수정 전 | 수정 후 |
+| --- | --- | --- |
+| 기존 합성 `pageshow.persisted` 도구 | 첫 완료 ok, 오래된 대기 쓰기 ok, 이후 쓰기 failed. 독립 head에 대기 기록 존재, revision 2 | 첫 완료 ok, 두 대기 쓰기 failed. 설정 원문만 남고 대기 기록 없음, revision 1 |
+| Chromium 네이티브 BFCache와 opener 없는 별도 탭 | 별도 탭이 revision 2로 기록하고 marker를 바꾼 뒤, 복귀한 탭의 대기 계획 1회가 원문을 덮어 revision 3 | 첫 완료 ok, 대기 작업 둘 다 failed, 계획 0회. 독립 연결의 head 전체가 별도 탭의 revision 2·원문과 일치 |
+
+[합성 수정 전](evidence/save-01c1/before.json) · [합성 수정 후](evidence/save-01c1/after.json) · [네이티브 수정 전](evidence/save-01c1/native-before.json) · [네이티브 수정 후](evidence/save-01c1/native-after.json)
+
+네이티브 재현에서 `pagehide`와 복귀 `pageshow`는 모두 `isTrusted=true`, `persisted=true`였다. 첫 IDB 트랜잭션의 실제 완료 이후 콜백 전달만 지연했다. 다른 탭은 그 사이 첫 쓰기의 committed 증거와 revision 1을 읽고 자신의 쓰기를 revision 2로 커밋했다. [재실행 도구](../tools/save-native-restore-race.mjs)는 `node tools/save-native-restore-race.mjs`로 실행한다. 기존 `node tools/save-restore-race.mjs`의 실패 조건도 대조했다.
+
+새 브라우저 회귀는 여기에 권위 일치/불일치, pagehide와 pageshow 사이 continuation, 직접·재시도 작업의 prepare, native commit·abort, 복귀 직후 새 쓰기, 중첩 재검증과 일반 읽기, 미확정 작업 및 미저장 세션을 더했다. 기준 스냅숏의 표적 다섯 개는 의도한 단언에서 모두 실패했다. [수정 전 회귀](evidence/save-01c1/before-tests.tap) · [브라우저 회귀](../tests/browser/save-product-sync.test.mjs)
+
+격리 복제본마다 대기열 검사, head 시작 검사, pagehide 보류, 최신 세대 판정 중 하나를 제거했다. 네 변이 모두 표적 단언이 실패했고 복제본을 제거했다. [변이 원자료](evidence/save-01c1/mutations.json)
+
+### 배포와 기존 회귀
+
+제품 동기화 18개(새 회귀 9개 포함), B2B2 영속 증거와 후속 27개를 합쳐 표적 Chromium 45/45가 통과했다. 증거의 prepare, abort, 응답 유실, revoke·acknowledge, 동일 ID 소비·한도 경계를 확인했다. [표적 전체 출력](evidence/save-01c1/targeted.tap)
+
+로컬 `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build`, `npm run build:pages`를 통과했다. 일반 단일 HTML(473,432 B)은 `cmp`, Pages 전체 배포 디렉터리(HTML 473,488 B)는 `diff -qr`로 기준 검토 HEAD와 당시 원격 `main`의 양쪽 독립 빌드와 일치했다. 800 KiB 한도 및 C8의 두 HTML·서비스 워커 지문이 유지된다. 협력 legacy lease는 기존 제품 경로와 함께 프로젝트 브라우저 검사의 대상이다. 로컬 전체 단위·브라우저 결과와 최종 HEAD CI는 [PR 검증 기록](https://github.com/armydoyun/sudoku/pull/144)에서 대조한다.
+
+### 판정과 범위
+
+검증 PR 병합 적합성은 **CONDITIONAL**이다. 재현한 P1 일정에서 쓰기 보류와 원문 보존을 확인했다. 최종 필수 CI와 조율자의 독립 재검토를 병합 게이트로 둔다. 실제 제품 활성화는 **FAIL**이다. 지원 환경의 확정, 비용 허용 기준, 복구 원문·메모리·영속 증거의 조립 및 내보내기, 명시적 전환·활성화 결정이 남았다.
+
+이번 후속 시험은 Chromium의 합성 일정과 실제 BFCache 표본을 검증했다. Firefox/WebKit/실제 모바일의 생명주기, 비정상 브라우저 종료와 물리 내구성, 운영 발생 빈도는 다시 계측하지 않았다. 앞선 C5~C7의 제한과 원자료를 적용한다.

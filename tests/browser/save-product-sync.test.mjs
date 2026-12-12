@@ -533,44 +533,48 @@ for (const abort of [false, true]) {
   });
 }
 
-test("overlapping restorations hold writes even after an ordinary refresh and an earlier revalidation", async t => {
-  const { page } = await product(t);
-  const state = await page.evaluate(async () => {
-    const { openAuthority } = await import("/js/app/save-authority.js");
-    const { createIdbStore } = await import("/js/app/idb-store.js");
-    const authority = await openAuthority({ name: "overlap", epoch: "overlap", tab: "owner", initial: {} });
-    const gates = [Promise.withResolvers(), Promise.withResolvers()];
-    let checks = 0;
-    const store = createIdbStore(authority, "owner", async db => {
-      await gates[checks++].promise;
-      return db.refresh();
-    });
-    let plans = 0;
-    const write = () =>
-      store.transaction(() => {
-        plans++;
-        return { writes: { "sudoku.records": plans } };
+test(
+  "overlapping restorations hold writes even after an ordinary refresh and an earlier revalidation",
+  { timeout: 30000 },
+  async t => {
+    const { page } = await product(t);
+    const state = await page.evaluate(async () => {
+      const { openAuthority } = await import("/js/app/save-authority.js");
+      const { createIdbStore } = await import("/js/app/idb-store.js");
+      const authority = await openAuthority({ name: "overlap", epoch: "overlap", tab: "owner", initial: {} });
+      const gates = [Promise.withResolvers(), Promise.withResolvers()];
+      let checks = 0;
+      const store = createIdbStore(authority, "owner", async db => {
+        await gates[checks++].promise;
+        return db.refresh();
       });
-    const first = store.refresh(true);
-    const between = write();
-    const second = store.refresh(true);
-    const last = write();
-    await store.refresh();
-    const readHeld = store.held;
-    gates[0].resolve();
-    await first;
-    const result = await between;
-    const stillHeld = store.held;
-    const before = (await authority.refresh()).rev.n;
-    gates[1].resolve();
-    await second;
-    const end = await last;
-    const final = await authority.refresh();
-    authority.close();
-    return [readHeld, result.result, stillHeld, before, end.result, final.rev.n, plans, store.held];
-  });
-  assert.deepEqual(state, [true, "failed", true, 0, "ok", 1, 1, false]);
-});
+      let plans = 0;
+      const write = () =>
+        store.transaction(() => {
+          plans++;
+          return { writes: { "sudoku.records": plans } };
+        });
+      const first = store.refresh(true);
+      const between = write();
+      const second = store.refresh(true);
+      const last = write();
+      await store.refresh();
+      const readHeld = store.held;
+      gates[0].resolve();
+      await first;
+      const result = await between;
+      const stillHeld = store.held;
+      const before = (await authority.refresh()).rev.n;
+      gates[1].resolve();
+      await second;
+      const end = await last;
+      const final = await authority.refresh();
+      authority.close();
+      return [readHeld, result.result, stillHeld, before, end.result, final.rev.n, plans, store.held];
+    });
+    assert.deepEqual(state, [true, "failed", true, 0, "ok", 1, 1, false]);
+  }
+);
 
 test("authority mismatch keeps an unknown operation, its evidence and unsaved session data", async t => {
   const { page, peer } = await product(t);
@@ -646,72 +650,80 @@ test("authority mismatch keeps an unknown operation, its evidence and unsaved se
   );
 });
 
-test("an explicit retry interrupted after its pending receipt read retains the same unknown operation", async t => {
-  const { page } = await product(t);
-  const state = await page.evaluate(async () => {
-    const { openAuthority } = await import("/js/app/save-authority.js");
-    const { createIdbStore } = await import("/js/app/idb-store.js");
-    const { nextCommit } = await import("/tests/browser/helpers/save-authority.mjs");
-    const config = { name: "restore-pending-receipt", epoch: "epoch", cleanupDelay: 60000 };
-    const db = await openAuthority({ ...config, tab: "writer", initial: {}, deadline: 600 });
-    const observer = await openAuthority({ ...config, tab: "observer" });
-    const store = createIdbStore(db, "writer");
-    let plans = 0;
-    nextCommit(tx => Object.defineProperty(tx, "oncomplete", { get: () => null }), "intent");
-    const original = await store.keepAsync(
-      "unknown",
-      async transact =>
-        (
-          await transact(() => {
-            plans++;
-            return { writes: { "sudoku.records": "resolved" } };
-          })
-        ).result
+test(
+  "an explicit retry interrupted after its pending receipt read retains the same unknown operation",
+  { timeout: 30000 },
+  async t => {
+    const { page } = await product(t);
+    const state = await page.evaluate(async () => {
+      const { openAuthority } = await import("/js/app/save-authority.js");
+      const { createIdbStore } = await import("/js/app/idb-store.js");
+      const { nextCommit } = await import("/tests/browser/helpers/save-authority.mjs");
+      const config = { name: "restore-pending-receipt", epoch: "epoch", cleanupDelay: 60000 };
+      const db = await openAuthority({ ...config, tab: "writer", initial: {}, deadline: 600 });
+      const observer = await openAuthority({ ...config, tab: "observer" });
+      const store = createIdbStore(db, "writer");
+      let plans = 0;
+      nextCommit(tx => Object.defineProperty(tx, "oncomplete", { get: () => null }), "intent");
+      const original = await store.keepAsync(
+        "unknown",
+        async transact =>
+          (
+            await transact(() => {
+              plans++;
+              return { writes: { "sudoku.records": "resolved" } };
+            })
+          ).result
+      );
+      const before = await observer.inspectIntents();
+
+      const transaction = IDBDatabase.prototype.transaction;
+      const read = Promise.withResolvers();
+      IDBDatabase.prototype.transaction = function (...args) {
+        const tx = transaction.apply(this, args);
+        if (args[1] === "readonly") {
+          IDBDatabase.prototype.transaction = transaction;
+          let handler;
+          Object.defineProperty(tx, "oncomplete", {
+            set(callback) {
+              handler = callback;
+            },
+          });
+          tx.addEventListener("complete", event => read.resolve(() => handler.call(tx, event)));
+        }
+        return tx;
+      };
+      const retry = store.retry();
+      const deliver = await read.promise;
+      const restore = store.refresh(true);
+      deliver();
+      const interrupted = await retry;
+      await restore;
+      const stillUnknown = store.unconfirmed("unknown");
+      const paused = await observer.inspectIntents();
+
+      const allowed = await store.retry();
+      const final = await observer.inspectIntents();
+      db.close();
+      observer.close();
+      return { original, interrupted, stillUnknown, before, paused, allowed, final, plans };
+    });
+    assert.equal(state.original, "failed");
+    assert.equal(state.interrupted, false);
+    assert.equal(state.stillUnknown, true);
+    assert.equal(state.before.head.rev.n, 0);
+    assert.deepEqual(
+      state.before.intents.map(record => record.state),
+      ["pending"]
     );
-    const before = await observer.inspectIntents();
-
-    const transaction = IDBDatabase.prototype.transaction;
-    const read = Promise.withResolvers();
-    IDBDatabase.prototype.transaction = function (...args) {
-      const tx = transaction.apply(this, args);
-      if (args[1] === "readonly") {
-        IDBDatabase.prototype.transaction = transaction;
-        let handler;
-        Object.defineProperty(tx, "oncomplete", { set: callback => (handler = callback) });
-        tx.addEventListener("complete", event => read.resolve(() => handler.call(tx, event)));
-      }
-      return tx;
-    };
-    const retry = store.retry();
-    const deliver = await read.promise;
-    const restore = store.refresh(true);
-    deliver();
-    const interrupted = await retry;
-    await restore;
-    const stillUnknown = store.unconfirmed("unknown");
-    const paused = await observer.inspectIntents();
-
-    const allowed = await store.retry();
-    const final = await observer.inspectIntents();
-    db.close();
-    observer.close();
-    return { original, interrupted, stillUnknown, before, paused, allowed, final, plans };
-  });
-  assert.equal(state.original, "failed");
-  assert.equal(state.interrupted, false);
-  assert.equal(state.stillUnknown, true);
-  assert.equal(state.before.head.rev.n, 0);
-  assert.deepEqual(
-    state.before.intents.map(record => record.state),
-    ["pending"]
-  );
-  assert.deepEqual(state.paused, state.before);
-  assert.equal(state.allowed, true);
-  assert.equal(state.plans, 1);
-  assert.equal(state.final.head.rev.n, 1);
-  assert.equal(state.final.head.raw["sudoku.records"], '"resolved"');
-  assert.deepEqual(
-    state.final.intents.map(record => [record.id, record.state, record.rev?.n]),
-    [[state.before.intents[0].id, "committed", 1]]
-  );
-});
+    assert.deepEqual(state.paused, state.before);
+    assert.equal(state.allowed, true);
+    assert.equal(state.plans, 1);
+    assert.equal(state.final.head.rev.n, 1);
+    assert.equal(state.final.head.raw["sudoku.records"], '"resolved"');
+    assert.deepEqual(
+      state.final.intents.map(record => [record.id, record.state, record.rev?.n]),
+      [[state.before.intents[0].id, "committed", 1]]
+    );
+  }
+);

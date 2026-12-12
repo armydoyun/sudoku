@@ -4,8 +4,8 @@
 | --- | --- |
 | Task | SAVE-01C1 — BFCache 복귀 시 권위 재검증 전 쓰기 차단 |
 | 기준 main | `7e718805c611bfb832decb5ba473e0c74dc7c9ae` (PR #143 병합, 원격 main 및 [전체 CI](https://github.com/armydoyun/sudoku/actions/runs/48979531815) 성공) |
-| 상태 | PR #144 원격 기준 `5d9092438d7502cb8ae5c62a061e79132848e8e5`에서 P1 재현. 쓰기 대기열과 head 진입에 복귀 보류 적용. Chromium 네이티브 복귀의 수정 전 revision 3, 수정 후 다른 탭 원문·revision 2 보존 확인 |
-| 다음 | [PR #144](https://github.com/armydoyun/sudoku/pull/144) 에서 변이·기존 회귀·전체 검사 및 배포 바이트 대조 |
+| 상태 | C4 P1 수정 후 네이티브 BFCache에서 다른 탭 원문·revision 2 보존. 표적 45/45, 변이 4/4 검출, 배포 바이트 동일. 병합 CONDITIONAL, 활성화 FAIL |
+| 다음 | [PR #144](https://github.com/armydoyun/sudoku/pull/144) 최종 CI 확인 및 조율자 독립 재검토 |
 
 [검증 계획과 결과](../SAVE_01_RESULT.md)
 

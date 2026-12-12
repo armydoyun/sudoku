@@ -16,9 +16,9 @@ const root = join(import.meta.dirname, "..");
 const app = await readFile(join(root, "index.html"), "utf8");
 const startup = (await productStartupSource()).replaceAll('from "./', 'from "/js/');
 const game = serializeGame(Object.assign(createGame(42, "easy"), { attemptId: "native-restore-race" }));
-const source = await startSourceServer(root);
 const executable = chromiumPath(chromium);
 assert.ok(executable, "Chromium executable required");
+const source = await startSourceServer(root);
 
 const reportCode = `
   const report = result => fetch("/report", { method: "POST", body: JSON.stringify(result) });
