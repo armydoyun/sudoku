@@ -1,0 +1,17 @@
+✔ product focus, visible visibilitychange and storage hints adopt exact idle IDB heads (17807.755009ms)
+✔ product sync preserves playing progress and its old guard against a peer commit (11002.19905ms)
+✔ product sync preserves unsaved in menu progress and its old guard against a peer commit (12290.341345ms)
+✔ product persisted pageshow revalidates IDB and adopts a peer commit (10425.935206ms)
+✔ product IDB synchronization does not grant writes after closed failure (10384.333825ms)
+✔ product IDB synchronization does not grant writes after refresh failure (11301.034769ms)
+✔ product IDB synchronization does not grant writes after marker failure (9163.080406ms)
+✔ product IDB synchronization does not grant writes after legacy-source failure (7708.069326ms)
+✔ product synchronization keeps unconfirmed work and subsequent reload-required state (22317.050047ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 118946.18817

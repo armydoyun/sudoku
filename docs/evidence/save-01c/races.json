@@ -1,0 +1,8142 @@
+{
+  "browser": "156.0.8078.79",
+  "node": "v24.22.3",
+  "availableParallelism": 2,
+  "parallel": 4,
+  "counts": {
+    "same": 80,
+    "different": 20,
+    "guard": 20,
+    "import": 20
+  },
+  "samples": [
+    {
+      "scenario": "different",
+      "trial": 0,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 104.4000000001397
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 125
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 0,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 197
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 281.5999999999767
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 1,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 189.79999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 285.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 1,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 35.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 10.700000000186265
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 2,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 77.4000000001397
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 24.699999999953434
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 2,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 134.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 394.10000000009313
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 3,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 97.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 119.20000000006985
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 3,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 308.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 20.699999999953434
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 4,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 177.60000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 206.0999999998603
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 4,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 201.4000000001397
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 163.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 5,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 173.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 105.70000000018626
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 5,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 125.69999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 238
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 6,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 114.20000000018626
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 82.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 6,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 286.69999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 94.60000000009313
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 7,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 107.19999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 113.5999999998603
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 7,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 108.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 257.29999999981374
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 8,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 91
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 97.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 8,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 96.29999999981374
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 111.20000000018626
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 9,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 99
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 108.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 9,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 39.199999999953434
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 6.7999999998137355
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 10,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 121.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 65.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 10,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 233.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 406.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 11,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 112
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 99.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 11,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 86
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 93.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 12,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 219.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 156.60000000009313
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 12,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 184.4000000001397
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 112.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 13,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 155.4000000001397
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 44.60000000009313
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 13,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 59.799999999813735
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 34.5
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 14,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 106.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 82.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 14,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 102
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 189.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 15,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 283.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 97.89999999990687
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 15,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 89.20000000018626
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 97
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 16,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 18.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 60
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 16,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 81.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 69.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 17,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 95
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 154.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 17,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 18.699999999953434
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 171.5
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 18,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 50.39999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 19.100000000093132
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 18,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 89.19999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 85
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 19,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 96.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 114.5
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-0",
+          "lab-1"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "different",
+      "trial": 19,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 26.4000000001397
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 22.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [
+          "lab-1",
+          "lab-0"
+        ],
+        "wins": 2,
+        "history": 2,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 0,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 255.5
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 198.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 0,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 10.799999999813735
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 11.699999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 1,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 90.29999999981374
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 90.4000000001397
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 1,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 101.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 29.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 2,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 95.79999999981374
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 111.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 2,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 33
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 30.399999999906868
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 3,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 86.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 80.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 3,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 18.899999999906868
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 17
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      },
+      "failure": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n-   'conflict',\n    'ok',\n+   'ok'\n  ]\n"
+    },
+    {
+      "scenario": "guard",
+      "trial": 4,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 82.5
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 89.10000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 4,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 20.699999999953434
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 18.699999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 5,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 38.700000000186265
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 43.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 5,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 193.19999999995343
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 250.10000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 6,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 47.60000000009313
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 92.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 6,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 71.19999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 67.20000000018626
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      },
+      "failure": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n-   'conflict',\n    'ok',\n+   'ok'\n  ]\n"
+    },
+    {
+      "scenario": "guard",
+      "trial": 7,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 72.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 81.79999999981374
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 7,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 16
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 64.20000000018626
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 8,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 108.69999999995343
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 103.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 8,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 110.0999999998603
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 62.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 9,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 89.39999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 29.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 9,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 112.69999999995343
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 156.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 10,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 51.699999999953434
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 38.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 10,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 24.800000000046566
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 11.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 11,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 64.5
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 45
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 11,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 151.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 92.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 12,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 59.300000000046566
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 87
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 12,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 297
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 209.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 13,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 115.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 94.60000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 13,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 158.69999999995343
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 172.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 14,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 79.29999999981374
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 35.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 14,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 39.300000000046566
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 14.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 15,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 97.29999999981374
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 85.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 15,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 23
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 20.0999999998603
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 16,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 142.0999999998603
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 91.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 16,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 45.60000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 41.60000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 17,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 144.80000000004657
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 149.60000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 17,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 308.30000000004657
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 250.89999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 18,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 102.39999999990687
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 91.9000000001397
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 18,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 29.600000000093132
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 18.800000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 19,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 123.10000000009313
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 114.9000000001397
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "A"
+      }
+    },
+    {
+      "scenario": "guard",
+      "trial": 19,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 188.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 98.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [
+          "lab-0",
+          "lab-1"
+        ],
+        "current": "B"
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 0,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 272.0999999998603
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 287.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 0,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 78.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 52.0999999998603
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 1,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 275.10000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 271.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 1,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 43.699999999953434
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 43.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 2,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 86.30000000004657
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 50.299999999813735
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 2,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 99.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 71.0999999998603
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 3,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 96.60000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 77.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 3,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 72.89999999990687
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 34.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 4,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 30.5
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 19.899999999906868
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 4,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 71.39999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 10
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 5,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 65.30000000004657
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 31
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 5,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 117.39999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 20.899999999906868
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 6,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 99.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 9.100000000093132
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 6,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 13.899999999906868
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 7.5
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 7,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 44.200000000186265
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 39.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 7,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 78.10000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 15.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 8,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 37.10000000009313
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 40.5999999998603
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 8,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 38.699999999953434
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 86.10000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 9,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 84
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 83.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 9,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 56.699999999953434
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 59.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 10,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 78
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 78.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 10,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 103.4000000001397
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 58.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 11,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 96.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 74.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 11,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 75.39999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 29.600000000093132
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 12,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 100.19999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 77.89999999990687
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 12,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 60.300000000046566
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 55.200000000186265
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 13,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 157.10000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 39.5
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 13,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 121.10000000009313
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 199.20000000018626
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 14,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 119.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 21.9000000001397
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 14,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 60.5
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 85.10000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 15,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 80.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 77.29999999981374
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 15,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 24.9000000001397
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 19.5
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 16,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 93
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 47.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 16,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 295.39999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 183.79999999981374
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 17,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 97.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 47.5
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 17,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 8.300000000046566
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 8.100000000093132
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 18,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 74.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 57.800000000046566
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 18,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 140.69999999995343
+        },
+        {
+          "result": "conflict",
+          "duplicate": null,
+          "ms": 117.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 19,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 30.5
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 25.4000000001397
+        }
+      ],
+      "final": {
+        "rev": 2,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": null
+      }
+    },
+    {
+      "scenario": "import",
+      "trial": 19,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "imported": true,
+          "ms": 33.699999999953434
+        },
+        {
+          "result": "ok",
+          "duplicate": null,
+          "ms": 62.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [],
+        "wins": 0,
+        "history": 0,
+        "library": [],
+        "current": "B"
+      },
+      "failure": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  {\n+   lab: 'B'\n-   attemptId: 'lab-0',\n-   board: '093000860064830000205017000307090001040000009002380040400951308800060954000000002',\n-   colors: '000000000000000000000000000000000000000000000000000000000000000000000000000000000',\n-   custom: false,\n-   daily: null,\n-   difficulty: 'easy',\n-   elapsed: 1234,\n-   future: [],\n-   hints: 0,\n-   history: [],\n-   mistakes: 0,\n-   noteDefined: '000000000000000000000000000000000000000000000000000000000000000000000000000000000',\n-   notes: [\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0,\n-     0\n-   ],\n-   puzzle: '093000860064830000205017000307090001040000009002380040400951308800060954000000002',\n-   rating: {\n-     counts: {\n-       'full-house': 21,\n-       'naked-single': 26\n-     },\n-     hardCount: 47,\n-     hardest: 'naked-single',\n-     score: 188,\n-     tier: 1\n-   },\n-   seed: 5,\n-   v: 4\n  }\n"
+    },
+    {
+      "scenario": "same",
+      "trial": 0,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 28.699999999953434
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 30.599999999976717
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 0,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 73.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 19.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 1,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 84.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 68.90000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 1,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 19.600000000093132
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 7.700000000069849
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 2,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 35.800000000046566
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 33.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 2,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 81.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 57.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 3,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 29.099999999976717
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 33.60000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 3,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 36
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 78.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 4,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 61.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 81.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 4,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 30.099999999976717
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 38.699999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 5,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 65.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 82
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 5,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 39.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 23.900000000023283
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      },
+      "failure": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    false,\n+   false\n-   true\n  ]\n"
+    },
+    {
+      "scenario": "same",
+      "trial": 6,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 69.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 73.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 6,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 146.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 128.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 7,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 202.19999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 126.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 7,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 38
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 67.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 8,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 32.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 79.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 8,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 32.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 62.800000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 9,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 30.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 64.79999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 9,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 17.599999999976717
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 5.599999999976717
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 10,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 82.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 96.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 10,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 152.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 106
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 11,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 38.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 88.29999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 11,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 26.099999999976717
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 57.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 12,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 83.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 73.20000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 12,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 62.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 57.20000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 13,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 73.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 81.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 13,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 15
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 8.900000000023283
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 14,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 34.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 76.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 14,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 153
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 106.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 15,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 71.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 83
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 15,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 12.400000000023283
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 30.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 16,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 66
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 65.70000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 16,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 20.199999999953434
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 64.89999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 17,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 80
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 84.20000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 17,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 41.39999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 92.89999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 18,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 89.69999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 85.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 18,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 19.899999999906868
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 63.29999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 19,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 109.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 112.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 19,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 13
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 70.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 20,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 198.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 177
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 20,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 25.899999999906868
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 30.599999999976717
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 21,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 81.69999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 98
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 21,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 13.900000000023283
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 53.90000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 22,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 123.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 106.59999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 22,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 272.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 363.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 23,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 104.39999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 80.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 23,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 55.90000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 94.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 24,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 36.90000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 27.800000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 24,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 267.10000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 204
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 25,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 107
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 83
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 25,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 72.90000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 70.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 26,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 60
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 80.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 26,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 75.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 60
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 27,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 83.09999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 103.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 27,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 238.60000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 218.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 28,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 78.79999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 99.60000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 28,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 96.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 196.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 29,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 191.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 151.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 29,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 289.70000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 176.79999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 30,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 117.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 41
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 30,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 81.10000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 84.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 31,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 177.09999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 127.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 31,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 199
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 293.79999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 32,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 129.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 118.90000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 32,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 83.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 175.90000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 33,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 167.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 105.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 33,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 19.899999999906868
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 16.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 34,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 135.40000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 103.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 34,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 191.40000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 101.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 35,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 145
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 124.59999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 35,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 28.900000000023283
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 23.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 36,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 149.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 92
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 36,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 86.19999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 66
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      },
+      "failure": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    false,\n+   false\n-   true\n  ]\n"
+    },
+    {
+      "scenario": "same",
+      "trial": 37,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 193.70000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 123.90000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 37,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 29.300000000046566
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 16.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 38,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 122.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 59.699999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 38,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 117.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 373.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 39,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 120.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 171.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 39,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 124.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 135.79999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 40,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 267.79999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 219.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 40,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 67.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 55.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 41,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 81.70000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 68.60000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 41,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 85.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 97.59999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 42,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 111.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 75.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 42,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 281
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 210.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 43,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 77.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 103.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 43,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 94.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 46.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 44,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 80.70000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 180.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 44,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 350.69999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 266.0999999999767
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 45,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 128.69999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 198.20000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 45,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 115.90000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 19
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 46,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 107.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 102.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 46,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 240.19999999995343
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 188.59999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 47,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 239.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 198.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 47,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 212
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 621.9000000000233
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 48,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 175.70000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 188.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 48,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 52.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 39.5
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 49,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 121.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 81.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 49,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 96.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 81.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 50,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 135.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 173.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 50,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 32.699999999953434
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 75.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 51,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 39.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 132.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 51,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 99.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 108.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 52,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 89.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 122
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 52,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 34.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 42.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      },
+      "failure": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    false,\n+   false\n-   true\n  ]\n"
+    },
+    {
+      "scenario": "same",
+      "trial": 53,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 117.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 95.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 53,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 126.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 197.79999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 54,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 30.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 34.39999999990687
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 54,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 304.70000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 227.70000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 55,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 88.10000000009313
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 91.79999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 55,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 95
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 78.59999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 56,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 50.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 75.09999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 56,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 105.40000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 26.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 57,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 179.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 160.69999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 57,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 14.199999999953434
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 97.29999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 58,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 153.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 124.09999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 58,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 38
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 22.800000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 59,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 176.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 115.29999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 59,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 192.09999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 201.29999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 60,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 483.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 366.70000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 60,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 181.5
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 96.09999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 61,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 178.09999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 459.20000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 61,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 513.6000000000931
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 581.8000000000466
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 62,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 210.59999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 144.10000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 62,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 263.4000000000233
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 123.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 63,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 405.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 573.8999999999069
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 63,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 4.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 18.399999999906868
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 64,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 156.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 152.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 64,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 86.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 100.19999999995343
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 65,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 96.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 73.59999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 65,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 90.20000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 290.80000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 66,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 63.90000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 83.90000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 66,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 25.599999999976717
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 20.599999999976717
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 67,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 105.09999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 151.79999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 67,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 116.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 76.59999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      },
+      "failure": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    false,\n+   false\n-   true\n  ]\n"
+    },
+    {
+      "scenario": "same",
+      "trial": 68,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 78.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 83.90000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 68,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 107.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 115.30000000004657
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 69,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 27.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 26
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 69,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 64.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 63.09999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 70,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 50.300000000046566
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 37.59999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 70,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 45.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 106.09999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 71,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 109.09999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 76.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 71,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 79.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 17.300000000046566
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 72,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 115.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 38.09999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 72,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 94.29999999993015
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 22
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 73,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 79.90000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 99.10000000009313
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 73,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 108.70000000006985
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 160.70000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 74,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 191.30000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 110.29999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 74,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 22.800000000046566
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 22.199999999953434
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      },
+      "failure": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n    false,\n+   false\n-   true\n  ]\n"
+    },
+    {
+      "scenario": "same",
+      "trial": 75,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 108.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 123.29999999993015
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 75,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 168
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 170.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 76,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 356
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 308.4000000000233
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 76,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 44.09999999997672
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 11.400000000023283
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 77,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 107.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 98.40000000002328
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 77,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 24.900000000023283
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 21.899999999906868
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 78,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 200.89999999990687
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 122.09999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 78,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 316.80000000004657
+        },
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 226
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 79,
+      "backend": "idb",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 90.40000000002328
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 92.09999999997672
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    },
+    {
+      "scenario": "same",
+      "trial": 79,
+      "backend": "ls",
+      "bothSawSeed": true,
+      "results": [
+        {
+          "result": "ok",
+          "duplicate": false,
+          "ms": 37.5
+        },
+        {
+          "result": "ok",
+          "duplicate": true,
+          "ms": 37.20000000006985
+        }
+      ],
+      "final": {
+        "rev": 1,
+        "done": [
+          "lab-0"
+        ],
+        "wins": 1,
+        "history": 1,
+        "library": [
+          "lab-1"
+        ],
+        "current": null
+      }
+    }
+  ]
+}

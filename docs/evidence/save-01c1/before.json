@@ -1,0 +1,25 @@
+{
+  "chromium": "156.0.8078.79",
+  "syntheticPageshow": true,
+  "events": [
+    "first native complete",
+    "persisted pageshow",
+    "old queued plan",
+    "restoration failed"
+  ],
+  "first": "ok",
+  "previouslyQueued": "ok",
+  "after": "failed",
+  "recovery": "reload-required",
+  "disk": {
+    "raw": {
+      "sudoku.settings": "{\"scheme\":\"dark\"}",
+      "sudoku.records": "{\"queuedBeforeRestore\":true}"
+    },
+    "rev": {
+      "n": 2,
+      "tab": "6b8168b0-a078-440c-a151-aea41485fdfe"
+    }
+  },
+  "violation": true
+}

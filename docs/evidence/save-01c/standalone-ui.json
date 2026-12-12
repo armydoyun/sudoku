@@ -1,0 +1,74 @@
+{
+  "installProtocol": "Chromium PWA.install / PWA.launch",
+  "observations": [
+    {
+      "mode": "browser",
+      "location": "http://127.0.0.1:41047/",
+      "controller": false
+    },
+    {
+      "mode": "browser",
+      "location": "http://127.0.0.1:41047/",
+      "controller": true
+    },
+    {
+      "mode": "standalone",
+      "location": "http://127.0.0.1:41047/",
+      "controller": true
+    }
+  ],
+  "controller": "http://127.0.0.1:41047/sw.js",
+  "manifest": {
+    "url": "http://127.0.0.1:41047/manifest.webmanifest",
+    "errors": []
+  },
+  "installed": true,
+  "osState": {
+    "badgeCount": 0,
+    "fileHandlers": []
+  },
+  "fixtureDigit": "5",
+  "launch": {
+    "targetId": "E588FFFC0962F3D3BA1CE942121E1937"
+  },
+  "targets": [
+    {
+      "targetId": "6754DE1CD7135D96C5A0AA9AB07B28A7",
+      "type": "service_worker",
+      "url": "http://127.0.0.1:41047/sw.js"
+    },
+    {
+      "targetId": "4255A3B531A78C510F237600B9C323C4",
+      "type": "browser_ui",
+      "url": "chrome://omnibox-popup.top-chrome/"
+    },
+    {
+      "targetId": "FF62E2D70B5052ADEA67CD68F1352530",
+      "type": "browser_ui",
+      "url": "chrome://omnibox-popup.top-chrome/omnibox_popup_aim.html"
+    },
+    {
+      "targetId": "CD41F3C44F12079DB77C438E2AA862DA",
+      "type": "page",
+      "url": "http://127.0.0.1:41047/"
+    },
+    {
+      "targetId": "B86EF5A204A53C41844350F57EFCD723",
+      "type": "page",
+      "url": "http://127.0.0.1:41047/"
+    },
+    {
+      "targetId": "E588FFFC0962F3D3BA1CE942121E1937",
+      "type": "tab",
+      "url": "http://127.0.0.1:41047/"
+    },
+    {
+      "targetId": "417D72396B1752CBD1C94C31599BCF7C",
+      "type": "tab",
+      "url": "http://127.0.0.1:41047/"
+    }
+  ],
+  "standalone": true,
+  "standaloneUiSaved": true,
+  "standaloneOfflineReopened": true
+}

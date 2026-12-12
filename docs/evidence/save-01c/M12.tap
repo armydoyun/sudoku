@@ -1,0 +1,44 @@
+TAP version 13
+# Subtest: 영속 증거가 없을 때의 receipt fallback도 작성자가 맞아야 성공으로 인정한다
+not ok 1 - 영속 증거가 없을 때의 receipt fallback도 작성자가 맞아야 성공으로 인정한다
+  ---
+  duration_ms: 3465.5021
+  type: 'test'
+  location: '/workspace/scratch/save-01c/mutations/M12/tests/browser/save-evidence-followup.test.mjs:419:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      {
+    +   confirm: 'ok',
+    -   confirm: 'unconfirmed',
+        lost: 'unconfirmed',
+        settled: 'unconfirmed'
+      }
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    lost: 'unconfirmed'
+    confirm: 'unconfirmed'
+    settled: 'unconfirmed'
+  actual:
+    lost: 'unconfirmed'
+    confirm: 'ok'
+    settled: 'unconfirmed'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c/mutations/M12/tests/browser/save-evidence-followup.test.mjs:453:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4664.648507

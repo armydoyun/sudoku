@@ -1,0 +1,47 @@
+TAP version 13
+# Subtest: 결과를 증명할 레코드도 receipt도 없으면 같은 작업을 자동으로 다시 계획하지 않는다
+not ok 1 - 결과를 증명할 레코드도 receipt도 없으면 같은 작업을 자동으로 다시 계획하지 않는다
+  ---
+  duration_ms: 3989.059163
+  type: 'test'
+  location: '/workspace/scratch/save-01c/mutations/M5/tests/browser/save-evidence.test.mjs:532:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+        'unconfirmed',
+    +   undefined,
+    +   undefined,
+    +   'applied'
+    -   'unconfirmed',
+    -   'held',
+    -   'unknown'
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'unconfirmed'
+    1: 'unconfirmed'
+    2: 'held'
+    3: 'unknown'
+  actual:
+    0: 'unconfirmed'
+    3: 'applied'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c/mutations/M5/tests/browser/save-evidence.test.mjs:549:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6381.576883

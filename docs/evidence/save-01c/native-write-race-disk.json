@@ -1,0 +1,115 @@
+[
+  {
+    "mode": "idb",
+    "changedWhileAway": true,
+    "persisted": true,
+    "first": "ok",
+    "queued": "ok",
+    "later": "failed",
+    "recovery": "reload-required",
+    "records": {
+      "queuedBeforeRestore": true
+    },
+    "disk": {
+      "records": "{\"queuedBeforeRestore\":true}",
+      "revision": {
+        "n": 3,
+        "tab": "3566dbeb-cd32-4193-94b2-3e62e4509516"
+      }
+    },
+    "marker": "{\"format\":1,\"epoch\":\"native-mismatch\"}",
+    "trace": [
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        false
+      ],
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        true
+      ],
+      [
+        "pageshow",
+        true
+      ]
+    ],
+    "stages": [
+      {
+        "type": "pageshow",
+        "value": {
+          "persisted": false
+        },
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "ready",
+        "value": "legacy",
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "migration-start",
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "migration-end",
+        "value": {
+          "kind": "migrated",
+          "epoch": "a76cc882-16db-4e62-b314-1aa98bcdb05d"
+        },
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "pageshow",
+        "value": {
+          "persisted": false
+        },
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "ready",
+        "value": "idb",
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "first-native-complete",
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "before-away",
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "away",
+        "href": "http://127.0.0.1:44711/away?mode=idb&change"
+      },
+      {
+        "type": "peer-committed",
+        "href": "/peer-done"
+      },
+      {
+        "type": "pageshow",
+        "value": {
+          "persisted": true,
+          "went": "1"
+        },
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "ready",
+        "value": "idb",
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      },
+      {
+        "type": "old-queued-plan",
+        "href": "http://127.0.0.1:44711/app?mode=idb&change"
+      }
+    ]
+  }
+]

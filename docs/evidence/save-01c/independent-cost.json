@@ -1,0 +1,1350 @@
+{
+  "browser": "156.0.8078.79",
+  "node": "v24.22.3",
+  "results": [
+    {
+      "library": 2,
+      "backend": "ls",
+      "initialMapBytes": 4577,
+      "startup": [
+        {
+          "kind": "ls",
+          "sinceNavigation": 3816.9000000000233,
+          "domContentLoaded": 3365.6999999999534
+        },
+        {
+          "kind": "ls",
+          "sinceNavigation": 2360.5999999999767,
+          "domContentLoaded": 2039.6999999999534
+        },
+        {
+          "kind": "ls",
+          "sinceNavigation": 2120.3000000000466,
+          "domContentLoaded": 1796.6000000000931
+        },
+        {
+          "kind": "ls",
+          "sinceNavigation": 1971.6999999999534,
+          "domContentLoaded": 1781.1999999999534
+        }
+      ],
+      "migration": null,
+      "samples": [
+        {
+          "ms": 162.60000000009313,
+          "writes": [
+            [
+              "sudoku.current",
+              1005
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 195.59999999997672,
+          "writes": [
+            [
+              "sudoku.current",
+              1017
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 118.59999999997672,
+          "writes": [
+            [
+              "sudoku.current",
+              1029
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 152.69999999995343,
+          "writes": [
+            [
+              "sudoku.current",
+              1041
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 117.59999999997672,
+          "writes": [
+            [
+              "sudoku.current",
+              1053
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 179.29999999993015,
+          "writes": [
+            [
+              "sudoku.current",
+              1068
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 217.09999999997672,
+          "writes": [
+            [
+              "sudoku.current",
+              1081
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 125.20000000006985,
+          "writes": [
+            [
+              "sudoku.current",
+              1094
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 183.69999999995343,
+          "writes": [
+            [
+              "sudoku.current",
+              1107
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 180.19999999995343,
+          "writes": [
+            [
+              "sudoku.current",
+              1120
+            ],
+            [
+              "sudoku.rev",
+              53
+            ]
+          ]
+        },
+        {
+          "ms": 185.59999999997672,
+          "writes": [
+            [
+              "sudoku.current",
+              1133
+            ],
+            [
+              "sudoku.rev",
+              53
+            ]
+          ]
+        },
+        {
+          "ms": 177.70000000006985,
+          "writes": [
+            [
+              "sudoku.current",
+              1146
+            ],
+            [
+              "sudoku.rev",
+              53
+            ]
+          ]
+        }
+      ],
+      "usage": {
+        "quota": 10737418240,
+        "usage": 0,
+        "usageDetails": {}
+      },
+      "cleanup": null
+    },
+    {
+      "library": 2,
+      "backend": "idb",
+      "initialMapBytes": 4577,
+      "startup": [
+        {
+          "kind": "legacy",
+          "sinceNavigation": 3177.899999999907,
+          "domContentLoaded": 2176.29999999993
+        },
+        {
+          "kind": "idb",
+          "sinceNavigation": 3315.9000000000233,
+          "domContentLoaded": 2571.8000000000466
+        },
+        {
+          "kind": "idb",
+          "sinceNavigation": 2776,
+          "domContentLoaded": 2186
+        },
+        {
+          "kind": "idb",
+          "sinceNavigation": 2910.70000000007,
+          "domContentLoaded": 2265.8000000000466
+        }
+      ],
+      "migration": {
+        "kind": "migrated",
+        "ms": 374.5999999999767
+      },
+      "samples": [
+        {
+          "ms": 250.30000000004657,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5022
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 179.59999999997672,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5034
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 317.80000000004657,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5046
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 269.5999999999767,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5058
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 213.79999999993015,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5070
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 263,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5085
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 377,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5098
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 240.10000000009313,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5111
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 455.60000000009313,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5124
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 343.70000000006985,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5138
+            ],
+            [
+              "intent",
+              243
+            ]
+          ]
+        },
+        {
+          "ms": 150.5,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5151
+            ],
+            [
+              "intent",
+              243
+            ]
+          ]
+        },
+        {
+          "ms": 424.19999999995343,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              5164
+            ],
+            [
+              "intent",
+              243
+            ]
+          ]
+        }
+      ],
+      "usage": {
+        "quota": 10737500160,
+        "usage": 81920,
+        "usageDetails": {
+          "indexedDB": 81920
+        }
+      },
+      "cleanup": {
+        "ms": 24.699999999953434,
+        "deleted": 24,
+        "revisionBefore": {
+          "n": 12,
+          "tab": "5c6c152b-d66a-4d4b-ae38-f6b811965411"
+        },
+        "revisionAfter": {
+          "n": 12,
+          "tab": "5c6c152b-d66a-4d4b-ae38-f6b811965411"
+        }
+      }
+    },
+    {
+      "library": 60,
+      "backend": "ls",
+      "initialMapBytes": 110662,
+      "startup": [
+        {
+          "kind": "ls",
+          "sinceNavigation": 4659.899999999907,
+          "domContentLoaded": 4273
+        },
+        {
+          "kind": "ls",
+          "sinceNavigation": 4298.299999999814,
+          "domContentLoaded": 3709.2999999998137
+        },
+        {
+          "kind": "ls",
+          "sinceNavigation": 3283.6999999999534,
+          "domContentLoaded": 2925.0999999998603
+        },
+        {
+          "kind": "ls",
+          "sinceNavigation": 3450.1999999999534,
+          "domContentLoaded": 3054.1999999999534
+        }
+      ],
+      "migration": null,
+      "samples": [
+        {
+          "ms": 214.5,
+          "writes": [
+            [
+              "sudoku.current",
+              1005
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 84.79999999981374,
+          "writes": [
+            [
+              "sudoku.current",
+              1017
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 188.5,
+          "writes": [
+            [
+              "sudoku.current",
+              1029
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 134.80000000004657,
+          "writes": [
+            [
+              "sudoku.current",
+              1041
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 101.10000000009313,
+          "writes": [
+            [
+              "sudoku.current",
+              1053
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 80.20000000018626,
+          "writes": [
+            [
+              "sudoku.current",
+              1068
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 212.5,
+          "writes": [
+            [
+              "sudoku.current",
+              1081
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 171.30000000004657,
+          "writes": [
+            [
+              "sudoku.current",
+              1094
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 112.0999999998603,
+          "writes": [
+            [
+              "sudoku.current",
+              1107
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 121.0999999998603,
+          "writes": [
+            [
+              "sudoku.current",
+              1120
+            ],
+            [
+              "sudoku.rev",
+              53
+            ]
+          ]
+        },
+        {
+          "ms": 181.39999999990687,
+          "writes": [
+            [
+              "sudoku.current",
+              1133
+            ],
+            [
+              "sudoku.rev",
+              53
+            ]
+          ]
+        },
+        {
+          "ms": 106.5,
+          "writes": [
+            [
+              "sudoku.current",
+              1146
+            ],
+            [
+              "sudoku.rev",
+              53
+            ]
+          ]
+        }
+      ],
+      "usage": {
+        "quota": 10737418240,
+        "usage": 0,
+        "usageDetails": {}
+      },
+      "cleanup": null
+    },
+    {
+      "library": 60,
+      "backend": "idb",
+      "initialMapBytes": 110662,
+      "startup": [
+        {
+          "kind": "legacy",
+          "sinceNavigation": 4037.5999999998603,
+          "domContentLoaded": 2736.6999999999534
+        },
+        {
+          "kind": "idb",
+          "sinceNavigation": 3855.2999999998137,
+          "domContentLoaded": 2978.1999999999534
+        },
+        {
+          "kind": "idb",
+          "sinceNavigation": 4276.100000000093,
+          "domContentLoaded": 3291.600000000093
+        },
+        {
+          "kind": "idb",
+          "sinceNavigation": 3436.8000000000466,
+          "domContentLoaded": 2918.6999999999534
+        }
+      ],
+      "migration": {
+        "kind": "migrated",
+        "ms": 423.5999999998603
+      },
+      "samples": [
+        {
+          "ms": 211.79999999981374,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111107
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 171.80000000004657,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111119
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 176.30000000004657,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111131
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 271.4000000001397,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111143
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 224.30000000004657,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111155
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 186.9000000001397,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111170
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 88.69999999995343,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111183
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 165.9000000001397,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111196
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 119.69999999995343,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111209
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 117,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111223
+            ],
+            [
+              "intent",
+              243
+            ]
+          ]
+        },
+        {
+          "ms": 200,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111236
+            ],
+            [
+              "intent",
+              243
+            ]
+          ]
+        },
+        {
+          "ms": 253.5999999998603,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              111249
+            ],
+            [
+              "intent",
+              243
+            ]
+          ]
+        }
+      ],
+      "usage": {
+        "quota": 10737573888,
+        "usage": 155648,
+        "usageDetails": {
+          "indexedDB": 155648
+        }
+      },
+      "cleanup": {
+        "ms": 59.199999999953434,
+        "deleted": 24,
+        "revisionBefore": {
+          "n": 12,
+          "tab": "da40319d-5484-4eff-9daf-a9b803748a08"
+        },
+        "revisionAfter": {
+          "n": 12,
+          "tab": "da40319d-5484-4eff-9daf-a9b803748a08"
+        }
+      }
+    },
+    {
+      "library": 400,
+      "backend": "ls",
+      "initialMapBytes": 730977,
+      "startup": [
+        {
+          "kind": "ls",
+          "sinceNavigation": 4165.09999999986,
+          "domContentLoaded": 3672.5
+        },
+        {
+          "kind": "ls",
+          "sinceNavigation": 5291.300000000047,
+          "domContentLoaded": 4501.40000000014
+        },
+        {
+          "kind": "ls",
+          "sinceNavigation": 5998.5,
+          "domContentLoaded": 5184.899999999907
+        },
+        {
+          "kind": "ls",
+          "sinceNavigation": 5201,
+          "domContentLoaded": 4579.300000000047
+        }
+      ],
+      "migration": null,
+      "samples": [
+        {
+          "ms": 194.9000000001397,
+          "writes": [
+            [
+              "sudoku.current",
+              1005
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 104.10000000009313,
+          "writes": [
+            [
+              "sudoku.current",
+              1017
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 246.9000000001397,
+          "writes": [
+            [
+              "sudoku.current",
+              1029
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 125.5999999998603,
+          "writes": [
+            [
+              "sudoku.current",
+              1041
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 116.30000000004657,
+          "writes": [
+            [
+              "sudoku.current",
+              1053
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 131.19999999995343,
+          "writes": [
+            [
+              "sudoku.current",
+              1068
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 223.5,
+          "writes": [
+            [
+              "sudoku.current",
+              1081
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 210.30000000004657,
+          "writes": [
+            [
+              "sudoku.current",
+              1094
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 115.10000000009313,
+          "writes": [
+            [
+              "sudoku.current",
+              1107
+            ],
+            [
+              "sudoku.rev",
+              52
+            ]
+          ]
+        },
+        {
+          "ms": 124.5999999998603,
+          "writes": [
+            [
+              "sudoku.current",
+              1120
+            ],
+            [
+              "sudoku.rev",
+              53
+            ]
+          ]
+        },
+        {
+          "ms": 118,
+          "writes": [
+            [
+              "sudoku.current",
+              1133
+            ],
+            [
+              "sudoku.rev",
+              53
+            ]
+          ]
+        },
+        {
+          "ms": 101.9000000001397,
+          "writes": [
+            [
+              "sudoku.current",
+              1146
+            ],
+            [
+              "sudoku.rev",
+              53
+            ]
+          ]
+        }
+      ],
+      "usage": {
+        "quota": 10737418240,
+        "usage": 0,
+        "usageDetails": {}
+      },
+      "cleanup": null
+    },
+    {
+      "library": 400,
+      "backend": "idb",
+      "initialMapBytes": 730977,
+      "startup": [
+        {
+          "kind": "legacy",
+          "sinceNavigation": 4889.5,
+          "domContentLoaded": 3072.399999999907
+        },
+        {
+          "kind": "idb",
+          "sinceNavigation": 3651.399999999907,
+          "domContentLoaded": 2271.5999999998603
+        },
+        {
+          "kind": "idb",
+          "sinceNavigation": 3187.6999999999534,
+          "domContentLoaded": 2372.6999999999534
+        },
+        {
+          "kind": "idb",
+          "sinceNavigation": 2735.5999999998603,
+          "domContentLoaded": 1924.5999999998603
+        }
+      ],
+      "migration": {
+        "kind": "migrated",
+        "ms": 368.60000000009313
+      },
+      "samples": [
+        {
+          "ms": 202.69999999995343,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731422
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 130.39999999990687,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731434
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 212.60000000009313,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731446
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 198.70000000018626,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731458
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 185.5999999998603,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731470
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 139.89999999990687,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731485
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 223.5999999998603,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731498
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 461.30000000004657,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731511
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 294.89999999990687,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731524
+            ],
+            [
+              "intent",
+              242
+            ]
+          ]
+        },
+        {
+          "ms": 520,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731538
+            ],
+            [
+              "intent",
+              243
+            ]
+          ]
+        },
+        {
+          "ms": 181.9000000001397,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731551
+            ],
+            [
+              "intent",
+              243
+            ]
+          ]
+        },
+        {
+          "ms": 205.5,
+          "writes": [
+            [
+              "intent",
+              166
+            ],
+            [
+              "head",
+              731564
+            ],
+            [
+              "intent",
+              243
+            ]
+          ]
+        }
+      ],
+      "usage": {
+        "quota": 10737991680,
+        "usage": 573440,
+        "usageDetails": {
+          "indexedDB": 573440
+        }
+      },
+      "cleanup": {
+        "ms": 27.300000000046566,
+        "deleted": 24,
+        "revisionBefore": {
+          "n": 12,
+          "tab": "c64d3f38-f4b8-425a-b705-f29d34a6b264"
+        },
+        "revisionAfter": {
+          "n": 12,
+          "tab": "c64d3f38-f4b8-425a-b705-f29d34a6b264"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,344 @@
+{
+  "playwright": "1.63.0",
+  "fixture": {
+    "bytes": 811,
+    "index": 0,
+    "digit": "5"
+  },
+  "node": "v24.22.3",
+  "rows": {
+    "chromium": {
+      "version": "156.0.8078.79",
+      "http-loopback": {
+        "apis": {
+          "secure": true,
+          "exposed": {
+            "idb": true,
+            "locks": true,
+            "serviceWorker": true
+          },
+          "ls": "ok",
+          "locks": {
+            "exposed": true,
+            "exclusion": true
+          },
+          "idb": {
+            "durability": {
+              "default": {
+                "observed": "default",
+                "completed": true
+              },
+              "strict": {
+                "observed": "strict",
+                "completed": true
+              },
+              "relaxed": {
+                "observed": "relaxed",
+                "completed": true
+              }
+            },
+            "value": {
+              "default": "default",
+              "strict": "strict",
+              "relaxed": "relaxed"
+            }
+          }
+        },
+        "lsUiSaved": true,
+        "initial": {
+          "kind": "legacy",
+          "reason": null
+        },
+        "migrated": "migrated",
+        "idbUiReopened": true,
+        "sourceUntouched": true,
+        "errors": []
+      },
+      "http-insecure": {
+        "apis": {
+          "secure": false,
+          "exposed": {
+            "idb": true,
+            "locks": false,
+            "serviceWorker": false
+          },
+          "ls": "ok",
+          "locks": {
+            "exposed": false
+          },
+          "idb": {
+            "durability": {
+              "default": {
+                "observed": "default",
+                "completed": true
+              },
+              "strict": {
+                "observed": "strict",
+                "completed": true
+              },
+              "relaxed": {
+                "observed": "relaxed",
+                "completed": true
+              }
+            },
+            "value": {
+              "default": "default",
+              "strict": "strict",
+              "relaxed": "relaxed"
+            }
+          }
+        },
+        "lsUiSaved": true,
+        "initial": {
+          "kind": "hold",
+          "reason": "lock-unavailable"
+        },
+        "errors": [
+          "test startup held"
+        ]
+      },
+      "https-local": {
+        "apis": {
+          "secure": true,
+          "exposed": {
+            "idb": true,
+            "locks": true,
+            "serviceWorker": true
+          },
+          "ls": "ok",
+          "locks": {
+            "exposed": true,
+            "exclusion": true
+          },
+          "idb": {
+            "durability": {
+              "default": {
+                "observed": "default",
+                "completed": true
+              },
+              "strict": {
+                "observed": "strict",
+                "completed": true
+              },
+              "relaxed": {
+                "observed": "relaxed",
+                "completed": true
+              }
+            },
+            "value": {
+              "default": "default",
+              "strict": "strict",
+              "relaxed": "relaxed"
+            }
+          }
+        },
+        "lsUiSaved": true,
+        "initial": {
+          "kind": "legacy",
+          "reason": null
+        },
+        "migrated": "migrated",
+        "idbUiReopened": true,
+        "sourceUntouched": true,
+        "errors": []
+      },
+      "file": {
+        "error": "page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at file:///tmp/sudoku-save-compat-qELb7W/single.html\nCall log:\n\u001b[2m  - navigating to \"file:///tmp/sudoku-save-compat-qELb7W/single.html\", waiting until \"load\"\u001b[22m\n"
+      },
+      "pwa-update-ls": {
+        "from": "sudoku-12220f0364e7",
+        "to": "sudoku-12220f0364e7-2",
+        "offlineRelease": 2,
+        "uiReopened": true,
+        "offlineSaveReopened": true,
+        "sourceUntouched": null,
+        "errors": [],
+        "standalone": false
+      },
+      "pwa-update-idb": {
+        "from": "sudoku-26ec9138e7a8",
+        "to": "sudoku-26ec9138e7a8-2",
+        "offlineRelease": 2,
+        "uiReopened": true,
+        "offlineSaveReopened": true,
+        "sourceUntouched": true,
+        "errors": [],
+        "standalone": false
+      },
+      "bfcache-ordinary-ls": {
+        "events": [
+          [
+            "pageshow",
+            false,
+            "/index.html"
+          ],
+          [
+            "pagehide",
+            true,
+            "/index.html"
+          ],
+          [
+            "pageshow",
+            false,
+            "/outside.html"
+          ],
+          [
+            "pagehide",
+            true,
+            "/outside.html"
+          ],
+          [
+            "pageshow",
+            false,
+            "/index.html"
+          ]
+        ],
+        "status": null,
+        "screen": "menu",
+        "notRestoredReasons": {
+          "src": null,
+          "id": null,
+          "url": "http://127.0.0.1:38535/index.html",
+          "name": null,
+          "reasons": [
+            {
+              "reason": "masked"
+            }
+          ],
+          "children": []
+        },
+        "cdpReasons": [
+          {
+            "type": "Circumstantial",
+            "reason": "JavaScriptExecution"
+          }
+        ]
+      },
+      "bfcache-ls": {
+        "events": [
+          [
+            "pageshow",
+            false,
+            "/bf/"
+          ],
+          [
+            "pagehide",
+            true,
+            "/bf/"
+          ],
+          [
+            "pageshow",
+            false,
+            "/outside.html"
+          ],
+          [
+            "pagehide",
+            true,
+            "/outside.html"
+          ],
+          [
+            "pageshow",
+            false,
+            "/bf/"
+          ]
+        ],
+        "status": "clean",
+        "screen": "menu",
+        "notRestoredReasons": {
+          "src": null,
+          "id": null,
+          "url": "http://127.0.0.1:38535/bf/",
+          "name": null,
+          "reasons": [
+            {
+              "reason": "masked"
+            }
+          ],
+          "children": []
+        },
+        "cdpReasons": [
+          {
+            "type": "Circumstantial",
+            "reason": "JavaScriptExecution"
+          }
+        ]
+      },
+      "bfcache-idb": {
+        "events": [
+          [
+            "pageshow",
+            false,
+            "/bf/"
+          ],
+          [
+            "pagehide",
+            false,
+            "/bf/"
+          ],
+          [
+            "pageshow",
+            false,
+            "/bf/"
+          ],
+          [
+            "pagehide",
+            true,
+            "/bf/"
+          ],
+          [
+            "pageshow",
+            false,
+            "/outside.html"
+          ],
+          [
+            "pagehide",
+            true,
+            "/outside.html"
+          ],
+          [
+            "pageshow",
+            false,
+            "/bf/"
+          ]
+        ],
+        "status": "clean",
+        "screen": "menu",
+        "notRestoredReasons": {
+          "src": null,
+          "id": null,
+          "url": "http://127.0.0.1:38535/bf/",
+          "name": null,
+          "reasons": [
+            {
+              "reason": "masked"
+            }
+          ],
+          "children": []
+        },
+        "cdpReasons": [
+          {
+            "type": "Circumstantial",
+            "reason": "IgnoreEventAndEvict"
+          }
+        ]
+      },
+      "opaque-denial": {
+        "secure": true,
+        "exposed": {
+          "idb": true,
+          "locks": true,
+          "serviceWorker": true
+        },
+        "ls": "SecurityError",
+        "locks": "SecurityError",
+        "idb": "SecurityError"
+      }
+    },
+    "firefox": {
+      "launchError": "browserType.launch: Executable doesn't exist at /home/agent/.cache/ms-playwright/firefox-1543/firefox/firefox\n╔════════════════════════════════════════════════════════════╗\n║ Looks like Playwright was just installed or updated.       ║\n║ Please run the following command to download new browsers: ║\n║                                                            ║\n║     npx playwright install                                 ║\n║                                                            ║\n║ <3 Playwright Team                                         ║\n╚════════════════════════════════════════════════════════════╝"
+    },
+    "webkit": {
+      "launchError": "browserType.launch: Executable doesn't exist at /home/agent/.cache/ms-playwright/webkit-2359/pw_run.sh\n╔════════════════════════════════════════════════════════════╗\n║ Looks like Playwright was just installed or updated.       ║\n║ Please run the following command to download new browsers: ║\n║                                                            ║\n║     npx playwright install                                 ║\n║                                                            ║\n║ <3 Playwright Team                                         ║\n╚════════════════════════════════════════════════════════════╝"
+    }
+  }
+}

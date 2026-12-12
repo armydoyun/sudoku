@@ -48,6 +48,8 @@ export function createIdbStore(authority, tab, revalidate) {
   let added = 0;
   let unavailable = false;
   let reloadRequired = false;
+  let restoreGeneration = 0;
+  let validatedGeneration = 0;
   let onQuarantined = () => {};
   /** @type {SaveStatus} */
   let last = "clean";
@@ -59,7 +61,7 @@ export function createIdbStore(authority, tab, revalidate) {
         ? "conflict"
         : unknown || waiting.size
           ? "failed"
-          : busy || active.size
+          : busy || active.size || needsRevalidation()
             ? "dirty"
             : "clean";
   const notify = () => {
@@ -67,6 +69,12 @@ export function createIdbStore(authority, tab, revalidate) {
     if (next === last) return;
     last = next;
     for (const listener of listeners) listener(next);
+  };
+  const needsRevalidation = () => restoreGeneration !== validatedGeneration;
+  const requireRevalidation = () => {
+    const generation = ++restoreGeneration;
+    notify();
+    return generation;
   };
   /** @template T @param {() => Promise<T>} fn */
   const enqueue = fn => {
@@ -84,14 +92,14 @@ export function createIdbStore(authority, tab, revalidate) {
   };
   /** @param {boolean} restored */
   const refresh = (restored = false) => {
-    if (restored) {
-      busy++;
-      notify();
-    }
+    const generation = restored ? requireRevalidation() : restoreGeneration;
     const readLatest = async () => {
       try {
         const head = restored && revalidate ? await revalidate(authority) : await authority.refresh();
-        publish(head);
+        if (restored && generation === restoreGeneration) {
+          publish(head);
+          validatedGeneration = generation;
+        } else if (!restored && !needsRevalidation()) publish(head);
         unavailable = false;
         return head;
       } catch (error) {
@@ -99,12 +107,11 @@ export function createIdbStore(authority, tab, revalidate) {
         if (restored) reloadRequired = true;
         throw error;
       } finally {
-        if (restored) busy--;
         notify();
       }
     };
-    // Restoration must finish before subsequent writes can run. A plain read can observe
-    // a commit whose completion callback the writer has not processed yet.
+    // Earlier writers either settle their real transaction or return while suspended. Neither
+    // waits inside this queue for the revalidation that follows it.
     return restored ? enqueue(readLatest) : readLatest();
   };
 
@@ -136,6 +143,9 @@ export function createIdbStore(authority, tab, revalidate) {
     /** @type {Authority["display"]} */
     let basis;
     let approved = [];
+    const guardBasis = () => new Map([...seen].map(([key, entry]) => [key, entry.text]));
+    /** @type {ReturnType<typeof guardBasis> | undefined} */
+    let pausedBasis;
     const planInside = (read, stage, head) => {
       basis = head;
       approved = [];
@@ -166,11 +176,16 @@ export function createIdbStore(authority, tab, revalidate) {
     if (owner) owner.intent = intent;
     /** @type {TransactionRun} */
     const run = () => {
+      if (needsRevalidation()) pausedBasis ??= guardBasis();
       busy++;
       notify();
       return enqueue(
         /** @type {TransactionRun} */ (
           async () => {
+            if (needsRevalidation()) {
+              pausedBasis ??= guardBasis();
+              return { result: "failed", value: null };
+            }
             if (reloadRequired || unavailable || (unknown && unknown !== intent))
               return { result: "failed", value: null };
             if (owner?.cancelled && unknown !== intent) {
@@ -183,7 +198,9 @@ export function createIdbStore(authority, tab, revalidate) {
               intent.connection = authority;
               intent.operation = authority.operation(
                 planInside,
-                new Map([...seen].map(([key, entry]) => [key, entry.text]))
+                pausedBasis ?? guardBasis(),
+                undefined,
+                () => !needsRevalidation() && !reloadRequired
               );
             }
             running = intent;
@@ -252,7 +269,7 @@ export function createIdbStore(authority, tab, revalidate) {
                 notify();
               }
               // A definite failure of a call nobody will repeat leaves an idle record that could never be used again.
-              if (!owner || owner.cancelled) {
+              if ((!owner || owner.cancelled) && error?.code !== "revalidation-required") {
                 if (unknown !== intent) release(intent);
               }
               return { result: error?.code === "conflict" && unknown !== intent ? "conflict" : "failed", value: null };
@@ -313,7 +330,7 @@ export function createIdbStore(authority, tab, revalidate) {
   let retrying = null;
   const retry = () =>
     (retrying ??= (async () => {
-      if (reloadRequired) return false;
+      if (reloadRequired || needsRevalidation()) return false;
       const uncertain = unknown;
       if (uncertain) {
         const job = uncertain.owner;
@@ -326,7 +343,7 @@ export function createIdbStore(authority, tab, revalidate) {
         settle(job, await job.run());
         if (unknown || reloadRequired) break;
       }
-      return !reloadRequired && !unknown && !waiting.size && !active.size && !unavailable;
+      return !reloadRequired && !needsRevalidation() && !unknown && !waiting.size && !active.size && !unavailable;
     })().finally(() => {
       retrying = null;
     }));
@@ -359,7 +376,7 @@ export function createIdbStore(authority, tab, revalidate) {
     if (active.get(id) === job) {
       active.delete(id);
       settle(job, result);
-      if (result === "ok" && waiting.size && !conflicts.size && !unknown && !reloadRequired)
+      if (result === "ok" && waiting.size && !conflicts.size && !unknown && !reloadRequired && !needsRevalidation())
         queueMicrotask(() => void retry());
     }
     return result;
@@ -394,6 +411,7 @@ export function createIdbStore(authority, tab, revalidate) {
       return display;
     },
     refresh,
+    requireRevalidation,
     /** @param {Authority} connection */
     async replaceAuthority(connection) {
       await enqueue(async () => {
@@ -424,7 +442,7 @@ export function createIdbStore(authority, tab, revalidate) {
     },
     unconfirmed: (/** @type {string} */ id) => unknown?.owner?.id === id,
     get held() {
-      return reloadRequired || unknown !== null;
+      return reloadRequired || needsRevalidation() || unknown !== null;
     },
     get recovery() {
       return reloadRequired ? "reload-required" : unknown && !unknown.owner ? "unconfirmed" : null;

@@ -1,0 +1,44 @@
+[
+  {
+    "mutation": "queue",
+    "path": "js/app/idb-store.js",
+    "exit": 1,
+    "assertions": 4,
+    "failed": [
+      "BFCache write queue preserves committed work and handles invalid restored authority",
+      "BFCache write queue preserves committed work and handles valid restored authority"
+    ]
+  },
+  {
+    "mutation": "head",
+    "path": "js/app/save-authority.js",
+    "exit": 1,
+    "assertions": 6,
+    "failed": [
+      "BFCache prepare continuation keeps durable intent and blocks head start for a direct write",
+      "BFCache prepare continuation keeps durable intent and blocks head start for a kept write",
+      "an explicit retry interrupted after its pending receipt read retains the same unknown operation"
+    ]
+  },
+  {
+    "mutation": "pagehide",
+    "path": "tests/browser/helpers/save-product.mjs",
+    "exit": 1,
+    "assertions": 8,
+    "failed": [
+      "BFCache write queue preserves committed work and handles invalid restored authority",
+      "BFCache write queue preserves committed work and handles valid restored authority",
+      "BFCache prepare continuation keeps durable intent and blocks head start for a direct write",
+      "BFCache prepare continuation keeps durable intent and blocks head start for a kept write"
+    ]
+  },
+  {
+    "mutation": "generation",
+    "path": "js/app/idb-store.js",
+    "exit": 1,
+    "assertions": 2,
+    "failed": [
+      "overlapping restorations hold writes even after an ordinary refresh and an earlier revalidation"
+    ]
+  }
+]
