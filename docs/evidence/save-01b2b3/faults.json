@@ -1,0 +1,99 @@
+{
+  "chromium": "156.0.8078.79",
+  "node": "v24.22.3",
+  "versionchange": {
+    "blocked": true,
+    "version": 2,
+    "closed": "versionchange",
+    "running": "unconfirmed",
+    "committed": "{\"scheme\":\"dark\"}"
+  },
+  "evidence": {
+    "normalSaves": 24,
+    "beforeClose": [
+      "committed"
+    ],
+    "restart": [
+      [
+        "committed",
+        "reassemble"
+      ]
+    ],
+    "revision": 24,
+    "denied": "evidence-full",
+    "limit": 256,
+    "total": 256,
+    "unresolvedPreserved": true,
+    "unchanged": true,
+    "plans": 0,
+    "afterExplicitAcknowledge": 256
+  },
+  "quota": {
+    "native-default": {
+      "estimate": {
+        "usage": 0,
+        "quota": 677201009,
+        "overrideActive": false,
+        "usageBreakdown": [
+          {
+            "storageType": "file_systems",
+            "usage": 0
+          },
+          {
+            "storageType": "indexeddb",
+            "usage": 0
+          },
+          {
+            "storageType": "cache_storage",
+            "usage": 0
+          },
+          {
+            "storageType": "service_workers",
+            "usage": 0
+          }
+        ]
+      },
+      "limitBytes": 12582912,
+      "attemptedBytes": 11796480,
+      "elapsedMs": 4300.099999999977,
+      "nativeErrors": [],
+      "failure": null,
+      "fallback": null
+    },
+    "engine-enforced-override": {
+      "estimate": {
+        "usage": 0,
+        "quota": 1048576,
+        "overrideActive": true,
+        "usageBreakdown": [
+          {
+            "storageType": "file_systems",
+            "usage": 0
+          },
+          {
+            "storageType": "indexeddb",
+            "usage": 0
+          },
+          {
+            "storageType": "cache_storage",
+            "usage": 0
+          },
+          {
+            "storageType": "service_workers",
+            "usage": 0
+          }
+        ]
+      },
+      "limitBytes": 2097152,
+      "attemptedBytes": 786432,
+      "elapsedMs": 280.4000000000233,
+      "nativeErrors": [
+        "QuotaExceededError",
+        "QuotaExceededError"
+      ],
+      "failure": "quota",
+      "unchangedOnFailure": true,
+      "fallback": null
+    }
+  }
+}
