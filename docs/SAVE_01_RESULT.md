@@ -34,3 +34,12 @@ Chromium 156.0.8078.79, Node 24.22.3, Playwright 1.63.0에서 `save-race`, `save
 | 원자적 완료, no-op, 성공 시점 | head put 이후 실제 abort·탭 종료에서 이전 head 유지. 완료 UI는 complete 이후 표시. 중복 완료는 revision 유지. 응답 유실에는 확인한 head만 반영 | PASS |
 | 원문·격리 | 읽지 못한 원문과 격리를 같은 쓰기 집합에 넣고 충돌·abort 시 함께 되돌림. 중복과 보존 한도 확인 | PASS |
 | 가져오기·다른 게임 | 손상 원문 병합, 최신 키 기반 교체, 경쟁에서 guard, 가져오기 응답 유실·abort, 전환 검사에서 타 게임 키 원문 유지 | PASS |
+
+## C2. 전환과 복구
+
+Chromium의 `save-migration`·`save-recovery` **28/28 통과**. `save-startup.js`는 신규 open의 versionchange abort를 확인한 경우만 DB 부재로 분류한다. 기존 DB의 head 손상·누락, marker 누락·손상, epoch 불일치, denied/blocked/version은 D 보류다. marker와 DB가 모두 없으면 신규 또는 양쪽 삭제를 누가 구분할 수 있는지에 관한 정보가 없다. [실행 기록](evidence/save-01c/c2-tests.txt)
+
+- **PASS** 임시 공유 lease는 전환 lock과 별개인 legacy 쓰기 lock을 쓴다. 폐기 후 직접·대기·retry 쓰기가 실패했고, lock 실패/미지원에서 비협력 legacy fallback이 열리지 않았다.
+- **PASS** 승인 시점 exact-raw 백업을 배타 lease 안에서 재대조하고, 저널 복구는 사본에만 적용했다. 동시 초기화와 두 migration 경쟁에서 승자만 남았다. abort·quota 주입·취소·재열기 실패·marker 기록 실패에서 원본을 유지했다. 초기화 완료 후 marker 실패는 자동 LS fallback을 열지 않았다.
+- **PASS** 마이그레이션 원본과 head를 같은 읽기 트랜잭션에서 각각 판정했다. 손상 head가 유효한 원본의 추출을 막지 않았고, marker와 어긋난 사본도 미채택 증거로 남았다. 복구 조회 자체는 사라진 DB를 생성하지 않았다. 늦은 구버전 LS 쓰기를 읽을 수 있는 시점에는 양쪽 원문을 보존하고 D에서 보류했다.
+- 정상 형식의 전체 상태가 과거로 복원되면 일관된 marker/epoch/revision 내부에 과거 복원을 검출할 외부 기준이 없다. 구버전 비협력 writer나 아직 전파되지 않은 값을 완전히 통제할 수 없다. 사용자 전환의 구버전 종료·정확한 외부 사본 요구가 남는다.
