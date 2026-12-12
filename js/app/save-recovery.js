@@ -1,0 +1,198 @@
+// Source/test entry only. A recovery request never uses the session's saving or refresh paths.
+import { readRecovery } from "./save-authority.js";
+import { SaveError } from "./save-head.js";
+import { inspectLegacySource, validMigrationSource } from "./save-migration.js";
+import { observeSaveMarker } from "./save-startup.js";
+import {
+  epochProblem,
+  headProblem,
+  issueForIntent,
+  legacyContents,
+  observation,
+  RECOVERY_FORMAT,
+  recoveryValue,
+} from "./save-recovery-format.js";
+
+const now = () => new Date().toISOString();
+const unavailable = (status, at, problem) => observation(status, at, "not-applicable", null, problem);
+
+/** @typedef {ReturnType<typeof import("./idb-store.js").createIdbStore>} IdBStore */
+/** @typedef {ReturnType<typeof import("./session.js").createSession>} Session */
+/** @typedef {{ store?: IdBStore, session?: Session, captureScreen?: () => {
+ *   game: ReturnType<ReturnType<typeof import("../ui/game.js").mountGame>["recoveryView"]>,
+ *   courseStep: number | null, courseFree: boolean,
+ * } | null, area: Parameters<typeof inspectLegacySource>[0] } &
+ * NonNullable<Parameters<typeof readRecovery>[0]>} RecoveryOptions */
+
+function observedRecord(value, at, shapeProblem, confirmed = false) {
+  const encoded = recoveryValue(value);
+  if (encoded.problem || shapeProblem)
+    return observation("invalid", at, "not-applicable", encoded.data, encoded.problem ?? shapeProblem);
+  return observation("read", at, confirmed ? "confirmed" : "structural-only", encoded.data);
+}
+
+/** @param {import("./save-recovery-format.js").Observation} record */
+function compareEpoch(record, peers) {
+  if (record.status !== "read") return record;
+  const problem = epochProblem(record.data.epoch, peers);
+  return problem ? { ...record, verification: "mismatch", problem } : record;
+}
+
+function observeMemory(session, captureScreen, at) {
+  if (!session) return unavailable("not-available", at, "no-live-session");
+  try {
+    const memory = session.memoryRecovery();
+    let screen = null;
+    let screenProblem = false;
+    try {
+      screen = captureScreen?.() ?? null;
+    } catch {
+      screenProblem = true;
+    }
+    const partial = screenProblem || memory.unavailableJobs.length > 0 || memory.operations.some(op => op.key === null);
+    const encoded = recoveryValue({ ...memory, screen, screenProblem }, true);
+    if (encoded.problem) return observation("invalid", at, "not-applicable", encoded.data, encoded.problem);
+    return observation(
+      partial ? "partial" : "read",
+      at,
+      "unconfirmed",
+      encoded.data,
+      partial ? "memory-input-unavailable" : ""
+    );
+  } catch {
+    return unavailable("unreadable", at, "memory-capture");
+  }
+}
+
+function readLocal(area) {
+  return { at: now(), legacy: inspectLegacySource(area), marker: observeSaveMarker(area) };
+}
+
+function observedLegacy(before, after) {
+  const firstRead = before.legacy.readable ? before : after;
+  const other = firstRead === before ? after : before;
+  const {
+    at,
+    legacy: { raw, failures, readable, listed },
+  } = firstRead;
+  if (!readable) return unavailable("unreadable", at, "source-denied");
+  const failed = new Set([...failures, ...other.legacy.failures].map(issue => issue.key));
+  const complete = !failed.size && other.legacy.readable;
+  const keys = [...new Set([...Object.keys(raw), ...Object.keys(other.legacy.raw)])].filter(
+    key =>
+      !failed.has(key) &&
+      raw[key] !== other.legacy.raw[key] &&
+      ((Object.hasOwn(raw, key) && Object.hasOwn(other.legacy.raw, key)) || (listed && other.legacy.listed))
+  );
+  const changed =
+    keys.length > 0 || [...failures, ...other.legacy.failures].some(issue => issue.problem === "source-changed");
+  const state = changed ? "changed" : complete ? "same" : "unconfirmed";
+  const contents = legacyContents(raw);
+  const data = {
+    raw,
+    ...contents,
+    listed,
+    failures,
+    recheck: { observedAt: other.at, state, keys, failures: other.legacy.failures },
+  };
+  if (state !== "same")
+    return observation("partial", at, "unconfirmed", data, changed ? "source-changed" : "source-partial");
+  return contents.invalidKeys.length
+    ? observation("invalid", at, "not-applicable", data, "source-value")
+    : observation("read", at, "structural-only", data);
+}
+
+function observedMarker(before, after, peers) {
+  const firstRead = before.marker.reading.state === "denied" ? after : before;
+  const other = firstRead === before ? after : before;
+  const { at, marker } = firstRead;
+  const { text, reading } = marker;
+  if (reading.state === "denied") return unavailable("unreadable", at, "marker-denied");
+  const denied = other.marker.reading.state === "denied";
+  const recheck = { observedAt: other.at, text: other.marker.text, state: denied ? "denied" : "compared" };
+  const data = { text, reading, recheck };
+  if (denied || other.marker.text !== text)
+    return observation("partial", at, "unconfirmed", data, denied ? "marker-partial" : "marker-changed");
+  if (reading.state === "absent") return observation("absent", at, "not-applicable", data, "marker-absent");
+  if (reading.state === "invalid") return observation("invalid", at, "not-applicable", data, "marker-format");
+  const mismatch = epochProblem(reading.epoch, peers);
+  return observation("read", at, mismatch ? "mismatch" : "structural-only", data, mismatch);
+}
+
+/**
+ * Memory and the last confirmed projection are copied before the first asynchronous request.
+ * An independent IDB snapshot sits between two localStorage samples. There is no shared transaction.
+ * @param {RecoveryOptions} input
+ */
+export async function snapshotRecovery({ area, store, session, captureScreen, ...options }) {
+  const capturedAt = now();
+  const memory = observeMemory(session, captureScreen, capturedAt);
+  const lastConfirmedHead = store
+    ? observedRecord(store.display, store.confirmedAt, headProblem(store.display), true)
+    : unavailable("not-available", capturedAt, "no-confirmed-head");
+
+  const before = readLocal(area);
+  let records;
+  let failure;
+  try {
+    records = await readRecovery(options);
+  } catch (error) {
+    failure = error instanceof SaveError ? error.code : "open";
+  }
+  const idbAt = now();
+  const after = readLocal(area);
+
+  const absent = failure === "absent";
+  const notRead = key =>
+    unavailable(
+      absent ? "absent" : "unreadable",
+      idbAt,
+      absent ? "database-absent" : (failure ?? records.problems[key])
+    );
+
+  const observedHead =
+    !records || records.problems.head
+      ? notRead("head")
+      : !records.headPresent
+        ? unavailable("absent", idbAt, "missing-head")
+        : observedRecord(records.head, idbAt, headProblem(records.head));
+  const migrationSource =
+    !records || records.problems.source
+      ? notRead("source")
+      : !records.sourcePresent
+        ? unavailable("absent", idbAt, "source-missing")
+        : observedRecord(records.source, idbAt, validMigrationSource(records.source) ? "" : "source-format");
+  const checked = observedHead.status === "read" ? observedHead.data : null;
+  const original = migrationSource.status === "read" ? migrationSource.data : null;
+  const marker = observedMarker(before, after, [checked?.epoch, original?.epoch]);
+  const markerEpoch = marker.status === "read" ? marker.data.reading.epoch : null;
+  let intents;
+  if (!records || (records.problems.intents && !records.intents.length)) intents = notRead("intents");
+  else {
+    const data = records.intents.map(({ key, value }) => {
+      const encoded = recoveryValue(value);
+      const result = encoded.problem
+        ? { verification: "not-applicable", problem: encoded.problem }
+        : issueForIntent(key, value, checked);
+      return { key, value: encoded.data, ...result };
+    });
+    const problem = records.problems.intents;
+    intents = problem
+      ? observation("partial", idbAt, "unconfirmed", data, problem)
+      : data.some(entry => entry.problem)
+        ? observation("invalid", idbAt, "mismatch", data, "evidence-damaged")
+        : observation("read", idbAt, checked ? "structural-only" : "unconfirmed", data);
+  }
+  return {
+    format: RECOVERY_FORMAT,
+    version: 1,
+    capturedAt,
+    lastConfirmedHead,
+    observedHead: compareEpoch(observedHead, [original?.epoch, markerEpoch]),
+    migrationSource: compareEpoch(migrationSource, [checked?.epoch, markerEpoch]),
+    legacy: observedLegacy(before, after),
+    marker,
+    intents,
+    memory,
+  };
+}

@@ -1,9 +1,10 @@
 // Test-only startup composition. The ordinary main.js entry never imports this module.
 import { createIdbStore } from "./idb-store.js";
 import { openAuthority, readRecovery, SAVE_DB } from "./save-authority.js";
-import { checkedHead, fail, identifier, SaveError } from "./save-head.js";
-import { captureLegacySource, sameRaw, validSource } from "./save-migration.js";
+import { checkedHead, fail, SaveError } from "./save-head.js";
+import { captureLegacySource, sameRaw, validMigrationSource, validSource } from "./save-migration.js";
 import { enterLegacy, inspectSaveStartup, readSaveMarker } from "./save-startup.js";
+import { snapshotRecovery } from "./save-recovery.js";
 
 const originalRaw = (source, epoch) =>
   source?.format === 1 && source.epoch === epoch && validSource(source.raw) ? Object.freeze(source.raw) : null;
@@ -12,23 +13,10 @@ const originalRaw = (source, epoch) =>
 /** @typedef {{ area: Storage | null, locks: LockManager | null, tab: string } &
  * NonNullable<Parameters<typeof inspectSaveStartup>[1]>} StartupOptions */
 
-const recordKeys = (value, keys) =>
-  value !== null &&
-  typeof value === "object" &&
-  Object.getPrototypeOf(value) === Object.prototype &&
-  Object.keys(value).length === keys.length &&
-  keys.every(key => Object.hasOwn(value, key));
-
 /** Strictly judge a raw migration-source record without reference to the head or the marker. */
 function judgeSource(value) {
   if (value === undefined) return { problem: "source-missing" };
-  if (
-    !recordKeys(value, ["format", "epoch", "raw"]) ||
-    value.format !== 1 ||
-    !identifier(value.epoch) ||
-    !validSource(value.raw)
-  )
-    return { problem: "source-format" };
+  if (!validMigrationSource(value)) return { problem: "source-format" };
   return { epoch: value.epoch, raw: Object.freeze(value.raw) };
 }
 
@@ -54,8 +42,8 @@ async function readIdbCopy({ area, factory, deadline }) {
   } catch (error) {
     return { idb: null, idbFailure: error instanceof SaveError ? error.code : "open" };
   }
-  const source = judgeSource(records.source);
-  const head = judgeHead(records.head);
+  const source = records.problems.source ? { problem: records.problems.source } : judgeSource(records.source);
+  const head = records.problems.head ? { problem: records.problems.head } : judgeHead(records.head);
   const marker = readSaveMarker(area);
   let mismatch = null;
   if (!("epoch" in source)) mismatch = "source-unusable";
@@ -94,6 +82,7 @@ function held(input, evidence, reason) {
     kind: /** @type {const} */ ("hold"),
     evidence,
     reason,
+    snapshotRecovery: () => snapshotRecovery(input),
     async readCopies() {
       let legacy = null;
       try {

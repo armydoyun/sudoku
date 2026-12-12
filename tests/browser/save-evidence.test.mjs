@@ -469,12 +469,17 @@ test("reload-required 뒤 이전 Game은 덮어쓰지 못하고, 복구 내보�
     page,
     `
     const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
-    const { snapshotBackup, snapshotRecovery } = await import("/js/app/backup.js");
+    const { snapshotBackup } = await import("/js/app/backup.js");
+    const { snapshotRecovery } = await import("/js/app/save-recovery.js");
+    const { readRecoveryFile } = await import("/js/app/save-recovery-format.js");
+    const { createMigratedAuthority, SAVE_DB } = await import("/js/app/save-authority.js");
     const { readBackup } = await import("/js/core/backup.js");
     const { LEVELS } = await import("/js/core/difficulty.js");
     const { initial } = window.lab;
-    const db = await open({ name: "ev13", initial: initial(), deadline: 300 });
-    const peer = await open({ name: "ev13", tab: "B" });
+    const db = await createMigratedAuthority({
+      initial: initial(), original: { [K.records]: "{}" }, epoch: "epoch", tab: "A", deadline: 300,
+    });
+    const peer = await open({ name: SAVE_DB, tab: "B" });
     const { store, session } = idbSession(db, "A");
     await afterDirty(store);
     const game = session.saved();
@@ -500,11 +505,9 @@ test("reload-required 뒤 이전 Game은 덮어쓰지 못하고, 복구 내보�
     // backup overlay is omitted while held (it would resurrect stale memory over the new head)
     const data = {};
     session.overlayBackup(data);
+    const exported = await snapshotRecovery({ area: localStorage, store, session });
+    const file = readRecoveryFile(JSON.stringify(exported));
     const backup = await snapshotBackup(store, session.overlayBackup);
-    const exported = await snapshotRecovery(store, session.memoryRecovery(), {
-      migrationSource: { [K.records]: "{}" },
-    });
-    const file = JSON.parse(JSON.stringify(exported));
     return {
       retried, recovery, barrier: barrier.result, same: JSON.stringify(headBefore) === JSON.stringify(headAfter),
       overlay: Object.keys(data), complete: backup.complete,
@@ -518,14 +521,13 @@ test("reload-required 뒤 이전 Game은 덮어쓰지 못하고, 복구 내보�
   assert.deepEqual(r.overlay, []);
   assert.equal(r.complete, false);
   assert.equal(r.file.format, "sudoku-recovery");
-  assert.deepEqual(r.file.limits, ["memory-lost-on-exit", "not-a-backup", "histories-not-merged"]);
-  // three separate pieces of evidence: confirmed IDB copy, migration source, and the unsaved memory
-  assert.equal(JSON.parse(r.file.idb.raw["sudoku.current"]).elapsed, r.diskElapsed);
-  assert.equal(r.file.idb.raw["sudoku.settings"], '{"scheme":"light"}');
-  assert.equal(r.file.memory.current.elapsed, 5555);
-  assert.equal(r.file.migrationSource["sudoku.records"], "{}");
-  assert.equal(r.file.idb.revision.n, 1); // only the other tab's commit
-  assert.notEqual(r.file.memory.current.elapsed, r.diskCurrent);
+  assert.equal(r.file.lastConfirmedHead.data.rev.n, 0);
+  assert.equal(JSON.parse(r.file.observedHead.data.raw["sudoku.current"]).elapsed, r.diskElapsed);
+  assert.equal(r.file.observedHead.data.raw["sudoku.settings"], '{"scheme":"light"}');
+  assert.equal(r.file.memory.data.current.elapsed, 5555);
+  assert.equal(r.file.migrationSource.data.raw["sudoku.records"], "{}");
+  assert.equal(r.file.observedHead.data.rev.n, 1); // only the other tab's commit
+  assert.notEqual(r.file.memory.data.current.elapsed, r.diskCurrent);
   assert.equal(r.accepted.ok, false); // not importable as a v1/v2 backup
 });
 

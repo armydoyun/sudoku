@@ -1,0 +1,365 @@
+// File-only rules. Verification checks the exported evidence and its internal relationships.
+import { KEYS, parseStored } from "./storage.js";
+import { isJournal, isRevision } from "./store.js";
+import { checkedHead, gameKey, identifier, INTENT, intentProblem, judgeIntent, SaveError } from "./save-head.js";
+import { validMigrationSource, validSource } from "./save-migration.js";
+import { judgeSaveMarker } from "./save-startup.js";
+
+export const RECOVERY_FORMAT = "sudoku-recovery";
+const SOURCES = ["lastConfirmedHead", "observedHead", "migrationSource", "legacy", "marker", "intents", "memory"];
+const STATUSES = ["read", "absent", "unreadable", "invalid", "partial", "not-available"];
+const VERIFICATIONS = ["confirmed", "structural-only", "unconfirmed", "mismatch", "not-applicable"];
+const EMPTY = ["absent", "unreadable", "not-available"];
+const plain = value => value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
+const isoTime = value =>
+  typeof value === "string" && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+const matching = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** @typedef {{ status: string, observedAt: string, verification: string, data: any, problem?: string }} Observation */
+/** @returns {Observation} */
+export const observation = (status, observedAt, verification, data, problem = "") => ({
+  status,
+  observedAt,
+  verification,
+  data,
+  ...(problem ? { problem } : {}),
+});
+
+/**
+ * Snapshot JSON values without invoking toJSON, converting a structured-clone type, or erasing values.
+ * A non-JSON record carries only text that can be recovered and the paths where its representation failed.
+ * @param {unknown} value
+ * @param {boolean} [allowSharing] Memory is a value projection, so shared references have no file semantics.
+ */
+export function recoveryValue(value, allowSharing = false) {
+  /** @type {{path: (string | number)[], text: string}[]} */
+  const rawStrings = [];
+  /** @type {{path: (string | number)[], problem: string}[]} */
+  const omissions = [];
+  const seen = new WeakSet();
+  let remaining = 50_000;
+  const omit = (path, problem) => {
+    omissions.push({ path, problem });
+    return null;
+  };
+  /** @param {any} item @param {(string | number)[]} path @returns {any} */
+  const copy = (item, path) => {
+    if (--remaining < 0 || path.length > 64) return omit(path, "structure-limit");
+    if (typeof item === "string") {
+      rawStrings.push({ path, text: item });
+      return item;
+    }
+    if (item === null || typeof item === "boolean") return item;
+    if (typeof item === "number" && Number.isFinite(item) && !Object.is(item, -0)) return item;
+    if (typeof item !== "object") return omit(path, typeof item);
+    if (seen.has(item)) return omit(path, "reference");
+    seen.add(item);
+    const array = Array.isArray(item);
+    if (!array && !plain(item)) return omit(path, "structured-type");
+    if (array && Object.keys(item).length !== item.length) omit(path, "array-shape");
+    const entries = [];
+    for (const key of Object.keys(item)) {
+      if (remaining <= 0) {
+        omit(path, "structure-limit");
+        break;
+      }
+      const index = Number(key);
+      if (array && (!Number.isInteger(index) || String(index) !== key || index >= item.length || index < 0)) {
+        omit([...path, key], "array-property");
+        copy(item[key], [...path, key]);
+        continue;
+      }
+      entries.push([key, copy(item[key], [...path, array ? index : key])]);
+    }
+    if (allowSharing) seen.delete(item);
+    return array ? entries.map(([, item]) => item) : Object.fromEntries(entries);
+  };
+  const data = copy(value, []);
+  return omissions.length ? { data: { rawStrings, omissions }, problem: "non-json" } : { data };
+}
+
+export function headProblem(value) {
+  try {
+    checkedHead(value, undefined, true);
+    return "";
+  } catch (error) {
+    return error instanceof SaveError ? error.code : "format";
+  }
+}
+
+// A valid observation may still conflict with another observed epoch.
+export const epochProblem = (epoch, peers) => (peers.some(peer => peer && peer !== epoch) ? "epoch-mismatch" : "");
+
+export function issueForIntent(key, value, head) {
+  const { intent, problem } = judgeIntent(value);
+  if (!intent || key !== INTENT + intent.id)
+    return { verification: "not-applicable", problem: problem ?? "evidence-key" };
+  if (!head) return { verification: "unconfirmed" };
+  const crossProblem = intentProblem(intent, { id: intent.id, epoch: head.epoch, head });
+  const hasReceipt = head.receipt?.id === intent.id;
+  if (crossProblem || (hasReceipt && (intent.state !== "committed" || intent.rev.n !== head.rev.n)))
+    return { verification: "mismatch", problem: crossProblem ?? "evidence-receipt" };
+  return {
+    verification: hasReceipt ? "confirmed" : intent.state === "pending" ? "unconfirmed" : "structural-only",
+  };
+}
+
+export function legacyContents(raw) {
+  const rev = parseStored(raw[KEYS.rev] ?? null);
+  const revision = isRevision(rev.value) ? { n: rev.value.n, tab: rev.value.tab } : null;
+  const invalidKeys = Object.entries(raw)
+    .filter(([key, text]) => {
+      if (key === KEYS.rev) return revision === null;
+      const parsed = parseStored(text);
+      return parsed.state === "corrupt" || (key === KEYS.journal && !isJournal(parsed.value));
+    })
+    .map(([key]) => key);
+  return { revision, invalidKeys };
+}
+
+const fallback = data =>
+  plain(data) &&
+  Array.isArray(data.rawStrings) &&
+  Array.isArray(data.omissions) &&
+  data.omissions.length > 0 &&
+  [...data.rawStrings, ...data.omissions].every(
+    entry =>
+      plain(entry) &&
+      Array.isArray(entry.path) &&
+      entry.path.every(part => typeof part === "string" || (Number.isSafeInteger(part) && part >= 0))
+  ) &&
+  data.rawStrings.every(entry => typeof entry.text === "string") &&
+  data.omissions.every(entry => typeof entry.problem === "string");
+const inspected = value => ["read", "invalid", "partial"].includes(value.status);
+const expectedState = (value, status, verification, problem) =>
+  value.status === status && value.verification === verification && (value.problem ?? "") === (problem ?? "");
+const recordMatches = (source, problem, epochMismatch, confirmed = false) =>
+  !inspected(source) ||
+  (source.problem === "non-json"
+    ? expectedState(source, "invalid", "not-applicable", "non-json") && fallback(source.data)
+    : problem
+      ? expectedState(source, "invalid", "not-applicable", problem)
+      : expectedState(
+          source,
+          "read",
+          epochMismatch ? "mismatch" : confirmed ? "confirmed" : "structural-only",
+          epochMismatch
+        ));
+
+const useEpoch = source => (source.status === "read" ? source.data.epoch : null);
+const uniqueStrings = list =>
+  Array.isArray(list) && list.every(item => typeof item === "string") && new Set(list).size === list.length;
+const sourceKey = key => gameKey(key) || key === KEYS.rev || key === KEYS.journal;
+const storedFailure = entry =>
+  plain(entry) &&
+  (entry.key === null || sourceKey(entry.key)) &&
+  ["source-denied", "source-changed"].includes(entry.problem);
+
+function validLegacy(source) {
+  if (!inspected(source)) return ["unreadable"].includes(source.status);
+  const { data } = source;
+  if (
+    !plain(data) ||
+    !validSource(data.raw) ||
+    typeof data.listed !== "boolean" ||
+    !Array.isArray(data.failures) ||
+    !data.failures.every(storedFailure)
+  )
+    return false;
+  const { revision, invalidKeys } = legacyContents(data.raw);
+  const { recheck } = data;
+  if (
+    !matching(data.revision, revision) ||
+    !matching(data.invalidKeys, invalidKeys) ||
+    !plain(recheck) ||
+    !isoTime(recheck.observedAt) ||
+    !["same", "changed", "unconfirmed"].includes(recheck.state) ||
+    !uniqueStrings(recheck.keys) ||
+    !recheck.keys.every(sourceKey) ||
+    !Array.isArray(recheck.failures) ||
+    !recheck.failures.every(storedFailure)
+  )
+    return false;
+  if (recheck.state !== "changed" && recheck.keys.length) return false;
+  if (recheck.state === "changed") return expectedState(source, "partial", "unconfirmed", "source-changed");
+  if (recheck.state === "unconfirmed") return expectedState(source, "partial", "unconfirmed", "source-partial");
+  return (
+    !data.failures.length &&
+    !recheck.failures.length &&
+    data.listed &&
+    (invalidKeys.length
+      ? expectedState(source, "invalid", "not-applicable", "source-value")
+      : expectedState(source, "read", "structural-only", ""))
+  );
+}
+
+function validMarker(source, epochs) {
+  if (source.status === "unreadable") return true;
+  const { data } = source;
+  if (
+    !plain(data) ||
+    !(data.text === null || typeof data.text === "string") ||
+    !matching(data.reading, judgeSaveMarker(data.text))
+  )
+    return false;
+  const second = data.recheck;
+  if (!plain(second) || !isoTime(second.observedAt) || !(second.text === null || typeof second.text === "string"))
+    return false;
+  if (second.state === "denied")
+    return second.text === null && expectedState(source, "partial", "unconfirmed", "marker-partial");
+  if (second.state !== "compared") return false;
+  if (second.text !== data.text) return expectedState(source, "partial", "unconfirmed", "marker-changed");
+  if (data.reading.state === "absent") return expectedState(source, "absent", "not-applicable", "marker-absent");
+  if (data.reading.state === "invalid") return expectedState(source, "invalid", "not-applicable", "marker-format");
+  const problem = epochProblem(data.reading.epoch, epochs);
+  return expectedState(source, "read", problem ? "mismatch" : "structural-only", problem);
+}
+
+function validIntents(source, head) {
+  if (!inspected(source)) return ["unreadable", "absent"].includes(source.status);
+  const { data } = source;
+  if (!Array.isArray(data) || !uniqueStrings(data.map(entry => entry?.key))) return false;
+  let damaged = false;
+  for (const entry of data) {
+    if (!entry.key.startsWith(INTENT) || !Object.hasOwn(entry, "value")) return false;
+    if (entry.problem === "non-json") {
+      if (entry.verification !== "not-applicable" || !fallback(entry.value)) return false;
+    } else {
+      const expected = issueForIntent(entry.key, entry.value, head);
+      if (entry.verification !== expected.verification || entry.problem !== expected.problem) return false;
+    }
+    damaged ||= Boolean(entry.problem);
+  }
+  if (source.status === "partial") return source.verification === "unconfirmed" && Boolean(source.problem);
+  if (damaged) return expectedState(source, "invalid", "mismatch", "evidence-damaged");
+  return expectedState(source, "read", head ? "structural-only" : "unconfirmed", "");
+}
+
+function validMemory(source) {
+  if (!inspected(source)) return ["not-available", "unreadable"].includes(source.status);
+  const { data } = source;
+  if (source.problem === "non-json")
+    return expectedState(source, "invalid", "not-applicable", "non-json") && fallback(data);
+  if (
+    !plain(data) ||
+    !uniqueStrings(data.pending) ||
+    !uniqueStrings(data.pendingJobs) ||
+    !uniqueStrings(data.unavailableJobs) ||
+    !plain(data.practice) ||
+    !Array.isArray(data.finishes) ||
+    !Array.isArray(data.operations) ||
+    !Array.isArray(data.protectedRaw) ||
+    !Object.hasOwn(data, "screen") ||
+    !Object.hasOwn(data, "course")
+  )
+    return false;
+  const slots = { [KEYS.settings]: "settings", [KEYS.current]: "current", [KEYS.quiz]: "quiz" };
+  if (
+    !Object.values(slots).every(slot => Object.hasOwn(data, slot)) ||
+    Object.entries(slots).some(([key, slot]) => !data.pending.includes(key) && data[slot] !== null)
+  )
+    return false;
+  const practice = Object.keys(data.practice);
+  if (
+    !practice.every(
+      key => gameKey(key) && (key.startsWith(KEYS.practice + ".") || key.startsWith(KEYS.tutorial + "."))
+    ) ||
+    !matching(data.pending.filter(key => !Object.hasOwn(slots, key)).sort(), practice.sort()) ||
+    !data.pending.every(key => data.pendingJobs.includes(key))
+  )
+    return false;
+  if (
+    !data.operations.every(
+      op =>
+        plain(op) &&
+        identifier(op.id) &&
+        (op.key === null || typeof op.key === "string") &&
+        typeof op.state === "string"
+    ) ||
+    !uniqueStrings(data.operations.map(op => op.id)) ||
+    !data.finishes.every(
+      finish =>
+        plain(finish) &&
+        typeof finish.id === "string" &&
+        ["unsaved", "unconfirmed"].includes(finish.state) &&
+        plain(finish.game) &&
+        (finish.stage === null || Number.isInteger(finish.stage)) &&
+        Number.isFinite(finish.completedAt) &&
+        (!Object.hasOwn(finish, "operationId") ||
+          data.operations.some(op => op.id === finish.operationId && op.key === "finish:" + finish.id))
+    ) ||
+    !data.protectedRaw.every(
+      item => plain(item) && gameKey(item.key) && typeof item.text === "string" && typeof item.reason === "string"
+    )
+  )
+    return false;
+  const unavailable = data.pendingJobs.filter(
+    key => !data.pending.includes(key) && !data.finishes.some(finish => key === "finish:" + finish.id)
+  );
+  if (!matching(unavailable, data.unavailableJobs)) return false;
+  const partial = unavailable.length || data.operations.some(op => op.key === null) || data.screenProblem === true;
+  return expectedState(source, partial ? "partial" : "read", "unconfirmed", partial ? "memory-input-unavailable" : "");
+}
+
+/** Read a file independently of the live sources and check its internal format and evidence. @param {string} text */
+export function readRecoveryFile(text) {
+  try {
+    const file = JSON.parse(text);
+    if (
+      !plain(file) ||
+      file.format !== RECOVERY_FORMAT ||
+      file.version !== 1 ||
+      !isoTime(file.capturedAt) ||
+      Object.keys(file).length !== SOURCES.length + 3
+    )
+      return null;
+    for (const name of SOURCES) {
+      const entry = file[name];
+      if (
+        !plain(entry) ||
+        !STATUSES.includes(entry.status) ||
+        !VERIFICATIONS.includes(entry.verification) ||
+        !isoTime(entry.observedAt) ||
+        !Object.hasOwn(entry, "data") ||
+        (entry.status !== "read" && (typeof entry.problem !== "string" || !entry.problem))
+      )
+        return null;
+      if (
+        EMPTY.includes(entry.status) &&
+        (entry.verification !== "not-applicable" ||
+          (entry.data !== null && !(name === "marker" && entry.status === "absent")))
+      )
+        return null;
+    }
+    const { lastConfirmedHead, observedHead, migrationSource, legacy, marker, intents, memory } = file;
+    const markerEpoch = marker.status === "read" ? marker.data?.reading?.epoch : null;
+    const observedEpoch = useEpoch(observedHead);
+    const sourceEpoch = useEpoch(migrationSource);
+    const lastProblem = inspected(lastConfirmedHead) ? headProblem(lastConfirmedHead.data) : "";
+    const observedProblem = inspected(observedHead) ? headProblem(observedHead.data) : "";
+    if (
+      !recordMatches(lastConfirmedHead, lastProblem, "", true) ||
+      !["read", "invalid", "unreadable", "not-available"].includes(lastConfirmedHead.status) ||
+      !recordMatches(
+        observedHead,
+        observedProblem,
+        epochProblem(observedEpoch, observedEpoch ? [markerEpoch, sourceEpoch] : [])
+      ) ||
+      observedHead.status === "not-available" ||
+      !recordMatches(
+        migrationSource,
+        validMigrationSource(migrationSource.data) ? "" : "source-format",
+        epochProblem(sourceEpoch, sourceEpoch ? [markerEpoch, observedEpoch] : [])
+      ) ||
+      migrationSource.status === "not-available" ||
+      !validLegacy(legacy) ||
+      !validMarker(marker, [observedEpoch, sourceEpoch]) ||
+      !validIntents(intents, observedHead.status === "read" ? observedHead.data : null) ||
+      !validMemory(memory)
+    )
+      return null;
+    return file;
+  } catch {
+    return null;
+  }
+}

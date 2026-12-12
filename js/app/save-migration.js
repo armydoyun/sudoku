@@ -1,6 +1,6 @@
 // Explicit, source-only transition. The original localStorage game keys are never written here.
 import { createMigratedAuthority, openAuthority, SAVE_DB } from "./save-authority.js";
-import { fail, gameKey, SaveError } from "./save-head.js";
+import { fail, gameKey, identifier, SaveError } from "./save-head.js";
 import { inspectSaveStartup, readSaveMarker, SAVE_MARKER } from "./save-startup.js";
 import { TRANSITION_LOCK } from "./save-transition.js";
 import { KEYS, parseStored } from "./storage.js";
@@ -80,6 +80,15 @@ export const validSource = raw =>
   typeof raw === "object" &&
   Object.getPrototypeOf(raw) === Object.prototype &&
   Object.entries(raw).every(([key, text]) => sourceKey(key) && typeof text === "string");
+
+export const validMigrationSource = value =>
+  value !== null &&
+  typeof value === "object" &&
+  Object.getPrototypeOf(value) === Object.prototype &&
+  Object.keys(value).length === 3 &&
+  value.format === 1 &&
+  identifier(value.epoch) &&
+  validSource(value.raw);
 
 export const sameRaw = (left, right) =>
   Object.keys(left).length === Object.keys(right).length &&
