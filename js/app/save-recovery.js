@@ -12,6 +12,7 @@ import {
   legacyContents,
   observation,
   RECOVERY_FORMAT,
+  recoveryMemoryValue,
   recoveryValue,
 } from "./save-recovery-format.js";
 
@@ -58,8 +59,12 @@ function observeMemory(session, captureScreen, at) {
       screenState === "unreadable" ||
       memory.unavailableJobs.length > 0 ||
       memory.operations.some(op => op.key === null);
-    const encoded = recoveryValue({ ...memory, screen, screenState }, true);
-    if (encoded.problem) return observation("invalid", at, "not-applicable", encoded.data, encoded.problem);
+    // Preserve pending keys and small values before the histories of the games.
+    const { current, practice, finishes, protectedRaw, ...summary } = memory;
+    const encoded = recoveryMemoryValue({ ...summary, screenState, protectedRaw, current, practice, finishes, screen });
+    if (encoded.problem === "non-json")
+      return observation("invalid", at, "not-applicable", encoded.data, encoded.problem);
+    if (encoded.problem) return observation("partial", at, "unconfirmed", encoded.data, encoded.problem);
     return observation(
       partial ? "partial" : "read",
       at,

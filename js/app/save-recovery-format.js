@@ -29,9 +29,8 @@ export const observation = (status, observedAt, verification, data, problem = ""
  * Snapshot JSON values without invoking toJSON, converting a structured-clone type, or erasing values.
  * A non-JSON record carries only text that can be recovered and the paths where its representation failed.
  * @param {unknown} value
- * @param {boolean} [allowSharing] Memory is a value projection, so shared references have no file semantics.
  */
-export function recoveryValue(value, allowSharing = false) {
+export function recoveryValue(value) {
   /** @type {{path: (string | number)[], text: string}[]} */
   const rawStrings = [];
   /** @type {{path: (string | number)[], problem: string}[]} */
@@ -71,11 +70,98 @@ export function recoveryValue(value, allowSharing = false) {
       }
       entries.push([key, copy(item[key], [...path, array ? index : key])]);
     }
-    if (allowSharing) seen.delete(item);
     return array ? entries.map(([, item]) => item) : Object.fromEntries(entries);
   };
   const data = copy(value, []);
   return omissions.length ? { data: { rawStrings, omissions }, problem: "non-json" } : { data };
+}
+
+/** @typedef {(string | number)[]} RecoveryPath */
+/** @typedef {{path: RecoveryPath, problem: string, remainingItems?: number, remainingKeys?: number}} MemoryOmission */
+const memoryLimits = ["size-limit", "depth-limit"];
+const memoryProblem = omissions =>
+  omissions.some(entry => !memoryLimits.includes(entry.problem)) ? "non-json" : "memory-structure-limit";
+const OMITTED = Symbol();
+
+/**
+ * Retain a bounded JSON projection of the already detached memory. Charge JSON code units (including keys and
+ * punctuation), so many small history entries do not exhaust an unrelated node count. Shared values are copied
+ * separately. Omitted object fields are absent and incomplete arrays keep their original prefix.
+ * @param {Record<string, unknown>} value
+ */
+export function recoveryMemoryValue(value) {
+  let remaining = 512 * 1024;
+  const ancestors = new WeakSet();
+  /** @type {MemoryOmission[]} */
+  const omissions = [];
+  const spend = size => {
+    if (size > remaining) return false;
+    remaining -= size;
+    return true;
+  };
+  /** @param {RecoveryPath} path @param {string} problem */
+  const omit = (path, problem) => {
+    omissions.push({ path, problem });
+    return OMITTED;
+  };
+
+  /** @param {any} item @param {RecoveryPath} path @returns {any} */
+  const copy = (item, path) => {
+    if (path.length > 64) return omit(path, "depth-limit");
+    if (item === null || ["string", "boolean", "number"].includes(typeof item)) {
+      if (typeof item === "number" && (!Number.isFinite(item) || Object.is(item, -0))) return omit(path, "number");
+      // Don't stringify a single string that already exceeds the remaining budget before escaping.
+      const fits = !(typeof item === "string" && item.length > remaining) && spend(JSON.stringify(item).length);
+      return fits ? item : omit(path, "size-limit");
+    }
+    if (typeof item !== "object") return omit(path, typeof item);
+    if (ancestors.has(item)) return omit(path, "reference");
+    const array = Array.isArray(item);
+    if (!array && !plain(item)) return omit(path, "structured-type");
+    if (!spend(2)) return omit(path, "size-limit");
+    ancestors.add(item);
+    const result = array ? copyArray(item, path) : copyObject(item, path);
+    ancestors.delete(item);
+    return result;
+  };
+
+  /** @param {any[]} list @param {RecoveryPath} path */
+  const copyArray = (list, path) => {
+    const prefix = [];
+    for (let index = 0; index < list.length; index++) {
+      const at = [...path, index];
+      const entry = !Object.hasOwn(list, index)
+        ? omit(at, "array-shape")
+        : !spend(1)
+          ? omit(at, "size-limit")
+          : copy(list[index], at);
+      if (entry === OMITTED) {
+        omissions.at(-1).remainingItems = list.length - index;
+        return prefix;
+      }
+      prefix.push(entry);
+    }
+    if (Object.keys(list).length !== list.length) omit(path, "array-property");
+    return prefix;
+  };
+
+  /** @param {Record<string, unknown>} record @param {RecoveryPath} path */
+  const copyObject = (record, path) => {
+    const keys = Object.keys(record);
+    const entries = [];
+    for (const [index, key] of keys.entries()) {
+      if (key.length > remaining || !spend(JSON.stringify(key).length + 2)) {
+        omissions.push({ path, problem: "size-limit", remainingKeys: keys.length - index });
+        break;
+      }
+      const entry = copy(record[key], [...path, key]);
+      if (entry !== OMITTED) entries.push([key, entry]);
+    }
+    return Object.fromEntries(entries);
+  };
+
+  const retained = copy(value, []);
+  return omissions.length ? { data: { retained, omissions }, problem: memoryProblem(omissions) } : { data: retained };
 }
 
 export function headProblem(value) {
@@ -129,17 +215,14 @@ export function legacyChanges(first, second) {
   return { keys, changed: keys.length > 0 || failures.some(issue => issue.problem === "source-changed") };
 }
 
+const validPath = path =>
+  Array.isArray(path) && path.every(part => typeof part === "string" || (Number.isSafeInteger(part) && part >= 0));
 const fallback = data =>
   plain(data) &&
   Array.isArray(data.rawStrings) &&
   Array.isArray(data.omissions) &&
   data.omissions.length > 0 &&
-  [...data.rawStrings, ...data.omissions].every(
-    entry =>
-      plain(entry) &&
-      Array.isArray(entry.path) &&
-      entry.path.every(part => typeof part === "string" || (Number.isSafeInteger(part) && part >= 0))
-  ) &&
+  [...data.rawStrings, ...data.omissions].every(entry => plain(entry) && validPath(entry.path)) &&
   data.rawStrings.every(entry => typeof entry.text === "string") &&
   data.omissions.every(entry => typeof entry.problem === "string");
 const inspected = value => ["read", "invalid", "partial"].includes(value.status);
@@ -259,9 +342,40 @@ function validIntents(source, head) {
   return expectedState(source, "read", head ? "structural-only" : "unconfirmed", "");
 }
 
+function validMemoryOmission(retained, entry) {
+  if (!plain(entry) || !validPath(entry.path) || typeof entry.problem !== "string" || !entry.problem) return false;
+  const { path, problem, remainingItems, remainingKeys } = entry;
+  const at = parts =>
+    parts.reduce(
+      (value, part) => (value && typeof value === "object" && Object.hasOwn(value, part) ? value[part] : undefined),
+      retained
+    );
+  const positive = n => Number.isSafeInteger(n) && n > 0;
+  if (remainingKeys !== undefined)
+    return remainingItems === undefined && positive(remainingKeys) && problem === "size-limit" && plain(at(path));
+  if (problem === "array-property") return remainingItems === undefined && Array.isArray(at(path));
+  const parent = at(path.slice(0, -1));
+  const last = path.at(-1);
+  if (remainingItems !== undefined) return positive(remainingItems) && Array.isArray(parent) && last === parent.length;
+  return typeof last === "string" && plain(parent) && !Object.hasOwn(parent, last);
+}
+
 function validMemory(source) {
   if (!inspected(source)) return ["not-available", "unreadable"].includes(source.status);
   const { data } = source;
+  if (plain(data) && Object.hasOwn(data, "retained")) {
+    if (
+      !plain(data.retained) ||
+      !Array.isArray(data.omissions) ||
+      !data.omissions.length ||
+      !data.omissions.every(entry => validMemoryOmission(data.retained, entry))
+    )
+      return false;
+    const problem = memoryProblem(data.omissions);
+    return problem === "non-json"
+      ? expectedState(source, "invalid", "not-applicable", problem)
+      : expectedState(source, "partial", "unconfirmed", problem);
+  }
   if (source.problem === "non-json")
     return expectedState(source, "invalid", "not-applicable", "non-json") && fallback(data);
   if (

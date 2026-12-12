@@ -694,3 +694,82 @@ test("regular backup still downloads and imports v1/v2 and rejects both recovery
     { ok: false, reason: "app" },
   ]);
 });
+
+test("large real Game histories from pending slots and the screen round-trip without losing typed memory", async t => {
+  const page = await lab(t);
+  const original = { "sudoku.records": " \r\n null \t" };
+  await page.evaluate(async original => {
+    const { audit, seed, state, writer } = window.d1;
+    const { createGame, place, serializeGame, setNotes, undo } = await import("/js/core/game.js");
+    const { afterDirty, idbSession } = await import("/tests/browser/helpers/save-session.mjs");
+    const large = game => {
+      const cell = game.board.indexOf(0);
+      setNotes(game, [cell], 1, true, cell, { autoClear: false });
+      for (let i = 0; i < 9000; i++) place(game, cell, (i % 2) + 1);
+      for (let i = 0; i < 8; i++) undo(game);
+      return game;
+    };
+    const initial = Object.assign(createGame(42, "easy"), { attemptId: "long-current" });
+    await seed({ "sudoku.current": JSON.stringify(serializeGame(initial)) }, original);
+    const authority = await writer("large-memory");
+    const { store, session } = idbSession(authority, "large-memory");
+    await afterDirty(store);
+    await authority.operation(() => null).prepare();
+    store.requireRevalidation();
+    const current = large(session.saved());
+    const practice = large(
+      Object.assign(createGame(43, "easy"), { attemptId: "long-practice", practice: "naked-single" })
+    );
+    const other = large(Object.assign(createGame(44, "easy"), { attemptId: "long-other", practice: "hidden-single" }));
+    for (const game of [current, practice, other]) session.persistGame(game);
+    session.saveSettings({ ...session.settings(), mistakeLimit: 3, showMistakes: false });
+    session.saveQuiz(null);
+    store.protect("sudoku.current", " \n protected 🧩 \\ ", "large-memory");
+    const captureScreen = () => ({ game: structuredClone(serializeGame(current)), courseStep: 0, courseFree: false });
+    const expectedMemory = session.memoryRecovery();
+    const expected = { ...expectedMemory, screen: captureScreen(), screenState: "read" };
+    const before = await state();
+    window.largeMemory = {
+      expected,
+      request: () => {
+        const stop = audit();
+        return window.recovery.downloadRecovery({ area: localStorage, store, session, captureScreen }).finally(() => {
+          window.largeMemory.calls = stop();
+        });
+      },
+      unchanged: async () =>
+        JSON.stringify(before) === JSON.stringify(await state()) &&
+        JSON.stringify(session.memoryRecovery()) === JSON.stringify(expectedMemory),
+    };
+  }, original);
+
+  const { file } = await actualDownload(page, () => window.largeMemory.request());
+  assert.equal(
+    file.memory.status,
+    "read",
+    "the Game history exceeds the old visit cap, while its values are valid JSON"
+  );
+  const expected = await page.evaluate(() => window.largeMemory.expected);
+  assert.deepEqual(file.memory.data, expected);
+  assert.equal(file.memory.data.current.history.length, 8993);
+  assert.equal(file.memory.data.current.future.length, 8);
+  assert.ok(file.memory.data.current.notes.includes(1));
+  assert.equal(file.memory.data.settings.mistakeLimit, 3);
+  assert.equal(file.memory.data.settings.showMistakes, false);
+  assert.ok(file.memory.data.pending.includes("sudoku.quiz"));
+  assert.equal(file.memory.data.quiz, null);
+  assert.deepEqual(file.migrationSource.data.raw, original);
+  assert.deepEqual(file.legacy.data.raw, original);
+  assert.equal(file.observedHead.data.rev.n, 0);
+  assert.deepEqual(
+    file.intents.data.map(entry => entry.value.state),
+    ["pending"]
+  );
+  assert.deepEqual(
+    await page.evaluate(async () => ({
+      unchanged: await window.largeMemory.unchanged(),
+      calls: window.largeMemory.calls,
+    })),
+    { unchanged: true, calls: { modes: ["readonly"], writes: [], opens: [["sudoku.save", 1]] } }
+  );
+});
