@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-export async function useProductStartup(page) {
+export async function productStartupSource() {
   const source = await readFile(new URL("../../../js/main.js", import.meta.url), "utf8");
   const start = source.indexOf("const store = createStore(");
   const end = source.indexOf("/** 저장 읽기 정책", start);
   assert.ok(start >= 0 && end > start && source.slice(start, end).includes("store.previewRecovery()"));
-  await page.route("**/js/main.js", route =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body:
-        source.slice(0, start) +
-        `import { startSave } from "./app/save-entry.js";
-         import { migrateSave } from "./app/save-migration.js";
+  return (
+    source.slice(0, start) +
+    `import { startSave } from "./app/save-entry.js";
+         import { exportMigrationSource, migrateSave } from "./app/save-migration.js";
          const lifetime = new AbortController();
          const options = { area: storageArea(), tab: newAttemptId(), signal: lifetime.signal };
          try { options.locks = navigator.locks ?? null; } catch { options.locks = null; }
@@ -27,6 +24,7 @@ export async function useProductStartup(page) {
            store.previewRecovery();
            if (store.text(KEYS.journal) !== null)
              void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
+           window.testMigrationSource = () => exportMigrationSource(options.area);
            window.testMigrateSave = async backup => {
              session.leave();
              await started.close();
@@ -34,7 +32,11 @@ export async function useProductStartup(page) {
            };
          }
         ` +
-        source.slice(end),
-    })
+    source.slice(end)
   );
+}
+
+export async function useProductStartup(page) {
+  const body = await productStartupSource();
+  await page.route("**/js/main.js", route => route.fulfill({ contentType: "text/javascript", body }));
 }

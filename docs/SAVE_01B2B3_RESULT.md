@@ -4,13 +4,34 @@
 
 ## R0 · 비교 기준
 
+- 실행 환경은 Codex Cloud의 Debian 13 x86_64, Intel Xeon Platinum 8573C, cgroup CPU 할당 2코어 및 메모리 상한 8 GiB다. Node 24.22.3, npm 11.19.1, 저장소 고정 Playwright 1.63.0 및 프로젝트 런처의 Chromium 156.0.8078.79를 사용했다. 브라우저는 헤드리스이고 실험별 프로필과 origin을 격리했다.
+- 환경 스모크는 811 B의 직렬화된 일반 판에서 숫자 입력과 다시 열기를 확인했다. 제품 비용에는 동일한 게임 원문과 보관함 2판(원문 맵 4,574 B)·60판(110,659 B)을 사용했다. 두 맵의 현재 판은 820 B다.
+- 비교군은 소스 `main.js`의 기존 LS 시작, 실험군은 같은 UI 위에 기존 시작 치환과 명시적 migration을 적용한 IDB 시작이다. 데이터 이관과 화면 초기화는 비용 표본에서 제외했다. 배포 검증은 일반 한 파일 빌드, 일반 Pages 셸, 같은 Pages 서비스 워커를 사용하는 임시 IDB 전용 묶음으로 따로 실행했다.
+
+
 ## R1 · 브라우저, 배포 형태 및 오프라인
+
+| 환경 | 실제 제품 작업 | 기능 및 제약 |
+| --- | --- | --- |
+| Chromium HTTP loopback | LS 저장, 협력 시작, 명시적 전환, IDB 저장·새로고침 후 진행 복원, 전환 원본 일치 | secure context. IDB 트랜잭션 완료·재열기, Web Locks 배타성 실측 |
+| Chromium HTTPS loopback | HTTP loopback과 동일한 경로 통과 | 실험용 자체 서명 TLS. HTTPS 브라우저 동작 확인, 공개 인증서·배포 환경은 별도 |
+| Chromium 비보안 HTTP | 기존 LS 저장 성공. 협력 시작은 `lock-unavailable`로 보류 | IDB는 읽고 쓸 수 있고 LockManager와 서비스 워커는 노출되지 않음. 기존 저장 호환성이 줄어드는 실증 사례 |
+| Chromium `file://` | 미검증 | 한 파일 빌드에 실제로 접근했으나 관리 브라우저가 `ERR_BLOCKED_BY_ADMINISTRATOR`로 탐색 거부. 브라우저 저장 API 판정 불가 |
+| Chromium Pages PWA, HTTP loopback | 일반 LS와 임시 IDB 각각 서비스 워커 활성화, 두 번째 캐시로 갱신, 오프라인 재열기·추가 저장·다시 열기 통과 | 임시 IDB 묶음은 기존 스토어 치환 코드로 빌드. 설치된 standalone 창과 모바일 미검증 |
+| Chromium sandbox opaque origin | 접근 거절 실측 | IDB·Web Locks 속성 노출과 별개로 실제 호출에서 `SecurityError`. LS 접근도 `SecurityError` |
+| Firefox 155.0 / WebKit 26.6 | 미검증 | 고정 Playwright의 두 브라우저를 따로 설치 시도. CDN 및 대체 다운로드가 HTTP 403 `Domain forbidden`. 실행 파일 부재로 시작 불가 |
+
+Chromium에서 요청한 `default`·`strict`·`relaxed` 값이 `IDBTransaction.durability`에 반영됐고 각 쓰기가 실제 완료됐다. 같은 브라우저의 새 연결에서 값을 조회했다. 브라우저·프로필의 파일 시스템 flush와 전원 손실 후 보존은 측정하지 않았다.
+
+[환경별 원자료](evidence/save-01b2b3/compat.json) · [브라우저 설치 로그](evidence/save-01b2b3/browser-install.txt) · [실행 도구](../tools/save-compat.mjs)
+
 
 ## R2 · 문서 생명주기와 늦은 저장
 
 - 협력 localStorage lease의 취소 신호를 공유 쓰기 가드와 상태 통지에 연결했다. 권한 해제 전에 쓰기를 막고 상태를 즉시 `failed`로 통지한다. 명시적 close와 페이지 취소가 같은 경계를 사용한다. 기존 상태 값과 일반 localStorage 동작을 유지한다.
 - IDB에서 일반 판 전환이 끝난 뒤 이전 Game이 저장 콜백에 다시 들어오면 현재 칸에 새로 설정된 guard를 그대로 써서 저장했다. 기준 코드에서 회귀 시험이 실패했고 수정 뒤 통과했다. 현재 칸에서 교체된 객체를 IDB 세션에서 기록해 같은 객체를 명시적으로 다시 열기까지 저장 콜백에서 제외한다. 전환 진행 중의 미저장 판과 별도 복구 데이터는 기존 정산 계약을 따른다.
-- 합성 `pagehide`에서 큐에 넣은 쓰기와 화면의 진행 저장이 거절되고, 이어진 합성 `pageshow.persisted`에서도 이전 lease는 돌아오지 않았다. 실제 BFCache 결과는 아래 실행 기록을 따른다.
+- 합성 `pagehide`에서 큐에 넣은 쓰기와 화면의 진행 저장이 거절되고, 이어진 합성 `pageshow.persisted`에서도 이전 lease는 돌아오지 않았다. 일반 LS·협력 LS·IDB 모두 실제 탐색에서 `pagehide.persisted=true`를 관측했다. 돌아올 때는 세 경우 모두 `pageshow.persisted=false`였다. 같은 조건에서 CDP가 LS 두 경로에 `JavaScriptExecution`, IDB에 `IgnoreEventAndEvict`를 보고했다. 보존된 문서 복귀는 이 환경에서 미검증이다.
+- 기존 브라우저 시험에서 실제 탭 닫힘 뒤 확정·미확정 증거를 새 문서가 읽고, 두 탭의 동일 칸 쓰기가 guard로 충돌한다. 실제 제품은 업데이트된 PWA 셸에 네트워크 연결 없이 접속해 같은 권위로 저장하고 다시 읽었다. 탭 종료 직전 비동기 저장 완료를 보장할 수 없다.
 - 네이티브 version upgrade 요청은 다른 연결의 점유로 `blocked`를 보고했다. 기존 권위 연결은 `versionchange`로 닫혔다. head 쓰기의 네이티브 완료는 끝났고 facade에만 통지를 유실시킨 경우, 진행 중 호출은 `unconfirmed`였으며 업그레이드한 연결에서 커밋을 읽었다. 네이티브 사건과 통지 유실 주입이 결합된 표본이다.
 
 ## R3 · 접근 제한, 장애 및 원본 보존
