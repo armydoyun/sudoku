@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
+import { parseArgs } from "node:util";
 
 const round = n => Number(n.toFixed(2));
 const dist = values => {
@@ -27,9 +28,14 @@ function metrics(row) {
   const storeEnd = max([end, clean].filter(Number.isFinite));
   const commitEnd = max([...ls.map(w => w.end), ...commit.map(item => item.end)].filter(Number.isFinite));
   const outcome = [...new Set(calls.flatMap(call => (call.result && call.result !== "ok" ? [call.result] : [])))];
-  let peak = 0;
-  for (const call of calls)
-    peak = Math.max(peak, calls.filter(x => x.at <= call.at && (x.end ?? Infinity) >= call.at).length);
+  const outstanding = calls.map(call => calls.filter(x => x.at <= call.at && (x.end ?? Infinity) >= call.at).length);
+  const quarter = Math.ceil(outstanding.length / 4);
+  const lastObservation = Math.max(actionEnd, storeEnd ?? actionEnd);
+  const longTaskOverlapMs = sum(
+    (row.longTasks ?? []).map(([at, duration]) =>
+      Math.max(0, Math.min(at + duration, lastObservation) - Math.max(start, at))
+    )
+  );
   const plans = marks.filter(m => m.name === "plan").map(m => m.value);
   const bytes = writes.map(w => w.bytes).filter(Number.isFinite);
   const inputStart = inputs[0]?.at;
@@ -53,6 +59,7 @@ function metrics(row) {
     register: count(marks, "register"),
     replaceActive: count(marks, "replace-active"),
     replaceWaiting: count(marks, "replace-waiting"),
+    waitingAtRegistration: marks.filter(m => m.name === "register" && m.value.waiting).length,
     cancelRun: count(marks, "cancel-before-run"),
     cancelPlan: count(marks, "cancel-before-plan"),
     plan: plans.length,
@@ -65,7 +72,10 @@ function metrics(row) {
     ),
     discard: count(marks, "discard"),
     flush: count(marks, "flush"),
-    peak,
+    peak: max(outstanding) ?? 0,
+    earlyPeak: max(outstanding.slice(0, quarter)),
+    latePeak: max(outstanding.slice(-quarter)),
+    longTaskOverlapMs,
     rw: rw.length,
     ro: tx.length - rw.length,
     aborted: tx.filter(item => item.state === "abort").length,
@@ -97,6 +107,7 @@ const fields = [
   "register",
   "replaceActive",
   "replaceWaiting",
+  "waitingAtRegistration",
   "cancelRun",
   "cancelPlan",
   "plan",
@@ -105,6 +116,9 @@ const fields = [
   "discard",
   "flush",
   "peak",
+  "earlyPeak",
+  "latePeak",
+  "longTaskOverlapMs",
   "rw",
   "ro",
   "aborted",
@@ -124,7 +138,11 @@ const fields = [
   "activeMs",
 ];
 const bad = row =>
-  row.error || row.downloadError || ("expected" in row && row.expected !== row.observed) || row.credited === false;
+  row.error ||
+  row.downloadError ||
+  ("expected" in row && row.expected !== row.observed) ||
+  row.credited === false ||
+  row.fileValid === false;
 function summarize(rows) {
   const measured = rows.filter(row => row.calls);
   const values = measured.map(metrics);
@@ -166,11 +184,25 @@ function summarize(rows) {
   };
 }
 
-for (const path of process.argv.slice(2)) {
-  const raw = await readFile(path);
-  const parsed = (path.endsWith(".gz") ? gunzipSync(raw) : raw).toString().trim().split("\n").map(JSON.parse);
-  const [environment] = parsed;
-  const trials = parsed.filter(row => row.kind === "trial");
+const { values, positionals } = parseArgs({ options: { pool: { type: "boolean" } }, allowPositionals: true });
+const sources = await Promise.all(
+  positionals.map(async path => {
+    const raw = await readFile(path);
+    return {
+      filename: path.split("/").at(-1),
+      parsed: (path.endsWith(".gz") ? gunzipSync(raw) : raw).toString().trim().split("\n").map(JSON.parse),
+    };
+  })
+);
+for (const batch of values.pool ? [sources] : sources.map(source => [source])) {
+  // A restarted trial replaces an earlier copy of the same profile, authority and trial ordinal.
+  const trials = [
+    ...new Map(
+      batch.flatMap(({ parsed }) =>
+        parsed.filter(row => row.kind === "trial").map(row => [JSON.stringify([row.count, row.idb, row.trial]), row])
+      )
+    ).values(),
+  ];
   const groups = [];
   for (const count of [...new Set(trials.map(t => t.count))]) {
     for (const idb of [false, true]) {
@@ -193,6 +225,27 @@ for (const path of process.argv.slice(2)) {
         errors: group.flatMap(x => (x.error ? [{ trial: x.trial, error: x.error }] : [])),
         sourceBytes: group[0]?.sourceBytes,
         startup: dist(group.map(x => x.initial?.ready)),
+        activatedStartup: dist(group.map(x => x.activated?.ready)),
+        first12Bytes: dist(
+          group.flatMap(x =>
+            x.rows
+              .filter(r => r.label === "input")
+              .slice(0, 12)
+              .map(r => metrics(r).bytes)
+          )
+        ),
+        trialInputP95: group.map(({ trial, rows }) => ({
+          trial,
+          ...dist(
+            rows
+              .filter(row => row.label === "input")
+              .flatMap(row => row.inputs)
+              .map(input => input.end - input.at)
+          ),
+        })),
+        heapBefore: dist(group.map(x => x.heapBefore?.usedSize)),
+        heapAfter: dist(group.map(x => x.heapAfter?.usedSize)),
+        sameCurrentAfterReopen: group.map(x => x.reopenedSameCurrent),
         authority: dist(group.map(x => delta(x.activated?.authorityEnd, x.activated?.authorityStart))),
         migration: dist(group.map(x => x.migration?.ms)),
         reopen: dist(group.map(x => x.reopen?.ready)),
@@ -204,10 +257,10 @@ for (const path of process.argv.slice(2)) {
   }
   console.log(
     JSON.stringify({
-      filename: path.split("/").at(-1),
-      environment,
+      files: batch.map(x => x.filename),
+      environments: batch.map(x => x.parsed[0]),
       groups,
-      end: parsed.at(-1)?.kind === "end" ? parsed.at(-1) : null,
+      ends: batch.map(({ parsed }) => (parsed.at(-1)?.kind === "end" ? parsed.at(-1) : null)),
     })
   );
 }

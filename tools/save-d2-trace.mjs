@@ -196,12 +196,15 @@ export function installD2({ bytes, seedData, blankUrl }) {
       boot.kind = store.kind;
       window.addEventListener("pagehide", event => {
         if (!sample?.captureOnLeave) return;
-        window.name = JSON.stringify({
-          ...sample,
-          actionEnd: now(),
-          status: store.status,
-          pagehide: { trusted: event.isTrusted, persisted: event.persisted },
-        });
+        console.debug(
+          "d2-leaving " +
+            JSON.stringify({
+              ...sample,
+              actionEnd: now(),
+              status: store.status,
+              pagehide: { trusted: event.isTrusted, persisted: event.persisted },
+            })
+        );
       });
       store.onStatus(status => mark("status", status));
       for (const method of ["keepAsync", "keep", "transaction"]) {

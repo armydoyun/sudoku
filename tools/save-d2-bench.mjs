@@ -4,7 +4,9 @@ import { readFile } from "node:fs/promises";
 import { cpus, loadavg, release, totalmem } from "node:os";
 import { parseArgs } from "node:util";
 import { chromium, firefox } from "playwright";
+import { readRecoveryFile } from "../js/app/save-recovery-format.js";
 import { createGame, fillNotes, place, serializeGame, toggleNote } from "../js/core/game.js";
+import { newSession } from "../js/core/quiz-session.js";
 import { chooseTechnique } from "../tests/browser/helpers/app.mjs";
 import { launchOptions } from "../tests/helpers/browser.mjs";
 import { startSourceServer } from "../tests/helpers/source-server.mjs";
@@ -67,7 +69,11 @@ const fixture = count => {
     "sudoku.current": actions ? JSON.stringify(serializeGame(extended)) : current,
     "sudoku.library": JSON.stringify(actions ? [...library, { malformed: true }] : library),
     ...(actions
-      ? { "sudoku.settings": JSON.stringify({ mistakeLimit: 3 }), "sudoku.tutorial.hidden-single": "{broken:" }
+      ? {
+          "sudoku.settings": JSON.stringify({ mistakeLimit: 3 }),
+          "sudoku.tutorial.full-house": "{broken:",
+          "sudoku.quiz": JSON.stringify(newSession("d2-quiz", "basic", 4242)),
+        }
       : {}),
   };
 };
@@ -101,9 +107,14 @@ emit({
   keptSeeds: [2000, 2000 + large.length - 1],
 });
 
+const exitTraces = new WeakMap();
 async function newPage(context) {
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
+  page.on("console", message => {
+    const text = message.text();
+    if (text.startsWith("d2-leaving ")) exitTraces.set(page, JSON.parse(text.slice("d2-leaving ".length)));
+  });
   if (throttle > 1) {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
@@ -122,12 +133,11 @@ const ready = async page => {
 
 const arm = (page, name, leaving = false) =>
   page.evaluate(([name, leaving]) => window.d2.arm(name, leaving), [name, leaving]);
-const left = page =>
-  page.evaluate(() => {
-    const raw = window.name;
-    window.name = "";
-    return raw ? JSON.parse(raw) : null;
-  });
+const left = page => {
+  const result = exitTraces.get(page);
+  exitTraces.delete(page);
+  return result ?? null;
+};
 const finish = (page, options = {}) => page.evaluate(options => window.d2.finish(options), options);
 const measure = async (page, name, action, wait = 0) => {
   await arm(page, name);
@@ -219,12 +229,21 @@ const download = async (page, name, action, rows) => {
     measure(page, name, action),
   ]);
   const contents = file.file && (await readFile(await file.file.path(), "utf8"));
+  const parsed = contents && JSON.parse(contents);
+  const recovery = parsed?.format === "sudoku-recovery" && readRecoveryFile(contents);
   rows.push({
     ...row,
     downloadMs: file.eventMs,
     downloadError: file.error,
     fileBytes: contents ? utf8(contents) : undefined,
-    format: contents ? (JSON.parse(contents).format ?? JSON.parse(contents).version) : undefined,
+    format: parsed ? (parsed.format ?? parsed.version) : undefined,
+    ...(name.startsWith("recovery")
+      ? {
+          fileValid: Boolean(recovery),
+          memoryStatus: recovery?.memory?.status,
+          observedHeadStatus: recovery?.observedHead?.status,
+        }
+      : {}),
   });
   return contents;
 };
@@ -247,9 +266,13 @@ async function lifecycle(page, idb, rows) {
   rows.at(-1).credited = await page.evaluate(
     () => window.d2.store.read("sudoku.attempts").value?.done?.includes("product-bench") ?? false
   );
-  if (!backup) return;
   await click(page, "#go-home");
   await click(page, "#open-records");
+  await importBackup(page, rows, backup);
+}
+
+async function importBackup(page, rows, backup) {
+  if (!backup) return;
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), click(page, "#backup-import")]);
   await chooser.setFiles({ name: "d2.json", mimeType: "application/json", buffer: Buffer.from(backup) });
   await click(page, "#backup-restore");
@@ -261,7 +284,7 @@ async function lifecycle(page, idb, rows) {
     wallMs: performance.now() - start,
     url: navigation.url(),
     boot: await ready(page),
-    leaving: await left(page),
+    leaving: left(page),
   });
 }
 
@@ -270,7 +293,8 @@ async function actionMatrix(page, idb, rows) {
   const pick = (name, selector, wait) => run(name, () => click(page, selector), wait);
   const keyboard = (name, key, wait) => run(name, () => page.keyboard.press(key), wait);
   await pick("ordinary-open", "#continue-game");
-  await run("selection", fieldClick.bind(null, page), 720);
+  await pick("selection", `.cell[data-index="${last}"]`, 720);
+  await run("return-selection", () => fieldClick(page), 720);
   await pick("view-mode", "#note-mode", 720);
   await keyboard("candidate", digit);
   await pick("view-mode-off", "#note-mode", 720);
@@ -293,7 +317,7 @@ async function actionMatrix(page, idb, rows) {
   await arm(page, "native-pagehide", true);
   await page.reload();
   const boot = await ready(page);
-  rows.push({ label: "native-pagehide-and-reopen", boot, leaving: await left(page) });
+  rows.push({ label: "native-pagehide-and-reopen", boot, leaving: left(page) });
   await click(page, "#continue-game");
   if (idb)
     await download(page, "recovery-long-history", () => page.evaluate(() => window.testRecoveryDownload()), rows);
@@ -313,7 +337,11 @@ async function actionMatrix(page, idb, rows) {
   await pick("open-tools", "#open-play-tools");
   await pick("favorite", "#favorite-puzzle");
   if (await page.locator("#play-tools[open]").count()) await page.keyboard.press("Escape");
-  await pick("menu-return", "#go-home");
+  await pick("open-tools", "#open-play-tools");
+  await run("archive", async () => {
+    await click(page, "#archive-puzzle");
+    await page.locator("body[data-screen='menu']").waitFor();
+  });
   await run("practice-switch", async () => {
     await chooseTechnique(page, "naked-single");
     await page.locator("body[data-screen='play']").waitFor();
@@ -352,9 +380,12 @@ async function actionMatrix(page, idb, rows) {
   await page.keyboard.press("Escape");
   // The UI has no dedicated quiz-delete control. Exercise the explicit session request separately.
   await run("quiz-null-session", () => page.evaluate(() => window.d2.session.saveQuiz(null)));
-  await run("same-settings-session", () =>
-    page.evaluate(() => window.d2.session.saveSettings(window.d2.session.settings()))
-  );
+  const same = () => page.evaluate(() => window.d2.session.saveSettings(window.d2.session.settings()));
+  await run("copy-settings-session", same);
+  await run("same-settings-session", same);
+  await click(page, "#open-records");
+  const backup = await download(page, "export-mixed", () => click(page, "#backup-export"), rows);
+  await importBackup(page, rows, backup);
 }
 
 let failures = 0;
