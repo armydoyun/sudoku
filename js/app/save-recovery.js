@@ -1,5 +1,6 @@
 // Source/test entry only. A recovery request never uses the session's saving or refresh paths.
 import { readRecovery } from "./save-authority.js";
+import { requestJsonDownload } from "./json-download.js";
 import { SaveError } from "./save-head.js";
 import { inspectLegacySource, validMigrationSource } from "./save-migration.js";
 import { observeSaveMarker } from "./save-startup.js";
@@ -195,4 +196,18 @@ export async function snapshotRecovery({ area, store, session, captureScreen, ..
     intents,
     memory,
   };
+}
+
+/** Request a download. Browser acceptance of the click is the limit of this result. @param {RecoveryOptions} input */
+export async function downloadRecovery(input) {
+  const { signal } = input;
+  if (signal?.aborted) return { requested: false, problem: "cancelled" };
+  try {
+    const recovery = await snapshotRecovery(input);
+    const name = `sudoku-recovery-${recovery.capturedAt.replaceAll(":", "-")}.json`;
+    const requested = requestJsonDownload(JSON.stringify(recovery), name, signal);
+    return requested ? { requested } : { requested, problem: "cancelled" };
+  } catch {
+    return { requested: false, problem: "download" };
+  }
 }

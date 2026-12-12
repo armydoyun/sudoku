@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-export async function productStartupSource() {
+export async function productStartupSource({ recovery = false } = {}) {
   const source = await readFile(new URL("../../../js/main.js", import.meta.url), "utf8");
   const start = source.indexOf("const store = createStore(");
   const end = source.indexOf("/** 저장 읽기 정책", start);
@@ -38,11 +38,21 @@ export async function productStartupSource() {
          }
         ` +
     source.slice(end) +
-    "\nwindow.testSaveSession = session;\n"
+    "\nwindow.testSaveSession = session;\n" +
+    (recovery
+      ? `import { downloadRecovery } from "./app/save-recovery.js";
+         window.testRecoveryDownload = () => downloadRecovery({
+           ...options, store: started.kind === "idb" ? store : undefined, session,
+           captureScreen: () => {
+             const captured = game.recoveryView();
+             return captured ? { game: captured, courseStep, courseFree } : null;
+           },
+         });`
+      : "")
   );
 }
 
-export async function useProductStartup(page) {
-  const body = await productStartupSource();
+export async function useProductStartup(page, options) {
+  const body = await productStartupSource(options);
   await page.route("**/js/main.js", route => route.fulfill({ contentType: "text/javascript", body }));
 }

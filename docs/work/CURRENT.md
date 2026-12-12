@@ -4,7 +4,7 @@
 | --- | --- |
 | Task | SAVE-01D1 — 출처별 복구 데이터 조립 및 파일 내보내기 |
 | 기준 main | `de6b3f160bebaae8327e0f0dfa8abd6c7c81d178` (PR #145 병합, [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49033464137) 성공) |
-| 상태 | R1~R4의 출처별 독립 읽기, 메모리 동기 사본, 정확한 localStorage·marker 원문, 복구 파일 계약과 독립 검사기를 연결했다. |
+| 상태 | R1~R5의 출처별 독립 읽기, 메모리 동기 사본, 파일 계약, 검사기와 시험 전용 다운로드를 연결했다. |
 | 다음 | 메모리 및 현재 localStorage 채집, 파일 계약·다운로드, 독립 검증 |
 
 ## 직전 작업 · SAVE-01D0

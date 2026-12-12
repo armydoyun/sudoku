@@ -1,5 +1,6 @@
 // 백업 파일 내보내기·가져오기(이 브라우저의 저장소 ↔ JSON 파일). 파일 모양과 검사는 js/core/backup.js.
 import { backupFileName, isBackupKey, makeBackup } from "../core/backup.js";
+import { requestJsonDownload } from "./json-download.js";
 import { KEYS, parseStored } from "./storage.js";
 import { mergeUnreadable, UNREADABLE_KEEP } from "./store.js";
 
@@ -63,15 +64,8 @@ export const snapshotBackup = async (store, overlay) => {
 export const downloadBackup = async (store, overlay) => {
   try {
     const { backup, complete } = await snapshotBackup(store, overlay);
-    const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = backupFileName(backup.savedAt);
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    return { downloaded: true, complete };
+    const downloaded = requestJsonDownload(JSON.stringify(backup), backupFileName(backup.savedAt));
+    return { downloaded, complete };
   } catch {
     return { downloaded: false, complete: false };
   }
