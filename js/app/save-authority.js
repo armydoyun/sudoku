@@ -513,7 +513,8 @@ async function connect(
       fail("unconfirmed");
     }
     if (judged.problem !== "evidence-missing") fail(judged.problem);
-    if (head.receipt?.id !== id) fail("unconfirmed");
+    // Without a record the receipt must name this operation and its author, as a record would.
+    if (head.receipt?.id !== id || head.rev.tab !== tab) fail("unconfirmed");
     return { head, outcome: head.receipt.outcome, rev: head.rev };
   };
   return {
@@ -684,10 +685,13 @@ async function connect(
             enter("idle");
             fail("revoked");
           }
-          // pending: the record and the head change commit together, so nothing landed.
+          // pending: the record and the head change commit together, so nothing landed. This read proved the record
+          // exists: the commit path only consumes it (a record revoked or removed since is refused before planning)
+          // and must never create it again.
+          prepared = true;
           return submit();
         }
-        if (judged.problem === "evidence-missing" && head.receipt?.id === id) {
+        if (judged.problem === "evidence-missing" && head.receipt?.id === id && head.rev.tab === tab) {
           enter("applied");
           result = { head, outcome: head.receipt.outcome, rev: head.rev };
           return result;

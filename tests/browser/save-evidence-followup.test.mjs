@@ -373,3 +373,172 @@ test("reload-required 뒤 새로 바뀐 설정·판·퀴즈도 복구 내보내�
   assert.equal(r.exported.current.elapsed, 111);
   assert.equal(r.status, "failed");
 });
+
+// P1-3A: the recovery read proved the record exists; the commit path may only consume it.
+test("복구 읽기 뒤 revoke·acknowledge가 끼어들어도 기존 ID의 증거는 다시 만들어지지 않는다", async t => {
+  const { page } = await lab(t);
+  const r = await run(
+    page,
+    `
+    const db = await open({ name: "fu11", initial: { [K.records]: "0" }, deadline: 300 });
+    const handle = await nativeOpen("fu11");
+    const op = db.operation(inc);
+    nextCommit(mute, "intent"); // 1. the record is created, the completion is lost
+    const lost = await attempt(() => op.prepare());
+    const key = "intent:" + op.id;
+    // 3. revoke + acknowledge (the record is gone) is queued the moment the author's recovery read starts, so it is
+    // ordered after that read and before anything the author writes next
+    const transaction = IDBDatabase.prototype.transaction;
+    let armed = true;
+    IDBDatabase.prototype.transaction = function (...a) {
+      const tx = transaction.apply(this, a);
+      if (armed && a[1] === "readonly") {
+        armed = false;
+        handle.transaction("save", "readwrite").objectStore("save").delete(key);
+      }
+      return tx;
+    };
+    const resumed = await attempt(() => op.run()); // 2. read pending, 4. resume the commit path
+    IDBDatabase.prototype.transaction = transaction;
+    const peer = await open({ name: "fu11", tab: "B" });
+    const again = await attempt(() => op.run());
+    return {
+      lost: lost.error, resumed: resumed.error ?? "ok", again: again.error ?? "ok", plans: window.plans,
+      intents: (await peer.inspectIntents()).intents.length, stored: await records(peer), rev: peer.display.rev.n,
+    };
+    `
+  );
+  assert.equal(r.lost, "unconfirmed");
+  assert.notEqual(r.resumed, "ok");
+  assert.notEqual(r.again, "ok");
+  // 5. no record was recreated, nothing was planned, the game data did not change
+  assert.deepEqual([r.intents, r.plans, r.stored, r.rev], [0, 0, "0", 0]);
+});
+
+// P1-2A
+test("영속 증거가 없을 때의 receipt fallback도 작성자가 맞아야 성공으로 인정한다", async t => {
+  const { page } = await lab(t);
+  const r = await run(
+    page,
+    `
+    const out = {};
+    for (const [name, author] of [["fu12", "A"], ["fu13", "B"]]) {
+      const db = await open({ name, initial: { [K.records]: "0" }, deadline: 300 });
+      const op = db.operation(inc);
+      nextCommit(mute); // committed, response lost: the operation is unknown
+      const lost = await attempt(() => op.run());
+      // the record is gone; the head's receipt is the only evidence, written by "author"
+      await tamper(name, "intent:" + op.id, () => undefined);
+      if (author !== "A") await tamper(name, "head", h => ({ ...h, rev: { ...h.rev, tab: author } }));
+      const confirm = await attempt(async () => (await open({ name })).confirm(op.id));
+      const settled = await attempt(() => op.run());
+      out[name] = { lost: lost.error, confirm: confirm.error ?? "ok", settled: settled.error ?? "ok" };
+    }
+    // neither a record nor a receipt: held, never replanned
+    const db = await open({ name: "fu14", initial: { [K.records]: "0" }, deadline: 300 });
+    const op = db.operation(inc);
+    nextCommit(mute);
+    await attempt(() => op.run());
+    await tamper("fu14", "intent:" + op.id, () => undefined);
+    await tamper("fu14", "head", h => ({ ...h, receipt: { id: "other", outcome: "ok" } }));
+    out.none = {
+      confirm: (await attempt(async () => (await open({ name: "fu14" })).confirm(op.id))).error,
+      settled: (await attempt(() => op.run())).error,
+      plans: window.plans,
+    };
+    return out;
+    `
+  );
+  assert.deepEqual(r.fu12, { lost: "unconfirmed", confirm: "ok", settled: "ok" }); // same author: normal recovery
+  assert.deepEqual(r.fu13, { lost: "unconfirmed", confirm: "unconfirmed", settled: "unconfirmed" }); // other author
+  assert.deepEqual(r.none, { confirm: "unconfirmed", settled: "unconfirmed", plans: 3 });
+});
+
+// Session level: an old commit proof never grants the newest text as the guard basis (normal and practice slots).
+test("실제 session의 일반 판·연습 판: 오래된 커밋 증거가 최신 guard를 부여하지 않는다", async t => {
+  const { page } = await lab(t);
+  const r = await run(
+    page,
+    `
+    const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+    const { createPractice } = await import("/js/core/practice.js");
+    const { TUTORIAL } = await import("/js/core/tutorial.js");
+    const { initial } = window.lab;
+    const out = {};
+    const practiceKey = K.practice + "." + TUTORIAL[0].technique;
+    for (const kind of ["normal", "practice"]) {
+      const name = "fu-" + kind;
+      const db = await open({ name, initial: initial(), deadline: 300 });
+      const peer = await open({ name, tab: "B" });
+      const { store, session } = idbSession(db, "A");
+      await afterDirty(store);
+      const key = kind === "normal" ? K.current : practiceKey;
+      let game;
+      if (kind === "normal") game = session.saved();
+      else {
+        game = Object.assign(createPractice(TUTORIAL[0].technique, 0), { attemptId: "practice-A" });
+        store.note(key, null);
+      }
+      game.elapsed = 777;
+      nextCommit(mute); // the commit lands, its response is lost
+      session.persistGame(game);
+      await afterDirty(store);
+      // another tab then changes the SAME key
+      await peer.operation(() => ({ writes: { [key]: { other: kind } } })).run();
+      const peerText = (await peer.refresh()).raw[key];
+      await store.retry();
+      out[kind] = {
+        recovery: store.recovery,
+        seenIsPeer: store.seen(key) === peerText,
+        after: (await peer.refresh()).raw[key] === peerText,
+      };
+      game.elapsed = 888;
+      session.persistGame(game); // a later save of the old Game must not overwrite
+      await store.retry();
+      out[kind].later = (await peer.refresh()).raw[key] === peerText;
+    }
+    return out;
+    `
+  );
+  for (const kind of ["normal", "practice"]) {
+    assert.deepEqual(r[kind], { recovery: "reload-required", seenIsPeer: false, after: true, later: true }, kind);
+  }
+});
+
+test("reload-required 뒤 퀴즈 변경과 null 삭제 의도는 변경 없음과 구분된다", async t => {
+  const { page } = await lab(t);
+  const r = await run(
+    page,
+    `
+    const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+    const { initial } = window.lab;
+    const db = await open({ name: "fu15", initial: initial(), deadline: 300 });
+    const peer = await open({ name: "fu15", tab: "B" });
+    const { store, session } = idbSession(db, "A");
+    await afterDirty(store);
+    const restore = interceptPut((_s, tx) => tx.abort());
+    const game = session.saved();
+    game.elapsed = 5;
+    session.persistGame(game);
+    await afterDirty(store);
+    restore();
+    const [waiting] = (await peer.inspectIntents()).intents.filter(i => i.state === "pending");
+    await peer.resolveIntent(waiting.id, "revoke");
+    await store.retry();
+    const held = store.recovery;
+    const unchanged = session.memoryRecovery();
+    session.saveQuiz({ round: 3 });
+    const changed = session.memoryRecovery();
+    session.saveQuiz(null); // the user cleared the quiz: a deletion intent, not "no change"
+    const cleared = session.memoryRecovery();
+    return { held, unchanged, changed, cleared };
+    `
+  );
+  assert.equal(r.held, "reload-required");
+  assert.equal(r.unchanged.pending.includes("sudoku.quiz"), false);
+  assert.equal(r.unchanged.quiz, null);
+  assert.equal(r.changed.pending.includes("sudoku.quiz"), true);
+  assert.deepEqual(r.changed.quiz, { round: 3 });
+  assert.equal(r.cleared.pending.includes("sudoku.quiz"), true);
+  assert.equal(r.cleared.quiz, null); // null value + pending key = deletion intent
+});
