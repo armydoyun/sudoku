@@ -4,7 +4,7 @@
 | --- | --- |
 | Task | SAVE-01D2 — 제품 저장 비용 독립 측정 및 적합성 판정 |
 | 기준 main | `8d5bd8ca0e0ba183439bdc6371ae2f5b199dc7d2` · PR #146 병합 · [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49039380932) 성공 |
-| 상태 | D2-R0 완료. D2-R1 호출 지도를 작성했고 기본 프로필 첫 실행 원자료를 보존했다. D2-R2의 코어 LS/IDB 조합별 5회 실측과 초기·파일·전환 표본을 기록했다. D2-R3에서 신뢰된 입력과 프레임, 전체 정산 및 두 탭을 분리했다. 동작 추적과 보조 환경 대조를 실행 중이다. [Draft PR #147](https://github.com/armydoyun/sudoku/pull/147). [계획 및 원자료](../evidence/save-01d2/README.md) |
+| 상태 | D2-R0 완료. D2-R1 호출 지도를 작성했고 기본 프로필 첫 실행 원자료를 보존했다. D2-R2의 코어 LS/IDB 조합별 5회 실측과 초기·파일·전환 표본을 기록했다. D2-R3에서 신뢰된 입력과 프레임, 전체 정산 및 두 탭을 분리했다. D2-R4는 C6의 논리 기록량 증가분과 v3·긴 이력의 혼합 비용을 독립 확인했다. 보조 환경과 회귀 검증이 남았다. [Draft PR #147](https://github.com/armydoyun/sudoku/pull/147). [계획 및 원자료](../evidence/save-01d2/README.md) |
 | 다음 | Draft PR에서 일반 LS와 시험 전용 IDB 진입을 짝지어 계측한다. 실제 활성화와 제품 최적화는 별도 승인 대상이다. |
 
 ## 직전 작업 · SAVE-01D1
