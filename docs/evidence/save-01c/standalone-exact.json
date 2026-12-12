@@ -1,0 +1,17 @@
+{
+  "installProtocol": "Chromium PWA.install / PWA.launch",
+  "controller": "http://127.0.0.1:41719/sw.js",
+  "manifest": {
+    "url": "http://127.0.0.1:41719/manifest.webmanifest",
+    "errors": []
+  },
+  "installed": true,
+  "osState": {
+    "badgeCount": 0,
+    "fileHandlers": []
+  },
+  "launch": {
+    "targetId": "9F7E576DC9342898DC095D869BC45F03"
+  },
+  "error": "The installed app target did not attach"
+}

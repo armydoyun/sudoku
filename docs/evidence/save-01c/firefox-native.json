@@ -1,0 +1,80 @@
+{
+  "env": "Debian Firefox ESR, geckodriver 0.36.0",
+  "rows": {
+    "http-loopback": {
+      "capabilities": {
+        "idb": {
+          "completed": true,
+          "durability": "strict"
+        },
+        "locks": true,
+        "ls": "seen",
+        "secure": true,
+        "serviceWorker": true
+      },
+      "lsSave": true,
+      "initial": {
+        "kind": "legacy",
+        "reason": null
+      },
+      "migration": {
+        "epoch": "18fc2358-593e-418b-a7d6-d655dbef61b1",
+        "kind": "migrated"
+      },
+      "idbReopen": true,
+      "exactSource": true
+    },
+    "https-local": {
+      "capabilities": {
+        "idb": {
+          "completed": true,
+          "durability": "strict"
+        },
+        "locks": true,
+        "ls": "seen",
+        "secure": true,
+        "serviceWorker": true
+      },
+      "lsSave": true,
+      "initial": {
+        "kind": "legacy",
+        "reason": null
+      },
+      "migration": {
+        "epoch": "f2eae9bc-aaf1-41e2-9789-2a785fc5578f",
+        "kind": "migrated"
+      },
+      "idbReopen": true,
+      "exactSource": true
+    },
+    "file": {
+      "capabilities": {
+        "idb": {
+          "completed": true,
+          "durability": "strict"
+        },
+        "locks": true,
+        "ls": "seen",
+        "secure": true,
+        "serviceWorker": true
+      },
+      "lsReopen": true,
+      "original": {
+        "created": false,
+        "idb": "seen",
+        "ls": "seen"
+      },
+      "sameDirectory": {
+        "created": false,
+        "idb": "seen",
+        "ls": "seen"
+      },
+      "otherDirectory": {
+        "created": false,
+        "idb": "seen",
+        "ls": "seen"
+      }
+    }
+  },
+  "version": "153.9.0"
+}

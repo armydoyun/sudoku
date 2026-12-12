@@ -4,8 +4,8 @@
 | --- | --- |
 | Task | SAVE-01C — 독립 검증 및 배포 판정 |
 | 기준 main | `7e718805c611bfb832decb5ba473e0c74dc7c9ae` (PR #143 병합, 원격 main 및 [전체 CI](https://github.com/armydoyun/sudoku/actions/runs/48979531815) 성공) |
-| 상태 | C4 권위 재검증 순서 P1 재현. 수정 범위 승인 필요 |
-| 다음 | C5 호환성 및 C6 동일 조건 성능 관측 |
+| 상태 | C5 Chromium·Firefox 실측 및 제한 기록. C4 P1 수정 범위 승인 필요 |
+| 다음 | C6 부하·비용과 C7 복구 입력 판정 |
 
 [검증 계획과 결과](../SAVE_01_RESULT.md)
 

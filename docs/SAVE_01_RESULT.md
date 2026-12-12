@@ -78,3 +78,20 @@ B2B2의 M1~M12를 각각 기준 커밋의 별도 임시 복제본에서 주입�
 ### 실제 탐색 결과
 
 일반 Chromium 명령줄 프로필에서 협력 LS는 변경 없는 히스토리 복귀 한 건에서 `persisted=true`였고 폐기된 lease 쓰기는 실패했다. 일반 LS의 두 복귀와 협력 LS 변경 표본은 새 문서였다. 기본 도구의 IDB 두 표본은 시간 초과였다. 별도 계측에서는 다른 실제 탭이 첫 문서의 `pagehide.persisted=true` 이후 IDB를 커밋했다. 돌아온 문서는 `pageshow.persisted=false`였고 최신 값 3600을 읽었다. 그 표본은 정상 재열기 증거이며 IDB BFCache 복귀+타 탭 커밋 조합은 미검증이다. 탭 종료 직전 비동기 쓰기는 완료를 보장할 수 없다. [기본 도구 원자료](evidence/save-01c/bfcache.json) · [peer 탭 원자료](evidence/save-01c/native-peer.json)
+
+## C5. 실제 실행 환경
+
+| 엔진·환경 | 일반 제품 LS | 테스트 IDB 권위 및 제한 |
+| --- | --- | --- |
+| Chromium 156, loopback HTTP·로컬 HTTPS | UI 입력·재열기 PASS | 명시적 전환·입력·재열기·전환 원본 유지 PASS. strict 트랜잭션 완료 관측 |
+| Chromium 156, 비보안 HTTP | UI 입력 PASS | Web Locks 비노출, 협력 시작은 D 보류. 일반 제품 지원 범위 변경은 승인 대상 |
+| Chromium 156, `file://` | 미검증 | 관리 정책의 `ERR_BLOCKED_BY_ADMINISTRATOR`. IDB 권위 및 파일 간 범위 미검증 |
+| Firefox 153.9.0 ESR, loopback HTTP·로컬 HTTPS | UI 저장 PASS | 실제 WebDriver 키 입력, 명시적 전환·입력·재열기·전환 원본 유지 PASS |
+| Firefox 153.9.0 ESR, `file://` | 단일 HTML 입력·재열기 PASS | 시험 전용 단일 HTML에서 전환·저장·재열기 PASS. 같은 디렉터리와 별도 하위 디렉터리 모두 동일 프로필의 LS·IDB 시험 표식을 읽었다. 다른 파일의 시험 번들도 marker와 새 IDB head를 채택했다 |
+| WebKit | 미검증 | Playwright CDN 및 대체 다운로드 403. 공식 Debian WebKitGTK 추출본은 직접 실행에서 하위 프로세스 고정 경로가 없어 실패했고 사설 마운트 재시도에서 드라이버 세션 호환성 확인 중 |
+| Chromium Pages PWA | 서비스 워커 업데이트·오프라인 입력·재열기 PASS | 시험용 IDB Pages 묶음에서도 업데이트·오프라인 입력·재열기 PASS |
+| 실제 모바일, 설치형 standalone | 모바일 실기기 미검증 | Linux에서 설치 API와 launch 반환은 관측. standalone 표시와 저장을 확인하는 표본은 아직 확보하지 못함 |
+
+Firefox ESR은 공식 Debian 패키지와 geckodriver를 임시 경로에서 실행했다. 초기 기본 실행은 Firefox 하위 샌드박스가 읽기 전용 uid_map에서 실패해, 브라우저 자체 설정을 보존한 실행 권한에서 재시험했다. Firefox의 파일 공유는 관측한 릴리스·프로필의 결과이며 파일 위치에 따른 분리나 다른 브라우저의 동작을 전제로 사용할 수 없다. [Chromium 환경 원자료](evidence/save-01c/compat.json) · [Firefox 원자료](evidence/save-01c/firefox-file-authority.json) · [설치 관측](evidence/save-01c/standalone-exact.json)
+
+Opaque iframe에서 LS·IDB·Web Locks의 실제 `SecurityError`를 확인했다. 연결 장애와 개별 저장소 삭제는 C2/C3 원자료를 참고한다. Chromium default quota 실험은 12 MiB 자원 상한에서 실제 초과가 없었다. CDP로 origin quota를 1 MiB로 낮춘 실험은 실제 엔진 `QuotaExceededError` 두 건을 관측했고 head는 유지됐다. 별도의 put 오류 주입은 분류·복구 경계를 시험했다. strict 옵션의 관찰과 OS 전원 손실 후 물리적 내구성은 다른 검증 항목이다. [quota 원자료](evidence/save-01c/faults.json)
