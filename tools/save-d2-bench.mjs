@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { cpus, loadavg, release, totalmem } from "node:os";
 import { parseArgs } from "node:util";
-import { chromium } from "playwright";
-import { createGame, fillNotes, place, serializeGame } from "../js/core/game.js";
+import { chromium, firefox } from "playwright";
+import { createGame, fillNotes, place, serializeGame, toggleNote } from "../js/core/game.js";
+import { chooseTechnique } from "../tests/browser/helpers/app.mjs";
 import { launchOptions } from "../tests/helpers/browser.mjs";
 import { startSourceServer } from "../tests/helpers/source-server.mjs";
 import { installD2, routeD2 } from "./save-d2-trace.mjs";
@@ -12,15 +13,21 @@ import { installD2, routeD2 } from "./save-d2-trace.mjs";
 const { values } = parseArgs({
   options: {
     profiles: { type: "string", default: "2,60,400" },
+    engine: { type: "string", default: "chromium" },
     trials: { type: "string", default: "5" },
+    "start-trial": { type: "string", default: "0" },
+    "force-peer-click": { type: "boolean" },
     quick: { type: "boolean" },
     light: { type: "boolean" },
+    actions: { type: "boolean" },
     throttle: { type: "string", default: "1" },
   },
 });
-const { quick, light } = values;
+const { quick, light, actions } = values;
 const trials = Number(values.trials);
 const throttle = Number(values.throttle);
+const startTrial = Number(values["start-trial"]);
+assert.ok(Number.isInteger(startTrial) && startTrial >= 0);
 assert.ok(Number.isInteger(trials) && trials > 0);
 assert.ok(Number.isFinite(throttle) && throttle >= 1);
 const profiles = values.profiles.split(",").map(Number);
@@ -44,9 +51,31 @@ const keep = count =>
     return serializeGame(kept);
   });
 const large = keep(Math.max(...profiles));
-const fixture = count =>
-  count ? { "sudoku.current": current, "sudoku.library": JSON.stringify(large.slice(0, count)) } : {};
-const browser = await chromium.launch(launchOptions(chromium));
+const v3 = actions
+  ? JSON.parse(await readFile(new URL("../tests/fixtures/storage-v3.json", import.meta.url), "utf8")).profiles.normal
+  : {};
+const { ["sudoku.current"]: _v3Current, ["sudoku.library"]: _v3Library, ...olderSlots } = v3;
+const extended = Object.assign(createGame(4242, "easy"), { attemptId: "product-bench" });
+if (actions) for (let i = 0; i < 9000; i++) toggleNote(extended, field, Number(digit));
+extended.board = game.board.slice();
+const fixture = count => {
+  if (!count) return {};
+  const library = large.slice(0, count);
+  if (actions) library[0] = JSON.parse(_v3Library)[0];
+  return {
+    ...olderSlots,
+    "sudoku.current": actions ? JSON.stringify(serializeGame(extended)) : current,
+    "sudoku.library": JSON.stringify(actions ? [...library, { malformed: true }] : library),
+    ...(actions
+      ? { "sudoku.settings": JSON.stringify({ mistakeLimit: 3 }), "sudoku.tutorial.hidden-single": "{broken:" }
+      : {}),
+  };
+};
+assert.ok(["chromium", "firefox"].includes(values.engine));
+assert.ok(values.engine === "chromium" || throttle === 1);
+const engine = values.engine === "firefox" ? firefox : chromium;
+const launch = values.engine === "firefox" ? { headless: true } : launchOptions(chromium);
+const browser = await engine.launch(launch);
 const server = await startSourceServer(new URL("../", import.meta.url).pathname);
 const readSystem = path =>
   readFile(path, "utf8").then(
@@ -66,7 +95,7 @@ emit({
   memoryLimit: await readSystem("/sys/fs/cgroup/memory.max"),
   cpuAtStart: await readSystem("/sys/fs/cgroup/cpu.stat"),
   loadAtStart: loadavg(),
-  launch: launchOptions(chromium),
+  launch,
   options: values,
   puzzleSeed: 4242,
   keptSeeds: [2000, 2000 + large.length - 1],
@@ -91,7 +120,14 @@ const ready = async page => {
   }));
 };
 
-const arm = (page, name) => page.evaluate(name => window.d2.arm(name), name);
+const arm = (page, name, leaving = false) =>
+  page.evaluate(([name, leaving]) => window.d2.arm(name, leaving), [name, leaving]);
+const left = page =>
+  page.evaluate(() => {
+    const raw = window.name;
+    window.name = "";
+    return raw ? JSON.parse(raw) : null;
+  });
 const finish = (page, options = {}) => page.evaluate(options => window.d2.finish(options), options);
 const measure = async (page, name, action, wait = 0) => {
   await arm(page, name);
@@ -104,7 +140,8 @@ const measure = async (page, name, action, wait = 0) => {
 };
 const click = (page, selector) => page.locator(selector).click();
 const fieldClick = page => click(page, `.cell[data-index="${field}"]`);
-const settings = (page, tone) => click(page, `#set-scheme button[data-value="${tone}"]`);
+const settings = (page, tone) =>
+  page.locator(`#set-scheme button[data-value="${tone}"]`).click({ force: values["force-peer-click"] ?? false });
 const board = page => page.evaluate(() => window.d2.store.read("sudoku.current").value?.board);
 const basic = async (page, rows) => {
   await click(page, "#continue-game");
@@ -216,6 +253,7 @@ async function lifecycle(page, idb, rows) {
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), click(page, "#backup-import")]);
   await chooser.setFiles({ name: "d2.json", mimeType: "application/json", buffer: Buffer.from(backup) });
   await click(page, "#backup-restore");
+  await arm(page, "import", true);
   const start = performance.now();
   const [navigation] = await Promise.all([page.waitForEvent("framenavigated"), click(page, "#backup-restore")]);
   rows.push({
@@ -223,12 +261,105 @@ async function lifecycle(page, idb, rows) {
     wallMs: performance.now() - start,
     url: navigation.url(),
     boot: await ready(page),
+    leaving: await left(page),
   });
+}
+
+async function actionMatrix(page, idb, rows) {
+  const run = async (name, action, wait) => rows.push(await measure(page, name, action, wait));
+  const pick = (name, selector, wait) => run(name, () => click(page, selector), wait);
+  const keyboard = (name, key, wait) => run(name, () => page.keyboard.press(key), wait);
+  await pick("ordinary-open", "#continue-game");
+  await run("selection", fieldClick.bind(null, page), 720);
+  await pick("view-mode", "#note-mode", 720);
+  await keyboard("candidate", digit);
+  await pick("view-mode-off", "#note-mode", 720);
+  await pick("color-mode", "#color-mode", 720);
+  await keyboard("color", "1");
+  await pick("color-mode-off", "#color-mode", 720);
+  await pick("hint", "#hint", 850);
+  await keyboard("close-hint", "Escape", 720);
+  await pick("open-tools", "#open-play-tools");
+  await run("checkpoint", () => page.getByRole("button", { name: "체크포인트 저장", exact: true }).click());
+  await pick("open-tools", "#open-play-tools");
+  await pick("automatic-candidates", "#auto-candidates");
+  if (await page.locator("#play-tools[open]").count()) await page.keyboard.press("Escape");
+  await pick("fill-notes", "#fill-all");
+  await run("hud-ticks", () => page.waitForTimeout(1050));
+  await pick("pause", "#pause");
+  await pick("resume", "#resume");
+  await run("numeric-long-history", () => page.keyboard.press(digit));
+  await run("repeat-same-digit", () => page.keyboard.press(digit));
+  await arm(page, "native-pagehide", true);
+  await page.reload();
+  const boot = await ready(page);
+  rows.push({ label: "native-pagehide-and-reopen", boot, leaving: await left(page) });
+  await click(page, "#continue-game");
+  if (idb)
+    await download(page, "recovery-long-history", () => page.evaluate(() => window.testRecoveryDownload()), rows);
+  await run("menu-return", () => click(page, "#go-home"));
+  await pick("library-open", "#open-library");
+  const pin = page.locator("#library-list [data-pin]").first();
+  const remove = page.locator("#library-list [data-delete]").first();
+  await run("library-pin", () => pin.click());
+  await run("library-delete", async () => {
+    await remove.click();
+    await remove.click();
+  });
+  await run("library-switch", async () => {
+    await page.locator("#library-list [data-puzzle]").first().click();
+    await page.locator("body[data-screen='play']").waitFor();
+  });
+  await pick("open-tools", "#open-play-tools");
+  await pick("favorite", "#favorite-puzzle");
+  if (await page.locator("#play-tools[open]").count()) await page.keyboard.press("Escape");
+  await pick("menu-return", "#go-home");
+  await run("practice-switch", async () => {
+    await chooseTechnique(page, "naked-single");
+    await page.locator("body[data-screen='play']").waitFor();
+  });
+  await pick("menu-return", "#go-home");
+  await click(page, "#open-tutorial");
+  await run("tutorial-switch", async () => {
+    await page.locator("#tutorial [data-lesson]").first().click();
+    await page.locator("body[data-screen='play']").waitFor();
+  });
+  await pick("menu-return", "#go-home");
+  await click(page, "#open-course");
+  await run("course-switch", async () => {
+    await page.locator("#course [data-stage='1']").click();
+    await page.locator("body[data-screen='play']").waitFor();
+  });
+  const wrong = await page.evaluate(async () => {
+    const { restoreGame } = await import("/js/core/game.js");
+    const { LEVELS } = await import("/js/core/difficulty.js");
+    const g = restoreGame(window.d2.store.read("sudoku.current").value, LEVELS);
+    return g.puzzle
+      .flatMap((given, index) => (given ? [] : [[index, String((g.solution[index] % 9) + 1)]]))
+      .slice(0, 3);
+  });
+  for (const [i, [index, wrongDigit]] of wrong.entries()) {
+    await click(page, `.cell[data-index="${index}"]`);
+    await keyboard(i === 2 ? "failure" : "mistake", wrongDigit);
+  }
+  await pick("menu-return", "#go-home");
+  await run("quiz-open", async () => {
+    await click(page, "#open-quiz");
+    await page.locator("#quiz .quiz-option").first().waitFor();
+  });
+  await run("quiz-answer", () => page.locator("#quiz .quiz-option").first().click());
+  await pick("quiz-next", "#quiz-next");
+  await page.keyboard.press("Escape");
+  // The UI has no dedicated quiz-delete control. Exercise the explicit session request separately.
+  await run("quiz-null-session", () => page.evaluate(() => window.d2.session.saveQuiz(null)));
+  await run("same-settings-session", () =>
+    page.evaluate(() => window.d2.session.saveSettings(window.d2.session.settings()))
+  );
 }
 
 let failures = 0;
 try {
-  for (let trial = 0; trial < trials; trial++) {
+  for (let trial = startTrial; trial < startTrial + trials; trial++) {
     for (const count of profiles) {
       const raw = fixture(count);
       for (const idb of trial % 2 ? [true, false] : [false, true]) {
@@ -266,15 +397,23 @@ try {
             recorded.activated = await ready(page);
             assert.equal(recorded.activated.kind, "idb");
           }
-          if (count) {
+          const cdp = (light || actions) && values.engine === "chromium" ? await context.newCDPSession(page) : null;
+          if (cdp) recorded.heapBefore = await cdp.send("Runtime.getHeapUsage");
+          if (count && actions) await actionMatrix(page, idb, recorded.rows);
+          else if (count) {
             await basic(page, recorded.rows);
             if (!light) {
               await peerWork(context, page, recorded.rows);
               await lifecycle(page, idb, recorded.rows);
             }
           }
+          if (cdp) recorded.heapAfter = await cdp.send("Runtime.getHeapUsage");
+          const rawCurrent = () => page.evaluate(() => window.d2.store.text("sudoku.current"));
+          const before = await rawCurrent();
           await page.reload();
           recorded.reopen = await ready(page);
+          recorded.reopenedSameCurrent = (await rawCurrent()) === before;
+
           recorded.origin = await page.evaluate(() => window.navigator.storage.estimate());
           recorded.storage = await page.evaluate(() => {
             const store = window.d2.store;

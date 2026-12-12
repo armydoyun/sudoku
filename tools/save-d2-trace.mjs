@@ -49,7 +49,10 @@ const patches = {
 
 export async function routeD2(context, idb) {
   const main = idb
-    ? await productStartupSource({ recovery: true })
+    ? (await productStartupSource({ recovery: true })).replace(
+        "started = window.testStartup = await startSave(options);",
+        "window.d2.boot.authorityStart = performance.now(); started = window.testStartup = await startSave(options); window.d2.boot.authorityEnd = performance.now();"
+      )
     : await readFile(new URL("../js/main.js", import.meta.url), "utf8");
   await context.route("**/js/main.js", route =>
     route.fulfill({
@@ -95,6 +98,7 @@ export function installD2({ bytes, seedData, blankUrl }) {
   const open = IDBFactory.prototype.open;
   IDBFactory.prototype.open = function (...args) {
     boot.opens++;
+    mark("idb-open");
     return open.apply(this, args);
   };
   const txs = new WeakMap();
@@ -190,6 +194,15 @@ export function installD2({ bytes, seedData, blankUrl }) {
       probe.session = session;
       boot.ready = now();
       boot.kind = store.kind;
+      window.addEventListener("pagehide", event => {
+        if (!sample?.captureOnLeave) return;
+        window.name = JSON.stringify({
+          ...sample,
+          actionEnd: now(),
+          status: store.status,
+          pagehide: { trusted: event.isTrusted, persisted: event.persisted },
+        });
+      });
       store.onStatus(status => mark("status", status));
       for (const method of ["keepAsync", "keep", "transaction"]) {
         const original = store[method];
@@ -222,9 +235,10 @@ export function installD2({ bytes, seedData, blankUrl }) {
           })
         );
     },
-    arm(label) {
+    arm(label, captureOnLeave = false) {
       sample = {
         label,
+        captureOnLeave,
         start: now(),
         visible: document.visibilityState,
         inputs: [],
