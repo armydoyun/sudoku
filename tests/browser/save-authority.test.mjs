@@ -1858,3 +1858,29 @@ test("제품 판 전환: 진행 중인 이전 Game이 응답 대기 중 바뀌�
   assert.equal(facts.seenUnchanged, true);
   assert.deepEqual(facts.final, facts.head);
 });
+
+test("IDB 제품 세션: 전환 완료 뒤 이전 Game의 늦은 저장은 새 판을 덮지 않는다", async t => {
+  const { page } = await session(t);
+  const facts = await page.evaluate(async () => {
+    const { open, initial, K } = window.lab;
+    const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+    const db = await open({ initial: initial() });
+    const { store, session } = idbSession(db, "A");
+    await afterDirty(store);
+    const old = session.saved();
+    const next = await session.activate(
+      session.archived().find(g => g.attemptId === "lab-1"),
+      { wanted: () => true }
+    );
+    const before = (await db.refresh()).raw[K.current];
+    old.elapsed = 4321;
+    session.persistGame(old);
+    await afterDirty(store);
+    return {
+      next: next.attemptId,
+      active: session.saved().attemptId,
+      unchanged: (await db.refresh()).raw[K.current] === before,
+    };
+  });
+  assert.deepEqual(facts, { next: "lab-1", active: "lab-1", unchanged: true });
+});

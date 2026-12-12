@@ -113,6 +113,8 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   const storedAttempts = new WeakSet();
   /** 지운 판: 화면을 떠나며 저장하는 길이 되살리지 않게 한다(삭제 후 메뉴) @type {WeakSet<Game>} */
   const discarded = new WeakSet();
+  /** 이전 IDB 현재 칸의 Game은 명시적으로 다시 열기 전까지 저장 콜백의 대상이 아니다. @type {WeakSet<Game>} */
+  const superseded = new WeakSet();
   /** 이 탭이 끝낸 판 수: 저장 거절로 미뤄진 연속 끊기가 그 뒤에 기록한 완료를 지우지 않게 한다 */
   let winEpoch = 0;
   /** 다시 열기 직전: 더 쓰지 않는다(창을 닫을 때의 저장이 방금 바꾼 저장을 덮지 않게) */
@@ -151,7 +153,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
    * @param {Game} g
    */
   const persistGame = g => {
-    if (leaving || discarded.has(g)) return;
+    if (leaving || discarded.has(g) || superseded.has(g)) return;
     const key = slotKey(g);
     if (g.practice) pendingPractice.set(key, g);
     else saved = g;
@@ -240,6 +242,8 @@ export const createSession = ({ store, persistence, slots, completion }) => {
         if (store.kind === "idb" && previous && JSON.stringify(serializeGame(previous)) !== plannedProgress)
           return false;
         library = value.lib.games;
+        if (store.kind === "idb" && previous && previous !== value.next) superseded.add(previous);
+        superseded.delete(value.next);
         saved = value.next;
         storedAttempts.add(saved);
         store.drop(KEYS.current);
@@ -631,6 +635,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
         store.markConflict(key, transact => saveSlot(mine, transact));
       } else if (key === KEYS.current) {
         const g = restoreStored(loadKept(KEYS.current), KEYS.current);
+        if (store.kind === "idb" && saved) superseded.add(saved);
         saved = g && !isFinished(finishedAttempts(), g) ? g : null;
       }
     }
