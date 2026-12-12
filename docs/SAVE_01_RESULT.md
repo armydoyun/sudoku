@@ -73,11 +73,11 @@ B2B2의 M1~M12를 각각 기준 커밋의 별도 임시 복제본에서 주입�
 
 테스트 제품 진입으로 정상 migration을 마쳤다. 실제 IDB의 첫 쓰기 complete 통지만 잠시 보류하고 후속 기록 쓰기를 대기열에 넣었다. marker를 다른 epoch로 바꾸고 합성 `pageshow.persisted=true`를 보낸 뒤 보류한 통지를 전달했다. 대기 중이던 작업이 계획을 실행해 **ok**를 반환했다. 새 쓰기는 **failed**, 최종 상태는 **reload-required**였다. 독립 연결에서 앞서 완료된 설정과 이후 기록을 모두 읽었고 head revision은 2였다. 두 독립 실행에서 같은 결과를 얻었다. `refresh(true)`의 권위 확인이 기존 쓰기와 같은 FIFO 뒤에 추가되고, 먼저 등록된 작업은 실행 시점에 재검증 대기 여부를 읽지 않는다. [재현 도구](../tools/save-restore-race.mjs) · [1차 관측](evidence/save-01c/restore-race.json) · [2차 관측](evidence/save-01c/restore-race-second.json)
 
-**FAIL.** 권위 불일치가 있는 복귀 경계에서 보류해야 하는 쓰기를 실제 트랜잭션이 커밋했다. 현재 재현은 합성 복귀 사건을 사용한다. 시스템의 실제 BFCache에서 이 순서가 얼마나 자주 가능한지는 미검증이다. 조율자 승인 범위는 복귀 재검증보다 앞선 미실행 쓰기의 진입 차단, 이미 시작한 트랜잭션의 결과 보존, 재검증 실패 때 미저장 메모리와 작업 증거 유지 및 해당 회귀 시험으로 제한한다. 구현 변경은 제출하지 않았다.
+**FAIL.** 권위 불일치가 있는 복귀 경계에서 보류해야 하는 쓰기를 실제 트랜잭션이 커밋했다. 합성 사건의 재현과 별도로 실제 Chromium BFCache에서도 같은 위반을 관측했다. 테스트 전용 IDB 앱을 메뉴에서 떠나기 전 실제 첫 commit의 완료 전달을 지연했다. opener 없이 열린 별도 탭은 문서가 캐시된 동안 IDB를 커밋하고 marker를 다른 epoch로 썼다. 실제 `pagehide.persisted=true`·`pageshow.persisted=true` 뒤 첫 완료를 전달하자 복귀 전 대기 작업은 ok, 복귀 후 등록 작업은 failed, 최종 상태는 reload-required였다. 독립 연결에서 대기 작업의 기록 원문과 revision 3을 읽었다. 복귀 사건은 실제였고 완료 통지 지연은 시험이 제어했다. 발생 빈도는 미검증이다. [실제 BFCache와 독립 head](evidence/save-01c/native-write-race-disk.json) 조율자 승인 범위는 복귀 재검증보다 앞선 미실행 쓰기의 진입 차단, 이미 시작한 트랜잭션의 결과 보존, 재검증 실패 때 미저장 메모리와 작업 증거 유지 및 해당 회귀 시험으로 제한한다. 구현 변경은 제출하지 않았다.
 
 ### 실제 탐색 결과
 
-일반 Chromium 명령줄 프로필에서 협력 LS는 변경 없는 히스토리 복귀 한 건에서 `persisted=true`였고 폐기된 lease 쓰기는 실패했다. 일반 LS의 두 복귀와 협력 LS 변경 표본은 새 문서였다. 기본 도구의 IDB 두 표본은 시간 초과였다. 별도 계측에서는 다른 실제 탭이 첫 문서의 `pagehide.persisted=true` 이후 IDB를 커밋했다. 돌아온 문서는 `pageshow.persisted=false`였고 최신 값 3600을 읽었다. 그 표본은 정상 재열기 증거이며 IDB BFCache 복귀+타 탭 커밋 조합은 미검증이다. 탭 종료 직전 비동기 쓰기는 완료를 보장할 수 없다. [기본 도구 원자료](evidence/save-01c/bfcache.json) · [peer 탭 원자료](evidence/save-01c/native-peer.json)
+일반 Chromium 명령줄 프로필에서 협력 LS는 변경 없는 히스토리 복귀 한 건에서 `persisted=true`였고 폐기된 lease 쓰기는 실패했다. 일반 LS의 두 복귀와 협력 LS 변경 표본은 새 문서였다. 기본 도구의 IDB 두 표본은 시간 초과였다. 별도 계측에서는 다른 실제 탭이 첫 문서의 `pagehide.persisted=true` 이후 IDB를 커밋했다. 돌아온 문서는 `pageshow.persisted=false`였고 최신 값 3600을 읽었다. 그 표본은 정상 재열기 증거다. 메뉴에서 떠나고 opener 없는 별도 탭을 사용한 추가 계측에서는 IDB의 변경 없는 복귀와 다른 탭 커밋 뒤 복귀에서 모두 실제 `persisted=true`를 관측했다. 후자는 peer의 latest elapsed=3600을 읽었다. [메뉴의 실제 BFCache 원자료](evidence/save-01c/native-menu.json) 탭 종료 직전 비동기 쓰기는 완료를 보장할 수 없다. [기본 도구 원자료](evidence/save-01c/bfcache.json) · [peer 탭 원자료](evidence/save-01c/native-peer.json)
 
 ## C5. 실제 실행 환경
 
@@ -90,11 +90,12 @@ B2B2의 M1~M12를 각각 기준 커밋의 별도 임시 복제본에서 주입�
 | Firefox 153.9.0 ESR, `file://` | 단일 HTML 입력·재열기 PASS | 시험 전용 단일 HTML에서 전환·저장·재열기 PASS. 같은 디렉터리와 별도 하위 디렉터리 모두 동일 프로필의 LS·IDB 시험 표식을 읽었다. 다른 파일의 시험 번들도 marker와 새 IDB head를 채택했다 |
 | WebKitGTK 2.54.3 MiniBrowser, loopback HTTP | 원시 LS 정확 읽기 PASS. UI 입력 미검증 | 실제 엔진에서 협력 LS 진입→명시적 전환→IDB 선택→설정 쓰기→별도 연결 원문·전환 원본 확인 PASS. HTTPS·file·제품 UI·Safari 미검증 |
 | Chromium Pages PWA | 서비스 워커 업데이트·오프라인 입력·재열기 PASS | 시험용 IDB Pages 묶음에서도 업데이트·오프라인 입력·재열기 PASS |
-| 실제 모바일, 설치형 standalone | 모바일 실기기 미검증 | Linux에서 설치 API와 launch 반환을 관측. 창의 standalone 표시·저장·오프라인은 미검증 |
+| Chromium 설치형 standalone, Linux | 실제 설치·독립 창의 standalone 표시·키 입력 저장·오프라인 재열기 PASS | 같은 설치 절차의 테스트 전용 IDB PWA에서도 입력 저장·오프라인 재열기·LS 원본 유지 PASS |
+| 실제 모바일 | 미검증 | 실기기·실제 모바일 브라우저를 확보하지 못함 |
 
-Firefox ESR은 공식 Debian 패키지와 geckodriver를 임시 경로에서 실행했다. 초기 기본 실행은 Firefox 하위 샌드박스가 읽기 전용 uid_map에서 실패해, 브라우저 자체 설정을 보존한 실행 권한에서 재시험했다. 고정 Playwright의 Firefox·WebKit 다운로드는 관리 네트워크 403이었다. Debian WebKitGTK는 임시 패키지와 고정 경로를 제공한 사설 마운트에서 실제 MiniBrowser를 실행했다. WebDriver 세션에는 응답 제한이 있어 페이지 자체 보고로 저장 API를 관측했다. Firefox의 파일 공유는 관측한 릴리스·프로필의 결과이며 파일 위치에 따른 분리나 다른 브라우저의 동작을 전제로 사용할 수 없다. [Chromium 환경 원자료](evidence/save-01c/compat.json) · [Firefox 원자료](evidence/save-01c/firefox-file-authority.json) · [WebKitGTK 원자료](evidence/save-01c/webkit-direct.json) · [설치 관측](evidence/save-01c/standalone-exact.json)
+Firefox ESR은 공식 Debian 패키지와 geckodriver를 임시 경로에서 실행했다. 초기 기본 실행은 Firefox 하위 샌드박스가 읽기 전용 uid_map에서 실패해, 브라우저 자체 설정을 보존한 실행 권한에서 재시험했다. 고정 Playwright의 Firefox·WebKit 다운로드는 관리 네트워크 403이었다. Debian WebKitGTK는 임시 패키지와 고정 경로를 제공한 사설 마운트에서 실제 MiniBrowser를 실행했다. WebDriver 세션에는 응답 제한이 있어 페이지 자체 보고로 저장 API를 관측했다. Firefox의 파일 공유는 관측한 릴리스·프로필의 결과이며 파일 위치에 따른 분리나 다른 브라우저의 동작을 전제로 사용할 수 없다. [Chromium 환경 원자료](evidence/save-01c/compat.json) · [Firefox 원자료](evidence/save-01c/firefox-file-authority.json) · [WebKitGTK 원자료](evidence/save-01c/webkit-direct.json) · [일반 설치형 앱](evidence/save-01c/standalone-ui.json) · [IDB 시험용 설치형 앱](evidence/save-01c/standalone-idb.json)
 
-Opaque iframe에서 LS·IDB·Web Locks의 실제 `SecurityError`를 확인했다. 연결 장애와 개별 저장소 삭제는 C2/C3 원자료를 참고한다. Chromium default quota 실험은 12 MiB 자원 상한에서 실제 초과가 없었다. CDP로 origin quota를 1 MiB로 낮춘 실험은 실제 엔진 `QuotaExceededError` 두 건을 관측했고 head는 유지됐다. 별도의 put 오류 주입은 분류·복구 경계를 시험했다. strict 옵션의 관찰과 OS 전원 손실 후 물리적 내구성은 다른 검증 항목이다. [quota 원자료](evidence/save-01c/faults.json)
+Opaque iframe에서 LS·IDB·Web Locks의 실제 `SecurityError`를 확인했다. 연결 장애와 개별 저장소 삭제는 C2/C3 원자료를 참고한다. Chromium default quota 실험은 12 MiB 자원 상한에서 실제 초과가 없었다. CDP로 origin quota를 1 MiB로 낮춘 실험은 실제 엔진 `QuotaExceededError` 두 건을 관측했고 head는 유지됐다. 기존 브라우저 시험에서는 기본 localStorage 공간을 실제로 채워 실패 후 원본과 미저장 진행을 보존했다. 별도의 put 오류 주입은 분류·복구 경계를 시험했다. strict 옵션의 관찰과 OS 전원 손실 후 물리적 내구성은 다른 검증 항목이다. [quota 원자료](evidence/save-01c/faults.json)
 
 ## C6. 독립 스트레스와 비용
 
