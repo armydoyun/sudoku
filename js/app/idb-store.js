@@ -88,8 +88,9 @@ export function createIdbStore(authority, tab, revalidate) {
   };
   /** @param {Authority["display"]} head */
   const publish = head => {
+    const previous = display;
     display = displayHead(display, head);
-    if (head.rev.n === display.rev.n) confirmedAt = new Date().toISOString();
+    if (display !== previous) confirmedAt = new Date().toISOString();
     return head;
   };
   /** @param {boolean} restored */

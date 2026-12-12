@@ -748,7 +748,9 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     }
     for (const [key, g] of pendingPractice)
       if (store.pending(key)) {
-        unsaved.practice[key] = slotValue(g, none);
+        const game = slotValue(g, none);
+        if ("practiced" in game) delete game.practiced;
+        unsaved.practice[key] = game;
         unsaved.pending.push(key);
       }
     const { protectedRaw, operations } =

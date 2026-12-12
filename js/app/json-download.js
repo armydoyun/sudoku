@@ -1,4 +1,4 @@
-// Start a browser download and release the temporary URL once the browser has accepted the click.
+/** Request a browser download. @param {string} text @param {string} filename @param {AbortSignal} [signal] */
 export function requestJsonDownload(text, filename, signal) {
   if (signal?.aborted) return false;
   const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));

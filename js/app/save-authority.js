@@ -67,7 +67,8 @@ export async function probeAuthority(options = {}) {
  * All records come from one readonly snapshot. The caller judges the unvalidated records independently.
  * @param {OpenOptions} [options]
  * @returns {Promise<{head?: unknown, source?: unknown, headPresent?: boolean, sourcePresent?: boolean,
- *   intents: {key: string, value: unknown}[], problems: Partial<Record<"head" | "source" | "intents", string>>}>}
+ *   intents: {key: string, value: unknown}[], problems: Partial<Record<"head" | "source" | "intents", string>>,
+ *   completionProblem?: string}>}
  */
 export async function readRecovery({ factory, signal, deadline = DEADLINE } = {}) {
   if (!(deadline > 0 && deadline <= DEADLINE)) fail("format");
@@ -114,6 +115,7 @@ export async function readRecovery({ factory, signal, deadline = DEADLINE } = {}
     }
   });
   try {
+    if (signal?.aborted) fail("cancelled");
     if (db.objectStoreNames.length !== 1 || !db.objectStoreNames.contains(STORE)) fail("schema");
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, "readonly");
@@ -163,15 +165,16 @@ export async function readRecovery({ factory, signal, deadline = DEADLINE } = {}
         unfinished.delete("intents");
       };
       let settled = false;
-      const finish = (problem, rejectEmpty = false) => {
+      const finish = (problem, interrupted = false) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         signal?.removeEventListener("abort", cancel);
-        if (rejectEmpty && unfinished.size === 3 && result.intents.length === 0) {
+        if (interrupted && unfinished.size === 3 && result.intents.length === 0) {
           reject(new SaveError(problem));
           return;
         }
+        if (interrupted) result.completionProblem = problem;
         for (const name of unfinished) result.problems[name] = problem;
         resolve(result);
       };

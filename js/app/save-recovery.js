@@ -8,6 +8,7 @@ import {
   epochProblem,
   headProblem,
   issueForIntent,
+  legacyChanges,
   legacyContents,
   observation,
   RECOVERY_FORMAT,
@@ -44,14 +45,20 @@ function observeMemory(session, captureScreen, at) {
   try {
     const memory = session.memoryRecovery();
     let screen = null;
-    let screenProblem = false;
+    let screenState = "not-available";
     try {
-      screen = captureScreen?.() ?? null;
+      if (captureScreen) {
+        screen = captureScreen();
+        screenState = screen ? "read" : "absent";
+      }
     } catch {
-      screenProblem = true;
+      screenState = "unreadable";
     }
-    const partial = screenProblem || memory.unavailableJobs.length > 0 || memory.operations.some(op => op.key === null);
-    const encoded = recoveryValue({ ...memory, screen, screenProblem }, true);
+    const partial =
+      screenState === "unreadable" ||
+      memory.unavailableJobs.length > 0 ||
+      memory.operations.some(op => op.key === null);
+    const encoded = recoveryValue({ ...memory, screen, screenState }, true);
     if (encoded.problem) return observation("invalid", at, "not-applicable", encoded.data, encoded.problem);
     return observation(
       partial ? "partial" : "read",
@@ -77,16 +84,8 @@ function observedLegacy(before, after) {
     legacy: { raw, failures, readable, listed },
   } = firstRead;
   if (!readable) return unavailable("unreadable", at, "source-denied");
-  const failed = new Set([...failures, ...other.legacy.failures].map(issue => issue.key));
-  const complete = !failed.size && other.legacy.readable;
-  const keys = [...new Set([...Object.keys(raw), ...Object.keys(other.legacy.raw)])].filter(
-    key =>
-      !failed.has(key) &&
-      raw[key] !== other.legacy.raw[key] &&
-      ((Object.hasOwn(raw, key) && Object.hasOwn(other.legacy.raw, key)) || (listed && other.legacy.listed))
-  );
-  const changed =
-    keys.length > 0 || [...failures, ...other.legacy.failures].some(issue => issue.problem === "source-changed");
+  const complete = !failures.length && !other.legacy.failures.length && other.legacy.readable;
+  const { keys, changed } = legacyChanges(firstRead.legacy, other.legacy);
   const state = changed ? "changed" : complete ? "same" : "unconfirmed";
   const contents = legacyContents(raw);
   const data = {
@@ -94,7 +93,13 @@ function observedLegacy(before, after) {
     ...contents,
     listed,
     failures,
-    recheck: { observedAt: other.at, state, keys, failures: other.legacy.failures },
+    recheck: {
+      observedAt: other.at,
+      state,
+      keys,
+      failures: other.legacy.failures,
+      ...(state !== "same" && other.legacy.readable ? { raw: other.legacy.raw, listed: other.legacy.listed } : {}),
+    },
   };
   if (state !== "same")
     return observation("partial", at, "unconfirmed", data, changed ? "source-changed" : "source-partial");
@@ -168,7 +173,8 @@ export async function snapshotRecovery({ area, store, session, captureScreen, ..
   const marker = observedMarker(before, after, [checked?.epoch, original?.epoch]);
   const markerEpoch = marker.status === "read" ? marker.data.reading.epoch : null;
   let intents;
-  if (!records || (records.problems.intents && !records.intents.length)) intents = notRead("intents");
+  if (!records || (records.problems.intents && !records.intents.length && !records.completionProblem))
+    intents = notRead("intents");
   else {
     const data = records.intents.map(({ key, value }) => {
       const encoded = recoveryValue(value);
@@ -177,11 +183,17 @@ export async function snapshotRecovery({ area, store, session, captureScreen, ..
         : issueForIntent(key, value, checked);
       return { key, value: encoded.data, ...result };
     });
-    const problem = records.problems.intents;
+    const problem = records.completionProblem ?? records.problems.intents;
     intents = problem
       ? observation("partial", idbAt, "unconfirmed", data, problem)
       : data.some(entry => entry.problem)
-        ? observation("invalid", idbAt, "mismatch", data, "evidence-damaged")
+        ? observation(
+            "invalid",
+            idbAt,
+            data.some(entry => entry.verification === "mismatch") ? "mismatch" : "not-applicable",
+            data,
+            "evidence-damaged"
+          )
         : observation("read", idbAt, checked ? "structural-only" : "unconfirmed", data);
   }
   return {

@@ -117,6 +117,18 @@ export function legacyContents(raw) {
   return { revision, invalidKeys };
 }
 
+export function legacyChanges(first, second) {
+  const failures = [...first.failures, ...second.failures];
+  const failed = new Set(failures.map(issue => issue.key));
+  const keys = [...new Set([...Object.keys(first.raw), ...Object.keys(second.raw)])].filter(
+    key =>
+      !failed.has(key) &&
+      first.raw[key] !== second.raw[key] &&
+      ((Object.hasOwn(first.raw, key) && Object.hasOwn(second.raw, key)) || (first.listed && second.listed))
+  );
+  return { keys, changed: keys.length > 0 || failures.some(issue => issue.problem === "source-changed") };
+}
+
 const fallback = data =>
   plain(data) &&
   Array.isArray(data.rawStrings) &&
@@ -152,7 +164,7 @@ const uniqueStrings = list =>
 const sourceKey = key => gameKey(key) || key === KEYS.rev || key === KEYS.journal;
 const storedFailure = entry =>
   plain(entry) &&
-  (entry.key === null || sourceKey(entry.key)) &&
+  (entry.key === null || (typeof entry.key === "string" && sourceKey(entry.key))) &&
   ["source-denied", "source-changed"].includes(entry.problem);
 
 function validLegacy(source) {
@@ -180,10 +192,16 @@ function validLegacy(source) {
     !recheck.failures.every(storedFailure)
   )
     return false;
-  if (recheck.state !== "changed" && recheck.keys.length) return false;
-  if (recheck.state === "changed") return expectedState(source, "partial", "unconfirmed", "source-changed");
-  if (recheck.state === "unconfirmed") return expectedState(source, "partial", "unconfirmed", "source-partial");
+  const observedAgain = Object.hasOwn(recheck, "raw");
+  if (observedAgain && (!validSource(recheck.raw) || typeof recheck.listed !== "boolean")) return false;
+  if (recheck.state !== "same") {
+    const { keys, changed } = legacyChanges(data, observedAgain ? recheck : { ...recheck, raw: {}, listed: false });
+    if (changed !== (recheck.state === "changed") || !matching(keys, recheck.keys)) return false;
+    return expectedState(source, "partial", "unconfirmed", changed ? "source-changed" : "source-partial");
+  }
   return (
+    !observedAgain &&
+    !recheck.keys.length &&
     !data.failures.length &&
     !recheck.failures.length &&
     data.listed &&
@@ -231,7 +249,13 @@ function validIntents(source, head) {
     damaged ||= Boolean(entry.problem);
   }
   if (source.status === "partial") return source.verification === "unconfirmed" && Boolean(source.problem);
-  if (damaged) return expectedState(source, "invalid", "mismatch", "evidence-damaged");
+  if (damaged)
+    return expectedState(
+      source,
+      "invalid",
+      data.some(entry => entry.verification === "mismatch") ? "mismatch" : "not-applicable",
+      "evidence-damaged"
+    );
   return expectedState(source, "read", head ? "structural-only" : "unconfirmed", "");
 }
 
@@ -249,8 +273,20 @@ function validMemory(source) {
     !Array.isArray(data.finishes) ||
     !Array.isArray(data.operations) ||
     !Array.isArray(data.protectedRaw) ||
-    !Object.hasOwn(data, "screen") ||
-    !Object.hasOwn(data, "course")
+    !plain(data.course) ||
+    !Array.isArray(data.course.done) ||
+    !data.course.done.every(Number.isInteger) ||
+    !["read", "absent", "not-available", "unreadable"].includes(data.screenState)
+  )
+    return false;
+  if (
+    data.screenState === "read"
+      ? !plain(data.screen) ||
+        !plain(data.screen.game) ||
+        data.screen.game.v !== 4 ||
+        !(data.screen.courseStep === null || Number.isInteger(data.screen.courseStep)) ||
+        typeof data.screen.courseFree !== "boolean"
+      : data.screen !== null
   )
     return false;
   const slots = { [KEYS.settings]: "settings", [KEYS.current]: "current", [KEYS.quiz]: "quiz" };
@@ -297,7 +333,8 @@ function validMemory(source) {
     key => !data.pending.includes(key) && !data.finishes.some(finish => key === "finish:" + finish.id)
   );
   if (!matching(unavailable, data.unavailableJobs)) return false;
-  const partial = unavailable.length || data.operations.some(op => op.key === null) || data.screenProblem === true;
+  const partial =
+    unavailable.length || data.operations.some(op => op.key === null) || data.screenState === "unreadable";
   return expectedState(source, partial ? "partial" : "read", "unconfirmed", partial ? "memory-input-unavailable" : "");
 }
 

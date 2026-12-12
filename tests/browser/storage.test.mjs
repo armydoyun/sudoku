@@ -318,7 +318,15 @@ test("Web Locks 없는 브라우저에서도 다른 탭의 진행을 읽고 오�
 test("단일 HTML file:// 오프라인에서 Web Locks 없이도 판을 생성하고 다시 연다", async t => {
   const ctx = await env.browser.newContext({ offline: true });
   try {
-    await ctx.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
+    await ctx.addInitScript(() => {
+      Object.defineProperty(navigator, "locks", { value: undefined });
+      const open = IDBFactory.prototype.open;
+      window.d1Opens = 0;
+      IDBFactory.prototype.open = function (...args) {
+        window.d1Opens++;
+        return open.apply(this, args);
+      };
+    });
     const page = await ctx.newPage();
     const requests = [];
     page.on("request", request => {
@@ -333,10 +341,13 @@ test("단일 HTML file:// 오프라인에서 Web Locks 없이도 판을 생성�
     }
     const made = await openPuzzle(page, 4242, "easy");
     const i = await placeAnswer(page, made);
+    assert.equal(await page.evaluate(() => window.d1Opens), 0);
+    assert.equal((await read(page, "sudoku.current")).board[i], String(made.solution[i]));
     await page.reload();
     await page.locator("#continue-game").click();
     await waitBoard(page);
     assert.equal(await cell(page, i).textContent(), String(made.solution[i]));
+    assert.equal(await page.evaluate(() => window.d1Opens), 0);
     assert.deepEqual(requests, []);
   } finally {
     await ctx.close();
