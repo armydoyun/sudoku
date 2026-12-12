@@ -11,7 +11,7 @@ export const TRANSITION_LOCK = "sudoku.saveAuthority";
 export async function acquireLegacyLease(locks, signal) {
   if (!locks) fail("lock-unavailable");
   if (signal?.aborted) fail("cancelled");
-  /** @type {{ active: () => boolean, close: () => void } | undefined} */
+  /** @type {{ signal: AbortSignal, close: () => void } | undefined} */
   let lease;
   /** @type {Promise<unknown>} */
   let released;
@@ -22,14 +22,14 @@ export async function acquireLegacyLease(locks, signal) {
         if (!lock) fail("lock-unavailable");
         if (signal?.aborted) fail("cancelled");
         return new Promise(release => {
-          let active = true;
+          const revoked = new AbortController();
           const close = () => {
-            active = false;
+            revoked.abort();
             signal?.removeEventListener("abort", close);
             release(undefined);
           };
           signal?.addEventListener("abort", close, { once: true });
-          lease = { active: () => active, close };
+          lease = { signal: revoked.signal, close };
           resolve(lease);
         });
       })
@@ -38,11 +38,12 @@ export async function acquireLegacyLease(locks, signal) {
         reject(error);
       });
   });
-  const { active, close } = await granted;
+  const leaseState = await granted;
   return {
-    active,
+    active: () => !leaseState.signal.aborted,
+    signal: leaseState.signal,
     close() {
-      close();
+      leaseState.close();
       return released;
     },
   };

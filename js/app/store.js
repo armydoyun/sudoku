@@ -77,12 +77,12 @@ export const isJournal = j => {
 };
 
 /**
- * @param {{ area: Area | null, locks?: Locks | null, tab: string, writeAllowed?: () => boolean }} o
+ * @param {{ area: Area | null, locks?: Locks | null, tab: string, writeLease?: AbortSignal }} o
  *   area: localStorage(막혔으면 null) · locks: navigator.locks(없으면 null) · tab: 이 탭의 ID
  */
-export const createStore = ({ area, locks = null, tab, writeAllowed }) => {
+export const createStore = ({ area, locks = null, tab, writeLease }) => {
   // A participating legacy session may never use the pre-transition best-effort fallback.
-  const canWrite = () => writeAllowed?.() ?? true;
+  const canWrite = () => !writeLease?.aborted;
   /** 키마다 이 탭이 마지막으로 읽거나 쓴 글자 @type {Map<string, string | null>} */
   const seen = new Map();
   /** 저장소가 거절했거나(failed) 다른 탭과 부딪혀(conflict) 아직 못 한 저장. 같은 id의 새 일이 앞의 일을 대신한다 */
@@ -259,14 +259,17 @@ export const createStore = ({ area, locks = null, tab, writeAllowed }) => {
   };
 
   /** @returns {SaveStatus} */
-  const status = () =>
-    conflicts.size ? "conflict" : waiting.size || !area ? "failed" : busy || active.size ? "dirty" : "clean";
+  const status = () => {
+    if (!canWrite()) return "failed";
+    return conflicts.size ? "conflict" : waiting.size || !area ? "failed" : busy || active.size ? "dirty" : "clean";
+  };
   const notify = () => {
     const now = status();
     if (now === last) return;
     last = now;
     for (const fn of listeners) fn(now);
   };
+  writeLease?.addEventListener("abort", notify, { once: true });
 
   /**
    * 전환: Web Locks 안에서(없으면 바로) 저장소의 지금 값으로 계획을 세우고 한 번에 쓴다.
@@ -289,7 +292,7 @@ export const createStore = ({ area, locks = null, tab, writeAllowed }) => {
     notify();
     /** @type {Promise<{ result: WriteResult, value: T | null }>} */
     let run;
-    const onLockFailure = () => (writeAllowed ? { result: /** @type {WriteResult} */ ("failed"), value: null } : job());
+    const onLockFailure = () => (writeLease ? { result: /** @type {WriteResult} */ ("failed"), value: null } : job());
     try {
       run = locks
         ? /** @type {Promise<any>} */ (locks.request(LOCK_NAME, job)).catch(onLockFailure)

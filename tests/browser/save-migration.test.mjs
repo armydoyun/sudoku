@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { startSourceServer, closeAll } from "../helpers/source-server.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
+import { useProductStartup } from "./helpers/save-product.mjs";
 
 let browser, server;
 before(async () => {
@@ -482,44 +483,6 @@ test("simultaneous explicit migrations and racing epoch initialization preserve 
   );
 });
 
-async function useProductStartup(page) {
-  const source = await readFile(new URL("../../js/main.js", import.meta.url), "utf8");
-  const start = source.indexOf("const store = createStore(");
-  const end = source.indexOf("/** 저장 읽기 정책", start);
-  assert.ok(start >= 0 && end > start && source.slice(start, end).includes("store.previewRecovery()"));
-  await page.route("**/js/main.js", route =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body:
-        source.slice(0, start) +
-        `import { startSave } from "./app/save-entry.js";
-         import { migrateSave } from "./app/save-migration.js";
-         const lifetime = new AbortController();
-         const options = { area: storageArea(), tab: newAttemptId(), signal: lifetime.signal };
-         try { options.locks = navigator.locks ?? null; } catch { options.locks = null; }
-         let started;
-         window.addEventListener("pagehide", () => {
-           if (!started || started.kind === "legacy") lifetime.abort();
-         }, { capture: true, once: true });
-         started = window.testStartup = await startSave(options);
-         if (started.kind === "hold") throw new Error("test startup held");
-         const store = started.store;
-         if (started.kind === "legacy") {
-           store.previewRecovery();
-           if (store.text(KEYS.journal) !== null)
-             void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
-           window.testMigrateSave = async backup => {
-             session.leave();
-             await started.close();
-             return migrateSave({ ...options, confirmed: true, backup });
-           };
-         }
-        ` +
-        source.slice(end),
-    })
-  );
-}
-
 test("test product startup migrates by explicit call, saves through IDB without locks, and keeps production on legacy", async t => {
   const { context, page: seed } = await session(t);
   const g = createGame(42, "easy");
@@ -593,6 +556,8 @@ test("real main pagehide revokes the legacy store before game.persist and queued
     const { LOCK_NAME } = await import("/js/app/store.js");
     const { TRANSITION_LOCK } = await import("/js/app/save-transition.js");
     const { store } = window.testStartup;
+    const statuses = [];
+    store.onStatus(status => statuses.push(status));
     let releaseWrites;
     await new Promise(held => {
       void navigator.locks.request(
@@ -606,12 +571,28 @@ test("real main pagehide revokes the legacy store before game.persist and queued
     });
     const delayed = store.transaction(() => ({ writes: { "sudoku.current": "late" } }));
     dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    const atHide = store.status;
+    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
     const direct = store.commit({ "sudoku.current": "explicitly late" });
     const lock = await navigator.locks.request(TRANSITION_LOCK, { signal: AbortSignal.timeout(5_000) }, Boolean);
     releaseWrites();
-    return { lock, direct, delayed: (await delayed).result, pendingGame: store.pending("sudoku.current") };
+    return {
+      lock,
+      direct,
+      delayed: (await delayed).result,
+      pendingGame: store.pending("sudoku.current"),
+      atHide,
+      statuses,
+    };
   });
-  assert.deepEqual(observed, { lock: true, direct: "failed", delayed: "failed", pendingGame: true });
+  assert.deepEqual(observed, {
+    lock: true,
+    direct: "failed",
+    delayed: "failed",
+    pendingGame: true,
+    atHide: "failed",
+    statuses: ["dirty", "failed"],
+  });
   assert.equal(await seed.evaluate(() => localStorage.getItem("sudoku.current")), raw);
 });
 

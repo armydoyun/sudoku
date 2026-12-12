@@ -1858,3 +1858,110 @@ test("제품 판 전환: 진행 중인 이전 Game이 응답 대기 중 바뀌�
   assert.equal(facts.seenUnchanged, true);
   assert.deepEqual(facts.final, facts.head);
 });
+
+test("IDB 제품 세션: 전환 완료 뒤 이전 Game의 늦은 저장은 새 판을 덮지 않는다", async t => {
+  const { page } = await session(t);
+  const facts = await page.evaluate(async () => {
+    const { open, initial, K } = window.lab;
+    const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+    const db = await open({ initial: initial() });
+    const { store, session } = idbSession(db, "A");
+    await afterDirty(store);
+    const old = session.saved();
+    const next = await session.activate(
+      session.archived().find(g => g.attemptId === "lab-1"),
+      { wanted: () => true }
+    );
+    const before = (await db.refresh()).raw[K.current];
+    old.elapsed = 4321;
+    session.persistGame(old);
+    await afterDirty(store);
+    const afterActivation = {
+      next: next.attemptId,
+      active: session.saved().attemptId,
+      unchanged: (await db.refresh()).raw[K.current] === before,
+    };
+    const peer = await open({ tab: "B" });
+    const latest = { ...JSON.parse(before), elapsed: 3600 };
+    await peer.operation(() => ({ writes: { [K.current]: latest } })).run();
+    await store.refresh();
+    session.syncOtherTabs({ playing: () => null, settingsChanged() {}, refreshed() {} });
+    const adopted = session.saved();
+    session.persistGame(next);
+    await afterDirty(store);
+    const elapsed = JSON.parse((await peer.refresh()).raw[K.current]).elapsed;
+    peer.close();
+    return { afterActivation, keptAdopted: adopted !== next && session.saved() === adopted, elapsed };
+  });
+  assert.deepEqual(facts, {
+    afterActivation: { next: "lab-1", active: "lab-1", unchanged: true },
+    keptAdopted: true,
+    elapsed: 3600,
+  });
+});
+
+for (const pending of [false, true]) {
+  test(`IDB practice slot rejects a late save after replacement with ${pending ? "pending" : "settled"} progress`, async t => {
+    const { page } = await session(t);
+    const facts = await page.evaluate(async pending => {
+      const { open, initial, interceptPut } = window.lab;
+      const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+      const { createPractice } = await import("/js/core/practice.js");
+      const db = await open({ initial: initial() });
+      const peer = await open({ tab: "B" });
+      const { store, session, slots } = idbSession(db, "A");
+      const a = createPractice("naked-single");
+      const b = createPractice("naked-single", 1);
+      a.attemptId = "practice-a";
+      b.attemptId = "practice-b";
+      const key = slots.slotKey(a);
+      const read = async () => {
+        const { raw, rev } = await peer.refresh();
+        return { text: raw[key], rev };
+      };
+      const activate = game => session.activate(game, { wanted: () => true, force: true });
+      const save = async (game, elapsed) => {
+        game.elapsed = elapsed;
+        session.persistGame(game);
+        await afterDirty(store);
+      };
+      await afterDirty(store);
+      if ((await activate(a)) !== a) throw new Error("practice A did not open");
+      await save(a, 100);
+      const savedA = JSON.parse((await read()).text);
+      if (pending) {
+        const restore = interceptPut((_store, tx) => tx.abort());
+        try {
+          await save(a, 200);
+        } finally {
+          restore();
+        }
+      }
+      const waitingBefore = session.waitingPractice(key) === a;
+      if ((await activate(b)) !== b) throw new Error("practice B did not open");
+      const waitingAfter = store.pending(key);
+      const before = await read();
+      await save(a, 900);
+      const afterLate = await read();
+
+      // Reopening the same object is explicit and may restore its ability to save.
+      if ((await activate(a)) !== a) throw new Error("practice A did not reopen");
+      const reopened = await read();
+      await save(a, 1200);
+      const afterReopen = await read();
+      await save(b, 1300);
+      const afterLateB = await read();
+      return { savedA, waitingBefore, waitingAfter, before, afterLate, reopened, afterReopen, afterLateB };
+    }, pending);
+    assert.deepEqual([facts.savedA.attemptId, facts.savedA.elapsed], ["practice-a", 100]);
+    assert.deepEqual([facts.waitingBefore, facts.waitingAfter], [pending, false]);
+    assert.equal(JSON.parse(facts.before.text).attemptId, "practice-b");
+    assert.deepEqual(facts.afterLate, facts.before);
+    assert.deepEqual(
+      [JSON.parse(facts.afterReopen.text).attemptId, JSON.parse(facts.afterReopen.text).elapsed],
+      ["practice-a", 1200]
+    );
+    assert.equal(facts.afterReopen.rev.n, facts.reopened.rev.n + 1);
+    assert.deepEqual(facts.afterLateB, facts.afterReopen);
+  });
+}

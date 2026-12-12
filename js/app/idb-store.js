@@ -19,7 +19,12 @@ import { KEYS, parseStored } from "./storage.js";
 // and a recovery decision may have discarded it on purpose. Never re-plan from memory; the user reloads.
 const EVIDENCE_LOST = new Set(["revoked", "evidence-missing", "evidence-corrupt", "evidence-epoch", "evidence-owner"]);
 
-export function createIdbStore(authority, tab) {
+/**
+ * @param {Authority} authority
+ * @param {string} tab
+ * @param {(connection: Authority) => Promise<Authority["display"]>} [revalidate]
+ */
+export function createIdbStore(authority, tab, revalidate) {
   let display = authority.display;
   /** @type {Map<string, { text: string | null, n: number }>} */
   const seen = new Map();
@@ -48,11 +53,11 @@ export function createIdbStore(authority, tab) {
   let last = "clean";
 
   const status = () =>
-    reloadRequired
+    reloadRequired || unavailable
       ? "failed"
       : conflicts.size
         ? "conflict"
-        : unknown || waiting.size || unavailable
+        : unknown || waiting.size
           ? "failed"
           : busy || active.size
             ? "dirty"
@@ -77,17 +82,30 @@ export function createIdbStore(authority, tab) {
     display = displayHead(display, head);
     return head;
   };
-  const refresh = async () => {
-    try {
-      const head = publish(await authority.refresh());
-      unavailable = false;
-      return head;
-    } catch (error) {
-      unavailable = true;
-      throw error;
-    } finally {
+  /** @param {boolean} restored */
+  const refresh = (restored = false) => {
+    if (restored) {
+      busy++;
       notify();
     }
+    const readLatest = async () => {
+      try {
+        const head = restored && revalidate ? await revalidate(authority) : await authority.refresh();
+        publish(head);
+        unavailable = false;
+        return head;
+      } catch (error) {
+        unavailable = true;
+        if (restored) reloadRequired = true;
+        throw error;
+      } finally {
+        if (restored) busy--;
+        notify();
+      }
+    };
+    // Restoration must finish before subsequent writes can run. A plain read can observe
+    // a commit whose completion callback the writer has not processed yet.
+    return restored ? enqueue(readLatest) : readLatest();
   };
 
   /** @param {string} key */
@@ -153,7 +171,8 @@ export function createIdbStore(authority, tab) {
       return enqueue(
         /** @type {TransactionRun} */ (
           async () => {
-            if (reloadRequired || (unknown && unknown !== intent)) return { result: "failed", value: null };
+            if (reloadRequired || unavailable || (unknown && unknown !== intent))
+              return { result: "failed", value: null };
             if (owner?.cancelled && unknown !== intent) {
               release(intent);
               return { result: "ok", value: null };

@@ -54,7 +54,7 @@ export async function enterLegacy(area, locks, tab, options) {
     lease = await acquireLegacyLease(locks, options?.signal);
     const evidence = await inspectSaveStartup(area, options);
     if (evidence.kind === "legacy-candidate" && lease.active()) {
-      const store = createStore({ area, locks, tab, writeAllowed: lease.active });
+      const store = createStore({ area, locks, tab, writeLease: lease.signal });
       return { kind: /** @type {const} */ ("legacy"), store, close: lease.close };
     }
     lease.close();

@@ -1,0 +1,15 @@
+$ npx playwright install firefox
+Downloading Firefox 155.0 (playwright firefox v1543) from https://cdn.playwright.dev/dbazure/download/playwright/builds/firefox/1543/firefox-debian-13.zip
+Error: Download failed: server returned code 403 body 'Domain forbidden'. URL: https://cdn.playwright.dev/dbazure/download/playwright/builds/firefox/1543/firefox-debian-13.zip
+Downloading Firefox 155.0 (playwright firefox v1543) from https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/firefox/1543/firefox-debian-13.zip
+Error: Download failed: server returned code 403 body 'Domain forbidden'. URL: https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/firefox/1543/firefox-debian-13.zip
+Downloading Firefox 155.0 (playwright firefox v1543) from https://cdn.playwright.dev/builds/firefox/1543/firefox-debian-13.zip
+Error: Download failed: server returned code 403 body 'Domain forbidden'. URL: https://cdn.playwright.dev/builds/firefox/1543/firefox-debian-13.zip
+
+$ npx playwright install webkit
+Downloading WebKit 26.6 (playwright webkit v2359) from https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2359/webkit-debian-13.zip
+Error: Download failed: server returned code 403 body 'Domain forbidden'. URL: https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2359/webkit-debian-13.zip
+Downloading WebKit 26.6 (playwright webkit v2359) from https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/webkit/2359/webkit-debian-13.zip
+Error: Download failed: server returned code 403 body 'Domain forbidden'. URL: https://playwright.download.prss.microsoft.com/dbazure/download/playwright/builds/webkit/2359/webkit-debian-13.zip
+Downloading WebKit 26.6 (playwright webkit v2359) from https://cdn.playwright.dev/builds/webkit/2359/webkit-debian-13.zip
+Error: Download failed: server returned code 403 body 'Domain forbidden'. URL: https://cdn.playwright.dev/builds/webkit/2359/webkit-debian-13.zip

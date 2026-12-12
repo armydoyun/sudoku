@@ -996,7 +996,7 @@ const saveStatus = mountSaveStatus({
  * @type {import("./app/session.js").TabView}
  */
 const tabView = {
-  playing: () => game.current,
+  playing: () => (document.body.dataset.screen === "play" || store.kind === "legacy" ? game.current : null),
   settingsChanged: () => {
     applyScheme(session.settings().scheme);
     applyPad(session.settings().pad);
@@ -1007,7 +1007,7 @@ const tabView = {
     refreshCalendar();
   },
 };
-const syncOtherTabs = () => session.syncOtherTabs(tabView);
+const syncOtherTabs = (restored = false) => void session.refreshOtherTabs(tabView, restored);
 let syncQueued = false;
 window.addEventListener("storage", () => {
   if (syncQueued) return;
@@ -1025,6 +1025,9 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   syncOtherTabs();
   checkDay();
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) syncOtherTabs(true);
 });
 
 // 브라우저 뒤로가기·관리 창 시계 hold·인쇄: 상태와 이벤트는 js/ui/browser-lifecycle.js가 소유한다(설치 순서는 그대로)
