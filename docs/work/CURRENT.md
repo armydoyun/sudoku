@@ -4,8 +4,8 @@
 | --- | --- |
 | Task | SAVE-01B2B3 — 호환성·성능·통합 검증 ([설계](../SAVE_01B2_BLUEPRINT.md) §4.4) |
 | 기준 main | `d54393ba28e7e4f13d0c9897cf3c78dbf05781cd` (PR #142 병합, 원격 main 확인) |
-| 상태 | Draft PR #143 진행 중. lease 폐기와 이전 Game 덮어쓰기 회귀 시험 통과 |
-| 다음 | 환경·성능·장애 원자료 수집 및 R6 정책 제출 |
+| 상태 | Draft PR #143에서 R0~R6 근거 수집 및 정책 초안 완료 |
+| 다음 | 최종 전체 명령 및 같은 HEAD의 CI 확인 |
 
 ## B2B3 체크포인트
 
@@ -18,7 +18,7 @@
 ## B2B3 장애와 증거 체크포인트
 
 - R3/R5의 Chromium 네이티브 blocked/versionchange, 제한된 quota, 기본 256개 증거 한도 확인. 자연 quota 초과는 자원 상한 안에서 관측되지 않았다.
-- [결과](../SAVE_01B2B3_RESULT.md) · [원자료](../evidence/save-01b2b3/faults.json). R4 제품 비용 수집 진행 중.
+- [결과](../SAVE_01B2B3_RESULT.md) · [원자료](../evidence/save-01b2b3/faults.json). R4 제품 비용의 표본과 트랜잭션 원자료 수집 완료.
 
 
 ## B2B2 후속 보완 (Antigravity 인수인계, 조율자 CONDITIONAL)

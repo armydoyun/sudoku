@@ -1876,11 +1876,26 @@ test("IDB 제품 세션: 전환 완료 뒤 이전 Game의 늦은 저장은 새 �
     old.elapsed = 4321;
     session.persistGame(old);
     await afterDirty(store);
-    return {
+    const afterActivation = {
       next: next.attemptId,
       active: session.saved().attemptId,
       unchanged: (await db.refresh()).raw[K.current] === before,
     };
+    const peer = await open({ tab: "B" });
+    const latest = { ...JSON.parse(before), elapsed: 3600 };
+    await peer.operation(() => ({ writes: { [K.current]: latest } })).run();
+    await store.refresh();
+    session.syncOtherTabs({ playing: () => null, settingsChanged() {}, refreshed() {} });
+    const adopted = session.saved();
+    session.persistGame(next);
+    await afterDirty(store);
+    const elapsed = JSON.parse((await peer.refresh()).raw[K.current]).elapsed;
+    peer.close();
+    return { afterActivation, keptAdopted: adopted !== next && session.saved() === adopted, elapsed };
   });
-  assert.deepEqual(facts, { next: "lab-1", active: "lab-1", unchanged: true });
+  assert.deepEqual(facts, {
+    afterActivation: { next: "lab-1", active: "lab-1", unchanged: true },
+    keptAdopted: true,
+    elapsed: 3600,
+  });
 });
