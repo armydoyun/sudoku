@@ -12,7 +12,7 @@
 - B2B1의 재현 기록에 따라 취소 신호를 기존 쓰기 가드와 상태 통지에 연결한다. 권한 폐기는 잠금 해제보다 먼저 적용된다. 일반 제품은 협력 lease를 사용하지 않는다.
 - [Draft PR #143](https://github.com/armydoyun/sudoku/pull/143) 생성 뒤 Chromium 표적 시험 2개 통과. 전환을 마친 일반 Game의 늦은 저장이 원격 head를 덮어쓰는 결함을 재현하고, IDB 현재 칸에서 교체된 Game을 명시적으로 다시 열기 전까지 쓰기에서 제외했다.
 
-- R0/R1 환경 기준과 R2 실제 탐색 기록 추가. Chromium HTTP(S)·두 PWA 경로의 저장 성공, 비보안 HTTP의 협력 시작 보류, Firefox/WebKit 설치와 `file://` 환경 제약 확인. 실제 BFCache 복귀는 관측되지 않았으며 합성 복귀 시험에서 폐기한 lease의 재사용을 막았다.
+- R0/R1 환경 기준과 R2 실제 탐색 기록 추가. Chromium HTTP(S)·두 PWA 경로의 저장 성공, 비보안 HTTP의 협력 시작 보류, Firefox/WebKit 설치와 `file://` 환경 제약 확인. 브라우저 자체 탐색에서 협력 LS·IDB의 실제 BFCache 복귀를 관측했고 복귀한 LS의 이전 lease 쓰기 거절을 확인했다. [BFCache 원자료](../evidence/save-01b2b3/bfcache.json)
 - [결과](../SAVE_01B2B3_RESULT.md) · [환경 원자료](../evidence/save-01b2b3/compat.json)
 
 ## B2B3 장애·증거·성능 체크포인트

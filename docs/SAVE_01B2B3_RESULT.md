@@ -30,7 +30,9 @@ Chromium에서 요청한 `default`·`strict`·`relaxed` 값이 `IDBTransaction.d
 
 - 협력 localStorage lease의 취소 신호를 공유 쓰기 가드와 상태 통지에 연결했다. 권한 해제 전에 쓰기를 막고 상태를 즉시 `failed`로 통지한다. 명시적 close와 페이지 취소가 같은 경계를 사용한다. 기존 상태 값과 일반 localStorage 동작을 유지한다.
 - IDB에서 일반 판 전환이 끝난 뒤 이전 Game이 저장 콜백에 다시 들어오면 현재 칸에 새로 설정된 guard를 그대로 써서 저장했다. 기준 코드에서 회귀 시험이 실패했고 수정 뒤 통과했다. 현재 칸에서 교체된 객체를 IDB 세션에서 기록해 같은 객체를 명시적으로 다시 열기까지 저장 콜백에서 제외한다. 전환 진행 중의 미저장 판과 별도 복구 데이터는 기존 정산 계약을 따른다.
-- 합성 `pagehide`에서 큐에 넣은 쓰기와 화면의 진행 저장이 거절되고, 이어진 합성 `pageshow.persisted`에서도 이전 lease는 돌아오지 않았다. 일반 LS·협력 LS·IDB 모두 실제 탐색에서 `pagehide.persisted=true`를 관측했다. 돌아올 때는 세 경우 모두 `pageshow.persisted=false`였다. 같은 조건에서 CDP가 LS 두 경로에 `JavaScriptExecution`, IDB에 `IgnoreEventAndEvict`를 보고했다. 보존된 문서 복귀는 이 환경에서 미검증이다.
+- 합성 `pagehide`에서 큐에 넣은 쓰기와 화면의 진행 저장이 거절되고, 이어진 합성 `pageshow.persisted`에서도 이전 lease는 돌아오지 않았다. Playwright 탐색에서 세 경로 모두 `pagehide.persisted=true` 뒤 `pageshow.persisted=false`가 관측됐다. CDP는 LS 두 경로에서 `JavaScriptExecution`, IDB에서 `IgnoreEventAndEvict`를 보고했다.
+- Playwright 페이지 제어와 DevTools 연결을 제거하고 같은 제품 화면에서 실제 브라우저 뒤로 가기를 실행했다. 다른 문서의 쓰기가 없을 때 협력 LS와 IDB 모두 `pageshow.persisted=true`였다. 협력 LS는 즉시 `failed`였고 이전 문서의 직접 쓰기도 거절됐다. IDB는 `dirty`였으며 같은 값을 쓰는 no-op이 `ok`로 정산됐다. 일반 LS 대조군은 새로 열렸다.
+- 다른 문서에서 최신 값(경과 시간 3,600)을 기록하고 돌아오면 세 경로 모두 새로 열렸고 최신 값을 읽었다. 실제로 보존된 문서와 다른 작성자의 커밋이 겹치는 브라우저·조건은 관측하지 못했다. 그 경우의 덮어쓰기 방지는 별도의 다중 탭 guard와 늦은 Game 회귀에서 확인했다. [브라우저 자체 탐색 원자료](evidence/save-01b2b3/bfcache.json)
 - 기존 브라우저 시험에서 실제 탭 닫힘 뒤 확정·미확정 증거를 새 문서가 읽고, 두 탭의 동일 칸 쓰기가 guard로 충돌한다. 실제 제품은 업데이트된 PWA 셸에 네트워크 연결 없이 접속해 같은 권위로 저장하고 다시 읽었다. 탭 종료 직전 비동기 저장 완료를 보장할 수 없다.
 - 네이티브 version upgrade 요청은 다른 연결의 점유로 `blocked`를 보고했다. 기존 권위 연결은 `versionchange`로 닫혔다. head 쓰기의 네이티브 완료는 끝났고 facade에만 통지를 유실시킨 경우, 진행 중 호출은 `unconfirmed`였으며 업그레이드한 연결에서 커밋을 읽었다. 네이티브 사건과 통지 유실 주입이 결합된 표본이다.
 
@@ -136,7 +138,7 @@ Chromium에서 요청한 `default`·`strict`·`relaxed` 값이 `IDBTransaction.d
 
 - 명령은 실제 프로젝트의 `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:unit`, `npm run test:browser`, `npm run build`, `npm run build:pages`를 사용한다. Cloud에서 정적 검사 및 두 빌드가 통과했고 단위 시험은 616개 통과했다. 브라우저 전체와 같은 HEAD의 CI 잡 결과는 [PR 검사](https://github.com/armydoyun/sudoku/pull/143/checks)에서 확인한다.
 - 새 회귀는 이전 Game의 저장 호출이 판 전환 직후와 타 탭 최신 원문 채택 뒤에 현재 칸을 덮지 못하는지 단언한다. 기존 lease 회귀에 폐기 직후 `failed` 통지 및 복귀 뒤의 쓰기 거절을 추가했다.
-- 로컬 재현은 `node tools/save-compat.mjs`, `node tools/save-faults.mjs`, `node tools/save-product-bench.mjs`를 사용한다. 브라우저 엔진과 버전에 따라 설치와 실행 여건이 달라진다. 기본 프로필 quota, 실제 운영 기기의 BFCache 복귀, 설치형 창·모바일, 운영 브라우저의 비정상 종료·물리 저장 손상과 내구성은 추가 검증 대상이다.
+- 로컬 재현은 `node tools/save-compat.mjs`, `node tools/save-bfcache.mjs`, `node tools/save-faults.mjs`, `node tools/save-product-bench.mjs`를 사용한다. 브라우저 엔진과 버전에 따라 설치와 실행 여건이 달라진다. 기본 프로필 quota, 저장 경합 중 BFCache에 보존된 문서의 복귀와 다른 브라우저의 BFCache, 설치형 창·모바일, 운영 브라우저의 비정상 종료·물리 저장 손상과 내구성은 추가 검증 대상이다.
 
 ## 사용자 승인 항목과 SAVE-01C 인수인계
 
