@@ -149,3 +149,17 @@ GitHub Actions 첫 실행에서 `test (browser)`의 기존 시험 `퀴즈 재개
 **한계·남은 위험**: (1) 응답 유실 뒤 head가 앞서면 같은 키·다른 키를 구분하지 못하고 둘 다 `reload-required`로 보낸다(레코드에 값이 없으므로 보수적). 이후 저장이 막히고 사용자는 새로 고쳐야 한다. (2) 정상 형식의 전체 데이터 롤백은 외부 증거 없이 검출할 수 없다. (3) 메모리 데이터는 탭 종료 전에 내려받지 않으면 복구를 보장하지 않는다. (4) `prepare` 결과 불명인 작업은 레코드가 사라지면 영구히 `unconfirmed`다(재생성 금지의 대가).
 
 **B2B3 인수인계 추가**: 위 §7 항목에 더해 — `reload-required`가 응답 유실+타 탭 커밋에서 늘어나는 빈도 평가, 결과 불명 prepare의 사용자 안내, 증거 정리 실패 누적 정책.
+
+## 10. 최종 보완 (조율자 후속 검토, CONDITIONAL)
+
+**P1-3A 재현 근거**: `prepare` 커밋 후 완료 응답 유실(`unknown`, `prepared=false`) → 작성자의 `settle`이 pending을 읽음 → 다른 연결이 레코드를 지움(revoke+acknowledge의 최종 상태) → `submit`이 `prepared=false`라서 `prepare`를 다시 실행해 같은 ID의 pending을 재생성하고 계획·커밋했다. 시험은 작성자의 복구 읽기 트랜잭션이 만들어지는 순간 같은 스토어에 삭제 트랜잭션을 동기적으로 큐에 넣어, IDB의 트랜잭션 생성 순서로 경쟁을 결정적으로 만든다(sleep·재시도 없음).
+**수정**: `settle`이 유효한 pending을 읽으면 `prepared = true`로 두고 커밋 경로만 진행한다. 커밋 트랜잭션의 `decide`가 레코드를 읽어 없거나 revoked이면 계획 전에 거절한다(`evidence-missing`→`reload-required`). 잠금·스키마·정상 경로 트랜잭션 증가 없음. 확정 abort 뒤의 재시도는 `prepared=false`로 남아 기존대로 동작한다(기존 시험 통과).
+
+**P1-2A**: `confirm`과 `settle`의 receipt fallback(레코드 없음)이 operation ID만 보았다. 이제 현재 head의 작성자(`head.rev.tab`)도 예상 작성자와 같아야 한다. 같은 작성자는 복구, 다른 작성자는 `unconfirmed`, 레코드와 receipt가 모두 없으면 보류(재계획 0회)임을 시험한다.
+
+**추가 시험(실제 session)**: 일반 판(`sudoku.current`)과 연습 판 슬롯에서 응답 유실 뒤 다른 탭이 같은 키를 바꾸면 `reload-required`이고 `seen`이 최신 원문을 갖지 않으며, 이후 같은 이전 Game의 저장도 최신 head를 덮지 않는다. reload-required 뒤 `saveQuiz`는 변경이 `pending`과 값으로, `saveQuiz(null)`은 값 null + `pending` 키(삭제 의도)로, 변경 없음은 `pending` 부재로 구분된다.
+
+**변이**: M11 `settle`이 `prepared`를 설정하지 않음 → 경쟁 시험 실패(실제 재생성 확인) / M12 receipt fallback이 작성자를 무시 → fallback 시험 실패. 둘 다 원복했다.
+
+**검증 범위**: 로컬 `tests/browser/save-*.test.mjs` 전체(§9와 같은 환경 제약: playwright-core 1.65.1 + 시스템 Chrome). lint·typecheck·build와 전체 단위·브라우저 시험은 CI 결과로만 확인한다(로컬 미검증).
+**남은 한계**: §9와 같다. 결과 불명 prepare가 읽기로도 증명되지 못하면 영구 `unconfirmed`다.

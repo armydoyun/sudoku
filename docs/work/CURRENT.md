@@ -12,6 +12,7 @@
 - 인수인계: PR #142 head = `armydoyun/sudoku:claude/confident-tesla-d5wmtw`(명시된 저장소·브랜치와 일치), 원격 HEAD `03e065f`가 마지막 확인 HEAD와 같았고 작업 트리는 깨끗했다(미커밋·미푸시 변경 없음).
 - 환경 제약: 이 환경은 npm 레지스트리에 닿지 않아 `npm ci`가 실패했다(`EAI_AGAIN`). `eslint`·`tsc`·pinned `prettier`·`esbuild`는 로컬에서 실행하지 못한다. 브라우저 시험은 Python 패키지가 가진 playwright-core 1.65.1(저장소 고정 1.63.0과 다름)과 시스템 Chrome으로 돌렸다. lint·typecheck·build와 최종 판정은 CI에 의존한다.
 - 체크포인트 2: P1-1~P2-2 구현·시험·변이 5종 검출 완료, 결과는 [결과 §9](../SAVE_01B2B2_RESULT.md). 저장 관련 브라우저 시험 전부 통과. lint·typecheck·build·esbuild/typescript 단위 시험은 로컬 불가(미검증) — CI 확인 대기. 남은 일: 최종 HEAD CI 성공 확인 → PR 제목·본문 갱신 → Draft 해제(자동 병합 금지).
+- 최종 보완(조율자 후속, 1a470c3 이후): P1-3A(settle이 읽은 pending을 소비만 하도록 `prepared=true`)와 P1-2A(receipt fallback 작성자 검증) 구현, 새 시험 4개·변이 M11/M12 검출. 결과 [§10](../SAVE_01B2B2_RESULT.md). 남은 일: 최종 HEAD CI 확인 → PR 본문 갱신. 자동 병합·B2B3 금지.
 - 단언 변경(완화 아님, 계약 명시): `confirm`은 작성자(tab)가 맞아야 한다. 기존 시험 3곳이 다른 tab의 새 연결로 confirm하던 부분을 같은 작성자의 새 연결로 바꾸고, 다른 문서가 confirm하면 `evidence-owner`로 거절하는 단언으로 바꿨다.
 
 ## B2B2 선택 요약
