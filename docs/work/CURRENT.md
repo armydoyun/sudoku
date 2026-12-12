@@ -2,10 +2,15 @@
 
 | 항목 | 값 |
 | --- | --- |
-| Task | SAVE-01B2B2 — 영속 작업 증거와 재시작 복구 ([설계](../SAVE_01B2_BLUEPRINT.md) §4.3) |
-| 기준 main | `38c109f105036fbb91dc3fb9c26881e89ecabf5f` (#141 병합, main CI 성공 확인) |
-| 상태 | R0~R5 구현·표적 검증 완료(브라우저 270 통과, 변이 5종 검출). 최종 HEAD 전체 검증과 CI 확인 대기 |
-| 다음 | all checks pass 확인 뒤 Draft 해제, 조율자 독립 검토 대기(B2B3 임의 착수 금지) |
+| Task | SAVE-01B2B3 — 호환성·성능·통합 검증 ([설계](../SAVE_01B2_BLUEPRINT.md) §4.4) |
+| 기준 main | `d54393ba28e7e4f13d0c9897cf3c78dbf05781cd` (PR #142 병합, 원격 main 확인) |
+| 상태 | 첫 체크포인트. 협력 localStorage lease 폐기를 저장 상태에 즉시 반영 |
+| 다음 | Draft PR에서 R0~R6 검증. 일반 진입의 localStorage 유지 |
+
+## B2B3 체크포인트
+
+- B2B1의 재현 기록에 따라 취소 신호를 기존 쓰기 가드와 상태 통지에 연결한다. 권한 폐기는 잠금 해제보다 먼저 적용된다. 일반 제품은 협력 lease를 사용하지 않는다.
+- 정식 시험은 Draft PR 생성 뒤 실행한다.
 
 ## B2B2 후속 보완 (Antigravity 인수인계, 조율자 CONDITIONAL)
 
