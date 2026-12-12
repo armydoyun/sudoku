@@ -3,9 +3,9 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01D0 — 신규 저장 시스템 제품 적용 및 활성화 설계 |
-| 기준 main | `121a1fded7e536f353752da9e42a8dfa4f689060` (PR #144 병합) |
-| 상태 | [활성화 설계](../SAVE_01_ACTIVATION_BLUEPRINT.md) 작성 중. 실제 제품 활성화 및 후속 착수는 승인 대기 |
-| 다음 | 설계 Draft PR에서 보완 및 필수 검사 진행 후 조율자 독립 검토 |
+| 기준 main | `121a1fded7e536f353752da9e42a8dfa4f689060` (PR #144 병합, [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49031319384) 성공) |
+| 상태 | [활성화 설계](../SAVE_01_ACTIVATION_BLUEPRINT.md) 작성 완료. 조율자 독립 검토 및 지원 환경·비용·복구·활성화 정책 승인 대기 |
+| 다음 | [PR #145](https://github.com/armydoyun/sudoku/pull/145)의 최종 HEAD 필수 검사 통과 후 검토 요청. 실제 제품 활성화는 SAVE-01E에서 별도 승인 |
 
 ## 직전 작업 · SAVE-01C1
 
