@@ -6,15 +6,8 @@ import { createStore } from "./store.js";
 
 export const SAVE_MARKER = "sudoku.saveAuthority";
 
-/** @param {Pick<Storage, "getItem"> | null} area */
-export function readSaveMarker(area) {
-  let text;
-  try {
-    if (!area) return { state: /** @type {const} */ ("denied") };
-    text = area.getItem(SAVE_MARKER);
-  } catch {
-    return { state: /** @type {const} */ ("denied") };
-  }
+/** @param {string | null} text */
+export function judgeSaveMarker(text) {
   if (text === null) return { state: /** @type {const} */ ("absent") };
   try {
     const marker = JSON.parse(text);
@@ -24,6 +17,24 @@ export function readSaveMarker(area) {
     // A malformed marker is evidence, including an empty string or JSON null.
   }
   return { state: /** @type {const} */ ("invalid") };
+}
+
+/** @param {Pick<Storage, "getItem"> | null} area */
+export function observeSaveMarker(area) {
+  try {
+    if (area) {
+      const text = area.getItem(SAVE_MARKER);
+      return { text, reading: judgeSaveMarker(text) };
+    }
+  } catch {
+    // Access denial is independent of the other localStorage reads.
+  }
+  return { text: null, reading: { state: /** @type {const} */ ("denied") } };
+}
+
+/** @param {Pick<Storage, "getItem"> | null} area */
+export function readSaveMarker(area) {
+  return observeSaveMarker(area).reading;
 }
 
 /** A legacy candidate must still enter under the transition boundary.
