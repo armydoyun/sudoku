@@ -3,8 +3,8 @@
 | 항목 | 값 |
 | --- | --- |
 | Task | SAVE-01D2 — 제품 저장 비용 독립 측정 및 적합성 판정 |
-| 기준 main | `8d5bd8ca0e0ba183439bdc6371ae2f5b199dc7d2` · PR #146 병합 · [main CI](https://github.com/armydoyun/sudoku/actions/runs/49039380932) |
-| 상태 | D2-R0 측정 계약을 기록했다. [계획 및 원자료](../evidence/save-01d2/README.md) |
+| 기준 main | `8d5bd8ca0e0ba183439bdc6371ae2f5b199dc7d2` · PR #146 병합 · [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49039380932) 성공 |
+| 상태 | D2-R0 측정 계약, 재실행 도구 및 합성 프로필의 예비 실행을 확인했다. [Draft PR #147](https://github.com/armydoyun/sudoku/pull/147). [계획 및 원자료](../evidence/save-01d2/README.md) |
 | 다음 | Draft PR에서 일반 LS와 시험 전용 IDB 진입을 짝지어 계측한다. 실제 활성화와 제품 최적화는 별도 승인 대상이다. |
 
 ## 직전 작업 · SAVE-01D1
