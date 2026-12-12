@@ -4,8 +4,8 @@
 | --- | --- |
 | Task | SAVE-01C — 독립 검증 및 배포 판정 |
 | 기준 main | `7e718805c611bfb832decb5ba473e0c74dc7c9ae` (PR #143 병합, 원격 main 및 [전체 CI](https://github.com/armydoyun/sudoku/actions/runs/48979531815) 성공) |
-| 상태 | C6 IDB 경합 140쌍 위반 0건, LS 8건. C4 P1 별도 재현 |
-| 다음 | C7 복구 입력 판정과 C8 배포·전체 검사 |
+| 상태 | C7 독립 복구 입력 확인. 실행 중 LS·D 영속 증거 조립 공백 기록 |
+| 다음 | C8 배포 동일성·검사와 조율자 판정 |
 
 [검증 계획과 결과](../SAVE_01_RESULT.md)
 
