@@ -53,11 +53,11 @@ export function createIdbStore(authority, tab, revalidate) {
   let last = "clean";
 
   const status = () =>
-    reloadRequired
+    reloadRequired || unavailable
       ? "failed"
       : conflicts.size
         ? "conflict"
-        : unknown || waiting.size || unavailable
+        : unknown || waiting.size
           ? "failed"
           : busy || active.size
             ? "dirty"
@@ -88,7 +88,7 @@ export function createIdbStore(authority, tab, revalidate) {
       busy++;
       notify();
     }
-    return enqueue(async () => {
+    const readLatest = async () => {
       try {
         const head = restored && revalidate ? await revalidate(authority) : await authority.refresh();
         publish(head);
@@ -102,7 +102,10 @@ export function createIdbStore(authority, tab, revalidate) {
         if (restored) busy--;
         notify();
       }
-    });
+    };
+    // Restoration must finish before subsequent writes can run. A plain read can observe
+    // a commit whose completion callback the writer has not processed yet.
+    return restored ? enqueue(readLatest) : readLatest();
   };
 
   /** @param {string} key */

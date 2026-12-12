@@ -996,7 +996,7 @@ const saveStatus = mountSaveStatus({
  * @type {import("./app/session.js").TabView}
  */
 const tabView = {
-  playing: () => game.current,
+  playing: () => (document.body.dataset.screen === "play" || store.kind === "legacy" ? game.current : null),
   settingsChanged: () => {
     applyScheme(session.settings().scheme);
     applyPad(session.settings().pad);
@@ -1007,7 +1007,7 @@ const tabView = {
     refreshCalendar();
   },
 };
-const syncOtherTabs = (restored = false) => void session.syncOtherTabs(tabView, restored);
+const syncOtherTabs = (restored = false) => void session.refreshOtherTabs(tabView, restored);
 let syncQueued = false;
 window.addEventListener("storage", () => {
   if (syncQueued) return;

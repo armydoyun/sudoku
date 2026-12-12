@@ -32,7 +32,8 @@ export async function productStartupSource() {
            };
          }
         ` +
-    source.slice(end)
+    source.slice(end) +
+    "\nwindow.testSaveSession = session;\n"
   );
 }
 
