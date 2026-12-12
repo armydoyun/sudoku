@@ -20,6 +20,8 @@ AICO-08 이후는 앞 단계 조율자 검토 뒤에 각자 설계서를 만든�
 
 SAVE-01 — 다중 탭 저장 일관성 결함([설계서](../SAVE_01_BLUEPRINT.md), [08A 발견 근거](../AICO_08_BASELINE.md)). SAVE-01A 기술 PASS(#137), C+D 승인. B1 독립 엔진·시험 PASS 및 병합(#138, [결과](../SAVE_01B1_RESULT.md)). [B2 통합 설계](../SAVE_01B2_BLUEPRINT.md): [B2A 구현과 회귀](../SAVE_01B2A_RESULT.md)(PR #140) → 별도 검토 뒤 B2B(시작·전환·복구 경계) → C(독립 검증) → 사용자 승인 후 활성화 PR. 중간 병합에서 실제 사용자 권위 전환 금지(main 자동 Pages 배포). AICO-08B/C·09와 UI-03~06 착수 보류. 08A의 역사적 기준은 유지하고 SAVE 종료 뒤 실측 기준 갱신.
 
+SAVE-01C [독립 결과](../SAVE_01_RESULT.md) · [PR #144](https://github.com/armydoyun/sudoku/pull/144). 미해결 P1은 복귀 권위 재검증 전에 실행되는 대기 쓰기다. 검증 PR 병합과 실제 활성화의 게이트는 FAIL이다. 조율자 수정 범위 승인과 지원 범위·비용·복구·활성화의 사용자 결정이 남았다.
+
 ## UI 트랙(별도)
 
 UI-01·02 완료, UI-03~06 대기. 설계 [UI_ARCHITECTURE_BLUEPRINT.md](../UI_ARCHITECTURE_BLUEPRINT.md), 진행·기준선 [UI_ARCHITECTURE_HANDOFF.md](../UI_ARCHITECTURE_HANDOFF.md)가 우선하며 이 로드맵이 대신하지 않는다. AICO-03·04·06은 같은 파일을 UI 작업과 동시에 바꾸지 않는다.

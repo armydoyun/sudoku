@@ -1,0 +1,127 @@
+{
+  "trace": [
+    {
+      "type": "pageshow",
+      "persisted": false,
+      "trusted": true
+    },
+    {
+      "type": "pagehide",
+      "persisted": true,
+      "trusted": true
+    },
+    {
+      "type": "pageshow",
+      "persisted": true,
+      "trusted": true
+    }
+  ],
+  "results": [
+    "ok",
+    "failed",
+    "failed"
+  ],
+  "plans": [
+    0,
+    0
+  ],
+  "recovery": "reload-required",
+  "disk": {
+    "head": {
+      "format": 1,
+      "epoch": "b0dadda7-1b73-4928-98f1-f08dc51c4543",
+      "rev": {
+        "n": 2,
+        "tab": "separate-tab"
+      },
+      "keys": [
+        "sudoku.current",
+        "sudoku.settings",
+        "sudoku.records"
+      ],
+      "raw": {
+        "sudoku.current": "{\"v\":4,\"seed\":42,\"difficulty\":\"easy\",\"puzzle\":\"000809010000000854240001000802075009060000030014693205000004560650900000481020700\",\"rating\":{\"tier\":1,\"score\":188,\"hardest\":\"naked-single\",\"hardCount\":47,\"counts\":{\"naked-single\":26,\"full-house\":21}},\"board\":\"000809010000000854240001000802075009060000030014693205000004560650900000481020700\",\"notes\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"noteDefined\":\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"history\":[],\"future\":[],\"elapsed\":3600,\"mistakes\":0,\"hints\":0,\"daily\":null,\"colors\":\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"custom\":false,\"attemptId\":\"native-restore-race\"}",
+        "sudoku.settings": "{\"scheme\":\"dark\"}",
+        "sudoku.records": "{\"separateTab\":true}"
+      },
+      "receipt": {
+        "id": "e28cc092-8bed-4916-ab31-7a26d01fdd5b",
+        "outcome": "ok"
+      }
+    },
+    "intents": [
+      {
+        "id": "e28cc092-8bed-4916-ab31-7a26d01fdd5b",
+        "tab": "separate-tab",
+        "state": "committed",
+        "outcome": "ok",
+        "rev": {
+          "n": 2,
+          "tab": "separate-tab"
+        },
+        "class": "reassemble"
+      }
+    ]
+  },
+  "peer": {
+    "before": {
+      "head": {
+        "format": 1,
+        "epoch": "b0dadda7-1b73-4928-98f1-f08dc51c4543",
+        "rev": {
+          "n": 1,
+          "tab": "16e127bf-846c-4290-82dc-d2f597e76bc1"
+        },
+        "keys": [
+          "sudoku.current",
+          "sudoku.settings"
+        ],
+        "raw": {
+          "sudoku.current": "{\"v\":4,\"seed\":42,\"difficulty\":\"easy\",\"puzzle\":\"000809010000000854240001000802075009060000030014693205000004560650900000481020700\",\"rating\":{\"tier\":1,\"score\":188,\"hardest\":\"naked-single\",\"hardCount\":47,\"counts\":{\"naked-single\":26,\"full-house\":21}},\"board\":\"000809010000000854240001000802075009060000030014693205000004560650900000481020700\",\"notes\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"noteDefined\":\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"history\":[],\"future\":[],\"elapsed\":0,\"mistakes\":0,\"hints\":0,\"daily\":null,\"colors\":\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"custom\":false,\"attemptId\":\"native-restore-race\"}",
+          "sudoku.settings": "{\"scheme\":\"dark\"}"
+        },
+        "receipt": {
+          "id": "e420371e-d92d-4fbf-8d95-76b82463a996",
+          "outcome": "ok"
+        }
+      },
+      "intents": [
+        {
+          "id": "e420371e-d92d-4fbf-8d95-76b82463a996",
+          "tab": "16e127bf-846c-4290-82dc-d2f597e76bc1",
+          "state": "committed",
+          "outcome": "ok",
+          "rev": {
+            "n": 1,
+            "tab": "16e127bf-846c-4290-82dc-d2f597e76bc1"
+          },
+          "class": "reassemble"
+        }
+      ]
+    },
+    "head": {
+      "format": 1,
+      "epoch": "b0dadda7-1b73-4928-98f1-f08dc51c4543",
+      "rev": {
+        "n": 2,
+        "tab": "separate-tab"
+      },
+      "keys": [
+        "sudoku.current",
+        "sudoku.settings",
+        "sudoku.records"
+      ],
+      "raw": {
+        "sudoku.current": "{\"v\":4,\"seed\":42,\"difficulty\":\"easy\",\"puzzle\":\"000809010000000854240001000802075009060000030014693205000004560650900000481020700\",\"rating\":{\"tier\":1,\"score\":188,\"hardest\":\"naked-single\",\"hardCount\":47,\"counts\":{\"naked-single\":26,\"full-house\":21}},\"board\":\"000809010000000854240001000802075009060000030014693205000004560650900000481020700\",\"notes\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"noteDefined\":\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"history\":[],\"future\":[],\"elapsed\":3600,\"mistakes\":0,\"hints\":0,\"daily\":null,\"colors\":\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"custom\":false,\"attemptId\":\"native-restore-race\"}",
+        "sudoku.settings": "{\"scheme\":\"dark\"}",
+        "sudoku.records": "{\"separateTab\":true}"
+      },
+      "receipt": {
+        "id": "e28cc092-8bed-4916-ab31-7a26d01fdd5b",
+        "outcome": "ok"
+      }
+    },
+    "marker": "{\"format\":1,\"epoch\":\"invalid-after-peer-commit\"}"
+  },
+  "completionDelayInjected": true
+}

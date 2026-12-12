@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: 증거 정합성: 작성자·ID·epoch·revision 모순은 성공도 재실행 허가도 아니다
+not ok 1 - 증거 정합성: 작성자·ID·epoch·revision 모순은 성공도 재실행 허가도 아니다
+  ---
+  duration_ms: 19427.327625
+  type: 'test'
+  location: '/workspace/scratch/save-01c/mutations/M7/tests/browser/save-evidence-followup.test.mjs:117:1'
+  failureType: 'testCodeFailure'
+  error: 'future-rev must not confirm'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'ok'
+  actual: 'ok'
+  operator: 'notStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c/mutations/M7/tests/browser/save-evidence-followup.test.mjs:167:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21492.702306

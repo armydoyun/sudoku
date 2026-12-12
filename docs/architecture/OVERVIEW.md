@@ -32,6 +32,7 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ app/generate-cli
 ## 진입점
 
 - 게임: `index.html` → `js/main.js`(약 1060줄). **조립·연결 지점**이다: 모듈을 만들고 순서대로 잇고(저장 세션 → 화면 → 이벤트 → 첫 링크), 화면 전환과 UI 콜백을 저장·생성 모듈에 연결한다. 저장 상태·생성 취소 상태는 소유하지 않는다([AICO_03_RESULT.md](../AICO_03_RESULT.md)).
+- 저장 권위: 일반 제품 진입은 `store.js`의 localStorage/저널을 사용한다. 테스트용 시작 합성만 IDB 권위와 D 보류를 연결한다. P1 복귀 순서 결함과 활성화 판정은 [SAVE-01C 결과](../SAVE_01_RESULT.md)에 있다.
 - 개발용 힌트 견본: `hint-preview.html` → `js/hint-preview/main.js`.
 - 배포: `npm run build` → `tools/build.mjs`가 `js/bundle.js`를 esbuild로 묶어 `deploy/index.html` 한 파일을 만든다. `npm run build:pages`는 PWA 파일을 더한다.
 - 스타일: `css/tokens.css`(색·간격·크기 변수) → `base.css` → `controls.css`·`components.css`·`dialog-features.css`·`shell-home.css`·`play.css`·`play-hint.css`·`play-overrides.css`·`print.css`. 순서는 `index.html` 링크 순서가 곧 우선순위(`hint-preview.html`은 `print.css`만 뺀 같은 순서). 기능별 구간·소비 JS: [CSS_MAP.md](CSS_MAP.md).

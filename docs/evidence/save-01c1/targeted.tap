@@ -1,0 +1,280 @@
+TAP version 13
+# Subtest: prepare 응답 유실 뒤 revoke·acknowledge로 레코드가 사라져도 같은 작업의 pending은 다시 만들어지지 않는다
+ok 1 - prepare 응답 유실 뒤 revoke·acknowledge로 레코드가 사라져도 같은 작업의 pending은 다시 만들어지지 않는다
+  ---
+  duration_ms: 3405.668135
+  type: 'test'
+  ...
+# Subtest: prepare가 확정 실패(abort)면 같은 작업이 이후 한 번 실행된다(결과 불명과 구분)
+ok 2 - prepare가 확정 실패(abort)면 같은 작업이 이후 한 번 실행된다(결과 불명과 구분)
+  ---
+  duration_ms: 1987.034355
+  type: 'test'
+  ...
+# Subtest: 증거 정합성: 작성자·ID·epoch·revision 모순은 성공도 재실행 허가도 아니다
+ok 3 - 증거 정합성: 작성자·ID·epoch·revision 모순은 성공도 재실행 허가도 아니다
+  ---
+  duration_ms: 16837.408367
+  type: 'test'
+  ...
+# Subtest: 오래된 성공 증거는 다른 탭이 바꾼 최신 원문을 seen에 반영하지 않는다
+ok 4 - 오래된 성공 증거는 다른 탭이 바꾼 최신 원문을 seen에 반영하지 않는다
+  ---
+  duration_ms: 2854.899535
+  type: 'test'
+  ...
+# Subtest: 직접 transaction의 확정 실패는 증거를 쌓지 않고 작은 한도에서도 정상 저장이 이어진다
+ok 5 - 직접 transaction의 확정 실패는 증거를 쌓지 않고 작은 한도에서도 정상 저장이 이어진다
+  ---
+  duration_ms: 2024.555345
+  type: 'test'
+  ...
+# Subtest: keepAsync 취소·교체와 연결 교체 뒤 버려진 idle 작업의 증거가 정리된다
+ok 6 - keepAsync 취소·교체와 연결 교체 뒤 버려진 idle 작업의 증거가 정리된다
+  ---
+  duration_ms: 2592.307064
+  type: 'test'
+  ...
+# Subtest: 두 탭이 같은 한도에 동시에 닿아도 한도를 넘기지 않고 거절은 쓰기 전이다
+ok 7 - 두 탭이 같은 한도에 동시에 닿아도 한도를 넘기지 않고 거절은 쓰기 전이다
+  ---
+  duration_ms: 2508.258137
+  type: 'test'
+  ...
+# Subtest: reload-required 뒤 새로 바뀐 설정·판·퀴즈도 복구 내보내기에 남고 null 삭제와 부재를 구분한다
+ok 8 - reload-required 뒤 새로 바뀐 설정·판·퀴즈도 복구 내보내기에 남고 null 삭제와 부재를 구분한다
+  ---
+  duration_ms: 1707.169634
+  type: 'test'
+  ...
+# Subtest: 복구 읽기 뒤 revoke·acknowledge가 끼어들어도 기존 ID의 증거는 다시 만들어지지 않는다
+ok 9 - 복구 읽기 뒤 revoke·acknowledge가 끼어들어도 기존 ID의 증거는 다시 만들어지지 않는다
+  ---
+  duration_ms: 2500.598711
+  type: 'test'
+  ...
+# Subtest: 영속 증거가 없을 때의 receipt fallback도 작성자가 맞아야 성공으로 인정한다
+ok 10 - 영속 증거가 없을 때의 receipt fallback도 작성자가 맞아야 성공으로 인정한다
+  ---
+  duration_ms: 3672.814698
+  type: 'test'
+  ...
+# Subtest: 실제 session의 일반 판·연습 판: 오래된 커밋 증거가 최신 guard를 부여하지 않는다
+ok 11 - 실제 session의 일반 판·연습 판: 오래된 커밋 증거가 최신 guard를 부여하지 않는다
+  ---
+  duration_ms: 3384.710662
+  type: 'test'
+  ...
+# Subtest: reload-required 뒤 퀴즈 변경과 null 삭제 의도는 변경 없음과 구분된다
+ok 12 - reload-required 뒤 퀴즈 변경과 null 삭제 의도는 변경 없음과 구분된다
+  ---
+  duration_ms: 4237.925645
+  type: 'test'
+  ...
+# Subtest: default evidence limit admits one of two writers at 255 without losing pending records
+ok 13 - default evidence limit admits one of two writers at 255 without losing pending records
+  ---
+  duration_ms: 10305.627505
+  type: 'test'
+  ...
+# Subtest: 증거는 쓰기 전에 남고 결과는 head와 같은 트랜잭션에서 확정된다
+ok 14 - 증거는 쓰기 전에 남고 결과는 head와 같은 트랜잭션에서 확정된다
+  ---
+  duration_ms: 6255.769078
+  type: 'test'
+  ...
+# Subtest: 증거 기록 실패(quota·실제 abort)는 계획과 영구 쓰기를 시작하지 않는다
+ok 15 - 증거 기록 실패(quota·실제 abort)는 계획과 영구 쓰기를 시작하지 않는다
+  ---
+  duration_ms: 2786.396737
+  type: 'test'
+  ...
+# Subtest: head put 뒤 실제 abort는 레코드도 함께 되돌리고, 응답 유실은 레코드가 증명한다
+ok 16 - head put 뒤 실제 abort는 레코드도 함께 되돌리고, 응답 유실은 레코드가 증명한다
+  ---
+  duration_ms: 18143.39107
+  type: 'test'
+  ...
+# Subtest: no-op은 head revision을 올리지 않고 noop 레코드로 확정된다
+ok 17 - no-op은 head revision을 올리지 않고 noop 레코드로 확정된다
+  ---
+  duration_ms: 2797.78713
+  type: 'test'
+  ...
+# Subtest: 증거 정리: 정산된 레코드만 지우고, 정리 실패는 커밋을 실패로 오인하지 않는다
+ok 18 - 증거 정리: 정산된 레코드만 지우고, 정리 실패는 커밋을 실패로 오인하지 않는다
+  ---
+  duration_ms: 2708.326593
+  type: 'test'
+  ...
+# Subtest: 정산된 레코드는 지연 정리되고 다음 작업의 기록과 함께 지워진다
+ok 19 - 정산된 레코드는 지연 정리되고 다음 작업의 기록과 함께 지워진다
+  ---
+  duration_ms: 3156.842798
+  type: 'test'
+  ...
+# Subtest: 미확정 증거는 한도에서 버려지지 않고 새 쓰기만 시작 전에 거절된다
+ok 20 - 미확정 증거는 한도에서 버려지지 않고 새 쓰기만 시작 전에 거절된다
+  ---
+  duration_ms: 2213.78633
+  type: 'test'
+  ...
+# Subtest: 다른 문서에서 남은 pending은 작성자가 죽었다고 단정하지 않고, 명시적 revoke 뒤의 늦은 커밋은 막힌다
+ok 21 - 다른 문서에서 남은 pending은 작성자가 죽었다고 단정하지 않고, 명시적 revoke 뒤의 늦은 커밋은 막힌다
+  ---
+  duration_ms: 4815.508548
+  type: 'test'
+  ...
+# Subtest: revoke와 작성자의 커밋 경쟁: 결과는 항상 둘 중 하나이고 둘 다·둘 다 아님은 없다
+ok 22 - revoke와 작성자의 커밋 경쟁: 결과는 항상 둘 중 하나이고 둘 다·둘 다 아님은 없다
+  ---
+  duration_ms: 3283.657309
+  type: 'test'
+  ...
+# Subtest: epoch 불일치·손상된 증거는 구분되고 쓰기는 head를 바꾸지 않는다
+ok 23 - epoch 불일치·손상된 증거는 구분되고 쓰기는 head를 바꾸지 않는다
+  ---
+  duration_ms: 1430.358133
+  type: 'test'
+  ...
+# Subtest: 문서가 증거 기록 뒤·커밋 직후 종료돼도 새 문서는 재계획 없이 결과만 판정한다
+ok 24 - 문서가 증거 기록 뒤·커밋 직후 종료돼도 새 문서는 재계획 없이 결과만 판정한다
+  ---
+  duration_ms: 2766.400577
+  type: 'test'
+  ...
+# Subtest: 증거가 사라진 미확정 작업은 다시 계획하지 않고 reload-required로 막는다(store)
+ok 25 - 증거가 사라진 미확정 작업은 다시 계획하지 않고 reload-required로 막는다(store)
+  ---
+  duration_ms: 1533.985818
+  type: 'test'
+  ...
+# Subtest: reload-required 뒤 이전 Game은 덮어쓰지 못하고, 복구 내보내기는 IDB·원본·메모리를 섞지 않는다
+ok 26 - reload-required 뒤 이전 Game은 덮어쓰지 못하고, 복구 내보내기는 IDB·원본·메모리를 섞지 않는다
+  ---
+  duration_ms: 1802.317338
+  type: 'test'
+  ...
+# Subtest: 결과를 증명할 레코드도 receipt도 없으면 같은 작업을 자동으로 다시 계획하지 않는다
+ok 27 - 결과를 증명할 레코드도 receipt도 없으면 같은 작업을 자동으로 다시 계획하지 않는다
+  ---
+  duration_ms: 1776.103763
+  type: 'test'
+  ...
+# Subtest: product focus, visible visibilitychange and storage hints adopt exact idle IDB heads
+ok 28 - product focus, visible visibilitychange and storage hints adopt exact idle IDB heads
+  ---
+  duration_ms: 6860.898876
+  type: 'test'
+  ...
+# Subtest: product sync preserves playing progress and its old guard against a peer commit
+ok 29 - product sync preserves playing progress and its old guard against a peer commit
+  ---
+  duration_ms: 5946.900753
+  type: 'test'
+  ...
+# Subtest: product sync preserves unsaved in menu progress and its old guard against a peer commit
+ok 30 - product sync preserves unsaved in menu progress and its old guard against a peer commit
+  ---
+  duration_ms: 5056.962732
+  type: 'test'
+  ...
+# Subtest: product persisted pageshow revalidates IDB and adopts a peer commit
+ok 31 - product persisted pageshow revalidates IDB and adopts a peer commit
+  ---
+  duration_ms: 4697.849698
+  type: 'test'
+  ...
+# Subtest: product IDB synchronization does not grant writes after closed failure
+ok 32 - product IDB synchronization does not grant writes after closed failure
+  ---
+  duration_ms: 4795.994915
+  type: 'test'
+  ...
+# Subtest: product IDB synchronization does not grant writes after refresh failure
+ok 33 - product IDB synchronization does not grant writes after refresh failure
+  ---
+  duration_ms: 5415.611113
+  type: 'test'
+  ...
+# Subtest: product IDB synchronization does not grant writes after marker failure
+ok 34 - product IDB synchronization does not grant writes after marker failure
+  ---
+  duration_ms: 4209.109022
+  type: 'test'
+  ...
+# Subtest: product IDB synchronization does not grant writes after legacy-source failure
+ok 35 - product IDB synchronization does not grant writes after legacy-source failure
+  ---
+  duration_ms: 6408.274629
+  type: 'test'
+  ...
+# Subtest: product synchronization keeps unconfirmed work and subsequent reload-required state
+ok 36 - product synchronization keeps unconfirmed work and subsequent reload-required state
+  ---
+  duration_ms: 21615.560155
+  type: 'test'
+  ...
+# Subtest: BFCache write queue preserves committed work and handles invalid restored authority
+ok 37 - BFCache write queue preserves committed work and handles invalid restored authority
+  ---
+  duration_ms: 6077.921204
+  type: 'test'
+  ...
+# Subtest: BFCache write queue preserves committed work and handles valid restored authority
+ok 38 - BFCache write queue preserves committed work and handles valid restored authority
+  ---
+  duration_ms: 4624.993209
+  type: 'test'
+  ...
+# Subtest: BFCache prepare continuation keeps durable intent and blocks head start for a direct write
+ok 39 - BFCache prepare continuation keeps durable intent and blocks head start for a direct write
+  ---
+  duration_ms: 4779.002658
+  type: 'test'
+  ...
+# Subtest: BFCache prepare continuation keeps durable intent and blocks head start for a kept write
+ok 40 - BFCache prepare continuation keeps durable intent and blocks head start for a kept write
+  ---
+  duration_ms: 6509.583995
+  type: 'test'
+  ...
+# Subtest: BFCache lets a running native head transaction report its real commit
+ok 41 - BFCache lets a running native head transaction report its real commit
+  ---
+  duration_ms: 4516.204663
+  type: 'test'
+  ...
+# Subtest: BFCache lets a running native head transaction report its real abort
+ok 42 - BFCache lets a running native head transaction report its real abort
+  ---
+  duration_ms: 4932.421757
+  type: 'test'
+  ...
+# Subtest: overlapping restorations hold writes even after an ordinary refresh and an earlier revalidation
+ok 43 - overlapping restorations hold writes even after an ordinary refresh and an earlier revalidation
+  ---
+  duration_ms: 3750.738059
+  type: 'test'
+  ...
+# Subtest: authority mismatch keeps an unknown operation, its evidence and unsaved session data
+ok 44 - authority mismatch keeps an unknown operation, its evidence and unsaved session data
+  ---
+  duration_ms: 19654.670958
+  type: 'test'
+  ...
+# Subtest: an explicit retry interrupted after its pending receipt read retains the same unknown operation
+ok 45 - an explicit retry interrupted after its pending receipt read retains the same unknown operation
+  ---
+  duration_ms: 5023.765345
+  type: 'test'
+  ...
+1..45
+# tests 45
+# suites 0
+# pass 45
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 246677.630903

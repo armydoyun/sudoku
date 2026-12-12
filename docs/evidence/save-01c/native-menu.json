@@ -1,0 +1,181 @@
+[
+  {
+    "mode": "idb",
+    "changedWhileAway": false,
+    "persisted": true,
+    "status": "clean",
+    "write": "ok",
+    "latestElapsed": 0,
+    "notRestoredReasons": null,
+    "trace": [
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        false
+      ],
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        true
+      ],
+      [
+        "pageshow",
+        true
+      ]
+    ],
+    "stages": [
+      {
+        "type": "pageshow",
+        "value": {
+          "persisted": false
+        },
+        "href": "http://127.0.0.1:35215/app?mode=idb"
+      },
+      {
+        "type": "ready",
+        "value": "legacy",
+        "href": "http://127.0.0.1:35215/app?mode=idb"
+      },
+      {
+        "type": "migration-start",
+        "href": "http://127.0.0.1:35215/app?mode=idb"
+      },
+      {
+        "type": "migration-end",
+        "value": {
+          "kind": "migrated",
+          "epoch": "2810b249-2d23-433f-a8d7-7601925e1203"
+        },
+        "href": "http://127.0.0.1:35215/app?mode=idb"
+      },
+      {
+        "type": "pageshow",
+        "value": {
+          "persisted": false
+        },
+        "href": "http://127.0.0.1:35215/app?mode=idb"
+      },
+      {
+        "type": "ready",
+        "value": "idb",
+        "href": "http://127.0.0.1:35215/app?mode=idb"
+      },
+      {
+        "type": "before-away",
+        "href": "http://127.0.0.1:35215/app?mode=idb"
+      },
+      {
+        "type": "away",
+        "href": "http://127.0.0.1:35215/away?mode=idb"
+      },
+      {
+        "type": "pageshow",
+        "value": {
+          "persisted": true,
+          "went": "1"
+        },
+        "href": "http://127.0.0.1:35215/app?mode=idb"
+      },
+      {
+        "type": "ready",
+        "value": "idb",
+        "href": "http://127.0.0.1:35215/app?mode=idb"
+      }
+    ]
+  },
+  {
+    "mode": "idb",
+    "changedWhileAway": true,
+    "persisted": true,
+    "status": "clean",
+    "write": "conflict",
+    "latestElapsed": 3600,
+    "notRestoredReasons": null,
+    "trace": [
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        false
+      ],
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        true
+      ],
+      [
+        "pageshow",
+        true
+      ]
+    ],
+    "stages": [
+      {
+        "type": "pageshow",
+        "value": {
+          "persisted": false
+        },
+        "href": "http://127.0.0.1:35215/app?mode=idb&change"
+      },
+      {
+        "type": "ready",
+        "value": "legacy",
+        "href": "http://127.0.0.1:35215/app?mode=idb&change"
+      },
+      {
+        "type": "migration-start",
+        "href": "http://127.0.0.1:35215/app?mode=idb&change"
+      },
+      {
+        "type": "migration-end",
+        "value": {
+          "kind": "migrated",
+          "epoch": "b64d8eaf-db4e-47ba-9202-d92b10c0a2ae"
+        },
+        "href": "http://127.0.0.1:35215/app?mode=idb&change"
+      },
+      {
+        "type": "pageshow",
+        "value": {
+          "persisted": false
+        },
+        "href": "http://127.0.0.1:35215/app?mode=idb&change"
+      },
+      {
+        "type": "ready",
+        "value": "idb",
+        "href": "http://127.0.0.1:35215/app?mode=idb&change"
+      },
+      {
+        "type": "before-away",
+        "href": "http://127.0.0.1:35215/app?mode=idb&change"
+      },
+      {
+        "type": "away",
+        "href": "http://127.0.0.1:35215/away?mode=idb&change"
+      },
+      {
+        "type": "peer-committed",
+        "href": "/peer-done"
+      },
+      {
+        "type": "pageshow",
+        "value": {
+          "persisted": true,
+          "went": "1"
+        },
+        "href": "http://127.0.0.1:35215/app?mode=idb&change"
+      }
+    ]
+  }
+]

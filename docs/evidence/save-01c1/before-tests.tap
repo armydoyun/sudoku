@@ -1,0 +1,270 @@
+TAP version 13
+# Subtest: BFCache write queue preserves committed work and handles invalid restored authority
+not ok 1 - BFCache write queue preserves committed work and handles invalid restored authority
+  ---
+  duration_ms: 7686.790774
+  type: 'test'
+  location: '/workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:312:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      {
+        head: 2,
+    +   held: false,
+    -   held: true,
+        plans: {
+          after: 0,
+    +     direct: 1,
+    -     direct: 0,
+          guarded: 0,
+    +     kept: 1
+    -     kept: 0
+        },
+        results: [
+          'ok',
+    +     'ok',
+    +     'ok'
+    -     'failed',
+    -     'failed'
+        ],
+    +   retried: true
+    -   retried: false
+      }
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    head: 2
+    results:
+      0: 'ok'
+      1: 'failed'
+      2: 'failed'
+    held: true
+    retried: false
+    plans:
+      direct: 0
+      kept: 0
+      after: 0
+      guarded: 0
+  actual:
+    head: 2
+    results:
+      0: 'ok'
+      1: 'ok'
+      2: 'ok'
+    held: false
+    retried: true
+    plans:
+      direct: 1
+      kept: 1
+      after: 0
+      guarded: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:366:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: BFCache write queue preserves committed work and handles valid restored authority
+not ok 2 - BFCache write queue preserves committed work and handles valid restored authority
+  ---
+  duration_ms: 4949.965847
+  type: 'test'
+  location: '/workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:312:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      {
+        head: 2,
+    +   held: false,
+    -   held: true,
+        plans: {
+          after: 0,
+    +     direct: 1,
+    -     direct: 0,
+          guarded: 0,
+    +     kept: 2
+    -     kept: 0
+        },
+        results: [
+          'ok',
+    +     'ok',
+    +     'conflict'
+    -     'failed',
+    -     'failed'
+        ],
+        retried: false
+      }
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    head: 2
+    results:
+      0: 'ok'
+      1: 'failed'
+      2: 'failed'
+    held: true
+    retried: false
+    plans:
+      direct: 0
+      kept: 0
+      after: 0
+      guarded: 0
+  actual:
+    head: 2
+    results:
+      0: 'ok'
+      1: 'ok'
+      2: 'conflict'
+    held: false
+    retried: false
+    plans:
+      direct: 1
+      kept: 2
+      after: 0
+      guarded: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:366:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: BFCache prepare continuation keeps durable intent and blocks head start for a direct write
+not ok 3 - BFCache prepare continuation keeps durable intent and blocks head start for a direct write
+  ---
+  duration_ms: 4421.016574
+  type: 'test'
+  location: '/workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:411:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      {
+    +   held: false,
+    +   plans: 1,
+    +   result: 'ok'
+    -   held: true,
+    -   plans: 0,
+    -   result: 'failed'
+      }
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    result: 'failed'
+    plans: 0
+    held: true
+  actual:
+    result: 'ok'
+    plans: 1
+    held: false
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:451:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: BFCache prepare continuation keeps durable intent and blocks head start for a kept write
+not ok 4 - BFCache prepare continuation keeps durable intent and blocks head start for a kept write
+  ---
+  duration_ms: 3638.910233
+  type: 'test'
+  location: '/workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:411:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      {
+    +   held: false,
+    +   plans: 1,
+    +   result: 'ok'
+    -   held: true,
+    -   plans: 0,
+    -   result: 'failed'
+      }
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    result: 'failed'
+    plans: 0
+    held: true
+  actual:
+    result: 'ok'
+    plans: 1
+    held: false
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:451:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: overlapping restorations hold writes even after an ordinary refresh and an earlier revalidation
+not ok 5 - overlapping restorations hold writes even after an ordinary refresh and an earlier revalidation
+  ---
+  duration_ms: 3901.698604
+  type: 'test'
+  location: '/workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:533:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   false,
+    -   true,
+    -   'failed',
+    -   true,
+    -   0,
+        'ok',
+    +   false,
+        1,
+    +   'ok',
+    +   2,
+    +   2,
+    -   1,
+        false
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: true
+    1: 'failed'
+    2: true
+    3: 0
+    4: 'ok'
+    5: 1
+    6: 1
+    7: false
+  actual:
+    0: false
+    1: 'ok'
+    2: false
+    3: 1
+    4: 'ok'
+    5: 2
+    6: 2
+    7: false
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c1/baseline/tests/browser/save-product-sync.test.mjs:569:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 0
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 26798.816571

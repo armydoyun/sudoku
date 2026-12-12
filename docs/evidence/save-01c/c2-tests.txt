@@ -1,0 +1,36 @@
+✔ startup evidence matrix and non-creating probe (4520.082101ms)
+✔ a shared lease guards direct, queued, and retry writes through an exclusive transition (3843.403385ms)
+✔ separate lock names avoid nesting deadlock; lock failures and document disposal revoke access (3352.787461ms)
+✔ explicit migration preserves an exact pre-recovery archive and leaves localStorage intact (1008.230696ms)
+✔ a journal with revision ahead of the exact writes is held (1277.947116ms)
+✔ migration abort preserves source and never selects legacy after initialization (1384.51892ms)
+✔ migration quota preserves source and never selects legacy after initialization (902.871245ms)
+✔ migration cancel preserves source and never selects legacy after initialization (1170.073945ms)
+✔ migration reopen preserves source and never selects legacy after initialization (1431.681302ms)
+✔ migration marker preserves source and never selects legacy after initialization (1379.220975ms)
+✔ simultaneous explicit migrations and racing epoch initialization preserve the winner (1747.017461ms)
+✔ test product startup migrates by explicit call, saves through IDB without locks, and keeps production on legacy (17554.383396ms)
+✔ real main pagehide revokes the legacy store before game.persist and queued work can write (9008.974212ms)
+✔ a detected late noncooperating write opens D with both exact histories available for export (8921.858381ms)
+✔ a visible noncooperating write before marker publication preserves both histories and holds (4560.33604ms)
+✔ a deleted head leaves the exact migration source readable (5193.297664ms)
+✔ a head with a damaged format is not returned but the source stays readable (4700.201541ms)
+✔ a head with a damaged manifest is not returned but the source stays readable (3601.937795ms)
+✔ a healthy head is read while a source deleted is reported, not returned (3259.863193ms)
+✔ a healthy head is read while a source of a foreign key is reported, not returned (4206.737788ms)
+✔ a healthy head is read while a source with an extra field is reported, not returned (2922.662507ms)
+✔ a healthy head is read while a source with a non-string value is reported, not returned (4022.575851ms)
+✔ a marker with another epoch makes the valid source unadopted recovery evidence (5817.681052ms)
+✔ an absent marker with a head-less valid source is recovery evidence, not authority (6092.733995ms)
+✔ denied localStorage still exposes the independently readable IDB source as unconfirmed evidence (3129.592786ms)
+✔ a readable empty source is distinct from an unreadable copy (2979.811276ms)
+✔ a recovery read never creates a missing database (3595.467797ms)
+✔ a newer database version is a distinct unreadable copy and stays untouched (2088.468734ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 120597.593181

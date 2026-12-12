@@ -1,0 +1,85 @@
+{
+  "installProtocol": "Chromium PWA.install / PWA.launch",
+  "backend": "test-only-idb",
+  "observations": [
+    {
+      "mode": "browser",
+      "location": "http://127.0.0.1:46199/",
+      "controller": false
+    },
+    {
+      "mode": "browser",
+      "location": "http://127.0.0.1:46199/",
+      "controller": true
+    },
+    {
+      "mode": "browser",
+      "location": "http://127.0.0.1:46199/",
+      "controller": true
+    },
+    {
+      "mode": "standalone",
+      "location": "http://127.0.0.1:46199/",
+      "controller": true
+    }
+  ],
+  "controller": "http://127.0.0.1:46199/sw.js",
+  "manifest": {
+    "url": "http://127.0.0.1:46199/manifest.webmanifest",
+    "errors": []
+  },
+  "installed": true,
+  "osState": {
+    "badgeCount": 0,
+    "fileHandlers": []
+  },
+  "migration": {
+    "kind": "migrated",
+    "epoch": "4ae690aa-3700-4e9d-8daf-21604cd4db1a"
+  },
+  "fixtureDigit": "5",
+  "launch": {
+    "targetId": "4AD412670744A1FE4077ABEAE82C5C7C"
+  },
+  "targets": [
+    {
+      "targetId": "9FD907DF5C30DEAE6C941EDE0287E5AE",
+      "type": "service_worker",
+      "url": "http://127.0.0.1:46199/sw.js"
+    },
+    {
+      "targetId": "F1AF14818096B79AC7FA25EEB08BF675",
+      "type": "page",
+      "url": "http://127.0.0.1:46199/"
+    },
+    {
+      "targetId": "11F570D62921BBD6728C704D182D4FBE",
+      "type": "browser_ui",
+      "url": "chrome://omnibox-popup.top-chrome/"
+    },
+    {
+      "targetId": "DA5AD9A1B0C185ABF4109B374785E9E0",
+      "type": "browser_ui",
+      "url": "chrome://omnibox-popup.top-chrome/omnibox_popup_aim.html"
+    },
+    {
+      "targetId": "2E9083DC4870D829D8FD00F999A06D2B",
+      "type": "page",
+      "url": "http://127.0.0.1:46199/"
+    },
+    {
+      "targetId": "8D752C5879149995BAE844829B413EB8",
+      "type": "tab",
+      "url": "http://127.0.0.1:46199/"
+    },
+    {
+      "targetId": "4AD412670744A1FE4077ABEAE82C5C7C",
+      "type": "tab",
+      "url": "http://127.0.0.1:46199/"
+    }
+  ],
+  "standalone": true,
+  "standaloneUiSaved": true,
+  "standaloneOfflineReopened": true,
+  "exactSource": true
+}

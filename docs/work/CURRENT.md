@@ -2,6 +2,17 @@
 
 | 항목 | 값 |
 | --- | --- |
+| Task | SAVE-01C1 — BFCache 복귀 시 권위 재검증 전 쓰기 차단 |
+| 기준 main | `7e718805c611bfb832decb5ba473e0c74dc7c9ae` (PR #143 병합, 원격 main 및 [전체 CI](https://github.com/armydoyun/sudoku/actions/runs/48979531815) 성공) |
+| 상태 | C4 P1 수정 후 네이티브 BFCache에서 다른 탭 원문·revision 2 보존. 표적 45/45, 변이 4/4 검출, 배포 바이트 동일. 병합 CONDITIONAL, 활성화 FAIL |
+| 다음 | [PR #144](https://github.com/armydoyun/sudoku/pull/144) 최종 CI 확인 및 조율자 독립 재검토 |
+
+[검증 계획과 결과](../SAVE_01_RESULT.md)
+
+## 직전 작업 기준
+
+| 항목 | 값 |
+| --- | --- |
 | Task | SAVE-01B2B3 — 호환성·성능·통합 검증 ([설계](../SAVE_01B2_BLUEPRINT.md) §4.4) |
 | 기준 main | `d54393ba28e7e4f13d0c9897cf3c78dbf05781cd` (PR #142 병합, 원격 main 확인) |
 | 상태 | 조율자 CONDITIONAL 후속 구현·표적 회귀 11개 및 Chromium 네이티브 BFCache 표본 확인. 검토 기준은 `15daf335325a6c6702dfbc83703acd719ccd7680` |

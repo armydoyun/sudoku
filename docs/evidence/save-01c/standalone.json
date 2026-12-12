@@ -1,0 +1,18 @@
+{
+  "installProtocol": "Chromium PWA.install / PWA.launch",
+  "controller": "http://127.0.0.1:38281/sw.js",
+  "manifest": {
+    "url": "http://127.0.0.1:38281/manifest.webmanifest",
+    "errors": []
+  },
+  "installed": true,
+  "osState": {
+    "badgeCount": 0,
+    "fileHandlers": []
+  },
+  "launch": {
+    "targetId": "231EF82C355AD68A936174388E502184"
+  },
+  "standalone": false,
+  "error": "The launched app is not in standalone display mode"
+}

@@ -1965,3 +1965,70 @@ for (const pending of [false, true]) {
     assert.deepEqual(facts.afterLateB, facts.afterReopen);
   });
 }
+
+test("IDB tutorial replacement protects the lesson slot and course completion commits independently", async t => {
+  const { page } = await session(t);
+  const observed = await page.evaluate(async () => {
+    const { open, K } = window.lab;
+    const { idbSession, afterDirty } = await import("/tests/browser/helpers/save-session.mjs");
+    const { createPractice } = await import("/js/core/practice.js");
+    const { createGame } = await import("/js/core/game.js");
+    const { TUTORIAL } = await import("/js/core/tutorial.js");
+    const { COURSE } = await import("/js/core/course.js");
+    const authority = await open({ initial: {} });
+    const peer = await open({ tab: "B" });
+    const { session, store, slots } = idbSession(authority, "A");
+    const [lesson] = TUTORIAL;
+    const makePractice = attemptId => Object.assign(createPractice(lesson.technique, lesson.example), { attemptId });
+    const practice = makePractice("ordinary-practice");
+    const original = makePractice("original-lesson");
+    const replacement = makePractice("replacement-lesson");
+    for (const game of [original, replacement]) slots.setOrigin(game, { kind: "tutorial", step: lesson.id });
+    const activate = game => session.activate(game, { wanted: () => true, force: true });
+    for (const game of [practice, original, replacement]) {
+      if ((await activate(game)) !== game) throw new Error("Expected the requested session Game");
+    }
+    const before = await peer.refresh();
+    original.elapsed = 900;
+    session.persistGame(original);
+    await afterDirty(store);
+    const afterLate = await peer.refresh();
+
+    const [stage] = COURSE;
+    const course = Object.assign(createGame(stage.seed, stage.difficulty), { attemptId: "course-stage" });
+    if ((await activate(course)) !== course) throw new Error("Expected the course Game");
+    course.board = course.solution.slice();
+    const beforeFinish = await peer.refresh();
+    const score = await session.finishGame(course, 0, null);
+    const afterFinish = await peer.refresh();
+    const tutorialKey = slots.slotKey(replacement);
+    const practiceKey = slots.slotKey(practice);
+    peer.close();
+    authority.close();
+    return {
+      tutorialKey,
+      practiceKey,
+      before,
+      afterLate,
+      stepDelta: afterFinish.rev.n - beforeFinish.rev.n,
+      duplicate: score?.duplicate,
+      tutorial: JSON.parse(afterFinish.raw[tutorialKey]).attemptId,
+      practice: JSON.parse(afterFinish.raw[practiceKey]).attemptId,
+      done: JSON.parse(afterFinish.raw[K.course]).done,
+      attempts: JSON.parse(afterFinish.raw[K.attempts]).done,
+      history: JSON.parse(afterFinish.raw[K.history]).items.map(item => item.attemptId),
+      current: afterFinish.raw[K.current] ?? null,
+    };
+  });
+  assert.match(observed.tutorialKey, /^sudoku\.tutorial\./);
+  assert.match(observed.practiceKey, /^sudoku\.practice\./);
+  assert.deepEqual(observed.afterLate, observed.before);
+  assert.equal(observed.stepDelta, 1);
+  assert.equal(observed.duplicate, false);
+  assert.equal(observed.tutorial, "replacement-lesson");
+  assert.equal(observed.practice, "ordinary-practice");
+  assert.deepEqual(observed.done, [0]);
+  assert.deepEqual(observed.attempts, ["course-stage"]);
+  assert.deepEqual(observed.history, ["course-stage"]);
+  assert.equal(observed.current, null);
+});

@@ -1,0 +1,94 @@
+{
+  "env": "Debian Firefox ESR, geckodriver 0.36.0",
+  "rows": {
+    "http-loopback": {
+      "capabilities": {
+        "idb": {
+          "completed": true,
+          "durability": "strict"
+        },
+        "locks": true,
+        "ls": "seen",
+        "secure": true,
+        "serviceWorker": true
+      },
+      "lsSave": true,
+      "initial": {
+        "kind": "legacy",
+        "reason": null
+      },
+      "migration": {
+        "epoch": "9d81a233-5658-41ff-b697-56914c3f82eb",
+        "kind": "migrated"
+      },
+      "idbReopen": true,
+      "exactSource": true
+    },
+    "https-local": {
+      "capabilities": {
+        "idb": {
+          "completed": true,
+          "durability": "strict"
+        },
+        "locks": true,
+        "ls": "seen",
+        "secure": true,
+        "serviceWorker": true
+      },
+      "lsSave": true,
+      "initial": {
+        "kind": "legacy",
+        "reason": null
+      },
+      "migration": {
+        "epoch": "185c7fd4-da0c-4b78-ad54-01c7d030aff1",
+        "kind": "migrated"
+      },
+      "idbReopen": true,
+      "exactSource": true
+    },
+    "file": {
+      "capabilities": {
+        "idb": {
+          "completed": true,
+          "durability": "strict"
+        },
+        "locks": true,
+        "ls": "seen",
+        "secure": true,
+        "serviceWorker": true
+      },
+      "lsReopen": true,
+      "original": {
+        "created": false,
+        "idb": "seen",
+        "ls": "seen"
+      },
+      "sameDirectory": {
+        "created": false,
+        "idb": "seen",
+        "ls": "seen"
+      },
+      "otherDirectory": {
+        "created": false,
+        "idb": "seen",
+        "ls": "seen"
+      },
+      "fileAuthorityInitial": {
+        "kind": "legacy",
+        "reason": null
+      },
+      "fileMigration": {
+        "epoch": "160f8998-7baa-4196-8b54-444fb91a6da3",
+        "kind": "migrated"
+      },
+      "fileIdbReopen": true,
+      "fileExactSource": true,
+      "filePeerAuthority": {
+        "kind": "idb",
+        "value": "5"
+      }
+    }
+  },
+  "version": "153.9.0"
+}

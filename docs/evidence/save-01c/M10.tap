@@ -1,0 +1,32 @@
+TAP version 13
+# Subtest: reload-required 뒤 새로 바뀐 설정·판·퀴즈도 복구 내보내기에 남고 null 삭제와 부재를 구분한다
+not ok 1 - reload-required 뒤 새로 바뀐 설정·판·퀴즈도 복구 내보내기에 남고 null 삭제와 부재를 구분한다
+  ---
+  duration_ms: 2363.376642
+  type: 'test'
+  location: '/workspace/scratch/save-01c/mutations/M10/tests/browser/save-evidence-followup.test.mjs:339:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The expression evaluated to a falsy value:
+
+      assert.ok(r.exported.pending.includes("sudoku.settings"))
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c/mutations/M10/tests/browser/save-evidence-followup.test.mjs:371:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3307.40131

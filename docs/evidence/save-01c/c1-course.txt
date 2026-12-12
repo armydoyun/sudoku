@@ -1,0 +1,9 @@
+✔ IDB tutorial replacement protects the lesson slot and course completion commits independently (3399.067958ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5004.296354

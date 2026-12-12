@@ -1,0 +1,26 @@
+TAP version 13
+# Subtest: 증거는 쓰기 전에 남고 결과는 head와 같은 트랜잭션에서 확정된다
+not ok 1 - 증거는 쓰기 전에 남고 결과는 head와 같은 트랜잭션에서 확정된다
+  ---
+  duration_ms: 5474.579241
+  type: 'test'
+  location: '/workspace/scratch/save-01c/mutations/M1/tests/browser/save-evidence.test.mjs:44:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    page.evaluate: SaveError: evidence-missing
+        at tx.onabort (http://127.0.0.1:40435/js/app/save-authority.js:306:16)
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    tx.onabort (http://127.0.0.1:40435/js/app/save-authority.js:306:16)
+    run (/workspace/scratch/save-01c/mutations/M1/tests/browser/save-evidence.test.mjs:42:39)
+    TestContext.<anonymous> (/workspace/scratch/save-01c/mutations/M1/tests/browser/save-evidence.test.mjs:46:19)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9929.395322

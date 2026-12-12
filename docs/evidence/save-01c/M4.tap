@@ -1,0 +1,50 @@
+TAP version 13
+# Subtest: 다른 문서에서 남은 pending은 작성자가 죽었다고 단정하지 않고, 명시적 revoke 뒤의 늦은 커밋은 막힌다
+not ok 1 - 다른 문서에서 남은 pending은 작성자가 죽었다고 단정하지 않고, 명시적 revoke 뒤의 늦은 커밋은 막힌다
+  ---
+  duration_ms: 6718.704992
+  type: 'test'
+  location: '/workspace/scratch/save-01c/mutations/M4/tests/browser/save-evidence.test.mjs:260:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      {
+    +   code: null,
+    +   head: '2',
+    +   planned: 1,
+    +   state: 'applied'
+    -   code: 'revoked',
+    -   head: '1',
+    -   planned: 0,
+    -   state: 'idle'
+      }
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    code: 'revoked'
+    planned: 0
+    state: 'idle'
+    head: '1'
+  actual:
+    code: ~
+    planned: 1
+    state: 'applied'
+    head: '2'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c/mutations/M4/tests/browser/save-evidence.test.mjs:306:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8555.03397

@@ -1,0 +1,39 @@
+{
+  "holdError": "late-legacy",
+  "snapshotKeys": [
+    "format",
+    "version",
+    "savedAt",
+    "held",
+    "idb",
+    "migrationSource",
+    "intents",
+    "memory",
+    "limits"
+  ],
+  "snapshotHeld": true,
+  "oldPresent": true,
+  "currentLsExact": true,
+  "legacyInSnapshot": false,
+  "headExact": true,
+  "originalPending": [],
+  "pending": [
+    "sudoku.current",
+    "sudoku.quiz"
+  ],
+  "quiz": null,
+  "elapsed": 12345,
+  "intentStates": [
+    "pending"
+  ],
+  "restartHold": "late-legacy",
+  "heldKeys": [
+    "legacy",
+    "idb",
+    "idbFailure"
+  ],
+  "v1v2": {
+    "ok": false,
+    "reason": "app"
+  }
+}

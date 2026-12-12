@@ -20,6 +20,11 @@ export async function productStartupSource() {
          started = window.testStartup = await startSave(options);
          if (started.kind === "hold") throw new Error("test startup held");
          const store = started.store;
+         if (started.kind === "idb") {
+           window.addEventListener("pagehide", event => {
+             if (event.persisted) store.requireRevalidation();
+           }, { capture: true });
+         }
          if (started.kind === "legacy") {
            store.previewRecovery();
            if (store.text(KEYS.journal) !== null)

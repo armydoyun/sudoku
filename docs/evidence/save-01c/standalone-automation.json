@@ -1,0 +1,10 @@
+{
+  "installProtocol": "Chromium PWA.install / PWA.launch",
+  "controller": "http://127.0.0.1:38665/sw.js",
+  "manifest": {
+    "url": "http://127.0.0.1:38665/manifest.webmanifest",
+    "errors": []
+  },
+  "pageInstallError": "cdpSession.send: Protocol error (PWA.install): 'PWA.install' wasn't found",
+  "error": "cdpSession.send: Protocol error (PWA.install): 'PWA.install' wasn't found"
+}

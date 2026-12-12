@@ -29,6 +29,8 @@
 
 [SAVE_01B2A_RESULT.md](SAVE_01B2A_RESULT.md) — 테스트 전용 IDB store와 제품 session·원문 보호·백업 연결, 회귀 시험 및 B2B 인수인계.
 
+[SAVE_01_RESULT.md](SAVE_01_RESULT.md) — C0~C8 독립 검증, 원자료, 재현된 복귀 경합, 검증 PR·제품 활성화 판정.
+
 ## AICO
 
 [AICO_01_BLUEPRINT.md](AICO_01_BLUEPRINT.md) — AI 문맥·인수인계 개선 설계.

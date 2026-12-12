@@ -20,7 +20,7 @@ async function lab(t) {
   const context = await browser.newContext();
   t.after(() => context.close());
   const page = await context.newPage();
-  await page.route("**/save-lab.html", route =>
+  await context.route("**/save-lab.html", route =>
     route.fulfill({ contentType: "text/html", body: "<!doctype html><title>save lab</title>" })
   );
   await page.goto(server.origin + "/save-lab.html");
@@ -541,4 +541,56 @@ test("reload-required 뒤 퀴즈 변경과 null 삭제 의도는 변경 없음�
   assert.deepEqual(r.changed.quiz, { round: 3 });
   assert.equal(r.cleared.pending.includes("sudoku.quiz"), true);
   assert.equal(r.cleared.quiz, null); // null value + pending key = deletion intent
+});
+
+test("default evidence limit admits one of two writers at 255 without losing pending records", async t => {
+  const { page: a } = await lab(t);
+  const b = await a.context().newPage();
+  await b.goto(a.url());
+  const pending = await a.evaluate(async () => {
+    const { MAX_INTENTS, openAuthority } = await import("/js/app/save-authority.js");
+    const authority = await openAuthority({ name: "save-default-limit", epoch: "limit", tab: "A", initial: {} });
+    window.limitAuthority = authority;
+    window.limitOperation = () =>
+      authority.operation(() => {
+        throw new Error("prepare must not run a save plan");
+      });
+    const ids = [];
+    for (let n = 0; n < MAX_INTENTS - 1; n++) {
+      const operation = window.limitOperation();
+      await operation.prepare();
+      ids.push(operation.id);
+    }
+    return ids;
+  });
+  assert.equal(pending.length, 255);
+  await b.evaluate(async () => {
+    const { openAuthority } = await import("/js/app/save-authority.js");
+    const authority = await openAuthority({ name: "save-default-limit", epoch: "limit", tab: "B" });
+    window.limitOperation = () =>
+      authority.operation(() => {
+        throw new Error("prepare must not run a save plan");
+      });
+  });
+  const raced = await Promise.all(
+    [a, b].map(page =>
+      page.evaluate(async () => {
+        const operation = window.limitOperation();
+        try {
+          await operation.prepare();
+          return { id: operation.id, outcome: "prepared" };
+        } catch (error) {
+          return { id: operation.id, outcome: error.code };
+        }
+      })
+    )
+  );
+  assert.deepEqual(raced.map(item => item.outcome).sort(), ["evidence-full", "prepared"]);
+  const { head, intents } = await a.evaluate(() => window.limitAuthority.inspectIntents());
+  assert.deepEqual(head.rev, { n: 0, tab: "" });
+  assert.ok(intents.every(intent => intent.state === "pending"));
+  assert.deepEqual(
+    intents.map(intent => intent.id).sort(),
+    [...pending, raced.find(item => item.outcome === "prepared").id].sort()
+  );
 });
