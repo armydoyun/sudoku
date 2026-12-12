@@ -6,6 +6,7 @@ import { createPersistence } from "../../../js/app/persistence.js";
 import { createPracticeSlots } from "../../../js/app/practice-slots.js";
 import { createSession } from "../../../js/app/session.js";
 import { createStore } from "../../../js/app/store.js";
+import { nextCommit } from "./save-authority.mjs";
 
 export function productSession(store, onQuarantined = () => {}) {
   const persistence = createPersistence({ store, onQuarantined });
@@ -26,21 +27,15 @@ export const afterDirty = store =>
 export const idbSession = (authority, tab, onQuarantined) =>
   productSession(createIdbStore(authority, tab), onQuarantined);
 
-// Observe the native complete event without delivering it to the facade yet.
+// Observe the native complete event of the head commit without delivering it to the facade yet.
 export function delayNextComplete() {
-  const original = IDBDatabase.prototype.transaction;
   return new Promise(resolve => {
-    IDBDatabase.prototype.transaction = function (...args) {
-      const tx = original.apply(this, args);
-      if (args[1] === "readwrite") {
-        IDBDatabase.prototype.transaction = original;
-        Object.defineProperty(tx, "oncomplete", {
-          set(callback) {
-            tx.addEventListener("complete", event => resolve(() => callback.call(tx, event)));
-          },
-        });
-      }
-      return tx;
-    };
+    nextCommit(tx => {
+      const callback = tx.engineHandlers.complete;
+      Object.defineProperty(tx, "oncomplete", {
+        configurable: true,
+        get: () => event => resolve(() => callback.call(tx, event)),
+      });
+    });
   });
 }

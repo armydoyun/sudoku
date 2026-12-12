@@ -691,6 +691,46 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     }
   };
 
+  /**
+   * 복구용 내보내기 입력(SAVE-01B2B2): 이 탭의 메모리에만 있는 저장되지 않은 값을 저장소의 값과 섞지 않고 그대로 낸다.
+   * 백업 파일이 아니다 — 확인된 IDB 사본·마이그레이션 원본과 서로 다른 증거이며, 어느 쪽도 다른 쪽으로 바꾸지 않는다.
+   * 끝내지 못한 완료는 성공 기록으로 합성하지 않고 판과 단계만 낸다(`unconfirmed`: 저장됐는지 모른다)
+   */
+  const memoryRecovery = () => {
+    const none = () => parseStored(null);
+    /** @type {{ settings: unknown, current: unknown, quiz: unknown, practice: Record<string, unknown>,
+     * finishes: { id: string, state: "unsaved" | "unconfirmed", game: unknown, stage: unknown, completedAt: number }[],
+     * pending: string[] }} */
+    const unsaved = { settings: null, current: null, quiz: null, practice: {}, finishes: [], pending: [] };
+    // `pending` lists the keys whose change is unsaved, so a null value means "cleared in memory" rather than "no change".
+    if (store.pending(KEYS.settings)) {
+      unsaved.settings = settings;
+      unsaved.pending.push(KEYS.settings);
+    }
+    if (store.pending(KEYS.current)) {
+      if (saved) unsaved.current = serializeGame(saved);
+      unsaved.pending.push(KEYS.current);
+    }
+    if (store.pending(KEYS.quiz)) {
+      unsaved.quiz = quiz;
+      unsaved.pending.push(KEYS.quiz);
+    }
+    for (const [key, g] of pendingPractice)
+      if (store.pending(key)) {
+        unsaved.practice[key] = slotValue(g, none);
+        unsaved.pending.push(key);
+      }
+    for (const [id, { game, stage, completedAt }] of pendingFinishes)
+      unsaved.finishes.push({
+        id,
+        state: store.kind === "idb" && store.unconfirmed(`finish:${id}`) ? "unconfirmed" : "unsaved",
+        game: serializeGame(game),
+        stage,
+        completedAt,
+      });
+    return unsaved;
+  };
+
   /** 다시 열기 직전: 이 탭은 더 쓰지 않는다(창을 닫을 때의 저장이 저장된 것을 덮지 않게). 되돌리지 않는다 */
   const leave = () => {
     leaving = true;
@@ -738,6 +778,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     syncOtherTabs,
     takeOver,
     overlayBackup,
+    memoryRecovery,
     leave,
   };
 };

@@ -10,11 +10,15 @@ import { KEYS, parseStored } from "./storage.js";
 /** @typedef {import("./store.js").Transaction} Transaction */
 /** @typedef {import("./store.js").SaveJob} SaveJob */
 /** @typedef {{ key: string, text: string, reason: string }} ProtectedText */
-/** @typedef {{ id: string, run: () => Promise<WriteResult>, cancelled: boolean }} Job */
+/** @typedef {{ id: string, run: () => Promise<WriteResult>, cancelled: boolean, intent?: Intent }} Job */
 /** @typedef {{ owner: Job | null, connection: Authority, operation: Operation, run: TransactionRun }} Intent */
 /** @typedef {() => Promise<import("./store.js").TransactionResult<any>>} TransactionRun */
 
 /** @param {Authority} authority @param {string} tab */
+// The durable record of an operation is gone, revoked or unreadable: its writer cannot be told whether it committed,
+// and a recovery decision may have discarded it on purpose. Never re-plan from memory; the user reloads.
+const EVIDENCE_LOST = new Set(["revoked", "evidence-missing", "evidence-corrupt", "evidence-epoch", "evidence-owner"]);
+
 export function createIdbStore(authority, tab) {
   let display = authority.display;
   /** @type {Map<string, { text: string | null, n: number }>} */
@@ -103,6 +107,12 @@ export function createIdbStore(authority, tab) {
     return planning.quarantine(key, raw, reason);
   };
 
+  /** Let the authority delete a finished or abandoned operation's record. Unknown or running ones keep their evidence. */
+  const release = (/** @type {Intent | undefined} */ intent) => {
+    const op = intent?.operation;
+    if (op && (op.state === "applied" || op.state === "idle")) authority.discard(op.id);
+  };
+
   /** @param {Plan} plan @param {Job | null} owner @param {import("./store.js").SettleTransition<any>} [settleTransition] */
   const makeIntent = (plan, owner, settleTransition) => {
     /** @type {Authority["display"]} */
@@ -135,6 +145,7 @@ export function createIdbStore(authority, tab) {
     };
     /** @type {Intent} */
     const intent = { owner, connection: authority, operation: null, run: () => run() };
+    if (owner) owner.intent = intent;
     /** @type {TransactionRun} */
     const run = () => {
       busy++;
@@ -143,8 +154,13 @@ export function createIdbStore(authority, tab) {
         /** @type {TransactionRun} */ (
           async () => {
             if (reloadRequired || (unknown && unknown !== intent)) return { result: "failed", value: null };
-            if (owner?.cancelled && unknown !== intent) return { result: "ok", value: null };
+            if (owner?.cancelled && unknown !== intent) {
+              release(intent);
+              return { result: "ok", value: null };
+            }
             if (!intent.operation || (intent.connection !== authority && unknown !== intent)) {
+              // The replaced connection's idle operation can never run again: its record is abandoned evidence.
+              if (intent.operation) release(intent);
               intent.connection = authority;
               intent.operation = authority.operation(
                 planInside,
@@ -163,7 +179,12 @@ export function createIdbStore(authority, tab) {
               const value = "value" in out ? out.value : null;
               // A direct caller has already returned on a lost response. Its receipt can prove the
               // commit, but cannot finish the caller's in-memory transition or grant a new guard basis.
-              let settled = !(recovered && !owner);
+              // The proven commit may be older than the head a lost response is confirmed against. This tab then cannot
+              // tell its own values from later ones in the head, so the success is not settled into memory or guards
+              // (the reload-required boundary below applies). The head is never moved back.
+              const older =
+                recovered && out.rev && (out.rev.n !== committed.rev.n || out.rev.tab !== committed.rev.tab);
+              let settled = !(recovered && !owner) && !older;
               if (settleTransition && settled) {
                 try {
                   const decision = display.rev.n === committed.rev.n && settleTransition(value);
@@ -194,6 +215,7 @@ export function createIdbStore(authority, tab) {
                 }
               }
               if (unknown === intent) unknown = null;
+              if ((settled && !reloadRequired) || !owner) release(intent);
               unavailable = false;
               if (added !== beforeAdded) queueMicrotask(onQuarantined);
               return {
@@ -206,6 +228,14 @@ export function createIdbStore(authority, tab) {
               if (intent.operation.state === "unknown" || (unknown === intent && intent.connection !== authority)) {
                 unknown = intent;
               } else if (unknown === intent) unknown = null;
+              if (EVIDENCE_LOST.has(error?.code)) {
+                reloadRequired = true;
+                notify();
+              }
+              // A definite failure of a call nobody will repeat leaves an idle record that could never be used again.
+              if (!owner || owner.cancelled) {
+                if (unknown !== intent) release(intent);
+              }
               return { result: error?.code === "conflict" && unknown !== intent ? "conflict" : "failed", value: null };
             } finally {
               running = null;
@@ -284,12 +314,25 @@ export function createIdbStore(authority, tab) {
 
   /** @param {string} id @param {SaveJob} save */
   const keepAsync = async (id, save) => {
-    if (reloadRequired) return "failed";
     const job = jobFor(id, save);
+    if (reloadRequired) {
+      // Nothing runs any more, but this change is still unsaved memory: keep it visible to recovery export.
+      for (const prior of [active.get(id), waiting.get(id)]) if (prior) prior.cancelled = true;
+      active.delete(id);
+      waiting.set(id, job);
+      notify();
+      return "failed";
+    }
     const prior = active.get(id);
-    if (prior && running?.owner !== prior && unknown?.owner !== prior) prior.cancelled = true;
+    if (prior && running?.owner !== prior && unknown?.owner !== prior) {
+      prior.cancelled = true;
+      release(prior.intent);
+    }
     const pending = waiting.get(id);
-    if (pending && unknown?.owner !== pending) pending.cancelled = true;
+    if (pending && unknown?.owner !== pending) {
+      pending.cancelled = true;
+      release(pending.intent);
+    }
     waiting.delete(id);
     active.set(id, job);
     notify();
@@ -308,7 +351,10 @@ export function createIdbStore(authority, tab) {
   /** @param {string} id */
   const drop = id => {
     for (const job of [waiting.get(id), active.get(id), running?.owner, unknown?.owner])
-      if (job?.id === id) job.cancelled = true;
+      if (job?.id === id) {
+        job.cancelled = true;
+        if (job !== running?.owner && job !== unknown?.owner) release(job.intent);
+      }
     waiting.delete(id);
     active.delete(id);
     conflicts.delete(id);
