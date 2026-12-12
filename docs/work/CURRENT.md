@@ -4,13 +4,14 @@
 | --- | --- |
 | Task | SAVE-01B2B3 — 호환성·성능·통합 검증 ([설계](../SAVE_01B2_BLUEPRINT.md) §4.4) |
 | 기준 main | `d54393ba28e7e4f13d0c9897cf3c78dbf05781cd` (PR #142 병합, 원격 main 확인) |
-| 상태 | 조율자 CONDITIONAL 후속 진행 중. 검토 기준 `15daf335325a6c6702dfbc83703acd719ccd7680`에서 PR #143의 동일 head 브랜치 확인 |
-| 다음 | 제품 이벤트의 IDB 동기화와 연습 슬롯 지연 저장 표적 검증 후 최종 HEAD CI 확인 |
+| 상태 | 조율자 CONDITIONAL 후속 구현·표적 회귀 11개 및 Chromium 네이티브 BFCache 표본 확인. 검토 기준은 `15daf335325a6c6702dfbc83703acd719ccd7680` |
+| 다음 | PR #143 최종 HEAD의 전체 CI와 all checks pass 성공 후 Draft 해제, 조율자 독립 검토 대기 |
 
 ## 조율자 독립 검토 후속
 
 - P1-1: focus·visible visibilitychange·storage에서 IDB head를 읽고, persisted pageshow에서는 전환 원본과 marker까지 재확인한다. Chromium의 실제 탭 focus와 storage 통지, 합성 visibilitychange·pageshow 및 장애 주입을 제품 시작 경로에서 검증한다. 메뉴의 이전 Game 참조와 실제 플레이를 구분하고, 미저장 판의 원문 기준을 보존한다.
 - P1-2: 정산된 IDB 연습 판을 슬롯별로 기억한다. 교체가 정산되면 이전 Game의 늦은 저장을 막고, 같은 객체의 명시적 재개는 허용한다. 이전 판의 정상 저장과 실패한 대기 작업 두 경우에서 교체 판의 원문·revision 보존을 검사한다.
+- 후속 재현·수정·시험 및 SAVE-01C의 남은 검증은 [결과 문서](../SAVE_01B2B3_RESULT.md#조율자-독립-검토-후속--conditional)에 기록했다.
 
 ## B2B3 체크포인트
 

@@ -146,3 +146,29 @@ Chromium에서 요청한 `default`·`strict`·`relaxed` 값이 `IDBTransaction.d
 - 대형 데이터 전체 head 기록량과 두 탭에서 측정된 정산 비용을 설치 환경의 성능 허용 범위와 대조한다.
 - D 개별 백업·사용자 권위 선택, 증거 한도·명시적 revoke/acknowledge, BFCache 재검증 및 미저장 상태의 행동 제한을 독립적으로 확인한다. 물리 내구성과 장기 장애 빈도는 이번 결과가 제공하지 않는다.
 - 원자료와 동일 경로로 R0~R5를 재현하고 두 역사에 대한 내보내기를 독립 확인한다. 조율자 검토와 사용자 승인 후 별도의 활성화 판단을 한다. SAVE-01C 착수와 자동 병합은 이 PR의 범위 밖이다.
+
+## 조율자 독립 검토 후속 · CONDITIONAL
+
+후속 작업을 시작할 때 [PR #143](https://github.com/armydoyun/sudoku/pull/143)의 head 저장소와 브랜치가 `armydoyun/sudoku:codex/save-01b2b3`이고 원격 브랜치와 PR head가 모두 `15daf335325a6c6702dfbc83703acd719ccd7680`임을 확인했다. 아래 결과는 R0~R6의 기존 증거에 추가한다.
+
+### P1-1 · 제품 이벤트의 IDB 동기화
+
+- 검토 기준에서는 focus·visibilitychange·storage가 메모리에서만 읽었다. 다른 탭의 IDB 커밋을 읽으려면 시험이 직접 `store.refresh()`를 호출해야 했고, 제품에는 persisted pageshow에서 권위를 재검증하는 경로가 없었다. 새 제품 이벤트 회귀 9개를 검토 기준에서 실행한 결과 모두 실패했다.
+- 실제 `main.js` 이벤트가 IDB head를 다시 읽은 뒤 세션의 기존 원문 채택 및 충돌 판단을 호출한다. 메뉴로 나간 Game은 실제 플레이 대상으로 간주하지 않으며, 저장 대기 중인 판은 계속 보호한다. 플레이 중이거나 대기 중인 판과 원격 원문이 다르면 기존 guard 원문과 메모리 판을 보존하고 충돌을 기록한다. 알림의 payload는 쓰기에 사용하지 않으며, refresh는 표시용 head만 갱신한다.
+- persisted pageshow의 재검증은 이후 쓰기보다 먼저 실행한다. 시작 시와 같은 연결에서 head와 전환 원본을 읽고 localStorage의 전환 원본·marker를 대조한다. 실패하면 `reload-required`로 쓰기를 잠근다. 일반 refresh 실패 중에는 쓰기가 보류되고 성공적으로 다시 읽으면 보류를 해제할 수 있다. 미확정 작업과 `reload-required`는 head를 다시 읽어도 유지된다. 일반 localStorage 진입과 협력 legacy lease 폐기 규칙은 그대로다.
+- Chromium 표적 시험 9개 통과. 실제 두 탭의 IDB 커밋, 신뢰된 탭 focus와 storage 이벤트를 확인했다. visible visibilitychange와 persisted pagehide·pageshow는 합성으로 전달했다. 명시적 연결 종료, 읽기 예외, marker 불일치, 전환 이후 legacy 원문 변경 및 커밋 완료 통지 유실을 각각 주입했다. 기존 협력 legacy 회귀는 합성 복귀 후 이전 lease가 쓰기를 거절함을 확인한다.
+- 별도 Chromium 156 네이티브 탐색에서 BFCache 기본 비활성화 실행 인자를 제외했다. 메뉴에서 같은 출처의 빈 페이지로 이동하고, 다른 탭의 커밋이 끝난 뒤 브라우저 뒤로 가기를 실행했다. 동일 문서가 복귀했고 `pagehide`와 `pageshow`가 모두 `isTrusted=true`, `persisted=true`였다. 복귀한 세션의 현재 판이 다른 탭의 `native-peer` 원문을 채택했다. 메뉴 상태에서 관측한 한 사례이며, 장애와 충돌을 포함한 결정적 회귀는 위 합성 이벤트 시험이 맡는다.
+
+### P1-2 · 연습 슬롯의 늦은 저장
+
+- 같은 연습 슬롯에 정상 저장된 A를 B로 교체한 뒤 A의 지연된 저장을 호출했다. A의 대기가 모두 정산된 경우와 실패한 작업이 남은 경우 모두 검토 기준에서 B의 원문을 덮었고 revision이 3에서 4로 증가했다.
+- IDB 세션에서 연습 슬롯의 마지막 정산 객체와 대기 중인 객체를 따로 기억한다. 교체가 정산되면 이전 객체의 저장 콜백을 차단하고 성공적으로 명시적 재개가 정산된 객체는 다시 저장할 수 있다. 두 표적 시험 모두 교체 판의 원문과 revision이 늦은 저장 이후 그대로이며, 명시적 재개 뒤 정상 저장이 한 revision만 증가시킴을 확인했다.
+
+### 후속 검사
+
+- 로컬 `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build`, `npm run build:pages` 통과. 표적 브라우저 회귀 11개는 수정 전 모두 실패하고 수정 후 모두 통과했다.
+- 전체 `test:unit`, `test:browser` 및 최종 HEAD의 필수 잡과 집계 결과는 PR에서 확인한다. [PR #143 검사](https://github.com/armydoyun/sudoku/pull/143/checks)
+
+### 남은 검증 및 인수인계
+
+- Firefox, WebKit, `file://`, 모바일, 설치형 PWA 및 전원 손실을 포함한 물리적 저장 내구성은 SAVE-01C 인계 항목으로 남긴다. R0~R6의 호환성 연구와 성능 측정은 이번 후속에서 반복하지 않았다.
