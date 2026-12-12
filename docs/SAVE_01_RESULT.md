@@ -43,3 +43,24 @@ Chromium의 `save-migration`·`save-recovery` **28/28 통과**. `save-startup.js
 - **PASS** 승인 시점 exact-raw 백업을 배타 lease 안에서 재대조하고, 저널 복구는 사본에만 적용했다. 동시 초기화와 두 migration 경쟁에서 승자만 남았다. abort·quota 주입·취소·재열기 실패·marker 기록 실패에서 원본을 유지했다. 초기화 완료 후 marker 실패는 자동 LS fallback을 열지 않았다.
 - **PASS** 마이그레이션 원본과 head를 같은 읽기 트랜잭션에서 각각 판정했다. 손상 head가 유효한 원본의 추출을 막지 않았고, marker와 어긋난 사본도 미채택 증거로 남았다. 복구 조회 자체는 사라진 DB를 생성하지 않았다. 늦은 구버전 LS 쓰기를 읽을 수 있는 시점에는 양쪽 원문을 보존하고 D에서 보류했다.
 - 정상 형식의 전체 상태가 과거로 복원되면 일관된 marker/epoch/revision 내부에 과거 복원을 검출할 외부 기준이 없다. 구버전 비협력 writer나 아직 전파되지 않은 값을 완전히 통제할 수 없다. 사용자 전환의 구버전 종료·정확한 외부 사본 요구가 남는다.
+
+## C3. 영속 작업 증거
+
+Chromium의 기존 증거·후속 시험 **26/26**, 두 별도 탭이 기본 한도 255개에서 동시 prepare하는 독립 시험 **1/1** 통과. 준비가 commit 전 끝났는지에 따라 종료 뒤 증거 없음 또는 pending으로 구분했고, 실제 abort에서 head와 증거가 함께 되돌아갔다. 응답 유실 뒤 권위와 작성자에 맞는 최소 증거로 정산하고 오래된 증거가 최신 head의 guard를 부여하지 않는 것을 확인했다. 작성자·ID·epoch·revision·receipt 불일치, revoke/acknowledge 사이의 pending 읽기, 폐기 후 재생성 금지, 자동 재계획 금지, idle 정리와 다른 작성자의 증거 보존을 검증했다. 기본 한도 경합에서는 한 탭만 입장하고 기존 255개와 승자 하나의 ID가 유지됐으며 head revision은 0이었다. [기존 시험](evidence/save-01c/c3-tests.txt) · [기본 한도 경합](evidence/save-01c/c3-default-cap.txt)
+
+B2B2의 M1~M12를 각각 기준 커밋의 별도 임시 복제본에서 주입했다. 원본의 표적 시험은 성공했고 변형은 모두 해당 시험의 단언 실패로 검출됐다. 변형 복제본은 회차마다 삭제했다. [검출 요약](evidence/save-01c/summary.json)
+
+| 변이 | 독립 주입 | 검출 |
+| --- | --- | --- |
+| M1 | 쓰기 전 prepare 생략 | 1 |
+| M2 | 완료 증거 put을 별도 트랜잭션으로 연기 | 1 |
+| M3 | 한도에서 기존 pending 삭제 | 1 |
+| M4 | revoke된 레코드로 작성자 커밋 허용 | 1 |
+| M5 | 증거와 receipt가 없을 때 다시 prepare | 1 |
+| M6 | 오래된 정산 결과 허용 | 1 |
+| M7 | 정합성 검사를 ID 하나로 축소 | 1 |
+| M8 | 명시적 prepare의 응답 유실을 확정 실패로 분류 | 1 |
+| M9 | 버려진 idle 작업의 정리 제거 | 2 |
+| M10 | reload-required 중 후속 저장 대기 등록 제거 | 1 |
+| M11 | settle의 pending 소비 전용 표시 제거 | 1 |
+| M12 | confirm의 receipt 작성자 검증 제거 | 1 |

@@ -1,0 +1,92 @@
+TAP version 13
+# Subtest: 직접 transaction의 확정 실패는 증거를 쌓지 않고 작은 한도에서도 정상 저장이 이어진다
+not ok 1 - 직접 transaction의 확정 실패는 증거를 쌓지 않고 작은 한도에서도 정상 저장이 이어진다
+  ---
+  duration_ms: 2471.957365
+  type: 'test'
+  location: '/workspace/scratch/save-01c/mutations/M9/tests/browser/save-evidence-followup.test.mjs:252:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   [
+    +     'pending',
+    +     'pending'
+    +   ],
+    +   'failed',
+    +   [
+    +     'pending',
+    +     'pending'
+    +   ],
+    +   '0'
+    -   [],
+    -   'ok',
+    -   [],
+    -   '1'
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+    1: 'ok'
+    2:
+    3: '1'
+  actual:
+    0:
+      0: 'pending'
+      1: 'pending'
+    1: 'failed'
+    2:
+      0: 'pending'
+      1: 'pending'
+    3: '0'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/scratch/save-01c/mutations/M9/tests/browser/save-evidence-followup.test.mjs:274:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: keepAsync 취소·교체와 연결 교체 뒤 버려진 idle 작업의 증거가 정리된다
+not ok 2 - keepAsync 취소·교체와 연결 교체 뒤 버려진 idle 작업의 증거가 정리된다
+  ---
+  duration_ms: 1878.82181
+  type: 'test'
+  location: '/workspace/scratch/save-01c/mutations/M9/tests/browser/save-evidence-followup.test.mjs:277:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    mark undefined evidence-full
+    Error: evidence-full
+        at tx.onabort (http://127.0.0.1:42169/js/app/save-authority.js:306:16)
+    + actual - expected
+
+    + 'mark undefined evidence-full\n' +
+    +   'Error: evidence-full\n' +
+    +   '    at tx.onabort (http://127.0.0.1:42169/js/app/save-authority.js:306:16)'
+    - undefined
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual: |-
+    mark undefined evidence-full
+    Error: evidence-full
+        at tx.onabort (http://127.0.0.1:42169/js/app/save-authority.js:306:16)
+  operator: 'strictEqual'
+  stack: |-
+    tx.onabort (http://127.0.0.1:42169/js/app/save-authority.js:306:16)
+    run (file:///workspace/scratch/save-01c/mutations/M9/tests/browser/save-evidence-followup.test.mjs:60:10)
+    async TestContext.<anonymous> (file:///workspace/scratch/save-01c/mutations/M9/tests/browser/save-evidence-followup.test.mjs:279:13)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5382.018044
