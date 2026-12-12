@@ -109,11 +109,13 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   const outcomeOf = new WeakMap();
   /** 저장을 기다리는 연습·단계 판. 다른 칸을 열어도 실패한 판은 백업과 다시 저장에 남긴다. @type {Map<string, Game>} */
   const pendingPractice = new Map();
+  /** IDB 연습 칸에 마지막으로 정산된 Game. 저장 대기가 끝나도 명시적 전환까지 기억한다. @type {Map<string, Game>} */
+  const settledPractice = new Map();
   /** 저장소에 들어간 시도는 완료 시 현재 칸이나 보관함에서 같은 ID를 확인할 수 있다. @type {WeakSet<Game>} */
   const storedAttempts = new WeakSet();
   /** 지운 판: 화면을 떠나며 저장하는 길이 되살리지 않게 한다(삭제 후 메뉴) @type {WeakSet<Game>} */
   const discarded = new WeakSet();
-  /** 이전 IDB 현재 칸의 Game은 명시적으로 다시 열기 전까지 저장 콜백의 대상이 아니다. @type {WeakSet<Game>} */
+  /** IDB 칸에서 교체된 Game은 명시적으로 다시 열기 전까지 저장 콜백의 대상이 아니다. @type {WeakSet<Game>} */
   const superseded = new WeakSet();
   /** 이 탭이 끝낸 판 수: 저장 거절로 미뤄진 연속 끊기가 그 뒤에 기록한 완료를 지우지 않게 한다 */
   let winEpoch = 0;
@@ -134,7 +136,10 @@ export const createSession = ({ store, persistence, slots, completion }) => {
       },
       transact === store.transaction
         ? value => {
-            if (value) storedAttempts.add(g);
+            if (value) {
+              storedAttempts.add(g);
+              if (g.practice && store.kind === "idb") settledPractice.set(key, g);
+            }
             return true;
           }
         : undefined
@@ -305,6 +310,13 @@ export const createSession = ({ store, persistence, slots, completion }) => {
           return false;
         if (store.kind === "idb" && previous && JSON.stringify(serializeGame(previous)) !== plannedProgress)
           return false;
+        if (store.kind === "idb") {
+          const settled = settledPractice.get(key);
+          if (settled && settled !== value.next) superseded.add(settled);
+          if (previous && previous !== value.next) superseded.add(previous);
+          settledPractice.set(key, value.next);
+          superseded.delete(value.next);
+        }
         pendingPractice.delete(key);
         store.drop(key);
         storedAttempts.add(value.next);
