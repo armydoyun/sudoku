@@ -1,0 +1,137 @@
+[
+  {
+    "mode": "ordinary-ls",
+    "changedWhileAway": false,
+    "persisted": false,
+    "status": null,
+    "write": null,
+    "latestElapsed": 0,
+    "notRestoredReasons": {
+      "src": null,
+      "id": null,
+      "url": "http://127.0.0.1:39267/app?mode=ordinary-ls",
+      "name": null,
+      "reasons": [
+        {
+          "reason": "masked"
+        }
+      ],
+      "children": []
+    },
+    "trace": [
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        true
+      ],
+      [
+        "pageshow",
+        false
+      ]
+    ]
+  },
+  {
+    "mode": "cooperative-ls",
+    "changedWhileAway": false,
+    "persisted": true,
+    "status": "failed",
+    "write": "failed",
+    "latestElapsed": 0,
+    "notRestoredReasons": null,
+    "trace": [
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        true
+      ],
+      [
+        "pageshow",
+        true
+      ]
+    ]
+  },
+  {
+    "mode": "idb",
+    "changedWhileAway": false,
+    "error": "timeout"
+  },
+  {
+    "mode": "ordinary-ls",
+    "changedWhileAway": true,
+    "persisted": false,
+    "status": null,
+    "write": null,
+    "latestElapsed": 3600,
+    "notRestoredReasons": {
+      "src": null,
+      "id": null,
+      "url": "http://127.0.0.1:39267/app?mode=ordinary-ls&change",
+      "name": null,
+      "reasons": [
+        {
+          "reason": "masked"
+        }
+      ],
+      "children": []
+    },
+    "trace": [
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        true
+      ],
+      [
+        "pageshow",
+        false
+      ]
+    ]
+  },
+  {
+    "mode": "cooperative-ls",
+    "changedWhileAway": true,
+    "persisted": false,
+    "status": "dirty",
+    "write": null,
+    "latestElapsed": 3600,
+    "notRestoredReasons": {
+      "src": null,
+      "id": null,
+      "url": "http://127.0.0.1:39267/app?mode=cooperative-ls&change",
+      "name": null,
+      "reasons": [
+        {
+          "reason": "masked"
+        }
+      ],
+      "children": []
+    },
+    "trace": [
+      [
+        "pageshow",
+        false
+      ],
+      [
+        "pagehide",
+        true
+      ],
+      [
+        "pageshow",
+        false
+      ]
+    ]
+  },
+  {
+    "mode": "idb",
+    "changedWhileAway": true,
+    "error": "timeout"
+  }
+]

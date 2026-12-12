@@ -64,3 +64,17 @@ B2B2의 M1~M12를 각각 기준 커밋의 별도 임시 복제본에서 주입�
 | M10 | reload-required 중 후속 저장 대기 등록 제거 | 1 |
 | M11 | settle의 pending 소비 전용 표시 제거 | 1 |
 | M12 | confirm의 receipt 작성자 검증 제거 | 1 |
+
+## C4. 제품 수명과 복귀
+
+기존 제품 동기화 표적 **9/9 통과**. 포커스와 peer의 storage 알림은 실제 브라우저 사건이었다. visibilitychange와 persisted pageshow의 일부는 합성으로 고장 순서를 제어했다. 연결 종료·blocked·versionchange, 실패 뒤 보류, 미확정 상태 유지 및 늦은 Game의 일반·연습 보호도 대조했다. [제품 시험](evidence/save-01c/c4-tests.txt) · [연결 장애](evidence/save-01c/faults.json)
+
+### P1 — 복귀 전에 대기열에 있던 쓰기가 권위 재검증을 앞섬
+
+테스트 제품 진입으로 정상 migration을 마쳤다. 실제 IDB의 첫 쓰기 complete 통지만 잠시 보류하고 후속 기록 쓰기를 대기열에 넣었다. marker를 다른 epoch로 바꾸고 합성 `pageshow.persisted=true`를 보낸 뒤 보류한 통지를 전달했다. 대기 중이던 작업이 계획을 실행해 **ok**를 반환했다. 새 쓰기는 **failed**, 최종 상태는 **reload-required**였다. 독립 연결에서 앞서 완료된 설정과 이후 기록을 모두 읽었고 head revision은 2였다. 두 독립 실행에서 같은 결과를 얻었다. `refresh(true)`의 권위 확인이 기존 쓰기와 같은 FIFO 뒤에 추가되고, 먼저 등록된 작업은 실행 시점에 재검증 대기 여부를 읽지 않는다. [재현 도구](../tools/save-restore-race.mjs) · [1차 관측](evidence/save-01c/restore-race.json) · [2차 관측](evidence/save-01c/restore-race-second.json)
+
+**FAIL.** 권위 불일치가 있는 복귀 경계에서 보류해야 하는 쓰기를 실제 트랜잭션이 커밋했다. 현재 재현은 합성 복귀 사건을 사용한다. 시스템의 실제 BFCache에서 이 순서가 얼마나 자주 가능한지는 미검증이다. 조율자 승인 범위는 복귀 재검증보다 앞선 미실행 쓰기의 진입 차단, 이미 시작한 트랜잭션의 결과 보존, 재검증 실패 때 미저장 메모리와 작업 증거 유지 및 해당 회귀 시험으로 제한한다. 구현 변경은 제출하지 않았다.
+
+### 실제 탐색 결과
+
+일반 Chromium 명령줄 프로필에서 협력 LS는 변경 없는 히스토리 복귀 한 건에서 `persisted=true`였고 폐기된 lease 쓰기는 실패했다. 일반 LS의 두 복귀와 협력 LS 변경 표본은 새 문서였다. 기본 도구의 IDB 두 표본은 시간 초과였다. 별도 계측에서는 다른 실제 탭이 첫 문서의 `pagehide.persisted=true` 이후 IDB를 커밋했다. 돌아온 문서는 `pageshow.persisted=false`였고 최신 값 3600을 읽었다. 그 표본은 정상 재열기 증거이며 IDB BFCache 복귀+타 탭 커밋 조합은 미검증이다. 탭 종료 직전 비동기 쓰기는 완료를 보장할 수 없다. [기본 도구 원자료](evidence/save-01c/bfcache.json) · [peer 탭 원자료](evidence/save-01c/native-peer.json)

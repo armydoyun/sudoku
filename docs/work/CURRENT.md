@@ -4,8 +4,8 @@
 | --- | --- |
 | Task | SAVE-01C — 독립 검증 및 배포 판정 |
 | 기준 main | `7e718805c611bfb832decb5ba473e0c74dc7c9ae` (PR #143 병합, 원격 main 및 [전체 CI](https://github.com/armydoyun/sudoku/actions/runs/48979531815) 성공) |
-| 상태 | C3 증거 27/27, 변이 12/12 검출 |
-| 다음 | C4 제품 수명과 실제 BFCache 작성 순서 검증 |
+| 상태 | C4 권위 재검증 순서 P1 재현. 수정 범위 승인 필요 |
+| 다음 | C5 호환성 및 C6 동일 조건 성능 관측 |
 
 [검증 계획과 결과](../SAVE_01_RESULT.md)
 
