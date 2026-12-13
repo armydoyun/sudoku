@@ -1,0 +1,176 @@
+// 저장 상태 표시 모델(SAVE-01D3): 저장소 facade와 시작 경계가 이미 내린 판단을 사용자 문구와 허용 동작으로 옮긴다.
+// 순수 함수다 — DOM·저장소를 만지지 않고, 저장 권위나 쓰기 허가를 스스로 정하지 않는다. 같은 입력이면 같은 화면이다.
+// 우선순위와 허용·금지 동작의 근거는 docs/SAVE_01D3_DESIGN.md §2.
+
+/**
+ * @typedef {"retry" | "confirm" | "recheck" | "recovery" | "backup" | "takeover" | "reload"} SaveAction
+ * retry: 같은 대기 작업 다시 저장 · confirm: 결과 불명 작업을 같은 작업으로 확인 · recheck: 읽기만 다시 확인 ·
+ * recovery: 읽기 전용 복구 자료 · backup: 일반 백업(진행 판을 저장해 본다) · takeover: LS 전용 강제 인수 · reload: 확인 뒤 다시 열기
+ * @typedef {{
+ *   kind?: string,
+ *   status?: "clean" | "dirty" | "failed" | "conflict",
+ *   detail?: { unconfirmed: boolean, reload: "authority" | "evidence" | null, revalidating: boolean, cause: string | null } | null,
+ *   hold?: "mismatch" | "inaccessible" | null,
+ * }} SaveInput
+ * @typedef {{
+ *   key: string, title: string, label: string, detail: string, alert: boolean,
+ *   actions: readonly SaveAction[], announce: string,
+ * }} SaveView
+ */
+
+// 기존 localStorage 제품의 문구와 동작은 그대로 둔다(화면 시험이 이 글을 본다).
+const LEGACY = {
+  failed: {
+    title: "저장하지 못했어요",
+    label: "저장 안 됨",
+    detail:
+      "브라우저가 저장을 거절했어요(저장 공간이 가득 찼거나 사생활 보호 설정으로 막혔어요). 지금까지의 진행은 이 탭에 그대로 있어요. 공간을 비운 뒤 다시 저장하거나, 탭을 닫기 전에 백업 파일로 받아 두세요.",
+    actions: ["retry", "backup"],
+  },
+  conflict: {
+    title: "다른 탭과 저장이 엇갈렸어요",
+    label: "저장 충돌",
+    detail:
+      "다른 탭(창)에서 이 판의 저장을 바꿨어요. 이 탭은 덮어쓰지 않고 멈춰 있어요. 이 탭의 판으로 계속하면 다른 탭의 다른 판은 보관함으로 옮기고, 다른 탭의 저장을 불러오면 이 탭에서 저장하지 못한 수는 사라져요. 고르기 전에 백업 파일로 받아 둘 수 있어요.",
+    actions: ["backup", "takeover", "reload"],
+  },
+};
+
+const PROGRESS_NOTE = "이 탭에만 남은 진행은 파일로 받아 두면 다시 열어도 읽어 볼 수 있어요.";
+
+// 새 저장 방식의 상태. 내부 용어(epoch·receipt·intent·authority)는 쓰지 않는다.
+/** @type {Record<string, Omit<SaveView, "key" | "alert" | "announce"> & { announce?: string }>} */
+const IDB = {
+  mismatch: {
+    title: "저장 자료가 서로 달라서 저장을 멈췄어요",
+    label: "저장 멈춤",
+    detail: `이 브라우저에 서로 다른 저장 자료가 있어 저장을 멈췄어요. 어느 쪽이 맞는지 앱이 고르지 않아요. 읽어 볼 수 있는 이전 저장 자료와 이 탭에 남은 진행을 복구 파일로 받아 두세요. ${PROGRESS_NOTE}`,
+    actions: ["recovery"],
+  },
+  "mismatch-live": {
+    title: "저장 자료가 서로 달라서 저장을 멈췄어요",
+    label: "저장 멈춤",
+    detail: `이 브라우저에 서로 다른 저장 자료가 있어 저장을 멈췄어요. 어느 쪽이 맞는지 앱이 고르지 않아요. 먼저 복구 파일로 이 탭의 진행과 읽을 수 있는 저장 자료를 받아 두세요. ${PROGRESS_NOTE}`,
+    actions: ["recovery", "reload"],
+  },
+  reload: {
+    title: "저장을 계속하려면 다시 열어야 해요",
+    label: "다시 열기",
+    detail: `저장을 계속하려면 다시 열어야 해요. 먼저 이 탭의 진행을 복구 파일로 받아 두세요. 다시 열면 이 탭에만 남은 진행은 사라질 수 있어요.`,
+    actions: ["recovery", "reload"],
+  },
+  unconfirmed: {
+    title: "저장을 마쳤는지 확인이 필요해요",
+    label: "저장 확인",
+    detail:
+      "브라우저가 저장 결과를 알려 주지 않았어요. 같은 저장을 새로 만들지 않고 결과만 확인해요. 확인될 때까지 이 탭을 닫지 말고, 필요하면 복구 파일로 받아 두세요.",
+    actions: ["confirm", "recovery"],
+  },
+  conflict: {
+    title: "다른 탭에서 이 판의 저장을 바꿨어요",
+    label: "저장 충돌",
+    detail: `다른 탭에서 이 판의 저장을 바꿨어요. 이 탭은 덮어쓰지 않고 멈춰 있어요. 저장된 판과 이 탭의 진행을 복구 파일로 받아 둘 수 있어요. 다시 열면 저장된 판이 열려요. ${PROGRESS_NOTE}`,
+    actions: ["recovery", "reload"],
+  },
+  "evidence-full": {
+    title: "새 저장을 멈췄어요",
+    label: "저장 멈춤",
+    detail:
+      "이전 저장을 확인할 항목이 쌓여 새 저장을 멈췄어요. 이 탭의 진행은 그대로 남아 있어요. 복구 파일이나 백업 파일로 받아 두세요.",
+    actions: ["recovery", "backup"],
+  },
+  unavailable: {
+    title: "저장 자료를 열 수 없어요",
+    label: "저장 불가",
+    detail:
+      "이 환경에서 저장 자료를 열 수 없어요. 읽을 수 있는 자료와 이 탭의 진행은 복구 파일로 받을 수 있어요. 설정이나 연결이 회복되면 다시 확인해 주세요.",
+    actions: ["recheck", "recovery"],
+  },
+  quota: {
+    title: "저장 공간이 부족해요",
+    label: "저장 안 됨",
+    detail:
+      "저장 공간이 부족해요. 이 탭을 열어 둔 채 공간을 확인해 주세요. 공간이 생기면 같은 저장을 다시 시도할 수 있어요. 그 전에 복구 파일이나 백업 파일로 받아 둘 수 있어요.",
+    actions: ["retry", "recovery", "backup"],
+  },
+  failed: {
+    title: "저장하지 못했어요",
+    label: "저장 안 됨",
+    detail:
+      "저장하지 못했어요. 이 탭에 진행이 남아 있어요. 원인을 해소한 뒤 다시 저장하거나, 탭을 닫기 전에 복구 파일이나 백업 파일로 받아 두세요.",
+    actions: ["retry", "recovery", "backup"],
+  },
+  saving: {
+    title: "저장 중이에요",
+    label: "저장 중",
+    detail: "변경을 저장하고 있어요. 잠시 기다려 주세요. 길어지면 복구 파일로 이 탭의 진행을 받아 둘 수 있어요.",
+    actions: ["recovery"],
+  },
+};
+
+// 시작에서 보류된 문서(판 세션이 없다): 읽기와 내보내기만 있다
+/** @type {Record<string, Omit<SaveView, "key" | "alert" | "announce">>} */
+const HOLD = {
+  mismatch: {
+    ...IDB.mismatch,
+    detail: `이 브라우저에 서로 다른 저장 자료가 있어 저장을 멈췄어요. 어느 쪽이 맞는지 앱이 고르지 않고, 이 창에서는 판을 열거나 저장하지 않아요. 읽어 볼 수 있는 이전 저장 자료를 복구 파일로 받아 두세요. 이전 문서의 이 탭에만 남은 진행은 읽을 수 없어요.`,
+  },
+  inaccessible: {
+    ...IDB.unavailable,
+    detail:
+      "이 환경에서 저장 자료를 열 수 없어요. 이 창에서는 판을 열거나 저장하지 않아요. 읽을 수 있는 자료는 복구 파일로 받을 수 있어요. 설정이나 다른 창을 정리한 뒤 다시 열어 주세요.",
+    actions: ["recovery", "reload"],
+  },
+};
+
+/** 머리글 경고를 띄우는가 */
+const SILENT = new Set(["clean", "saving"]);
+
+/**
+ * 지금 어떤 상태를 보여 줄지와 허용 동작을 정한다. 우선순위(위가 높다):
+ * 권위 불일치·다시 열기 → 결과 불명 → 충돌 → 증거 한도 → 접근 불가 → 저장 공간 부족 → 확정 실패 → 진행 중 → 정상.
+ * 앞의 상태에서는 뒤 상태의 쓰기 동작을 내지 않는다.
+ * @param {SaveInput} input
+ * @returns {SaveView}
+ */
+export function describeSave({ kind, status = "clean", detail = null, hold = null }) {
+  /** @param {string} key @param {{ title: string, label: string, detail: string, actions: readonly string[], announce?: string }} text */
+  const view = (key, text) => ({
+    key,
+    title: text.title,
+    label: text.label,
+    detail: text.detail,
+    alert: !SILENT.has(key),
+    actions: /** @type {readonly SaveAction[]} */ (text.actions),
+    announce: text.announce ?? `${text.title}.`,
+  });
+  if (hold) return view(`hold-${hold}`, HOLD[hold]);
+  if (kind !== "idb" || !detail) {
+    if (status === "failed" || status === "conflict") return view(status, LEGACY[status]);
+    return view("clean", {
+      title: "저장했어요",
+      label: "",
+      detail: "모든 변경을 이 브라우저에 저장했어요.",
+      actions: [],
+    });
+  }
+  if (detail.reload === "authority") return view("mismatch", IDB["mismatch-live"]);
+  if (detail.reload === "evidence") return view("reload", IDB.reload);
+  if (detail.unconfirmed) return view("unconfirmed", IDB.unconfirmed);
+  if (status === "conflict") return view("conflict", IDB.conflict);
+  if (detail.cause === "evidence-full") return view("evidence-full", IDB["evidence-full"]);
+  if (detail.cause === "unavailable") return view("unavailable", IDB.unavailable);
+  if (detail.cause === "quota") return view("quota", IDB.quota);
+  if (status === "failed") return view("failed", IDB.failed);
+  if (status === "dirty" || detail.revalidating) return view("saving", IDB.saving);
+  return view("clean", {
+    title: "저장했어요",
+    label: "",
+    detail: "모든 변경을 이 브라우저에 저장했어요.",
+    actions: [],
+  });
+}
+
+/** 지금 상태에서 그 동작을 내도 되는가 — 버튼을 그릴 때와 누를 때 모두 이 한 곳으로 묻는다
+ * @param {SaveView} view @param {SaveAction} action */
+export const allows = (view, action) => view.actions.includes(action);

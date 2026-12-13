@@ -61,6 +61,8 @@ const store = createStore({ area: storageArea(), locks: navigator.locks ?? null,
 store.previewRecovery();
 if (store.text(KEYS.journal) !== null)
   void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
+/** 복구 파일 받기(읽기 전용): 신규 저장 권위에서만 연결한다. 지금의 localStorage 제품에는 없다(실제 진입은 SAVE-01D4) */
+const requestRecovery = undefined;
 
 /** 저장 읽기 정책(js/app/persistence.js): 원문을 따로 남긴 뒤 메뉴 화면이면 알린다 */
 const persistence = createPersistence({
@@ -988,6 +990,7 @@ const saveStatus = mountSaveStatus({
   onBackup: exportBackup,
   onTakeOver: takeOver,
   onReload: reloadApp,
+  onRecovery: requestRecovery,
 });
 
 /**

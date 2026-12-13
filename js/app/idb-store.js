@@ -18,6 +18,18 @@ import { KEYS, parseStored } from "./storage.js";
 // The durable record of an operation is gone, revoked or unreadable: its writer cannot be told whether it committed,
 // and a recovery decision may have discarded it on purpose. Never re-plan from memory; the user reloads.
 const EVIDENCE_LOST = new Set(["revoked", "evidence-missing", "evidence-corrupt", "evidence-epoch", "evidence-owner"]);
+// Revalidation failures that show the stored authority no longer agrees with this document (not just a failed read).
+const AUTHORITY_CHANGED = new Set([
+  "late-legacy",
+  "marker-changed",
+  "migration-source",
+  "epoch",
+  "missing-head",
+  "partial-head",
+  "schema",
+]);
+// Typed causes of a definite write failure that the UI may explain. Anything else stays an ordinary failure.
+const KNOWN_CAUSES = new Set(["quota", "evidence-full"]);
 
 /**
  * @param {Authority} authority
@@ -49,6 +61,10 @@ export function createIdbStore(authority, tab, revalidate) {
   let added = 0;
   let unavailable = false;
   let reloadRequired = false;
+  /** @type {"authority" | "evidence"} why a reload became required (read-only report; never grants anything) */
+  let reloadCause = "evidence";
+  /** @type {"quota" | "evidence-full" | null} typed cause of the latest definite write failure */
+  let failure = null;
   let restoreGeneration = 0;
   let validatedGeneration = 0;
   let onQuarantined = () => {};
@@ -107,7 +123,10 @@ export function createIdbStore(authority, tab, revalidate) {
         return head;
       } catch (error) {
         unavailable = true;
-        if (restored) reloadRequired = true;
+        if (restored) {
+          reloadRequired = true;
+          if (AUTHORITY_CHANGED.has(error?.code)) reloadCause = "authority";
+        }
         throw error;
       } finally {
         notify();
@@ -256,6 +275,7 @@ export function createIdbStore(authority, tab, revalidate) {
               if (unknown === intent) unknown = null;
               if ((settled && !reloadRequired) || !owner) release(intent);
               unavailable = false;
+              if (settled) failure = null;
               if (added !== beforeAdded) queueMicrotask(onQuarantined);
               return {
                 result: settled ? "ok" : "failed",
@@ -271,6 +291,7 @@ export function createIdbStore(authority, tab, revalidate) {
                 reloadRequired = true;
                 notify();
               }
+              failure = KNOWN_CAUSES.has(error?.code) ? error.code : null;
               // A definite failure of a call nobody will repeat leaves an idle record that could never be used again.
               if ((!owner || owner.cancelled) && error?.code !== "revalidation-required") {
                 if (unknown !== intent) release(intent);
@@ -463,6 +484,18 @@ export function createIdbStore(authority, tab, revalidate) {
     },
     get recovery() {
       return reloadRequired ? "reload-required" : unknown && !unknown.owner ? "unconfirmed" : null;
+    },
+    /**
+     * Read-only account of what the facade already knows, for display only. It grants no permission: writes are still
+     * decided by `held`, `retry` and the guards. `cause` comes from typed error codes, never from message text.
+     */
+    get detail() {
+      return Object.freeze({
+        unconfirmed: unknown !== null,
+        reload: reloadRequired ? reloadCause : null,
+        revalidating: needsRevalidation(),
+        cause: unavailable ? /** @type {const} */ ("unavailable") : failure,
+      });
     },
     get waitingIds() {
       return [...new Set([...waiting.keys(), ...active.keys(), ...(unknown?.owner ? [unknown.owner.id] : [])])];

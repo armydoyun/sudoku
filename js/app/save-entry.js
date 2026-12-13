@@ -69,6 +69,25 @@ async function readIdbCopy({ area, factory, deadline }) {
   return { idb, idbFailure: null };
 }
 
+// Database read codes that mean the stored history disagrees with itself, as opposed to a read that could not happen.
+const INCONSISTENT = new Set(["missing-head", "partial-head", "format", "schema", "epoch"]);
+const CHANGED = new Set(["migration-source", "late-legacy", "marker-changed"]);
+
+/**
+ * The start boundary's own account of why it holds, for display: `mismatch` (the stored evidence disagrees, so no
+ * authority is chosen) or `inaccessible` (the evidence could not be read or the required exclusion was not granted).
+ * The UI shows this and never re-derives it from codes or messages.
+ * @param {Evidence} evidence @param {string} reason @returns {"mismatch" | "inaccessible"}
+ */
+export function holdCause(evidence, reason) {
+  if (CHANGED.has(reason)) return "mismatch";
+  if (reason !== "startup-evidence") return "inaccessible";
+  const { marker, database } = evidence;
+  if (INCONSISTENT.has(database.state)) return "mismatch";
+  const readable = marker.state !== "denied" && (database.state === "head" || database.state === "absent");
+  return readable ? "mismatch" : "inaccessible";
+}
+
 /**
  * D exposes separate, best-effort read-only export inputs. A null copy means unreadable; an empty object is a readable
  * empty copy. The IDB read neither needs a normal head nor creates or changes anything.
@@ -82,6 +101,7 @@ function held(input, evidence, reason) {
     kind: /** @type {const} */ ("hold"),
     evidence,
     reason,
+    cause: holdCause(evidence, reason),
     snapshotRecovery: () => snapshotRecovery(input),
     downloadRecovery: (/** @type {AbortSignal | undefined} */ signal) =>
       downloadRecovery({ ...input, signal: signal ?? input.signal }),

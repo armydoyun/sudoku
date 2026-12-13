@@ -1,116 +1,268 @@
-// 저장 상태(S04): 저장하지 못했거나(failed) 다른 탭과 엇갈리면(conflict) 머리글 가운데에 표시를 띄우고,
-// 대화상자에서 다시 저장 · 백업 파일 받기 · 어느 쪽을 남길지 고르기를 한다. 상태와 저장은 js/app/store.js.
+// 저장 상태(S04): 저장하지 못했거나(failed) 다른 탭과 엇갈리는 등 사용자가 알아야 할 때만 머리글 가운데에 표시를 띄우고,
+// 대화상자에서 다시 저장 · 백업/복구 파일 받기 · 어느 쪽을 남길지 고르기를 한다. 상태와 저장은 js/app/store.js·idb-store.js.
+// 무엇을 보여 주고 어떤 동작을 낼지는 js/ui/save-view.js의 순수 함수가 정하고, 여기서는 그 결과만 그린다 —
+// 저장 권위·쓰기 허가는 저장소(facade)와 시작 경계의 몫이다(docs/SAVE_01D3_DESIGN.md).
 import { byId as $, el } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
 import { button, confirmButton } from "./components.js";
+import { allows, describeSave } from "./save-view.js";
 
 /** @typedef {import("../app/store.js").SaveStatus} SaveStatus */
+/** @typedef {import("./save-view.js").SaveAction} SaveAction */
+/** @typedef {{ requested: boolean, problem?: string, summary?: unknown }} RecoveryOutcome */
 
-const TEXT = {
-  failed: {
-    title: "저장하지 못했어요",
-    label: "저장 안 됨",
-    detail:
-      "브라우저가 저장을 거절했어요(저장 공간이 가득 찼거나 사생활 보호 설정으로 막혔어요). 지금까지의 진행은 이 탭에 그대로 있어요. 공간을 비운 뒤 다시 저장하거나, 탭을 닫기 전에 백업 파일로 받아 두세요.",
-  },
-  conflict: {
-    title: "다른 탭과 저장이 엇갈렸어요",
-    label: "저장 충돌",
-    detail:
-      "다른 탭(창)에서 이 판의 저장을 바꿨어요. 이 탭은 덮어쓰지 않고 멈춰 있어요. 이 탭의 판으로 계속하면 다른 탭의 다른 판은 보관함으로 옮기고, 다른 탭의 저장을 불러오면 이 탭에서 저장하지 못한 수는 사라져요. 고르기 전에 백업 파일로 받아 둘 수 있어요.",
-  },
-};
+const STALE = "저장 상태가 바뀌어서 이 동작은 하지 않았어요. 지금 상태를 다시 보여 드려요.";
 
 /**
  * @param {{
- *   store: import("../app/idb-store.js").SessionStore,
+ *   store: import("../app/idb-store.js").SessionStore | null,
+ *   hold?: { cause: "mismatch" | "inaccessible" } | null,
  *   announce: (text: string) => void,
  *   onBackup: () => Promise<import("../app/backup.js").BackupDownload>,
  *   onTakeOver: () => Promise<boolean>,
  *   onReload: () => void,
+ *   onRecovery?: (signal: AbortSignal) => Promise<RecoveryOutcome>,
  * }} o
- *   onBackup: 메모리의 진행까지 담아 백업 파일을 내려받는다 · onTakeOver: 이 탭의 판으로 칸을 다시 쓴다 ·
- *   onReload: 저장된 것으로 다시 연다
+ *   store: 저장 상태의 출처. 시작에서 보류된 문서(hold)는 저장소 없이 시작 경계의 판단(cause)만 쓴다 ·
+ *   onBackup: 메모리의 진행까지 담아 백업 파일을 내려받는다 · onTakeOver: 이 탭의 판으로 칸을 다시 쓴다(LS 전용) ·
+ *   onReload: 저장된 것으로 다시 연다 · onRecovery: 쓰지 않고 읽기만 하는 복구 파일을 내려받는다
  */
-export const mountSaveStatus = ({ store, announce, onBackup, onTakeOver, onReload }) => {
+export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTakeOver, onReload, onRecovery }) => {
   const alert = /** @type {HTMLButtonElement} */ ($("save-alert"));
   const label = /** @type {HTMLElement} */ (alert.querySelector(".btn-label"));
   const dialog = /** @type {HTMLDialogElement} */ ($("save-status"));
   const info = el("p", { class: "notice-slot", role: "status" });
 
-  const draw = () => {
-    const status = store.status;
-    const text =
-      status === "failed" || status === "conflict"
-        ? TEXT[status]
-        : { title: "저장했어요", detail: "모든 변경을 이 브라우저에 저장했어요." };
-    const backup = button({
-      id: "save-status-backup",
-      label: "백업 파일 받기",
-      icon: "download",
-      onClick: async () => {
-        const { downloaded, complete } = await onBackup();
-        info.textContent = !downloaded
-          ? "백업 파일을 만들지 못했어요."
-          : complete
-            ? "백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요."
-            : "백업 파일을 내려받았어요. 전체 내용은 확인되지 않았어요.";
-      },
+  const current = () =>
+    describeSave({
+      kind: store?.kind,
+      status: store?.status,
+      detail: store && "detail" in store ? store.detail : null,
+      hold: hold?.cause ?? null,
     });
-    const actions =
-      status === "failed"
-        ? [
-            button({
-              id: "save-status-retry",
-              label: "다시 저장",
-              icon: "restart",
-              variant: "primary",
-              onClick: async () => {
-                const saved = await store.retry();
-                info.textContent = saved
-                  ? "모두 저장했어요."
-                  : "아직 저장하지 못했어요. 저장 공간을 비운 뒤 다시 눌러 주세요.";
-              },
+
+  /** 진행 중인 동작(같은 동작을 두 번 시작하지 않는다)과 복구 수집의 취소 손잡이. 버튼은 끄지 않고 여기서 막아 초점을 지킨다 */
+  const running = new Set();
+  /** @type {AbortController | null} */
+  let collecting = null;
+  let drawnKey = "";
+
+  /**
+   * 동작 하나를 안전하게 실행한다: 이 화면을 그릴 때의 상태에서 지금도 허용되는지 다시 묻고(늦게 눌린 낡은 버튼이
+   * 현재 권한을 우회하지 못하게), 끝난 뒤에도 상태가 그대로일 때만 결과 문구를 쓴다.
+   * @param {string} drawn 버튼을 그린 때의 상태 키 @param {SaveAction} action
+   * @param {() => Promise<string | void>} run 결과 문구를 돌려준다
+   */
+  const perform = async (drawn, action, run) => {
+    const now = current();
+    if (now.key !== drawn || !allows(now, action)) {
+      info.textContent = STALE;
+      draw();
+      return;
+    }
+    if (running.has(action)) return;
+    running.add(action);
+    let text;
+    try {
+      text = await run();
+    } catch {
+      text = "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+    } finally {
+      running.delete(action);
+    }
+    // 상태가 그대로이거나 모두 저장된 정상으로 바뀐 경우에만 결과를 알린다 — 늦게 도착한 결과가 새 보류를 덮지 않는다
+    const after = current().key;
+    if (after === drawn || after === "clean") {
+      if (text) info.textContent = text;
+      draw();
+    }
+  };
+
+  /** 받는 동안만 누를 수 있는 "받기 취소" — 다시 그리지 않고 켜고 꺼서 눌러 둔 버튼의 초점을 지킨다 */
+  const setCancelEnabled = (/** @type {boolean} */ on) => {
+    const cancel = /** @type {HTMLButtonElement | null} */ (dialog.querySelector("#save-status-recovery-cancel"));
+    if (cancel) cancel.disabled = !on;
+  };
+
+  const draw = () => {
+    const view = current();
+    if (drawnKey && drawnKey !== view.key) info.textContent = "";
+    drawnKey = view.key;
+    const key = view.key;
+    /** @param {SaveAction} action */
+    const offered = action => allows(view, action);
+    const actions = [];
+
+    if (offered("retry"))
+      actions.push(
+        button({
+          id: "save-status-retry",
+          label: "다시 저장",
+          icon: "restart",
+          variant: "primary",
+          onClick: () =>
+            perform(key, "retry", async () =>
+              (await /** @type {NonNullable<typeof store>} */ (store).retry())
+                ? "모두 저장했어요."
+                : "아직 저장하지 못했어요. 저장 공간을 비운 뒤 다시 눌러 주세요."
+            ),
+        })
+      );
+    if (offered("confirm"))
+      actions.push(
+        button({
+          id: "save-status-confirm",
+          label: "저장 결과 확인",
+          icon: "restart",
+          variant: "primary",
+          onClick: () =>
+            perform(key, "confirm", async () =>
+              (await /** @type {NonNullable<typeof store>} */ (store).retry())
+                ? "저장된 것을 확인했어요."
+                : "아직 확인하지 못했어요. 이 탭을 닫지 말고 잠시 뒤 다시 눌러 주세요."
+            ),
+        })
+      );
+    if (offered("recheck"))
+      actions.push(
+        button({
+          id: "save-status-recheck",
+          label: "다시 확인",
+          icon: "restart",
+          variant: "primary",
+          onClick: () =>
+            perform(key, "recheck", async () => {
+              const target = /** @type {{ refresh?: () => Promise<unknown> } | null} */ (store);
+              if (!target?.refresh) return "";
+              try {
+                await target.refresh();
+                return "저장 자료를 다시 읽었어요.";
+              } catch {
+                return "아직 저장 자료를 열 수 없어요.";
+              }
             }),
-            backup,
-          ]
-        : status === "conflict"
-          ? [
-              backup,
-              confirmButton({
-                id: "save-status-takeover",
-                label: "이 탭으로 계속",
-                confirmLabel: "정말 덮어쓰기",
-                variant: "primary",
-                onConfirm: async () => {
-                  info.textContent = (await onTakeOver())
-                    ? "이 탭의 판을 저장했어요."
-                    : "저장하지 못했어요. 저장 공간을 확인해 주세요.";
-                },
-              }),
-              confirmButton({
-                id: "save-status-reload",
-                label: "다른 탭 저장 불러오기",
-                confirmLabel: "정말 불러오기",
-                onConfirm: onReload,
-              }),
-            ]
-          : [];
-    const focused = dialog.contains(document.activeElement);
+        })
+      );
+    if (offered("recovery") && onRecovery)
+      actions.push(
+        button({
+          id: "save-status-recovery",
+          label: "복구 자료 받기",
+          icon: "download",
+          onClick: () =>
+            perform(key, "recovery", async () => {
+              collecting = new AbortController();
+              setCancelEnabled(true);
+              try {
+                const outcome = await onRecovery(collecting.signal);
+                return outcome.requested
+                  ? "복구 파일 내려받기를 요청했어요. 브라우저가 파일을 저장했는지는 이 앱이 확인할 수 없어요."
+                  : outcome.problem === "cancelled"
+                    ? "복구 파일 만들기를 취소했어요."
+                    : "복구 파일을 만들지 못했어요.";
+              } finally {
+                collecting = null;
+                setCancelEnabled(false);
+              }
+            }),
+        })
+      );
+    if (offered("recovery") && onRecovery)
+      actions.push(
+        button({
+          id: "save-status-recovery-cancel",
+          label: "받기 취소",
+          disabled: !collecting,
+          onClick: () => collecting?.abort(),
+        })
+      );
+    if (offered("backup"))
+      actions.push(
+        button({
+          id: "save-status-backup",
+          label: "백업 파일 받기",
+          icon: "download",
+          onClick: () =>
+            perform(key, "backup", async () => {
+              const { downloaded, complete } = await onBackup();
+              return !downloaded
+                ? "백업 파일을 만들지 못했어요."
+                : complete
+                  ? "백업 파일을 내려받았어요. 안전한 곳에 보관해 주세요."
+                  : "백업 파일을 내려받았어요. 전체 내용은 확인되지 않았어요.";
+            }),
+        })
+      );
+    if (offered("takeover"))
+      actions.push(
+        confirmButton({
+          id: "save-status-takeover",
+          label: "이 탭으로 계속",
+          confirmLabel: "정말 덮어쓰기",
+          variant: "primary",
+          onConfirm: () =>
+            perform(key, "takeover", async () =>
+              (await onTakeOver()) ? "이 탭의 판을 저장했어요." : "저장하지 못했어요. 저장 공간을 확인해 주세요."
+            ),
+        })
+      );
+    if (offered("reload")) {
+      const legacy = key === "conflict" && store?.kind === "legacy";
+      const open = () =>
+        perform(key, "reload", async () => {
+          onReload();
+        });
+      actions.push(
+        hold
+          ? button({ id: "save-status-reload", label: "다시 열기", icon: "restart", onClick: open })
+          : confirmButton({
+              id: "save-status-reload",
+              label: legacy ? "다른 탭 저장 불러오기" : "다시 열기",
+              confirmLabel: legacy ? "정말 불러오기" : "정말 다시 열기",
+              onConfirm: open,
+            })
+      );
+    }
+
+    // 열린 창에서 눌러 둔 같은 동작에 초점을 유지하고, 사라졌으면 안전한 닫기로 옮긴다
+    const active = document.activeElement;
+    const focusedId = dialog.contains(active) && active instanceof HTMLElement && active.id ? active.id : "";
+    const hadFocus = dialog.contains(active);
     fillDialog(dialog, {
-      title: text.title,
+      title: view.title,
       body: el(
         "div",
         {},
-        el("p", { id: "save-status-details", class: "field-help", text: text.detail }),
-        ...(actions.length ? [el("div", { class: "save-actions" }, ...actions)] : [])
+        el("p", { id: "save-status-details", class: "field-help", text: view.detail }),
+        ...(actions.length ? [el("div", { class: "save-actions" }, ...actions)] : []),
+        ...(offered("recovery") && onRecovery
+          ? [
+              el("p", {
+                id: "save-status-recovery-help",
+                class: "field-help",
+                text: "복구 파일은 장애를 살피기 위한 자료예요. 일반 백업과 달리 가져오기에는 쓸 수 없어요.",
+              }),
+            ]
+          : [])
       ),
       notice: info,
       actions: [],
       closeId: "save-status-close",
     });
     dialog.setAttribute("aria-describedby", "save-status-details");
-    if (focused) $("save-status-close").focus();
+    if (hadFocus) {
+      // 취소 버튼이 꺼지면 초점은 받기 버튼으로, 사라진 동작이면 닫기로 옮긴다
+      const find = (/** @type {string} */ id) =>
+        id ? /** @type {HTMLButtonElement | null} */ (dialog.querySelector(`#${id}`)) : null;
+      const same = find(focusedId);
+      const target =
+        same && !same.disabled
+          ? same
+          : focusedId === "save-status-recovery-cancel"
+            ? find("save-status-recovery")
+            : null;
+      (target ?? $("save-status-close")).focus();
+    }
   };
 
   const open = () => {
@@ -125,28 +277,28 @@ export const mountSaveStatus = ({ store, announce, onBackup, onTakeOver, onReloa
     $("save-status-close").focus();
   };
 
-  /** @type {SaveStatus} */
+  /** 마지막으로 알린 상태 키(정상이면 "clean") */
   let shown = "clean";
-  /** @param {SaveStatus} status @param {boolean} [first] 시작할 때(대화상자를 띄우지 않고 표시만) */
-  const show = (status, first = false) => {
-    const warn = status === "failed" || status === "conflict";
+  /** @param {boolean} [first] 시작할 때(대화상자를 띄우지 않고 표시만) */
+  const show = (first = false) => {
     // 차례를 기다리는 중(dirty)은 잠깐이라 표시를 바꾸지 않는다
-    if (status === "dirty") return;
-    alert.classList.toggle("is-invisible", !warn);
-    if (warn) {
-      label.textContent = TEXT[status].label;
-      alert.setAttribute("aria-label", `${TEXT[status].label}: 저장 상태 보기`);
+    if (store?.status === "dirty") return;
+    const view = current();
+    alert.classList.toggle("is-invisible", !view.alert);
+    if (view.alert) {
+      label.textContent = view.label;
+      alert.setAttribute("aria-label", `${view.label}: 저장 상태 보기`);
     }
     if (dialog.open) draw();
-    if (warn && status !== shown) {
-      announce(`${TEXT[status].title}.`);
+    if (view.alert && view.key !== shown) {
+      announce(view.announce);
       if (!first) open();
-    } else if (!warn && shown !== "clean") announce("모두 저장했어요.");
-    shown = status;
+    } else if (!view.alert && shown !== "clean") announce("모두 저장했어요.");
+    shown = view.alert ? view.key : "clean";
   };
 
   alert.addEventListener("click", open);
-  store.onStatus(status => show(status));
-  show(store.status, true);
+  store?.onStatus(() => show());
+  show(true);
   return { open };
 };
