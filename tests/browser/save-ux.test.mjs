@@ -426,3 +426,61 @@ test("cancelling while collecting is observed and no file is requested", async t
   assert.equal(await page.locator("#save-status-recovery-cancel").isDisabled(), true);
   assert.equal(await page.evaluate(() => document.activeElement?.id), "save-status-recovery", "초점은 받기 버튼으로");
 });
+
+// 세 화면 크기: 상태 창(결과 목록 포함)이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데(1px 안)이며, 터치 목표는 44px 이상
+const audit = page =>
+  page.evaluate(() => {
+    const problems = [];
+    if (document.documentElement.scrollWidth > window.innerWidth) problems.push("문서 가로 넘침");
+    const dialog = document.querySelector("#save-status");
+    if (dialog.scrollWidth > dialog.clientWidth + 1) problems.push(`창 가로 넘침 ${dialog.scrollWidth}`);
+    const room = dialog.getBoundingClientRect();
+    if (room.left < -0.5 || room.right > window.innerWidth + 0.5) problems.push("창이 화면 밖");
+    for (const b of dialog.querySelectorAll(".btn")) {
+      const box = b.getBoundingClientRect();
+      if (!box.width) continue;
+      if (box.right > room.right + 0.5 || box.left < room.left - 0.5) problems.push(`버튼이 창 밖 ${b.id}`);
+      if (b.scrollWidth > b.clientWidth + 1) problems.push(`내용이 넘침 ${b.id}`);
+      const kids = [...b.children].filter(k => getComputedStyle(k).display !== "none");
+      const top = Math.min(...kids.map(k => k.getBoundingClientRect().top));
+      const bottom = Math.max(...kids.map(k => k.getBoundingClientRect().bottom));
+      const ledge = b.classList.contains("btn-ghost") ? 0 : 3;
+      if (Math.abs((top + bottom) / 2 - (box.top + box.bottom - ledge) / 2) > 1) problems.push(`가운데 어긋남 ${b.id}`);
+      if (matchMedia("(pointer: coarse)").matches && box.height < 44) problems.push(`터치 목표 ${b.id} ${box.height}`);
+    }
+    return problems;
+  });
+
+for (const [viewport, mobile] of [
+  [{ width: 1280, height: 800 }, false],
+  [{ width: 390, height: 844 }, true],
+  [{ width: 320, height: 640 }, true],
+]) {
+  test(`${viewport.width}px: 저장 상태 창과 복구 결과가 넘치지 않고 버튼이 가운데에 있다`, async t => {
+    const context = await browser.newContext({
+      acceptDownloads: true,
+      viewport,
+      locale: "ko-KR",
+      ...(mobile ? { hasTouch: true, isMobile: true } : {}),
+    });
+    t.after(() => context.close());
+    const lab = await context.newPage();
+    const url = server.origin + "/ux-size.html";
+    await lab.route(url, route => route.fulfill({ contentType: "text/html", body: "<title>Size fixture</title>" }));
+    await lab.goto(url);
+    await lab.evaluate(() => {
+      localStorage.setItem("sudoku.current", '{"keep":"me"}');
+      localStorage.setItem("sudoku.saveAuthority", JSON.stringify({ format: 1, epoch: "lonely" }));
+    });
+    const page = await context.newPage();
+    await useHoldStartup(page);
+    await page.goto(server.origin);
+    await page.waitForFunction(() => window.testSaveStatus);
+    await page.locator("#save-alert").click();
+    assert.deepEqual(await audit(page), []);
+    await download(page, () => page.locator("#save-status-recovery").click());
+    await page.locator("#save-status-recovery-report").waitFor();
+    assert.deepEqual(await audit(page), []);
+    assert.ok((await page.locator("#save-status-recovery-report li").count()) >= 8);
+  });
+}
