@@ -4,8 +4,8 @@
 | --- | --- |
 | Task | SAVE-01D2 — 제품 저장 비용 독립 측정 및 적합성 판정 |
 | 기준 main | `8d5bd8ca0e0ba183439bdc6371ae2f5b199dc7d2` · PR #146 병합 · [main CI 및 all checks pass](https://github.com/armydoyun/sudoku/actions/runs/49039380932) 성공 |
-| 상태 | D2-R0 완료. D2-R1은 제품 동작별 호출 횟수와 미실행 교체 효과, 직접 전환·페이지 종료의 관측 경계를 기록했다. D2-R2의 코어 LS/IDB 조합별 5회 실측과 초기·파일·전환 표본을 기록했다. D2-R3에서 신뢰된 입력과 프레임, 전체 정산 및 두 탭을 분리했다. D2-R4는 C6의 논리 기록량 증가분과 v3·긴 이력의 혼합 비용을 독립 확인했다. D2-R5의 중복 후보는 현행 교체와 noop 비용으로 대조했다. 보조 환경과 회귀 검증이 남았다. [Draft PR #147](https://github.com/armydoyun/sudoku/pull/147). [계획 및 원자료](../evidence/save-01d2/README.md) |
-| 다음 | Draft PR에서 일반 LS와 시험 전용 IDB 진입을 짝지어 계측한다. 실제 활성화와 제품 최적화는 별도 승인 대상이다. |
+| 상태 | D2-R0~R6 독립 측정 및 판정 기록. 기본 Chromium 2·60·400개 잠정 시간 기준 PASS. 400개 단일 입력 732,081 B와 v3·긴 이력 1,578,937 B 관측. [권장안 3 및 검증 범위](../SAVE_01D2_RESULT.md) · [재실행과 원자료](../evidence/save-01d2/README.md) |
+| 다음 | [PR #147의 동일 HEAD 필수 검사](https://github.com/armydoyun/sudoku/pull/147/checks)와 조율자 독립 검토. 지원 환경과 절대 비용을 검토한 뒤 별도 승인 단계에서 D3 및 활성화를 판단한다. |
 
 ## 직전 작업 · SAVE-01D1
 

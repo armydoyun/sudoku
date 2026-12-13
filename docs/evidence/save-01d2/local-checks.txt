@@ -1,0 +1,14 @@
+Base tested: 8d5bd8ca0e0ba183439bdc6371ae2f5b199dc7d2
+Local regression run: Node v24.22.3, Chromium 156.0.8078.79
+Product and CI sources match the base. The D1 test setup on D2 additionally waits for pre-existing evidence cleanup before starting the same audit.
+
+npm run lint          exit 0
+npm run typecheck     exit 0
+npm run format:check  exit 0
+npm run test:unit     exit 0, 616 pass, 0 fail, 0 skip
+npm run test:browser  exit 0, 319 pass, 0 fail, 1 skip (file:// blocked by Chromium administrator)
+npm run build         exit 0
+npm run build:pages   exit 0
+Baseline build and build:pages both exit 0
+tools/save-native-restore-race.mjs exit 0, see native-c1.json
+tools/save-d2-public.mjs exit 0, see public.json

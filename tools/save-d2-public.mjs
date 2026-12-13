@@ -26,10 +26,11 @@ const field = game.puzzle.indexOf(0);
 const digit = String(game.solution[field]);
 const browser = await chromium.launch(launchOptions(chromium));
 const server = await startSourceServer(candidate);
+const pages = await startSourceServer(join(candidate, "deploy-pages"));
 const modes = [
   { name: "file", url: pathToFileURL(join(candidate, "deploy/index.html")).href },
   { name: "http", url: server.origin + "/deploy/index.html" },
-  { name: "pages-offline", url: server.origin + "/deploy-pages/index.html" },
+  { name: "pages-offline", url: pages.origin + "/" },
 ];
 try {
   for (const mode of modes) {
@@ -46,7 +47,13 @@ try {
           return original.apply(this, args);
         };
       }, serializeGame(game));
-      await page.goto(mode.url);
+      try {
+        await page.goto(mode.url);
+      } catch (error) {
+        if (mode.name !== "file" || !String(error).includes("ERR_BLOCKED_BY_ADMINISTRATOR")) throw error;
+        mode.blocked = "ERR_BLOCKED_BY_ADMINISTRATOR";
+        continue;
+      }
       if (mode.name === "pages-offline") {
         await page.waitForFunction(() => window.navigator.serviceWorker.controller);
         await context.setOffline(true);
@@ -73,10 +80,11 @@ try {
 } finally {
   await browser.close();
   await server.close();
+  await pages.close();
 }
 console.log(
   JSON.stringify(
-    { hashes, modes: modes.map(({ name, before, after, saved }) => ({ name, before, after, saved })) },
+    { hashes, modes: modes.map(({ name, before, after, saved, blocked }) => ({ name, before, after, saved, blocked })) },
     null,
     2
   )

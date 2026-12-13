@@ -1,0 +1,54 @@
+{
+  "hashes": {
+    "deploy/index.html": {
+      "bytes": 474211,
+      "sha256": "97fbc65f4f235b8d1444cdb84487e6b835ad3b84f12cecc01adc6e18498a16a9"
+    },
+    "deploy-pages/.nojekyll": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "deploy-pages/icon-192.png": {
+      "bytes": 851,
+      "sha256": "550ab93d53adb72005d58e3d8d2da14d46a77c7f9e275de4f316b90c8ca7cadd"
+    },
+    "deploy-pages/icon-512.png": {
+      "bytes": 1983,
+      "sha256": "182fc8e6d6e8e547e06168887881e469d751fd6c8d2554f120b979e4b4ebf035"
+    },
+    "deploy-pages/icon.svg": {
+      "bytes": 761,
+      "sha256": "14237ddef985738714c187446accc3a3cce1da38a3fe7e1a39d1aee6eed290dd"
+    },
+    "deploy-pages/index.html": {
+      "bytes": 474267,
+      "sha256": "04fa356e21ddf0c6fddff0c163069c784daeb8bec563eccef78bb9607d488808"
+    },
+    "deploy-pages/manifest.webmanifest": {
+      "bytes": 813,
+      "sha256": "ebdcfe689fe4b160ae98a022a61094d6d51c30497965114204ed3acb491075fc"
+    },
+    "deploy-pages/sw.js": {
+      "bytes": 2116,
+      "sha256": "7180060d7b107e845417e9def5725002aafa250893febd4c1d31b3bc37417656"
+    }
+  },
+  "modes": [
+    {
+      "name": "file",
+      "blocked": "ERR_BLOCKED_BY_ADMINISTRATOR"
+    },
+    {
+      "name": "http",
+      "before": 0,
+      "after": 0,
+      "saved": "7"
+    },
+    {
+      "name": "pages-offline",
+      "before": 0,
+      "after": 0,
+      "saved": "7"
+    }
+  ]
+}

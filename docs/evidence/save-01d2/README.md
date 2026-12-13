@@ -38,3 +38,12 @@ npm run format:check
 npm run test:unit
 npm run test:browser
 ```
+
+## 보존한 파일
+
+| 파일 | 범위 |
+| --- | --- |
+| `core-first.ndjson.gz`, `core-repeat.ndjson.gz` | Chromium 코어, 0·2·60·400개, 서로 다른 권위 순서의 5회 |
+| `actions.ndjson.gz`, `boundaries.ndjson.gz` | 혼합 자료의 실제 조작 및 검증한 실패·pagehide 핸들러·전환 함수 |
+| `light.ndjson.gz`, `throttle.ndjson.gz` | JSON/UTF-8 계측 제거 및 CDP CPU 감속 |
+| `public.json`, `native-c1.json`, `local-checks.txt` | 배포 해시·공개 저장, 네이티브 BFCache, 프로젝트 검사 |
