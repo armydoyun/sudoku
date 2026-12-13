@@ -74,7 +74,16 @@ test("live product session downloads independently without banking time, stampin
     () => document.body.dataset.screen === "play" && window.testStartup.store.status === "clean"
   );
 
-  const disk = await peer.evaluate(() => window.d1.state());
+  // Continuing can settle before its scheduled evidence cleanup has committed.
+  const disk = await peer.evaluate(async () => {
+    const limit = performance.now() + 5000;
+    do {
+      const snapshot = await window.d1.state();
+      if (snapshot.records[0].every(key => !key.startsWith("intent:"))) return snapshot;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    } while (performance.now() < limit);
+    throw new Error("Opening the game left evidence cleanup outstanding before the recovery test");
+  });
   const before = await page.evaluate(async () => {
     const { audit } = await import("/tests/browser/helpers/recovery-d1.mjs");
     const originalTimer = window.setTimeout;
