@@ -12,3 +12,4 @@ npm run build:pages   exit 0
 Baseline build and build:pages both exit 0
 tools/save-native-restore-race.mjs exit 0, see native-c1.json
 tools/save-d2-public.mjs exit 0, see public.json
+D1 cleanup readiness follow-up: changed browser test 1/1 passed in isolation.

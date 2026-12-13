@@ -84,7 +84,10 @@ try {
 }
 console.log(
   JSON.stringify(
-    { hashes, modes: modes.map(({ name, before, after, saved, blocked }) => ({ name, before, after, saved, blocked })) },
+    {
+      hashes,
+      modes: modes.map(({ name, before, after, saved, blocked }) => ({ name, before, after, saved, blocked })),
+    },
     null,
     2
   )

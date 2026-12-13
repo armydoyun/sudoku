@@ -232,7 +232,7 @@ CDP `Runtime.getHeapUsage` 렌더러 샘플은 바이트 계산을 끈 400개 �
 - 로컬 프로젝트 검사에서 lint, typecheck, format:check, unit 616/616, browser 319/320, 일반 및 Pages 빌드를 확인했다. 브라우저 시험의 한 건은 관리 정책에 막힌 `file://` 탐색으로 건너뛰었다. [로컬 검사 기록](evidence/save-01d2/local-checks.txt)
 - 기존 K5/K8 시험을 유지했다. 동일 칸 원문 guard, 동일·별개 시도 완료, 가져오기 원자성, 늦은 Game, prepare 이후 쓰기 보호 및 미확정 작업 증거는 프로젝트 시험에서 확인했다. 네이티브 C1에서 신뢰된 `pagehide/pageshow`, `persisted=true`, 복귀 후 계획 0회와 별도 탭의 revision 2·원문 보존을 확인했다. D1 파일의 회복 자료와 미저장 메모리 및 일반 백업 v1/v2는 기존 시험에서 확인했다. [네이티브 C1 원자료](evidence/save-01d2/native-c1.json) · [K5/K8](contracts/README.md)
 - 중간 PR CI에서 D1의 읽기 전용 다운로드 시험이 실패했다. 감사에서 다운로드가 쓰기 0회라는 단언은 통과했다. 별도 문서의 전후 스냅숏에서만, 게임을 여는 동안 이미 확정된 증거 한 건이 사후 정리돼 사라졌다. 시작 준비에 이전 정리의 완료 확인을 추가했고, 전후 원문·전체 IDB 레코드 일치와 다운로드의 쓰기 0회 단언은 그대로 유지했다. [실패한 원격 실행](https://github.com/armydoyun/sudoku/actions/runs/49041728250/job/150849612816) · [최종 HEAD 필수 검사](https://github.com/armydoyun/sudoku/pull/147/checks)
-- 일반 단일 HTML과 Pages 전체를 기준 main에서 각각 다시 빌드했다. 총 8개 파일이 바이트 단위로 같다. 공개 HTTP 및 오프라인 Pages에서 실제 키 입력을 localStorage로 기록하고 재열기에서 대조했다. 제품 문서의 IDB open은 둘 다 입력 전후 0회였다. Cloud의 파일 탐색 차단은 별도 기록했다. [SHA-256 및 공개 경로 원자료](evidence/save-01d2/public.json)
+- 일반 단일 HTML과 Pages 전체를 기준 main에서 각각 다시 빌드했다. 총 8개 파일이 바이트 단위로 같다. 공개 HTTP 및 오프라인 Pages에서 실제 키 입력을 localStorage로 기록하고 재열기에서 대조했다. 제품 문서의 IDB open은 두 경로 모두 재열기 전후 0회였다. Cloud의 파일 탐색 차단은 별도 기록했다. [SHA-256 및 공개 경로 원자료](evidence/save-01d2/public.json)
 
 ### 권장안 3 · 확인한 Chromium 환경을 초기 적용 후보로 제한
 
