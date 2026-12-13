@@ -1105,6 +1105,126 @@ test("R3: the browser's leave warning exists only while progress is unsaved or u
   assert.equal(await prevented(quiet.page), false);
 });
 
+/** 실제 beforeunload 리스너 등록 수를 센다(추가 − 해제, 같은 함수는 한 번만). 이벤트의 defaultPrevented만으로는 등록 시점을 알 수 없다 */
+const countGuards = page =>
+  page.evaluate(() => {
+    const live = new Set();
+    window.guardLog = [];
+    const add = window.addEventListener;
+    const remove = window.removeEventListener;
+    window.addEventListener = function (type, listener, ...rest) {
+      if (type === "beforeunload") {
+        live.add(listener);
+        window.guardLog.push("add");
+      }
+      return add.call(this, type, listener, ...rest);
+    };
+    window.removeEventListener = function (type, listener, ...rest) {
+      if (type === "beforeunload" && live.delete(listener)) window.guardLog.push("remove");
+      return remove.call(this, type, listener, ...rest);
+    };
+    window.guards = () => live.size;
+  });
+const guards = page => page.evaluate(() => window.guards());
+
+test("P2-3: the leave listener is registered exactly while unsaved or unconfirmed work exists", async t => {
+  const { page } = await product(t);
+  await countGuards(page);
+  assert.equal(await guards(page), 0, "정상 상태: 리스너 없음");
+  await openPlay(page);
+  await enterDigit(page);
+  await settled(page);
+  assert.equal(await guards(page), 0, "저장이 끝난 정상 상태: 리스너 없음");
+  assert.deepEqual(
+    await page.evaluate(() => window.guardLog),
+    [],
+    "정상 입력이 리스너를 붙였다 떼지 않는다 — 저장 중에는 판단을 바꾸지 않는다"
+  );
+
+  // 확정 실패(저장하지 못한 진행): 등록
+  await quotaFault(page);
+  await page.locator("#board .cell:not(.is-given)").first().click();
+  await page.keyboard.press("6");
+  await page.locator("#save-status[open]").waitFor();
+  assert.equal(await guards(page), 1);
+  assert.equal(await prevented(page), true);
+  // 다시 시도하는 동안(저장 중)에도 진행이 그대로이니 유지, 성공하면 해제
+  await page.evaluate(() => window.restoreQuota());
+  await page.locator("#save-status-retry").click();
+  await page.waitForFunction(() => document.getElementById("save-status-heading").textContent === "저장했어요");
+  assert.equal(await guards(page), 0, "저장되면 해제");
+  assert.equal(await prevented(page), false);
+
+  // 결과 불명: 등록, 같은 작업 확인 뒤 해제
+  await page.evaluate(async () => {
+    const { nextCommit } = await import("/tests/browser/helpers/save-authority.mjs");
+    nextCommit(tx => Object.defineProperty(tx, "oncomplete", { get: () => null }));
+  });
+  await page
+    .locator("#save-status-close")
+    .click()
+    .catch(() => {});
+  await page.locator("#board .cell:not(.is-given)").nth(1).click();
+  await page.keyboard.press("7");
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading")?.textContent === "저장을 마쳤는지 확인이 필요해요"
+  );
+  assert.equal(await guards(page), 1);
+  assert.equal(await prevented(page), true);
+  await page.locator("#save-status-confirm").click();
+  await page.waitForFunction(() => document.getElementById("save-status-heading").textContent === "저장했어요");
+  assert.equal(await guards(page), 0);
+  assert.equal(await prevented(page), false);
+});
+
+test("P2-3: a warning with nothing to lose adds no listener, and work typed during a hold adds one", async t => {
+  const { page } = await product(t);
+  await countGuards(page);
+  await page.evaluate(async () => {
+    const { SAVE_MARKER } = await import("/js/app/save-startup.js");
+    localStorage.setItem(SAVE_MARKER, '{"format":1,"epoch":"changed-by-another-document"}');
+  });
+  await pageshow(page);
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading")?.textContent === "저장 자료가 서로 달라서 저장을 멈췄어요"
+  );
+  assert.equal(await guards(page), 0, "잃을 진행이 없는 경고에는 없다");
+  assert.equal(await prevented(page), false);
+  // 보류 중에 이 탭에서 진행하면 그 진행은 이 탭에만 남는다 — 같은 상태(failed)라도 리스너가 붙는다
+  await page
+    .locator("#save-status-close")
+    .click()
+    .catch(() => {});
+  await page.evaluate(() => {
+    const game = window.testSaveSession.saved();
+    window.testSaveSession.persistGame(game);
+  });
+  await page.waitForFunction(() => window.testSaveSession.reopenRisk().unsaved);
+  assert.equal(await guards(page), 1, "미저장 진행이 생기면 붙는다");
+  assert.equal(await prevented(page), true);
+});
+
+test("P2-3: confirming the reopen removes the listener before the page goes away", async t => {
+  const { page } = await product(t);
+  await countGuards(page);
+  await unsavedThenReopenNeeded(page);
+  assert.equal(await guards(page), 1, "다시 열기 전에는 등록돼 있다");
+  assert.equal(await prevented(page), true);
+  await page.evaluate(() => {
+    addEventListener("pagehide", () => (sessionStorage.guardsAtHide = String(window.guards())), true);
+    sessionStorage.removeItem("guardsAtHide");
+  });
+  await page.locator("#save-status-reload").click();
+  assert.equal(await guards(page), 1, "안내 단계(취소 가능)에서는 그대로");
+  const box = page.locator("#save-status-reopen");
+  const reloaded = page.waitForEvent("load");
+  await box.click();
+  await Promise.all([reloaded, box.click()]);
+  await page.waitForFunction(() => window.testStartup?.store.status === "clean");
+  assert.equal(await page.evaluate(() => sessionStorage.guardsAtHide), "0", "확정한 뒤 닫히기 전에 이미 떼어졌다");
+  assert.equal(await prevented(page), false, "새로 열린 문서는 정상 상태: 경고 없음");
+});
+
 test("R3: a late recovery result from an earlier state cannot show or settle in the current one", async t => {
   const { page } = await product(t);
   await openPlay(page);

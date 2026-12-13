@@ -400,9 +400,12 @@ export const mountSaveStatus = ({
     event.preventDefault();
     event.returnValue = "";
   };
+  // 등록 조건 = 보호 정책: 이 탭에만 남은 저장 못 한 진행이나 결과 불명 작업이 실제로 있고(IDB 제품), 다시 열기를 확정하지 않았을 때만
+  // 리스너를 둔다. 정상·저장 중(상태가 곧 바뀌므로 그대로 둔다)·잃을 것이 없는 경고에는 없다. 리스너 안의 재확인은 늦은 이벤트용 방어일 뿐이다
   let guarding = false;
   function syncGuard() {
-    const want = Boolean(store?.kind === "idb" && onProgress && current().alert && !reopened);
+    const risk = store?.kind === "idb" && !reopened ? onProgress?.() : null;
+    const want = Boolean(risk && (risk.unsaved || risk.unconfirmed));
     if (want === guarding) return;
     guarding = want;
     if (want) addEventListener("beforeunload", askBeforeLeaving);

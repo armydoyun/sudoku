@@ -94,8 +94,9 @@ export function createIdbStore(authority, tab, revalidate) {
             : "clean";
   // The coarse status hides which known cause is behind a failure. A change of that cause is also a change of what
   // the screen shows, so it is announced with the same listener (no second event channel). Repeats stay silent.
+  // Whether anything is waiting is part of it: a leave warning is attached exactly while unsaved work exists.
   const detailKey = () =>
-    `${unknown !== null}|${reloadRequired ? reloadCause : ""}|${unavailable ? "unavailable" : failure}`;
+    `${unknown !== null}|${reloadRequired ? reloadCause : ""}|${unavailable ? "unavailable" : failure}|${waiting.size > 0}`;
   const notify = () => {
     const next = status();
     const detail = detailKey();
