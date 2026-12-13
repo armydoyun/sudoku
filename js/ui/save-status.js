@@ -401,7 +401,7 @@ export const mountSaveStatus = ({
     event.returnValue = "";
   };
   // 등록 조건 = 보호 정책: 이 탭에만 남은 저장 못 한 진행이나 결과 불명 작업이 실제로 있고(IDB 제품), 다시 열기를 확정하지 않았을 때만
-  // 리스너를 둔다. 정상·저장 중(상태가 곧 바뀌므로 그대로 둔다)·잃을 것이 없는 경고에는 없다. 리스너 안의 재확인은 늦은 이벤트용 방어일 뿐이다
+  // 리스너를 둔다. 저장 작업이 시작되면(저장 중 포함) 위험이 있는 동안 붙고, 성공하면 떼며, 실패·결과 불명에서는 유지한다. 정상·잃을 것이 없는 경고에는 없다. 리스너 안의 재확인은 늦은 이벤트용 방어일 뿐이다
   let guarding = false;
   function syncGuard() {
     const risk = store?.kind === "idb" && !reopened ? onProgress?.() : null;
@@ -416,6 +416,8 @@ export const mountSaveStatus = ({
   let shown = "clean";
   /** @param {boolean} [first] 시작할 때(대화상자를 띄우지 않고 표시만) */
   const show = (first = false) => {
+    // 이탈 경고는 표시와 별개로 실제 위험(저장 중인 작업 포함)을 따라간다 — 저장 작업이 시작되는 순간부터 붙는다
+    syncGuard();
     // 차례를 기다리는 중(dirty)은 잠깐이라 표시를 바꾸지 않는다
     if (store?.status === "dirty") return;
     const view = current();
@@ -430,7 +432,6 @@ export const mountSaveStatus = ({
       if (!first) open();
     } else if (!view.alert && shown !== "clean") announce("모두 저장했어요.");
     shown = view.alert ? view.key : "clean";
-    syncGuard();
   };
 
   // 창을 닫으면(Esc·닫기) 다시 열기 확인 단계에서 나온다: 취소이며 문서·메모리·저장 권위는 그대로다

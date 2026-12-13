@@ -1137,8 +1137,8 @@ test("P2-3: the leave listener is registered exactly while unsaved or unconfirme
   assert.equal(await guards(page), 0, "저장이 끝난 정상 상태: 리스너 없음");
   assert.deepEqual(
     await page.evaluate(() => window.guardLog),
-    [],
-    "정상 입력이 리스너를 붙였다 떼지 않는다 — 저장 중에는 판단을 바꾸지 않는다"
+    ["add", "remove"],
+    "정상 입력도 저장 작업이 시작되면 붙고 성공하면 떼어진다(저장 중에는 실제 위험이 있다)"
   );
 
   // 확정 실패(저장하지 못한 진행): 등록
@@ -1175,6 +1175,100 @@ test("P2-3: the leave listener is registered exactly while unsaved or unconfirme
   await page.waitForFunction(() => document.getElementById("save-status-heading").textContent === "저장했어요");
   assert.equal(await guards(page), 0);
   assert.equal(await prevented(page), false);
+});
+
+/** 다른 탭의 읽기·쓰기 트랜잭션이 저장 칸을 붙들고 있는 동안 제품의 저장은 시작 직후 기다린다(저장 중 구간을 결정적으로 만든다) */
+const holdStore = peer =>
+  peer.evaluate(async () => {
+    const { SAVE_DB } = await import("/js/app/save-authority.js");
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(SAVE_DB);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    window.releaseHold = false;
+    const tx = db.transaction("save", "readwrite");
+    const store = tx.objectStore("save");
+    const pump = () => {
+      store.get("head").onsuccess = () => {
+        if (!window.releaseHold) pump();
+      };
+    };
+    pump();
+    window.heldDone = new Promise(resolve => (tx.oncomplete = () => resolve(db.close())));
+  });
+const releaseStore = peer =>
+  peer.evaluate(async () => {
+    window.releaseHold = true;
+    await window.heldDone;
+  });
+
+test("P2-4: the listener is registered as soon as a save starts and released when it succeeds", async t => {
+  const { page, peer } = await product(t);
+  await countGuards(page);
+  await openPlay(page);
+  await settled(page);
+  assert.equal(await guards(page), 0, "정상 상태: 없음");
+  assert.equal(await prevented(page), false);
+  await holdStore(peer);
+  await enterDigit(page);
+  await page.waitForFunction(() => window.testStartup.store.status === "dirty");
+  const during = await page.evaluate(() => ({
+    status: window.testStartup.store.status,
+    active: window.testStartup.store.waitingIds,
+    unsaved: window.testSaveSession.reopenRisk().unsaved,
+  }));
+  assert.deepEqual(during.active, ["sudoku.current"], "저장 작업이 시작됐고 아직 끝나지 않았다");
+  assert.equal(during.unsaved, true);
+  assert.equal(await guards(page), 1, "저장 중에도 실제 위험이 있으면 등록돼 있다");
+  assert.equal(await prevented(page), true);
+  await releaseStore(peer);
+  await page.waitForFunction(() => window.testStartup.store.status === "clean");
+  assert.equal(await guards(page), 0, "저장이 성공하면 해제");
+  assert.equal(await prevented(page), false);
+  assert.deepEqual(await page.evaluate(() => window.guardLog), ["add", "remove"]);
+});
+
+test("P2-4: a failed or unknown result keeps the listener, including while retrying", async t => {
+  const { page, peer } = await product(t);
+  await countGuards(page);
+  await openPlay(page);
+  await settled(page);
+  await quotaFault(page);
+  await enterDigit(page);
+  await page.locator("#save-status[open]").waitFor();
+  assert.equal(await guards(page), 1, "저장 실패: 유지");
+  // 다시 시도하는 동안(저장 중)에도 같은 위험이 있어 떼지 않는다
+  await holdStore(peer);
+  await page.evaluate(() => window.restoreQuota());
+  await page.evaluate(() => {
+    window.retried = false;
+    void window.testStartup.store.retry().then(() => (window.retried = true));
+  });
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => window.retried), false, "재시도가 다른 탭의 트랜잭션에 막혀 아직 진행 중이다");
+  assert.equal(await guards(page), 1, "재시도 중: 유지");
+  assert.deepEqual(await page.evaluate(() => window.guardLog), ["add"], "붙은 뒤 한 번도 떼어지지 않았다");
+  await releaseStore(peer);
+  await page.waitForFunction(() => window.testStartup.store.status === "clean");
+  assert.equal(await guards(page), 0, "성공하면 해제");
+
+  // 결과 불명: 유지
+  await page.evaluate(async () => {
+    const { nextCommit } = await import("/tests/browser/helpers/save-authority.mjs");
+    nextCommit(tx => Object.defineProperty(tx, "oncomplete", { get: () => null }));
+  });
+  await page
+    .locator("#save-status-close")
+    .click()
+    .catch(() => {});
+  await page.locator("#board .cell:not(.is-given)").nth(1).click();
+  await page.keyboard.press("7");
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading")?.textContent === "저장을 마쳤는지 확인이 필요해요"
+  );
+  assert.equal(await guards(page), 1, "결과 불명: 유지");
+  assert.equal(await prevented(page), true);
 });
 
 test("P2-3: a warning with nothing to lose adds no listener, and work typed during a hold adds one", async t => {
