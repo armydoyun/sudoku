@@ -70,6 +70,7 @@ export function createIdbStore(authority, tab, revalidate) {
   let onQuarantined = () => {};
   /** @type {SaveStatus} */
   let last = "clean";
+  let lastDetail = "";
 
   const status = () =>
     reloadRequired || unavailable
@@ -81,10 +82,16 @@ export function createIdbStore(authority, tab, revalidate) {
           : busy || active.size || needsRevalidation()
             ? "dirty"
             : "clean";
+  // The coarse status hides which known cause is behind a failure. A change of that cause is also a change of what
+  // the screen shows, so it is announced with the same listener (no second event channel). Repeats stay silent.
+  const detailKey = () =>
+    `${unknown !== null}|${reloadRequired ? reloadCause : ""}|${unavailable ? "unavailable" : failure}`;
   const notify = () => {
     const next = status();
-    if (next === last) return;
+    const detail = detailKey();
+    if (next === last && detail === lastDetail) return;
     last = next;
+    lastDetail = detail;
     for (const listener of listeners) listener(next);
   };
   const needsRevalidation = () => restoreGeneration !== validatedGeneration;
@@ -287,11 +294,11 @@ export function createIdbStore(authority, tab, revalidate) {
               if (intent.operation.state === "unknown" || (unknown === intent && intent.connection !== authority)) {
                 unknown = intent;
               } else if (unknown === intent) unknown = null;
+              failure = KNOWN_CAUSES.has(error?.code) ? error.code : null;
               if (EVIDENCE_LOST.has(error?.code)) {
                 reloadRequired = true;
                 notify();
               }
-              failure = KNOWN_CAUSES.has(error?.code) ? error.code : null;
               // A definite failure of a call nobody will repeat leaves an idle record that could never be used again.
               if ((!owner || owner.cancelled) && error?.code !== "revalidation-required") {
                 if (unknown !== intent) release(intent);

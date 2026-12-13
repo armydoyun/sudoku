@@ -54,6 +54,13 @@ import { installBrowserLifecycle } from "./ui/browser-lifecycle.js";
 /** @typedef {import("./core/learning.js").LearningOrigin} LearningOrigin */
 
 /**
+ * 복구 파일 받기(읽기 전용): 신규 저장 권위에서만 연결한다. 지금의 localStorage 제품에는 없다(실제 진입은 SAVE-01D4).
+ * 아래 저장소 조립 구간을 통째로 바꾸는 시험 조립이 있어, 선언은 그 구간 밖에 둔다
+ * @type {((signal: AbortSignal) => Promise<import("./ui/recovery-report.js").RecoveryOutcome>) | undefined}
+ */
+let requestRecovery;
+
+/**
  * 이 탭의 저장 세션(js/app/store.js): 저장 상태(clean·dirty·failed·conflict), 판 칸의 덮어쓰기 막기(guard),
  * 여러 키를 한 번에 바꾸는 전환(저널 · Web Locks). 강제 종료로 남은 저널은 여기서 먼저 끝까지 쓴다
  */
@@ -61,8 +68,6 @@ const store = createStore({ area: storageArea(), locks: navigator.locks ?? null,
 store.previewRecovery();
 if (store.text(KEYS.journal) !== null)
   void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
-/** 복구 파일 받기(읽기 전용): 신규 저장 권위에서만 연결한다. 지금의 localStorage 제품에는 없다(실제 진입은 SAVE-01D4) */
-const requestRecovery = undefined;
 
 /** 저장 읽기 정책(js/app/persistence.js): 원문을 따로 남긴 뒤 메뉴 화면이면 알린다 */
 const persistence = createPersistence({

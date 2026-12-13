@@ -31,9 +31,17 @@ const PRESENT = new Set(["read", "invalid", "partial"]);
 export function summarizeRecovery(recovery) {
   // 시작이 보류된 문서에는 살아 있는 세션이 없다 → 마지막 확인본과 메모리는 읽을 수 없는 것이 정상이다
   const live = recovery.memory.problem !== "no-live-session";
-  // IDB 쪽 흔적이 하나라도 있으면 그 저장소는 있었던 것이다. 그때 없는 레코드는 손실 의심이고, 흔적이 없으면 정상 부재다
+  // IDB 쪽 흔적이 하나라도 있으면 그 저장소는 있었던 것이다. 그때 없는 레코드는 손실 의심이고, 흔적이 없으면 정상 부재다.
+  // 흔적: 마지막 확인본 · 읽힌 head/전환 원본/marker · **DB를 실제로 열어 읽었다는 증거**(작업 증거 목록을 읽었거나, head나 전환
+  // 원본만 없다고 D1이 보고한 경우). `database-absent`는 DB 자체가 없다는 뜻이라 흔적이 아니다 — 같은 `absent`라도 DB 안의
+  // 레코드 누락(`missing-head`·`source-missing`)과 DB 자체의 부재를 구분한다. 새 조회 없이 이미 만든 관측만 쓴다.
+  const databaseRead =
+    PRESENT.has(recovery.intents.status) ||
+    recovery.observedHead.problem === "missing-head" ||
+    recovery.migrationSource.problem === "source-missing";
   const idbTrace =
     recovery.lastConfirmedHead.status === "read" ||
+    databaseRead ||
     ["observedHead", "migrationSource", "marker"].some(key => PRESENT.has(recovery[key].status));
   const summary = SOURCES.map(key => {
     const { status, verification } = recovery[key];

@@ -55,7 +55,7 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
    * 동작 하나를 안전하게 실행한다: 이 화면을 그릴 때의 상태에서 지금도 허용되는지 다시 묻고(늦게 눌린 낡은 버튼이
    * 현재 권한을 우회하지 못하게), 끝난 뒤에도 상태가 그대로일 때만 결과 문구를 쓴다.
    * @param {string} drawn 버튼을 그린 때의 상태 키 @param {SaveAction} action
-   * @param {() => Promise<string | void>} run 결과 문구를 돌려준다
+   * @param {() => Promise<string | void | { final: true, text: string }>} run 결과 문구를 돌려준다(final: 상태가 바뀌어도 참인 사실)
    */
   const perform = async (drawn, action, run) => {
     const now = current();
@@ -66,6 +66,7 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
     }
     if (running.has(action)) return;
     running.add(action);
+    /** @type {string | void | { final: true, text: string }} */
     let text;
     try {
       text = await run();
@@ -76,7 +77,10 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
     }
     // 상태가 그대로이거나 모두 저장된 정상으로 바뀐 경우에만 결과를 알린다 — 늦게 도착한 결과가 새 보류를 덮지 않는다
     const after = current().key;
-    if (after === drawn || after === "clean") {
+    if (typeof text === "object") {
+      info.textContent = text.final ? text.text : "";
+      draw();
+    } else if (after === drawn || after === "clean") {
       if (text) info.textContent = text;
       draw();
     }
@@ -123,11 +127,20 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
           icon: "restart",
           variant: "primary",
           onClick: () =>
-            perform(key, "confirm", async () =>
-              (await /** @type {NonNullable<typeof store>} */ (store).retry())
-                ? "저장된 것을 확인했어요."
-                : "아직 확인하지 못했어요. 이 탭을 닫지 말고 잠시 뒤 다시 눌러 주세요."
-            ),
+            perform(key, "confirm", async () => {
+              const target = /** @type {NonNullable<typeof store>} */ (store);
+              // 같은 작업의 결과 확인이 먼저고, 그 뒤에야 기다리던 다른 저장을 이어서 시도한다(저장소의 기존 계약). 새 작업은 만들지 않는다
+              const done = await target.retry();
+              const unknown = "detail" in target && target.detail.unconfirmed;
+              if (unknown) return "아직 확인하지 못했어요. 이 탭을 닫지 말고 잠시 뒤 다시 눌러 주세요.";
+              // 확인한 사실은 다른 상태가 겹쳐도 그대로 참이라 상태 키와 관계없이 알린다
+              return {
+                final: true,
+                text: done
+                  ? "저장된 것을 확인했어요."
+                  : "그 저장의 결과는 확인했어요. 기다리던 다른 저장은 아직 끝나지 않았어요.",
+              };
+            }),
         })
       );
     if (offered("recheck"))

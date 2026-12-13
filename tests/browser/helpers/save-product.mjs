@@ -29,7 +29,7 @@ export async function productStartupSource({ recovery = false } = {}) {
              return captured ? { game: captured, courseStep, courseFree } : null;
            },
          });
-         const requestRecovery = signal => downloadRecoveryReport(recoveryInput(signal));
+         requestRecovery = signal => downloadRecoveryReport(recoveryInput(signal));
          if (started.kind === "idb") {
            window.addEventListener("pagehide", event => {
              if (event.persisted) store.requireRevalidation();

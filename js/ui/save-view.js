@@ -36,7 +36,8 @@ const LEGACY = {
   },
 };
 
-const PROGRESS_NOTE = "이 탭에만 남은 진행은 파일로 받아 두면 다시 열어도 읽어 볼 수 있어요.";
+const PROGRESS_NOTE =
+  "복구 파일은 일부만 담길 수 있고, 내려받기를 요청했다고 해서 파일이 보관됐다는 뜻은 아니에요. 지금은 복구 파일을 불러와 이어서 하는 기능이 없어요.";
 
 // 새 저장 방식의 상태. 내부 용어(epoch·receipt·intent·authority)는 쓰지 않는다.
 /** @type {Record<string, Omit<SaveView, "key" | "alert" | "announce"> & { announce?: string }>} */
@@ -56,14 +57,14 @@ const IDB = {
   reload: {
     title: "저장을 계속하려면 다시 열어야 해요",
     label: "다시 열기",
-    detail: `저장을 계속하려면 다시 열어야 해요. 먼저 이 탭의 진행을 복구 파일로 받아 두세요. 다시 열면 이 탭에만 남은 진행은 사라질 수 있어요.`,
+    detail: `저장을 계속하려면 다시 열어야 해요. 먼저 이 탭의 진행을 복구 파일로 받아 두세요. 다시 열면 이 탭에만 남은 진행은 사라질 수 있어요. ${PROGRESS_NOTE}`,
     actions: ["recovery", "reload"],
   },
   unconfirmed: {
     title: "저장을 마쳤는지 확인이 필요해요",
     label: "저장 확인",
     detail:
-      "브라우저가 저장 결과를 알려 주지 않았어요. 같은 저장을 새로 만들지 않고 결과만 확인해요. 확인될 때까지 이 탭을 닫지 말고, 필요하면 복구 파일로 받아 두세요.",
+      "브라우저가 저장 결과를 알려 주지 않았어요. 같은 저장을 새로 만들지 않고 그 결과만 확인해요. 확인되면 이어서 기다리던 다른 저장도 다시 시도해요. 확인될 때까지 이 탭을 닫지 마세요.",
     actions: ["confirm", "recovery"],
   },
   conflict: {
