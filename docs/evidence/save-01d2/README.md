@@ -6,10 +6,11 @@
 node tools/save-d2-bench.mjs --profiles 0,2,60,400 --trials 1 > core-first.ndjson
 node tools/save-d2-bench.mjs --profiles 0,2,60,400 --trials 4 --start-trial 1 --force-peer-click > core-repeat.ndjson
 node tools/save-d2-bench.mjs --profiles 2,400 --trials 1 --actions > actions.ndjson
+node tools/save-d2-bench.mjs --profiles 2 --trials 1 --boundaries > boundaries.ndjson
 node tools/save-d2-bench.mjs --profiles 400 --trials 5 --light > light.ndjson
 node tools/save-d2-bench.mjs --profiles 400 --trials 2 --quick --throttle 4 --force-peer-click > throttle.ndjson
 node tools/save-d2-summary.mjs --pool core-first.ndjson core-repeat.ndjson > core-summary.ndjson
-node tools/save-d2-summary.mjs actions.ndjson light.ndjson throttle.ndjson > supplemental-summary.ndjson
+node tools/save-d2-summary.mjs actions.ndjson boundaries.ndjson light.ndjson throttle.ndjson > supplemental-summary.ndjson
 ```
 
 - 첫 실제 실행은 동일 명령에서 `--trials 5`로 시작해 첫 전체 순회 뒤 중지했다. 기본 탭 클릭에서 자동화 도구의 actionability 대기가 길어, 남은 회차의 설정 클릭에는 `force`를 사용했다. 실제 키보드 입력과 나머지 조작의 방식은 같다. 원자료를 합칠 때 재시작한 같은 회차의 프로필·권위는 새 행을 우선한다.

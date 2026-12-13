@@ -22,10 +22,11 @@ const { values } = parseArgs({
     quick: { type: "boolean" },
     light: { type: "boolean" },
     actions: { type: "boolean" },
+    boundaries: { type: "boolean" },
     throttle: { type: "string", default: "1" },
   },
 });
-const { quick, light, actions } = values;
+const { quick, light, actions, boundaries } = values;
 const trials = Number(values.trials);
 const throttle = Number(values.throttle);
 const startTrial = Number(values["start-trial"]);
@@ -73,6 +74,16 @@ const fixture = count => {
           "sudoku.settings": JSON.stringify({ mistakeLimit: 3 }),
           "sudoku.tutorial.full-house": "{broken:",
           "sudoku.quiz": JSON.stringify(newSession("d2-quiz", "basic", 4242)),
+        }
+      : {}),
+    ...(boundaries
+      ? {
+          "sudoku.current": JSON.stringify({ ...JSON.parse(current), mistakes: 2 }),
+          "sudoku.settings": JSON.stringify({ mistakeLimit: 3, scheme: "light" }),
+          "sudoku.records": JSON.stringify({
+            levels: { easy: { best: 90000, wins: 2 } },
+            streak: { current: 2, best: 2 },
+          }),
         }
       : {}),
   };
@@ -388,6 +399,53 @@ async function actionMatrix(page, idb, rows) {
   await importBackup(page, rows, backup);
 }
 
+async function boundaryMatrix(page, rows) {
+  await click(page, "#continue-game");
+  await fieldClick(page);
+  rows.push(
+    await measure(page, "verified-failure", async () => {
+      await page.keyboard.press(String((Number(digit) % 9) + 1));
+      await page.locator("#result-card:not([hidden])").waitFor();
+      assert.equal(await page.locator("#result-title").textContent(), "실수 3번");
+    })
+  );
+  rows.at(-1).streak = await page.evaluate(() => window.d2.store.read("sudoku.records").value?.streak?.current);
+  if (rows.at(-1).streak !== 0) rows.at(-1).error ??= "failure streak did not settle";
+  await click(page, "#result-next");
+  await fieldClick(page);
+  rows.push(
+    await measure(page, "synthetic-pagehide", () =>
+      page.evaluate(() => window.dispatchEvent(new window.PageTransitionEvent("pagehide", { persisted: false })))
+    )
+  );
+  await click(page, "#go-home");
+  await chooseTechnique(page, "naked-single");
+  await page.locator("body[data-screen='play']").waitFor();
+  await page.locator(".cell:not(.is-given)").first().click();
+  await click(page, "#color-mode");
+  rows.push(await measure(page, "practice-color", () => page.keyboard.press("1")));
+  await click(page, "#go-home");
+  await click(page, "#open-records");
+  const backup = await download(page, "export-for-import", () => click(page, "#backup-export"), rows);
+  assert.ok(backup);
+  await page.keyboard.press("Escape");
+  await click(page, "#open-settings");
+  await measure(page, "change-for-restore", () => settings(page, "dark"));
+  await page.keyboard.press("Escape");
+  rows.push(
+    await measure(page, "direct-import", () =>
+      page.evaluate(async backup => {
+        const { readBackup } = await import("/js/core/backup.js");
+        const { LEVELS } = await import("/js/core/difficulty.js");
+        const { restoreBackup } = await import("/js/app/backup.js");
+        const checked = readBackup(backup, LEVELS);
+        if (!checked.ok || !(await restoreBackup(window.d2.store, checked.data)))
+          throw new Error("direct import failed");
+      }, backup)
+    )
+  );
+}
+
 let failures = 0;
 try {
   for (let trial = startTrial; trial < startTrial + trials; trial++) {
@@ -431,6 +489,7 @@ try {
           const cdp = (light || actions) && values.engine === "chromium" ? await context.newCDPSession(page) : null;
           if (cdp) recorded.heapBefore = await cdp.send("Runtime.getHeapUsage");
           if (count && actions) await actionMatrix(page, idb, recorded.rows);
+          else if (count && boundaries) await boundaryMatrix(page, recorded.rows);
           else if (count) {
             await basic(page, recorded.rows);
             if (!light) {
