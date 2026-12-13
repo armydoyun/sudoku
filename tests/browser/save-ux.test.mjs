@@ -263,7 +263,7 @@ test("a stale button from an earlier state cannot run in the current state", asy
 });
 
 /** 보류 전용 조립: 실제 index.html의 머리글·상태 창에 읽기·내보내기만 연결한다 */
-async function held(t, { marker = true, locks = true, legacy = {} } = {}) {
+async function held(t, { marker = true, locks = true, legacy = {}, idb = null } = {}) {
   const context = await browser.newContext({ acceptDownloads: true });
   t.after(() => context.close());
   const lab = await context.newPage();
@@ -277,6 +277,19 @@ async function held(t, { marker = true, locks = true, legacy = {} } = {}) {
     },
     { marker, legacy }
   );
+  // 실제 IDB(전환 완료 상태)를 만들고 필요한 레코드만 지우거나 LS 원본을 바꿔 보류를 만든다
+  if (idb)
+    await lab.evaluate(async idb => {
+      const d1 = await import("/tests/browser/helpers/recovery-d1.mjs");
+      await d1.seed({ "sudoku.current": '{"seeded":true}' });
+      await d1.nativeTx("readwrite", store => {
+        for (const key of idb.remove ?? []) store.delete(key);
+        for (const key of idb.add ?? []) store.put({ other: true }, key);
+        return () => 0;
+      });
+      if (idb.dropMarker) localStorage.removeItem("sudoku.saveAuthority");
+      if (idb.legacyChange) localStorage.setItem("sudoku.current", idb.legacyChange);
+    }, idb);
   const page = await context.newPage();
   if (!locks) await page.addInitScript(() => Object.defineProperty(navigator, "locks", { get: () => undefined }));
   await useHoldStartup(page);
@@ -484,3 +497,475 @@ for (const [viewport, mobile] of [
     assert.ok((await page.locator("#save-status-recovery-report li").count()) >= 8);
   });
 }
+
+// ---- SAVE-01D3-R3: 독립 검토 P1-1 · P1-2 · P2 ----
+
+const readonlyFault = page =>
+  page.evaluate(() => {
+    const transaction = IDBDatabase.prototype.transaction;
+    window.restoreRead = () => (IDBDatabase.prototype.transaction = transaction);
+    IDBDatabase.prototype.transaction = function (scope, mode, options) {
+      if (mode === "readonly") throw new DOMException("", "InvalidStateError");
+      return transaction.call(this, scope, mode, options);
+    };
+  });
+const headFault = (page, name) =>
+  page.evaluate(name => {
+    const put = IDBObjectStore.prototype.put;
+    window.restoreHead = () => (IDBObjectStore.prototype.put = put);
+    IDBObjectStore.prototype.put = function (...args) {
+      if (args[1] === "head") throw new DOMException("injected", name);
+      return put.apply(this, args);
+    };
+  }, name);
+const watch = page =>
+  page.evaluate(() => {
+    const { store } = window.testStartup;
+    window.heard = [];
+    store.onStatus(status => window.heard.push(`${status}|${JSON.stringify(store.detail)}`));
+  });
+const heard = page => page.evaluate(() => window.heard);
+const pageshow = page => page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+
+test("P1-1: a change of the known cause is announced even when the coarse status stays failed, and repeats are not", async t => {
+  const { page } = await product(t);
+  await openPlay(page);
+  await watch(page);
+  // 일반 실패
+  await headFault(page, "InvalidStateError");
+  await enterDigit(page);
+  await page.locator("#save-status[open]").waitFor();
+  assert.equal(await heading(page), "저장하지 못했어요");
+  const first = (await heard(page)).length;
+  // 같은 원인의 반복 실패는 다시 알리지 않는다
+  assert.equal(await page.evaluate(() => window.testStartup.store.retry()), false);
+  assert.equal((await heard(page)).length, first, "동일 세부 상태 반복은 중복 알림 없음");
+  // 일반 실패 → 결과 불명(status는 계속 failed)
+  await page.evaluate(async () => {
+    window.restoreHead();
+    const { nextCommit } = await import("/tests/browser/helpers/save-authority.mjs");
+    nextCommit(tx => Object.defineProperty(tx, "oncomplete", { get: () => null }));
+    await window.testStartup.store.retry();
+  });
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading").textContent === "저장을 마쳤는지 확인이 필요해요"
+  );
+  assert.ok((await heard(page)).length > first);
+  assert.equal(await page.evaluate(() => window.testStartup.store.status), "failed");
+  // 결과 불명 → 재열기 필요
+  await readonlyFault(page);
+  await pageshow(page);
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading").textContent === "저장을 계속하려면 다시 열어야 해요"
+  );
+  // 상위 보류에서는 쓰기 버튼이 남지 않는다
+  assert.equal(await page.locator("#save-status-confirm, #save-status-retry, #save-status-backup").count(), 0);
+  const seen = await heard(page);
+  assert.equal(new Set(seen).size, seen.length, "연속된 같은 상태 통지가 없다");
+});
+
+test("P1-1: unreadable data becoming a mismatch, and a failure cause changing, update the window", async t => {
+  const { page, peer } = await product(t);
+  await readonlyFault(page);
+  await page.evaluate(() => dispatchEvent(new Event("focus")));
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading")?.textContent === "저장 자료를 열 수 없어요"
+  );
+  await page.evaluate(async () => {
+    window.restoreRead();
+    const { SAVE_MARKER } = await import("/js/app/save-startup.js");
+    localStorage.setItem(SAVE_MARKER, '{"format":1,"epoch":"changed-by-another-document"}');
+  });
+  await pageshow(page);
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading").textContent === "저장 자료가 서로 달라서 저장을 멈췄어요"
+  );
+  assert.equal(await page.locator("#save-status-recheck, #save-status-retry").count(), 0);
+
+  // 실패 원인 변경: 공간 부족 → 증거 한도
+  const other = await product(t);
+  await openPlay(other.page);
+  await quotaFault(other.page);
+  await enterDigit(other.page);
+  await other.page.locator("#save-status[open]").waitFor();
+  assert.equal(await heading(other.page), "저장 공간이 부족해요");
+  await other.page.evaluate(() => window.restoreQuota());
+  await other.peer.evaluate(async () => {
+    const { nativeTx } = await import("/tests/browser/helpers/recovery-d1.mjs");
+    await nativeTx("readwrite", store => {
+      for (let i = 0; i < 256; i++) store.put({ other: true }, `intent:other-writer-${i}`);
+      return () => 0;
+    });
+  });
+  // 새 입력은 새 작업 기록을 만들어야 해서 한도에 걸린다(같은 작업의 재시도는 이미 만든 기록을 쓴다)
+  await other.page.locator("#save-status-close").click();
+  await other.page.locator("#board .cell:not(.is-given)").first().click();
+  await other.page.keyboard.press("6");
+  await other.page.locator("#save-status[open]").waitFor();
+  await other.page.waitForFunction(
+    () => document.getElementById("save-status-heading").textContent === "새 저장을 멈췄어요"
+  );
+  assert.equal(await other.page.locator("#save-status-retry").count(), 0);
+  void peer;
+});
+
+test("P2: confirming an unconfirmed save uses the same job and then retries other waiting saves, saying so", async t => {
+  const { page, peer } = await product(t);
+  await openPlay(page);
+  await page.evaluate(async () => {
+    const { nextCommit } = await import("/tests/browser/helpers/save-authority.mjs");
+    nextCommit(tx => Object.defineProperty(tx, "oncomplete", { get: () => null }));
+  });
+  await enterDigit(page);
+  await page.locator("#save-status[open]").waitFor();
+  assert.equal(await heading(page), "저장을 마쳤는지 확인이 필요해요");
+  // 결과 불명인 동안 다른 저장(설정)이 기다린다
+  await page.evaluate(() => {
+    const settings = window.testSaveSession.settings();
+    window.testSaveSession.saveSettings({ ...settings, scheme: settings.scheme === "dark" ? "light" : "dark" });
+  });
+  await page.waitForFunction(() => window.testStartup.store.waitingIds.includes("sudoku.settings"));
+  const unknown = await page.evaluate(() =>
+    window.testStartup.store.recoveryMemory().operations.find(operation => operation.state === "unknown")
+  );
+  assert.ok(unknown, "결과 불명 작업이 있다");
+  // 첫 쓰기는 이미 일어났다(그 직후 일회용 가로채기가 풀린다). 이제부터의 head 쓰기만 센다
+  await page.evaluate(() => {
+    window.headPuts = 0;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (args[1] === "head") window.headPuts++;
+      return put.apply(this, args);
+    };
+  });
+  await page.locator("#save-status-confirm").click();
+  await page.waitForFunction(() =>
+    /결과는 확인했어요|저장된 것을 확인했어요/.test(document.querySelector("#save-status .notice-slot").textContent)
+  );
+  const after = await page.evaluate(() => ({
+    puts: window.headPuts,
+    unconfirmed: window.testStartup.store.detail.unconfirmed,
+    waiting: window.testStartup.store.waitingIds,
+    operations: window.testStartup.store.recoveryMemory().operations.filter(operation => operation.state === "unknown"),
+  }));
+  assert.equal(after.unconfirmed, false);
+  assert.deepEqual(after.operations, []);
+  assert.equal(after.puts, 1, "결과 불명 작업은 확인만 했고(재실행 없음), 기다리던 설정 저장만 새로 썼다");
+  assert.deepEqual(after.waiting, []);
+  const head = await peer.evaluate(async () => (await window.peer.refresh()).raw);
+  assert.ok(head["sudoku.settings"] && head["sudoku.current"]);
+  assert.equal(await status(page), "저장된 것을 확인했어요.");
+});
+
+const loss = "있어야 하는데 찾지 못했어요";
+for (const [name, idb, expected] of [
+  [
+    "head missing in an existing database",
+    { remove: ["head"] },
+    { headline: "일부만 담았어요.", observedHead: loss, migrationSource: "담았어요" },
+  ],
+  [
+    "migration source missing in an existing database",
+    { remove: ["migration-source"] },
+    { headline: "일부만 담았어요.", observedHead: "담았어요", migrationSource: loss },
+  ],
+  [
+    "marker, head and source all missing while the database exists",
+    { remove: ["head", "migration-source"], dropMarker: true },
+    { headline: "일부만 담았어요.", observedHead: loss, migrationSource: loss, marker: loss },
+  ],
+  [
+    "only work evidence left in the database",
+    { remove: ["head", "migration-source"], add: ["intent:orphan"], dropMarker: true },
+    {
+      headline: "일부만 담았어요.",
+      observedHead: loss,
+      migrationSource: loss,
+      intents: "손상됐지만 읽을 수 있는 부분은 담았어요",
+    },
+  ],
+  [
+    "a healthy database whose original was changed later keeps an empty evidence list as read",
+    { legacyChange: '{"changed":"after"}' },
+    { headline: "읽을 수 있는 자료를 모두 담았어요.", observedHead: "담았어요", intents: "담았어요" },
+  ],
+]) {
+  test(`P1-2: ${name} is reported as read, lost or complete from the same download`, async t => {
+    const page = await held(t, { marker: false, idb });
+    await page.locator("#save-alert").click();
+    const { recovery } = await download(page, () => page.locator("#save-status-recovery").click());
+    assert.ok(recovery);
+    const lines = await reportLines(page);
+    assert.equal(lines[0], expected.headline);
+    const label = {
+      observedHead: "지금 읽은 저장된 판과 기록",
+      migrationSource: "저장 방식을 바꾸기 전 원본",
+      marker: "저장 방식 표시",
+      intents: "저장 확인 기록",
+    };
+    for (const [key, text] of Object.entries(expected))
+      if (key !== "headline") assert.ok(lines.includes(`${label[key]}: ${text}`), `${key}: ${lines.join(" / ")}`);
+    if (expected.headline !== "읽을 수 있는 자료를 모두 담았어요.")
+      assert.ok(!lines.some(line => line === "읽을 수 있는 자료를 모두 담았어요."));
+  });
+}
+
+// ---- SAVE-01D3-R3: 다시 열기와 미저장 보호 ----
+
+const prevented = page =>
+  page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+const guideLines = page =>
+  page.evaluate(() => [...document.querySelectorAll("#save-status-reopen-guard li")].map(li => li.textContent));
+const memory = page =>
+  page.evaluate(() => ({
+    memory: JSON.stringify(window.testSaveSession.memoryRecovery()),
+    waiting: window.testStartup.store.waitingIds,
+    status: window.testStartup.store.status,
+  }));
+/** 흐르는 시간(elapsed)은 비교에서 뺀다 */
+const stable_ = snapshot => ({ ...snapshot, memory: snapshot.memory.replace(/"elapsed":\d+/, '"elapsed":0') });
+const stable = async page => stable_(await memory(page));
+/** 공간 부족으로 저장하지 못한 진행이 있는 채로, 되돌아온 문서의 재검증이 읽기 실패해 다시 열기가 필요한 상태 */
+async function unsavedThenReopenNeeded(page, { keepReadFault = false } = {}) {
+  await openPlay(page);
+  await quotaFault(page);
+  await enterDigit(page);
+  await page.locator("#save-status[open]").waitFor();
+  await readonlyFault(page);
+  await pageshow(page);
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading").textContent === "저장을 계속하려면 다시 열어야 해요"
+  );
+  if (!keepReadFault) await page.evaluate(() => window.restoreRead());
+}
+
+test("R3: reopening with unsaved progress asks first, shows the real file state, and cancelling changes nothing", async t => {
+  const { page, peer } = await product(t);
+  await unsavedThenReopenNeeded(page);
+  const before = await memory(page);
+  const head = await peer.evaluate(async () => JSON.stringify((await window.peer.refresh()).raw));
+  const box = await boardBox(page);
+  await page.locator("#save-status-reload").click();
+  assert.deepEqual(await buttons(page), [
+    "save-status-recovery",
+    "save-status-recovery-cancel",
+    "save-status-reopen-back",
+    "save-status-reopen",
+  ]);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "save-status-reopen-back", "안전한 쪽에 초점");
+  let lines = await guideLines(page);
+  assert.ok(lines.includes("이 탭에만 남은, 저장하지 못한 진행이 있어요. 다시 열면 이 탭에서는 사라져요."));
+  assert.ok(lines.includes("복구 파일을 아직 받지 않았어요."));
+  assert.match(await page.locator("#save-status-reopen").textContent(), /^진행을 두고 다시 열기/);
+  // 파일을 받는다: 요청했다는 사실만 말하고, 보관됐다고 하지 않는다
+  await download(page, () => page.locator("#save-status-recovery").click());
+  await page.waitForFunction(() => /요청했어요/.test(document.getElementById("save-status-reopen-guard").textContent));
+  lines = await guideLines(page);
+  assert.ok(
+    lines.some(line =>
+      line.startsWith("복구 파일 내려받기를 요청했어요. 브라우저가 파일을 저장했는지는 이 앱이 확인할 수 없어요.")
+    )
+  );
+  assert.doesNotMatch([...lines, await status(page)].join("\n"), /안전|보존|저장했어요|저장됐어요/);
+  // 돌아가기와 닫기는 취소다
+  await page.locator("#save-status-reopen-back").click();
+  assert.equal(await page.locator("#save-status-reopen-guard").count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "save-status-reload");
+  await page.locator("#save-status-reload").click();
+  await page.keyboard.press("Escape");
+  await page.locator("#save-alert").click();
+  assert.equal(await page.locator("#save-status-reopen-guard").count(), 0, "닫으면 확인 단계에서 나온다");
+  assert.deepEqual(await stable(page), stable_(before), "취소 뒤 메모리·대기 작업·상태 그대로");
+  assert.equal(
+    await peer.evaluate(async () => JSON.stringify((await window.peer.refresh()).raw)),
+    head,
+    "저장 데이터 그대로"
+  );
+  assert.deepEqual(await boardBox(page), box);
+  assert.equal(await page.evaluate(() => window.testSaveSession.reopenRisk().unsaved), true);
+});
+
+test("R3: an unknown save result is called out as a risk that reopening cannot resolve", async t => {
+  const { page } = await product(t);
+  await openPlay(page);
+  await page.evaluate(async () => {
+    const { nextCommit } = await import("/tests/browser/helpers/save-authority.mjs");
+    nextCommit(tx => Object.defineProperty(tx, "oncomplete", { get: () => null }));
+  });
+  await enterDigit(page);
+  await page.locator("#save-status[open]").waitFor();
+  assert.equal(await heading(page), "저장을 마쳤는지 확인이 필요해요");
+  assert.equal(await page.locator("#save-status-reload").count(), 0, "결과 불명에서는 확인이 먼저다");
+  await readonlyFault(page);
+  await pageshow(page);
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading").textContent === "저장을 계속하려면 다시 열어야 해요"
+  );
+  await page.locator("#save-status-reload").click();
+  const lines = await guideLines(page);
+  assert.ok(lines.includes("저장됐는지 알 수 없는 작업이 있어요. 다시 열면 그 결과를 확인할 방법이 없어요."));
+  assert.ok(lines.includes("복구 파일을 아직 받지 않았어요."));
+});
+
+test("R3: a partial or failed recovery file never produces a safe-to-reopen message", async t => {
+  const { page } = await product(t);
+  await unsavedThenReopenNeeded(page, { keepReadFault: true });
+  await page.locator("#save-status-reload").click();
+  // 수집은 읽기 실패로 일부만
+  const { recovery } = await download(page, () => page.locator("#save-status-recovery").click());
+  assert.equal(recovery.observedHead.status, "unreadable");
+  await page.waitForFunction(() =>
+    /일부만 담겼어요/.test(document.getElementById("save-status-reopen-guard").textContent)
+  );
+  let text = [...(await guideLines(page)), await status(page)].join("\n");
+  assert.doesNotMatch(text, /안전|보존|문제없|모두 담겼어요\./);
+  assert.match(text, /이 탭의 진행이 모두 담겼다고 할 수 없어요/);
+  // 요청 자체가 실패
+  await page.evaluate(() => {
+    URL.createObjectURL = () => {
+      throw new Error("blocked");
+    };
+  });
+  await page.locator("#save-status-recovery").click();
+  await page.waitForFunction(() =>
+    /파일로 내려받지 못했어요/.test(document.querySelector("#save-status .notice-slot").textContent)
+  );
+  text = [...(await guideLines(page)), await status(page)].join("\n");
+  assert.match(text, /복구 파일을 받지 못했어요\./);
+  assert.doesNotMatch(text, /안전|보존|요청했어요/);
+  assert.match(await page.locator("#save-status-reopen").textContent(), /^진행을 두고 다시 열기/);
+});
+
+test("R3: confirming leaves the session once, right before reopening, and late saves of the old game stop", async t => {
+  const { page, peer } = await product(t);
+  const head = await peer.evaluate(async () => JSON.stringify((await window.peer.refresh()).raw));
+  await unsavedThenReopenNeeded(page);
+  await page.evaluate(() => {
+    const session = window.testSaveSession;
+    const leave = session.leave;
+    sessionStorage.leaves = "0";
+    session.leave = () => {
+      sessionStorage.leaves = String(Number(sessionStorage.leaves) + 1);
+      return leave.call(session);
+    };
+    addEventListener("pagehide", () => (sessionStorage.leavesAtHide = sessionStorage.leaves), true);
+  });
+  await page.locator("#save-status-reload").click();
+  const reloaded = page.waitForEvent("load");
+  const box = page.locator("#save-status-reopen");
+  await box.click(); // 두 번 눌러 확정: 첫 번째는 확인 문구로 바뀐다
+  assert.match(await box.textContent(), /정말 다시 열기 — 한 번 더/);
+  assert.equal(await page.evaluate(() => sessionStorage.leaves), "0", "확정하기 전에는 세션을 닫지 않는다");
+  await Promise.all([reloaded, box.click(), box.click({ timeout: 500 }).catch(() => {})]);
+  await page.waitForFunction(() => window.testStartup?.store.status === "clean");
+  assert.equal(await page.evaluate(() => sessionStorage.leaves), "1", "반복 클릭에도 한 번");
+  assert.equal(await page.evaluate(() => sessionStorage.leavesAtHide), "1", "새로 열기 전에 이미 닫혀 있었다");
+  assert.equal(await peer.evaluate(async () => JSON.stringify((await window.peer.refresh()).raw)), head);
+});
+
+test("R3: after leaving, the old game and settings cannot save late", async t => {
+  const { page } = await product(t);
+  await openPlay(page);
+  // 열기 전에 이미 시작된 저장은 늦은 저장이 아니다 — 먼저 끝까지 기다린 뒤 닫는다
+  await page.waitForFunction(
+    () => window.testStartup.store.status === "clean" && window.testStartup.store.waitingIds.length === 0
+  );
+  const before = await memory(page);
+  await page.evaluate(async () => {
+    const { audit } = await import("/tests/browser/helpers/recovery-d1.mjs");
+    window.stopAudit = audit();
+    window.testSaveSession.leave();
+  });
+  await enterDigit(page);
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
+  await page.evaluate(() => {
+    const current = window.testSaveSession.settings();
+    window.testSaveSession.saveSettings({ ...current, scheme: current.scheme === "dark" ? "light" : "dark" });
+  });
+  await page.waitForTimeout(800);
+  const calls = await page.evaluate(() => window.stopAudit());
+  assert.deepEqual(calls.writes, [], "닫은 세션은 어떤 쓰기도 시작하지 않는다");
+  assert.deepEqual(
+    await page.evaluate(() => window.testStartup.store.waitingIds),
+    before.waiting,
+    "늦은 입력이 대기 작업을 만들지 않았다"
+  );
+});
+
+test("R3: the browser's leave warning exists only while progress is unsaved or unconfirmed", async t => {
+  const { page } = await product(t);
+  assert.equal(await prevented(page), false, "정상 상태");
+  await openPlay(page);
+  await enterDigit(page);
+  await settled(page);
+  assert.equal(await prevented(page), false, "저장이 끝난 정상 상태에는 경고가 없다");
+  await quotaFault(page);
+  await page.locator("#board .cell:not(.is-given)").first().click();
+  await page.keyboard.press("6");
+  await page.locator("#save-status[open]").waitFor();
+  assert.equal(await prevented(page), true, "저장하지 못한 진행이 있으면 묻는다");
+  await page.evaluate(() => window.restoreQuota());
+  await page.locator("#save-status-retry").click();
+  await page.waitForFunction(() => document.getElementById("save-status-heading").textContent === "저장했어요");
+  assert.equal(await prevented(page), false, "저장되면 다시 없다");
+  // 경고 상태라도 잃을 진행이 없으면 묻지 않는다
+  const quiet = await product(t);
+  await quiet.page.evaluate(async () => {
+    const { SAVE_MARKER } = await import("/js/app/save-startup.js");
+    localStorage.setItem(SAVE_MARKER, '{"format":1,"epoch":"changed-by-another-document"}');
+  });
+  await pageshow(quiet.page);
+  await quiet.page.locator("#save-status[open]").waitFor();
+  assert.equal(await prevented(quiet.page), false);
+});
+
+test("R3: a late recovery result from an earlier state cannot show or settle in the current one", async t => {
+  const { page } = await product(t);
+  await openPlay(page);
+  await quotaFault(page);
+  await enterDigit(page);
+  await page.locator("#save-status[open]").waitFor();
+  await page.evaluate(() => {
+    window.testRecoveryGate = new Promise(resolve => (window.openGate = resolve));
+  });
+  await page.locator("#save-status-recovery").click();
+  await readonlyFault(page);
+  await pageshow(page);
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading").textContent === "저장을 계속하려면 다시 열어야 해요"
+  );
+  await page.evaluate(() => window.restoreRead());
+  const [file] = await Promise.all([page.waitForEvent("download"), page.evaluate(() => window.openGate())]);
+  assert.ok(file);
+  await page.waitForTimeout(300);
+  assert.doesNotMatch(await status(page), /요청했어요/, "이전 상태의 결과가 지금 상태에 표시되지 않는다");
+  assert.equal(await page.locator("#save-status-recovery-report").count(), 0);
+  await page.locator("#save-status-reload").click();
+  assert.ok(
+    (await guideLines(page)).includes("복구 파일을 아직 받지 않았어요."),
+    "이전 상태의 파일을 지금의 안전 근거로 세지 않는다"
+  );
+});
+
+test("the public product still opens no IndexedDB, adds no leave warning and keeps the local save screen", async t => {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.idbOpens = 0;
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args) {
+      window.idbOpens++;
+      return open.apply(this, args);
+    };
+  });
+  await page.goto(server.origin);
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  assert.equal(await prevented(page), false);
+  assert.equal(await page.locator("#save-alert").evaluate(el => el.classList.contains("is-invisible")), true);
+  assert.equal(await page.evaluate(() => window.idbOpens), 0);
+});

@@ -996,6 +996,7 @@ const saveStatus = mountSaveStatus({
   onTakeOver: takeOver,
   onReload: reloadApp,
   onRecovery: requestRecovery,
+  onProgress: session.reopenRisk,
 });
 
 /**

@@ -175,6 +175,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   /** 설정을 바꾸고 저장한다(마지막에 바꾼 것이 남는다 — 다시 저장은 그때의 설정을 쓴다) @param {Settings} next */
   const saveSettings = next => {
     settings = next;
+    if (leaving) return; // 다시 열기 직전에 닫은 세션은 쓰기를 새로 시작하지 않는다(빈 계획도 기록을 남긴다)
     void store.keepAsync(KEYS.settings, async transact => {
       const out = await transact(() => (leaving ? null : { writes: { [KEYS.settings]: settings }, value: null }));
       return out.result;
@@ -187,6 +188,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
    */
   const saveQuiz = next => {
     quiz = next;
+    if (leaving) return;
     void store.keepAsync(KEYS.quiz, async transact => {
       const out = await transact(() => (leaving ? null : { writes: { [KEYS.quiz]: quiz }, value: null }));
       return out.result;
@@ -368,6 +370,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
    */
   const finishGame = async (g, stage, outcome) => {
     if (outcome) outcomeOf.set(g, outcome);
+    if (leaving) return null;
     const id = g.attemptId ?? "";
     if (store.kind === "idb" && pendingFinishes.has(id)) return null;
     const completedAt = Date.now();
@@ -544,6 +547,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     const failedRecords = abandonRecords(records, g, "fail");
     if (failedRecords === records) return;
     records = failedRecords;
+    if (leaving) return;
     const epoch = winEpoch;
     void store.keepAsync(`fail:${g.attemptId}`, async transact => {
       if (store.kind !== "idb" && epoch !== winEpoch) return "ok";
@@ -781,6 +785,26 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     });
   };
 
+  /**
+   * 다시 열면 잃을 수 있는 것의 읽기 전용 요약(SAVE-01D3-R3): 저장하지 못한 진행(unsaved)과 저장됐는지 모르는 작업(unconfirmed)을
+   * 구분하고, 복구 파일을 받은 뒤 이 탭의 진행이 바뀌었는지 알아볼 표지(stamp)를 낸다. 저장·재시도·정산을 하지 않는다
+   */
+  const reopenRisk = () => {
+    const m = memoryRecovery();
+    const unconfirmed =
+      m.finishes.some(finish => finish.state === "unconfirmed") ||
+      m.operations.some(operation => operation.state === "unknown");
+    const unsaved =
+      unconfirmed ||
+      m.pending.length > 0 ||
+      m.pendingJobs.length > 0 ||
+      m.finishes.length > 0 ||
+      m.protectedRaw.length > 0;
+    let hash = 5381;
+    for (const ch of JSON.stringify(m)) hash = ((hash << 5) + hash + ch.codePointAt(0)) | 0;
+    return { unsaved, unconfirmed, stamp: String(hash) };
+  };
+
   /** 다시 열기 직전: 이 탭은 더 쓰지 않는다(창을 닫을 때의 저장이 저장된 것을 덮지 않게). 되돌리지 않는다 */
   const leave = () => {
     leaving = true;
@@ -830,6 +854,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     takeOver,
     overlayBackup,
     memoryRecovery,
+    reopenRisk,
     leave,
   };
 };

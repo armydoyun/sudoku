@@ -71,3 +71,30 @@ export function describeRecovery(outcome) {
     lines.push("일부 자료를 읽지 못했어요. 원인을 확인한 뒤 다시 받아 비교해 보세요.");
   return { status, lines, warn };
 }
+
+/**
+ * 다시 열기 전에 보여 줄 위험 안내(SAVE-01D3-R3). 복구 파일 요청의 성공만으로 진행이 안전하다고 하지 않는다.
+ * @param {{ unsaved: boolean, unconfirmed: boolean, stamp: string }} risk 지금 이 문서가 아는 것
+ * @param {{ kind: "requested" | "partial" | "failed" | "cancelled", stamp: string } | null} last 이 상태에서 마지막으로 받은 복구 파일
+ * @returns {{ lines: string[], risky: boolean }}
+ */
+export function describeReopen(risk, last) {
+  const risky = risk.unsaved || risk.unconfirmed;
+  /** @type {string[]} */
+  const lines = [];
+  if (risk.unconfirmed) lines.push("저장됐는지 알 수 없는 작업이 있어요. 다시 열면 그 결과를 확인할 방법이 없어요.");
+  if (risk.unsaved) lines.push("이 탭에만 남은, 저장하지 못한 진행이 있어요. 다시 열면 이 탭에서는 사라져요.");
+  if (!risky) lines.push("이 탭에는 저장하지 못한 진행이 없다고 알고 있어요.");
+  if (risky) {
+    if (!last) lines.push("복구 파일을 아직 받지 않았어요.");
+    else if (last.kind === "requested")
+      lines.push("복구 파일 내려받기를 요청했어요. 브라우저가 파일을 저장했는지는 이 앱이 확인할 수 없어요.");
+    else if (last.kind === "partial")
+      lines.push("복구 파일 내려받기를 요청했지만 일부만 담겼어요. 이 탭의 진행이 모두 담겼다고 할 수 없어요.");
+    else if (last.kind === "cancelled") lines.push("복구 파일 받기를 취소했어요. 파일이 없어요.");
+    else lines.push("복구 파일을 받지 못했어요.");
+    if (last && last.stamp !== risk.stamp) lines.push("파일을 받은 뒤 이 탭의 진행이 바뀌었어요. 다시 받아 두세요.");
+  }
+  lines.push("다시 열면 저장된 판이 열려요. 복구 파일을 불러와 이어서 하는 기능은 아직 없어요.");
+  return { lines, risky };
+}

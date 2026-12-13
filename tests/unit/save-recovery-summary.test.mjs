@@ -140,3 +140,88 @@ test("user wording avoids internal storage terms", () => {
     /epoch|receipt|intent|authority|head|marker|revision|IndexedDB|IDB|lease/i
   );
 });
+
+// P1-2: DB 자체의 부재와, 있는 DB 안의 레코드 누락은 같은 `absent`라도 뜻이 다르다
+const nothing = (problem, status = "absent") => src(status, { problem });
+const gone = {
+  observedHead: nothing("database-absent"),
+  migrationSource: nothing("database-absent"),
+  intents: nothing("database-absent"),
+  marker: nothing("marker-absent"),
+};
+const dbExists = (over = {}) =>
+  held({
+    observedHead: src("read"),
+    migrationSource: src("read"),
+    intents: src("read", { data: [] }),
+    marker: src("read"),
+    ...over,
+  });
+
+test("a database that never existed is a normal absence, not damage", () => {
+  const summary = summarizeRecovery(held(gone));
+  assert.equal(summary.outcome, "complete");
+  assert.equal(states(summary).observedHead, "none");
+  assert.equal(states(summary).intents, "none");
+});
+
+test("a missing head in an existing database is a loss, even with no marker and no source trace", () => {
+  const summary = summarizeRecovery(
+    dbExists({ observedHead: nothing("missing-head"), migrationSource: nothing("source-missing"), marker: gone.marker })
+  );
+  assert.equal(summary.outcome, "partial");
+  assert.equal(states(summary).observedHead, "missing");
+  assert.equal(states(summary).migrationSource, "missing");
+  assert.equal(states(summary).marker, "missing", "DB가 있는데 marker가 없는 것도 흔적 불일치");
+});
+
+test("a missing migration source alone is a loss", () => {
+  const summary = summarizeRecovery(dbExists({ migrationSource: nothing("source-missing") }));
+  assert.equal(summary.outcome, "partial");
+  assert.equal(states(summary).migrationSource, "missing");
+  assert.equal(states(summary).observedHead, "read");
+});
+
+test("an existing database with no marker and no head or source at all is not reported as absent", () => {
+  const summary = summarizeRecovery(
+    held({
+      observedHead: nothing("missing-head"),
+      migrationSource: nothing("source-missing"),
+      intents: src("read", { data: [] }),
+      marker: gone.marker,
+    })
+  );
+  assert.notEqual(summary.outcome, "complete");
+  assert.deepEqual(
+    summary.sources.filter(({ state }) => state === "none").map(({ key }) => key),
+    []
+  );
+});
+
+test("work evidence alone proves the database existed", () => {
+  const summary = summarizeRecovery(
+    held({
+      observedHead: nothing("missing-head"),
+      migrationSource: nothing("source-missing"),
+      intents: src("read", { data: [{ key: "intent:a" }] }),
+      marker: gone.marker,
+    })
+  );
+  assert.equal(summary.outcome, "partial");
+  assert.equal(states(summary).intents, "read");
+  assert.equal(states(summary).observedHead, "missing");
+});
+
+test("a legitimately empty evidence list is read, not absent, and a healthy database is complete", () => {
+  const summary = summarizeRecovery(dbExists());
+  assert.equal(states(summary).intents, "read");
+  assert.equal(summary.outcome, "complete");
+});
+
+test("an unreadable evidence list does not prove a database, so it cannot turn a pristine start into a loss", () => {
+  const summary = summarizeRecovery(
+    held({ ...gone, intents: nothing("denied", "unreadable"), observedHead: nothing("denied", "unreadable") })
+  );
+  assert.equal(states(summary).marker, "none");
+  assert.equal(states(summary).intents, "unreadable");
+});

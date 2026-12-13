@@ -5,7 +5,7 @@
 import { byId as $, el } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
 import { button, confirmButton } from "./components.js";
-import { describeRecovery } from "./recovery-report.js";
+import { describeRecovery, describeReopen } from "./recovery-report.js";
 import { allows, describeSave } from "./save-view.js";
 
 /** @typedef {import("../app/store.js").SaveStatus} SaveStatus */
@@ -23,12 +23,23 @@ const STALE = "저장 상태가 바뀌어서 이 동작은 하지 않았어요. 
  *   onTakeOver: () => Promise<boolean>,
  *   onReload: () => void,
  *   onRecovery?: (signal: AbortSignal) => Promise<RecoveryOutcome>,
+ *   onProgress?: () => { unsaved: boolean, unconfirmed: boolean, stamp: string },
  * }} o
  *   store: 저장 상태의 출처. 시작에서 보류된 문서(hold)는 저장소 없이 시작 경계의 판단(cause)만 쓴다 ·
  *   onBackup: 메모리의 진행까지 담아 백업 파일을 내려받는다 · onTakeOver: 이 탭의 판으로 칸을 다시 쓴다(LS 전용) ·
- *   onReload: 저장된 것으로 다시 연다 · onRecovery: 쓰지 않고 읽기만 하는 복구 파일을 내려받는다
+ *   onReload: 저장된 것으로 다시 연다(실제 재열기 직전에 세션을 닫는 일은 호출자가 한다) · onRecovery: 쓰지 않고 읽기만 하는 복구 파일을
+ *   내려받는다 · onProgress: 다시 열면 잃을 진행의 읽기 전용 요약(session.reopenRisk)
  */
-export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTakeOver, onReload, onRecovery }) => {
+export const mountSaveStatus = ({
+  store,
+  hold = null,
+  announce,
+  onBackup,
+  onTakeOver,
+  onReload,
+  onRecovery,
+  onProgress,
+}) => {
   const alert = /** @type {HTMLButtonElement} */ ($("save-alert"));
   const label = /** @type {HTMLElement} */ (alert.querySelector(".btn-label"));
   const dialog = /** @type {HTMLDialogElement} */ ($("save-status"));
@@ -47,9 +58,13 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
   /** @type {AbortController | null} */
   let collecting = null;
   /** 마지막 복구 파일 결과(같은 상태에서만 보인다: 상태 키가 바뀌면 지운다) */
-  /** @type {{ key: string, lines: string[] } | null} */
+  /** @type {{ key: string, lines: string[], kind: "requested" | "partial" | "failed" | "cancelled", stamp: string } | null} */
   let report = null;
   let drawnKey = "";
+  /** 다시 열기 확인 단계(안내를 보여 주는 중)인가, 그때 보여 준 진행의 표지, 이미 다시 열기를 확정했는가 */
+  let reopening = false;
+  let panelStamp = "";
+  let reopened = false;
 
   /**
    * 동작 하나를 안전하게 실행한다: 이 화면을 그릴 때의 상태에서 지금도 허용되는지 다시 묻고(늦게 눌린 낡은 버튼이
@@ -58,6 +73,7 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
    * @param {() => Promise<string | void | { final: true, text: string }>} run 결과 문구를 돌려준다(final: 상태가 바뀌어도 참인 사실)
    */
   const perform = async (drawn, action, run) => {
+    if (action === "reload" && reopened) return;
     const now = current();
     if (now.key !== drawn || !allows(now, action)) {
       info.textContent = STALE;
@@ -97,6 +113,7 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
     if (drawnKey && drawnKey !== view.key) {
       info.textContent = "";
       report = null;
+      reopening = false;
     }
     drawnKey = view.key;
     const key = view.key;
@@ -173,9 +190,20 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
             perform(key, "recovery", async () => {
               collecting = new AbortController();
               setCancelEnabled(true);
+              // 받은 뒤 이 탭의 진행이 바뀌었는지 알아볼 수 있게, 수집을 시작하는 때의 표지를 적어 둔다
+              const stamp = onProgress?.().stamp ?? "";
               try {
-                const { status, lines } = describeRecovery(await onRecovery(collecting.signal));
-                report = { key, lines };
+                const outcome = await onRecovery(collecting.signal);
+                const { status, lines } = describeRecovery(outcome);
+                const whole = outcome.summary?.outcome === "complete" && outcome.summary.progress !== "uncertain";
+                const kind = outcome.requested
+                  ? whole
+                    ? "requested"
+                    : "partial"
+                  : outcome.problem === "cancelled"
+                    ? "cancelled"
+                    : "failed";
+                report = { key, lines, kind, stamp };
                 return status;
               } finally {
                 collecting = null;
@@ -223,22 +251,73 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
             ),
         })
       );
+    /** @type {ReturnType<typeof describeReopen> | null} */
+    let guide = null;
     if (offered("reload")) {
       const legacy = key === "conflict" && store?.kind === "legacy";
-      const open = () =>
+      const reopen = () =>
         perform(key, "reload", async () => {
+          reopened = true;
+          syncGuard();
           onReload();
         });
-      actions.push(
-        hold
-          ? button({ id: "save-status-reload", label: "다시 열기", icon: "restart", onClick: open })
-          : confirmButton({
-              id: "save-status-reload",
-              label: legacy ? "다른 탭 저장 불러오기" : "다시 열기",
-              confirmLabel: legacy ? "정말 불러오기" : "정말 다시 열기",
-              onConfirm: open,
-            })
-      );
+      if (hold)
+        actions.push(button({ id: "save-status-reload", label: "다시 열기", icon: "restart", onClick: reopen }));
+      else if (legacy)
+        actions.push(
+          confirmButton({
+            id: "save-status-reload",
+            label: "다른 탭 저장 불러오기",
+            confirmLabel: "정말 불러오기",
+            onConfirm: reopen,
+          })
+        );
+      else if (!reopening)
+        actions.push(
+          button({
+            id: "save-status-reload",
+            label: "다시 열기",
+            icon: "restart",
+            onClick: () =>
+              perform(key, "reload", async () => {
+                reopening = true;
+                panelStamp = onProgress?.().stamp ?? "";
+              }),
+          })
+        );
+      else {
+        // 다시 열기 확인 단계: 잃을 것과 복구 파일의 실제 상태를 보여 주고, 돌아가거나 두 번 눌러 확정한다
+        const risk = onProgress?.() ?? { unsaved: false, unconfirmed: false, stamp: "" };
+        guide = describeReopen(risk, report?.key === key ? report : null);
+        actions.push(
+          button({
+            id: "save-status-reopen-back",
+            label: "돌아가기",
+            onClick: () => {
+              reopening = false;
+              info.textContent = "";
+              draw();
+            },
+          }),
+          confirmButton({
+            id: "save-status-reopen",
+            label: guide.risky ? "진행을 두고 다시 열기" : "다시 열기",
+            confirmLabel: "정말 다시 열기",
+            onConfirm: () =>
+              perform(key, "reload", async () => {
+                const now = onProgress?.();
+                // 안내를 본 뒤 진행이 바뀌었으면 바뀐 안내를 다시 확인하게 하고 열지 않는다
+                if (now && now.stamp !== panelStamp) {
+                  panelStamp = now.stamp;
+                  return { final: true, text: "그 사이 이 탭의 진행이 바뀌었어요. 안내를 다시 확인해 주세요." };
+                }
+                reopened = true;
+                syncGuard();
+                onReload();
+              }),
+          })
+        );
+      }
     }
 
     // 열린 창에서 눌러 둔 같은 동작에 초점을 유지하고, 사라졌으면 안전한 닫기로 옮긴다
@@ -251,8 +330,17 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
         "div",
         {},
         el("p", { id: "save-status-details", class: "field-help", text: view.detail }),
+        ...(guide
+          ? [
+              el(
+                "ul",
+                { id: "save-status-reopen-guard", class: "field-help" },
+                ...guide.lines.map(line => el("li", { text: line }))
+              ),
+            ]
+          : []),
         ...(actions.length ? [el("div", { class: "save-actions" }, ...actions)] : []),
-        ...(report?.key === view.key
+        ...(report?.key === view.key && report.lines.length
           ? [
               el(
                 "ul",
@@ -281,12 +369,14 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
       const find = (/** @type {string} */ id) =>
         id ? /** @type {HTMLButtonElement | null} */ (dialog.querySelector(`#${id}`)) : null;
       const same = find(focusedId);
-      const target =
-        same && !same.disabled
-          ? same
-          : focusedId === "save-status-recovery-cancel"
-            ? find("save-status-recovery")
-            : null;
+      // 취소 버튼이 꺼지면 받기 버튼으로, 확인 단계로 들어가면 돌아가기로, 나오면 다시 열기로
+      const next = /** @type {Record<string, string>} */ ({
+        "save-status-recovery-cancel": "save-status-recovery",
+        "save-status-reload": "save-status-reopen-back",
+        "save-status-reopen-back": "save-status-reload",
+        "save-status-reopen": "save-status-reload",
+      });
+      const target = same && !same.disabled ? same : find(next[focusedId] ?? "");
       (target ?? $("save-status-close")).focus();
     }
   };
@@ -302,6 +392,24 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
     dialog.showModal();
     $("save-status-close").focus();
   };
+
+  // 미저장·미확정 진행이 걸린 경고 상태에서만 창을 닫거나 새로고침할 때 브라우저가 한 번 묻게 한다. 정상 상태에는 리스너가 없고,
+  // 사용자가 다시 열기를 확정하면 먼저 뗀다. 새 저장 방식(IDB)에만 건다 — 기존 localStorage 제품의 종료 동작은 바꾸지 않는다
+  /** @param {BeforeUnloadEvent} event */
+  const askBeforeLeaving = event => {
+    const risk = onProgress?.();
+    if (!risk || !(risk.unsaved || risk.unconfirmed)) return;
+    event.preventDefault();
+    event.returnValue = "";
+  };
+  let guarding = false;
+  function syncGuard() {
+    const want = Boolean(store?.kind === "idb" && onProgress && current().alert && !reopened);
+    if (want === guarding) return;
+    guarding = want;
+    if (want) addEventListener("beforeunload", askBeforeLeaving);
+    else removeEventListener("beforeunload", askBeforeLeaving);
+  }
 
   /** 마지막으로 알린 상태 키(정상이면 "clean") */
   let shown = "clean";
@@ -321,8 +429,13 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
       if (!first) open();
     } else if (!view.alert && shown !== "clean") announce("모두 저장했어요.");
     shown = view.alert ? view.key : "clean";
+    syncGuard();
   };
 
+  // 창을 닫으면(Esc·닫기) 다시 열기 확인 단계에서 나온다: 취소이며 문서·메모리·저장 권위는 그대로다
+  dialog.addEventListener("close", () => {
+    reopening = false;
+  });
   alert.addEventListener("click", open);
   store?.onStatus(() => show());
   show(true);
