@@ -5,7 +5,7 @@
 | Task | SAVE-01D3 — 저장·복구·전환 UX (기존 디자인 시스템 안) |
 | 기준 main | `1eba0eb0fa8a8a7e5a38240bf162978e27b953cd` · PR #147 병합 · 기준 main CI 성공 |
 | 브랜치 / PR | `claude/blissful-euler-w34euy` · Draft PR(아래 링크는 생성 뒤 갱신) · 자동 병합 금지 |
-| 상태 | **D3-R0 완료**(설계: [SAVE_01D3_DESIGN.md](../SAVE_01D3_DESIGN.md)). **R1 진행 중**: `store.detail`·`hold.cause`·표시 모델(`js/ui/save-view.js`)·상태 창 재작성 구현, 표시 모델 단위 시험 8개 통과. 브라우저 시험·정식 검사 전. |
+| 상태 | **D3-R0 완료**([설계](../SAVE_01D3_DESIGN.md)) · **D3-R1 완료**: `store.detail`·`hold.cause`·표시 모델(`js/ui/save-view.js`)·상태 창 재작성. 단위 8개(`tests/unit/save-view.test.mjs`)와 Chromium 9개(`tests/browser/save-ux.test.mjs`: 정상·공간 부족·증거 한도·결과 불명·권위 불일치·다시 열기·접근 불가·낡은 버튼·D 보류 2종) 통과, 낡은 버튼 보호 변이 1종 검출. 전체 단위 624개와 기존 `storage.test.mjs` 15개 회귀 없음. 정식 5종 검사는 R2 뒤 최종 HEAD에서. R2 진행 중. |
 | 다음 | D3-R1(상태 표시·허용 동작) → D3-R2(복구 자료 받기·요약). 각 체크포인트 끝에 이 표를 갱신하고 커밋·push |
 | 범위 메모 | 인수 지시서 본문이 R2 중간(“부분 수집에서 미저장 진행이 안전하게 보존…”)에서 끊겨 수신됐다. R2의 해당 문장은 “부분 수집에서 미저장 진행이 안전하게 보존됐다고 말하지 않는다”로 읽어 구현하고, R3~R6 지시는 받지 못해 구현하지 않았다. 실제 활성화·강제 인수·증거 정리·자동 복구는 범위 밖이다. |
 

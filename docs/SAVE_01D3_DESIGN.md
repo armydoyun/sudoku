@@ -28,7 +28,7 @@
 | 4 | 2 저장 진행 중 | `status === "dirty"` | 대기(표시 없음, 창을 열면 안내) | 같은 동작 중복 실행 |
 | 5 | 1 정상 | `clean` | 기존 | — |
 
-- 같은 순위의 `evidence-full`/`quota`/`unavailable`/`conflict`/`failed`는 서로 배타가 아니라, `detail.cause`가 있으면 원인 문구를, 없으면 일반 실패 문구를 쓴다. `conflict`는 `status`가 먼저 가려 낸다.
+- 3순위 안에서는 허용 동작이 **더 좁은 쪽을 먼저** 보인다: 충돌 → 증거 한도 → 접근 불가 → 저장 공간 부족 → 일반 확정 실패(`js/ui/save-view.js` `describeSave`). 원인이 둘 이상 겹쳐도 더 좁은 상태의 동작만 낸다.
 - 정상 플레이 중에는 새 상시 표시를 두지 않는다. `#save-alert`는 평상시 `.is-invisible`이고, 위 상태 중 1·2가 아닐 때만 보인다.
 - 사용자 문구에는 epoch·receipt·intent·authority 같은 이름을 쓰지 않는다. “이전에 저장된 판”, “이 탭에만 남은 진행”, “읽어 볼 수 있는 이전 저장 자료”로 구분한다.
 
