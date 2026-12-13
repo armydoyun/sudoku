@@ -657,6 +657,120 @@ test("P2: confirming an unconfirmed save uses the same job and then retries othe
   assert.equal(await status(page), "저장된 것을 확인했어요.");
 });
 
+/** 저장 확인 기록을 일부러 어긋나게 만들기 위한 도구: 결과 불명 작업을 만들고(head 또는 의도 기록 쓰기 뒤 완료를 숨긴다) 그 상태를 기다린다 */
+async function unknownJob(page, which = "head") {
+  await openPlay(page);
+  await page.evaluate(async which => {
+    const { nextCommit } = await import("/tests/browser/helpers/save-authority.mjs");
+    nextCommit(tx => Object.defineProperty(tx, "oncomplete", { get: () => null }), which);
+  }, which);
+  await enterDigit(page);
+  await page.locator("#save-status[open]").waitFor();
+  assert.equal(await heading(page), "저장을 마쳤는지 확인이 필요해요");
+  return page.evaluate(
+    () => window.testStartup.store.recoveryMemory().operations.find(operation => operation.state === "unknown").id
+  );
+}
+const confirmed = (page, pattern) =>
+  page.waitForFunction(
+    source => new RegExp(source).test(document.querySelector("#save-status .notice-slot").textContent),
+    pattern.source
+  );
+const SUCCESS = /저장된 것을 확인했어요\.|저장했어요/;
+
+test("P1-5: a discarded (revoked) unknown save is reported as discarded, never as saved", async t => {
+  const { page, peer } = await product(t);
+  const id = await unknownJob(page, "intent");
+  const revoked = await peer.evaluate(async () => {
+    const { intents } = await window.peer.inspectIntents();
+    const [pending] = intents.filter(entry => entry.state === "pending");
+    return (await window.peer.resolveIntent(pending.id, "revoke")).state;
+  });
+  assert.equal(revoked, "revoked");
+  await page.locator("#save-status-confirm").click();
+  await confirmed(page, /취소된 것으로 기록/);
+  assert.doesNotMatch(await status(page), SUCCESS);
+  assert.equal(await heading(page), "저장을 계속하려면 다시 열어야 해요");
+  const after = await page.evaluate(() => ({
+    kind: window.testStartup.store.confirmation?.kind,
+    detail: window.testStartup.store.detail,
+    waiting: window.testStartup.store.waitingIds,
+    unsaved: window.testSaveSession.reopenRisk().unsaved,
+  }));
+  assert.equal(after.kind, "revoked");
+  assert.equal(after.detail.unconfirmed, false, "결과 불명은 풀렸지만 성공이 아니다");
+  assert.equal(after.detail.reload, "evidence");
+  assert.ok(after.waiting.includes("sudoku.current"), id);
+  assert.equal(after.unsaved, true, "그 진행은 이 탭에만 남아 있다고 센다");
+});
+
+test("P1-5: an unknown save whose evidence is damaged is reported as undeterminable, never as saved", async t => {
+  const { page, peer } = await product(t);
+  const id = await unknownJob(page, "intent");
+  await peer.evaluate(async id => {
+    const { nativeTx } = await import("/tests/browser/helpers/recovery-d1.mjs");
+    await nativeTx("readwrite", store => {
+      store.put({ other: true }, `intent:${id}`);
+      return () => 0;
+    });
+  }, id);
+  await page.locator("#save-status-confirm").click();
+  await confirmed(page, /알 수 없어요/);
+  assert.doesNotMatch(await status(page), SUCCESS);
+  assert.match(await status(page), /저장됐다고도, 안 됐다고도 말할 수 없어요/);
+  assert.equal(await page.evaluate(() => window.testStartup.store.confirmation?.kind), "evidence-lost");
+  assert.equal(await heading(page), "저장을 계속하려면 다시 열어야 해요");
+});
+
+test("P1-5: a confirmed save followed by a failing waiting save says both, and keeps the waiting one", async t => {
+  const { page } = await product(t);
+  await unknownJob(page, "head");
+  await page.evaluate(() => {
+    const settings = window.testSaveSession.settings();
+    window.testSaveSession.saveSettings({ ...settings, scheme: settings.scheme === "dark" ? "light" : "dark" });
+  });
+  await page.waitForFunction(() => window.testStartup.store.waitingIds.includes("sudoku.settings"));
+  await quotaFault(page);
+  await page.locator("#save-status-confirm").click();
+  await confirmed(page, /기다리던 다른 저장은 아직 끝나지 않았어요/);
+  assert.match(await status(page), /^그 저장은 저장된 것으로 확인했어요\./);
+  assert.doesNotMatch(await status(page), /^저장된 것을 확인했어요\./);
+  const after = await page.evaluate(() => ({
+    kind: window.testStartup.store.confirmation?.kind,
+    unconfirmed: window.testStartup.store.detail.unconfirmed,
+    waiting: window.testStartup.store.waitingIds,
+  }));
+  assert.equal(after.kind, "committed");
+  assert.equal(after.unconfirmed, false);
+  assert.deepEqual(after.waiting, ["sudoku.settings"], "확인된 저장은 빠지고 실패한 저장만 남는다");
+});
+
+test("P1-5: a confirmation that finishes after the state became reload-required never says saved", async t => {
+  const { page } = await product(t);
+  await unknownJob(page, "head");
+  // 확인(retry)을 붙잡아 두고, 그사이 되돌아온 문서의 재검증이 실패해 다시 열기가 필요해진다
+  await page.evaluate(() => {
+    const { store } = window.testStartup;
+    const retry = store.retry;
+    window.confirmGate = new Promise(resolve => (window.openConfirm = resolve));
+    store.retry = async () => {
+      await window.confirmGate;
+      return retry.call(store);
+    };
+  });
+  await page.locator("#save-status-confirm").click();
+  await readonlyFault(page);
+  await pageshow(page);
+  await page.waitForFunction(
+    () => document.getElementById("save-status-heading").textContent === "저장을 계속하려면 다시 열어야 해요"
+  );
+  await page.evaluate(() => window.openConfirm());
+  await page.waitForTimeout(500);
+  assert.doesNotMatch(await status(page), SUCCESS, "상위 보류 상태를 늦은 성공이 덮지 않는다");
+  assert.equal(await heading(page), "저장을 계속하려면 다시 열어야 해요");
+  assert.equal(await page.evaluate(() => window.testStartup.store.detail.reload !== null), true);
+});
+
 const loss = "있어야 하는데 찾지 못했어요";
 for (const [name, idb, expected] of [
   [

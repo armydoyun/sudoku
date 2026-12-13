@@ -175,3 +175,62 @@ export function describeSave({ kind, status = "clean", detail = null, hold = nul
 /** 지금 상태에서 그 동작을 내도 되는가 — 버튼을 그릴 때와 누를 때 모두 이 한 곳으로 묻는다
  * @param {SaveView} view @param {SaveAction} action */
 export const allows = (view, action) => view.actions.includes(action);
+
+/**
+ * "저장 결과 확인" 뒤의 안내(순수 함수). 결과 불명이 풀렸다는 사실만으로 성공을 만들지 않는다 — 저장소가 알려 준
+ * 확인 결과(confirmation)와 지금의 상위 상태(detail)를 함께 보고, 확인한 것과 확인하지 못한 것을 나눠 말한다.
+ * final: 상태가 바뀌어도 그대로 참인 사실이라 늦게 도착해도 보이는 문구
+ * @param {{
+ *   confirmation: { kind: "committed" | "revoked" | "evidence-lost" | "authority" | "unfinished" } | null,
+ *   detail: { unconfirmed: boolean, reload: "authority" | "evidence" | null, revalidating: boolean } | null,
+ *   done: boolean,
+ * }} input done: 기다리던 다른 저장까지 모두 끝났는가(retry의 결과)
+ * @returns {{ text: string, final: boolean }}
+ */
+export function describeConfirmation({ confirmation, detail, done }) {
+  // 취소됨·기록 손상·권위 불일치는 "아직 모른다"가 아니라 확인한 사실이다(결과 불명 표시가 남아 있어도 그 사실이 먼저다)
+  const definite = confirmation !== null && confirmation.kind !== "committed" && confirmation.kind !== "unfinished";
+  if (detail?.unconfirmed && !definite)
+    return { text: "아직 확인하지 못했어요. 이 탭을 닫지 말고 잠시 뒤 다시 눌러 주세요.", final: false };
+  const reload = detail?.reload ?? null;
+  const again = reload ? "이 탭은 저장소와 맞지 않아 다시 열어야 해요. 새로 저장하지 않았어요." : "";
+  if (!confirmation) {
+    return reload
+      ? { text: `확인할 수 있는 저장 결과가 없어요. ${again}`, final: true }
+      : { text: "확인할 저장 결과가 없어요.", final: false };
+  }
+  switch (confirmation.kind) {
+    case "committed":
+      if (reload) return { text: `그 저장은 저장된 것으로 확인했어요. 그래도 ${again}`, final: true };
+      if (detail?.revalidating)
+        return { text: "그 저장은 저장된 것으로 확인했어요. 이 탭의 상태는 아직 다시 확인하는 중이에요.", final: true };
+      return {
+        text: done
+          ? "저장된 것을 확인했어요."
+          : "그 저장은 저장된 것으로 확인했어요. 기다리던 다른 저장은 아직 끝나지 않았어요.",
+        final: true,
+      };
+    case "revoked":
+      return {
+        text: `그 저장은 취소된 것으로 기록돼 있어요. 저장되지 않았고, 그 진행은 이 탭에만 남아 있어요. ${again}`.trim(),
+        final: true,
+      };
+    case "evidence-lost":
+      return {
+        text: `그 저장의 기록이 없거나 손상돼 저장됐는지 알 수 없어요. 저장됐다고도, 안 됐다고도 말할 수 없어요. ${again}`.trim(),
+        final: true,
+      };
+    case "authority":
+      return {
+        text: `저장소가 이 탭의 기록과 맞지 않아 그 저장이 됐는지 확인하지 못했어요. ${again}`.trim(),
+        final: true,
+      };
+    default:
+      return {
+        text: reload
+          ? `그 저장을 확인하다가 끝내지 못했어요. 저장됐는지 이 탭에서는 알 수 없어요. ${again}`
+          : "확인했지만 그 저장은 아직 끝나지 않았어요. 공간을 비운 뒤 다시 눌러 주세요.",
+        final: Boolean(reload),
+      };
+  }
+}

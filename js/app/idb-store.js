@@ -71,6 +71,16 @@ export function createIdbStore(authority, tab, revalidate) {
   /** @type {SaveStatus} */
   let last = "clean";
   let lastDetail = "";
+  /** @type {{ intent: Intent, code: string | null } | null} typed code of the latest failed run (read-only report) */
+  let lastError = null;
+  /**
+   * What the latest retry() found out about the unknown job it confirmed (display only; never grants anything):
+   * committed = its own record proves it was saved · revoked = a recovery decision discarded it · evidence-lost = its record
+   * is missing/damaged/foreign, so nobody can tell · authority = the stored authority no longer agrees with this document ·
+   * unfinished = confirmed but not saved (or not settled into this tab). `unknown` clearing alone proves none of these.
+   * @type {{ kind: "committed" | "revoked" | "evidence-lost" | "authority" | "unfinished" } | null}
+   */
+  let confirmation = null;
 
   const status = () =>
     reloadRequired || unavailable
@@ -295,6 +305,7 @@ export function createIdbStore(authority, tab, revalidate) {
                 unknown = intent;
               } else if (unknown === intent) unknown = null;
               failure = KNOWN_CAUSES.has(error?.code) ? error.code : null;
+              lastError = { intent, code: typeof error?.code === "string" ? error.code : null };
               if (EVIDENCE_LOST.has(error?.code)) {
                 reloadRequired = true;
                 notify();
@@ -361,12 +372,29 @@ export function createIdbStore(authority, tab, revalidate) {
   let retrying = null;
   const retry = () =>
     (retrying ??= (async () => {
+      confirmation = null;
       if (reloadRequired || needsRevalidation()) return false;
       const uncertain = unknown;
       if (uncertain) {
         const job = uncertain.owner;
-        if (job) settle(job, await job.run());
-        else await uncertain.run();
+        lastError = null;
+        /** @type {string} */
+        let outcome;
+        if (job) settle(job, (outcome = await job.run()));
+        else outcome = (await uncertain.run()).result;
+        const code = lastError?.intent === uncertain ? lastError.code : null;
+        confirmation = {
+          kind:
+            outcome === "ok"
+              ? "committed"
+              : code === "revoked"
+                ? "revoked"
+                : EVIDENCE_LOST.has(code ?? "")
+                  ? "evidence-lost"
+                  : AUTHORITY_CHANGED.has(code ?? "")
+                    ? "authority"
+                    : "unfinished",
+        };
         if (unknown || reloadRequired) return false;
       }
       for (const job of [...waiting.values()]) {
@@ -503,6 +531,10 @@ export function createIdbStore(authority, tab, revalidate) {
         revalidating: needsRevalidation(),
         cause: unavailable ? /** @type {const} */ ("unavailable") : failure,
       });
+    },
+    /** Result of the latest retry()'s confirmation of an unknown job (null when there was none). Display only. */
+    get confirmation() {
+      return confirmation && Object.freeze({ ...confirmation });
     },
     get waitingIds() {
       return [...new Set([...waiting.keys(), ...active.keys(), ...(unknown?.owner ? [unknown.owner.id] : [])])];

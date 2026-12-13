@@ -1,7 +1,7 @@
 // SAVE-01D3: 저장 상태 표시 모델. 우선순위·허용 동작·내부 용어 비노출을 순수 함수로 고정한다(docs/SAVE_01D3_DESIGN.md §2).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allows, describeSave } from "../../js/ui/save-view.js";
+import { allows, describeConfirmation, describeSave } from "../../js/ui/save-view.js";
 import { holdCause } from "../../js/app/save-entry.js";
 
 const idle = { unconfirmed: false, reload: null, revalidating: false, cause: null };
@@ -134,4 +134,43 @@ test("the start boundary separates mismatching evidence from unreadable evidence
     assert.equal(holdCause(ev(marker, database), "startup-evidence"), "inaccessible", `${marker}/${database}`);
   for (const reason of ["lock-unavailable", "lock-error", "cancelled"])
     assert.equal(holdCause(ev("absent", "absent"), reason), "inaccessible");
+});
+
+const quiet = { unconfirmed: false, reload: null, revalidating: false };
+const text = (confirmation, detail = quiet, done = true) => describeConfirmation({ confirmation, detail, done });
+const SUCCESS = /^저장된 것을 확인했어요\./;
+
+test("확인 안내: 결과 불명이 풀렸다는 사실만으로는 성공을 말하지 않는다", () => {
+  for (const kind of ["revoked", "evidence-lost", "authority", "unfinished"])
+    for (const done of [true, false])
+      assert.doesNotMatch(text({ kind }, { ...quiet, reload: "evidence" }, done).text, SUCCESS, kind);
+  assert.doesNotMatch(text(null).text, SUCCESS);
+});
+
+test("확인 안내: 확인한 저장만 성공이고, 다른 대기 저장의 실패와 나눠 말한다", () => {
+  assert.match(text({ kind: "committed" }).text, SUCCESS);
+  const partial = text({ kind: "committed" }, quiet, false);
+  assert.match(partial.text, /^그 저장은 저장된 것으로 확인했어요\. 기다리던 다른 저장은 아직 끝나지 않았어요/);
+  assert.equal(partial.final, true);
+});
+
+test("확인 안내: 상위 보류 상태가 있으면 성공이어도 그 상태를 함께 말해 늦은 성공이 덮지 못한다", () => {
+  const held = text({ kind: "committed" }, { ...quiet, reload: "authority" });
+  assert.match(held.text, /다시 열어야 해요/);
+  assert.doesNotMatch(held.text, SUCCESS);
+  assert.match(text({ kind: "committed" }, { ...quiet, revalidating: true }).text, /다시 확인하는 중/);
+});
+
+test("확인 안내: 취소됨·기록 손상·권위 불일치는 서로 다른 사실로 말하고, 결과 불명 표시가 남아 있어도 그 사실이 먼저다", () => {
+  const detail = { unconfirmed: true, reload: "evidence", revalidating: false };
+  assert.match(text({ kind: "revoked" }, detail).text, /취소된 것으로 기록/);
+  assert.match(text({ kind: "evidence-lost" }, detail).text, /안 됐다고도 말할 수 없어요/);
+  assert.match(text({ kind: "authority" }, { ...detail, reload: "authority" }).text, /맞지 않아/);
+});
+
+test("확인 안내: 아직 모르는 동안과 끝내지 못한 확인은 사실로 굳히지 않는다", () => {
+  const waiting = text({ kind: "unfinished" }, { ...quiet, unconfirmed: true });
+  assert.deepEqual([waiting.final, /아직 확인하지 못했어요/.test(waiting.text)], [false, true]);
+  const open = text({ kind: "unfinished" });
+  assert.deepEqual([open.final, /아직 끝나지 않았어요/.test(open.text)], [false, true]);
 });

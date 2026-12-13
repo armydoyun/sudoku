@@ -6,7 +6,7 @@ import { byId as $, el } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
 import { button, confirmButton } from "./components.js";
 import { describeRecovery, describeReopen } from "./recovery-report.js";
-import { allows, describeSave } from "./save-view.js";
+import { allows, describeConfirmation, describeSave } from "./save-view.js";
 
 /** @typedef {import("../app/store.js").SaveStatus} SaveStatus */
 /** @typedef {import("./save-view.js").SaveAction} SaveAction */
@@ -148,15 +148,13 @@ export const mountSaveStatus = ({
               const target = /** @type {NonNullable<typeof store>} */ (store);
               // 같은 작업의 결과 확인이 먼저고, 그 뒤에야 기다리던 다른 저장을 이어서 시도한다(저장소의 기존 계약). 새 작업은 만들지 않는다
               const done = await target.retry();
-              const unknown = "detail" in target && target.detail.unconfirmed;
-              if (unknown) return "아직 확인하지 못했어요. 이 탭을 닫지 말고 잠시 뒤 다시 눌러 주세요.";
-              // 확인한 사실은 다른 상태가 겹쳐도 그대로 참이라 상태 키와 관계없이 알린다
-              return {
-                final: true,
-                text: done
-                  ? "저장된 것을 확인했어요."
-                  : "그 저장의 결과는 확인했어요. 기다리던 다른 저장은 아직 끝나지 않았어요.",
-              };
+              // 결과 불명이 풀렸다는 사실만으로 성공을 말하지 않는다 — 저장소가 알려 준 확인 결과와 지금의 상위 상태로 안내한다
+              const out = describeConfirmation({
+                confirmation: "confirmation" in target ? target.confirmation : null,
+                detail: "detail" in target ? target.detail : null,
+                done,
+              });
+              return out.final ? { final: true, text: out.text } : out.text;
             }),
         })
       );
