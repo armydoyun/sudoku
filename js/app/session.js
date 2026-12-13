@@ -56,6 +56,20 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   /** @param {import("./store.js").Revision | undefined} revision */
   const currentResult = revision => !revision || store.revision().n === revision.n;
 
+  /** 다시 열기 직전: 더 쓰지 않는다(창을 닫을 때의 저장이 방금 바꾼 저장을 덮지 않게) */
+  let leaving = false;
+  /**
+   * 닫힌(leave 뒤) IDB 세션의 쓰기 접수 경계. 새 전환은 의도 기록(prepare)부터 남기므로 계획이 비어 있어도 쓰기가 된다 —
+   * 접수 자체를 거절한다("failed": 기다리던 작업은 저장됐다고 처리되지 않고 그대로 남는다). 이미 접수된 전환의 정산은 막지 않는다.
+   * 옛 저장소(LS)는 빈 계획이 아무것도 쓰지 않아 기존 동작 그대로다
+   * @param {import("./store.js").Transaction} transact
+   * @returns {import("./store.js").Transaction}
+   */
+  const gated = transact =>
+    store.kind === "idb"
+      ? (plan, settle) => (leaving ? Promise.resolve({ result: "failed", value: null }) : transact(plan, settle))
+      : transact;
+
   /**
    * IDB applies the local transition before the next queued write gets its guard basis.
    * Legacy keeps its existing transaction and failure fallback contract.
@@ -64,7 +78,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
    * @param {(value: T | null) => boolean} apply
    */
   const transition = async (plan, apply) => {
-    if (store.kind === "idb") return store.transaction(plan, apply);
+    if (store.kind === "idb") return gated(store.transaction)(plan, apply);
     const out = await store.transaction(plan);
     return out.result === "ok" && !apply(out.value) ? { ...out, value: null } : out;
   };
@@ -119,8 +133,6 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   const superseded = new WeakSet();
   /** 이 탭이 끝낸 판 수: 저장 거절로 미뤄진 연속 끊기가 그 뒤에 기록한 완료를 지우지 않게 한다 */
   let winEpoch = 0;
-  /** 다시 열기 직전: 더 쓰지 않는다(창을 닫을 때의 저장이 방금 바꾼 저장을 덮지 않게) */
-  let leaving = false;
   /** 저장하지 못한 완료(시도 ID별): 다시 저장이 끝내고, 그 전에는 백업이 재생한다 @type {Map<string, {game: Game, stage: number | null, completedAt: number}>} */
   const pendingFinishes = new Map();
 
@@ -129,12 +141,15 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   /** @param {Game} g @param {import("./store.js").Transaction} [transact] */
   const saveSlot = async (g, transact = store.transaction) => {
     const key = slotKey(g);
-    const { result, value, recovered } = await transact(
+    const direct = transact === store.transaction;
+    let skipped = false;
+    const { result, value, recovered } = await gated(transact)(
       () => {
+        if (leaving) skipped = true;
         if (leaving || (g.practice ? pendingPractice.get(key) !== g : saved !== g)) return null;
         return { writes: { [key]: slotValue(g) }, guard: [key], value: true };
       },
-      transact === store.transaction
+      direct
         ? value => {
             if (value) {
               storedAttempts.add(g);
@@ -149,6 +164,8 @@ export const createSession = ({ store, persistence, slots, completion }) => {
       (value || (recovered && restoreGame(store.read(key).value, LEVELS)?.attemptId === g.attemptId))
     )
       storedAttempts.add(g);
+    // 접수된 뒤 닫혀서 계획이 건너뛴 저장은 저장된 것이 아니다 — 기다리는 작업으로 남겨 복구 자료가 그 진행을 계속 담게 한다
+    if (store.kind === "idb" && result === "ok" && skipped && !value && !recovered) return "failed";
     return result;
   };
 
@@ -177,7 +194,9 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     settings = next;
     if (leaving) return; // 다시 열기 직전에 닫은 세션은 쓰기를 새로 시작하지 않는다(빈 계획도 기록을 남긴다)
     void store.keepAsync(KEYS.settings, async transact => {
-      const out = await transact(() => (leaving ? null : { writes: { [KEYS.settings]: settings }, value: null }));
+      const out = await gated(transact)(() =>
+        leaving ? null : { writes: { [KEYS.settings]: settings }, value: null }
+      );
       return out.result;
     });
   };
@@ -190,7 +209,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     quiz = next;
     if (leaving) return;
     void store.keepAsync(KEYS.quiz, async transact => {
-      const out = await transact(() => (leaving ? null : { writes: { [KEYS.quiz]: quiz }, value: null }));
+      const out = await gated(transact)(() => (leaving ? null : { writes: { [KEYS.quiz]: quiz }, value: null }));
       return out.result;
     });
   };
@@ -380,7 +399,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     let first = null;
     /** @param {import("./store.js").Transaction} transact */
     const job = async transact => {
-      const out = await transact(read =>
+      const out = await gated(transact)(read =>
         leaving ? null : planFinish(g, stage, key => readIn(read, key), true, completedAt)
       );
       if (out.result === "ok" && (out.value || out.recovered)) {
@@ -551,7 +570,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     const epoch = winEpoch;
     void store.keepAsync(`fail:${g.attemptId}`, async transact => {
       if (store.kind !== "idb" && epoch !== winEpoch) return "ok";
-      const out = await transact(read => {
+      const out = await gated(transact)(read => {
         if (store.kind === "idb" && epoch !== winEpoch) return null;
         const stored = normalizeRecords(readIn(read, KEYS.records).value, LEVELS);
         const after = abandonRecords(stored, g, "fail");

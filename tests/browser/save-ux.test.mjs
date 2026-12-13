@@ -896,6 +896,74 @@ test("R3: after leaving, the old game and settings cannot save late", async t =>
   );
 });
 
+test("R3A: after leaving, no public write API starts a new transaction or evidence record", async t => {
+  const { page } = await product(t);
+  await openPlay(page);
+  await page.waitForFunction(
+    () => window.testStartup.store.status === "clean" && window.testStartup.store.waitingIds.length === 0
+  );
+  const before = await memory(page);
+  await page.evaluate(async () => {
+    const { audit } = await import("/tests/browser/helpers/recovery-d1.mjs");
+    window.stopAudit = audit();
+    window.testSaveSession.leave();
+  });
+  const results = await page.evaluate(async () => {
+    const s = window.testSaveSession;
+    const g = s.saved();
+    if (!g) throw new Error("no saved game to act on");
+    const out = {};
+    const wanted = () => true;
+    out.reset = await s.resetRecords();
+    out.pin = await s.pinGame(g, true);
+    out.keep = await s.keepCurrent(g);
+    out.restart = await s.restart(g);
+    out.activate = (await s.activate(g, { wanted, force: true })) === g;
+    out.delete = await s.deleteSaved(g);
+    out.discard = await s.discard(g);
+    s.saveQuiz(s.quiz());
+    s.saveSettings({ ...s.settings(), scheme: s.settings().scheme === "dark" ? "light" : "dark" });
+    s.failedAttempt(g);
+    out.finish = await s.finishGame(g, null, null);
+    s.persistGame(g);
+    await new Promise(resolve => setTimeout(resolve, 600));
+    return out;
+  });
+  const calls = await page.evaluate(() => window.stopAudit());
+  assert.deepEqual(calls.writes, [], `새 의도 기록·head·삭제가 시작되지 않는다: ${JSON.stringify(results)}`);
+  assert.deepEqual(calls.modes, [], "readwrite 트랜잭션도 열지 않는다");
+  assert.equal(results.reset, false);
+  assert.equal(results.pin, false);
+  assert.equal(results.keep, false);
+  assert.equal(results.restart, false);
+  assert.equal(results.finish, null);
+  assert.deepEqual((await memory(page)).waiting, before.waiting, "닫힌 세션이 대기 작업을 만들지 않았다");
+});
+
+test("R3A: a write accepted just before leaving is not reported as saved and stays as unsaved progress", async t => {
+  const { page } = await product(t);
+  await openPlay(page);
+  await page.waitForFunction(
+    () => window.testStartup.store.status === "clean" && window.testStartup.store.waitingIds.length === 0
+  );
+  await page.evaluate(() => {
+    const s = window.testSaveSession;
+    const g = s.saved();
+    // 접수한 직후(계획이 돌기 전) 닫는다: 새 쓰기가 아니라 이미 접수된 작업이다
+    s.persistGame(g);
+    s.leave();
+  });
+  await page.waitForFunction(() => window.testStartup.store.status !== "dirty");
+  const after = await page.evaluate(() => ({
+    status: window.testStartup.store.status,
+    waiting: window.testStartup.store.waitingIds,
+    risk: window.testSaveSession.reopenRisk().unsaved,
+  }));
+  assert.notEqual(after.status, "clean", "저장됐다고 처리하지 않는다");
+  assert.deepEqual(after.waiting, ["sudoku.current"], "기다리는 작업으로 남는다");
+  assert.equal(after.risk, true, "복구·다시 열기 안내가 그 진행을 계속 센다");
+});
+
 test("R3: the browser's leave warning exists only while progress is unsaved or unconfirmed", async t => {
   const { page } = await product(t);
   assert.equal(await prevented(page), false, "정상 상태");
