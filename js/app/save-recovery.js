@@ -4,6 +4,7 @@ import { requestJsonDownload } from "./json-download.js";
 import { SaveError } from "./save-head.js";
 import { inspectLegacySource, validMigrationSource } from "./save-migration.js";
 import { observeSaveMarker } from "./save-startup.js";
+import { summarizeRecovery } from "./save-recovery-summary.js";
 import {
   epochProblem,
   headProblem,
@@ -215,16 +216,34 @@ export async function snapshotRecovery({ area, store, session, captureScreen, ..
   };
 }
 
-/** Request a download. Browser acceptance of the click is the limit of this result. @param {RecoveryOptions} input */
-export async function downloadRecovery(input) {
+/**
+ * Request a download and report what the same snapshot collected. Browser acceptance of the click is the limit of
+ * `requested`; the report never claims the file reached the disk. `stage` tells where a failure happened.
+ * @param {RecoveryOptions} input
+ * @returns {Promise<{ requested: boolean, problem?: string, stage?: "start" | "collect" | "request",
+ *   summary?: import("./save-recovery-summary.js").RecoverySummary }>}
+ */
+export async function downloadRecoveryReport(input) {
   const { signal } = input;
-  if (signal?.aborted) return { requested: false, problem: "cancelled" };
+  if (signal?.aborted) return { requested: false, problem: "cancelled", stage: "start" };
+  let recovery;
   try {
-    const recovery = await snapshotRecovery(input);
+    recovery = await snapshotRecovery(input);
+  } catch {
+    return { requested: false, problem: "download", stage: "collect" };
+  }
+  const summary = summarizeRecovery(recovery);
+  try {
     const name = `sudoku-recovery-${recovery.capturedAt.replaceAll(":", "-")}.json`;
     const requested = requestJsonDownload(JSON.stringify(recovery), name, signal);
-    return requested ? { requested } : { requested, problem: "cancelled" };
+    return requested ? { requested, summary } : { requested, problem: "cancelled", stage: "request", summary };
   } catch {
-    return { requested: false, problem: "download" };
+    return { requested: false, problem: "download", stage: "request", summary };
   }
+}
+
+/** Request a download. Browser acceptance of the click is the limit of this result. @param {RecoveryOptions} input */
+export async function downloadRecovery(input) {
+  const { requested, problem } = await downloadRecoveryReport(input);
+  return problem ? { requested, problem } : { requested };
 }

@@ -5,11 +5,12 @@
 import { byId as $, el } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
 import { button, confirmButton } from "./components.js";
+import { describeRecovery } from "./recovery-report.js";
 import { allows, describeSave } from "./save-view.js";
 
 /** @typedef {import("../app/store.js").SaveStatus} SaveStatus */
 /** @typedef {import("./save-view.js").SaveAction} SaveAction */
-/** @typedef {{ requested: boolean, problem?: string, summary?: unknown }} RecoveryOutcome */
+/** @typedef {import("./recovery-report.js").RecoveryOutcome} RecoveryOutcome */
 
 const STALE = "저장 상태가 바뀌어서 이 동작은 하지 않았어요. 지금 상태를 다시 보여 드려요.";
 
@@ -45,6 +46,9 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
   const running = new Set();
   /** @type {AbortController | null} */
   let collecting = null;
+  /** 마지막 복구 파일 결과(같은 상태에서만 보인다: 상태 키가 바뀌면 지운다) */
+  /** @type {{ key: string, lines: string[] } | null} */
+  let report = null;
   let drawnKey = "";
 
   /**
@@ -86,7 +90,10 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
 
   const draw = () => {
     const view = current();
-    if (drawnKey && drawnKey !== view.key) info.textContent = "";
+    if (drawnKey && drawnKey !== view.key) {
+      info.textContent = "";
+      report = null;
+    }
     drawnKey = view.key;
     const key = view.key;
     /** @param {SaveAction} action */
@@ -154,12 +161,9 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
               collecting = new AbortController();
               setCancelEnabled(true);
               try {
-                const outcome = await onRecovery(collecting.signal);
-                return outcome.requested
-                  ? "복구 파일 내려받기를 요청했어요. 브라우저가 파일을 저장했는지는 이 앱이 확인할 수 없어요."
-                  : outcome.problem === "cancelled"
-                    ? "복구 파일 만들기를 취소했어요."
-                    : "복구 파일을 만들지 못했어요.";
+                const { status, lines } = describeRecovery(await onRecovery(collecting.signal));
+                report = { key, lines };
+                return status;
               } finally {
                 collecting = null;
                 setCancelEnabled(false);
@@ -235,6 +239,15 @@ export const mountSaveStatus = ({ store, hold = null, announce, onBackup, onTake
         {},
         el("p", { id: "save-status-details", class: "field-help", text: view.detail }),
         ...(actions.length ? [el("div", { class: "save-actions" }, ...actions)] : []),
+        ...(report?.key === view.key
+          ? [
+              el(
+                "ul",
+                { id: "save-status-recovery-report", class: "field-help" },
+                ...report.lines.map(line => el("li", { text: line }))
+              ),
+            ]
+          : []),
         ...(offered("recovery") && onRecovery
           ? [
               el("p", {

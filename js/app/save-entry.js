@@ -4,7 +4,7 @@ import { openAuthority, readRecovery, SAVE_DB } from "./save-authority.js";
 import { checkedHead, fail, SaveError } from "./save-head.js";
 import { captureLegacySource, sameRaw, validMigrationSource, validSource } from "./save-migration.js";
 import { enterLegacy, inspectSaveStartup, readSaveMarker } from "./save-startup.js";
-import { downloadRecovery, snapshotRecovery } from "./save-recovery.js";
+import { downloadRecovery, downloadRecoveryReport, snapshotRecovery } from "./save-recovery.js";
 
 const originalRaw = (source, epoch) =>
   source?.format === 1 && source.epoch === epoch && validSource(source.raw) ? Object.freeze(source.raw) : null;
@@ -105,6 +105,8 @@ function held(input, evidence, reason) {
     snapshotRecovery: () => snapshotRecovery(input),
     downloadRecovery: (/** @type {AbortSignal | undefined} */ signal) =>
       downloadRecovery({ ...input, signal: signal ?? input.signal }),
+    downloadRecoveryReport: (/** @type {AbortSignal | undefined} */ signal) =>
+      downloadRecoveryReport({ ...input, signal: signal ?? input.signal }),
     async readCopies() {
       let legacy = null;
       try {

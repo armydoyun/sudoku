@@ -9,7 +9,7 @@ export async function productStartupSource({ recovery = false } = {}) {
   return (
     source.slice(0, start) +
     `import { startSave } from "./app/save-entry.js";
-         import { downloadRecovery } from "./app/save-recovery.js";
+         import { downloadRecovery, downloadRecoveryReport } from "./app/save-recovery.js";
          import { exportMigrationSource, migrateSave } from "./app/save-migration.js";
          const lifetime = new AbortController();
          const options = { area: storageArea(), tab: newAttemptId(), signal: lifetime.signal };
@@ -21,13 +21,15 @@ export async function productStartupSource({ recovery = false } = {}) {
          started = window.testStartup = await startSave(options);
          if (started.kind === "hold") throw new Error("test startup held");
          const store = started.store;
-         const requestRecovery = signal => downloadRecovery({
-           ...options, signal: signal ? AbortSignal.any([options.signal, signal]) : options.signal, store: started.kind === "idb" ? store : undefined, session,
+         const recoveryInput = signal => ({
+           ...options, signal: signal ? AbortSignal.any([options.signal, signal]) : options.signal,
+           store: started.kind === "idb" ? store : undefined, session,
            captureScreen: () => {
              const captured = game.recoveryView();
              return captured ? { game: captured, courseStep, courseFree } : null;
            },
          });
+         const requestRecovery = signal => downloadRecoveryReport(recoveryInput(signal));
          if (started.kind === "idb") {
            window.addEventListener("pagehide", event => {
              if (event.persisted) store.requireRevalidation();
@@ -47,7 +49,7 @@ export async function productStartupSource({ recovery = false } = {}) {
         ` +
     source.slice(end) +
     "\nwindow.testSaveSession = session;\n" +
-    (recovery ? "window.testRecoveryDownload = () => requestRecovery();" : "")
+    (recovery ? "window.testRecoveryDownload = () => downloadRecovery(recoveryInput());" : "")
   );
 }
 
@@ -80,7 +82,10 @@ export function productHoldSource() {
       onBackup: async () => ({ downloaded: false, complete: false }),
       onTakeOver: async () => false,
       onReload: () => { window.testReloaded = true; },
-      onRecovery: signal => started.downloadRecovery(signal),
+      onRecovery: async signal => {
+        await window.testRecoveryGate;
+        return started.downloadRecoveryReport(signal);
+      },
     });
     document.body.dataset.screen = "hold";
   `;

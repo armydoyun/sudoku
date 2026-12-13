@@ -1,9 +1,11 @@
 // SAVE-01D3-R1: 신규 저장 권위의 상태를 기존 머리글 표시·저장 상태 창으로 보여 준다. 실제 제품 시작 조립(IDB)과
 // D 보류 전용 조립에서, 상태별 문구·허용 동작·낡은 버튼 보호·판 좌표 불변을 실제 Chromium으로 확인한다.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
+import { readRecoveryFile } from "../../js/app/save-recovery-format.js";
 import { createGame, serializeGame } from "../../js/core/game.js";
 import { launchOptions } from "../helpers/browser.mjs";
 import { closeAll, startSourceServer } from "../helpers/source-server.mjs";
@@ -301,4 +303,126 @@ test("a held start without the shared lock reports an unreadable environment and
   assert.deepEqual(await buttons(page), ["save-status-recovery", "save-status-recovery-cancel", "save-status-reload"]);
   await page.locator("#save-status-reload").click();
   assert.equal(await page.evaluate(() => window.testReloaded), true);
+});
+
+const quotaFault = page =>
+  page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    window.restoreQuota = () => (IDBObjectStore.prototype.put = put);
+    IDBObjectStore.prototype.put = function (...args) {
+      if (args[1] === "head") throw new DOMException("injected", "QuotaExceededError");
+      return put.apply(this, args);
+    };
+  });
+const reportLines = page =>
+  page.evaluate(() => [...document.querySelectorAll("#save-status-recovery-report li")].map(li => li.textContent));
+const status = page => page.locator("#save-status .notice-slot").textContent();
+const download = async (page, click) => {
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout: 15_000 }), click()]);
+  assert.equal(await file.failure(), null);
+  const text = await readFile(await file.path(), "utf8");
+  return { file, text, recovery: readRecoveryFile(text) };
+};
+
+test("recovery from a failed live save reads only, keeps the unsaved work, and reports what it collected", async t => {
+  const { page } = await product(t);
+  await openPlay(page);
+  await quotaFault(page);
+  await enterDigit(page);
+  await page.locator("#save-status[open]").waitFor();
+  const before = await page.evaluate(() => ({
+    waiting: window.testStartup.store.waitingIds,
+    status: window.testStartup.store.status,
+    memory: JSON.stringify(window.testSaveSession.memoryRecovery()),
+  }));
+  await page.evaluate(async () => {
+    const { audit } = await import("/tests/browser/helpers/recovery-d1.mjs");
+    window.stopAudit = audit();
+  });
+  const box = await boardBox(page);
+  const { file, recovery } = await download(page, () => page.locator("#save-status-recovery").click());
+  assert.ok(recovery, "내려받은 파일을 별도 해석기가 읽는다");
+  assert.match(file.suggestedFilename(), /^sudoku-recovery-.*\.json$/);
+  assert.equal(recovery.memory.status, "read");
+  assert.ok(recovery.memory.data.pending, "저장하지 못한 진행이 파일에 담겼다");
+  await page.waitForFunction(() => /요청했어요/.test(document.querySelector("#save-status .notice-slot").textContent));
+  assert.doesNotMatch(await status(page), /저장했어요|저장됐어요/);
+  const lines = await reportLines(page);
+  assert.equal(lines[0], "읽을 수 있는 자료를 모두 담았어요.");
+  assert.ok(lines.some(line => line.startsWith("이 탭에만 남은 진행: 담았어요")));
+  assert.ok(lines.includes("이 탭의 진행을 파일에 담았어요. 파일은 받은 때의 사본이에요."));
+  const calls = await page.evaluate(() => window.stopAudit());
+  assert.deepEqual(calls.writes, [], "복구 자료를 받는 동안 어떤 저장도 쓰지 않았다");
+  assert.ok(calls.modes.every(mode => mode === "readonly"));
+  const after = await page.evaluate(() => ({
+    waiting: window.testStartup.store.waitingIds,
+    status: window.testStartup.store.status,
+    memory: JSON.stringify(window.testSaveSession.memoryRecovery()),
+  }));
+  assert.deepEqual(after, before, "대기 작업·상태·메모리 그대로(재시도·persist 없음)");
+  assert.deepEqual(await boardBox(page), box);
+  assert.equal(await heading(page), "저장 공간이 부족해요", "받은 뒤에도 같은 확정 실패");
+});
+
+test("a partly unreadable collection is reported as partial and never says the tab's work is safe", async t => {
+  const { page } = await product(t);
+  await openPlay(page);
+  await quotaFault(page);
+  await enterDigit(page);
+  await page.locator("#save-status[open]").waitFor();
+  await page.evaluate(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (name, ...rest) {
+      if (name === "sudoku.save") throw new DOMException("", "SecurityError");
+      return open.call(this, name, ...rest);
+    };
+  });
+  const { recovery } = await download(page, () => page.locator("#save-status-recovery").click());
+  assert.equal(recovery.observedHead.status, "unreadable");
+  assert.equal(recovery.memory.status, "read");
+  const lines = await reportLines(page);
+  assert.equal(lines[0], "일부만 담았어요.");
+  assert.ok(lines.includes("지금 읽은 저장된 판과 기록: 읽지 못했어요"));
+  assert.ok(lines.includes("이 탭의 진행은 담았지만, 일부 자료를 읽지 못해 파일이 완전하다고 할 수 없어요."));
+  assert.doesNotMatch([await status(page), ...lines].join("\n"), /안전|보존/);
+});
+
+test("a held start reports a missing database as a loss while a pristine one is not damage", async t => {
+  const lost = await held(t, { legacy: { "sudoku.current": '{"keep":"me"}' } });
+  await lost.locator("#save-alert").click();
+  const first = await download(lost, () => lost.locator("#save-status-recovery").click());
+  assert.equal(first.recovery.legacy.data.raw["sudoku.current"], '{"keep":"me"}');
+  assert.equal(first.recovery.observedHead.problem, "database-absent");
+  const lines = await reportLines(lost);
+  assert.equal(lines[0], "일부만 담았어요.");
+  assert.ok(lines.includes("지금 읽은 저장된 판과 기록: 있어야 하는데 찾지 못했어요"));
+  assert.ok(lines.includes("이 탭에만 남은 진행: 이번에는 해당 없어요"));
+  assert.ok(lines.includes("이전에 열려 있던 문서의 이 탭 진행은 읽을 수 없어요."));
+  assert.equal(await lost.evaluate(() => localStorage.getItem("sudoku.current")), '{"keep":"me"}', "원본 무변경");
+
+  const pristine = await held(t, { marker: false, locks: false });
+  await pristine.locator("#save-alert").click();
+  await download(pristine, () => pristine.locator("#save-status-recovery").click());
+  const clean = await reportLines(pristine);
+  assert.equal(clean[0], "읽을 수 있는 자료를 모두 담았어요.");
+  assert.ok(clean.includes("지금 읽은 저장된 판과 기록: 없어요(처음부터 없는 것은 정상이에요)"));
+});
+
+test("cancelling while collecting is observed and no file is requested", async t => {
+  const page = await held(t, { legacy: { "sudoku.current": "{}" } });
+  await page.evaluate(() => {
+    window.testRecoveryGate = new Promise(resolve => (window.openGate = resolve));
+    window.downloads = 0;
+    document.addEventListener("click", event => event.target.closest?.("a[download]") && window.downloads++, true);
+  });
+  await page.locator("#save-alert").click();
+  assert.equal(await page.locator("#save-status-recovery-cancel").isDisabled(), true);
+  await page.locator("#save-status-recovery").click();
+  assert.equal(await page.locator("#save-status-recovery-cancel").isDisabled(), false);
+  await page.locator("#save-status-recovery-cancel").click();
+  await page.evaluate(() => window.openGate());
+  await page.waitForFunction(() => /취소했어요/.test(document.querySelector("#save-status .notice-slot").textContent));
+  assert.equal(await page.evaluate(() => window.downloads), 0);
+  assert.equal(await page.locator("#save-status-recovery-cancel").isDisabled(), true);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "save-status-recovery", "초점은 받기 버튼으로");
 });

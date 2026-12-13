@@ -78,7 +78,7 @@ get detail() {
 
 ## 7. 복구 자료 받기와 결과 요약 (R2)
 
-`sudoku-recovery` v1 파일 계약은 바꾸지 않는다. `downloadRecovery`는 이미 만든 `recovery` 객체에서 `summary`를 계산해 `{requested, problem?, summary}`로 돌려준다(읽기 전용 순수 함수 `summarizeRecovery`). 파일 바이트는 변하지 않는다.
+`sudoku-recovery` v1 파일 계약은 바꾸지 않는다. 새 `downloadRecoveryReport`가 이미 만든 `recovery` 객체에서 `summary`를 계산해 `{requested, problem?, stage?, summary?}`로 돌려준다(읽기 전용 순수 함수 `summarizeRecovery`). 기존 `downloadRecovery`는 같은 함수를 감싸 D1이 고정한 `{requested[, problem]}` 모양을 그대로 돌려주므로 D1의 단언은 바뀌지 않는다. 파일 바이트는 변하지 않는다. `stage`는 실패 지점(`start` 취소·`collect` 수집 실패·`request` 요청 실패)이며 요약이 있으면 어느 출처를 읽었는지 알 수 있다.
 
 출처 판정은 **세션 맥락**을 함께 본다. `absent`·`not-available`을 무조건 손상으로 보지 않는다.
 
