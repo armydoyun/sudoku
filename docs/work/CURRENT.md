@@ -2,14 +2,21 @@
 
 | 항목 | 값 |
 |---|---|
+| Task | SAVE-01D4 D4-1 + D4-2 — 실제 제품 시작 조립 및 읽기 전용 Hold 통합 |
+| 기준 main | `a58e50125f7e366b0d9727cf5b7fa95b921c05c7` · PR #150(D4-0 조사) 병합 |
+| 브랜치 / PR | `claude/youthful-einstein-9ejgyu` · Draft PR(번호는 첫 push 뒤 기록) · 자동 병합 금지 |
+| 상태 | **CP-a~c 첫 구현 커밋**(인계 모듈·main.js seam·`bundle-d4.js`/`startup-d4.js`·`build:d4`·hold 화면). 정식 시험(CP-e)은 Draft PR 뒤 진행 |
+| 구현 경계 | 인계 모듈 `js/app/startup-handoff.js`(실행 import 0) · 공개 `takeStartup()` = `null` → 기존 `createStore` · 비공개는 `expectStartup()` 뒤 인계 없으면 예외(LS 경로로 떨어지지 않음) · `previewRecovery`·저널 복구는 `store.kind === "legacy"`일 때만 |
+| 비공개 build | `npm run build:d4` → `deploy-d4/index.html`(iife·es2020, top-level await 없음). Pages workflow·CI 산출물에 넣지 않는다. 시작 제한 10초(`START_LIMIT_MS`), 판정 뒤 타이머 해제 |
+| 다음 | CP-d 전환 실제 검증 → CP-e 계측·회귀 시험 → 문서(설계 §12 결과·기능 지도·계약 색인·디자인 시스템) |
+| 범위 밖 | D4-3(BFCache 상세)·D4-4(M1~M5)·D4-5 · 공개 저장 권위 활성화 · marker/schema 변경 |
+
+## 직전 작업 · SAVE-01D4 D4-0 (병합 완료, PR #150)
+
+| 항목 | 값 |
+|---|---|
 | Task | SAVE-01D4 D4-0 — 실제 제품 시작 구조 및 저장 계약 조사 |
-| 기준 main | `bd811d4d5ab4b775434b397ecde1b99f39f05030` · PR #149(SAVE-01D4 설계) 병합 |
-| 브랜치 / PR | `research/save-01d4-inventory` · PR #150 Draft · 자동 병합 금지 |
-| 상태 | **D4-0 조사 완료. 조율자 독립 검토 반영, Q1~Q8 정책 확정.** 문서만 변경 — 제품 코드·테스트·build·저장 프로토콜 변경 없음 |
-| 확정 정책 | Q1 인계 모듈 + `main.js` 동적 import(공개는 `null` → 기존 LS) · Q2 비공개 build에 실제 전환 UI(`migrateSave`·`startSave`), migration 모듈은 비공개 entry만 import · Q3 localhost + 별도 hostname 격리 Pages, 확보 못 하면 미완료 · Q4 legacy lease 대기 초기 10초, 초과 시 hold · Q5 BFCache 복귀 legacy는 재획득 없이 다시 열기 · Q6 시작 intent 쓰기 계측만 · Q7 새 entry를 필수 진입점에 추가, 공개 금지 검사 유지 · Q8 M1~M5는 D4-4, E 전 필수 |
-| 공개 번들 기준 | 바이트 동일성은 요구하지 않는다. 기존 LS 동작 유지, IDB·migration 코드 미포함, 일반 시작 IDB open 0회, 기존 공개 시험 전체 통과 |
-| 다음 | **D4-1 + D4-2**(시작 조립·hold). 조율자의 추가 승인 전 구현 금지 |
-| 안전 게이트 | M1~M5(초기화 실패·원문 전체 보존)는 E 전 필수. 성공 전환 뒤 DB+marker 동시 소실은 탐지 불가(E 별도 승인) |
+| 확정 정책 | Q1 인계 모듈 + `main.js` 동적 import · Q2 비공개 build에 실제 전환 UI · Q3 localhost + 별도 hostname · Q4 lease 대기 10초 → hold · Q5 BFCache 복귀 legacy는 다시 열기 · Q6 시작 intent 쓰기 계측만 · Q7 새 entry를 필수 진입점에 · Q8 M1~M5는 D4-4 |
 | 보고서 | [SAVE_01D4_D0_INVENTORY.md](../SAVE_01D4_D0_INVENTORY.md) §13 · 설계 [SAVE_01D4_DESIGN.md](../SAVE_01D4_DESIGN.md) §11 |
 
 ## 직전 작업 · SAVE-01D2 (병합 완료, PR #147)
