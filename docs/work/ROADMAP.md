@@ -27,7 +27,7 @@ SAVE-01C의 초기 C4 P1과 활성화 FAIL은 [독립 결과](../SAVE_01_RESULT.
 | SAVE-01D0 | [제품 적용 및 활성화 설계](../SAVE_01_ACTIVATION_BLUEPRINT.md) | 설계 PR #145 · 조율자 독립 검토 및 사용자 정책 승인 대기 |
 | SAVE-01D1 | 출처별 복구 데이터와 파일 내보내기 | [구현·검증 결과](../SAVE_01D1_RESULT.md) · [PR #146](https://github.com/armydoyun/sudoku/pull/146) 병합 |
 | SAVE-01D2 | 제품 저장 비용 실측 및 판정 · 안전성이 확인된 최적화만 조건부 | [독립 평가](../SAVE_01D2_RESULT.md) · [PR #147](https://github.com/armydoyun/sudoku/pull/147) · Chromium에서 확인한 범위를 초기 적용 후보로 권고. 절대 기록 비용과 대상 환경 승인 대기 |
-| SAVE-01D3 | 기존 디자인 시스템의 저장 상태·복구·전환 UX | D1 파일 계약·D2 적용 후보 뒤 시작 |
+| SAVE-01D3 | 기존 디자인 시스템의 저장 상태·복구·전환 UX | [설계](../SAVE_01D3_DESIGN.md) · [Draft PR #148](https://github.com/armydoyun/sudoku/pull/148) · R0~R2(상태 표시·복구 자료 받기) 구현. 전환 흐름 등 R3 이후는 지시 미수신 |
 | SAVE-01D4 | 비활성 조건의 실제 진입 통합 및 독립 검증 | D1~D3 검토 뒤 시작 |
 | SAVE-01E | 대상 환경의 실제 활성화와 배포 검증 | D4 통과 및 최종 사용자 승인 대기 |
 

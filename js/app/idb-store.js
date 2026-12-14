@@ -18,6 +18,18 @@ import { KEYS, parseStored } from "./storage.js";
 // The durable record of an operation is gone, revoked or unreadable: its writer cannot be told whether it committed,
 // and a recovery decision may have discarded it on purpose. Never re-plan from memory; the user reloads.
 const EVIDENCE_LOST = new Set(["revoked", "evidence-missing", "evidence-corrupt", "evidence-epoch", "evidence-owner"]);
+// Revalidation failures that show the stored authority no longer agrees with this document (not just a failed read).
+const AUTHORITY_CHANGED = new Set([
+  "late-legacy",
+  "marker-changed",
+  "migration-source",
+  "epoch",
+  "missing-head",
+  "partial-head",
+  "schema",
+]);
+// Typed causes of a definite write failure that the UI may explain. Anything else stays an ordinary failure.
+const KNOWN_CAUSES = new Set(["quota", "evidence-full"]);
 
 /**
  * @param {Authority} authority
@@ -49,11 +61,26 @@ export function createIdbStore(authority, tab, revalidate) {
   let added = 0;
   let unavailable = false;
   let reloadRequired = false;
+  /** @type {"authority" | "evidence"} why a reload became required (read-only report; never grants anything) */
+  let reloadCause = "evidence";
+  /** @type {"quota" | "evidence-full" | null} typed cause of the latest definite write failure */
+  let failure = null;
   let restoreGeneration = 0;
   let validatedGeneration = 0;
   let onQuarantined = () => {};
   /** @type {SaveStatus} */
   let last = "clean";
+  let lastDetail = "";
+  /** @type {{ intent: Intent, code: string | null } | null} typed code of the latest failed run (read-only report) */
+  let lastError = null;
+  /**
+   * What the latest retry() found out about the unknown job it confirmed (display only; never grants anything):
+   * committed = its own record proves it was saved · revoked = a recovery decision discarded it · evidence-lost = its record
+   * is missing/damaged/foreign, so nobody can tell · authority = the stored authority no longer agrees with this document ·
+   * unfinished = confirmed but not saved (or not settled into this tab). `unknown` clearing alone proves none of these.
+   * @type {{ kind: "committed" | "revoked" | "evidence-lost" | "authority" | "unfinished" } | null}
+   */
+  let confirmation = null;
 
   const status = () =>
     reloadRequired || unavailable
@@ -65,10 +92,17 @@ export function createIdbStore(authority, tab, revalidate) {
           : busy || active.size || needsRevalidation()
             ? "dirty"
             : "clean";
+  // The coarse status hides which known cause is behind a failure. A change of that cause is also a change of what
+  // the screen shows, so it is announced with the same listener (no second event channel). Repeats stay silent.
+  // Whether anything is waiting is part of it: a leave warning is attached exactly while unsaved work exists.
+  const detailKey = () =>
+    `${unknown !== null}|${reloadRequired ? reloadCause : ""}|${unavailable ? "unavailable" : failure}|${waiting.size > 0}`;
   const notify = () => {
     const next = status();
-    if (next === last) return;
+    const detail = detailKey();
+    if (next === last && detail === lastDetail) return;
     last = next;
+    lastDetail = detail;
     for (const listener of listeners) listener(next);
   };
   const needsRevalidation = () => restoreGeneration !== validatedGeneration;
@@ -107,7 +141,10 @@ export function createIdbStore(authority, tab, revalidate) {
         return head;
       } catch (error) {
         unavailable = true;
-        if (restored) reloadRequired = true;
+        if (restored) {
+          reloadRequired = true;
+          if (AUTHORITY_CHANGED.has(error?.code)) reloadCause = "authority";
+        }
         throw error;
       } finally {
         notify();
@@ -256,6 +293,7 @@ export function createIdbStore(authority, tab, revalidate) {
               if (unknown === intent) unknown = null;
               if ((settled && !reloadRequired) || !owner) release(intent);
               unavailable = false;
+              if (settled) failure = null;
               if (added !== beforeAdded) queueMicrotask(onQuarantined);
               return {
                 result: settled ? "ok" : "failed",
@@ -267,6 +305,8 @@ export function createIdbStore(authority, tab, revalidate) {
               if (intent.operation.state === "unknown" || (unknown === intent && intent.connection !== authority)) {
                 unknown = intent;
               } else if (unknown === intent) unknown = null;
+              failure = KNOWN_CAUSES.has(error?.code) ? error.code : null;
+              lastError = { intent, code: typeof error?.code === "string" ? error.code : null };
               if (EVIDENCE_LOST.has(error?.code)) {
                 reloadRequired = true;
                 notify();
@@ -333,12 +373,29 @@ export function createIdbStore(authority, tab, revalidate) {
   let retrying = null;
   const retry = () =>
     (retrying ??= (async () => {
+      confirmation = null;
       if (reloadRequired || needsRevalidation()) return false;
       const uncertain = unknown;
       if (uncertain) {
         const job = uncertain.owner;
-        if (job) settle(job, await job.run());
-        else await uncertain.run();
+        lastError = null;
+        /** @type {string} */
+        let outcome;
+        if (job) settle(job, (outcome = await job.run()));
+        else outcome = (await uncertain.run()).result;
+        const code = lastError?.intent === uncertain ? lastError.code : null;
+        confirmation = {
+          kind:
+            outcome === "ok"
+              ? "committed"
+              : code === "revoked"
+                ? "revoked"
+                : EVIDENCE_LOST.has(code ?? "")
+                  ? "evidence-lost"
+                  : AUTHORITY_CHANGED.has(code ?? "")
+                    ? "authority"
+                    : "unfinished",
+        };
         if (unknown || reloadRequired) return false;
       }
       for (const job of [...waiting.values()]) {
@@ -463,6 +520,22 @@ export function createIdbStore(authority, tab, revalidate) {
     },
     get recovery() {
       return reloadRequired ? "reload-required" : unknown && !unknown.owner ? "unconfirmed" : null;
+    },
+    /**
+     * Read-only account of what the facade already knows, for display only. It grants no permission: writes are still
+     * decided by `held`, `retry` and the guards. `cause` comes from typed error codes, never from message text.
+     */
+    get detail() {
+      return Object.freeze({
+        unconfirmed: unknown !== null,
+        reload: reloadRequired ? reloadCause : null,
+        revalidating: needsRevalidation(),
+        cause: unavailable ? /** @type {const} */ ("unavailable") : failure,
+      });
+    },
+    /** Result of the latest retry()'s confirmation of an unknown job (null when there was none). Display only. */
+    get confirmation() {
+      return confirmation && Object.freeze({ ...confirmation });
     },
     get waitingIds() {
       return [...new Set([...waiting.keys(), ...active.keys(), ...(unknown?.owner ? [unknown.owner.id] : [])])];
