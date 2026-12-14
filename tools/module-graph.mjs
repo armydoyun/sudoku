@@ -460,7 +460,8 @@ export const loadRepo = (root = ROOT) => {
   const graph = analyze({ files });
   for (const w of graph.workerUrls) entries.push({ file: w.to, via: `Worker 주소(${w.from}:${w.line})` });
   // esbuild 진입점: 공개 배포본(js/bundle.js)과 비공개 검증 build(js/bundle-d4.js, SAVE-01D4). 둘 다 필수다 — 없으면 missingEntries
-  for (const file of ["js/bundle.js", "js/bundle-d4.js"]) entries.push({ file, via: "esbuild 진입점(tools/build.mjs)" });
+  for (const file of ["js/bundle.js", "js/bundle-d4.js"])
+    entries.push({ file, via: "esbuild 진입점(tools/build.mjs)" });
   const { reaches, missingEntries } = entryReaches(graph, entries);
   const result = { ...graph, reaches, workerUrls: graph.workerUrls, missingEntries };
   return { files, entries, result };
