@@ -187,3 +187,53 @@ R4(저장 방식 전환 UX) 이후는 이 PR에서 구현하지 않는다. 조�
 - 재현: 다른 탭의 트랜잭션이 저장 칸을 붙들게 해 저장 작업을 `dirty`로 붙잡아 두고(결정적) 리스너 수를 세면 0이었다. `syncGuard()`를 early return 뒤로 되돌리면 새 시험이 실패한다.
 - 고침: `show()`의 첫 줄에서 `syncGuard()`를 부르고(표시 갱신과 분리), early return은 표시 갱신만 건너뛴다. 계약: 저장 작업 시작 — 위험이 있으면 등록 · 성공 — 해제 · 실패·재시도 중·결과 불명 — 유지 · 정상 — 없음 · 재열기 확정 — 페이지가 닫히기 전에 해제. 정상 입력도 저장이 진행되는 짧은 동안은 붙었다가 성공하면 떨어진다(`add`→`remove`).
 - 시험: 저장 중 등록(`add`)·성공 뒤 해제(`remove`), 실패 뒤 유지·재시도 중 유지(`remove` 없음)·결과 불명 유지, 재열기 확정 시 `pagehide` 시점 해제, 정상 상태 0개. 모두 실제 `addEventListener`/`removeEventListener` 호출 수를 센다. 브라우저가 종료 경고를 실제로 표시하는지는 환경에 따르며 보장하지 않는다. BFCache 보호와 `pagehide` 저장 기회는 건드리지 않았다.
+
+## 12. R4 — 명시적 저장 방식 전환 UX (검토 HEAD `d96c14a`)
+
+범위: 옛 방식(localStorage)으로 시작한 문서에서 사용자가 직접 새 방식(IDB)으로 옮기는 순서와 화면. **시험 전용 조립에서만** 진입이 있고(`tests/browser/helpers/save-product.mjs`의 `requestSwitch`), 공개 제품은 진입이 없으며 IDB를 열지 않고 옛 권위 그대로다. 새 저장 권위·marker·원문 대조 규칙·저장 스키마는 만들지 않았고 `migrateSave`(독점 lease·재스캔·원문 대조·초기화·독립 재독·marker 검증)와 `startSave`(시작 판정)를 그대로 쓴다.
+
+### 12.1 구성
+
+| 층 | 파일 | 책임 |
+| --- | --- | --- |
+| 순서·분류(화면 없음) | `js/app/save-switch.js` | `switchReadiness`(정산 상태) · `captureSwitchSource`/`sourceUnchanged`(전환 원본 파일 글·변화 대조) · `runSwitch`(확정 뒤 순서와 결과 분류) · `migrationFileName` |
+| 화면 | `js/ui/save-switch.js`, `index.html #save-switch` | 안내 → 정산 확인 → 원본 파일 받기 → 보관 확인 → `confirmButton` 두 번 눌러 확정 → 결과. 문구 함수 `describeReady`·`describeBlocked`·`describeSwitchResult`는 순수 함수 |
+| 진입 | `js/ui/dialogs.js` `backupSection`의 `onSwitch`(있을 때만 `#backup-switch`) · `js/main.js` `requestSwitch`(시험 조립이 채움) | 기록 → 백업 영역 |
+| 세션 정지 | `js/ui/save-status.js` `retire()` | 닫은 세션의 상태 창·경고·이탈 경고를 거둔다 |
+
+### 12.2 정산 경계(새 편집과 쓰기 접수의 경계)
+
+- 정산 확인(`switchReadiness`)은 미저장 · 결과 불명 · 저장 중 · 충돌 중 하나라도 있으면 보류한다. 미확정·미저장을 성공으로 합성하거나 버리지 않고, 화면에는 이유와 저장 상태 창으로 가는 길만 둔다. 이 상태에서는 원본 파일 받기·확정이 모두 막힌다.
+- 확정 직후의 두 단계 — (1) 받아 둔 원본이 지금 저장 자료와 같은가 (2) 정산 상태 재확인 + `session.leave()` + `saveStatus.retire()`("seal") — 는 **하나의 동기 구간**이다(`await` 없음). 그 사이 새 쓰기가 접수될 틈이 없다. (1)·(2)가 실패하면 세션은 손대지 않은 채 `blocked`로 돌아온다(원본이 바뀌었으면 확인을 버리고 새 파일을 요구한다).
+- 이후 `started.close()`로 협력 lease를 반납한다(이때 옛 저장소의 `writeLease`가 취소된다). 닫은 세션의 늦은 쓰기는 `leaving`(R3A `gated`는 IDB 쪽) **그리고** 취소된 `writeLease`로 거절된다 — 옛 방식 store의 `transaction`·`keep`이 `failed`를 돌려주고 저장소에 닿지 않음을 시험이 직접 확인한다(성공·사전 실패·사후 실패·보류 모두).
+
+### 12.3 원본 파일과 보관 확인
+
+- 파일은 기존 `exportMigrationSource()`가 만든 `{ "format": 1, "raw": { …저장 자료 전체의 원문 … } }`이다. 이름은 `sudoku-migration-source-YYYY-MM-DD.json`. 일반 백업(`data`·`app`), 복구 파일(`format: "sudoku-recovery"`)과 이름·모양이 다르고, 복구 파일 읽기(`readRecoveryFile`)는 이 파일을 받아들이지 않는다.
+- "내려받기 요청"과 "파일이 보관됨"은 다르다. 앱은 요청만 알 수 있으므로 별도로 **"받은 파일을 따로 보관했어요"**를 직접 켜야 확정할 수 있다(요청이 실패하면 이 확인 자체가 막힌다). 받은 파일을 다시 골라 글자까지 같은지 비교하는 확인(`받은 파일 확인(선택)`)은 있되 필수는 아니다.
+- 파일을 받은 뒤 저장 자료의 값 또는 키 목록이 달라지면(같은 문서·다른 문서 모두) 이전 확인을 모두 버리고 새 파일을 요구한다 — 화면 갱신 전에 확정을 눌러도 확정 직전 동기 구간에서 다시 대조해 `blocked`.
+- 확정 전 취소(취소 버튼·Esc·닫기)는 받아 둔 확인을 버릴 뿐 문서·세션·상태 창·쓰기 권한을 바꾸지 않는다(시험: 쓰기 0·IDB open 0·이후 같은 세션이 옛 방식으로 계속 저장).
+
+### 12.4 확정 순서
+
+`confirmButton`(두 번 누름) → ① 원본 변화 대조 + ② 정산 재확인 + 세션 닫기(동기) → ③ 협력 lease 반납 → ④ `migrateSave({ confirmed: true, backup: 받은 원본 글 그대로 })` → ⑤ `startSave`의 실제 판정. ④의 `migrated` 반환만으로는 성공이라고 하지 않고, 새 시작 관측이 `idb`일 때만 "바꿨어요"를 말한다(연결은 바로 닫는다). 반복 누름은 `busy`로 한 번만 받아들이고 `leave`·marker 쓰기도 한 번이다(시험).
+
+### 12.5 결과 분류 — 초기화 전과 후
+
+- **초기화 전**(`migrateSave`의 `confirmation-required`·`lock-unavailable`·`source-format`·`legacy-active`·`existing-evidence`·`source-changed`·`lock`·`inspect`·`source`): 새 시작 관측(`startSave`)을 한다. 관측이 옛 방식 후보이면 `resume` — 새 문서로 다시 열 수 있다(관측이 얻은 lease는 다시 열기 때 반납). 이미 새 방식이면 `other-switched`, 읽기 전용 보류이면 before-init 보류(복구 자료 받기만).
+- **초기화 후·알 수 없음**(`initialize`·`verify`·`marker`와 목록에 없는 이유·`migrateSave` 예외·시작 판정이 `idb`가 아님): 되살리지 않는다. 새 관측도 하지 않고 D 읽기 전용 보류다(복구 자료 받기만, 새 판 놀이 없음). 목록에 없는 이유를 초기화 전으로 보지 않는 보수적 분류다.
+- 금지(코드와 시험 모두): 닫은 세션 되살리기 · 자동 옛 방식 fallback · DB·marker 삭제 · 새 ID로 재실행. 시험이 `deleteDatabase`·`localStorage.removeItem/clear`·IDB 쓰기 0, marker 쓰기 시도 1회를 직접 센다.
+- 결과를 보여 준 뒤 창은 닫을 수 없고(Esc·닫기 막음) "다시 열기"만 남는다.
+
+### 12.6 시험
+
+- 단위 `tests/unit/save-switch.test.mjs` 11건: 원본 정확성·형식·파일명 · 정산 보류 사유 · 닫기 전 차단 · 순서(seal→반납→migrate→start→idb 닫기) · 정확한 원본 전달 · `migrated`지만 시작 판정이 idb가 아닌 경우 · 사전 실패 세 갈래 · 사후 실패는 `start` 미호출 · 반납 실패 · 문구.
+- 브라우저 `tests/browser/save-switch.test.mjs` 14건(실제 클릭·다운로드): 안내 문구와 취소 · 미저장 차단 · 결과 불명 차단 · 정확한 원본 파일(독립 파싱, 일반 백업·복구 파일과 구분) · 파일 생성 실패와 보관 확인 없음 · 값·키 변화 세 경우 무효화 · 다른 협력 탭이 열려 있을 때 보류(DB·marker 없음, 원문 불변, lease 반납) · 성공(DB·marker·이동 원본이 받은 파일과 같음, 실제 `startSave`가 idb, localStorage 쓰기는 marker 1회, 옛 자료 그대로) · 사전 실패 후 안전한 재시작 · 초기화 전 증거로 읽기 전용 · 초기화 후 marker 쓰기 실패(DB·옛 자료 유지, 삭제·재시도 없음, 이후 실제 시작 판정 hold) · 반복 누름 · 일반 백업 회귀 · 공개 제품(진입 없음·IDB open 0).
+
+### 12.7 남은 한계
+
+- 다른 문서(탭·설치 앱·예전에 내려받은 HTML)가 정말 닫혔는지는 브라우저 API로 증명할 수 없다. 협력하는 현재 문서는 Web Locks의 배타 lease로 감지해 `legacy-active`로 멈추지만 협력하지 않는 오래된 문서는 감지하지 못한다 — 안내 문구가 이를 숨기지 않는다.
+- 내려받기 요청은 파일이 보관됐다는 증거가 아니다(직접 확인과 선택적 재선택 비교뿐).
+- "다시 열기"는 새 문서로 시작하며(시험 조립에서는 `location.reload`), 옛 세션을 이어 쓰지 않는다. 초기화 후 보류에서 자동 복구·강제 인수는 없다(범위 밖).
+- 결과 불명 상태의 **미확정 작업**(`unconfirmed`)은 옛 방식 store에서 만들기 어려워 브라우저 시험은 `reopenRisk`를 대체해 차단 경로를 확인했다(진짜 상태 생성은 IDB 세션 시험이 맡는다).
+- 실제 제품 활성화(D4/E)·R5·R6은 하지 않았다.
