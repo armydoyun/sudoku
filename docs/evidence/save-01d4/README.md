@@ -1,0 +1,19 @@
+# SAVE-01D4 D4-1/D4-2 재실행과 원자료
+
+결과와 판단은 [설계 §12](../../SAVE_01D4_DESIGN.md)에 있다. 모든 측정은 비공개 D4 build(`deploy-d4/index.html`)를 격리된 localhost origin(`127.0.0.1`, 시험마다 새 브라우저 컨텍스트)에서 연다. 실제 사용자 자료가 있는 origin은 쓰지 않았다.
+
+```sh
+npm run build:d4
+node tools/save-d4-measure.mjs deploy-d4/index.html 20 > startup-measure.json
+node --test tests/browser/save-d4.test.mjs | grep -o "D4-EVIDENCE.*" > d4-evidence.txt
+```
+
+| 파일 | 내용 |
+|---|---|
+| `startup-measure.json` | 단독 실행 20회. 새 프로필에서 legacy lease 요청→획득(`leaseWaitMs`), `data-screen` `starting`→`menu`(`decideMs`), `menu` 전 저장 쓰기 수(LS set/remove/clear, IDB put/add/delete) |
+| `startup-measure-loaded.json` | 같은 측정을 전체 browser 시험과 동시에 돌린 20회(부하 아래). 측정 스크립트를 `tools/`로 옮기기 전 같은 내용의 임시본으로 잰 값이다 |
+| `d4-evidence.txt` | `save-d4.test.mjs`가 내는 `D4-EVIDENCE` 진단 줄: `legacy-start`, `hold-marker-only`, `timeout`, `idb-start`(Q6 prepare·commit·noop·head put·데이터 변경), `idb-persisted-pagehide` |
+
+- 백분위수는 최근접 순위다. 20개 표본의 p95는 관측치 하나다.
+- 시간은 `performance.now()` 기준 페이지 안 값이고, 쓰기 수는 원형 메서드를 감싸 센 호출 수다. 호출이 실제로 영속됐는지는 따로 판정하지 않는다(시험은 기록 뒤 원문·head를 직접 읽어 대조한다).
+- 환경: Linux 컨테이너, Playwright Chromium 158.0.8127.88. Firefox·WebKit·모바일·별도 hostname Pages는 측정하지 않았다.

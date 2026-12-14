@@ -4,11 +4,12 @@
 |---|---|
 | Task | SAVE-01D4 D4-1 + D4-2 — 실제 제품 시작 조립 및 읽기 전용 Hold 통합 |
 | 기준 main | `a58e50125f7e366b0d9727cf5b7fa95b921c05c7` · PR #150(D4-0 조사) 병합 |
-| 브랜치 / PR | `claude/youthful-einstein-9ejgyu` · Draft PR(번호는 첫 push 뒤 기록) · 자동 병합 금지 |
-| 상태 | **CP-a~c 첫 구현 커밋**(인계 모듈·main.js seam·`bundle-d4.js`/`startup-d4.js`·`build:d4`·hold 화면). 정식 시험(CP-e)은 Draft PR 뒤 진행 |
+| 브랜치 / PR | `claude/youthful-einstein-9ejgyu`(권장 이름 대신 세션 push 제한 브랜치) · [PR #151](https://github.com/armydoyun/sudoku/pull/151) Draft · 자동 병합 금지 |
+| 상태 | **CP-a~e 구현·시험 완료, 조율자 검토 대기.** 실제 `deploy-d4` 산출물에서 시작 경계 1~9·실제 전환·데이터 동등성·hold 화면 3크기 통과. 결과·계측·미시험 환경: [설계 §12](../SAVE_01D4_DESIGN.md) · [원자료](../evidence/save-01d4/README.md) |
 | 구현 경계 | 인계 모듈 `js/app/startup-handoff.js`(실행 import 0) · 공개 `takeStartup()` = `null` → 기존 `createStore` · 비공개는 `expectStartup()` 뒤 인계 없으면 예외(LS 경로로 떨어지지 않음) · `previewRecovery`·저널 복구는 `store.kind === "legacy"`일 때만 |
 | 비공개 build | `npm run build:d4` → `deploy-d4/index.html`(iife·es2020, top-level await 없음). Pages workflow·CI 산출물에 넣지 않는다. 시작 제한 10초(`START_LIMIT_MS`), 판정 뒤 타이머 해제 |
-| 다음 | CP-d 전환 실제 검증 → CP-e 계측·회귀 시험 → 문서(설계 §12 결과·기능 지도·계약 색인·디자인 시스템) |
+| 계측 | lease 대기 중앙 1.3 ms(최대 4.4, 부하 아래 최대 24.3) · 판정 중앙 33.9 ms · 판정 전 쓰기 0 · IDB 시작 prepare 1·noop 1·head put 0 · 시간 초과 10,002 ms. Q4 제안: 10초 유지 |
+| 다음 | 조율자 검토·병합 판단. D4-3(BFCache)·D4-4(M1~M5)·D4-5는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | D4-3(BFCache 상세)·D4-4(M1~M5)·D4-5 · 공개 저장 권위 활성화 · marker/schema 변경 |
 
 ## 직전 작업 · SAVE-01D4 D4-0 (병합 완료, PR #150)

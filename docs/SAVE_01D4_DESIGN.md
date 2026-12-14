@@ -1,6 +1,6 @@
 # SAVE-01D4 — 실제 시작 통합 및 독립 검증 설계
 
-상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · D4-1/D4-2 구현은 조율자 추가 승인 대기 · 실제 저장 권위 활성화 미승인  
+상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 Draft)** · D4-3~D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
 기준 main: `cc748223f25180968df6af84e6aa7f3db5c45b81` (SAVE-01D3 / PR #148 병합)  
 선행: SAVE-01A~D3 병합 완료  
 목표: 이미 구현된 저장 엔진을 실제 제품 시작 조립과 문서 생명주기에 연결할 수 있는지, 공개 저장 권위를 비활성으로 유지한 별도 검증 산출물에서 입증한다.
@@ -262,7 +262,68 @@ D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. �
 | Q7 build 계약 시험 | 새 D4 entry를 기존 build·module contract 시험의 필수 진입점 목록에 추가한다(허용 목록 완화 아님). 공개 번들의 IDB 관련 금지 문자열, migration 코드 비노출, `window.test*` 계열 전역 비노출, 공개 시작 경로의 IDB open 0회 검사는 그대로 둔다. |
 | Q8 초기화 실패 시험 | 보고서 §9.4의 M1~M5는 D4-4에서 구현·실행한다. A 정책의 안전성 종료 조건이므로 E 활성화 전 반드시 완료한다. 기존 시험을 제거하거나 단언을 완화하지 않는다. |
 
-다음 작업: **D4-1 + D4-2**(시작 조립·hold). 조율자의 추가 승인 전에는 구현을 시작하지 않는다.
+다음 작업: D4-1 + D4-2는 §12에 결과를 기록했다. D4-3·D4-4·D4-5는 조율자 별도 승인 전 시작하지 않는다.
+
+## 12. D4-1/D4-2 구현 결과 (PR #151, Draft)
+
+기준 main `a58e50125f7e366b0d9727cf5b7fa95b921c05c7`(PR #150 병합, main CI 성공). 브랜치는 세션 push 제한 때문에 권장 이름(`feature/save-01d4-startup`) 대신 `claude/youthful-einstein-9ejgyu`를 썼다. 원자료와 재실행 명령: [evidence/save-01d4](evidence/save-01d4/README.md).
+
+### 12.1 구현한 경계 (사실)
+
+| 항목 | 구현 |
+|---|---|
+| 인계 모듈 | `js/app/startup-handoff.js` — 실행 import 0(타입만). 상태 `public → waiting → ready → closed`. `takeStartup()`은 공개에서 `null`, 비공개에서 인계 전이면 **예외**(공개 localStorage 경로로 조용히 떨어지지 않음). 한 번만 꺼낼 수 있고 늦은·중복 인계는 거절 |
+| `main.js` seam | `const startup = takeStartup(); const store = startup?.store ?? createStore(…)` 한 줄과, `startup`이 있을 때 `requestRecovery`·`requestSwitch`를 인계 콜백으로 바꾸는 블록. `previewRecovery`·저널 복구는 `store.kind === "legacy"`일 때만. 함수화·중복 조립·adapter 없음 |
+| 비공개 진입점 | `js/bundle-d4.js`(Worker 분기 유지, `currentScript`를 비동기 전에 포착) → `js/startup-d4.js`의 `startD4(() => import("./main.js"))`. `npm run build:d4` → `deploy-d4/index.html`(iife·es2020, top-level await 없음). Pages workflow·CI 업로드에 넣지 않음, `--pages --d4`는 실패 |
+| 시작 제한 | `START_LIMIT_MS = 10_000`. 문서 수명 signal과 분리된 제한 signal을 `AbortSignal.any`로 합쳐 `startSave`에만 넘기고, 판정 즉시 타이머를 지운다(lease 수명에 묶이지 않음). 초과 → hold(`stalled`/`timeout`), 자동 fallback·재획득 없음 |
+| pagehide | 시작부터 capture로 관측. 판정 전 → 시작 취소(`cancelled`, 늦은 결과는 닫고 조립하지 않음). legacy 실행 중 → 수명 abort로 lease 반납(C1). idb 실행 중 persisted → `requireRevalidation()` |
+| Hold | `data-screen="hold"`, main.js 조립 0. `#start-panel`(제목·설명)과 기존 `mountSaveStatus({ store: null, hold })` 재사용. 가능한 일: 상태 정보, 출처별 복구 보기·복구 파일 받기(읽기 전용, 이미 abort된 signal에 막히지 않음), 정책상 허락될 때 다시 열기(`mismatch`는 D3 정책대로 다시 열기 없음). 새 hold 원인 `stalled`(timeout·cancelled·startup-error·assembly) |
+| 전환 | 비공개 진입점의 `switcher` 콜백이 `mountSaveSwitch` + 실제 `runSwitch`·`migrateSave`를 연결한다(legacy에서만). 성공 경로 시험은 IDB 레코드를 직접 만들지 않는다 |
+| 계약 시험 | `module-contracts`: 두 bundle을 필수 진입점으로, 비공개 전용 모듈(PRIVATE_ONLY)에 `main.js`·공개 bundle이 닿으면 실패, 인계 모듈 실행 import 0. 금지 규칙은 그대로(완화 없음) |
+
+### 12.2 실행한 시험
+
+- unit: `startup-handoff`(5), `module-contracts`·`module-graph`(진입점 추가 사례 포함), `build`(D4 분리·Pages 비포함·`--pages --d4` 실패).
+- browser: `tests/browser/save-d4.test.mjs` — 실제 `deploy-d4` 산출물을 격리 localhost origin에서 연다.
+  - 시작 경계 1~9: 판정 전 쓰기 0(LS·sessionStorage·IDB put/add/delete·DB 생성) · lease 하나·store 하나 · hold에서 일반 조립 0·링크 미실행·키 입력 무반응 · hold에서 LS set/remove·IDB 영속 쓰기·DB 생성 0 · sessionStorage 변경 0 · 취소·시간 초과·늦은 결과 차단 · 10초 넘게 쓰기 권한 유지 · 시간 초과 뒤 복구 파일 받기 · Worker 안에서 시작·조립 없음.
+  - 전환·동등성: 실제 전환 UI → 새 문서가 IDB로 시작, 설정·기록·라이브러리·현재 판·백업 v1/v2·원문·marker·source·head·revision 대조, 링크·Worker, persisted pagehide 뒤 head put 0.
+  - hold 화면 1280·390·320px: 가로 넘침 0, 버튼 가운데 맞춤, 머리글 자리 유지, Tab 순서는 `#save-alert`·`#start-status`뿐.
+- 기존 회귀: main.js 문자열을 바꾸는 시험 helper 두 곳(`tests/browser/helpers/save-product.mjs`, `save-authority.test.mjs`의 `useProductIdb`)은 앵커만 새 seam으로 옮겼다. 단언은 그대로이고 `takeStartup()` 선행을 추가로 단언한다.
+- 공개 회귀: 공개 시작 IDB open 0·IDB/migration 문자열 비노출·`window.test*` 비노출 시험은 그대로 통과.
+
+### 12.3 계측 (Chromium 158, 격리 localhost, 한 컨테이너)
+
+| 지표 | 값 |
+|---|---|
+| legacy lease 대기(20회, 단독 실행) | 최소 1.0 · 중앙 1.3 · p95 4.3 · 최대 4.4 ms |
+| `starting` → `menu` 판정(20회, 단독 실행) | 최소 31.7 · 중앙 33.9 · p95 40.4 · 최대 47.8 ms |
+| 같은 측정, 전체 browser 시험과 동시 실행(부하) | lease 대기 중앙 1.2 · 최대 24.3 ms · 판정 중앙 55.9 · 최대 109 ms |
+| 판정 전 쓰기 | 0 (20회 모두) · 첫 화면 뒤 1초 안 쓰기 0 |
+| hold(marker만) | IDB 탐색 open 2 · DB 생성 0 · 쓰기 0 |
+| 시간 초과 | `starting` 뒤 10,002 ms에 hold (lease 요청은 33 ms) |
+| IDB 시작(Q6) | 첫 화면까지 쓰기 0 · prepare 1 · commit 0 · noop 1 · head put 0 · LS 0 · sessionStorage 0 · head revision 변화 없음(데이터 변경 없음) |
+| IDB persisted pagehide | 뒤따르는 put 0 |
+
+`preserveLegacySaves()`의 시작 intent(prepare → noop)는 현 프로토콜 그대로 두었다(최적화하지 않음).
+
+**Q4 최종값 제안: 10초 유지.** 정상 대기는 부하 아래서도 최대 24.3 ms라 10초는 400배 넘는 여유다. 다른 탭의 전환(배타 lease) 중 실제 대기 시간은 측정하지 않았다 — D4-4에서 M1~M5와 함께 잰다.
+
+### 12.4 공개 산출물 차이
+
+바이트 동일은 요구 사항이 아니다. `deploy/index.html` 478.3 KB(a58e501) → 479.2 KB.
+
+- 의도한 차이: `takeStartup`과 그 오류 문자열, `main.js` seam(`startup` 분기), `css/shell-home.css`의 starting/hold 규칙(공용 CSS), `save-view.js`의 `stalled` 글(공유 모듈이라 공개에도 들어감).
+- 공개에 들어가지 않음: `expectStartup`·`handStartup`(tree-shake), `startup-d4.js`, 전환·IDB·migration 모듈.
+- 불필요한 차이: 확인한 것 없음.
+
+### 12.5 시험하지 않은 환경과 남은 위험
+
+- 미시험: Firefox·WebKit, 모바일 기기, 설치(PWA), 네이티브 BFCache 왕복(D4-3), 초기화 실패 M1~M5(D4-4), 별도 hostname Pages(Q3 — 별도 origin 미확보, **미완료**), 화면 읽기 프로그램.
+- 남은 위험:
+  - 조립 실패(`assembly`) 경로는 main.js가 일부 조립한 뒤 hold로 가므로 저장 상태 창이 두 번 장착될 수 있다. 시험에서 이 경로를 일으키지 않았다.
+  - R10, D5는 D4-0 보고서의 한계 그대로다.
+  - 계측은 한 컨테이너·한 브라우저의 소표본이다.
+
 
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8
