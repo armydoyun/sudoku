@@ -31,6 +31,10 @@
 
 [SAVE_01_RESULT.md](SAVE_01_RESULT.md) — C0~C8 독립 검증, 원자료, 재현된 복귀 경합, 검증 PR·제품 활성화 판정.
 
+## SAVE-01D4
+
+[SAVE_01D4_DESIGN.md](SAVE_01D4_DESIGN.md) — 실제 제품 시작 조립·읽기 전용 보류·BFCache/다중 탭 경쟁·비공개 검증 산출물의 D4 설계. D3 병합 후, 실제 권위 활성화(E) 이전 단계.
+
 ## AICO
 
 [AICO_01_BLUEPRINT.md](AICO_01_BLUEPRINT.md) — AI 문맥·인수인계 개선 설계.
