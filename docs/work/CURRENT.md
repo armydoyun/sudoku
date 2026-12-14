@@ -2,16 +2,24 @@
 
 | 항목 | 값 |
 |---|---|
-| Task | SAVE-01D4 D4-1 + D4-2 — 실제 제품 시작 조립 및 읽기 전용 Hold 통합 |
+| Task | SAVE-01D4 D4-1/2A — 시작 조립 실패 경계 보완(조율자 CONDITIONAL 후속, 검토 HEAD `f5eea3b`) |
 | 기준 main | `a58e50125f7e366b0d9727cf5b7fa95b921c05c7` · PR #150(D4-0 조사) 병합 |
 | 브랜치 / PR | `claude/youthful-einstein-9ejgyu`(권장 이름 대신 세션 push 제한 브랜치) · [PR #151](https://github.com/armydoyun/sudoku/pull/151) Draft · 자동 병합 금지 |
-| 상태 | **CP-a~e 구현·시험 완료, 조율자 검토 대기.** 실제 `deploy-d4` 산출물에서 시작 경계 1~9·실제 전환·데이터 동등성·hold 화면 3크기 통과. 결과·계측·미시험 환경: [설계 §12](../SAVE_01D4_DESIGN.md) · [원자료](../evidence/save-01d4/README.md) |
-| 구현 경계 | 인계 모듈 `js/app/startup-handoff.js`(실행 import 0) · 공개 `takeStartup()` = `null` → 기존 `createStore` · 비공개는 `expectStartup()` 뒤 인계 없으면 예외(LS 경로로 떨어지지 않음) · `previewRecovery`·저널 복구는 `store.kind === "legacy"`일 때만 |
-| 비공개 build | `npm run build:d4` → `deploy-d4/index.html`(iife·es2020, top-level await 없음). Pages workflow·CI 산출물에 넣지 않는다. 시작 제한 10초(`START_LIMIT_MS`), 판정 뒤 타이머 해제 |
-| 계측 | lease 대기 중앙 1.3 ms(최대 4.4, 부하 아래 최대 24.3) · 판정 중앙 33.9 ms · 판정 전 쓰기 0 · IDB 시작 prepare 1·noop 1·head put 0 · 시간 초과 10,002 ms. Q4 제안: 10초 유지 |
-| 검증 | 로컬: lint·typecheck·format:check · unit 668/668 · browser 406/406 · build·build:pages·build:d4. PR CI(`911bf6b`) all checks pass 성공 |
-| 다음 | 조율자 검토·병합 판단. D4-3(BFCache)·D4-4(M1~M5)·D4-5는 별도 승인 전 시작하지 않는다 |
-| 범위 밖 | D4-3(BFCache 상세)·D4-4(M1~M5)·D4-5 · 공개 저장 권위 활성화 · marker/schema 변경 |
+| 상태 | **P1-8 수정·시험 완료, P2-6 조사 기록, 조율자 검토 대기.** Q4 10초 승인됨 |
+| P1-8 | main.js가 세션 직후 `startup.recovery`, 저장 상태 창 직후 `startup.mounted`로 알린다. 조립이 멈추면: 옛 창을 먼저 물리고(retire + 요소 교체) `session.leave()`, legacy lease 반납. IDB 연결은 닫지 않아 이미 받은 작업이 제 결과로 끝난다. 그 뒤 보류 원인 `assembly`(지점 기록)·화면 고정·링크/뒤로 가기 차단. 자동 reload·fallback·재획득 없음 — [설계 §12.6](../SAVE_01D4_DESIGN.md) |
+| 시험 | 실제 `deploy-d4`에 시험 쪽 장애 주입 5개(인계 전·세션 뒤·창 뒤 IDB·맨 끝 legacy/IDB). 실패 뒤 새 prepare·head put·LS 쓰기 0, 실패 전 접수 intent는 `pending → noop → 정리`, 창 한 벌·옛 알림 0, 재진입 0, 복구 파일 실제 다운로드. 변이 8/8 검출 |
+| P2-6 | `reloadApp()`에 close를 더하지 않는다(IDB `close()`는 진행 작업을 멈춘다). 폐기와 다시 열기의 차이는 `leave()` 하나 — [설계 §12.7](../SAVE_01D4_DESIGN.md). 해제 시 진행 중 IDB transaction의 결과는 D4-3 |
+| 검증 | lint·typecheck·format:check · unit 669/669 · browser 411/411 · build·build:pages·build:d4 · 공개 IDB 문자열 0 |
+| 남은 한계 | `before-session`은 외부 주입 지점이 없어 미재현 · 늦은 main.js 비동기 처리는 숨은 채 실행된다(화면·저장·입력은 막힘) · Firefox·WebKit·모바일 미시험 |
+| 다음 | 조율자 검토·병합 판단. D4-3·D4-4(M1~M5)·D4-5·E는 별도 승인 전 시작하지 않는다 |
+| 범위 밖 | 공개 저장 권위 활성화 · marker/schema 변경 · 저장 프로토콜 변경 · 성능 연구 |
+
+## 직전 작업 · SAVE-01D4 D4-1 + D4-2 (PR #151, 같은 PR)
+
+| 항목 | 값 |
+|---|---|
+| 결과 | 인계 모듈 + main.js 동적 import(후보 D) · 비공개 `build:d4` · 시작 제한 10초(승인) · 읽기 전용 hold · 실제 전환. 최종 CI(unit 668, browser 406) 성공(`f5eea3b`). [설계 §12](../SAVE_01D4_DESIGN.md) · [원자료](../evidence/save-01d4/README.md) |
+| 계측 | lease 대기 중앙 1.3 ms(최대 4.4, 부하 아래 최대 24.3) · 판정 중앙 33.9 ms · 판정 전 쓰기 0 · IDB 시작 prepare 1·noop 1·head put 0 |
 
 ## 직전 작업 · SAVE-01D4 D4-0 (병합 완료, PR #150)
 

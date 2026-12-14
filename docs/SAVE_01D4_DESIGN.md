@@ -1,6 +1,6 @@
 # SAVE-01D4 — 실제 시작 통합 및 독립 검증 설계
 
-상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 Draft)** · D4-3~D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
+상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 Draft), 1/2A 조립 실패 경계 보완(§12.6~12.7)** · D4-3~D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
 기준 main: `cc748223f25180968df6af84e6aa7f3db5c45b81` (SAVE-01D3 / PR #148 병합)  
 선행: SAVE-01A~D3 병합 완료  
 목표: 이미 구현된 저장 엔진을 실제 제품 시작 조립과 문서 생명주기에 연결할 수 있는지, 공개 저장 권위를 비활성으로 유지한 별도 검증 산출물에서 입증한다.
@@ -278,7 +278,7 @@ D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. �
 | 시작 제한 | `START_LIMIT_MS = 10_000`. 문서 수명 signal과 분리된 제한 signal을 `AbortSignal.any`로 합쳐 `startSave`에만 넘기고, 판정 즉시 타이머를 지운다(lease 수명에 묶이지 않음). 초과 → hold(`stalled`/`timeout`), 자동 fallback·재획득 없음 |
 | pagehide | 시작부터 capture로 관측. 판정 전 → 시작 취소(`cancelled`, 늦은 결과는 닫고 조립하지 않음). legacy 실행 중 → 수명 abort로 lease 반납(C1). idb 실행 중 persisted → `requireRevalidation()` |
 | Hold | `data-screen="hold"`, main.js 조립 0. `#start-panel`(제목·설명)과 기존 `mountSaveStatus({ store: null, hold })` 재사용. 가능한 일: 상태 정보, 출처별 복구 보기·복구 파일 받기(읽기 전용, 이미 abort된 signal에 막히지 않음), 정책상 허락될 때 다시 열기(`mismatch`는 D3 정책대로 다시 열기 없음). 새 hold 원인 `stalled`(timeout·cancelled·startup-error·assembly) |
-| 전환 | 비공개 진입점의 `switcher` 콜백이 `mountSaveSwitch` + 실제 `runSwitch`·`migrateSave`를 연결한다(legacy에서만). 성공 경로 시험은 IDB 레코드를 직접 만들지 않는다 |
+| 전환 | 비공개 진입점의 `mounted` 콜백(1/2A 전에는 `switcher`)이 돌려주는 함수가 `mountSaveSwitch` + 실제 `runSwitch`·`migrateSave`를 연결한다(legacy에서만). 성공 경로 시험은 IDB 레코드를 직접 만들지 않는다 |
 | 계약 시험 | `module-contracts`: 두 bundle을 필수 진입점으로, 비공개 전용 모듈(PRIVATE_ONLY)에 `main.js`·공개 bundle이 닿으면 실패, 인계 모듈 실행 import 0. 금지 규칙은 그대로(완화 없음) |
 
 ### 12.2 실행한 시험
@@ -321,10 +321,86 @@ D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. �
 
 - 미시험: Firefox·WebKit, 모바일 기기, 설치(PWA), 네이티브 BFCache 왕복(D4-3), 초기화 실패 M1~M5(D4-4), 별도 hostname Pages(Q3 — 별도 origin 미확보, **미완료**), 화면 읽기 프로그램.
 - 남은 위험:
-  - 조립 실패(`assembly`) 경로는 main.js가 일부 조립한 뒤 hold로 가므로 저장 상태 창이 두 번 장착될 수 있다. 시험에서 이 경로를 일으키지 않았다.
+  - ~~조립 실패 경로에서 저장 상태 창이 두 번 장착될 수 있다~~ → 1/2A에서 수정·시험했다(§12.6).
   - R10, D5는 D4-0 보고서의 한계 그대로다.
   - 계측은 한 컨테이너·한 브라우저의 소표본이다.
 
+
+### 12.6 D4-1/2A — 부분 조립 실패 경계 (P1-8)
+
+조율자 CONDITIONAL(검토 HEAD `f5eea3b`) 후속이다. Q4 10초는 승인됐다.
+
+**조사.** `launch()`는 esbuild의 지연 초기화로 `main.js`와 main.js만 쓰는 모듈을 평가한다. main.js 본문에는 top-level await가 없다. 그래서 동기 예외는 모두 `launch()`의 거절로 오고, 그 앞에서 걸어 둔 리스너·DOM·비동기 작업은 남는다. 실패 지점은 넷으로 나뉜다.
+
+| 지점 | main.js가 만든 것 | 판별 |
+|---|---|---|
+| 인계 전(`before-main`) | 없음 — main.js만 쓰는 모듈 초기화 중이거나 `takeStartup()` 전 | `cancelStartup()`이 "꺼내지 않은 인계가 남아 있었다"(`true`)를 돌려준다 |
+| 세션 전(`before-session`) | store를 받았다. legacy는 `previewRecovery`와 저널 복구(`keepAsync`) 접수 | `recovery` 호출 없음 |
+| 세션 뒤(`after-session`) | 세션·즐겨찾기 이력 store, 화면(`mountHome`·`mountGame`), 판 키(`document` keydown)·DOM 리스너. IDB면 시작 intent(`preserveLegacySaves`) 접수 | `recovery`는 불렀고 `mounted`는 부르지 않았다 |
+| 저장 상태 창 뒤(`after-status`) | 위에 더해 `mountSaveStatus`(store 구독·`#save-alert` 클릭·이탈 경고), pagehide 저장, 그 뒤 storage·focus·visibility·pageshow·뒤로 가기·첫 링크(Worker 생성)·hashchange | `mounted`까지 불렀다 |
+
+1/2 구현의 문제는 세 가지였다. 첫째, 실패하면 main.js의 저장 상태 창이 남은 채 보류용 창을 하나 더 달았다(창 두 벌, 옛 창의 다시 저장·인수·백업 동작이 남는다). 둘째, IDB는 `close()`가 진행 중인 작업을 멈췄다. 셋째, 세션은 닫히지 않았다.
+
+**수정(최소).** main.js 변경은 두 군데다. 기존 `if (startup)` 블록을 세션 생성 직후로 옮겼고, `startup.recovery({ session, captureScreen })`가 그 자리에서 불린다. 저장 상태 창을 단 직후에 `startup.mounted({ announce, saveStatus })`를 부른다. 이 콜백은 legacy 전환 여는 함수도 돌려준다(`switcher` 대체). 함수화, lifecycle manager, 이벤트 버스, adapter, 모듈별 dispose는 없다. 실패하면 `js/startup-d4.js`가 다음 순서로 멈춘다.
+
+1. **옛 저장 상태 창을 먼저 물린다.** `saveStatus.retire()`로 알림·이탈 경고를 끄고, `#save-status`·`#save-alert`를 같은 빈 요소로 바꿔 옛 클릭·닫기 처리를 끊는다. 순서가 중요하다: 아래 lease 반납이 legacy store를 `failed`로 바꾸며 알리므로, 먼저 물리지 않으면 옛 창이 열리고 "저장 실패"를 알린다(변이 `abort-before-retire`로 확인).
+2. **새 쓰기를 받지 않는다.**
+   - `session.leave()`: 다시 열기와 같다. IDB 전환은 접수가 `failed`가 되고, 세션 저장 경로는 쓰기를 생략한다.
+   - legacy: `lifetime.abort()`. C1 pagehide와 같은 lease 반납이라 이 뒤 LS 쓰기는 거절되고 저널은 남는다.
+   - IDB: 연결을 닫지 않는다. 이미 받은 작업은 제 결과로 끝나고, 연결은 문서가 끝날 때 브라우저가 닫는다.
+   - `requireRevalidation()`은 쓰지 않았다. 이미 prepare한 시작 intent의 head 단계를 막아 pending 기록을 남기기 때문이다(아래 시험의 정산을 바꾼다).
+   - 세션 밖에서 쓰는 곳(즐겨찾기·완료 이력)은 화면 명령뿐이고, 그 화면은 빠진다.
+3. **같은 보류 화면(원인 `assembly`, 정상 시작 보류 `stalled`와 구분)**
+   - `body[data-halted]`(CSS)가 있으면 `data-screen`과 상관없이 첫 화면·게임 화면이 빠진다.
+   - 늦은 main.js 처리가 `data-screen`을 바꾸면 곧바로 `hold`로 되돌린다. 판 키·뒤로 가기 처리는 `data-screen`을 보고 움직이므로 함께 멈춘다.
+   - `hashchange`·`popstate`는 시작부터 건 capture 리스너가 막는다.
+   - 패널 `data-hold-reason="assembly-<지점>"`.
+4. **복구 파일.**
+   - 인계 store(IDB)가 있으면 담는다. 세션을 받은 뒤 실패했으면 그 세션 메모리와 판 화면도 담는다.
+   - 받지 못한 것은 `not-available`, 판 화면을 읽지 못하면 `partial`로 남는다(완전하다고 쓰지 않는다).
+   - 자동 reload·LS fallback·권위 재획득은 없다.
+
+**실제 산출물 장애 주입**(`tests/browser/save-d4.test.mjs` "조립 실패" 5개)
+- 주입 방법
+  - 시험이 `addInitScript`로만 심는다. 시작이 main.js로 넘어간 순간부터 브라우저 호출 하나를 한 번 실패시킨다.
+  - `Object.freeze`(main.js만 쓰는 모듈 초기화 → `before-main`) · `matchMedia("(max-width: 680px)")`(`after-session`) · `window.addEventListener("storage")`(저장 상태 창 바로 뒤 → `after-status`) · `document.querySelector('link[rel="manifest"]')`(모든 리스너·첫 링크 뒤의 맨 끝 → `after-status`, legacy·IDB).
+  - `before-session`은 외부 주입 지점이 없어 재현하지 않았다. 그 구간의 브라우저 호출은 store가 예외를 삼킨다. 판별과 처리는 `before-main`·`after-session`과 같은 코드다.
+- 공통 확인
+  - 보류 원인·지점.
+  - 저장 상태 창 한 벌. 실패 뒤 저절로 열린 창 0, 조립 실패 안내 밖의 알림 0. 동작은 복구와 다시 열기뿐.
+  - Tab·판 키·단축키·hashchange 링크·popstate로 일반 화면에 다시 들어가지 않는다. 자동 reload 없음.
+  - 실제 다운로드한 복구 파일을 `readRecoveryFile`로 읽는다.
+  - 원문·marker 그대로, lease 반납 뒤 재요청 0.
+- 실패 전 접수와 실패 뒤 작업 구분(원자료 `D4-EVIDENCE assembly-*`)
+  - 실패 전 접수: IDB 시작 intent 하나가 실패 뒤 `pending → noop → 정리`로 끝났다. head put 0, 지우거나 commit으로 꾸미지 않았다.
+  - 실패 뒤 새 작업: 키 입력·pagehide·늦은 링크 생성(실패 뒤 Worker 결과가 게임 화면으로 바꾸려 함)으로 생긴 prepare·head put·LS 쓰기 0.
+- 변이 8개(세션 닫기·창 물리기·요소 교체·화면 고정·링크 차단·lease 반납을 하나씩 빼거나, IDB `close()` 추가, 반납·물리기 순서 바꾸기)를 모두 검출했다: [assembly-mutations.txt](evidence/save-01d4/assembly-mutations.txt).
+
+**검증(코드 HEAD `cb37d39`)**
+- lint·typecheck·format:check 통과 · unit 669/669 · browser 411/411(새 조립 실패 5개 포함) · `build`·`build:pages`·`build:d4` 성공.
+- 공개 산출물 479.5 KB → 480.0 KB. 의도한 차이: 공유 모듈의 `assembly` 안내 글, 공용 CSS `data-halted` 규칙, main.js seam(`startup.mounted` 호출 위치), `cancelStartup` 반환값.
+- 조립 실패 경계 코드(`assembly-` 지점·요소 교체·화면 고정)는 비공개 산출물에만 있다. 공개 IDB 문자열 0.
+
+**남은 한계**
+- `before-session`의 실제 재현은 없다(위).
+- 이미 걸린 main.js의 비동기 처리(판 생성 결과 등)는 실행된다. 화면·저장·입력으로 이어지지 않을 뿐이고, 판 화면 상태(DOM)는 숨은 채 바뀔 수 있다.
+- 실패한 IDB 문서의 연결은 문서가 끝날 때까지 열려 있다. 다른 문서의 version 변경은 `versionchange`로 이 연결을 닫는다(기존 동작).
+- 조립 실패 문서에는 이탈 경고가 없다. 메모리에만 남은 진행은 보류 안내가 복구 파일 받기를 먼저 권한다.
+
+### 12.7 명시적 다시 열기와 문서 폐기 (P2-6)
+
+조사만 했고 코드는 바꾸지 않았다.
+
+| 경로 | 새 쓰기 | 이미 받은 작업 | legacy lease | IDB 연결 |
+|---|---|---|---|---|
+| 문서 폐기(탭 닫기·이동·새로고침) | main.js pagehide 저장(`game.persist`)이 마지막으로 접수될 수 있다 | 끝까지 가는지 브라우저 문서 해제에 달렸다 | 시작 entry의 capture pagehide가 반납 | 시작 entry는 닫지 않는다. 문서가 사라질 때 브라우저가 닫는다 |
+| 저장 상태 창의 다시 열기(`reloadApp`) | 이 문서에서 처음 `session.leave()` → 그 pagehide 저장도 생략 | 위와 같다(멈추지 않는다) | 위와 같다(pagehide) | 위와 같다 |
+| 전환 뒤 다시 열기(`mountSaveSwitch.onReload`) | 세션은 전환 seal에서 이미 닫혔다 | 전환이 정산했다 | 전환이 반납(`releaseLease`) | 전환 결과(새 판정)의 연결만 `close()`한 뒤 reload |
+| 조립 실패 보류의 다시 열기 | 이미 닫혔다(§12.6) | 위와 같다 | 이미 반납 | 위와 같다 |
+
+`reloadApp()`에 `started.close()`를 더하지 않는다. IDB의 `close()`는 진행 중인 작업을 멈추고 결과를 알 수 없게 만든다. legacy는 같은 문서의 pagehide가 lease를 이미 거둔다. 따라서 명시적 다시 열기와 문서 폐기의 차이는 하나뿐이다: 다시 열기는 먼저 `leave()`로 새 쓰기와 pagehide 저장을 접수하지 않는다. 저장 상태 창은 위험이 있으면(`reopenRisk`) 다시 열기 전에 한 번 더 확인한다.
+
+**D4-3에 남긴다.** 문서가 해제될 때 진행 중이던 IDB transaction이 끝나는지 중단되는지, BFCache 진입과 복귀가 섞인 경우는 네이티브 생명주기 측정이 필요하다.
 
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8

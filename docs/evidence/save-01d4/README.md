@@ -12,7 +12,8 @@ node --test tests/browser/save-d4.test.mjs | grep -o "D4-EVIDENCE.*" > d4-eviden
 |---|---|
 | `startup-measure.json` | 단독 실행 20회. 새 프로필에서 legacy lease 요청→획득(`leaseWaitMs`), `data-screen` `starting`→`menu`(`decideMs`), `menu` 전 저장 쓰기 수(LS set/remove/clear, IDB put/add/delete) |
 | `startup-measure-loaded.json` | 같은 측정을 전체 browser 시험과 동시에 돌린 20회(부하 아래). 측정 스크립트를 `tools/`로 옮기기 전 같은 내용의 임시본으로 잰 값이다 |
-| `d4-evidence.txt` | `save-d4.test.mjs`가 내는 `D4-EVIDENCE` 진단 줄: `legacy-start`, `hold-marker-only`, `timeout`, `idb-start`(Q6 prepare·commit·noop·head put·데이터 변경), `idb-persisted-pagehide` |
+| `d4-evidence.txt` | `save-d4.test.mjs`가 내는 `D4-EVIDENCE` 진단 줄: `legacy-start`, `hold-marker-only`, `timeout`, `idb-start`(Q6 prepare·commit·noop·head put·데이터 변경), `idb-persisted-pagehide`. 1/2A 조립 실패: `assembly-before-main`, `assembly-after-session`, `assembly-after-status-idb`(실패 전 접수 intent의 정산), `assembly-late-legacy`·`assembly-late-idb`(실패 뒤 쓰기) |
+| `assembly-mutations.txt` | 1/2A 조립 실패 경계 변이 8개와 각 변이를 잡은 시험(설계 §12.6) |
 
 - 백분위수는 최근접 순위다. 20개 표본의 p95는 관측치 하나다.
 - 시간은 `performance.now()` 기준 페이지 안 값이고, 쓰기 수는 원형 메서드를 감싸 센 호출 수다. 호출이 실제로 영속됐는지는 따로 판정하지 않는다(시험은 기록 뒤 원문·head를 직접 읽어 대조한다).
