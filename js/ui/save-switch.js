@@ -200,7 +200,7 @@ export const mountSaveSwitch = ({
       );
     }
 
-    const confirmEnabled = phase === "intro" && ready.ok && source !== null && source.kept;
+    const confirmEnabled = phase === "intro" && ready.ok && source !== null && source.requested && source.kept;
     const confirm = confirmButton({
       id: "save-switch-confirm",
       label: "저장 방식 바꾸기",
@@ -257,7 +257,7 @@ export const mountSaveSwitch = ({
     const kept = toggle({
       id: "save-switch-kept",
       checked: Boolean(source?.kept),
-      disabled: !source || !ready,
+      disabled: !source?.requested || !ready,
       onChange: on => {
         if (!source) return;
         source.kept = on;
