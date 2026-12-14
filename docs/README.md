@@ -35,6 +35,8 @@
 
 [SAVE_01D4_DESIGN.md](SAVE_01D4_DESIGN.md) — 실제 제품 시작 조립·읽기 전용 보류·BFCache/다중 탭 경쟁·비공개 검증 산출물의 D4 설계. D3 병합 후, 실제 권위 활성화(E) 이전 단계.
 
+[SAVE_01D4_D0_INVENTORY.md](SAVE_01D4_D0_INVENTORY.md) — D4-0 조사: main.js 시작 호출 그래프·저장 쓰기 inventory·Store 계약 비교·hold 차단·비공개 build entry 제안·초기화 원자성 시험 현황.
+
 ## AICO
 
 [AICO_01_BLUEPRINT.md](AICO_01_BLUEPRINT.md) — AI 문맥·인수인계 개선 설계.

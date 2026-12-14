@@ -1,6 +1,6 @@
 # SAVE-01D4 — 실제 시작 통합 및 독립 검증 설계
 
-상태: 설계 초안 · 구현 및 실제 저장 권위 활성화 미승인  
+상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · D4-1/D4-2 구현은 조율자 추가 승인 대기 · 실제 저장 권위 활성화 미승인  
 기준 main: `cc748223f25180968df6af84e6aa7f3db5c45b81` (SAVE-01D3 / PR #148 병합)  
 선행: SAVE-01A~D3 병합 완료  
 목표: 이미 구현된 저장 엔진을 실제 제품 시작 조립과 문서 생명주기에 연결할 수 있는지, 공개 저장 권위를 비활성으로 유지한 별도 검증 산출물에서 입증한다.
@@ -56,6 +56,7 @@ D4는 새 저장 엔진을 만드는 단계가 아니다. `js/app/save-entry.js`
 - 공개 entry는 현재 localStorage 시작 공급자를 유지한다. D4 검증 entry는 `startSave()`를 await한 결과를 공통 조립부에 전달한다.
 - 런타임 query, localStorage flag, window 전역, 개발 메뉴로 제품 동작을 전환하지 않는다.
 - 두 entry가 `main.js`의 앱 조립 코드를 복제하지 않게 한다. 별도 adapter 계층이나 범용 DI framework를 도입하지 말고, 기존 함수·객체 계약을 재사용한다.
+- **D4-0 확정(§11 Q1)**: 비공개 entry가 `startSave()` 결과를 작은 인계 모듈에 넘긴 뒤 `main.js`를 동적 import한다. 공개 build에서는 인계 모듈이 `null`을 돌려주어 기존 localStorage 경로가 그대로 실행된다. main.js 전체 함수화는 하지 않는다. top-level await는 공개·비공개 번들(esbuild iife·es2020)에서 쓸 수 없다([D4-0 보고서 §8.1](SAVE_01D4_D0_INVENTORY.md)).
 
 ### 시작 결과별 계약
 
@@ -160,7 +161,7 @@ B(pending intent)는 이 미탐지 위험을 다루는 대안일 뿐, D4에서 �
 
 ### P0 — D4의 우선 검증 범위
 - Chromium 데스크톱, HTTP(S).
-- 실제 GitHub Pages 배포 산출물.
+- 실제 GitHub Pages 배포 산출물. 단 비공개 D4 build의 Pages 검증은 **별도 hostname의 격리 환경**에서만 한다. 같은 `armydoyun.github.io` 아래의 다른 저장소 경로는 같은 origin이라 인정하지 않는다. 확보하지 못하면 그 행은 미완료로 기록한다(§11 Q3).
 - opener 유무를 구분한 두 탭 경쟁 및 저장 authority 확인.
 - 네이티브 BFCache 뒤로/앞으로 왕복과 trusted/persisted event 기록.
 - 공개 제품 build와 비공개 검증 build의 진입·저장 동작 분리.
@@ -186,13 +187,13 @@ P2 항목은 진단·지원 범위 결정 대상이며 모두를 지원할 것�
 
 | 체크포인트 | 산출물 | 종료 조건 |
 |---|---|---|
-| D4-0 설계/계약 inventory | 시작 호출 그래프, store interface 비교, write inventory, 실패 행렬, 최소 공통 조립 경계 제안 | 코드 변경 없이 조사 보고서 작성, 조율자 검토 승인 |
+| D4-0 설계/계약 inventory — **완료** | 시작 호출 그래프, store interface 비교, write inventory, 실패 행렬, 최소 공통 조립 경계 제안([보고서](SAVE_01D4_D0_INVENTORY.md)) | 코드 변경 없이 조사 보고서 작성, 조율자 독립 검토 반영(§11) |
 | D4-1 + D4-2 시작 조립·hold | build-time 비공개 검증 entry, 공통 main 조립부, 단일 store 주입, 읽기 전용 hold 화면 | legacy/idb/hold 분기에서 실제 공통 조립 검증, hold의 모든 쓰기 차단 |
 | D4-3 lifecycle | 실제 pagehide/pageshow 및 BFCache 검증 | native event evidence와 stale generation 시험 |
 | D4-4 경쟁/호환 | multi-tab, migration race, backup, old bundle, environment matrix | 지원 행별 PASS/CONDITIONAL/UNSUPPORTED 근거 |
 | D4-5 독립 검증 | 별도 검증 산출물, 원자료, 동일 SHA CI | 조율자 독립 검토, 미해결 안전 결함 0 |
 
-D4-0은 **읽기 전용 조사 작업**이다. `main.js`, 저장 모듈, build 설정, 테스트를 수정하지 않는다. 조사 결과에서 공통 조립 경계와 필요한 변경 파일·위험을 제안하고, 조율자 승인 후 D4-1/D4-2 구현을 별도 작업으로 시작한다. 이후 각 체크포인트도 별도 검토 후 진행한다.
+D4-0은 **읽기 전용 조사 작업**이었고 완료됐다. `main.js`, 저장 모듈, build 설정, 테스트를 수정하지 않았다. 다음 작업은 D4-1 + D4-2이며, 조율자의 추가 승인 후 별도 작업으로 시작한다. 이후 각 체크포인트도 별도 검토 후 진행한다.
 
 ## 9. 필수 테스트 및 종료 기준
 
@@ -214,7 +215,7 @@ D4-0은 **읽기 전용 조사 작업**이다. `main.js`, 저장 모듈, build �
 ### 제품/배포
 - 공개 build는 D4 중 기존 LS 권위 유지, IDB open 0, migration UI/시험 전역/런타임 플래그 없음.
 - 별도 검증 build에서만 실제 main 조립 검증.
-- 단일 HTML·Pages build 및 byte-level artifact comparison.
+- 단일 HTML·Pages build 검증. 공개 번들은 인계 모듈 연결로 생기는 최소 차이를 허용하며 **이전 번들과의 바이트 동일성을 요구하지 않는다**. 대신 기존 LS 동작 유지, 공개 번들의 IDB·migration 코드 미포함, 일반 시작 IDB open 0회, 기존 공개 제품 시험 전체 통과를 확인한다(§11).
 - update/offline/rollback/old document 시나리오의 실제 증거.
 - 스크린 리더/실기기/미검증 브라우저는 실제 검사 전 PASS로 쓰지 않는다.
 
@@ -245,6 +246,23 @@ D4 완료는 '모든 환경에서 활성화 가능'을 뜻하지 않는다. 각 
 8. E에서 별도 승인해야 할 DB+marker 동시 소실 위험 및 A 정책의 잔여 한계.
 
 D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. 실제 저장 권위 활성화(E)는 이 설계와 D4 검증의 완료만으로 승인되지 않으며, 사용자 별도 승인이 필요하다.
+
+## 11. D4-0 결과로 확정된 정책 (조율자 독립 검토)
+
+근거와 코드 위치는 [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md) §2~§12, 구현 주의는 같은 보고서 §13에 있다.
+
+| # | 확정 정책 |
+|---|---|
+| Q1 시작 통합 | 후보 D: 작은 인계 모듈에 startup 결과를 전달하고 `main.js`를 동적 import한다. main.js 전체 함수화, adapter·registry·event bus 등 추가 추상화는 하지 않는다. 공개 build에서 인계 모듈은 기본 상태(`null`)를 돌려주고 기존 localStorage 경로를 유지한다. |
+| Q2 실제 전환 UI | 비공개 D4 build에 기존 legacy → IDB 전환 UI를 포함하고, 실제 `migrateSave`·`startSave` 경로를 쓴다. IndexedDB 레코드·marker를 시험이 직접 만들어 IDB 상태를 흉내 내는 것으로 대체하지 않는다. 전환 UI와 migration 관련 모듈은 비공개 entry에서만 import한다. main.js의 정적 import가 공개 build에 IDB·migration 코드를 넣지 않게 한다. |
+| Q3 검증 환경 | 실제 사용자 저장 자료와 완전히 분리된 origin만 쓴다. 개발·반복 시험은 localhost, Pages 검증은 별도 hostname의 격리된 시험 환경이다. 공개 Pages에 비공개 D4 build를 배포하지 않는다. 같은 `armydoyun.github.io` 아래의 다른 저장소 경로는 별도 origin이 아니다. 별도 origin을 확보하지 못하면 해당 Pages 검증은 미완료로 기록한다. |
+| Q4 legacy lease 대기 | 무한 대기 금지. 초기 제한은 10초이고, 실제 대기 시간을 계측해 D4-1에서 최종값을 정한다. 시간 초과 시 hold에 들어가고, 자동 fallback·자동 재획득 없이 사용자에게 대기 실패와 재시작을 안내한다. 일반 취소와 시간 초과의 원인을 가능하면 구분해 기록한다. 시간 제한 signal은 lease 수명 signal과 분리하고 시작 뒤 해제해야 한다(보고서 §13 주의). |
+| Q5 BFCache 복귀 | pagehide에서 legacy lease가 폐기된 뒤 BFCache로 돌아오면 자동 재획득하지 않고 다시 열기가 필요한 상태로 처리한다. 재검증이나 새 문서 시작 전에는 쓰기 권한을 복구하지 않는다. |
+| Q6 IDB intent 쓰기 | `preserveLegacySaves()`의 시작 intent 쓰기는 현 프로토콜 그대로다. D4-1 검증 계획에서 prepare 횟수, commit/noop 횟수, head put 횟수, 첫 화면 전후 쓰기 횟수, 실제 데이터 변경 여부를 계측한다. |
+| Q7 build 계약 시험 | 새 D4 entry를 기존 build·module contract 시험의 필수 진입점 목록에 추가한다(허용 목록 완화 아님). 공개 번들의 IDB 관련 금지 문자열, migration 코드 비노출, `window.test*` 계열 전역 비노출, 공개 시작 경로의 IDB open 0회 검사는 그대로 둔다. |
+| Q8 초기화 실패 시험 | 보고서 §9.4의 M1~M5는 D4-4에서 구현·실행한다. A 정책의 안전성 종료 조건이므로 E 활성화 전 반드시 완료한다. 기존 시험을 제거하거나 단언을 완화하지 않는다. |
+
+다음 작업: **D4-1 + D4-2**(시작 조립·hold). 조율자의 추가 승인 전에는 구현을 시작하지 않는다.
 
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8
