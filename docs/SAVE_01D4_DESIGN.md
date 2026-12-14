@@ -5,22 +5,24 @@
 선행: SAVE-01A~D3 병합 완료  
 목표: 이미 구현된 저장 엔진을 실제 제품 시작 조립과 문서 생명주기에 연결할 수 있는지, 공개 저장 권위를 비활성으로 유지한 별도 검증 산출물에서 입증한다.
 
-## 0. 조율자 요약 및 핵심 결정
+## 0. 조율자 요약 및 확정 결정
 
-D4는 새 저장 엔진을 만드는 단계가 아니다. `js/app/save-entry.js`의 `startSave()`, `js/app/save-startup.js`의 marker·DB 탐색 및 legacy 진입, `js/app/save-migration.js`의 명시적 전환, `idb-store.js`·`session.js`의 guard와 생명주기를 **실제 앱 조립 순서**에 연결하고, 기존 main 경로와의 동등성·실패 안전성을 독립 검증하는 단계다.
+D4는 새 저장 엔진을 만드는 단계가 아니다. `js/app/save-entry.js`의 `startSave()`, `js/app/save-startup.js`의 marker·DB 탐색 및 legacy 진입, `js/app/save-migration.js`의 명시적 전환, `idb-store.js`·`session.js`의 guard와 생명주기를 실제 앱 조립에 연결할 수 있는지 검증한다. 기존 `main.js`는 현재 동기적으로 localStorage store를 생성한 뒤 복구 projection·저널 정리·persistence·slots·session·collections·UI를 조립한다. D4-0은 이 순서를 정확히 조사하고 최소 변경 경계를 제안한다.
 
-D3가 남긴 가장 중요한 미결 사항은 초기화 도중 실패해 IDB와 완료 marker가 모두 존재하지 않을 때, 다음 문서가 이를 신규 설치와 구별할 수 없다는 것이다. 현재 증거만으로는 구별 불가능하다. D4는 이 문제를 숨기거나 추측으로 해결하지 않는다.
+### 사용자·조율자 결정 — D4 기본 정책
 
-### 권고 결정: 영속적인 사전 시도 증거를 별도 정책 승인 항목으로 분리
+1. **초기화 실패 증거: A — 현 스키마 유지.** D4에서 pending migration intent나 새 marker/schema를 추가하지 않는다. 기존 versionchange의 원자성과 legacy 원문 불변을 장애 주입으로 입증한다. 이 결정은 E에서 모든 저장소가 함께 삭제된 뒤 stale legacy로 시작할 수 있는 위험까지 자동 승인한다는 뜻은 아니다. 해당 위험은 E의 별도 승인 게이트로 남긴다.
+2. **공개 제품: 기존 localStorage 유지.** D4 동안 공개 entry는 기존 LS 저장 경로를 유지하고 IDB open·migration·전환 UI를 노출하지 않는다. 신규 시작 통합은 비공개 검증 entry/build에서만 실행한다.
+3. **검증 우선순위: Chromium 데스크톱 우선.** P0는 Chromium 데스크톱 HTTP(S), GitHub Pages 배포 산출물, 두 탭 경쟁, 네이티브 BFCache다. P1은 Firefox와 WebKit의 핵심 저장 호환성, P2는 모바일·설치형 PWA의 추가 환경 및 제한 조건이다. 관측하지 않은 행은 PASS로 기록하지 않는다.
+4. **개발 순서: 순차 체크포인트.** D4-0 조사 후 승인, D4-1 시작 조립과 D4-2 hold 경로는 하나의 구현 단위로 함께 완성, 이후 D4-3 생명주기, D4-4 경쟁·호환, D4-5 독립 검증 순서로 진행한다.
 
-초기화 전 사전 증거(pending migration intent)를 추가하는 선택은 기술적으로 가능하지만, 기존 marker 계약과 LS 원문·K5 guard·다른 탭·구버전 문서의 동작을 바꾸는 **저장 프로토콜/스키마 변경**이다. 따라서 D4의 기본 구현 범위에는 넣지 않는다.
+### A 정책의 정확한 실패 의미
 
-D4에서는 다음 두 정책을 비교하고 실제 비용·실패 행렬을 만든다.
+`createMigratedAuthority()`는 IDB의 head와 migration-source를 하나의 versionchange transaction에서 생성한다. transaction이 abort되면 둘 다 commit되지 않는다. migration marker는 이 초기화·재개방 검증·legacy 원문 재확인 뒤에 별도로 기록된다. 따라서 초기화 transaction 자체가 실패한 경우 DB와 marker가 모두 없더라도 기존 localStorage 원문이 byte-for-byte 보존됐음을 확인할 수 있다면 legacy 재시작은 데이터 손실 없는 이전 권위의 지속으로 볼 수 있다. D4-0/D4-4에서 이를 직접 주입해 증명해야 한다.
 
-- **A. 기존 스키마 유지(기본 권고, 보수적)**: 초기화 전 증거가 없는 실패는 구별할 수 없음을 명시적으로 수용한다. 공개 권위는 비활성으로 유지하고, E 승인 전 이 한계를 허용할지 사용자 결정을 받는다.
-- **B. 사전 시도 증거 추가(별도 사용자 승인 필요)**: IDB 초기화보다 먼저 LS에 pending intent를 원자적으로 기록하고 검증한다. 기록 실패 시 IDB 초기화를 절대 시작하지 않는다. 최종 marker가 검증되기 전에는 모든 시작을 hold로 분류한다. pending intent의 형식·epoch·원문 fingerprint·복구·정리·구버전 호환·quota/denied/partial write 정책을 별도 프로토콜 설계와 시험으로 확정해야 한다.
+다른 위험은 **성공적으로 IDB 전환한 뒤 IDB DB와 marker가 모두 외부에서 삭제된 경우**다. 현 스키마는 이를 신규 설치와 구별할 영속 흔적을 갖지 않는다. 기존 localStorage 원문은 migration 이후 변경되지 않으므로 IDB에서 이후 저장한 최신 상태를 포함하지 않을 수 있다. 따라서 이 경우 legacy로 조용히 재시작하는 것은 잠재적 최신 데이터 손실이다. 현재 스키마로 이 상태를 탐지할 수 없음을 D4 결과에 명시하고, E 승인 전 이 위험의 수용 여부를 다시 결정한다. 수용할 수 없으면 E를 보류하고 B(pending intent 또는 동등한 영속 증거)를 별도 프로토콜로 설계·승인한다.
 
-**D4 구현은 A를 기준으로 진행하며 B를 임의로 구현하지 않는다.** A가 E의 안전 기준을 충족하지 못하면 E를 보류하고 B의 별도 설계·승인을 요청한다. 사용자가 승인하기 전 marker 형식, DB 스키마, 기존 데이터, 전환 프로토콜을 변경하지 않는다.
+**B는 D4 범위 밖이다.** 별도 승인 전에는 marker 형식, DB schema, 기존 저장 자료, 전환 프로토콜을 변경하지 않는다.
 
 ## 1. 범위와 금지 사항
 
@@ -45,28 +47,26 @@ D4에서는 다음 두 정책을 비교하고 실제 비용·실패 행렬을 �
 
 ## 2. 실제 시작 조립의 목표 구조
 
-현재 공개 `main.js`는 동기적으로 `createStore({ area, locks, tab })`를 만들고, `previewRecovery()` 및 저널 정리 후 `persistence`, `slots`, `session`, `collections`, UI를 순서대로 조립한다. `startSave()`는 현재 시험 조립에서만 사용된다.
+현재 공개 `main.js`는 파일 상단에서 동기적으로 `createStore({ area, locks, tab })`를 만들고, `previewRecovery()` 및 저널 정리 후 persistence, slots, session, collections, UI를 순서대로 조립한다. 이 top-level 실행은 저장 시작 판정이 비동기인 `startSave()`와 바로 호환되지 않는다. D4-0은 저장소 조립 블록과 그 이후 전역 초기화의 경계를 추적해, 최소한의 공통 앱 조립 함수 또는 동등한 seam을 제안해야 한다.
 
-D4는 기존 초기화 순서를 임의로 재배치하지 않고, **저장 시작 판정이 끝나기 전에는 어떤 앱 모듈도 쓰기 가능한 세션을 갖지 못하도록** 시작 경계를 만든다.
+### 권장 아키텍처
 
-권장 책임 분리:
-
-1. `save-startup`: marker·DB 증거 탐색 및 legacy lease.
-2. `save-entry`: `startSave()` 판정과 결과 객체.
-3. `main` 시작 조립: 결과를 받아 저장 facade 하나만 선택하고 앱 객체를 조립.
-4. `hold` 조립: read-only 복구 조회·파일 내보내기만 허용하며 persistence/session/collections/Game의 쓰기 가능한 경로를 만들지 않음.
-5. `save-status`: 선택된 저장 facade의 상태와 복구 안내만 표시. 권위 판정을 UI가 다시 하지 않음.
+- 앱의 UI·게임·세션 조립 코드는 한 벌만 유지한다.
+- 공개 제품 entry와 비공개 검증 entry는 **build-time에서 시작 공급자만 선택**한다.
+- 공개 entry는 현재 localStorage 시작 공급자를 유지한다. D4 검증 entry는 `startSave()`를 await한 결과를 공통 조립부에 전달한다.
+- 런타임 query, localStorage flag, window 전역, 개발 메뉴로 제품 동작을 전환하지 않는다.
+- 두 entry가 `main.js`의 앱 조립 코드를 복제하지 않게 한다. 별도 adapter 계층이나 범용 DI framework를 도입하지 말고, 기존 함수·객체 계약을 재사용한다.
 
 ### 시작 결과별 계약
 
 | 결과 | 허용되는 조립 | 금지되는 동작 |
 |---|---|---|
-| `legacy` | 기존 `createStore` 호환 경로(legacy lease를 이미 확보한 동일 세션), 기존 persistence/session/UI | 두 번째 legacy store 생성, lease 없는 쓰기, IDB open |
-| `idb` | `startSave`가 반환한 IDB store 하나를 모든 persistence/session/collections에 주입 | 별도 LS write store, IDB 이중 연결, legacy fallback |
-| `hold` | 읽기 전용 상태·복구 수집·복구 파일 내보내기 전용 조립 | Game 생성·편집·저장·기본값 정규화 쓰기·저널 복구/삭제·공유 링크 자동 시작·일반 백업 restore·takeover |
-| 시작 중 오류/취소 | 시작 실패를 명시하고 쓰기 없는 안전 화면 유지 | 기존 LS로 조용히 되돌아가기, 부분 초기화 정리, 새 migration 시도 |
+| `legacy` | `startSave()`가 이미 확보한 legacy lease와 store를 그대로 사용하고, 공통 앱 조립부에 전달 | 두 번째 legacy store 생성, lease 없는 쓰기, IDB open |
+| `idb` | `startSave()`가 반환한 IDB store 하나를 모든 persistence/session/collections에 주입 | 별도 LS write store, IDB 이중 연결, legacy fallback |
+| `hold` | 읽기 전용 상태·복구 수집·파일 내보내기 전용 경로 | Game 생성·편집·저장·설정 정규화 쓰기·저널 복구/삭제·공유 링크 자동 시작·일반 백업 restore·takeover |
+| 시작 중 오류/취소 | 쓰기 없는 안전 화면 또는 명시적 시작 실패 | 기존 LS로 조용히 되돌아가기, 부분 초기화 정리, 자동 migration 재시도 |
 
-중요: 현재 `startSave()`의 `legacy` 결과가 반환하는 store를 그대로 앱에 연결할 수 있는지, 기존 `createStore`와 인터페이스가 완전히 같은지 확인한다. adapter를 새로 만들지 말고 공개 메서드·이벤트·동기성 차이를 표로 대조한다. 차이가 있으면 그 차이를 최소 수정으로 해결하거나 조립을 보류한다.
+현재 `startSave()`의 legacy store와 기존 `createStore`가 동일한 앱 조립 계약을 제공하는지 D4-0에서 메서드·반환값·이벤트·동기성·lease 수명까지 대조한다. 차이가 있으면 adapter를 먼저 만들지 말고 실제 호출자가 요구하는 최소 차이만 목록화해 D4-1 설계 승인으로 넘긴다. legacy 결과가 반환한 store를 무시하고 기존 `createStore`를 다시 만드는 것은 금지한다.
 
 ## 3. 시작 순서와 쓰기 차단
 
@@ -132,52 +132,67 @@ D4는 단순히 앱이 열리는지를 보는 단계가 아니다. 기존 LS 사
 
 ## 6. 실패 행렬과 D4의 보수적 정책
 
-| 상황 | 시작 결과 | 쓰기 | 자동 복구/대체 |
-|---|---|---:|---|
-| marker·DB 모두 확정 부재 + legacy lease 획득 | legacy 후보 | legacy만 | 없음 |
-| marker와 DB head/source epoch 일치 | idb | IDB만 | 없음 |
-| marker 단독/DB 단독/epoch 불일치 | hold | 금지 | 없음 |
-| marker/DB 접근 거부 또는 blocked | hold | 금지 | 없음 |
-| head/source 손상·누락 | hold | 금지 | 없음 |
-| BFCache 복귀 재검증 전/실패 | hold 또는 기존 session reload-required | 금지 | 없음 |
-| 초기화 전 migration 실패, 새 관측이 legacy 후보이며 배타 lease 획득 | 명시적 재시작 가능한 legacy | 새 문서의 legacy만 | 자동 재시작 금지 |
-| 초기화 이후 실패 + DB/marker 존재 | hold | 금지 | 없음 |
-| 초기화 이후 실패 + DB/marker 모두 부재 | **현재는 legacy 후보와 구분 불가** | 새 문서 판정에 따름 | E 보류 결정 필요 |
+| 상황 | 다음 시작의 관측 | 정책 |
+|---|---|---|
+| migration 초기 IDB versionchange abort, DB 부재, marker 부재, LS 원문 보존 | legacy 후보 | 기존 LS가 유일한 권위였음을 장애 시험으로 입증한 경우에만 lease 획득 후 legacy 지속 |
+| IDB 초기화 transaction 성공, 검증 완료, marker 일치 | idb | IDB만 사용 |
+| DB만 존재하거나 marker만 존재 | hold | 쓰기 금지, 복구 자료만 읽기 |
+| marker/head/source epoch 불일치 또는 손상 | hold | 쓰기 금지 |
+| marker/DB 접근 거부·blocked·timeout | hold | 쓰기 금지 |
+| IDB 초기화 이후 검증 또는 marker 기록 실패로 DB만 남음 | hold | legacy fallback 금지 |
+| BFCache 복귀 후 재검증 전/실패 | hold 또는 reload-required | 재검증 완료 전 쓰기 금지 |
+| IDB 전환 이후 DB와 marker가 모두 외부에서 삭제됨 | 현 스키마로 legacy 후보와 신규 설치 구별 불가 | 잠재적 stale legacy 위험. E 별도 승인 전 활성화 금지 |
+| 중복 시작·취소·늦은 async 결과 | 기존 시작 세대만 유효 | 오래된 결과의 앱 조립·쓰기 권한 획득 금지 |
 
-마지막 행은 D4의 핵심 정책 게이트다. A(현 스키마 유지)를 선택하면 이 위험을 문서화하고 E에서 허용할지 별도 사용자 승인을 받는다. 허용하지 않으면 B(사전 시도 증거) 설계가 필요하다. D4 구현 에이전트가 이 결정을 대신하지 않는다.
+### A 정책의 검증 종료 조건
+
+- IDB 초기화 transaction의 head/source 생성이 원자적임을 abort 주입으로 입증한다.
+- 초기화 transaction 실패 전후 localStorage 원문 전체가 byte-for-byte 동일함을 입증한다.
+- marker 기록 실패 시 DB가 남으면 새 시작이 반드시 hold로 분류됨을 입증한다.
+- marker/DB 불일치에서 legacy store가 생성되거나 쓰기되는 경로가 0임을 입증한다.
+- 성공적 IDB 사용 이후 DB와 marker가 함께 사라진 경우의 미탐지 한계를 명시하고, E에서 사용자 승인을 받기 전 공개 활성화하지 않는다.
+
+B(pending intent)는 이 미탐지 위험을 다루는 대안일 뿐, D4에서 임의로 추가하지 않는다.
 
 ## 7. 지원 환경·배포·철회 검증
 
 지원 행렬은 실제 관측한 결과만 PASS로 표시한다.
 
-- Chromium desktop: HTTP(S), Pages, PWA/설치형, offline 재시작.
-- Chromium mobile/tablet: touch, orientation, PWA 제한 및 강제 종료 한계.
-- Firefox/WebKit: storage, Web Locks, IDB blocked/versionchange, BFCache 동작.
-- `file://`, 비보안 HTTP, storage denied, private/restricted profile.
-- 업데이트 전 구버전 탭·다운로드 HTML·캐시된 PWA가 남은 상태.
-- 배포 도중 실패, 이전 버전으로 rollback, 이미 전환된 프로필에서 구버전 번들 실행.
-- origin/path가 달라질 때 저장 영역이 어떻게 공유되는지 확인.
+### P0 — D4의 우선 검증 범위
+- Chromium 데스크톱, HTTP(S).
+- 실제 GitHub Pages 배포 산출물.
+- opener 유무를 구분한 두 탭 경쟁 및 저장 authority 확인.
+- 네이티브 BFCache 뒤로/앞으로 왕복과 trusted/persisted event 기록.
+- 공개 제품 build와 비공개 검증 build의 진입·저장 동작 분리.
 
-지원하지 않거나 관측할 수 없는 환경은 기존 LS 유지 또는 D hold 중 어느 정책을 적용할지 명시한다. 구버전이 marker를 이해하지 못한다는 사실을 숨기지 않는다.
+### P1 — P0 종료 후 핵심 호환성
+- Firefox 및 WebKit의 저장 시작, Web Locks, IDB blocked/versionchange, BFCache 핵심 동작.
+- 각 브라우저에서 실제 관측한 기능만 지원으로 판정한다.
+
+### P2 — 추가 환경 및 제한 조건
+- 모바일·태블릿·설치형 PWA, orientation, offline 재시작.
+- `file://`, 비보안 HTTP, storage denied, private/restricted profile.
+- 업데이트 전 구버전 탭·다운로드 HTML·캐시된 PWA, 배포 rollback, origin/path 차이.
+
+P2 항목은 진단·지원 범위 결정 대상이며 모두를 지원할 것을 전제하지 않는다. 검증하지 못한 환경은 UNSUPPORTED 또는 NOT TESTED로 구분하고 PASS로 올리지 않는다.
 
 ### 배포·철회 원칙
 - D4 산출물은 비공개 검증용이다. 공개 사용자가 전환 UI나 새 권위를 선택할 수 없다.
 - 공개 단일 HTML의 기존 저장 경로 및 기존 데이터는 D4 동안 보존한다.
-- rollback 시 기존 LS 데이터가 계속 유효한지, 이미 IDB로 전환한 프로필을 구버전이 안전하게 열 수 없는 점을 명시한다. 자동 역마이그레이션은 금지.
+- rollback 시 기존 LS 데이터가 계속 유효한지, 이미 전환한 프로필에서 구버전 번들이 최신 IDB 상태를 읽지 못할 수 있음을 명시한다. 자동 역마이그레이션은 금지.
 - E 승인 전 공개 배포·전환 노출은 하지 않는다.
 
 ## 8. 구현 체크포인트
 
 | 체크포인트 | 산출물 | 종료 조건 |
 |---|---|---|
-| D4-0 설계/계약 inventory | 시작 호출 그래프, store interface 비교, write inventory, 실패 행렬 | 조율자 설계 승인 |
-| D4-1 조립 경계 | 비공개 build entry에서 실제 main 조립, 단일 store 주입 | legacy/idb/hold 조립 분기 단위·브라우저 시험 |
-| D4-2 hold UX | 실제 main과 동일한 복구 read-only 화면 | 모든 쓰기·Game 진입 차단, 원문 보존 |
+| D4-0 설계/계약 inventory | 시작 호출 그래프, store interface 비교, write inventory, 실패 행렬, 최소 공통 조립 경계 제안 | 코드 변경 없이 조사 보고서 작성, 조율자 검토 승인 |
+| D4-1 + D4-2 시작 조립·hold | build-time 비공개 검증 entry, 공통 main 조립부, 단일 store 주입, 읽기 전용 hold 화면 | legacy/idb/hold 분기에서 실제 공통 조립 검증, hold의 모든 쓰기 차단 |
 | D4-3 lifecycle | 실제 pagehide/pageshow 및 BFCache 검증 | native event evidence와 stale generation 시험 |
 | D4-4 경쟁/호환 | multi-tab, migration race, backup, old bundle, environment matrix | 지원 행별 PASS/CONDITIONAL/UNSUPPORTED 근거 |
 | D4-5 독립 검증 | 별도 검증 산출물, 원자료, 동일 SHA CI | 조율자 독립 검토, 미해결 안전 결함 0 |
 
-각 체크포인트는 별도 검토 후 다음으로 진행한다. D4-0 결과와 D4-1 범위를 승인받기 전 실제 시작 조립 코드를 변경하지 않는다.
+D4-0은 **읽기 전용 조사 작업**이다. `main.js`, 저장 모듈, build 설정, 테스트를 수정하지 않는다. 조사 결과에서 공통 조립 경계와 필요한 변경 파일·위험을 제안하고, 조율자 승인 후 D4-1/D4-2 구현을 별도 작업으로 시작한다. 이후 각 체크포인트도 별도 검토 후 진행한다.
 
 ## 9. 필수 테스트 및 종료 기준
 
@@ -208,12 +223,28 @@ AGENTS.md 기준: eslint(0 warnings), typecheck, prettier check, unit, browser. 
 
 D4 완료는 '모든 환경에서 활성화 가능'을 뜻하지 않는다. 각 지원 행의 근거, 보류 사유, E에서 필요한 사용자 선택을 제시하고, 미해결 안전 결함 0건이어야 한다. 실제 저장 권위 활성화 및 전환 UI 노출은 E의 별도 사용자 승인 전까지 금지한다.
 
-## 10. 조율자 승인 필요 항목
+## 10. 확정된 정책 및 다음 단계
 
-1. **초기화 이전 영속 시도 증거**: A(현 스키마 한계 수용) 또는 B(별도 pending intent 프로토콜 설계). 권고는 D4에서 A를 유지하고, E의 안전 기준에 맞지 않으면 E를 보류한 뒤 B를 별도 승인하는 것.
-2. **지원 환경 범위**: 실제 검증에 사용할 브라우저·OS·Pages/PWA·offline·file URL 범위. 관측하지 않은 행은 지원 PASS로 표기하지 않는다.
-3. **D4 비공개 검증 빌드 방식**: build-time 별도 entry 또는 test harness가 실제 main 조립 함수를 주입하는 방식. 공개 런타임 플래그는 금지.
-4. **D4에서 공개 build의 기존 LS 경로 유지**: 권고 기본값이며, D4는 실제 제품 시작 코드 경계를 검증하되 공개 저장 권위는 바꾸지 않는다.
+다음 정책은 D4 설계의 기본값으로 확정한다.
+
+- A: 현 marker/DB schema 유지. pending migration intent는 D4에서 추가하지 않는다.
+- D4 동안 공개 제품은 기존 localStorage 저장 경로를 유지한다. 공개 IDB open 및 migration UI는 0회/미노출이어야 한다.
+- P0는 Chromium 데스크톱 HTTP(S), GitHub Pages, 두 탭 경쟁, 네이티브 BFCache다. P1 Firefox/WebKit, P2 모바일·PWA 및 제한 환경 순서로 확대한다.
+- D4-1과 D4-2는 공통 앱 조립을 기준으로 한 구현 단위로 함께 완성한다.
+- D4-0은 코드 수정 없는 조사·보고서만 수행한다.
+
+### D4-0 종료 보고서 필수 내용
+
+1. `main.js`의 저장 시작부터 첫 UI/게임 화면까지 호출 그래프.
+2. 시작 시점 및 첫 화면 전후의 모든 저장 읽기·쓰기·정규화·비동기 예약 목록.
+3. 기존 `createStore`와 `startSave()`가 반환하는 legacy/IDB store의 API·동기성·이벤트·lease 수명 비교표.
+4. `previewRecovery`, journal `keepAsync`, persistence, slots, session, collections, settings apply, incoming link, Game mount, pagehide를 포함한 write inventory와 gate 여부.
+5. 공통 앱 조립부를 추출할 최소 seam과 공개/비공개 build entry 분리 제안. 앱 조립 코드 복제·범용 adapter 도입은 피한다.
+6. D4-1/D4-2에서 수정할 파일 목록, 위험·대안·테스트 계획.
+7. migration 초기화 abort 원자성 및 LS 원문 보존을 검증할 시험 시나리오. 이 단계에서는 시험을 실행하거나 코드를 수정하지 않고 기존 시험 근거와 추가 필요 시험을 구분한다.
+8. E에서 별도 승인해야 할 DB+marker 동시 소실 위험 및 A 정책의 잔여 한계.
+
+D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. 실제 저장 권위 활성화(E)는 이 설계와 D4 검증의 완료만으로 승인되지 않으며, 사용자 별도 승인이 필요하다.
 
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8
