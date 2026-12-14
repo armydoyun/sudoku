@@ -244,7 +244,7 @@ test("module-graph: 실제 제품 트리를 모두 읽고 미해결 경로가 �
   assert.deepEqual(r.external, []);
   assert.deepEqual(
     entries.map(e => e.file),
-    ["js/main.js", "js/hint-preview/main.js", "js/workers/generate.js", "js/bundle.js"]
+    ["js/main.js", "js/hint-preview/main.js", "js/workers/generate.js", "js/bundle.js", "js/bundle-d4.js"]
   );
   assert.deepEqual(r.missingEntries, []);
   const { diffs } = await esbuildCheck(r);
@@ -322,6 +322,7 @@ test("module-graph: 잘못된 HTML 진입점은 빠지지 않고 보고된다(�
   write("js/ui/u.js", 'new Worker(new URL("./js/workers/w.js", document.baseURI));');
   write("js/workers/w.js", "");
   write("js/bundle.js", 'import("./main.js");');
+  write("js/bundle-d4.js", 'import("./main.js");');
   write("index.html", '<script type="module" src="./js/main.js"></script>');
   write(
     "hint-preview.html",
@@ -340,6 +341,7 @@ test("module-graph: 잘못된 HTML 진입점은 빠지지 않고 보고된다(�
       "js/main.js@hint-preview.html",
       "js/workers/w.js@Worker 주소(js/ui/u.js:1)",
       "js/bundle.js@esbuild 진입점(tools/build.mjs)",
+      "js/bundle-d4.js@esbuild 진입점(tools/build.mjs)",
     ]
   );
   assert.deepEqual(
@@ -350,7 +352,7 @@ test("module-graph: 잘못된 HTML 진입점은 빠지지 않고 보고된다(�
       ["https://cdn.example/x.js", "hint-preview.html", "외부 주소"],
     ]
   );
-  assert.equal(entries.length, 7); // 진입점 목록에서도 지우지 않는다
+  assert.equal(entries.length, 8); // 진입점 목록에서도 지우지 않는다
   // 같은 트리를 analyze에 직접 넘겨도 같은 판정(loadRepo의 result는 전체를 한 번만 분석한 결과)
   assert.deepEqual(analyze({ files, entries }).missingEntries, result.missingEntries);
 });

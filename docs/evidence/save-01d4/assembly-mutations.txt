@@ -1,0 +1,10 @@
+# SAVE-01D4-1/2A 변이 검출: js/startup-d4.js의 조립 실패 경계를 하나씩 되돌리고 '조립 실패' 시험 5개를 돌린 결과
+# 명령: node --test --test-name-pattern="조립 실패" tests/browser/save-d4.test.mjs (변이마다 소스 한 줄을 지우거나 순서를 바꾼다)
+no-leave: # pass 4 # fail 1  failing=[맨 끝, idb;]
+no-retire: # pass 2 # fail 3  failing=[저장 상태 창 뒤, IDB;맨 끝, legacy;맨 끝, idb;]
+no-detach: # pass 2 # fail 3  failing=[저장 상태 창 뒤, IDB;맨 끝, legacy;맨 끝, idb;]
+no-pin: # pass 3 # fail 2  failing=[맨 끝, legacy;맨 끝, idb;]
+no-gate: # pass 3 # fail 2  failing=[맨 끝, legacy;맨 끝, idb;]
+no-lease-revoke: # pass 2 # fail 3  failing=[인계 전;세션 뒤;맨 끝, legacy;]
+close-idb: # pass 3 # fail 2  failing=[저장 상태 창 뒤, IDB;맨 끝, idb;]
+abort-before-retire: # pass 4 # fail 1  failing=[맨 끝, legacy;]

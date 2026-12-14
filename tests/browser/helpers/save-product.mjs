@@ -3,9 +3,11 @@ import { readFile } from "node:fs/promises";
 
 export async function productStartupSource({ recovery = false } = {}) {
   const source = await readFile(new URL("../../../js/main.js", import.meta.url), "utf8");
-  const start = source.indexOf("const store = createStore(");
+  // 공개 조립 구간(인계 없음 → createStore)만 바꾼다. 인계 받기(takeStartup)는 구간 밖이라 그대로 null을 돌려준다(이 조립은 인계를 맡기지 않는다)
+  const start = source.indexOf("const store =\n  startup?.store ?? createStore(");
   const end = source.indexOf("/** 저장 읽기 정책", start);
   assert.ok(start >= 0 && end > start && source.slice(start, end).includes("store.previewRecovery()"));
+  assert.ok(source.slice(0, start).includes("const startup = takeStartup();"));
   return (
     source.slice(0, start) +
     `import { startSave } from "./app/save-entry.js";

@@ -1,0 +1,10 @@
+D4-EVIDENCE {"name":"legacy-start","leaseWaitMs":2,"firstScreenMs":105,"writesBeforeFirstScreen":0,"writesFirstSecondAfter":[],"idbOpensBeforeFirstScreen":2}
+D4-EVIDENCE {"name":"hold-marker-only","idbOpens":2,"idbCreated":0,"writes":0}
+D4-EVIDENCE {"name":"timeout","limitMs":10000,"holdAfterStartingMs":10002,"leaseRequestAfterStartingMs":38}
+D4-EVIDENCE {"name":"idb-start","firstScreenMs":25,"writesBeforeFirstScreen":0,"prepare":1,"commit":0,"noop":1,"headPut":0,"lsWrites":0,"ssWrites":0,"headRevBefore":{"n":0,"tab":""},"headRevAfter":{"n":0,"tab":""},"headChanged":false}
+D4-EVIDENCE {"name":"idb-persisted-pagehide","putsAfter":[]}
+D4-EVIDENCE {"name":"assembly-before-main","writesAfter":0,"memory":"not-available"}
+D4-EVIDENCE {"name":"assembly-after-session","writesAfter":0,"memory":"partial"}
+D4-EVIDENCE {"name":"assembly-after-status-idb","acceptedBefore":["idb:put:intent:pending","idb:put:intent:noop","idb:delete:intent:"],"newAfterInteraction":0,"headChanged":false,"memory":"read"}
+D4-EVIDENCE {"name":"assembly-late-legacy","lateScreenPlay":true,"idbWritesAfter":[],"lsWritesAfter":0,"memory":"read"}
+D4-EVIDENCE {"name":"assembly-late-idb","lateScreenPlay":true,"idbWritesAfter":["idb:put:intent:pending","idb:put:intent:noop","idb:delete:intent:"],"lsWritesAfter":0,"memory":"read"}

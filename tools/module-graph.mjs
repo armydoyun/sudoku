@@ -442,7 +442,7 @@ const resolveHtmlSrc = (html, src) => {
 };
 
 /**
- * 저장소에서 제품 JS를 읽고 진입점을 정한다: HTML script, Worker 주소, esbuild 진입점(js/bundle.js).
+ * 저장소에서 제품 JS를 읽고 진입점을 정한다: HTML script, Worker 주소, esbuild 진입점(js/bundle.js · js/bundle-d4.js).
  * 전체 트리는 한 번만 분석해 `result`로 함께 돌려준다(진입점 도달 범위 포함). 파일이 없거나 풀 수 없는 진입점은 entries에 남고
  * result.missingEntries로 보고된다 — 하나가 정상이어도 다른 하나의 누락을 숨기지 않는다.
  */
@@ -459,7 +459,9 @@ export const loadRepo = (root = ROOT) => {
   }
   const graph = analyze({ files });
   for (const w of graph.workerUrls) entries.push({ file: w.to, via: `Worker 주소(${w.from}:${w.line})` });
-  entries.push({ file: "js/bundle.js", via: "esbuild 진입점(tools/build.mjs)" });
+  // esbuild 진입점: 공개 배포본(js/bundle.js)과 비공개 검증 build(js/bundle-d4.js, SAVE-01D4). 둘 다 필수다 — 없으면 missingEntries
+  for (const file of ["js/bundle.js", "js/bundle-d4.js"])
+    entries.push({ file, via: "esbuild 진입점(tools/build.mjs)" });
   const { reaches, missingEntries } = entryReaches(graph, entries);
   const result = { ...graph, reaches, workerUrls: graph.workerUrls, missingEntries };
   return { files, entries, result };

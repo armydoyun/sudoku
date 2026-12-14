@@ -11,6 +11,28 @@ import ts from "typescript";
 import { analyze, layerOf, loadRepo, RUNTIME_KINDS } from "../../tools/module-graph.mjs";
 
 const BUNDLE = "js/bundle.js";
+/** 비공개 검증 build의 진입점(SAVE-01D4)과 그 페이지 가지의 저장 시작. 공개 진입점과 같은 Worker 규칙을 지킨다 */
+const BUNDLE_D4 = "js/bundle-d4.js";
+const STARTUP_D4 = "js/startup-d4.js";
+const HANDOFF = "js/app/startup-handoff.js";
+/**
+ * 비공개 검증 build에만 있어야 하는 저장 시작·IDB·전환·복구 모듈(SAVE-01D4 §11 Q2·Q7). 공개 진입점(main.js·bundle.js)의 실행 도달 범위에
+ * 하나라도 들어오면 위반이다 — 공개 번들에 IDB·migration 코드가 끌려 들어가지 않게 import 그래프에서 먼저 막는다(번들 문자열 검사는 save-public)
+ */
+const PRIVATE_ONLY = [
+  STARTUP_D4,
+  "js/app/save-entry.js",
+  "js/app/save-startup.js",
+  "js/app/save-transition.js",
+  "js/app/save-migration.js",
+  "js/app/save-authority.js",
+  "js/app/save-head.js",
+  "js/app/idb-store.js",
+  "js/app/save-recovery.js",
+  "js/app/save-switch.js",
+  "js/ui/save-switch.js",
+];
+const ENTRY_BUNDLES = [BUNDLE, BUNDLE_D4];
 const MAIN = "js/main.js";
 const PREVIEW = "js/hint-preview/main.js";
 const WORKER = "js/workers/generate.js";
@@ -39,9 +61,9 @@ const FALLBACK = `${CLIENT}\0${TASKS}`;
 const isPlay = f => /^js\/ui\/play-[^/]+\.js$/.test(f);
 const isExplanation = f => f.startsWith("js/core/explanation/");
 
-/** bundle.js의 리터럴 import()가 `if (typeof document === "undefined")`의 어느 가지에 있는지: Worker 가지 = then, 페이지 = else */
-const bundleBranches = text => {
-  const sf = ts.createSourceFile(BUNDLE, text, ts.ScriptTarget.ES2023, true, ts.ScriptKind.JS);
+/** 진입점(bundle*.js)의 리터럴 import()가 `if (typeof document === "undefined")`의 어느 가지에 있는지: Worker 가지 = then, 페이지 = else */
+const bundleBranches = (text, file = BUNDLE) => {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2023, true, ts.ScriptKind.JS);
   const out = [];
   const visit = node => {
     if (
@@ -87,9 +109,10 @@ const contractViolations = ({ result, files }) => {
   // 리터럴이 아닌 참조는 분석할 수 없어 금지 — 예외는 배포본의 Blob Worker(new Worker(sourceUrl)) 하나
   for (const n of result.nonliteral)
     if (!(n.from === CLIENT && n.kind === "worker-nonliteral")) v("nonliteral", `${n.from}:${n.line} ${n.detail}`);
-  // 동적 import는 bundle.js의 조건부 진입에만(순환을 동적 import로 숨기지 않는다). Worker 주소는 generate-client → workers/generate 하나
+  // 동적 import는 진입점(bundle.js · bundle-d4.js)의 조건부 진입에만(순환을 동적 import로 숨기지 않는다). Worker 주소는 generate-client → workers/generate 하나
   for (const r of result.refs) {
-    if (r.kind === "dynamic" && r.from !== BUNDLE) v("dynamic", `${r.from}:${r.line} import("${r.spec}")`);
+    if (r.kind === "dynamic" && !ENTRY_BUNDLES.includes(r.from))
+      v("dynamic", `${r.from}:${r.line} import("${r.spec}")`);
     if (r.kind === "worker-url" && !(r.from === CLIENT && r.to === WORKER))
       v("worker", `${r.from}:${r.line} new Worker(${r.spec})`);
   }
@@ -99,7 +122,7 @@ const contractViolations = ({ result, files }) => {
   for (const e of result.edges.filter(isRuntime)) {
     const [a, b] = [layerOf(e.from), layerOf(e.to)];
     const pair = `${e.from} → ${e.to}`;
-    if (e.from === BUNDLE) continue; // 아래 4에서 본다
+    if (ENTRY_BUNDLES.includes(e.from)) continue; // 아래 4에서 본다
     if (b === "hint-preview" && a !== "hint-preview") v("layer", `${pair} — 제품이 개발용 견본을 가져옴`);
     else if (b === "(root)") v("layer", `${pair} — 진입점·조립자를 다른 모듈이 가져옴`);
     else if (!(ALLOWED[a] ?? []).includes(b) && `${e.from}\0${e.to}` !== FALLBACK) v("layer", `${pair} (${a} → ${b})`);
@@ -111,14 +134,24 @@ const contractViolations = ({ result, files }) => {
     if (e.to === ASSEMBLER && e.from !== MAIN) v("assembly", `${pair} — 조립자를 main.js 밖에서 가져옴`);
   }
 
-  // 4. bundle.js: generate-client만 정적으로(WORKER_SOURCE_GLOBAL), document 유무로 Worker/페이지를 조건부 동적 진입
-  if (files[BUNDLE] !== undefined) {
-    const fromBundle = result.edges.filter(e => e.from === BUNDLE);
+  // 4. 진입점: generate-client만 정적으로(WORKER_SOURCE_GLOBAL), document 유무로 Worker/페이지를 조건부 동적 진입.
+  //    공개 bundle.js의 페이지 가지는 main.js 하나, 비공개 bundle-d4.js는 저장 시작(startup-d4) 뒤 main.js — Worker 가지는 둘 다 생성기만
+  const expectedBranches = {
+    [BUNDLE]: `page:${MAIN}, worker:${WORKER}`,
+    [BUNDLE_D4]: `page:${MAIN}, page:${STARTUP_D4}, worker:${WORKER}`,
+  };
+  for (const file of ENTRY_BUNDLES) {
+    if (files[file] === undefined) continue;
+    const fromBundle = result.edges.filter(e => e.from === file);
     const staticTo = fromBundle.filter(e => !e.kinds.dynamic && isRuntime(e)).map(e => e.to);
-    if (staticTo.join() !== CLIENT) v("bundle", `정적 대상 [${staticTo.join(", ")}] — ${CLIENT} 하나여야 함`);
-    const branches = bundleBranches(files[BUNDLE]).join(", ");
-    if (branches !== `page:${MAIN}, worker:${WORKER}`) v("bundle", `조건부 동적 진입 [${branches}]`);
+    if (staticTo.join() !== CLIENT) v("bundle", `${file} 정적 대상 [${staticTo.join(", ")}] — ${CLIENT} 하나여야 함`);
+    const branches = bundleBranches(files[file], file).join(", ");
+    if (branches !== expectedBranches[file]) v("bundle", `${file} 조건부 동적 진입 [${branches}]`);
   }
+  // 저장 시작 모듈은 비공개 진입점만 가져온다
+  for (const e of result.edges.filter(isRuntime))
+    if (e.to === STARTUP_D4 && e.from !== BUNDLE_D4)
+      v("layer", `${e.from} → ${e.to} — 비공개 저장 시작을 진입점 밖에서 가져옴`);
 
   // 5. 진입점 의도(실행 도달 범위): 우회 경로(허용된 간선을 여러 번 거쳐 닿는 곳)까지 본다
   const reach = file => result.reaches.find(r => r.file === file);
@@ -134,12 +167,19 @@ const contractViolations = ({ result, files }) => {
   );
   expect(PREVIEW, f => ["core", "ui", "hint-preview"].includes(layerOf(f)), "견본이 app·workers·조립자를 불러옴");
   expect(WORKER, f => ["core", "workers"].includes(layerOf(f)), "Worker 맥락에 화면·앱 코드가 섞임");
-  const b = reach(BUNDLE);
-  if (b)
-    for (const f of b.static.files)
-      if (f !== BUNDLE && !["core", "app", "workers", "input"].includes(layerOf(f)))
-        v("entry", `${BUNDLE} 정적 → ${f} — Worker 맥락에서도 평가되는 쪽에 화면·조립자가 섞임`);
-  expect(BUNDLE, f => layerOf(f) !== "hint-preview", "배포본에 견본이 섞임");
+  for (const file of ENTRY_BUNDLES) {
+    const b = reach(file);
+    if (b)
+      for (const f of b.static.files)
+        if (f !== file && !["core", "app", "workers", "input"].includes(layerOf(f)))
+          v("entry", `${file} 정적 → ${f} — Worker 맥락에서도 평가되는 쪽에 화면·조립자가 섞임`);
+    if (files[file] !== undefined) expect(file, f => layerOf(f) !== "hint-preview", "배포본에 견본이 섞임");
+  }
+  // 6. 공개 경로(main.js·bundle.js)에는 비공개 저장 시작·IDB·전환·복구 모듈이 없다. 인계 모듈은 아무것도 실행 import하지 않는다
+  for (const file of [MAIN, BUNDLE])
+    if (reach(file)) expect(file, f => !PRIVATE_ONLY.includes(f), "공개 경로에 비공개 저장 모듈이 섞임");
+  for (const e of result.edges.filter(isRuntime))
+    if (e.from === HANDOFF) v("entry", `${e.from} → ${e.to} — 인계 모듈이 다른 모듈을 실행 import함`);
   return out;
 };
 
@@ -187,8 +227,20 @@ const GOOD = {
     '  import("./main.js");',
     "}",
   ].join("\n"),
+  [BUNDLE_D4]: [
+    'import { WORKER_SOURCE_GLOBAL } from "./app/generate-client.js";',
+    'if (typeof document === "undefined") {',
+    '  import("./workers/generate.js");',
+    "} else {",
+    "  globalThis[WORKER_SOURCE_GLOBAL] = '';",
+    '  import("./startup-d4.js").then(({ startD4 }) => startD4(() => import("./main.js")));',
+    "}",
+  ].join("\n"),
+  [STARTUP_D4]: 'import "./app/startup-handoff.js";\nimport "./app/save-entry.js";\nimport "./ui/dom.js";',
+  "js/app/save-entry.js": 'import "./storage.js";',
+  [HANDOFF]: "",
   [MAIN]:
-    'import { mountGame } from "./ui/game.js";\nimport "./ui/quiz.js";\nimport "./app/session.js";\nimport "./core/a.js";',
+    'import { mountGame } from "./ui/game.js";\nimport "./ui/quiz.js";\nimport "./app/session.js";\nimport "./core/a.js";\nimport "./app/startup-handoff.js";',
   [ASSEMBLER]: 'import "./play-a.js";\nimport "./play-b.js";\nimport "../app/links.js";',
   "js/ui/play-a.js": 'import "./play-b.js";\nimport "./dom.js";',
   "js/ui/play-b.js": 'import "../core/hint-explanation.js";',
@@ -219,6 +271,7 @@ const ENTRIES = [
   { file: PREVIEW, via: "hint-preview.html" },
   { file: WORKER, via: "Worker 주소" },
   { file: BUNDLE, via: "esbuild" },
+  { file: BUNDLE_D4, via: "esbuild" },
 ];
 const check = files => contractViolations({ result: analyze({ files, entries: ENTRIES }), files });
 /** 한 파일 끝에 줄을 덧붙이거나(append) 바꾼(replace) 그래프 */
@@ -277,6 +330,20 @@ const CASES = [
   ],
   ["bundle이 화면을 정적으로", mutate(BUNDLE, 'import "./ui/dom.js";'), "bundle"],
   ["허용 간선만 거쳐 Worker 진입점이 페이지에 섞임", mutate(TASKS, 'import "./generate.js";'), "entry"],
+  // SAVE-01D4: 공개 경로에 비공개 저장 모듈이 끌려 들어가거나, 인계·진입점 경계가 흐려지면 걸린다
+  ["main.js가 비공개 저장 모듈을 가져옴", mutate(MAIN, 'import "./app/save-entry.js";'), "entry"],
+  ["허용 간선만 거쳐 공개 경로에 비공개 저장 모듈", mutate("js/app/session.js", 'import "./save-entry.js";'), "entry"],
+  ["인계 모듈이 저장 모듈을 가져옴", mutate(HANDOFF, 'import "./save-entry.js";'), "entry"],
+  [
+    "공개 bundle이 저장 시작을 부름",
+    mutate(BUNDLE, GOOD[BUNDLE].replace('import("./main.js");', 'import("./startup-d4.js");'), true),
+    "bundle",
+  ],
+  // 같은 대상을 동적으로도 가져오므로 간선은 하나로 합쳐진다 → 정적 도달 범위 검사(entry)가 잡는다
+  ["비공개 bundle이 저장 시작을 정적으로", mutate(BUNDLE_D4, 'import "./startup-d4.js";'), "entry"],
+  ["비공개 bundle이 화면을 정적으로", mutate(BUNDLE_D4, 'import "./ui/dom.js";'), "bundle"],
+  ["저장 시작이 main.js를 직접 동적 import", mutate(STARTUP_D4, 'import("./main.js");'), "dynamic"],
+  ["화면이 저장 시작을 가져옴", mutate("js/ui/quiz.js", 'import "../startup-d4.js";'), "layer"],
   [
     "허용 간선만 거쳐 견본이 Worker 요청 코드를 부름",
     mutate("js/ui/dom.js", 'import "../app/generate-client.js";'),
