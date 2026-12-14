@@ -61,6 +61,14 @@ import { installBrowserLifecycle } from "./ui/browser-lifecycle.js";
 let requestRecovery;
 
 /**
+ * 저장 방식 전환 안내를 여는 함수. 공개 제품에는 없다(undefined → 기록의 백업 영역에 명령이 나오지 않는다) —
+ * 시험 전용 조립이 옛 방식(localStorage)으로 시작했을 때만 정한다(docs/SAVE_01D3_DESIGN.md §12).
+ * 저장소 조립 구간 안에 두면 그 구간을 바꾸는 시험 조립이 선언을 잃으므로 구간 밖에 둔다
+ * @type {(() => void) | undefined}
+ */
+let requestSwitch;
+
+/**
  * 이 탭의 저장 세션(js/app/store.js): 저장 상태(clean·dirty·failed·conflict), 판 칸의 덮어쓰기 막기(guard),
  * 여러 키를 한 번에 바꾸는 전환(저널 · Web Locks). 강제 종료로 남은 저널은 여기서 먼저 끝까지 쓴다
  */
@@ -855,6 +863,7 @@ const showRecords = () =>
       onCheck: text => readBackup(text, DIFFICULTY_ORDER),
       // 백업으로 바꾼 뒤에는 처음부터 다시 읽는다(설정·기록·진행 중인 판·연습 진행이 모두 바뀐다)
       onRestore: data => restoreBackup(store, data, reloadApp),
+      onSwitch: requestSwitch,
     }
   );
 /** 코스 한 단계: 해법 연습 판 또는 정해진 번호의 퍼즐(손댄 그 판이 있으면 이어서) */

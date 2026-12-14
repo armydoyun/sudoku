@@ -11,6 +11,9 @@ export async function productStartupSource({ recovery = false } = {}) {
     `import { startSave } from "./app/save-entry.js";
          import { downloadRecovery, downloadRecoveryReport } from "./app/save-recovery.js";
          import { exportMigrationSource, migrateSave } from "./app/save-migration.js";
+         import { mountSaveSwitch } from "./ui/save-switch.js";
+         import { captureSwitchSource, migrationFileName, runSwitch, sourceUnchanged, switchReadiness } from "./app/save-switch.js";
+         import { requestJsonDownload } from "./app/json-download.js";
          const lifetime = new AbortController();
          const options = { area: storageArea(), tab: newAttemptId(), signal: lifetime.signal };
          try { options.locks = navigator.locks ?? null; } catch { options.locks = null; }
@@ -43,6 +46,45 @@ export async function productStartupSource({ recovery = false } = {}) {
            if (store.text(KEYS.journal) !== null)
              void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
            window.testMigrationSource = () => exportMigrationSource(options.area);
+           // 저장 방식 전환 안내(R4): 공개 제품에는 없는 시험 조립의 진입. 옛 방식으로 시작했을 때만 기록의 백업 영역에 명령이 나온다
+           let switchUi;
+           requestSwitch = () => {
+             switchUi ??= mountSaveSwitch({
+               announce,
+               readiness: () => switchReadiness({ store, session }),
+               captureSource: () => captureSwitchSource(options.area),
+               unchanged: raw => sourceUnchanged(options.area, raw),
+               download: text => {
+                 try {
+                   return requestJsonDownload(text, migrationFileName(new Date().toISOString()));
+                 } catch {
+                   return false;
+                 }
+               },
+               run: source =>
+                 runSwitch({
+                   ...options,
+                   source,
+                   seal: () => {
+                     const ready = switchReadiness({ store, session });
+                     if (!ready.ok) return ready;
+                     session.leave();
+                     saveStatus.retire();
+                     return ready;
+                   },
+                   releaseLease: () => started.close(),
+                 }),
+               onReload: result => {
+                 if (result && "close" in result) result.close();
+                 window.testReloaded = (window.testReloaded ?? 0) + 1;
+                 if (!window.testHoldReload) location.reload();
+               },
+               onRecovery: () => downloadRecoveryReport(recoveryInput()),
+               onOpenStatus: () => saveStatus.open(),
+               subscribe: fn => store.onStatus(fn),
+             });
+             switchUi.open();
+           };
            window.testMigrateSave = async backup => {
              session.leave();
              await started.close();

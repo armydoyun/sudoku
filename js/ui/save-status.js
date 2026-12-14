@@ -414,8 +414,11 @@ export const mountSaveStatus = ({
 
   /** 마지막으로 알린 상태 키(정상이면 "clean") */
   let shown = "clean";
+  /** 저장 방식 전환으로 이 문서를 닫았다: 닫힌 세션의 저장 실패를 알리지 않고, 이탈 경고도 걸지 않는다 */
+  let retired = false;
   /** @param {boolean} [first] 시작할 때(대화상자를 띄우지 않고 표시만) */
   const show = (first = false) => {
+    if (retired) return;
     // 이탈 경고는 표시와 별개로 실제 위험(저장 중인 작업 포함)을 따라간다 — 저장 작업이 시작되는 순간부터 붙는다
     syncGuard();
     // 차례를 기다리는 중(dirty)은 잠깐이라 표시를 바꾸지 않는다
@@ -441,5 +444,14 @@ export const mountSaveStatus = ({
   alert.addEventListener("click", open);
   store?.onStatus(() => show());
   show(true);
-  return { open };
+  return {
+    open,
+    /** 이 문서의 저장 세션을 닫은 뒤(전환) 호출한다. 되돌리지 않는다 */
+    retire() {
+      retired = true;
+      reopened = true;
+      syncGuard();
+      alert.classList.add("is-invisible");
+    },
+  };
 };

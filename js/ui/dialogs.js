@@ -499,8 +499,10 @@ const recordsBody = ctx => {
  *   onExport: () => Promise<import("../app/backup.js").BackupDownload>,
  *   onCheck: (text: string) => import("../core/backup.js").BackupCheck,
  *   onRestore: (data: Record<string, unknown>) => Promise<boolean>,
+ *   onSwitch?: () => void,
  * }} BackupActions
- *   onExport: 백업 파일을 내려받는다 · onCheck: 고른 파일을 읽어 본다 · onRestore: 그 백업으로 바꾼다(성공하면 다시 연다)
+ *   onExport: 백업 파일을 내려받는다 · onCheck: 고른 파일을 읽어 본다 · onRestore: 그 백업으로 바꾼다(성공하면 다시 연다) ·
+ *   onSwitch: 저장 방식 전환 안내를 연다(전환 조건을 갖춘 시험 조립에서만 있다. 없으면 명령을 내지 않는다)
  */
 
 /**
@@ -559,7 +561,16 @@ const backupSection = (actions, status) => {
       class: "field-help",
       text: "설정·기록·진행 중인 판·해법 연습 진행을 파일 하나로 내보내요. 브라우저 데이터를 지우거나 기기를 바꿀 때 이 파일로 되살릴 수 있어요. 가져오면 지금 기록은 백업의 것으로 바뀌어요.",
     }),
-    el("div", { class: "backup-actions" }, exportButton, importButton, restore)
+    el(
+      "div",
+      { class: "backup-actions" },
+      exportButton,
+      importButton,
+      restore,
+      ...(actions.onSwitch
+        ? [button({ id: "backup-switch", label: "저장 방식 전환 안내", icon: "restart", onClick: actions.onSwitch })]
+        : [])
+    )
   );
 };
 
