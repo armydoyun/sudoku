@@ -42,7 +42,10 @@ const input = (area, over = {}) => {
       seal: () => (calls.push("seal"), ready),
       releaseLease: async () => void calls.push("release"),
       migrate: async options => (calls.push("migrate"), { kind: "migrated", epoch: "e1", options }),
-      start: async () => (calls.push("start"), { kind: "idb", close: async () => void calls.push("close-idb") }),
+      start: async () => (
+        calls.push("start"),
+        { kind: "idb", store: { display: { epoch: "e1" } }, close: async () => void calls.push("close-idb") }
+      ),
       ...over,
     },
   };
@@ -119,6 +122,39 @@ test("success needs the real start decision: seal, release, migrate, then start 
   const result = await runSwitch(args);
   assert.deepEqual(result, { kind: "switched", epoch: "e1" });
   assert.deepEqual(calls, ["seal", "release", "migrate", "start", "close-idb"]);
+});
+
+test("success needs the same epoch that this migrate call created, never merely any IDB decision", async () => {
+  for (const epoch of ["other-epoch", undefined, null]) {
+    const calls = [];
+    const { args } = input(fakeArea(RAW), {
+      start: async () => ({
+        kind: "idb",
+        store: { display: { epoch } },
+        close: async () => void calls.push("close"),
+      }),
+    });
+    const result = await runSwitch(args);
+    assert.deepEqual(result, { kind: "hold", stage: "after-init", reason: "epoch-mismatch" }, String(epoch));
+    assert.deepEqual(calls, ["close"], "연결은 닫고 아무것도 되살리지 않는다");
+  }
+  // 증거를 읽지 못하면 같다고 보지 않는다
+  const unreadable = input(fakeArea(RAW), {
+    start: async () => ({
+      kind: "idb",
+      store: {
+        get display() {
+          throw new Error("unreadable");
+        },
+      },
+      close: async () => {},
+    }),
+  });
+  assert.equal((await runSwitch(unreadable.args)).reason, "epoch-mismatch");
+  // 같은 epoch만 성공이다
+  const same = input(fakeArea(RAW), { migrate: async () => ({ kind: "migrated", epoch: "same" }) });
+  same.args.start = async () => ({ kind: "idb", store: { display: { epoch: "same" } }, close: async () => {} });
+  assert.deepEqual(await runSwitch(same.args), { kind: "switched", epoch: "same" });
 });
 
 test("the migrate call receives the confirmed exact copy and no other confirmation", async () => {
@@ -222,6 +258,25 @@ test("texts never call an unverified switch a success and always name the read-o
     assert.match(lines.join(" "), /읽기 전용/);
     assert.match(lines.join(" "), /지우거나|자동으로/);
   }
+  // 초기화 이후의 멈춤은 일반 다시 열기를 내지 않고, 새로 열면 어떻게 시작될지 앱이 정하지 못한다고 말한다
+  for (const reason of ["initialize", "verify", "marker", "epoch-mismatch", "migrate-threw"]) {
+    const after = describeSwitchResult({ kind: "hold", stage: "after-init", reason });
+    assert.equal(after.reopen, false, reason);
+    assert.equal(after.recovery, true);
+    assert.match(after.lines.join(" "), /앱이 막을 수 없어요/);
+    assert.doesNotMatch(after.lines.join(" "), /저장 방식을 바꿨어요|성공/);
+  }
+  assert.notEqual(
+    describeSwitchResult({ kind: "hold", stage: "after-init", reason: "initialize" }).lines[0],
+    describeSwitchResult({ kind: "hold", stage: "after-init", reason: "marker" }).lines[0]
+  );
+  for (const result of [
+    { kind: "switched", epoch: "e" },
+    { kind: "resume", reason: "legacy-active", close() {} },
+    { kind: "other-switched", reason: "x" },
+    { kind: "hold", stage: "before-init", reason: "x" },
+  ])
+    assert.equal(describeSwitchResult(result).reopen, true, result.kind);
   const resumed = describeSwitchResult({ kind: "resume", reason: "legacy-active", close() {} });
   assert.match(resumed.lines.join(" "), /다른 Sudoku 창/);
   assert.match(resumed.lines.join(" "), /바뀌지 않았어요/);

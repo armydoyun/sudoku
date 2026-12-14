@@ -151,10 +151,18 @@ async function observe({ area, locks, tab, signal, start, epoch, before }) {
     return { kind: "hold", stage: epoch ? "after-init" : "before-init", reason: "observe-threw" };
   }
   if (epoch) {
-    // 이동 뒤: idb여야 성공. 그 밖은 초기화 이후의 이상이라 읽기 전용 보류다(옛 방식으로 되돌리지 않는다)
+    // 이동 뒤: idb이면서 이번 migrateSave가 만든 epoch를 실제로 골랐을 때만 성공이다. 다른 epoch의 새 방식(다른 문서가 먼저 바꿨거나
+    // 이전 시도의 흔적)은 이번 전환의 성공이 아니다. 그 밖은 초기화 이후의 이상이라 읽기 전용 보류다(옛 방식으로 되돌리지 않는다)
     if (seen.kind === "idb") {
+      let chosen = null;
+      try {
+        chosen = seen.store.display.epoch;
+      } catch {
+        // 읽지 못하면 같다고 보지 않는다
+      }
       await seen.close();
-      return { kind: "switched", epoch };
+      if (chosen === epoch) return { kind: "switched", epoch };
+      return { kind: "hold", stage: "after-init", reason: "epoch-mismatch" };
     }
     if (seen.kind === "legacy") await seen.close();
     return {

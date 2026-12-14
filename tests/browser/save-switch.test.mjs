@@ -10,7 +10,7 @@ import { readRecoveryFile } from "../../js/app/save-recovery-format.js";
 import { createGame, serializeGame } from "../../js/core/game.js";
 import { launchOptions } from "../helpers/browser.mjs";
 import { closeAll, startSourceServer } from "../helpers/source-server.mjs";
-import { useProductStartup } from "./helpers/save-product.mjs";
+import { useHoldStartup, useProductStartup } from "./helpers/save-product.mjs";
 import { audit } from "./helpers/recovery-d1.mjs";
 import { SAVE_DB } from "../../js/app/save-authority.js";
 
@@ -466,7 +466,7 @@ test("evidence that appears before initialisation holds read-only: nothing is de
 });
 
 test("a failure after initialisation holds read-only without fallback, deletion or a second run", async t => {
-  const { page, lab } = await legacy(t);
+  const { context, page, lab } = await legacy(t);
   await openSwitch(page);
   await getSource(page);
   await keep(page);
@@ -511,18 +511,84 @@ test("a failure after initialisation holds read-only without fallback, deletion 
   assert.equal(await page.evaluate(() => window.markerTries), 1, "marker는 한 번만 시도했다(다시 시도하지 않았다)");
   assert.equal(calls.writes.filter(w => w === "ls:setItem").length, 0, "그 밖의 localStorage 쓰기는 없다");
   assert.deepEqual(await lateWrites(page), ["failed", "failed"]);
-  // 실제 시작 판정도 "읽기 전용 보류"다(옛 방식으로 되돌아가지 않는다)
-  await page.evaluate(() => Storage.prototype.setItem === undefined);
-  const held = await lab.evaluate(async () => {
-    const { startSave } = await import("/js/app/save-entry.js");
-    const started = await startSave({ area: localStorage, locks: navigator.locks, tab: "after" });
-    const kind = started.kind;
-    await started.close?.();
-    return kind;
+  // 초기화 이후의 멈춤에는 일반 다시 열기 길이 없다(새 문서의 시작 판정을 이 화면이 열어 주지 않는다)
+  assert.equal(await page.locator("#save-switch-reload").count(), 0);
+  assert.equal(await page.evaluate(() => window.testReloaded ?? 0), 0);
+  assert.match(result, /앱이 막을 수 없어요/);
+  // 실제 새 문서의 시작 판정도 "읽기 전용 보류"다(DB는 있고 marker가 없으므로 옛 방식으로 되돌아가지 않는다)
+  const fresh = await context.newPage();
+  await useHoldStartup(fresh);
+  await fresh.goto(server.origin);
+  await fresh.waitForFunction(() => window.testStartup?.kind === "hold");
+  assert.equal(await fresh.evaluate(() => window.testStartup.kind), "hold");
+  assert.deepEqual(await databases(lab), [SAVE_DB], "관측도 DB를 지우거나 만들지 않았다");
+  assert.equal(await lab.evaluate(m => localStorage.getItem(m), MARKER), null);
+  assert.deepEqual(await sudokuRaw(lab), before);
+});
+
+test("a failure while initialising leaves no reopen path, and the restart decision it leaves is recorded as it is", async t => {
+  const { context, page, lab } = await legacy(t);
+  await openSwitch(page);
+  await getSource(page);
+  await keep(page);
+  const before = await sudokuRaw(lab);
+  await page.evaluate(() => {
+    // 새 DB는 만들어지는 중에 실패하면 통째로 취소된다(원자적 생성): 원본 기록 저장이 거절되는 경우
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      if (args[1] === "migration-source") throw new DOMException("injected", "QuotaExceededError");
+      return add.apply(this, args);
+    };
   });
-  assert.equal(held, "hold");
-  await page.locator("#save-switch-reload").click();
-  assert.equal(await page.evaluate(() => window.testReloaded), 1);
+  await confirm(page);
+  await done(page);
+  const result = await page.locator("#save-switch-result").innerText();
+  assert.match(result, /만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요/);
+  assert.match(result, /읽기 전용/);
+  assert.doesNotMatch(result, /저장 방식을 바꿨어요/);
+  assert.equal(await page.locator("#save-switch-reload").count(), 0, "초기화 결과가 불명이면 다시 열기를 내지 않는다");
+  assert.equal(await page.locator("#save-switch-recovery").count(), 1);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "save-switch-recovery");
+  assert.deepEqual(await sudokuRaw(lab), before, "옛 저장 자료는 그대로");
+  assert.deepEqual(await lateWrites(page), ["failed", "failed"]);
+  // 관찰: 이 실패에서는 DB도 marker도 남지 않아 사용자가 직접 새로 열면 시작 판정이 옛 방식 후보가 된다.
+  // 이는 현재 저장 구조(영속 시도 증거 없음)의 한계이며 이 화면이 만들거나 막는 경로가 아니다 — 설계서 §13의 D4 계약 참고
+  assert.deepEqual(await databases(lab), []);
+  assert.equal(await lab.evaluate(m => localStorage.getItem(m), MARKER), null);
+  const manual = await product(context);
+  assert.equal(await manual.evaluate(() => window.testStartup.kind), "legacy");
+  assert.deepEqual(await sudokuRaw(lab), before);
+});
+
+test("a start decision that fails after a completed migration is a read-only hold without a reopen path", async t => {
+  const { page, lab } = await legacy(t);
+  await openSwitch(page);
+  await getSource(page);
+  await keep(page);
+  await page.evaluate(() => {
+    // marker를 쓴 뒤의 새 시작 관측이 새 DB를 열지 못하게 한다(결과 확인 실패)
+    const set = Storage.prototype.setItem;
+    const open = IDBFactory.prototype.open;
+    let marked = false;
+    Storage.prototype.setItem = function (key, value) {
+      const result = set.call(this, key, value);
+      if (key === "sudoku.saveAuthority") marked = true;
+      return result;
+    };
+    IDBFactory.prototype.open = function (...args) {
+      if (marked) throw new DOMException("injected", "SecurityError");
+      return open.apply(this, args);
+    };
+  });
+  await confirm(page);
+  await done(page);
+  const result = await page.locator("#save-switch-result").innerText();
+  assert.doesNotMatch(result, /저장 방식을 바꿨어요/);
+  assert.match(result, /읽기 전용/);
+  assert.equal(await page.locator("#save-switch-reload").count(), 0);
+  assert.equal(await page.locator("#save-switch-recovery").count(), 1);
+  assert.deepEqual(await databases(lab), [SAVE_DB], "이미 만든 DB를 지우지 않았다");
+  assert.ok(await lab.evaluate(m => localStorage.getItem(m), MARKER), "marker도 지우지 않았다");
 });
 
 test("repeated presses start exactly one switch and one session close", async t => {
@@ -557,16 +623,77 @@ test("repeated presses start exactly one switch and one session close", async t 
   assert.deepEqual(await databases(lab), [SAVE_DB]);
 });
 
-test("the general backup export and import still work next to the switch entry", async t => {
-  const { page } = await legacy(t);
+test("general backup export, selection, confirmation and restore still work; migration and recovery files are refused", async t => {
+  const { page, lab } = await legacy(t);
   await page.locator("#open-records").click();
+  const notice = () => page.locator("#records .notice-slot");
+  const pick = async (name, text) => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
+    await chooser.setFiles({ name, mimeType: "application/json", buffer: Buffer.from(text) });
+  };
+  // 내보내기: 일반 백업 모양(v2)과 파일 이름
+  const exported = await receive(page, () => page.locator("#backup-export").click());
+  assert.match(exported.file.suggestedFilename(), /^sudoku-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const backup = JSON.parse(exported.text);
+  assert.equal(backup.app, "sudoku");
+  assert.equal(backup.version, 2);
+  assert.equal(backup.raw, undefined);
+  assert.equal(backup.data["sudoku.current"].attemptId, "switch-source");
+  await notice().filter({ hasText: "백업 파일을 내려받았어요" }).waitFor();
+  // 가져오기 전에는 바꾸기가 닫혀 있다
+  assert.equal(await page.locator("#backup-restore").isDisabled(), true);
+
+  // 전환 원본 파일과 복구 파일은 일반 백업으로 받지 않는다(바꾸기가 열리지 않고 저장 자료도 그대로)
+  const before = await sudokuRaw(lab);
+  await page.locator("#open-records").isVisible();
+  const source = await (async () => {
+    await page.locator("#backup-switch").click();
+    const made = await getSource(page);
+    await page.locator("#save-switch-close").click();
+    return made.text;
+  })();
+  assert.ok(JSON.parse(source).raw, "전환 원본 파일 모양");
+  await pick("sudoku-migration-source.json", source);
+  await notice().filter({ hasText: "이 게임의 백업 파일이 아니에요" }).waitFor();
+  assert.equal(await page.locator("#backup-restore").isDisabled(), true);
+  const recoveryText = JSON.stringify({
+    format: "sudoku-recovery",
+    version: 1,
+    capturedAt: "2026-12-14T00:00:00.000Z",
+  });
+  await pick("sudoku-recovery.json", recoveryText);
+  await page.waitForFunction(
+    () => !/^백업이에요|에 만든 백업이에요/.test(document.querySelector("#records .notice-slot").textContent)
+  );
+  assert.equal(await page.locator("#backup-restore").isDisabled(), true);
+  assert.deepEqual(await sudokuRaw(lab), before, "거절된 파일은 아무것도 바꾸지 않는다");
+
+  // v2 백업: 무엇이 들었는지 보이고 두 번 눌러 바꾼다 → 새 문서에서 반영
+  const v2 = {
+    app: "sudoku",
+    version: 2,
+    savedAt: "2026-12-01T00:00:00.000Z",
+    data: { "sudoku.settings": { mistakeLimit: 5 } },
+  };
+  await pick("v2.json", JSON.stringify(v2));
+  await notice().filter({ hasText: "에 만든 백업이에요" }).waitFor();
+  assert.equal(await page.locator("#backup-restore").isDisabled(), false);
+  await page.locator("#backup-restore").click();
+  assert.equal(await page.locator("#backup-restore").getAttribute("data-armed"), "1");
+  await Promise.all([page.waitForEvent("load"), page.locator("#backup-restore").click()]);
+  await page.locator("#open-records").waitFor();
+  const stored = await sudokuRaw(lab);
+  assert.equal(JSON.parse(stored["sudoku.settings"]).mistakeLimit, 5, "v2 백업을 복원했다");
+  assert.equal(stored["sudoku.saveAuthority"], undefined, "일반 백업 복원은 새 저장 권위를 만들지 않는다");
+  assert.deepEqual(await databases(lab), []);
+
+  // v1 백업도 같은 계약으로 읽는다
+  await page.locator("#open-records").click();
+  const v1 = { app: "sudoku", version: 1, data: { "sudoku.settings": { mistakeLimit: 7 } } };
+  await pick("v1.json", JSON.stringify(v1));
+  await notice().filter({ hasText: "백업이에요" }).waitFor();
+  assert.equal(await page.locator("#backup-restore").isDisabled(), false);
   assert.equal(await page.locator("#backup-switch").count(), 1);
-  const backup = await receive(page, () => page.locator("#backup-export").click());
-  const parsed = JSON.parse(backup.text);
-  assert.ok(parsed.data, "일반 백업 파일은 그대로 만들어진다");
-  assert.equal(parsed.raw, undefined);
-  assert.equal(await page.locator("#backup-import").count(), 1);
-  assert.equal((await page.locator("#backup-restore").count()) >= 0, true);
 });
 
 test("the public product has no switch entry and never opens IndexedDB", async t => {

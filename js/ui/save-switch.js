@@ -36,10 +36,22 @@ export function describeBlocked(reason) {
   return `${describeReady(reason)} 아직 아무것도 바꾸지 않았어요.`;
 }
 
+/** 초기화 이후 멈춘 지점을 사용자 말로(어느 쪽이든 새 저장 방식이 만들어졌는지는 단정하지 않는다) @param {string} reason */
+function afterInitReason(reason) {
+  if (reason === "initialize") return "새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.";
+  if (reason === "verify") return "새 저장 방식을 만든 뒤 내용을 확인하지 못했어요.";
+  if (reason === "marker" || reason === "marker-mismatch")
+    return "새 저장 방식은 만들었지만 시작 표시를 확인하지 못했어요.";
+  if (reason === "epoch-mismatch") return "다시 시작해 보니 이번에 만든 저장 방식과 다른 것이 골라졌어요.";
+  return "바꾸는 도중에 결과를 확인하지 못했어요.";
+}
+
 /**
- * 전환을 시도한 결과를 사용자 문구로. 성공은 새 방식으로 다시 시작해 확인된 경우에만 말하고, 초기화 이후의 이상은 읽기 전용으로 멈췄다고 말한다
+ * 전환을 시도한 결과를 사용자 문구로. 성공은 새 방식으로 다시 시작해 이번에 만든 것임이 확인된 경우에만 말하고, 초기화 이후의 이상은 읽기 전용으로 멈췄다고 말한다
  * @param {Exclude<SwitchResult, { kind: "blocked" }>} result
- * @returns {{ lines: string[], recovery: boolean }} recovery: 복구 자료 받기를 낸다
+ * @returns {{ lines: string[], recovery: boolean, reopen: boolean }}
+ *   recovery: 복구 자료 받기를 낸다 · reopen: "다시 열기"를 낸다. 초기화 이후의 멈춤에서는 내지 않는다 —
+ *   새 문서의 시작 판정이 옛 방식 후보로 나올 수 있는데(저장 증거가 남지 않았다면) 그 길을 이 화면이 열어 주지 않는다
  */
 export function describeSwitchResult(result) {
   switch (result.kind) {
@@ -50,6 +62,7 @@ export function describeSwitchResult(result) {
           "새 저장 방식으로 다시 열어 확인해요. 아래 버튼을 눌러 주세요.",
         ],
         recovery: false,
+        reopen: true,
       };
     case "resume":
       return {
@@ -58,11 +71,13 @@ export function describeSwitchResult(result) {
           "저장 자료는 바뀌지 않았어요. 이전 방식 그대로 쓸 수 있어요. 아래 버튼으로 다시 열면 새로 시작해요. 처음부터 다시 해 주세요.",
         ],
         recovery: false,
+        reopen: true,
       };
     case "other-switched":
       return {
         lines: ["다른 창에서 이미 저장 방식을 바꿨어요. 이 창은 바꾸지 않았어요.", "아래 버튼으로 다시 열어 주세요."],
         recovery: false,
+        reopen: true,
       };
     default:
       return result.stage === "before-init"
@@ -72,13 +87,16 @@ export function describeSwitchResult(result) {
               "복구 파일로 읽을 수 있는 자료를 받아 두고, 다시 열어 주세요. 자동으로 되돌리거나 지우지 않아요.",
             ],
             recovery: true,
+            reopen: true,
           }
         : {
             lines: [
-              "바꾸는 도중에 결과를 확인하지 못했어요. 읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요.",
-              "저장 자료를 지우거나 되돌리거나 다시 시도하지 않았어요. 복구 파일로 읽을 수 있는 자료를 받아 두고, 다시 열어 주세요.",
+              afterInitReason(result.reason),
+              "읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나 되돌리거나 다시 시도하지 않았어요.",
+              "먼저 복구 파일로 읽을 수 있는 자료를 받아 두세요. 이 창을 닫고 새로 여는 것은 앱이 막을 수 없어요. 새로 열었을 때 어떻게 시작될지는 남아 있는 저장 자료에 따라 달라서, 예전 방식으로 열릴 수도 있고 읽기 전용으로 멈출 수도 있어요. 이 창이 그 결과를 정해 주지 않아요.",
             ],
             recovery: true,
+            reopen: false,
           };
   }
 }
@@ -211,7 +229,7 @@ export const mountSaveSwitch = ({
     });
     /** @type {HTMLElement[]} */
     const actions = phase === "intro" ? [confirm] : [];
-    if (phase === "done")
+    if (phase === "done" && outcome && outcome.kind !== "blocked" && describeSwitchResult(outcome).reopen)
       actions.push(
         button({
           id: "save-switch-reload",
@@ -240,7 +258,10 @@ export const mountSaveSwitch = ({
       const same = dialog.querySelector(`#${focusedId}`);
       const target = same instanceof HTMLElement && !(same instanceof HTMLButtonElement && same.disabled) ? same : null;
       (
-        target ?? /** @type {HTMLElement | null} */ (dialog.querySelector("#save-switch-reload, #save-switch-close"))
+        target ??
+        /** @type {HTMLElement | null} */ (
+          dialog.querySelector("#save-switch-reload, #save-switch-recovery, #save-switch-close")
+        )
       )?.focus();
     }
   };
@@ -361,7 +382,7 @@ export const mountSaveSwitch = ({
     info.textContent = "";
     draw();
     announce(result.kind === "switched" ? "저장 방식을 바꿨어요." : "저장 방식을 바꾸지 못했어요.");
-    /** @type {HTMLElement | null} */ (dialog.querySelector("#save-switch-reload"))?.focus();
+    /** @type {HTMLElement | null} */ (dialog.querySelector("#save-switch-reload, #save-switch-recovery"))?.focus();
   };
 
   // Esc·뒤로가기: 확정 전에는 취소, 확정 뒤에는 닫지 않는다
