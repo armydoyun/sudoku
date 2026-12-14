@@ -1,9 +1,10 @@
 # SAVE-01D4 D4-0 — 실제 제품 시작 구조 및 저장 계약 조사
 
-상태: 조사 보고서 · **제품 코드·테스트·build 설정·저장 프로토콜 변경 없음** · 조율자 검토 대기  
+상태: **D4-0 조사 완료** · 조율자 독립 검토 반영 · Q1~Q8 정책 확정(§13) · **제품 코드·테스트·build 설정·저장 프로토콜 변경 없음**  
+다음: D4-1 + D4-2(이 PR에서 시작하지 않는다. 조율자의 추가 승인 전 구현 금지)  
 설계: [SAVE-01D4 설계](SAVE_01D4_DESIGN.md) §8 D4-0 · 금지 사항 §1
 
-표기: **[확인]** = 이 SHA의 코드·시험을 직접 읽거나 실행해 확인한 사실. **[제안]** = 설계 제안(승인 전 구현하지 않는다). **[미확인]** = 이번 조사에서 실행·관측하지 않은 것(PASS로 쓰지 않는다).
+표기: **[확인]** = 이 SHA의 코드·시험을 직접 읽거나 실행해 확인한 사실. **[제안]** = 설계 제안(승인 전 구현하지 않는다). **[미확인]** = 이번 조사에서 실행·관측하지 않은 것(PASS로 쓰지 않는다). **[확정]** = 조율자 독립 검토에서 확정된 정책(§13). 본문의 [제안] 중 §13과 다른 것은 §13이 우선한다.
 
 ## 1. 조사 기준 SHA
 
@@ -108,7 +109,7 @@ startSave(input)                                   save-entry.js:204
 | W20 | sessionStorage `sudoku.incoming` | `links.js:79-83` | W11과 같음 | Sync | sessionStorage | — | 저장 권위 밖(백업·IDB 대상 아님) | — |
 | W21 | `history.pushState`/`replaceState` | `browser-lifecycle.js:30`, `links.js:56` | 초기화 중 | Sync | 세션 기록 | — | 저장 아님 | — |
 
-정리 [확인]: 공개 제품에서 시작 중 **실제 저장 쓰기가 생길 수 있는 경로는 W2·W3·W4·W5·W6·W11** 다섯 갈래다. 모두 `store` 메서드를 거치며, `store`가 만들어진 **뒤에만** 실행될 수 있다. store보다 먼저 저장소에 쓰는 top-level 코드는 없다. 따라서 "판정 전 쓰기 0"은 **store를 판정 뒤에 넘기고 그 뒤에 main.js를 평가하면** 구조적으로 성립한다. 이번 조사에서 관측으로 확인하지는 않았다.
+정리 [확인]: 공개 제품에서 시작 중 **실제 저장 쓰기가 생길 수 있는 경로는 W2·W3·W4·W5·W6·W11** 여섯 갈래다. 모두 `store` 메서드를 거치며, `store`가 만들어진 **뒤에만** 실행될 수 있다. store보다 먼저 저장소에 쓰는 top-level 코드는 없다. 따라서 "판정 전 쓰기 0"은 **store를 판정 뒤에 넘기고 그 뒤에 main.js를 평가하면** 구조적으로 성립한다. 이번 조사에서 관측으로 확인하지는 않았다.
 
 ## 4. 기존 Store와 신규 Store 인터페이스 비교
 
@@ -239,7 +240,7 @@ main.js에서 바뀌는 곳(예상, 승인 후 확정):
 | startSave를 기다리는 동안 늦춰야 하는 코드 | main.js 전부(§2.1 1~19). 비공개 entry의 capture `pagehide`만 먼저 등록한다 |
 | 함수 분리만으로 해결되는가 | 된다(후보 C). 다만 D가 같은 효과를 훨씬 작은 diff로 낸다 |
 | 별도 build entry가 가장 단순한가 | 그렇다. 번들이 iife라 시작 공급자를 고르는 유일한 build-time 경계가 entry다 |
-| 공개 index.html·단일 파일 build 영향 | `index.html`·`bundle.js`·`build`/`build:pages` 출력 경로는 그대로 둔다. 공개 번들에 늘어나는 것은 인계 모듈의 몇 바이트뿐. `save-public.test.mjs:51-65` 금지 문자열 검사로 IDB 코드가 섞이지 않았음을 확인한다 |
+| 공개 index.html·단일 파일 build 영향 | `index.html`·`bundle.js`·`build`/`build:pages` 출력 경로는 그대로 둔다. 공개 번들은 인계 모듈 연결만큼 바뀐다. **이전 번들과의 바이트 동일성은 요구하지 않는다**(§13 공개 번들 검증 기준). 대신 기존 LS 동작 유지, IDB·migration 코드 미포함(`save-public.test.mjs:51-65`), 일반 시작의 IDB open 0회, 기존 공개 제품 시험 전체 통과를 확인한다 |
 | hold에서 일반 조립을 생략할 수 있는가 | 생략할 수 있다. 시험 조립 `productHoldSource`가 이미 그렇게 한다 |
 
 ## 8. 공개/비공개 build entry 분리 제안
@@ -257,11 +258,11 @@ main.js에서 바뀌는 곳(예상, 승인 후 확정):
 
 | 항목 | 제안 |
 |---|---|
-| 비공개 entry | `js/bundle-d4.js`(이름은 결정 사항). `bundle.js`와 같은 Worker 분기 + startSave 시작 |
+| 비공개 entry | `js/bundle-d4.js`(가칭, D4-1에서 확정). `bundle.js`와 같은 Worker 분기 + startSave 시작. **전환 UI(`ui/save-switch.js`)와 migration·recovery·startSave 모듈은 이 entry에서만 import한다**(§13 Q2) |
 | build | `tools/build.mjs`에 entry·출력 위치를 인자로 받는 비공개 대상을 추가(예: `--d4` → `deploy-d4/`). 공개 `build`·`build:pages`의 인자와 출력은 그대로 |
-| Pages 배포 | 비공개 산출물을 **공개 Pages workflow에 올리지 않는다** |
+| Pages 배포 | 비공개 산출물을 **공개 Pages workflow에 올리지 않는다**. Pages 형태 검증은 별도 hostname의 격리 환경에서만 한다(§13 Q3) |
 | 런타임 분기 | 없다. URL query·localStorage flag·`window.test*`를 쓰지 않는다. 시험은 산출물의 실제 UI와 IndexedDB·localStorage 원자료로 관측한다 |
-| 개발용 | 소스 ES 모듈 HTML 진입(예: `d4.html`)은 만들지 않는다. 필요하면 시험 서버 route로 `bundle-d4.js`를 주입한다(승인 사항) |
+| 개발용 | 소스 ES 모듈 HTML 진입(예: `d4.html`)은 만들지 않는다. 개발·반복 시험은 localhost에서 비공개 build 산출물을 연다(§13 Q3) |
 
 ## 9. 초기화 실패 원자성 검증 현황
 
@@ -301,18 +302,18 @@ main.js에서 바뀌는 곳(예상, 승인 후 확정):
 - M5 verify와 marker 사이에서 문서를 닫는 경우(페이지 close로 근사): 다음 시작 `hold`, legacy store 생성 0.
 - M6 비공개 build 실제 시작에서 M1~M5 뒤 첫 화면 판정과 쓰기 계측(transaction·prepare·head put 수).
 
-## 10. 예상 변경 파일 목록 (D4-1/D4-2, 승인 후)
+## 10. 예상 변경 파일 목록 (D4-1/D4-2, 추가 승인 후)
 
 | 파일 | 변경 | 비고 |
 |---|---|---|
 | `js/main.js` | §7.2의 1~4(인계 받기, legacy 전용 복구 블록, `requestRecovery`/`requestSwitch` 생성 함수, close 경계) | 공개 동작 불변이 목표 |
 | `js/app/<인계 모듈>.js` (신규) | `provide`/`take` | IDB 코드 import 금지 |
 | `js/bundle-d4.js` (신규) | Worker 분기 + capture pagehide + `startSave` + hold 조립 + legacy/idb 인계 | `window.test*` 없음 |
-| `tools/build.mjs` | 비공개 대상(entry·출력 인자) | 공개 출력 바이트 동등 |
+| `tools/build.mjs` | 비공개 대상(entry·출력 인자) | 공개 출력은 인계 모듈 연결만큼만 달라진다. 바이트 동일성은 요구하지 않고 §13의 공개 번들 검증 기준을 따른다 |
 | `css/shell-home.css` | `body[data-screen="hold"]` 화면 조합 | DESIGN_SYSTEM 갱신 동반 |
 | `docs/DESIGN_SYSTEM.md` | hold 화면 조합 패턴 | AGENTS.md UI 규칙 |
 | `tests/browser/save-d4-*.test.mjs` (신규) | 비공개 build의 legacy/idb/hold 실제 조립, 단일 store 공유, hold 쓰기 0 | 기존 시험 완화 금지 |
-| `tests/unit/build.test.mjs`, `module-contracts.test.mjs`, `module-graph.test.mjs` | 새 entry를 진입점으로 인정(계약 확장이며 허용 목록 완화가 아님을 근거와 함께) | 조율자 확인 필요 |
+| `tests/unit/build.test.mjs`, `module-contracts.test.mjs`, `module-graph.test.mjs` | 새 entry를 **필수 진입점 목록**에 추가(§13 Q7). 금지 문자열·migration 비노출·`window.test*` 비노출·공개 IDB open 0회 검사는 그대로 | 허용 목록 완화 아님 |
 | `tests/browser/helpers/save-product.mjs` | main.js 75~78행이 바뀌면 문자열 잘라내기가 깨질 수 있다 → 같은 계약을 유지하도록 갱신 | 단언 완화 금지 |
 | `docs/architecture/FEATURE_MAP.md`, `docs/contracts/README.md` | 진입점·인계 모듈 추가 | AGENTS.md 규칙 |
 | `.gitignore` | 비공개 출력 폴더 | |
@@ -323,40 +324,61 @@ main.js에서 바뀌는 곳(예상, 승인 후 확정):
 
 | ID | 위험 | 근거 | 대안·완화 |
 |---|---|---|---|
-| R1 | 비공개 산출물을 공개 Pages와 **같은 origin·경로**에서 열면 실제 사용자의 localStorage·IndexedDB를 공유하고, 서비스 워커·캐시 이름도 겹칠 수 있다 | 저장 영역은 origin 단위다. `main.js:1073-1081` SW 등록 | 비공개 산출물은 별도 origin(로컬 시험 서버 또는 별도 저장소의 Pages)에서만 연다. 매니페스트를 빼 SW 등록을 막을지는 결정 사항(§13 Q3) |
+| R1 | 비공개 산출물을 공개 Pages와 **같은 origin·경로**에서 열면 실제 사용자의 localStorage·IndexedDB를 공유하고, 서비스 워커·캐시 이름도 겹칠 수 있다 | 저장 영역은 origin 단위다. `main.js:1073-1081` SW 등록 | **정정**: 같은 `armydoyun.github.io` 아래의 다른 저장소 경로는 origin(scheme+host+port)이 같으므로 격리가 아니다. 초판의 "별도 저장소의 Pages" 제안을 철회한다. 확정 정책은 §13 Q3(localhost + 별도 hostname, 확보 못 하면 Pages 검증 미완료) |
 | R2 | main.js 75~78행 변경으로 시험 조립의 문자열 치환이 깨진다 | `save-product.mjs:6-8` assert | 같은 PR에서 helper를 갱신하거나 기존 시험을 비공개 entry 기반으로 옮긴다. 단언 완화는 금지 |
 | R3 | idb 시작마다 `preserveLegacySaves`가 IDB intent를 쓴다(D7) | `session.js:89`, `save-authority.js:693` | D4는 기록·계측만 한다. 줄이려면 session 시작 계약이 바뀌므로 별도 승인 |
-| R4 | legacy lease 폐기 뒤 BFCache로 돌아오면 영구 `failed`(D5) | `store.js:263`, 시험 조립 `once` capture | D4-3에서 "다시 열기 필요" 안내로 연결할지, lease를 다시 얻을지 결정. 자동 재획득은 권위 재판정이므로 신중히 |
-| R5 | `acquireLegacyLease`는 시간 제한 없이 기다린다 → 다른 문서가 배타 lock을 오래 쥐면 첫 화면이 비어 있다 | `save-transition.js:19-40`(signal만 있음) | 비공개 entry가 대기 중 안내를 보이게 할지, 기한 뒤 hold로 갈지 D4-1 결정. 기한 hold는 `startSave` 계약 변경이 아니라 signal로 가능 |
+| R4 | legacy lease 폐기 뒤 BFCache로 돌아오면 영구 `failed`(D5) | `store.js:263`, 시험 조립 `once` capture | **확정 §13 Q5**: 자동 재획득 없음, 다시 열기 필요 상태. 현재 L에는 `recovery`·`detail`이 없어 상태 창이 일반 failed(다시 저장)로 그린다 → D4-3에서 store 계약을 바꾸지 않고 다시 열기 안내로 연결하는 방법을 설계한다 |
+| R5 | `acquireLegacyLease`는 시간 제한 없이 기다린다 → 다른 문서가 배타 lock을 오래 쥐면 첫 화면이 비어 있다 | `save-transition.js:19-40`(signal만 있음) | **확정 §13 Q4**: 초기 10초 제한, 시간 초과 시 hold. 구현 제약은 §13 Q4 주의 참조(lease가 같은 signal의 abort로 폐기된다) |
 | R6 | Web Locks가 없는 환경(비보안 HTTP·구형)에서 공개는 동작하지만 비공개는 `lock-unavailable` hold다 | `save-transition.js:12`, CURRENT B2B3 | 지원 행렬의 UNSUPPORTED/hold로 기록. 공개 영향 없음 |
 | R7 | hold 화면에 CSS 조합이 없어 첫 화면과 게임 화면이 함께 보인다 | §6.3 | D4-2에서 디자인 시스템과 함께 정의 |
-| R8 | 인계 모듈을 공개 번들이 포함해 "런타임 분기"로 오해받을 수 있다 | §7.2 | 분기 근거는 어느 entry를 번들했는지(build-time)뿐이다. 공개 번들에서 `provide`는 tree-shake된다. 대안 C(함수 감싸기)는 분기 없이 같은 효과를 내지만 diff가 크다 |
+| R8 | 인계 모듈을 공개 번들이 포함해 "런타임 분기"로 오해받을 수 있다 | §7.2 | 분기 근거는 어느 entry를 번들했는지(build-time)뿐이다. 공개 번들에서 `provide`는 호출자가 없어 tree-shake되고 `take`는 기본값 `null`을 돌려준다. **확정 §13 Q1**(후보 D) |
 | R9 | `startSave` 판정과 main.js 평가 사이에 다른 탭이 전환하면 legacy 문서가 오래된 판정으로 조립된다 | | L은 공유 lease를 쥔 동안 다른 탭의 배타 전환이 시작되지 못한다(`migrateSave` `ifAvailable`). idb는 `revalidate`가 쓰기마다 확인한다 — 기존 계약으로 막힘. 비공개 build에서 관측 필요 [미확인] |
 | R10 | 성공 전환 뒤 DB+marker 동시 소실을 탐지하지 못함 | §9.3-3 | E 별도 승인. B(영속 증거)는 D4 범위 밖 |
 
 조사 중 **즉시 수정이 필요한 새 안전 결함은 발견하지 못했다.** R1·R4·R5는 D4 구현 전에 정책을 정해야 하는 항목으로 기록한다.
 
-## 12. D4-1/D4-2 구현 순서 [제안]
+## 12. D4-1/D4-2 구현 순서 [확정 정책 반영, 구현은 추가 승인 후]
 
-1. **CP-a 인계 seam**: 인계 모듈 + main.js 75~78행 분기. 공개 build의 출력 바이트를 변경 전과 비교하고(인계 모듈 몇 바이트 외 동일), `save-public`·기존 회귀가 통과하는지 확인한다.
-2. **CP-b 비공개 entry·build**: `bundle-d4.js`(capture pagehide를 먼저 등록하고 `startSave` 실행), build 대상, 계약 시험의 진입점 인정. legacy/idb에서 `started.store`가 모든 소비자에게 같은 객체인지 검사한다.
+1. **CP-a 인계 seam**: 인계 모듈(공개에서 `take()`는 `null`) + main.js 75~78행 분기. 공개 번들은 바이트 동일성을 요구하지 않는다. 대신 §13 공개 번들 검증 기준 네 가지(LS 동작 유지, IDB·migration 코드 미포함, 일반 시작 IDB open 0회, 기존 공개 제품 시험 전체 통과)를 확인한다.
+2. **CP-b 비공개 entry·build**: `bundle-d4.js`(capture pagehide를 먼저 등록하고 `startSave` 실행, legacy lease 대기 제한 §13 Q4), build 대상, 계약 시험의 필수 진입점 추가(§13 Q7). legacy/idb에서 `started.store`가 모든 소비자에게 같은 객체인지 검사한다.
 3. **CP-c hold 조립**: main.js를 import하지 않는 hold 경로 + `data-screen="hold"` 화면 조합 + 디자인 시스템. hold에서 쓰기 0(IDB 생성 0, LS `setItem`/`removeItem` 0, sessionStorage 0)을 계측한다.
-4. **CP-d 복구·전환 연결**: `requestRecovery`(idb·legacy), `requestSwitch`(legacy, 포함 여부는 §13 Q2), `close` 경계(`reloadApp`, 전환 seal).
-5. **CP-e 시작 계측**: legacy/idb 첫 화면까지 transaction·prepare·head put 수, 설정·링크·Game 생성 시점을 원자료로 남긴다.
+4. **CP-d 복구·전환 연결**: `requestRecovery`(idb·legacy), `requestSwitch`(legacy, 실제 `migrateSave`→재시작→`startSave` 경로, §13 Q2), `close` 경계(`reloadApp`, 전환 seal).
+5. **CP-e 시작 계측**: §13 Q6 항목(prepare, commit/noop, head put, 첫 화면 전후 쓰기 수, 실제 데이터 변경 여부)과 legacy lease 실제 대기 시간(Q4 최종값 근거), 설정·링크·Game 생성 시점을 원자료로 남긴다.
 
 D4-3(생명주기), D4-4(경쟁·§9.4 원자성 시험), D4-5(독립 검증)는 설계 §8 순서대로 진행한다.
 
-## 13. 조율자에게 필요한 결정 사항
+## 13. 확정 정책 (조율자 독립 검토, Q1~Q8)
 
-| # | 결정 | 권장 |
+초판의 질문 Q1~Q8은 아래 정책으로 확정됐다. 미결 질문으로 남은 것은 없다. 구현은 D4-1 + D4-2에서 하며, 조율자의 추가 승인 전에는 시작하지 않는다.
+
+| # | 확정 정책 | D4-1/D4-2 구현·검증 요구 |
 |---|---|---|
-| Q1 | 시작 seam: D(인계 모듈 + 지연 import)와 C(main.js 본문 함수화) 중 무엇을 쓸지 | **D**. diff가 작고, 시험 조립이 이미 같은 조립 순서를 쓴다 |
-| Q2 | 비공개 build에 legacy → idb 전환 UI(`requestSwitch`·`mountSaveSwitch`)를 넣어 실제 전환 경로로 검증할지, 아니면 시험이 IndexedDB·marker를 직접 만들어 idb 시작만 볼지 | **넣는다**. 번들에서는 모듈 import로 `migrateSave`를 부를 수 없고, `window.test*`는 금지다. 직접 만든 레코드는 실제 전환의 증거가 아니다 |
-| Q3 | 비공개 산출물의 호스팅(R1): 로컬 시험 서버만, 또는 공개와 다른 별도 origin. 매니페스트·SW를 포함할지 | 로컬 시험 서버 + Pages 구조 복제(`build:pages`와 같은 형태, 다른 origin). 공개 Pages origin에는 절대 올리지 않는다 |
-| Q4 | legacy lease 대기의 기한(R5)과 기한이 지났을 때의 동작 | 기한 뒤 hold(`cause: inaccessible`). 기한 값은 D4-1에서 측정해 제안 |
-| Q5 | BFCache로 돌아온 legacy 문서(R4) 처리 | 자동 재획득 대신 "다시 열기 필요" 상태(쓰기 0 유지) |
-| Q6 | idb 시작마다 생기는 intent 쓰기(R3) | D4에서는 계측·기록만. 변경하지 않는다 |
-| Q7 | `build`·`module-contracts`·`module-graph` 시험이 새 entry를 진입점으로 인정하도록 바꾸는 것이 "허용 목록 확장" 금지에 걸리는지 | 진입점 목록에 entry 하나를 추가하고, 공개 번들 금지 문자열 검사는 그대로 둔다. 조율자 확인 필요 |
-| Q8 | §9.4 M1~M5 시험을 D4-1/D4-2에 넣을지 D4-4에 넣을지 | 설계 순서대로 D4-4. 단 A 정책 종료 조건이라 E 전 필수 |
+| Q1 시작 통합 | **후보 D.** 작은 인계 모듈에 startup 결과를 넘긴 뒤 `main.js`를 동적 import한다. main.js 전체 함수화(C)는 하지 않는다. adapter·registry·event bus 등 추가 추상화는 도입하지 않는다. 공개 build에서는 인계 모듈이 기본 상태(`null`)를 돌려주고 기존 localStorage 경로를 유지한다 | 인계 모듈은 IDB·migration 모듈을 import하지 않는다 |
+| Q2 실제 전환 UI | 비공개 D4 build에 기존 legacy → IDB 전환 UI(`mountSaveSwitch`·`runSwitch`)를 넣는다. 실제 `migrateSave`·`startSave` 경로를 쓴다. 시험이 IndexedDB 레코드나 marker를 직접 만들어 IDB 상태를 흉내 내는 것으로 대체하지 않는다. 전환 UI와 migration 관련 모듈은 **비공개 entry에서만** import한다 | main.js의 정적 import가 공개 번들에 IDB·migration 코드를 끌어오지 않는다. main.js는 인계 객체가 준 생성 함수만 부른다(§7.2 3번) |
+| Q3 검증 환경 | 실제 사용자 저장 자료와 완전히 분리된 origin만 쓴다. 개발·반복 시험은 **localhost**, Pages 검증은 **별도 hostname의 격리된 시험 환경**. 공개 Pages에는 비공개 D4 build를 배포하지 않는다. 같은 `armydoyun.github.io` 아래의 다른 저장소 경로는 같은 origin이므로 격리 수단으로 인정하지 않는다 | 별도 origin을 확보하지 못하면 해당 Pages 검증 행은 **미완료**로 기록한다(PASS·CONDITIONAL 아님) |
+| Q4 legacy lease 대기 | 무한 대기를 허용하지 않는다. 초기 제한 **10초**. 실제 대기 시간을 계측해 D4-1에서 최종값을 정한다. 시간 초과 시 hold 진입, 자동 fallback·자동 재획득 금지, 사용자에게 대기 실패와 재시작 안내 | 일반 취소(pagehide 등)와 시간 초과의 원인을 가능하면 구분해 기록한다. 아래 주의 참조 |
+| Q5 BFCache 복귀 | pagehide에서 legacy lease가 폐기된 뒤 BFCache로 돌아오면 자동 재획득하지 않는다. 다시 열기가 필요한 상태로 처리한다. 재검증이나 새 문서 시작 전에는 쓰기 권한을 복구하지 않는다 | D4-3 범위. 현재 L의 상태 창 표시(일반 failed)와의 차이를 store 계약 변경 없이 메운다(R4) |
+| Q6 IDB intent 쓰기 | `preserveLegacySaves()`의 시작 intent 쓰기는 현재 프로토콜 그대로 둔다 | D4-1 검증 계획에 계측: **prepare 횟수, commit/noop 횟수, head put 횟수, 첫 화면 전후 쓰기 횟수, 실제 데이터 변경 여부** |
+| Q7 build 계약 시험 | 새 D4 entry를 기존 build·module contract 시험의 **필수 진입점 목록**에 추가한다. 허용 목록 완화가 아니다 | 그대로 유지: 공개 번들의 IDB 관련 금지 문자열 검사, migration 코드 비노출 검사, `window.test*` 계열 전역 비노출 검사, 공개 시작 경로의 IDB open 0회 |
+| Q8 초기화 실패 시험 | §9.4 M1~M5는 **D4-4**에서 구현·실행한다. A 정책의 안전성 종료 조건이므로 **E 활성화 전 반드시 완료** | 기존 시험 제거·단언 완화 금지 |
 
-**D4-0 보고서에 대한 조율자 검토와 승인이 끝나기 전에는 D4-1/D4-2 구현을 시작하지 않는다.**
+### 공개 번들 검증 기준 (정정)
+
+초판 §10·§12는 공개 번들의 "변경 전과 바이트 동일(인계 모듈 외)"을 요구했다. 이를 정정한다. main.js의 인계 모듈 연결로 생기는 최소한의 번들 차이는 허용하고, 대신 다음을 검증한다.
+
+1. 공개 제품의 기존 localStorage 동작 유지(기존 저장·백업 v1/v2·다중 탭·저널 회귀).
+2. 공개 번들에 IDB·migration 코드 미포함(`save-public.test.mjs`의 금지 문자열 검사 유지).
+3. 일반 시작의 IDB open 0회.
+4. 기존 공개 제품 시험 전체 통과.
+
+### Q4 구현 주의 [확인: `save-transition.js:31`, `save-startup.js:77`]
+
+- `acquireLegacyLease(locks, signal)`는 lease를 얻은 **뒤에도** `signal`의 abort에 `close`를 걸어 둔다. 따라서 시간 제한을 `startSave`에 넘기는 signal(예: `AbortSignal.timeout(10000)`이나 그것을 합친 signal)에 넣으면, 시작이 성공한 뒤 10초가 지났을 때 **정상 legacy 문서의 lease가 폐기된다**. 시간 제한은 비공개 entry가 소유하고 **시작이 끝나면 해제할 수 있는** 타이머와 AbortController로 만들어야 한다. pagehide용 `lifetime` signal과는 분리하되 함께 전달해야 하며, 결합 방식은 D4-1에서 시험으로 확인한다.
+- `enterLegacy`의 원인 분류는 `SaveError` 코드 외에는 `AbortError`만 `cancelled`로 보고 그 밖의 예외는 `lock-error`로 접는다. lock 요청이 abort 사유를 그대로 reject하는지는 브라우저 구현에 달려 있으므로 [미확인], 시간 초과는 `cancelled`나 `lock-error` 어느 쪽으로도 기록될 수 있다. 취소와 시간 초과는 `startSave`의 reason이 아니라 **entry가 어느 타이머·이벤트가 abort했는지 직접 기록**하는 방식으로 구분한다. 저장 모듈의 계약은 바꾸지 않는다.
+
+### E 이전에 남는 항목
+
+- 성공 전환 뒤 DB+marker 동시 소실 미탐지(R10, §9.3-3): E에서 사용자가 별도로 승인할 항목이다.
+- M1~M5(Q8): E 전에 반드시 완료한다.
+
+**D4-0은 조사 완료 상태다. 다음 작업은 D4-1 + D4-2이며, 이 PR에서는 구현을 시작하지 않는다. 조율자의 추가 승인 전에는 D4-1/D4-2 구현을 시작하지 않는다.**
