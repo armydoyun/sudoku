@@ -2,14 +2,16 @@
 
 | 항목 | 값 |
 |---|---|
-| Task | SAVE-01D4 — 실제 시작 통합 및 독립 검증 |
-| 기준 main | `cc748223f25180968df6af84e6aa7f3db5c45b81` · PR #148(SAVE-01D3) 병합 · main CI 성공 |
-| 브랜치 / PR | `design/save-01d4-startup-integration` · PR #149 Draft · 자동 병합 금지 |
-| 상태 | **D4 설계 정책 확정·문서 갱신 완료. D4-0 조사 미착수. 제품 코드 변경 없음.** |
-| 확정 정책 | A(현 저장 스키마 유지), 공개 제품은 localStorage 유지, P0 Chromium 데스크톱·Pages·두 탭·BFCache, D4-1/D4-2 통합 구현. |
-| 다음 | PR #149 설계 검토·병합 후 D4-0 코드 수정 없는 구조 조사. D4-0 보고서에 대한 조율자 승인 전 D4-1/D4-2 구현 금지. |
-| 안전 게이트 | IDB 초기화 transaction abort와 legacy 원문 불변을 검증한다. 성공적 IDB 사용 후 DB+marker 동시 소실은 현 스키마에서 탐지 불가하므로 E의 별도 사용자 승인 사항. |
-| 설계 | [SAVE-01D4_DESIGN.md](../SAVE_01D4_DESIGN.md) |
+| Task | SAVE-01D4 D4-0 — 실제 제품 시작 구조 및 저장 계약 조사 |
+| 기준 main | `bd811d4d5ab4b775434b397ecde1b99f39f05030` · PR #149(SAVE-01D4 설계) 병합 |
+| 브랜치 / PR | `research/save-01d4-inventory` · Draft PR · 자동 병합 금지 |
+| 상태 | **D4-0 조사 보고서 작성 완료. 제품 코드·테스트·build·저장 프로토콜 변경 없음.** 조율자 검토 대기 |
+| 핵심 결과 | startSave의 legacy·idb store는 반환 객체 그대로 기존 조립에 넣을 수 있다(adapter 불필요). 차이는 조립 순서 5가지(legacy 전용 저널 복구, close 경계, 판정 전 capture pagehide, BFCache 뒤 legacy lease, 복구·전환 생성 함수). 공개 번들(esbuild iife·es2020)은 top-level await 불가 → 시험 조립 방식은 번들에 쓸 수 없다. |
+| 제안 | 비공개 entry `bundle-d4.js`가 startSave 결과를 작은 인계 모듈에 넘긴 뒤 `import("./main.js")`. hold는 main.js를 평가하지 않는다. 공개 entry·출력은 그대로 |
+| 결정 필요 | 보고서 §13 Q1~Q8(seam 방식, 비공개 전환 UI 포함, 비공개 산출물 origin 분리, lease 대기 기한, BFCache legacy, 시작 intent 쓰기, 진입점 시험 인정, 원자성 추가 시험 시점) |
+| 다음 | 조율자 D4-0 승인 전 D4-1/D4-2 구현 금지 |
+| 안전 게이트 | 초기화 abort 원자성은 migration-source 지점만 시험됨 — open 전·objectStore·head 주입과 실패 경로의 원문 전체 비교가 D4-4 추가 대상. 성공 전환 뒤 DB+marker 동시 소실은 탐지 불가(E 별도 승인) |
+| 보고서 | [SAVE_01D4_D0_INVENTORY.md](../SAVE_01D4_D0_INVENTORY.md) · 설계 [SAVE_01D4_DESIGN.md](../SAVE_01D4_DESIGN.md) |
 
 ## 직전 작업 · SAVE-01D2 (병합 완료, PR #147)
 
