@@ -9,6 +9,7 @@
 | 구현 경계 | 인계 모듈 `js/app/startup-handoff.js`(실행 import 0) · 공개 `takeStartup()` = `null` → 기존 `createStore` · 비공개는 `expectStartup()` 뒤 인계 없으면 예외(LS 경로로 떨어지지 않음) · `previewRecovery`·저널 복구는 `store.kind === "legacy"`일 때만 |
 | 비공개 build | `npm run build:d4` → `deploy-d4/index.html`(iife·es2020, top-level await 없음). Pages workflow·CI 산출물에 넣지 않는다. 시작 제한 10초(`START_LIMIT_MS`), 판정 뒤 타이머 해제 |
 | 계측 | lease 대기 중앙 1.3 ms(최대 4.4, 부하 아래 최대 24.3) · 판정 중앙 33.9 ms · 판정 전 쓰기 0 · IDB 시작 prepare 1·noop 1·head put 0 · 시간 초과 10,002 ms. Q4 제안: 10초 유지 |
+| 검증 | 로컬: lint·typecheck·format:check · unit 668/668 · browser 406/406 · build·build:pages·build:d4. PR CI(`911bf6b`) all checks pass 성공 |
 | 다음 | 조율자 검토·병합 판단. D4-3(BFCache)·D4-4(M1~M5)·D4-5는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | D4-3(BFCache 상세)·D4-4(M1~M5)·D4-5 · 공개 저장 권위 활성화 · marker/schema 변경 |
 

@@ -290,6 +290,7 @@ D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. �
   - hold 화면 1280·390·320px: 가로 넘침 0, 버튼 가운데 맞춤, 머리글 자리 유지, Tab 순서는 `#save-alert`·`#start-status`뿐.
 - 기존 회귀: main.js 문자열을 바꾸는 시험 helper 두 곳(`tests/browser/helpers/save-product.mjs`, `save-authority.test.mjs`의 `useProductIdb`)은 앵커만 새 seam으로 옮겼다. 단언은 그대로이고 `takeStartup()` 선행을 추가로 단언한다.
 - 공개 회귀: 공개 시작 IDB open 0·IDB/migration 문자열 비노출·`window.test*` 비노출 시험은 그대로 통과.
+- 전체 로컬 검증(코드 HEAD `911bf6b`): lint · typecheck · format:check 통과 · unit 668/668 · browser 406/406 · `build`·`build:pages`·`build:d4` 성공. 같은 HEAD의 PR CI(lint·unit·browser·build·all checks pass) 성공.
 
 ### 12.3 계측 (Chromium 158, 격리 localhost, 한 컨테이너)
 
@@ -310,7 +311,7 @@ D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. �
 
 ### 12.4 공개 산출물 차이
 
-바이트 동일은 요구 사항이 아니다. `deploy/index.html` 478.3 KB(a58e501) → 479.2 KB.
+바이트 동일은 요구 사항이 아니다. `deploy/index.html` 478.3 KB(a58e501, js 398.2·css 67.3) → 479.5 KB(js 399.1·css 67.7).
 
 - 의도한 차이: `takeStartup`과 그 오류 문자열, `main.js` seam(`startup` 분기), `css/shell-home.css`의 starting/hold 규칙(공용 CSS), `save-view.js`의 `stalled` 글(공유 모듈이라 공개에도 들어감).
 - 공개에 들어가지 않음: `expectStartup`·`handStartup`(tree-shake), `startup-d4.js`, 전환·IDB·migration 모듈.
