@@ -292,15 +292,17 @@ export const mountSaveSwitch = ({
       accept: ".json,application/json",
       disabled: !source,
       onFile: async file => {
-        if (!source) return;
+        // 읽는 동안 창을 취소하거나 새로 열었거나 원본 파일을 다시 받았다면 이 결과는 버린다 — 지금 보이는 원본(같은 객체)에만 반영한다
+        const target = source;
+        if (!target || phase !== "intro") return;
         const text = await file.text().catch(() => "");
-        if (!source) return;
+        if (source !== target || phase !== "intro" || !dialog.open) return;
         // 파일이 지금 받아 둔 원본과 글자까지 같을 때만 같다고 한다(저장 자료가 그 뒤 바뀌었으면 위에서 이미 무효가 된다)
-        source.verified = text === source.text;
-        info.textContent = source.verified
+        target.verified = text === target.text;
+        info.textContent = target.verified
           ? "고른 파일이 지금 저장 자료의 원본과 같아요. 그래도 파일을 따로 보관했다는 확인은 직접 해 주세요."
           : "고른 파일이 지금 원본과 달라요. 이 파일은 쓸 수 없어요. 원본 파일을 다시 받아 주세요.";
-        if (!source.verified) source.kept = false;
+        if (!target.verified) target.kept = false;
         draw();
       },
     });
