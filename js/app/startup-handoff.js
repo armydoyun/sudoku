@@ -15,17 +15,18 @@
 
 /**
  * main.js가 쓰는 시작 결과. store는 startSave()가 돌려준 것 그대로다(legacy: lease가 걸린 store, idb: 확인된 IDB store).
- * recovery·switcher는 비공개 entry가 만든 최소 콜백이다 — main.js는 복구·전환 모듈을 직접 가져오지 않는다.
+ * 두 콜백은 비공개 entry가 만든 최소 손잡이다 — main.js는 복구·전환 모듈을 직접 가져오지 않는다. main.js는 조립 순서대로 부른다:
+ * - recovery: 세션을 만든 바로 뒤. 복구 파일 받기 함수를 돌려받는다. entry는 이때 받은 세션으로, 이 뒤 조립이 실패하면
+ *   세션을 닫고(leave) 메모리를 복구 자료에 담는다(SAVE-01D4 P1-8).
+ * - mounted: 저장 상태 창을 단 바로 뒤. entry는 조립이 실패하면 이 창을 물린다(retire). 옛 방식이면 전환 안내 여는 함수를 돌려받는다.
  * @typedef {{
  *   kind: "legacy" | "idb",
  *   store: Parameters<typeof import("./session.js").createSession>[0]["store"],
  *   recovery: (screen: { session: Session, captureScreen: CaptureScreen }) => (signal: AbortSignal) => Promise<import("../ui/recovery-report.js").RecoveryOutcome>,
- *   switcher?: (app: {
- *     session: Session,
- *     captureScreen: CaptureScreen,
+ *   mounted: (app: {
  *     announce: (text: string) => void,
- *     saveStatus: () => { open: () => void, retire: () => void },
- *   }) => () => void,
+ *     saveStatus: { open: () => void, retire: () => void },
+ *   }) => (() => void) | undefined,
  * }} Startup
  */
 
@@ -48,11 +49,16 @@ export function handStartup(startup) {
   handed = startup;
 }
 
-/** 아직 꺼내지 않은 인계를 없앤다(pagehide 등으로 시작을 취소). 늦게 평가되는 main.js는 아무것도 받지 못하고 실패한다 */
+/**
+ * 아직 꺼내지 않은 인계를 없앤다(pagehide 등으로 시작을 취소, 조립 실패). 늦게 평가되는 main.js는 아무것도 받지 못하고 실패한다
+ * @returns {boolean} 맡긴 결과가 꺼내지지 않은 채 남아 있었는가(main.js가 인계를 받기 전에 멈췄다)
+ */
 export function cancelStartup() {
-  if (state === "public") return;
+  if (state === "public") return false;
+  const untaken = state === "ready";
   state = "closed";
   handed = null;
+  return untaken;
 }
 
 /**

@@ -80,18 +80,23 @@ test("IDB never offers the forced takeover; only the LS conflict does", () => {
 });
 
 test("a held start offers reading and exporting only", () => {
-  for (const hold of ["mismatch", "inaccessible"]) {
+  for (const hold of /** @type {const} */ (["mismatch", "inaccessible", "stalled", "assembly"])) {
     const view = describeSave({ hold });
     assert.equal(view.alert, true);
     assert.equal(allows(view, "recovery"), true);
     for (const action of WRITES) assert.equal(allows(view, action), false);
   }
   assert.equal(allows(describeSave({ hold: "mismatch" }), "reload"), false, "reopening does not settle a mismatch");
+  // 조립이 멈춘 문서는 시작 보류와 다른 안내로 구분하고, 명시적인 다시 열기만 허락한다(자동 reload 없음)
+  const assembly = describeSave({ hold: "assembly" });
+  assert.equal(assembly.key, "hold-assembly");
+  assert.notEqual(assembly.title, describeSave({ hold: "stalled" }).title);
+  assert.equal(allows(assembly, "reload"), true);
 });
 
 test("user wording avoids internal storage terms", () => {
   const views = [
-    ...["mismatch", "inaccessible"].map(hold => describeSave({ hold })),
+    .../** @type {const} */ (["mismatch", "inaccessible", "stalled", "assembly"]).map(hold => describeSave({ hold })),
     idb("failed", { reload: "authority" }),
     idb("failed", { reload: "evidence" }),
     idb("failed", { unconfirmed: true }),

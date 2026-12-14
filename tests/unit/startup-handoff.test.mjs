@@ -35,12 +35,12 @@ test("취소(pagehide) 뒤에는 맡겼던 결과도 넘기지 않고, 늦은 �
   const ready = await fresh();
   ready.expectStartup();
   ready.handStartup(startup);
-  ready.cancelStartup();
+  assert.equal(ready.cancelStartup(), true, "맡긴 결과가 꺼내지지 않은 채 남아 있었다");
   assert.throws(() => ready.takeStartup(), /nothing to take \(closed\)/);
 
   const waiting = await fresh();
   waiting.expectStartup();
-  waiting.cancelStartup();
+  assert.equal(waiting.cancelStartup(), false);
   assert.throws(() => waiting.handStartup(startup), /cannot hand over \(closed\)/);
   assert.throws(() => waiting.takeStartup(), /nothing to take/);
 });
@@ -53,6 +53,15 @@ test("중복 시작·중복 맡기기는 거절한다. 공개 문서의 취소�
   assert.throws(() => h.handStartup(startup), /cannot hand over \(ready\)/);
 
   const pub = await fresh();
-  pub.cancelStartup();
+  assert.equal(pub.cancelStartup(), false);
   assert.equal(pub.takeStartup(), null);
+});
+
+test("조립 실패 판정: 꺼낸 뒤의 취소는 남은 결과가 없다고 답한다(main.js가 인계를 받은 뒤 멈췄다)", async () => {
+  const h = await fresh();
+  h.expectStartup();
+  h.handStartup(startup);
+  assert.equal(h.takeStartup(), startup);
+  assert.equal(h.cancelStartup(), false);
+  assert.equal(h.cancelStartup(), false);
 });

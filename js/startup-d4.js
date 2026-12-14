@@ -2,6 +2,8 @@
 // 순서: 인계 대기 표시 → 시작 대기 화면 → pagehide(capture) 관측 → startSave() 판정(시간 제한) →
 //   legacy·idb: 확인된 store를 인계 모듈에 맡기고 main.js를 지연 import(앱 조립은 main.js 한 벌뿐)
 //   hold·시간 초과·취소·오류: main.js를 평가하지 않고 읽기 전용 보류 화면만 조립한다(Game·설정 쓰기·저널·링크·pagehide 저장 0).
+//   main.js 조립이 중간에 실패: 이미 생긴 세션·저장 권위가 새 쓰기를 받지 않게 닫고(이미 받은 쓰기는 끊지 않는다), main.js가 단
+//   저장 상태 창을 물린 뒤 같은 보류 화면으로 멈춘다(원인 "assembly" — 정상 시작 보류와 구분). 자동 reload·LS fallback·권위 재획득 없음.
 // 런타임 분기(query·localStorage flag·window 전역)는 없다: 이 경로를 고르는 것은 어느 entry를 번들했는가(build-time)뿐이다.
 // 정책: docs/SAVE_01D4_DESIGN.md §11(Q1·Q2·Q4·Q5) · 조사: docs/SAVE_01D4_D0_INVENTORY.md §7·§13.
 import { cancelStartup, expectStartup, handStartup } from "./app/startup-handoff.js";
@@ -31,10 +33,12 @@ import { describeSave } from "./ui/save-view.js";
 export const START_LIMIT_MS = 10_000;
 
 /** @typedef {Awaited<ReturnType<typeof startSave>>} Started */
+/** @typedef {import("./app/startup-handoff.js").Session} Session */
+/** @typedef {import("./app/startup-handoff.js").CaptureScreen} CaptureScreen */
 /** @typedef {Extract<Started, { kind: "hold" }>} Held */
 /**
  * 보류 화면이 쓰는 것: 상태 창의 원인(cause), 기록용 이유(reason), 읽기 전용 복구 파일 받기
- * @typedef {{ cause: "mismatch" | "inaccessible" | "stalled", reason: string,
+ * @typedef {{ cause: "mismatch" | "inaccessible" | "stalled" | "assembly", reason: string,
  *   downloadRecoveryReport: (signal: AbortSignal) => ReturnType<typeof downloadRecoveryReport> }} HoldView
  */
 
@@ -70,6 +74,8 @@ export function startD4(launch) {
   let phase = "starting";
   /** @type {Exclude<Started, Held> | null} */
   let started = null;
+  /** main.js 조립이 중간에 멈췄다: 옛 앱으로 들어가는 길(공유 링크·뒤로 가기)을 이 문서가 끝날 때까지 막는다 */
+  let halted = false;
 
   // 판정 전부터 관측한다(capture: main.js의 bubble pagehide 저장보다 먼저). C1: 옛 방식은 lease를 먼저 거두고(이 뒤 쓰기는 거절),
   // 새 방식은 BFCache로 들어갈 때 재검증 전 쓰기를 막는다. 판정 중이면 시작을 취소하고, 늦게 오는 결과는 앱을 조립하지 못한다
@@ -90,6 +96,16 @@ export function startD4(launch) {
     { capture: true }
   );
 
+  // 조립이 멈춘 뒤에는 이미 걸린 main.js의 링크·뒤로 가기 처리가 판·첫 화면을 다시 열지 못하게 한다(capture: main.js보다 먼저 받는다)
+  for (const type of ["hashchange", "popstate"])
+    addEventListener(
+      type,
+      event => {
+        if (halted) event.stopImmediatePropagation();
+      },
+      { capture: true }
+    );
+
   const timer = setTimeout(() => {
     if (phase !== "starting") return;
     phase = "hold";
@@ -103,7 +119,7 @@ export function startD4(launch) {
     started = null;
     enterHold(view, panel);
   };
-  /** 판정이 보류 객체를 주지 못한 경우(시간 초과·취소·조립 실패): 새 signal로 읽기 전용 복구만 연다 @param {string} reason */
+  /** 판정이 보류 객체를 주지 못한 경우(시간 초과·취소·판정 오류): 새 signal로 읽기 전용 복구만 연다 @param {string} reason */
   const stalled = reason => ({
     cause: /** @type {const} */ ("stalled"),
     reason,
@@ -133,35 +149,77 @@ export function startD4(launch) {
       phase = "running";
       started = result;
       const current = result;
+      /** main.js가 세션을 만든 뒤 알린 것(recovery) · 저장 상태 창을 단 뒤 알린 것(mounted). 조립이 멈추면 이것으로 닫고 물린다 */
+      /** @type {{ session: Session, captureScreen: CaptureScreen } | null} */
+      let app = null;
+      /** @type {{ open: () => void, retire: () => void } | null} */
+      let status = null;
+      /** @param {AbortSignal} signal */
+      const recover = signal =>
+        downloadRecoveryReport({
+          area,
+          store: current.kind === "idb" ? current.store : undefined,
+          session: app?.session,
+          captureScreen: app?.captureScreen,
+          signal,
+        });
       handStartup({
         kind: current.kind,
         store: current.store,
-        recovery:
-          ({ session, captureScreen }) =>
-          signal =>
-            downloadRecoveryReport({
-              area,
-              store: current.kind === "idb" ? current.store : undefined,
-              session,
-              captureScreen,
-              signal,
-            }),
-        switcher:
-          current.kind === "legacy"
-            ? app => switcher({ area, locks, tab, lifetime: lifetime.signal, started: current, app })
-            : undefined,
+        recovery: screen => {
+          app = screen;
+          return recover;
+        },
+        mounted: ({ announce, saveStatus }) => {
+          status = saveStatus;
+          return current.kind === "legacy" && app
+            ? switcher({
+                area,
+                locks,
+                tab,
+                lifetime: lifetime.signal,
+                started: current,
+                app: { ...app, announce, saveStatus },
+              })
+            : undefined;
+        },
       });
       panel.remove();
       logo.inert = false;
       body.dataset.screen = "menu";
       launch().catch(() => {
-        // main.js를 조립하지 못했다(인계 취소 포함): 이 문서의 lease·연결을 거두고 보류로 멈춘다. localStorage 경로로 다시 만들지 않는다
+        // main.js를 끝까지 조립하지 못했다. 어디서 멈췄는지(진단용): 인계를 받기 전 · 세션 전 · 세션 뒤 · 저장 상태 창 뒤
+        const where = cancelStartup()
+          ? "before-main"
+          : !app
+            ? "before-session"
+            : !status
+              ? "after-session"
+              : "after-status";
+        halted = true;
+        // 1) main.js가 단 저장 상태 창을 먼저 물린다(알림·이탈 경고 끔) — 아래 lease 반납이 store 상태를 바꿔도 옛 창이 알리거나 열리지 않는다.
+        //    그 창의 요소는 새로 바꿔 옛 클릭·닫기 처리를 끊는다(창이 두 벌 붙지 않게)
+        if (status) {
+          status.retire();
+          detachStatus();
+        }
+        // 2) 새 쓰기를 받지 않는다. 이미 받은 쓰기는 끊지 않는다(성공으로 꾸미거나 기록을 지우지 않는다)
+        //    세션: 다시 열기와 같은 leave — 이 뒤 세션의 저장 요청은 접수 자체가 거절된다(IDB는 "failed", 옛 방식은 쓰기 생략)
+        //    옛 방식: pagehide(C1)와 같은 lease 반납 → 이 뒤 localStorage 쓰기 거절(차례를 기다리던 전환도 "failed", 저널은 남는다)
+        //    새 방식: 연결을 닫지 않는다 — close()는 진행 중인 IDB 작업을 멈춘다. 이미 받은 작업은 제 결과로 끝나고, 연결은 문서가 끝날 때
+        //    브라우저가 닫는다. 세션 밖에서 쓰는 곳(즐겨찾기·완료 이력)은 화면 명령뿐인데 그 화면은 빠진다(docs/SAVE_01D4_DESIGN.md §12.6)
+        app?.session.leave();
         if (current.kind === "legacy") lifetime.abort();
-        void current.close();
+        // 3) 같은 보류 화면. 첫 화면·게임 화면은 data-screen과 상관없이 빠지고(CSS data-halted), 이미 걸린 main.js 처리(만들던 판의 결과 등)가
+        //    화면을 바꾸면 곧바로 보류로 되돌린다 — 판 키 입력·뒤로 가기 처리는 data-screen을 보고 움직이므로 함께 멈춘다
+        body.dataset.halted = where;
         phase = "hold";
         $("app").insertBefore(panel, $("menu"));
         logo.inert = true;
-        hold(stalled("assembly"));
+        hold({ cause: "assembly", reason: `assembly-${where}`, downloadRecoveryReport: recover });
+        new MutationObserver(() => {
+          if (body.dataset.screen !== "hold") body.dataset.screen = "hold";
+        }).observe(body, { attributes: true, attributeFilter: ["data-screen"] });
       });
     },
     () => {
@@ -171,6 +229,15 @@ export function startD4(launch) {
       hold(stalled("startup-error"));
     }
   );
+}
+
+/** main.js가 단 저장 상태 창의 요소를 같은 빈 요소로 바꾼다: 그 창이 건 클릭·닫기 처리가 따라오지 않는다(물린 창은 떨어진 요소만 쥔다) */
+function detachStatus() {
+  const dialog = /** @type {HTMLDialogElement} */ ($("save-status"));
+  if (dialog.open) dialog.close();
+  dialog.replaceWith(dialog.cloneNode(false));
+  const alert = $("save-alert");
+  alert.replaceWith(alert.cloneNode(true));
 }
 
 /** startSave의 보류 결과를 화면용으로. 복구 파일은 상태 창이 준 새 signal로 받는다(시간 제한·문서 signal과 무관) @param {Held} held */
@@ -242,7 +309,8 @@ function enterHold(view, panel) {
  * 세션 닫기(seal)·lease 반납·결과 불명 보류·다시 열기 제한은 runSwitch와 mountSaveSwitch가 지킨다
  * @param {{ area: Storage | null, locks: LockManager | null, tab: string, lifetime: AbortSignal,
  *   started: Extract<Started, { kind: "legacy" }>,
- *   app: Parameters<NonNullable<import("./app/startup-handoff.js").Startup["switcher"]>>[0] }} input
+ *   app: { session: Session, captureScreen: CaptureScreen, announce: (text: string) => void,
+ *     saveStatus: { open: () => void, retire: () => void } } }} input
  */
 function switcher({ area, locks, tab, lifetime, started, app }) {
   const { store } = started;
@@ -273,7 +341,7 @@ function switcher({ area, locks, tab, lifetime, started, app }) {
             const ready = switchReadiness({ store, session });
             if (!ready.ok) return ready;
             session.leave();
-            saveStatus().retire();
+            saveStatus.retire();
             return ready;
           },
           releaseLease: () => started.close(),
@@ -283,7 +351,7 @@ function switcher({ area, locks, tab, lifetime, started, app }) {
         location.reload();
       },
       onRecovery: () => downloadRecoveryReport({ area, session, captureScreen }),
-      onOpenStatus: () => saveStatus().open(),
+      onOpenStatus: () => saveStatus.open(),
       subscribe: fn => store.onStatus(fn),
     });
     ui.open();

@@ -17,7 +17,7 @@ const STALE = "저장 상태가 바뀌어서 이 동작은 하지 않았어요. 
 /**
  * @param {{
  *   store: import("../app/idb-store.js").SessionStore | null,
- *   hold?: { cause: "mismatch" | "inaccessible" | "stalled" } | null,
+ *   hold?: { cause: "mismatch" | "inaccessible" | "stalled" | "assembly" } | null,
  *   announce: (text: string) => void,
  *   onBackup: () => Promise<import("../app/backup.js").BackupDownload>,
  *   onTakeOver: () => Promise<boolean>,

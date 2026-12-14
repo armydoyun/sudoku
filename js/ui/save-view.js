@@ -10,7 +10,7 @@
  *   kind?: string,
  *   status?: "clean" | "dirty" | "failed" | "conflict",
  *   detail?: { unconfirmed: boolean, reload: "authority" | "evidence" | null, revalidating: boolean, cause: string | null } | null,
- *   hold?: "mismatch" | "inaccessible" | "stalled" | null,
+ *   hold?: "mismatch" | "inaccessible" | "stalled" | "assembly" | null,
  * }} SaveInput
  * @typedef {{
  *   key: string, title: string, label: string, detail: string, alert: boolean,
@@ -122,12 +122,22 @@ const HOLD = {
       "이 환경에서 저장 자료를 열 수 없어요. 이 창에서는 판을 열거나 저장하지 않아요. 읽을 수 있는 자료는 복구 파일로 받을 수 있어요. 설정이나 다른 창을 정리한 뒤 다시 열어 주세요.",
     actions: ["recovery", "reload"],
   },
-  // 시작 판정을 끝내지 못했다(SAVE-01D4: 옛 방식 lease 대기 시간 초과 · 판정 중 문서가 숨었다 · 앱 조립 실패). 자동으로 다시 시도하거나 되돌아가지 않는다
+  // 시작 판정을 끝내지 못했다(SAVE-01D4: 옛 방식 lease 대기 시간 초과 · 판정 중 문서가 숨었다 · 판정 오류). 자동으로 다시 시도하거나 되돌아가지 않는다
   stalled: {
     ...IDB.unavailable,
     title: "시작을 마치지 못했어요",
     detail:
       "저장 자료를 확인하는 동안 시작을 마치지 못했어요. 다른 Sudoku 창이 저장 자료를 쓰고 있을 수 있어요. 이 창에서는 판을 열거나 저장하지 않아요. 읽을 수 있는 자료는 복구 파일로 받을 수 있어요. 다른 Sudoku 창을 닫은 뒤 다시 열어 주세요.",
+    actions: ["recovery", "reload"],
+  },
+  // 판정은 끝났지만 앱 조립(main.js)이 중간에 멈췄다(SAVE-01D4 P1-8). 세션이 이미 생겼으면 이 창의 메모리에만 남은 진행이 있을 수 있다 —
+  // 이 창은 새 저장을 받지 않고, 이미 받은 저장은 각자 결과로 끝난다. 자동으로 다시 열거나 옛 방식으로 돌아가지 않는다
+  assembly: {
+    ...IDB.unavailable,
+    title: "앱을 여는 중에 멈췄어요",
+    label: "저장 멈춤",
+    detail:
+      "저장 자료를 확인한 뒤 화면을 준비하다가 오류가 나서 멈췄어요. 이 창에서는 판을 열거나 새로 저장하지 않아요. 이 창에만 남은 진행이 있을 수 있으니 먼저 복구 파일을 받아 두세요. 그 뒤 다시 열어 주세요.",
     actions: ["recovery", "reload"],
   },
 };

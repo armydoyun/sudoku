@@ -115,6 +115,17 @@ const session = createSession({
   completion: createCompletion({ slots, parseLibrary: persistence.parseLibrary }),
 });
 
+// 비공개 검증 entry(공개 문서에는 없다): 세션이 생기자마자 알린다 — 이 뒤 조립이 실패하면 entry가 이 세션을 닫고(leave) 메모리를
+// 복구 자료에 담는다(SAVE-01D4 P1-8). 판 화면의 값(game·courseStep)은 부를 때 읽는다(아직 없으면 복구 자료가 화면을 "읽지 못함"으로 남긴다)
+if (startup)
+  requestRecovery = startup.recovery({
+    session,
+    captureScreen: () => {
+      const captured = game.recoveryView();
+      return captured ? { game: captured, courseStep, courseFree } : null;
+    },
+  });
+
 /** 즐겨찾기·완료 이력(js/app/collections.js): 세션 상태와 독립인 저장 전환 */
 const collections = createCollections({ store, readIn });
 
@@ -1011,16 +1022,6 @@ const takeOver = () => {
   return session.takeOver(() => gen.wanted(token));
 };
 
-// 비공개 검증 entry가 넘긴 복구·전환 생성 함수(공개 문서에는 없다). 판 화면의 값(game·courseStep)은 부를 때 읽는다
-if (startup) {
-  const captureScreen = () => {
-    const captured = game.recoveryView();
-    return captured ? { game: captured, courseStep, courseFree } : null;
-  };
-  requestRecovery = startup.recovery({ session, captureScreen });
-  requestSwitch = startup.switcher?.({ session, captureScreen, announce, saveStatus: () => saveStatus });
-}
-
 const saveStatus = mountSaveStatus({
   store,
   announce,
@@ -1030,6 +1031,8 @@ const saveStatus = mountSaveStatus({
   onRecovery: requestRecovery,
   onProgress: session.reopenRisk,
 });
+// 비공개 검증 entry: 저장 상태 창을 알린다(이 뒤 조립이 실패하면 entry가 이 창을 물린다). 옛 방식이면 전환 안내 여는 함수를 돌려받는다
+if (startup) requestSwitch = startup.mounted({ announce, saveStatus });
 
 /**
  * 다른 탭이 바꾼 것을 읽은 뒤 화면이 할 일. 읽기·충돌 판단·현재 칸 갱신은 세션이(js/app/session.js syncOtherTabs),

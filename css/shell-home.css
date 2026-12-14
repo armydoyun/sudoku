@@ -147,16 +147,20 @@ body[data-screen="play"] .home {
 
 /* 시작 확인(starting)·읽기 전용 보류(hold): 비공개 검증 build(js/startup-d4.js)에서만 쓰는 화면이다.
    첫 화면·게임 화면은 빼고(display: none — 탭 순서·읽기에서도 빠진다), 머리글 명령(공유·인쇄·도움말·설정)은 자리만 남기고 감춘다.
-   보류에서 쓸 수 있는 것은 머리글 저장 상태 버튼과 시작 패널의 버튼뿐이다. 로고는 inert(js/startup-d4.js) */
+   보류에서 쓸 수 있는 것은 머리글 저장 상태 버튼과 시작 패널의 버튼뿐이다. 로고는 inert(js/startup-d4.js).
+   앱 조립이 중간에 멈춘 문서(data-halted)는 이미 걸린 main.js 처리가 data-screen을 바꿔도 같은 보류 화면이다 */
 body[data-screen="starting"] .home,
 body[data-screen="starting"] .stage,
 body[data-screen="hold"] .home,
-body[data-screen="hold"] .stage {
+body[data-screen="hold"] .stage,
+body[data-halted] .home,
+body[data-halted] .stage {
   display: none;
 }
 
 body[data-screen="starting"] .header-actions,
-body[data-screen="hold"] .header-actions {
+body[data-screen="hold"] .header-actions,
+body[data-halted] .header-actions {
   visibility: hidden;
 }
 
