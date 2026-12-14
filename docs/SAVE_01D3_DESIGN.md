@@ -307,3 +307,8 @@ R4(저장 방식 전환 UX) 이후는 이 PR에서 구현하지 않는다. 조�
 - 초기화 이후 보류의 사용자 안내는 "앱이 결과를 정해 주지 않는다"까지만 말한다. 자동으로 되돌리거나 지우거나 다시 시도하지 않으므로 사용자가 복구 파일을 받아 두고 직접 판단해야 한다.
 - 전환 원본 파일의 보관은 사용자의 확인에 의존한다.
 - 시험 조립(`save-product.mjs`)은 공개 제품이 아니다. 실제 제품에서의 활성화·전환 진입은 D4/E다.
+
+### 13.8 최종 검증 기록
+
+- 로컬: eslint 0 warnings · tsc · format:check · unit 654 · browser 394(신규: `save-switch` 16 · `save-surfaces` 11 · `save-public` 4) · `build` · `build:pages` 성공.
+- 첫 전체 browser 실행에서 `save-recovery-file.test.mjs` "a peer saves while collection is pending and the LS recheck reports exact in-scope changes" 1건이 실패했다(다른 탭이 쓴 `sudoku.settings`가 이 탭의 재확인에 보이지 않음 — §11.1과 같은 유형의 localStorage 탭 간 가시성 지연). 이 시험 파일은 `main`과 같고 단독 3회·전체 재실행에서 통과했다. 단언을 바꾸지 않았고 원인 해결은 여전히 이 작업의 범위 밖이다.
