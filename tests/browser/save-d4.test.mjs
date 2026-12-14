@@ -384,6 +384,52 @@ test("hold(IDB 열기 거부): 파일 만들기 실패·부분 복구 자료에�
   assert.equal(await page.evaluate(() => document.body.dataset.screen), "hold");
 });
 
+// 디자인 시스템 검사와 같은 기준(tests/browser/layout.test.mjs): 가로 넘침 없음, 보이는 버튼의 내용이 턱을 뺀 면의 가운데 1px 안
+const layoutProblems = page =>
+  page.evaluate(() => {
+    const problems = [];
+    if (document.documentElement.scrollWidth > window.innerWidth)
+      problems.push(`가로 넘침 ${document.documentElement.scrollWidth} > ${window.innerWidth}`);
+    for (const b of document.querySelectorAll(".btn")) {
+      const box = b.getBoundingClientRect();
+      if (!box.width || getComputedStyle(b).visibility === "hidden") continue;
+      if (box.right > window.innerWidth + 0.5 || box.left < -0.5) problems.push(`화면 밖 버튼 ${b.id}`);
+      if (b.scrollWidth > b.clientWidth + 1) problems.push(`내용이 넘침 ${b.id}`);
+      const kids = [...b.children].filter(k => getComputedStyle(k).display !== "none");
+      if (!kids.length) continue;
+      const top = Math.min(...kids.map(k => k.getBoundingClientRect().top));
+      const bottom = Math.max(...kids.map(k => k.getBoundingClientRect().bottom));
+      const ledge = b.classList.contains("btn-ghost") ? 0 : 3;
+      const face = (box.top + box.bottom - ledge) / 2;
+      if (Math.abs((top + bottom) / 2 - face) > 1)
+        problems.push(`가운데 어긋남 ${b.id}: ${((top + bottom) / 2 - face).toFixed(2)}px`);
+    }
+    return problems;
+  });
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+  { width: 320, height: 640 },
+])
+  test(`hold 화면 ${viewport.width}px: 가로 넘침 없음, 버튼 가운데 맞춤, 머리글 자리는 첫 화면과 같다`, async t => {
+    const ctx = await env.browser.newContext({ viewport, locale: "ko-KR" });
+    t.after(() => ctx.close());
+    const normal = await openD4(ctx);
+    await normal.locator("#mode-list .menu-row").first().waitFor();
+    const header = await normal.locator(".app-header").boundingBox();
+    await normal.close();
+    const labPage = await lab(ctx);
+    await labPage.evaluate(m => localStorage.setItem(m, JSON.stringify({ format: 1, epoch: "layout" })), MARKER);
+    const page = await openD4(ctx);
+    await page.locator('body[data-screen="hold"]').waitFor();
+    assert.deepEqual(await page.locator(".app-header").boundingBox(), header);
+    assert.deepEqual(await layoutProblems(page), []);
+    await page.locator("#start-status").click();
+    await page.locator("#save-status[open]").waitFor();
+    assert.deepEqual(await layoutProblems(page), []);
+  });
+
 // ───────── 시작 제한·취소·늦은 결과 ─────────
 
 test("시작 제한: lease를 못 얻으면 10초에 보류, 그 뒤 lease가 풀려도 조립·lease 획득 없음, 복구 파일은 받을 수 있다", async t => {

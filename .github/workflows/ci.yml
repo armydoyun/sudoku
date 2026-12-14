@@ -92,6 +92,9 @@ jobs:
         run: npm run build
       - name: Build Pages site (check only)
         run: npm run build:pages
+      # 비공개 검증 build(SAVE-01D4): 만들어지는지만 확인한다. 산출물로 올리지 않는다(Pages·artifact 모두 아님)
+      - name: Build private D4 verification bundle (check only, not uploaded)
+        run: npm run build:d4
       - uses: actions/upload-artifact@v6
         with:
           name: sudoku-${{ github.sha }}

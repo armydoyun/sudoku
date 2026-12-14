@@ -1363,9 +1363,11 @@ test("제품 IDB 백업: 최신 키로 가져오기, 실제 손상 입력의 pro
 
 async function useProductIdb(page, raw, deadline = 15_000) {
   const source = await readFile(new URL("../../js/main.js", import.meta.url), "utf8");
-  const start = source.indexOf("const store = createStore(");
+  // 공개 조립 구간(인계 없음 → createStore)만 바꾼다. 인계 받기(takeStartup)는 구간 밖이라 그대로 null을 돌려준다.
+  const start = source.indexOf("const store =\n  startup?.store ?? createStore(");
   const end = source.indexOf("/** 저장 읽기 정책", start);
   assert.ok(start >= 0 && end > start && source.slice(start, end).includes("store.previewRecovery()"));
+  assert.ok(source.slice(0, start).includes("const startup = takeStartup();"));
   // Only this browser context substitutes the constructor. UI, session and backup stay in main.js.
   await page.route("**/js/main.js", route =>
     route.fulfill({

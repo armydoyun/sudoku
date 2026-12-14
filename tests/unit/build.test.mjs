@@ -4,12 +4,15 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import {
   APP_ICONS_SOURCE,
   APP_ICON_PNGS,
   appIconPng,
+  build,
   buildAppIcon,
   buildPages,
+  ENTRIES,
   replaceOnce,
   shortHash,
 } from "../../tools/build.mjs";
@@ -90,4 +93,35 @@ test("replaceOnce는 정확히 한 번 있을 때만 바꾼다", () => {
   assert.equal(replaceOnce("a-b-c", "b", "$&x", "b"), "a-$&x-c");
   assert.throws(() => replaceOnce("abab", "b", "x", "b"));
   assert.throws(() => replaceOnce("aaa", "b", "x", "b"));
+});
+
+test("비공개 검증 build(SAVE-01D4)는 진입점만 다르고, Pages 폴더·공개 배포본·배포 workflow에 섞이지 않는다", async () => {
+  assert.deepEqual(ENTRIES, { public: "js/bundle.js", d4: "js/bundle-d4.js" });
+  const d4Dir = fs.mkdtempSync(path.join(os.tmpdir(), "sudoku-d4-"));
+  try {
+    const d4 = await build({ entry: ENTRIES.d4, outFile: path.join(d4Dir, "index.html") });
+    const d4Html = fs.readFileSync(d4.outFile, "utf8");
+    // 같은 한 파일 형식(인라인 classic script, 외부 파일 없음)이고 저장 시작 코드는 비공개 쪽에만 있다
+    assert.ok(!d4Html.includes('type="module"'));
+    assert.ok(!d4Html.includes("./js/"));
+    for (const word of ["indexedDB", "sudoku.saveAuthority", "migration-source"]) {
+      assert.ok(d4Html.includes(word), `비공개: ${word}`);
+      assert.ok(!html.includes(word), `공개 Pages: ${word}`);
+    }
+    for (const word of ["window.test", "testStartup"]) assert.ok(!d4Html.includes(word), word);
+  } finally {
+    fs.rmSync(d4Dir, { recursive: true, force: true });
+  }
+  // Pages 폴더에는 비공개 산출물이 없고, 배포 workflow는 build:pages(deploy-pages)만 올린다
+  assert.ok(!result.files.some(f => /d4/i.test(f)));
+  const pagesFlow = fs.readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8");
+  assert.ok(!/d4/i.test(pagesFlow), "Pages workflow에 비공개 build 없음");
+  const ci = fs.readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+  for (const m of ci.matchAll(/^\s+path: (.+)$/gm)) assert.ok(!/d4/i.test(m[1]), `CI artifact: ${m[1]}`);
+  // 함께 고를 수 없다(비공개 build를 Pages로 내보내는 길 없음)
+  const both = spawnSync(process.execPath, [path.join(ROOT, "tools/build.mjs"), "--pages", "--d4"], {
+    encoding: "utf8",
+  });
+  assert.notEqual(both.status, 0);
+  assert.match(both.stderr, /함께 쓸 수 없습니다/);
 });
