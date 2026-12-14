@@ -23,6 +23,7 @@ import { normalizeOrigin } from "./core/learning.js";
 import { skillLevel, skillOf } from "./core/skills.js";
 import { KEYS, storageArea } from "./app/storage.js";
 import { createStore } from "./app/store.js";
+import { takeStartup } from "./app/startup-handoff.js";
 import { ensureAttempt, newAttemptId } from "./app/attempt.js";
 import { createPersistence, isFinished } from "./app/persistence.js";
 import { createPracticeSlots, practiceKey, tutorialKey } from "./app/practice-slots.js";
@@ -54,7 +55,8 @@ import { installBrowserLifecycle } from "./ui/browser-lifecycle.js";
 /** @typedef {import("./core/learning.js").LearningOrigin} LearningOrigin */
 
 /**
- * 복구 파일 받기(읽기 전용): 신규 저장 권위에서만 연결한다. 지금의 localStorage 제품에는 없다(실제 진입은 SAVE-01D4).
+ * 복구 파일 받기(읽기 전용): 신규 저장 권위에서만 연결한다. 공개 localStorage 제품에는 없다 — 비공개 검증 entry(js/startup-d4.js)가
+ * 시작 인계로 넘긴 생성 함수로만 정한다(SAVE-01D4).
  * 아래 저장소 조립 구간을 통째로 바꾸는 시험 조립이 있어, 선언은 그 구간 밖에 둔다
  * @type {((signal: AbortSignal) => Promise<import("./ui/recovery-report.js").RecoveryOutcome>) | undefined}
  */
@@ -62,20 +64,31 @@ let requestRecovery;
 
 /**
  * 저장 방식 전환 안내를 여는 함수. 공개 제품에는 없다(undefined → 기록의 백업 영역에 명령이 나오지 않는다) —
- * 시험 전용 조립이 옛 방식(localStorage)으로 시작했을 때만 정한다(docs/SAVE_01D3_DESIGN.md §12).
+ * 비공개 검증 entry가 옛 방식(localStorage)으로 시작했을 때만 정한다(docs/SAVE_01D3_DESIGN.md §12, SAVE_01D4_DESIGN.md §11 Q2).
  * 저장소 조립 구간 안에 두면 그 구간을 바꾸는 시험 조립이 선언을 잃으므로 구간 밖에 둔다
  * @type {(() => void) | undefined}
  */
 let requestSwitch;
 
 /**
- * 이 탭의 저장 세션(js/app/store.js): 저장 상태(clean·dirty·failed·conflict), 판 칸의 덮어쓰기 막기(guard),
- * 여러 키를 한 번에 바꾸는 전환(저널 · Web Locks). 강제 종료로 남은 저널은 여기서 먼저 끝까지 쓴다
+ * 저장 시작 인계(js/app/startup-handoff.js): 공개 entry는 null → 아래에서 지금처럼 localStorage store를 만든다.
+ * 비공개 검증 entry는 startSave()가 확인한 결과를 넘긴다 — 그 store 하나를 그대로 모든 소비자에게 쓴다(두 번째 store를 만들지 않는다).
+ * 비공개 문서에서 인계가 없으면 여기서 예외로 멈춘다(저장소를 만들기 전). 아래 저장소 조립 구간을 통째로 바꾸는 시험 조립이 있어 구간 밖에 둔다
  */
-const store = createStore({ area: storageArea(), locks: navigator.locks ?? null, tab: newAttemptId() });
-store.previewRecovery();
-if (store.text(KEYS.journal) !== null)
-  void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
+const startup = takeStartup();
+
+/**
+ * 이 탭의 저장 세션(js/app/store.js): 저장 상태(clean·dirty·failed·conflict), 판 칸의 덮어쓰기 막기(guard),
+ * 여러 키를 한 번에 바꾸는 전환(저널 · Web Locks). 강제 종료로 남은 저널은 여기서 먼저 끝까지 쓴다(옛 방식에서만 —
+ * IDB store에는 저널이 없다)
+ */
+const store =
+  startup?.store ?? createStore({ area: storageArea(), locks: navigator.locks ?? null, tab: newAttemptId() });
+if (store.kind === "legacy") {
+  store.previewRecovery();
+  if (store.text(KEYS.journal) !== null)
+    void store.keepAsync(KEYS.journal, async () => (await store.transaction(() => null)).result);
+}
 
 /** 저장 읽기 정책(js/app/persistence.js): 원문을 따로 남긴 뒤 메뉴 화면이면 알린다 */
 const persistence = createPersistence({
@@ -997,6 +1010,16 @@ const takeOver = () => {
   const token = gen.token();
   return session.takeOver(() => gen.wanted(token));
 };
+
+// 비공개 검증 entry가 넘긴 복구·전환 생성 함수(공개 문서에는 없다). 판 화면의 값(game·courseStep)은 부를 때 읽는다
+if (startup) {
+  const captureScreen = () => {
+    const captured = game.recoveryView();
+    return captured ? { game: captured, courseStep, courseFree } : null;
+  };
+  requestRecovery = startup.recovery({ session, captureScreen });
+  requestSwitch = startup.switcher?.({ session, captureScreen, announce, saveStatus: () => saveStatus });
+}
 
 const saveStatus = mountSaveStatus({
   store,
