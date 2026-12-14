@@ -2,12 +2,13 @@
 
 | 항목 | 값 |
 |---|---|
-| Task | SAVE-01D4 — 실제 시작 통합 및 독립 검증 설계 |
+| Task | SAVE-01D4 — 실제 시작 통합 및 독립 검증 |
 | 기준 main | `cc748223f25180968df6af84e6aa7f3db5c45b81` · PR #148(SAVE-01D3) 병합 · main CI 성공 |
-| 브랜치 / PR | `design/save-01d4-startup-integration` · Draft PR · 자동 병합 금지 |
-| 상태 | **D4 설계 초안 작성 완료 · 조율자 및 사용자 정책 승인 대기. 구현은 아직 시작하지 않음.** D3는 PR #148로 병합 완료. |
-| 다음 | D4-0: 시작 호출 그래프, store interface 비교, 초기화 전 쓰기 inventory. 조율자 설계 승인 전 제품 시작 코드 수정 금지. 실제 권위 활성화 E는 사용자 별도 승인 필요. |
-| 주요 미결 | 초기화 후 DB와 완료 marker가 모두 없는 실패는 신규 설치와 현재 구분 불가. 현 스키마 유지(A)를 기본으로 검증하고, 사전 시도 증거(B)는 별도 프로토콜·스키마 승인 전 구현 금지. |
+| 브랜치 / PR | `design/save-01d4-startup-integration` · PR #149 Draft · 자동 병합 금지 |
+| 상태 | **D4 설계 정책 확정·문서 갱신 완료. D4-0 조사 미착수. 제품 코드 변경 없음.** |
+| 확정 정책 | A(현 저장 스키마 유지), 공개 제품은 localStorage 유지, P0 Chromium 데스크톱·Pages·두 탭·BFCache, D4-1/D4-2 통합 구현. |
+| 다음 | PR #149 설계 검토·병합 후 D4-0 코드 수정 없는 구조 조사. D4-0 보고서에 대한 조율자 승인 전 D4-1/D4-2 구현 금지. |
+| 안전 게이트 | IDB 초기화 transaction abort와 legacy 원문 불변을 검증한다. 성공적 IDB 사용 후 DB+marker 동시 소실은 현 스키마에서 탐지 불가하므로 E의 별도 사용자 승인 사항. |
 | 설계 | [SAVE-01D4_DESIGN.md](../SAVE_01D4_DESIGN.md) |
 
 ## 직전 작업 · SAVE-01D2 (병합 완료, PR #147)
