@@ -78,8 +78,7 @@ export const mountSaveStatus = ({
    * @param {() => Promise<string | void | { final: true, text: string }>} run 결과 문구를 돌려준다(final: 상태가 바뀌어도 참인 사실)
    */
   const perform = async (drawn, action, run) => {
-    // 물린 창(retire)에 남은 버튼은 아무 일도 하지 않는다
-    if (retired || (action === "reload" && reopened)) return;
+    if (action === "reload" && reopened) return;
     const now = current();
     if (now.key !== drawn || !allows(now, action)) {
       info.textContent = STALE;
@@ -430,7 +429,7 @@ export const mountSaveStatus = ({
 
   /** 마지막으로 알린 상태 키(정상이면 "clean") */
   let shown = "clean";
-  /** 이 창을 물렸다(저장 방식 전환으로 문서를 닫았거나, 조립이 멈췄거나, 이 창을 다 만들지 못했다): 알리거나 열거나 동작하지 않고, 이탈 경고도 걸지 않는다 */
+  /** 이 창을 물렸다(저장 방식 전환으로 문서를 닫았거나, 조립이 멈췄거나, 이 창을 다 만들지 못했다): 알리거나 열지 않고, 이탈 경고도 걸지 않는다 */
   let retired = false;
   /** @param {boolean} [first] 시작할 때(대화상자를 띄우지 않고 표시만) */
   const show = (first = false) => {
@@ -453,13 +452,12 @@ export const mountSaveStatus = ({
     shown = view.alert ? view.key : "clean";
   };
 
-  /** 되돌리지 않는다. 열려 있던 창은 닫는다(남은 버튼은 perform에서 막힌다) */
+  /** 되돌리지 않는다 */
   const retire = () => {
     retired = true;
     reopened = true;
     syncGuard();
     alert.classList.add("is-invisible");
-    if (dialog.open) dialog.close();
   };
 
   // 다 만들지 못한 창은 스스로 물린다: 먼저 건 표시 버튼·저장소 구독이 남아 다음에 같은 자리에 단 창과 겹쳐 열리거나 옛 동작을 내지 않게 한다
