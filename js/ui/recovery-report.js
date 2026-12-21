@@ -73,18 +73,35 @@ export function describeRecovery(outcome) {
 }
 
 /**
+ * 다시 열면 잃을 수 있는 것(session.reopenRisk). unknown: 읽지 못했다(위험으로 본다) · sessionless: 세션을 만들기 전에 멈췄다
+ * @typedef {{ unsaved: boolean, unconfirmed: boolean, stamp: string, unknown?: boolean, sessionless?: boolean }} ReopenRisk
+ */
+
+/** 다시 열면 잃을 수 있는 것이 있거나, 있는지 알 수 없다 @param {ReopenRisk} risk */
+export const isRisky = risk => risk.unsaved || risk.unconfirmed || Boolean(risk.unknown);
+
+/**
  * 다시 열기 전에 보여 줄 위험 안내(SAVE-01D3-R3). 복구 파일 요청의 성공만으로 진행이 안전하다고 하지 않는다.
- * @param {{ unsaved: boolean, unconfirmed: boolean, stamp: string }} risk 지금 이 문서가 아는 것
+ * 조립이 멈춘 보류(SAVE-01D4-1/2B)는 근거를 함께 준다: 진행을 읽지 못했으면(unknown) 위험으로 보고, 세션을 만들기 전에
+ * 멈췄으면(sessionless) 이 탭에서 둔 진행이 없다는 사실만 말한다(저장소가 받은 작업이 남아 있으면 그것은 위험으로 따로 온다).
+ * @param {ReopenRisk} risk 지금 이 문서가 아는 것
  * @param {{ kind: "requested" | "partial" | "failed" | "cancelled", stamp: string } | null} last 이 상태에서 마지막으로 받은 복구 파일
  * @returns {{ lines: string[], risky: boolean }}
  */
 export function describeReopen(risk, last) {
-  const risky = risk.unsaved || risk.unconfirmed;
+  const risky = isRisky(risk);
   /** @type {string[]} */
   const lines = [];
+  if (risk.unknown)
+    lines.push("이 탭의 진행을 읽지 못했어요. 저장하지 못한 진행이나 결과를 모르는 작업이 있는지 확인할 수 없어요.");
   if (risk.unconfirmed) lines.push("저장됐는지 알 수 없는 작업이 있어요. 다시 열면 그 결과를 확인할 방법이 없어요.");
   if (risk.unsaved) lines.push("이 탭에만 남은, 저장하지 못한 진행이 있어요. 다시 열면 이 탭에서는 사라져요.");
-  if (!risky) lines.push("이 탭에는 저장하지 못한 진행이 없다고 알고 있어요.");
+  if (!risky)
+    lines.push(
+      risk.sessionless
+        ? "앱이 판을 불러오기 전에 멈춰서, 이 탭에서 새로 둔 진행은 없어요."
+        : "이 탭에는 저장하지 못한 진행이 없다고 알고 있어요."
+    );
   if (risky) {
     if (!last) lines.push("복구 파일을 아직 받지 않았어요.");
     else if (last.kind === "requested")

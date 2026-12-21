@@ -5,12 +5,13 @@
 import { byId as $, el } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
 import { button, confirmButton } from "./components.js";
-import { describeRecovery, describeReopen } from "./recovery-report.js";
+import { describeRecovery, describeReopen, isRisky } from "./recovery-report.js";
 import { allows, describeConfirmation, describeSave } from "./save-view.js";
 
 /** @typedef {import("../app/store.js").SaveStatus} SaveStatus */
 /** @typedef {import("./save-view.js").SaveAction} SaveAction */
 /** @typedef {import("./recovery-report.js").RecoveryOutcome} RecoveryOutcome */
+/** @typedef {import("./recovery-report.js").ReopenRisk} ReopenRisk */
 
 const STALE = "저장 상태가 바뀌어서 이 동작은 하지 않았어요. 지금 상태를 다시 보여 드려요.";
 
@@ -23,12 +24,15 @@ const STALE = "저장 상태가 바뀌어서 이 동작은 하지 않았어요. 
  *   onTakeOver: () => Promise<boolean>,
  *   onReload: () => void,
  *   onRecovery?: (signal: AbortSignal) => Promise<RecoveryOutcome>,
- *   onProgress?: () => { unsaved: boolean, unconfirmed: boolean, stamp: string },
+ *   onProgress?: () => ReopenRisk,
+ *   leaveGuard?: (sync: () => void) => void,
  * }} o
  *   store: 저장 상태의 출처. 시작에서 보류된 문서(hold)는 저장소 없이 시작 경계의 판단(cause)만 쓴다 ·
  *   onBackup: 메모리의 진행까지 담아 백업 파일을 내려받는다 · onTakeOver: 이 탭의 판으로 칸을 다시 쓴다(LS 전용) ·
  *   onReload: 저장된 것으로 다시 연다(실제 재열기 직전에 세션을 닫는 일은 호출자가 한다) · onRecovery: 쓰지 않고 읽기만 하는 복구 파일을
- *   내려받는다 · onProgress: 다시 열면 잃을 진행의 읽기 전용 요약(session.reopenRisk)
+ *   내려받는다 · onProgress: 다시 열면 잃을 진행의 읽기 전용 요약(session.reopenRisk). 조립이 멈춘 보류(assembly)는 이것으로
+ *   다시 열기 확인을 거친다 · leaveGuard: 저장소 없이 보류된 문서가 이탈 경고를 쓸 때(새 방식으로 시작한 조립 실패만) 위험이 바뀔 수
+ *   있는 때를 알려 줄 구독. 받은 sync는 경고 리스너를 위험에 맞춰 붙이거나 뗀다(상시 리스너가 아니다)
  */
 export const mountSaveStatus = ({
   store,
@@ -39,6 +43,7 @@ export const mountSaveStatus = ({
   onReload,
   onRecovery,
   onProgress,
+  leaveGuard,
 }) => {
   const alert = /** @type {HTMLButtonElement} */ ($("save-alert"));
   const label = /** @type {HTMLElement} */ (alert.querySelector(".btn-label"));
@@ -73,7 +78,8 @@ export const mountSaveStatus = ({
    * @param {() => Promise<string | void | { final: true, text: string }>} run 결과 문구를 돌려준다(final: 상태가 바뀌어도 참인 사실)
    */
   const perform = async (drawn, action, run) => {
-    if (action === "reload" && reopened) return;
+    // 물린 창(retire)에 남은 버튼은 아무 일도 하지 않는다
+    if (retired || (action === "reload" && reopened)) return;
     const now = current();
     if (now.key !== drawn || !allows(now, action)) {
       info.textContent = STALE;
@@ -259,7 +265,8 @@ export const mountSaveStatus = ({
           syncGuard();
           onReload();
         });
-      if (hold)
+      // 시작 판정의 보류는 이 문서에 둔 진행이 없어 바로 연다. 조립이 멈춘 보류는 세션의 진행이 남아 있을 수 있어 아래 확인을 거친다
+      if (hold && hold.cause !== "assembly")
         actions.push(button({ id: "save-status-reload", label: "다시 열기", icon: "restart", onClick: reopen }));
       else if (legacy)
         actions.push(
@@ -285,7 +292,13 @@ export const mountSaveStatus = ({
         );
       else {
         // 다시 열기 확인 단계: 잃을 것과 복구 파일의 실제 상태를 보여 주고, 돌아가거나 두 번 눌러 확정한다
-        const risk = onProgress?.() ?? { unsaved: false, unconfirmed: false, stamp: "" };
+        // 진행을 알려 줄 곳이 없는 조립 실패 보류는 "알 수 없음"으로 본다(잃을 것이 없다고 하지 않는다)
+        const risk = onProgress?.() ?? {
+          unsaved: false,
+          unconfirmed: false,
+          stamp: "",
+          unknown: hold?.cause === "assembly",
+        };
         guide = describeReopen(risk, report?.key === key ? report : null);
         actions.push(
           button({
@@ -380,7 +393,8 @@ export const mountSaveStatus = ({
   };
 
   const open = () => {
-    if (dialog.open) return;
+    // 물린 창은 자동 표시뿐 아니라 늦게 온 직접 호출(옛 화면 처리·옛 표시 버튼)로도 열리지 않는다
+    if (retired || dialog.open) return;
     info.textContent = "";
     draw();
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -396,16 +410,18 @@ export const mountSaveStatus = ({
   /** @param {BeforeUnloadEvent} event */
   const askBeforeLeaving = event => {
     const risk = onProgress?.();
-    if (!risk || !(risk.unsaved || risk.unconfirmed)) return;
+    if (!risk || !isRisky(risk)) return;
     event.preventDefault();
     event.returnValue = "";
   };
   // 등록 조건 = 보호 정책: 이 탭에만 남은 저장 못 한 진행이나 결과 불명 작업이 실제로 있고(IDB 제품), 다시 열기를 확정하지 않았을 때만
   // 리스너를 둔다. 저장 작업이 시작되면(저장 중 포함) 위험이 있는 동안 붙고, 성공하면 떼며, 실패·결과 불명에서는 유지한다. 정상·잃을 것이 없는 경고에는 없다. 리스너 안의 재확인은 늦은 이벤트용 방어일 뿐이다
   let guarding = false;
+  // 저장소 없는 보류는 leaveGuard를 받은 경우(새 방식으로 시작한 조립 실패)만 같은 정책을 따른다. 진행을 읽지 못하면 위험으로 본다
   function syncGuard() {
-    const risk = store?.kind === "idb" && !reopened ? onProgress?.() : null;
-    const want = Boolean(risk && (risk.unsaved || risk.unconfirmed));
+    const idb = store ? store.kind === "idb" : Boolean(leaveGuard);
+    const risk = idb && !reopened ? onProgress?.() : null;
+    const want = Boolean(risk && isRisky(risk));
     if (want === guarding) return;
     guarding = want;
     if (want) addEventListener("beforeunload", askBeforeLeaving);
@@ -414,7 +430,7 @@ export const mountSaveStatus = ({
 
   /** 마지막으로 알린 상태 키(정상이면 "clean") */
   let shown = "clean";
-  /** 저장 방식 전환으로 이 문서를 닫았다: 닫힌 세션의 저장 실패를 알리지 않고, 이탈 경고도 걸지 않는다 */
+  /** 이 창을 물렸다(저장 방식 전환으로 문서를 닫았거나, 조립이 멈췄거나, 이 창을 다 만들지 못했다): 알리거나 열거나 동작하지 않고, 이탈 경고도 걸지 않는다 */
   let retired = false;
   /** @param {boolean} [first] 시작할 때(대화상자를 띄우지 않고 표시만) */
   const show = (first = false) => {
@@ -437,21 +453,34 @@ export const mountSaveStatus = ({
     shown = view.alert ? view.key : "clean";
   };
 
-  // 창을 닫으면(Esc·닫기) 다시 열기 확인 단계에서 나온다: 취소이며 문서·메모리·저장 권위는 그대로다
-  dialog.addEventListener("close", () => {
-    reopening = false;
-  });
-  alert.addEventListener("click", open);
-  store?.onStatus(() => show());
-  show(true);
+  /** 되돌리지 않는다. 열려 있던 창은 닫는다(남은 버튼은 perform에서 막힌다) */
+  const retire = () => {
+    retired = true;
+    reopened = true;
+    syncGuard();
+    alert.classList.add("is-invisible");
+    if (dialog.open) dialog.close();
+  };
+
+  // 다 만들지 못한 창은 스스로 물린다: 먼저 건 표시 버튼·저장소 구독이 남아 다음에 같은 자리에 단 창과 겹쳐 열리거나 옛 동작을 내지 않게 한다
+  try {
+    // 창을 닫으면(Esc·닫기) 다시 열기 확인 단계에서 나온다: 취소이며 문서·메모리·저장 권위는 그대로다
+    dialog.addEventListener("close", () => {
+      reopening = false;
+    });
+    alert.addEventListener("click", open);
+    store?.onStatus(() => show());
+    leaveGuard?.(() => {
+      if (!retired) syncGuard();
+    });
+    show(true);
+  } catch (error) {
+    retire();
+    throw error;
+  }
   return {
     open,
-    /** 이 문서의 저장 세션을 닫은 뒤(전환) 호출한다. 되돌리지 않는다 */
-    retire() {
-      retired = true;
-      reopened = true;
-      syncGuard();
-      alert.classList.add("is-invisible");
-    },
+    /** 이 문서의 저장 세션을 닫은 뒤(전환·조립 실패) 호출한다 */
+    retire,
   };
 };

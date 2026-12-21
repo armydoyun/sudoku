@@ -37,9 +37,12 @@ export const START_LIMIT_MS = 10_000;
 /** @typedef {import("./app/startup-handoff.js").CaptureScreen} CaptureScreen */
 /** @typedef {Extract<Started, { kind: "hold" }>} Held */
 /**
- * 보류 화면이 쓰는 것: 상태 창의 원인(cause), 기록용 이유(reason), 읽기 전용 복구 파일 받기
+ * 보류 화면이 쓰는 것: 상태 창의 원인(cause), 기록용 이유(reason), 읽기 전용 복구 파일 받기.
+ * 조립이 멈춘 보류만 더 준다: progress(다시 열면 잃을 수 있는 것 — 다시 열기 확인이 읽는다), watch(새 방식일 때만: 그 위험이 바뀌는 때)
  * @typedef {{ cause: "mismatch" | "inaccessible" | "stalled" | "assembly", reason: string,
- *   downloadRecoveryReport: (signal: AbortSignal) => ReturnType<typeof downloadRecoveryReport> }} HoldView
+ *   downloadRecoveryReport: (signal: AbortSignal) => ReturnType<typeof downloadRecoveryReport>,
+ *   progress?: () => import("./ui/recovery-report.js").ReopenRisk,
+ *   watch?: (sync: () => void) => void }} HoldView
  */
 
 /**
@@ -163,6 +166,30 @@ export function startD4(launch) {
           captureScreen: app?.captureScreen,
           signal,
         });
+      /**
+       * 조립이 멈춘 문서에서 다시 열면 잃을 수 있는 것(읽기 전용). 세션이 있으면 그 요약(session.reopenRisk)과 진행 중인 작업, 세션 전에 멈췄으면 저장소가
+       * 받은 작업만 본다(세션이 없으면 판 진행을 받은 적이 없다). 읽다가 실패하면 "알 수 없음" — 잃을 것이 없다고 하지 않는다
+       * @returns {import("./ui/recovery-report.js").ReopenRisk}
+       */
+      const progress = () => {
+        try {
+          if (app) {
+            const risk = app.session.reopenRisk();
+            // 엔진이 받아 아직 진행 중인 작업도 결과를 모른다(reopenRisk는 결과 불명이 된 뒤에만 센다): 지금 다시 열면 이 탭에서 확인할 수 없다
+            return app.session.memoryRecovery().operations.length > 0 ? { ...risk, unconfirmed: true } : risk;
+          }
+          const waiting = current.store.waitingIds;
+          // 받았지만 끝을 모르는 작업은 결과 불명으로 말한다(이 탭의 판 진행이 아니다)
+          return {
+            unsaved: false,
+            unconfirmed: waiting.length > 0,
+            stamp: `store:${waiting.join(",")}`,
+            sessionless: true,
+          };
+        } catch {
+          return { unsaved: false, unconfirmed: false, stamp: "unreadable", unknown: true };
+        }
+      };
       handStartup({
         kind: current.kind,
         store: current.store,
@@ -216,7 +243,14 @@ export function startD4(launch) {
         phase = "hold";
         $("app").insertBefore(panel, $("menu"));
         logo.inert = true;
-        hold({ cause: "assembly", reason: `assembly-${where}`, downloadRecoveryReport: recover });
+        hold({
+          cause: "assembly",
+          reason: `assembly-${where}`,
+          downloadRecoveryReport: recover,
+          progress,
+          // 이탈 경고는 D3 정책 그대로 새 방식(IDB)만: 저장소의 상태 알림(작업 시작·끝)마다 위험을 다시 읽는다. 옛 방식은 경고를 쓰지 않는다
+          watch: current.kind === "idb" ? sync => current.store.onStatus(sync) : undefined,
+        });
         new MutationObserver(() => {
           if (body.dataset.screen !== "hold") body.dataset.screen = "hold";
         }).observe(body, { attributes: true, attributeFilter: ["data-screen"] });
@@ -284,6 +318,8 @@ function enterHold(view, panel) {
     onTakeOver: async () => false,
     onReload: () => location.reload(),
     onRecovery: signal => view.downloadRecoveryReport(signal),
+    onProgress: view.progress,
+    leaveGuard: view.watch,
   });
   const text = describeSave({ hold: view.cause });
   panel.dataset.holdReason = view.reason;
