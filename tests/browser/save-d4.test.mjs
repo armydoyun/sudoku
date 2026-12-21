@@ -383,6 +383,10 @@ test("hold(IDB 열기 거부): 파일 만들기 실패·부분 복구 자료에�
   assert.notEqual(recovery.observedHead.status, "read", "IDB는 읽지 못했다(부분 자료)");
   assert.deepEqual(writes(await events(page)), []);
   assert.equal(await page.evaluate(() => document.body.dataset.screen), "hold");
+  // 시작 판정의 보류는 이 문서에 둔 진행이 없어 그대로 바로 다시 연다(확인 안내는 조립이 멈춘 보류에만)
+  await Promise.all([page.waitForEvent("load"), page.locator("#save-status-reload").click()]);
+  await assertHoldScreen(page);
+  assert.equal(await page.locator("#start-panel").getAttribute("data-hold-reason"), "startup-evidence");
 });
 
 // 디자인 시스템 검사와 같은 기준(tests/browser/layout.test.mjs): 가로 넘침 없음, 보이는 버튼의 내용이 턱을 뺀 면의 가운데 1px 안
@@ -674,10 +678,13 @@ test("전환 뒤 IDB 문서: 일반 백업 v2·v1 가져오기와 다시 시작�
  * (#sr-status)도 함께 적는다 — 물린 옛 창이 잠깐이라도 열리거나 알리면 드러난다
  */
 function fault(/** @type {string} */ at) {
+  // 장애는 첫 문서에만: 다시 열어 시작한 새 문서는 깨끗하게 시작한다(window.name은 같은 탭의 다음 문서로 이어지고, 저장소 쓰기가 아니다)
+  if (window.name === "d4-faulted") return;
   let armed = false;
   let fired = false;
   const fire = (/** @type {string} */ what) => {
     fired = true;
+    window.name = "d4-faulted";
     /** @type {any} */ (window).__d4?.push({ kind: "fault", detail: what, at: -1 });
     throw new Error(`injected fault: ${what}`);
   };
@@ -700,12 +707,32 @@ function fault(/** @type {string} */ at) {
       text.set?.call(this, value);
     },
   });
+  // 저장 상태 표시(#save-alert)에 걸린 클릭 처리 = 각 저장 상태 창의 open. 물린 옛 창의 open을 시험이 늦게 직접 부르는 데 쓴다(시험 쪽 계측)
+  /** @type {EventListener[]} */
+  const openers = [];
+  /** @type {any} */ (window).__statusOpeners = openers;
+  const listen = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (type, listener, ...rest) {
+    if (type === "click" && /** @type {Element} */ (this).id === "save-alert" && typeof listener === "function")
+      openers.push(listener);
+    return listen.call(this, type, listener, ...rest);
+  };
   if (at === "freeze") {
     const freeze = Object.freeze;
     Object.freeze = /** @type {any} */ (o => (armed && !fired ? fire("freeze") : freeze(o)));
   } else if (at === "narrow") {
     const match = window.matchMedia;
     window.matchMedia = q => (armed && !fired && q === "(max-width: 680px)" ? fire("narrow") : match.call(window, q));
+  } else if (at === "status-build") {
+    // 저장 상태 창을 만드는 도중에 멈춘다: 표시 버튼·저장소 구독을 건 뒤의 첫 표시가 새 방식의 이탈 경고 판단으로 진행 요약
+    // (session.reopenRisk)을 처음 읽는 순간 — 그 요약의 직렬화만 한 번 실패시킨다
+    const stringify = JSON.stringify;
+    JSON.stringify = /** @type {any} */ (
+      function (/** @type {any} */ value, /** @type {any[]} */ ...rest) {
+        if (armed && !fired && value && typeof value === "object" && "pendingJobs" in value) fire("status-build");
+        return stringify.call(JSON, value, ...rest);
+      }
+    );
   } else if (at === "manifest") {
     const query = Document.prototype.querySelector;
     Document.prototype.querySelector = function (selector) {
@@ -721,12 +748,60 @@ function fault(/** @type {string} */ at) {
   }
 }
 
+/**
+ * 첫 화면 뒤 처음 시작되는 IDB 쓰기 트랜잭션(세션이 받은 시작 작업의 intent 기록) 하나의 완료 알림을 엔진에 늦게 전한다.
+ * window.__releaseCommit()을 부르면 전한다. 끝까지 부르지 않으면 엔진의 시간 제한이 그 작업을 결과 불명으로 만든다(트랜잭션은 이미 끝나
+ * abort가 거절된다). 엔진의 abort 시도는 "idb:abort-call"로 적는다
+ */
+function holdCommit() {
+  if (window.name === "d4-faulted") return;
+  let armed = false;
+  let held = false;
+  new MutationObserver(records => {
+    for (const r of records) if (/** @type {HTMLElement} */ (r.target).dataset.screen === "menu") armed = true;
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-screen"] });
+  /** @type {(() => void)[]} */
+  const queue = [];
+  let released = false;
+  /** @type {any} */ (window).__releaseCommit = () => {
+    released = true;
+    for (const run of queue.splice(0)) run();
+  };
+  const abort = IDBTransaction.prototype.abort;
+  IDBTransaction.prototype.abort = function () {
+    /** @type {any} */ (window).__d4?.push({ kind: "idb:abort-call", detail: null, at: -1 });
+    return abort.call(this);
+  };
+  const transaction = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function (...args) {
+    const tx = transaction.apply(this, args);
+    if (!armed || held || args[1] !== "readwrite") return tx;
+    held = true;
+    /** @type {((this: IDBTransaction, ev: Event) => unknown) | null} */
+    let handler = null;
+    Object.defineProperty(tx, "oncomplete", {
+      configurable: true,
+      get: () => handler,
+      set: fn => {
+        handler = fn;
+      },
+    });
+    tx.addEventListener("complete", event => {
+      const run = () => handler?.call(tx, event);
+      if (released) run();
+      else queue.push(run);
+    });
+    return tx;
+  };
+}
+
 /** 장애를 심고 실제 D4 산출물을 연다 */
-async function openFaulted(ctx, at, { hash = "", errors = [] } = {}) {
+async function openFaulted(ctx, at, { hash = "", errors = [], scripts = [] } = {}) {
   const page = await ctx.newPage();
   page.on("pageerror", e => errors.push(e.message));
   await page.addInitScript(probe);
   await page.addInitScript(fault, at);
+  for (const script of scripts) await page.addInitScript(script);
   await page.goto(`${env.origin}/index.html${hash}`);
   return page;
 }
@@ -767,6 +842,7 @@ async function assertHalted(page, where) {
   for (const id of OLD_ACTIONS) assert.equal(await page.locator(`#${id}`).count(), 0, id);
   assert.equal(await page.locator("#save-status-recovery").count(), 1);
   assert.equal(await page.locator("#save-status-reload").count(), 1, "명시적인 다시 열기만(자동 reload 없음)");
+  assert.equal(await page.locator("#save-status-reopen").count(), 0, "다시 열기는 확인 안내를 거친다");
   await page.keyboard.press("Escape");
   await page.locator("#save-status[open]").waitFor({ state: "detached" });
   // Tab으로 닿는 것은 저장 상태 버튼과 패널 버튼뿐
@@ -955,6 +1031,324 @@ for (const kind of ["legacy", "idb"])
       memory: recovery.memory.status,
     });
   });
+
+// ───────── 조립 실패 보류의 다시 열기 · 물린 창(SAVE-01D4-1/2B) ─────────
+
+const LINE = {
+  unsaved: "이 탭에만 남은, 저장하지 못한 진행이 있어요. 다시 열면 이 탭에서는 사라져요.",
+  unconfirmed: "저장됐는지 알 수 없는 작업이 있어요. 다시 열면 그 결과를 확인할 방법이 없어요.",
+  unknown: "이 탭의 진행을 읽지 못했어요. 저장하지 못한 진행이나 결과를 모르는 작업이 있는지 확인할 수 없어요.",
+  none: "이 탭에는 저장하지 못한 진행이 없다고 알고 있어요.",
+  sessionless: "앱이 판을 불러오기 전에 멈춰서, 이 탭에서 새로 둔 진행은 없어요.",
+  noFile: "복구 파일을 아직 받지 않았어요.",
+};
+/** 다시 열기 안내가 안전·보존을 말하지 않는다 */
+const SAFE = /안전|보존|문제없|저장했어요|저장됐어요|모두 담겼어요\./;
+const guide = page =>
+  page.evaluate(() => [...document.querySelectorAll("#save-status-reopen-guard li")].map(li => li.textContent ?? ""));
+const statusButtons = page =>
+  page.evaluate(() => [...document.querySelectorAll("#save-status .save-actions button")].map(b => b.id));
+/** 창을 닫거나 새로고침하려 할 때 브라우저가 묻는가(beforeunload가 막히는가) */
+const leaveAsked = page =>
+  page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+const notReloaded = async (page, what = "문서를 다시 열지 않았다") =>
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).__sentinel), true, what);
+/** 보류 창을 열고 "다시 열기"를 처음 누른다: 확인 안내로만 들어간다 */
+async function enterGuide(page) {
+  if (!(await page.locator("#save-status[open]").count())) await page.locator("#save-alert").click();
+  await page.locator("#save-status[open]").waitFor();
+  await page.locator("#save-status-reload").click();
+  await page.locator("#save-status-reopen-guard").waitFor();
+  await page.waitForTimeout(300);
+  await notReloaded(page, "첫 누름은 다시 열지 않는다");
+}
+/** 두 번 눌러 확정하는 다시 열기를 확정한다(새 문서가 열리지 않는 경우) */
+async function confirmWithoutReload(page) {
+  await page.locator("#save-status-reopen").click();
+  await page.locator("#save-status-reopen").click();
+  await page.waitForFunction(() =>
+    /진행이 바뀌었어요/.test(document.querySelector("#save-status .notice-slot")?.textContent ?? "")
+  );
+  await page.waitForTimeout(300);
+  await notReloaded(page, "안내를 본 뒤 바뀐 진행이면 앞 확인으로 열지 않는다");
+}
+/** 복구 파일의 메모리 부분(흐르는 시간은 뺀다) */
+const memoryOf = (/** @type {string} */ text) =>
+  JSON.stringify(JSON.parse(text).memory)
+    .replace(/"elapsed":\d+/g, '"elapsed":0')
+    .replace(/"observedAt":"[^"]*"/g, '"observedAt":""');
+/** 물린 옛 창(main.js가 단 첫 창)의 open을 늦게 직접 부른다. 돌려준 값: 던진 오류 이름 또는 "ok" */
+const lateOldOpen = page =>
+  page.evaluate(() => {
+    try {
+      /** @type {any} */ (window).__statusOpeners[0](new MouseEvent("click"));
+      return "ok";
+    } catch (error) {
+      return String(/** @type {any} */ (error)?.name ?? error);
+    }
+  });
+async function assertLateOpenInert(page) {
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).__statusOpeners.length), 2, "옛 창과 보류 창");
+  const mark = (await events(page)).length;
+  assert.equal(await lateOldOpen(page), "ok", "물린 창의 늦은 open은 오류 없이 아무 일도 하지 않는다");
+  await page.waitForTimeout(200);
+  const late = (await events(page)).slice(mark);
+  assert.deepEqual(
+    late.filter(e => e.kind === "modal" || e.kind === "announce"),
+    [],
+    "열리거나 알리지 않는다"
+  );
+  assert.equal(await page.locator("#save-status[open]").count(), 0);
+  assert.equal(await page.locator("dialog#save-status").count(), 1);
+}
+async function idbDocument(ctx, labPage, attemptId) {
+  const game = { ...serializeGame(createGame(9, "easy")), attemptId };
+  await labPage.evaluate(game => localStorage.setItem("sudoku.current", JSON.stringify(game)), game);
+  const switched = await openD4(ctx);
+  await switched.locator("#continue-game").waitFor();
+  await switchToIdb(switched);
+  await switched.close();
+}
+
+test("조립 실패 보류의 다시 열기(IDB): 첫 누름은 안내뿐, 돌아가기는 메모리·복구 자료를 그대로 두고, 바뀐 진행엔 앞 확인을 쓰지 않으며 마지막 확인에서만 새 문서", async t => {
+  const ctx = await context(t);
+  const labPage = await lab(ctx);
+  await idbDocument(ctx, labPage, "reopen-idb");
+  const dbBefore = await readDb(labPage);
+  const rawBefore = await sudokuRaw(labPage);
+  const errors = [];
+  const page = await openFaulted(ctx, "storage", { errors, scripts: [holdCommit] });
+  // 붙잡은 작업이 엔진의 시간 제한(15초) 전에 끝나도록 공통 단언(assertHalted)은 다른 시험에 맡기고 바로 본다
+  await page.locator('body[data-screen="hold"]').waitFor();
+  assert.equal(await page.evaluate(() => document.body.dataset.halted), "after-status");
+  await page.evaluate(() => /** @type {any} */ (window.__sentinel = true));
+  // 물린 옛 창: 늦게 직접 불러도 열리지 않는다
+  await assertLateOpenInert(page);
+  // 세션이 받은 시작 작업이 아직 끝나지 않았다 — 새 방식이므로 D3 정책대로 이탈 경고가 붙어 있다
+  assert.equal(await leaveAsked(page), true, "위험이 있는 동안 이탈 경고");
+  await page.locator("#save-alert").click();
+  await page.locator("#save-status[open]").waitFor();
+  const first = await download(page, () => page.locator("#save-status-recovery").click());
+  await enterGuide(page);
+  assert.deepEqual(await statusButtons(page), [
+    "save-status-recovery",
+    "save-status-recovery-cancel",
+    "save-status-reopen-back",
+    "save-status-reopen",
+  ]);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "save-status-reopen-back", "안전한 쪽에 초점");
+  let lines = await guide(page);
+  // 세션이 받아 진행 중인 작업(시작 intent)은 결과를 아직 모른다 — 잃을 것이 없다고 하지 않는다
+  assert.ok(lines.includes(LINE.unconfirmed), lines.join(" / "));
+  assert.ok(!lines.includes(LINE.none));
+  assert.ok(
+    lines.some(line => /^복구 파일 내려받기를 요청했/.test(line)),
+    "받은 파일은 요청했다는 사실만 말한다"
+  );
+  assert.doesNotMatch(lines.join("\n"), SAFE);
+  assert.match(await page.locator("#save-status-reopen").textContent(), /^진행을 두고 다시 열기/);
+  // 돌아가기 = 취소: 문서·메모리·복구 자료·저장 자료 그대로
+  await page.locator("#save-status-reopen-back").click();
+  assert.equal(await page.locator("#save-status-reopen-guard").count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "save-status-reload");
+  const second = await download(page, () => page.locator("#save-status-recovery").click());
+  assert.equal(memoryOf(second), memoryOf(first), "취소 뒤 메모리 그대로");
+  assert.deepEqual((await readDb(labPage)).head, dbBefore.head, "저장 자료 그대로");
+  await notReloaded(page);
+  // 안내를 다시 본 뒤 받은 작업이 끝난다(진행이 바뀜): 앞서 본 안내의 확인은 쓰지 않는다
+  await enterGuide(page);
+  assert.ok((await guide(page)).includes(LINE.unconfirmed));
+  await page.evaluate(() => /** @type {any} */ (window).__releaseCommit());
+  await page.waitForFunction(() => /** @type {any} */ (window).__d4.some(e => e.kind === "idb:delete"));
+  await page.waitForFunction(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    dispatchEvent(event);
+    return !event.defaultPrevented;
+  });
+  await confirmWithoutReload(page);
+  lines = await guide(page);
+  assert.ok(lines.includes(LINE.none), lines.join(" / "));
+  assert.match(await page.locator("#save-status-reopen").textContent(), /^다시 열기/);
+  // 실패 뒤 쓰기는 실패 전에 받은 시작 작업 하나의 정산뿐
+  const list = await events(page);
+  const idb = writes(list.slice(list.findIndex(e => e.kind === "fault"))).filter(e => e.kind.startsWith("idb:"));
+  assert.equal(new Set(idb.map(e => e.detail.id)).size, 1, "intent 하나");
+  assert.equal(idb.filter(e => e.detail.key === "head").length, 0, "head put 0");
+  // 마지막 확인(두 번째 누름)에서만 새 문서
+  await page.locator("#save-status-reopen").click();
+  await page.waitForTimeout(300);
+  await notReloaded(page, "확인 첫 누름은 열지 않는다");
+  await Promise.all([page.waitForEvent("load"), page.locator("#save-status-reopen").click()]);
+  await page.locator("#continue-game").waitFor();
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).__sentinel), undefined, "새 문서");
+  assert.equal(await page.evaluate(() => document.body.dataset.halted), undefined);
+  assert.deepEqual((await readDb(labPage)).head, dbBefore.head, "head 그대로");
+  assert.deepEqual(await sudokuRaw(labPage), rawBefore, "옛 원문·marker 그대로");
+  assert.deepEqual(errors, []);
+  evidence(t, "assembly-reopen-idb", {
+    firstClickReloaded: false,
+    cancelKeptMemory: true,
+    staleConfirmUsed: false,
+    idbWritesAfterFault: idb.map(e => `${e.kind}:${e.detail.key}:${e.detail.state ?? ""}`),
+  });
+});
+
+test("조립 실패 보류의 다시 열기(IDB, 결과 불명): 시간 제한으로 결과를 모르게 된 작업을 위험으로 알리고 바뀐 안내는 다시 확인하게 한다", async t => {
+  const ctx = await context(t);
+  const labPage = await lab(ctx);
+  await idbDocument(ctx, labPage, "reopen-unknown");
+  const dbBefore = await readDb(labPage);
+  const errors = [];
+  const page = await openFaulted(ctx, "storage", { errors, scripts: [holdCommit] });
+  await page.locator('body[data-screen="hold"]').waitFor();
+  await page.evaluate(() => /** @type {any} */ (window.__sentinel = true));
+  await enterGuide(page);
+  assert.ok((await guide(page)).includes(LINE.unconfirmed), "진행 중인 작업");
+  // 완료 알림을 끝내 전하지 않는다: 엔진의 시간 제한이 abort를 시도하지만 이미 끝난 트랜잭션이라 결과 불명이 된다
+  await page.waitForFunction(() => /** @type {any} */ (window).__d4.some(e => e.kind === "idb:abort-call"), null, {
+    timeout: 40_000,
+  });
+  await page.waitForTimeout(300);
+  await confirmWithoutReload(page);
+  let lines = await guide(page);
+  assert.ok(lines.includes(LINE.unconfirmed), lines.join(" / "));
+  assert.ok(lines.includes(LINE.noFile));
+  assert.ok(!lines.includes(LINE.none));
+  // 복구 파일: 요청했다는 사실 또는 일부만 담겼다는 사실만 말한다
+  const text = await download(page, () => page.locator("#save-status-recovery").click());
+  assert.match(JSON.stringify(JSON.parse(text).memory), /"unknown"/, "파일의 메모리에 결과 불명 작업");
+  await page.waitForFunction(() =>
+    /복구 파일 내려받기를 요청했/.test(document.getElementById("save-status-reopen-guard")?.textContent ?? "")
+  );
+  lines = await guide(page);
+  assert.doesNotMatch([...lines, await page.locator("#save-status .notice-slot").innerText()].join("\n"), SAFE);
+  assert.equal(await leaveAsked(page), true, "결과 불명이 남아 있는 동안 이탈 경고");
+  // 닫기 = 취소
+  await page.keyboard.press("Escape");
+  await page.locator("#save-alert").click();
+  assert.equal(await page.locator("#save-status-reopen-guard").count(), 0, "닫으면 확인 단계에서 나온다");
+  await notReloaded(page);
+  const list = await events(page);
+  const idb = writes(list.slice(list.findIndex(e => e.kind === "fault"))).filter(e => e.kind.startsWith("idb:"));
+  assert.equal(idb.filter(e => e.detail.key === "head").length, 0, "head put 0");
+  assert.deepEqual((await readDb(labPage)).head, dbBefore.head);
+  assert.deepEqual(errors, []);
+  evidence(t, "assembly-reopen-unknown", {
+    unconfirmedShown: true,
+    staleConfirmUsed: false,
+    idbWritesAfterFault: idb.map(e => `${e.kind}:${e.detail.key}:${e.detail.state ?? ""}`),
+  });
+});
+
+test("조립 실패 보류의 다시 열기(옛 방식, 세션 전): 근거대로 '새로 둔 진행 없음'을 말하고, 이탈 경고 없이 두 번 확인한 뒤에만 새 문서로 시작한다", async t => {
+  const ctx = await context(t);
+  const labPage = await lab(ctx);
+  const game = { ...serializeGame(createGame(42, "easy")), attemptId: "reopen-before" };
+  await labPage.evaluate(game => localStorage.setItem("sudoku.current", JSON.stringify(game)), game);
+  const raw = await sudokuRaw(labPage);
+  const errors = [];
+  const page = await openFaulted(ctx, "freeze", { errors });
+  await page.locator('body[data-screen="hold"]').waitFor();
+  assert.equal(await page.evaluate(() => document.body.dataset.halted), "before-main");
+  await page.evaluate(() => /** @type {any} */ (window.__sentinel = true));
+  assert.equal(await leaveAsked(page), false, "옛 방식은 이탈 경고를 쓰지 않는다(D3 정책)");
+  await enterGuide(page);
+  const lines = await guide(page);
+  assert.ok(lines.includes(LINE.sessionless), lines.join(" / "));
+  assert.doesNotMatch(lines.join("\n"), SAFE);
+  assert.match(await page.locator("#save-status-reopen").textContent(), /^다시 열기/);
+  await page.locator("#save-status-reopen").click();
+  await page.waitForTimeout(300);
+  await notReloaded(page, "확인 첫 누름은 열지 않는다");
+  assert.deepEqual(writes((await events(page)).slice((await events(page)).findIndex(e => e.kind === "fault"))), []);
+  await Promise.all([page.waitForEvent("load"), page.locator("#save-status-reopen").click()]);
+  await page.locator("#continue-game").waitFor();
+  assert.equal(await page.evaluate(() => /** @type {any} */ (window).__sentinel), undefined, "새 문서");
+  assert.equal(await page.evaluate(() => document.body.dataset.halted), undefined);
+  assert.deepEqual(await sudokuRaw(labPage), raw, "저장 원문 그대로");
+  assert.deepEqual(errors, []);
+});
+
+test("조립 실패 보류의 다시 열기(옛 방식, 세션 뒤): 진행을 읽지 못하면 위험으로 안내하고, 읽게 되어 바뀐 안내는 다시 확인하게 하며 돌아가기·닫기는 아무것도 바꾸지 않는다", async t => {
+  const ctx = await context(t);
+  const labPage = await lab(ctx);
+  const game = { ...serializeGame(createGame(42, "easy")), attemptId: "reopen-unreadable" };
+  await labPage.evaluate(game => localStorage.setItem("sudoku.current", JSON.stringify(game)), game);
+  const raw = await sudokuRaw(labPage);
+  const errors = [];
+  const page = await openFaulted(ctx, "narrow", { errors });
+  await page.locator('body[data-screen="hold"]').waitFor();
+  assert.equal(await page.evaluate(() => document.body.dataset.halted), "after-session");
+  await page.evaluate(() => /** @type {any} */ (window.__sentinel = true));
+  await page.locator("#save-alert").click();
+  const first = await download(page, () => page.locator("#save-status-recovery").click());
+  // 진행 요약을 읽다 실패하게 한다(시험 쪽 계측: 다시 열기 위험 요약의 직렬화만 막는다)
+  await page.evaluate(() => {
+    const stringify = JSON.stringify;
+    /** @type {any} */ (window).__restoreStringify = () => {
+      JSON.stringify = stringify;
+    };
+    JSON.stringify = /** @type {any} */ (
+      function (/** @type {any} */ value, /** @type {any[]} */ ...rest) {
+        if (value && typeof value === "object" && "pendingJobs" in value) throw new Error("unreadable");
+        return stringify.call(JSON, value, ...rest);
+      }
+    );
+  });
+  await enterGuide(page);
+  let lines = await guide(page);
+  assert.ok(lines.includes(LINE.unknown), lines.join(" / "));
+  assert.ok(lines.includes(LINE.noFile) || lines.some(line => /^복구 파일 내려받기를 요청했/.test(line)));
+  assert.ok(!lines.includes(LINE.none) && !lines.includes(LINE.sessionless), "읽지 못한 것을 없다고 하지 않는다");
+  assert.match(await page.locator("#save-status-reopen").textContent(), /^진행을 두고 다시 열기/);
+  // 다시 읽을 수 있게 되면 안내가 바뀐다: 앞서 본 안내의 확인으로 열지 않는다
+  await page.evaluate(() => /** @type {any} */ (window).__restoreStringify());
+  await confirmWithoutReload(page);
+  lines = await guide(page);
+  assert.ok(!lines.includes(LINE.unknown), lines.join(" / "));
+  // 돌아가기·닫기는 취소: 문서·메모리·저장 원문 그대로
+  await page.locator("#save-status-reopen-back").click();
+  await page.keyboard.press("Escape");
+  await page.locator("#save-alert").click();
+  assert.equal(await page.locator("#save-status-reopen-guard").count(), 0);
+  const second = await download(page, () => page.locator("#save-status-recovery").click());
+  assert.equal(memoryOf(second), memoryOf(first), "취소 뒤 메모리 그대로");
+  await notReloaded(page);
+  const list = await events(page);
+  assert.deepEqual(writes(list.slice(list.findIndex(e => e.kind === "fault"))), [], "실패 뒤 쓰기 0");
+  assert.deepEqual(await sudokuRaw(labPage), raw);
+  assert.deepEqual(errors, []);
+});
+
+test("조립 실패(저장 상태 창을 만드는 중, IDB): 다 만들지 못한 옛 창은 스스로 물러나 보류 창과 겹치거나 저절로 열리지 않고, 늦은 open도 효과가 없다", async t => {
+  const ctx = await context(t);
+  const labPage = await lab(ctx);
+  await idbDocument(ctx, labPage, "halt-status-build");
+  const dbBefore = await readDb(labPage);
+  const raw = await sudokuRaw(labPage);
+  const errors = [];
+  const page = await openFaulted(ctx, "status-build", { errors });
+  // 창을 다 만들기 전에 멈춰 저장 상태 창 뒤로 치지 않는다(인계 mounted 전). 공통 단언이 자동으로 열린 창·옛 알림·옛 동작이 없고
+  // 표시 버튼을 누르면 보류 창(조립 실패 안내) 한 벌만 열림을 본다 — 다 만들지 못한 창의 표시 버튼 처리·저장소 구독이 남아 있으면 깨진다
+  const after = await assertHalted(page, "after-session");
+  await assertLateOpenInert(page);
+  const idb = writes(after).filter(e => e.kind.startsWith("idb:"));
+  assert.ok(new Set(idb.map(e => e.detail.id)).size <= 1, "실패 전에 받은 작업 하나의 정산뿐");
+  assert.equal(idb.filter(e => e.detail.key === "head").length, 0, "head put 0");
+  assert.equal(writes(after).filter(e => !e.kind.startsWith("idb:")).length, 0, "LS 쓰기 0");
+  assert.doesNotMatch(await page.locator("#sr-status").innerText(), /저장했어요|저장하지 못했어요/, "옛 창 알림 없음");
+  assert.deepEqual((await readDb(labPage)).head, dbBefore.head);
+  assert.deepEqual(await sudokuRaw(labPage), raw);
+  assert.deepEqual(errors, []);
+  evidence(t, "assembly-status-build-idb", {
+    idbWritesAfter: idb.map(e => `${e.kind}:${e.detail.key}:${e.detail.state ?? ""}`),
+    lateOpen: "inert",
+  });
+});
 
 // ───────── 산출물 계약 ─────────
 
