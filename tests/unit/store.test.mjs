@@ -270,6 +270,48 @@ test("전환은 Web Locks 안에서 하나씩: 두 탭이 같은 값을 읽고 �
   assert.equal((await add(refused)).value, 3);
 });
 
+test("협력 문서(writeLease): 잠금 요청에 lease signal을 넘겨, 거둔 뒤 기다리던 잠금은 쥐지 않고 실패로 끝난다(SAVE-01D4 D4-3)", async () => {
+  const area = fakeArea({ [KEYS.records]: JSON.stringify({ wins: 0 }) });
+  /** 잡힌 잠금을 붙잡아 둔다: 뒤 요청은 signal이 끊기면 navigator.locks처럼 AbortError로 거절된다 */
+  let release = () => {};
+  const held = new Promise(resolve => (release = () => resolve(undefined)));
+  const seen = /** @type {unknown[][]} */ ([]);
+  const locks = {
+    /** @param {string} name @param {...unknown} rest */
+    request(name, ...rest) {
+      seen.push(rest);
+      const callback = /** @type {() => unknown} */ (rest.at(-1));
+      const signal = rest.length > 1 ? /** @type {{ signal: AbortSignal }} */ (rest[0]).signal : null;
+      if (seen.length === 1) return held.then(callback);
+      return new Promise((resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
+        held.then(() => resolve(callback()));
+      });
+    },
+  };
+  const lease = new AbortController();
+  const add = (/** @type {ReturnType<typeof createStore>} */ s) =>
+    s.transaction(read => {
+      const wins = /** @type {{ wins: number }} */ (read(KEYS.records).value).wins + 1;
+      return { writes: { [KEYS.records]: { wins } }, value: wins };
+    });
+  const other = createStore({ area, locks, tab: "B" });
+  const mine = createStore({ area, locks: /** @type {any} */ (locks), tab: "A", writeLease: lease.signal });
+  const first = add(other);
+  const waiting = add(mine);
+  assert.equal(seen[0].length, 1, "공개 store는 두 인자 형태 그대로");
+  assert.equal(
+    /** @type {{ signal: AbortSignal }} */ (seen[1][0]).signal,
+    lease.signal,
+    "협력 문서는 lease를 signal로 넘긴다"
+  );
+  lease.abort();
+  assert.deepEqual(await waiting, { result: "failed", value: null }, "거둔 뒤에는 잠금을 기다리지 않고 실패");
+  release();
+  assert.equal((await first).value, 1);
+  assert.deepEqual(json(area.data, KEYS.records), { wins: 1 }, "거둔 문서는 쓰지 않았다");
+});
+
 test("읽지 못한 원문: 같은 것은 한 번만, 최근 것만 남긴다. 남기지 못하면 그 키를 덮어쓰지 않는다", () => {
   const area = fakeArea({ [KEYS.settings]: "{broken" });
   const s = createStore({ area, tab: "A" });

@@ -80,7 +80,7 @@ test("IDB never offers the forced takeover; only the LS conflict does", () => {
 });
 
 test("a held start offers reading and exporting only", () => {
-  for (const hold of /** @type {const} */ (["mismatch", "inaccessible", "stalled", "assembly"])) {
+  for (const hold of /** @type {const} */ (["mismatch", "inaccessible", "stalled", "assembly", "revoked"])) {
     const view = describeSave({ hold });
     assert.equal(view.alert, true);
     assert.equal(allows(view, "recovery"), true);
@@ -92,11 +92,18 @@ test("a held start offers reading and exporting only", () => {
   assert.equal(assembly.key, "hold-assembly");
   assert.notEqual(assembly.title, describeSave({ hold: "stalled" }).title);
   assert.equal(allows(assembly, "reload"), true);
+  // BFCache로 들어가며 lease를 반납한 legacy 문서(D4-3 Q5): 일반 저장 실패와 다른 안내, 복구 파일과 다시 열기만(다시 저장·인수 없음)
+  const revoked = describeSave({ hold: "revoked", kind: "legacy", status: "failed" });
+  assert.equal(revoked.key, "hold-revoked");
+  assert.notEqual(revoked.title, describeSave({ kind: "legacy", status: "failed" }).title);
+  assert.deepEqual(revoked.actions, ["recovery", "reload"]);
 });
 
 test("user wording avoids internal storage terms", () => {
   const views = [
-    .../** @type {const} */ (["mismatch", "inaccessible", "stalled", "assembly"]).map(hold => describeSave({ hold })),
+    .../** @type {const} */ (["mismatch", "inaccessible", "stalled", "assembly", "revoked"]).map(hold =>
+      describeSave({ hold })
+    ),
     idb("failed", { reload: "authority" }),
     idb("failed", { reload: "evidence" }),
     idb("failed", { unconfirmed: true }),

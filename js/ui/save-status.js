@@ -50,12 +50,16 @@ export const mountSaveStatus = ({
   const dialog = /** @type {HTMLDialogElement} */ ($("save-status"));
   const info = el("p", { class: "notice-slot", role: "status" });
 
+  /** 이 문서의 저장 권한이 끝났다(revoke): 저장소 상태와 상관없이 다시 열기만 낸다 */
+  let revoked = false;
+  /** 보류 원인: 시작 경계가 준 것 또는 이 문서가 권한을 내려놓은 것(revoke) */
+  const holdCause = () => (revoked ? /** @type {const} */ ("revoked") : (hold?.cause ?? null));
   const current = () =>
     describeSave({
       kind: store?.kind,
       status: store?.status,
       detail: store && "detail" in store ? store.detail : null,
-      hold: hold?.cause ?? null,
+      hold: holdCause(),
     });
 
   /** 진행 중인 동작(같은 동작을 두 번 시작하지 않는다)과 복구 수집의 취소 손잡이. 버튼은 끄지 않고 여기서 막아 초점을 지킨다 */
@@ -264,8 +268,10 @@ export const mountSaveStatus = ({
           syncGuard();
           onReload();
         });
-      // 시작 판정의 보류는 이 문서에 둔 진행이 없어 바로 연다. 조립이 멈춘 보류는 세션의 진행이 남아 있을 수 있어 아래 확인을 거친다
-      if (hold && hold.cause !== "assembly")
+      // 시작 판정의 보류는 이 문서에 둔 진행이 없어 바로 연다. 조립이 멈춘 보류와 권한을 내려놓은 문서(revoked)는 세션의 진행이 남아 있을 수
+      // 있어 아래 확인을 거친다
+      const cause = holdCause();
+      if (cause && cause !== "assembly" && cause !== "revoked")
         actions.push(button({ id: "save-status-reload", label: "다시 열기", icon: "restart", onClick: reopen }));
       else if (legacy)
         actions.push(
@@ -476,9 +482,20 @@ export const mountSaveStatus = ({
     retire();
     throw error;
   }
+  /**
+   * 이 문서의 저장 권한이 끝났다(비공개 검증 entry: 옛 방식 lease를 pagehide에서 반납하기 직전에 부른다 — SAVE-01D4 D4-3, Q5).
+   * 저장소는 그 뒤 모든 쓰기를 거절하고 일반 "저장 실패"로 알리지만, 이 창은 다시 저장(효과 없음)·인수 대신 복구 파일과 확인을 거친 다시 열기만 낸다.
+   * 권한은 새 문서의 시작 판정으로만 다시 얻는다(focus·pageshow 등으로 되돌리지 않는다). 되돌리지 않는다
+   */
+  const revoke = () => {
+    if (revoked) return;
+    revoked = true;
+    show();
+  };
   return {
     open,
     /** 이 문서의 저장 세션을 닫은 뒤(전환·조립 실패) 호출한다 */
     retire,
+    revoke,
   };
 };

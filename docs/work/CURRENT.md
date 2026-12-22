@@ -2,25 +2,39 @@
 
 | 항목 | 값 |
 |---|---|
-| Task | SAVE-01D4 D4-1/2B — 조립 실패 보류의 다시 열기 보호와 물린 창 경계(조율자 CONDITIONAL 후속, 검토 HEAD `e567d0c`) |
-| 기준 main | `a58e50125f7e366b0d9727cf5b7fa95b921c05c7` · PR #150(D4-0 조사) 병합 |
-| 브랜치 / PR | `claude/youthful-einstein-9ejgyu`(권장 이름 대신 세션 push 제한 브랜치) · [PR #151](https://github.com/armydoyun/sudoku/pull/151) Draft · 자동 병합 금지 |
-| 상태 | **P1-9 수정·시험 완료, 물린 창 경계 보완, 조율자 검토 대기.** P1-8 구조·1/2A 수정·10초 제한 유지 |
-| P1-9 | 조립 실패 보류(`assembly`)의 다시 열기는 D3-R3 확인 흐름(안내 → 돌아가기·닫기 취소 → 두 번 눌러 확정 → 진행 표지가 바뀌면 다시 확인)을 탄다. 진행은 근거대로 읽는다: 세션의 `reopenRisk` + 진행 중 작업, 세션 전이면 저장소가 받은 작업, 읽지 못하면 "확인할 수 없음"(위험). 이탈 경고는 D3 정책대로 IDB 시작 문서만. 시작 판정 보류는 그대로 바로 연다 — [설계 §12.8](../SAVE_01D4_DESIGN.md) |
-| 물린 창 | `retire()` 뒤 늦은 `open()`·남은 버튼은 아무 일도 하지 않고 열린 창은 닫힌다. 만들다 예외가 난 창은 스스로 `retire()` 뒤 다시 던진다(표시 버튼 처리·저장소 구독이 보류 창과 겹치지 않는다) |
-| 시험 | 실제 `deploy-d4` 장애 주입 5개 추가(다시 열기 IDB·결과 불명·세션 전·읽지 못함, 창 만드는 중). 기존 시작 판정 보류 시험에 즉시 다시 열기 회귀 단언을 더했고 1/2A 5개는 유지. 실패 뒤 새 prepare·head put·LS 쓰기 0. 변이(최종 코드): 1/2B 8/8, 1/2A 7/8 단독 + `no-detach`는 `open()` 차단과 함께 뺀 이중 변이로 검출(요소 교체는 이중 방어로 유지) |
-| 검증 | 코드 HEAD `cd9cb68`: lint·typecheck·format:check · unit 672/672 · browser 416/416 · build·build:pages·build:d4 · 공개 IDB 문자열 0 · CI all checks pass |
-| 남은 한계 | `switcher` 경로의 늦은 open은 산출물에서 미재현(같은 경계) · 일반 D3 다시 열기의 `reopenRisk`는 진행 중 작업을 세지 않음 · `before-session` 미재현 · 네이티브 생명주기는 D4-3 · Firefox·WebKit·모바일 미시험 |
-| 다음 | 조율자 검토·병합 판단. D4-3·D4-4(M1~M5)·D4-5·E는 별도 승인 전 시작하지 않는다 |
+| Task | SAVE-01D4 D4-3A — 생명주기 안전 경계 및 정산 시험 보완(조율자 CONDITIONAL 후속, 검토 HEAD `ecf7a30`) |
+| 기준 main | `dcb394bcd67f531c3b06f48056b0ba6fe0e7b0f9` · PR #151(D4-1/D4-2) 병합 |
+| 브랜치 / PR | `claude/eloquent-planck-ua2y2y`(세션 push 제한 브랜치) · [PR #152](https://github.com/armydoyun/sudoku/pull/152) Draft · 자동 병합 금지 |
+| 상태 | **3A 보완·검증 완료, 조율자 검토 대기.** D4-3 구조(lock signal·`revoked`·IDB capture 재검증)는 그대로. 새 엔진·lifecycle manager 없음 |
+| P1-10 | legacy capture에서 `revoke()`를 `try/finally`로 감싸, 표시가 예외를 던져도 lease를 반납한다(`js/startup-d4.js`). 실제 deploy-d4 장애 주입(`showModal` 예외): 떠난 동안 lease 0·다른 탭 저장·LS 쓰기 0·재획득 0, 경고는 다시 열기. 변이(옛 순서) → `weblocks-contention` 실패 — [§13.8](../SAVE_01D4_DESIGN.md) |
+| P2-7 | 행렬 BFCache 칸은 공통 `roundTrip`으로 미복귀 시 `notRestoredReasons`와 함께 실패(폐기 검증으로 넘어가지 않음). `assertNativeTrip`: 실제 pagehide·pageshow 정확히 한 번씩·순서·trusted/persisted·capture→bubble. 시험대 변이로 실패 확인 |
+| P2-8 | 대상 operation ID로 head receipt·rev(+1)·칸 값과 그 ID의 기록을 대조. 돌아온 뒤 쓰기를 계속/새 트랜잭션으로 나눔(자동 재실행 0, C는 명시적 다시 저장 1을 따로). 문서 종료는 마지막 pagehide 리스너의 beacon 기록(직접 관측)과 디스크(독립)를 분리. 진행 중 B·D(spin) 추가, B′+A·D′ 성격 정정. 변이 M4(자동 재실행) 7/7·M5(증거 삭제) 검출, M5a 미검출 기록 — [§13.4](../SAVE_01D4_DESIGN.md) |
+| 정정 | D4-3 표의 D′ BFCache "BFCache 중 complete"는 틀렸다: 숨기 전 요청된 head 트랜잭션이 돌아온 뒤(재검증 완료 전) 실행됐다. 새 쓰기가 아닌 계속이며 트랜잭션 안에서 최신 head를 읽는다. 동작 불변, D′+다른 탭 guard 변경은 NOT TESTED(D4-4) |
+| 네이티브 | Chrome for Testing 159 headless, CDP 없음: lifecycle 12 + settle 26 = 38/38 · [원자료](../evidence/save-01d4/native-lifecycle.txt) · [변이](../evidence/save-01d4/lifecycle-mutations.txt) |
+| 검증 | 코드 HEAD `da133f6`: lint·typecheck·format:check · unit 673/673 · browser 454/454(네이티브 38 포함) · build·build:pages·build:d4 · 공개 산출물 IDB 문자열 0 · 공개 산출물 크기 3A 변경 없음(`startup-d4.js`는 비공개 build만) |
+| 남은 한계 | Chromium headless만 · 실제 `beforeunload` 확인 창 미관측 · 대체된 prepare의 pending 기록 잔존(엔진 기존 동작, 지우지 않음) · 오래된 재검증 실패 fail-closed · 순수 A·D′+guard 변경 NOT TESTED |
+| 다음 | 조율자 검토·병합 판단. D4-4(M1~M5)·D4-5·E는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | 공개 저장 권위 활성화 · marker/schema 변경 · 저장 프로토콜·엔진 변경 · 성능 연구 |
 
-## 직전 작업 · SAVE-01D4 D4-1/2A (PR #151, 같은 PR)
+## 직전 작업 · SAVE-01D4 D4-3 (같은 PR #152)
+
+| 항목 | 값 |
+|---|---|
+| 결과 | 반납한 legacy 문서의 lock signal(`weblocks-contention` 탈락 수정) · `revoke()`/`revoked`(Q5) · IDB capture 재검증이 네이티브에서 필수임을 확인 · P2-6 행렬 · CP-f. 검증 HEAD `c8b58b1`(unit 673, browser 445) — [설계 §13](../SAVE_01D4_DESIGN.md) |
+
+## 직전 작업 · SAVE-01D4 D4-1/2B (병합 완료, PR #151)
+
+| 항목 | 값 |
+|---|---|
+| 결과 | 조립 실패 보류(`assembly`)의 다시 열기는 D3-R3 확인 흐름. 진행은 근거대로 읽는다(`reopenRisk` + 진행 중 작업, 세션 전이면 받은 작업, 읽지 못하면 위험). 물린 창: `retire()` 뒤 자동 표시와 늦은 직접 `open()`은 아무것도 하지 않는다(이미 열린 창을 닫거나 창 안 버튼을 막지는 않는다 — 그 경로가 산출물에 없어 뺐다, [§12.8](../SAVE_01D4_DESIGN.md) 4). 만들다 예외가 난 창은 스스로 `retire()`. 변이 1/2B 8/8. 검증 HEAD `cd9cb68`(unit 672, browser 416) |
+
+## 직전 작업 · SAVE-01D4 D4-1/2A (병합 완료, PR #151)
 
 | 항목 | 값 |
 |---|---|
 | 결과 | P1-8: 조립 실패 시 옛 창 물리기(retire + 요소 교체) → `session.leave()`·legacy lease 반납(IDB 연결은 닫지 않음) → 보류 원인 `assembly`·화면 고정·링크/뒤로 가기 차단. P2-6 조사(§12.7). 장애 주입 5개, 변이 8/8. 검증 HEAD `cb37d39`(unit 669, browser 411) — [설계 §12.6](../SAVE_01D4_DESIGN.md) |
 
-## 직전 작업 · SAVE-01D4 D4-1 + D4-2 (PR #151, 같은 PR)
+## 직전 작업 · SAVE-01D4 D4-1 + D4-2 (병합 완료, PR #151)
 
 | 항목 | 값 |
 |---|---|

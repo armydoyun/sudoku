@@ -77,6 +77,9 @@ export function startD4(launch) {
   let phase = "starting";
   /** @type {Exclude<Started, Held> | null} */
   let started = null;
+  /** main.js가 단 저장 상태 창(mounted로 받는다). 조립이 멈추면 물리고(retire), 옛 방식 lease를 반납하면 다시 열기만 내게 한다(revoke) */
+  /** @type {{ open: () => void, retire: () => void, revoke: () => void } | null} */
+  let status = null;
   /** main.js 조립이 중간에 멈췄다: 옛 앱으로 들어가는 길(공유 링크·뒤로 가기)을 이 문서가 끝날 때까지 막는다 */
   let halted = false;
 
@@ -93,8 +96,15 @@ export function startD4(launch) {
         return;
       }
       if (!started) return;
-      if (started.kind === "legacy") lifetime.abort();
-      else if (event.persisted) started.store.requireRevalidation();
+      if (started.kind === "legacy") {
+        // Q5: 반납한 lease는 이 문서에서 다시 얻지 않는다. 반납이 store를 "failed"로 알리기 전에 저장 상태 창이 다시 열기만 내게 한다
+        // (일반 저장 실패의 다시 저장·인수 대신). 권한은 새 문서의 시작 판정으로만 돌아온다. 표시가 실패해도(예외) 반납은 반드시 한다
+        try {
+          status?.revoke();
+        } finally {
+          lifetime.abort();
+        }
+      } else if (event.persisted) started.store.requireRevalidation();
     },
     { capture: true }
   );
@@ -152,11 +162,9 @@ export function startD4(launch) {
       phase = "running";
       started = result;
       const current = result;
-      /** main.js가 세션을 만든 뒤 알린 것(recovery) · 저장 상태 창을 단 뒤 알린 것(mounted). 조립이 멈추면 이것으로 닫고 물린다 */
+      /** main.js가 세션을 만든 뒤 알린 것(recovery). 저장 상태 창(mounted)은 바깥의 status. 조립이 멈추면 이것으로 닫고 물린다 */
       /** @type {{ session: Session, captureScreen: CaptureScreen } | null} */
       let app = null;
-      /** @type {{ open: () => void, retire: () => void } | null} */
-      let status = null;
       /** @param {AbortSignal} signal */
       const recover = signal =>
         downloadRecoveryReport({
@@ -346,7 +354,7 @@ function enterHold(view, panel) {
  * @param {{ area: Storage | null, locks: LockManager | null, tab: string, lifetime: AbortSignal,
  *   started: Extract<Started, { kind: "legacy" }>,
  *   app: { session: Session, captureScreen: CaptureScreen, announce: (text: string) => void,
- *     saveStatus: { open: () => void, retire: () => void } } }} input
+ *     saveStatus: { open: () => void, retire: () => void, revoke: () => void } } }} input
  */
 function switcher({ area, locks, tab, lifetime, started, app }) {
   const { store } = started;
