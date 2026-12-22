@@ -357,7 +357,7 @@ export const readDb = page =>
         request.onerror = () => (created ? resolve(null) : reject(request.error));
         request.onsuccess = () => {
           const db = request.result;
-          const close = () => /** @type {any} */ ((window).__rawClose ?? db.close).call(db);
+          const close = () => /** @type {any} */ (window.__rawClose ?? db.close).call(db);
           if (!db.objectStoreNames.contains("save")) {
             close();
             resolve({ stores: [...db.objectStoreNames], head: null, source: null, intents: [], keys: [] });
