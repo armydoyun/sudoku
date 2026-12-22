@@ -396,6 +396,10 @@ test(`CP-f 한도 도달(${MAX_INTENTS}): 새 쓰기는 prepare에서 멈추고(
   const memory = read.memory.data;
   assert.ok(memory.pending.includes("sudoku.current"), "현재 판이 저장되지 않은 키로 표시된다");
   const memoryGame = memory.current;
+  assert.ok(
+    memoryGame && typeof memoryGame.board === "string" && memoryGame.board.length === 81,
+    "메모리의 현재 판(직렬화한 9×9 판)이 복구 파일에 있다"
+  );
   const headGame = P.parse(disk.head.raw["sudoku.current"]);
   assert.equal(memoryGame.attemptId, headGame.attemptId, "같은 판(같은 시도)");
   assert.equal(memoryGame.board[cells[2]], "7", "저장이 멈춘 칸의 입력이 복구 파일 메모리에 정확히 있다");
