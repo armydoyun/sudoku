@@ -1,0 +1,50 @@
+name: Browser test diagnostic
+
+on:
+  workflow_dispatch:
+    inputs:
+      browser_file:
+        description: "Browser test file (e.g. storage.test.mjs)"
+        required: true
+        type: string
+      test_name:
+        description: "Exact test name (optional; blank runs the whole file)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  browser-diagnostic:
+    name: Run selected browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install tools
+        run: npm ci --no-audit --no-fund
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Chromium
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Run selected browser tests
+        env:
+          BROWSER_FILE: ${{ inputs.browser_file }}
+          BROWSER_TEST_NAME: ${{ inputs.test_name }}
+        run: node tools/browser-diagnostic.mjs
