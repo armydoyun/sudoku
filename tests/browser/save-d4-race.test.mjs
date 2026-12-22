@@ -3,7 +3,7 @@
 // 경쟁은 두 가지로 만든다. 결정적: 한 탭의 head 트랜잭션을 첫 쓰기 뒤 커밋 전으로 붙잡고(spin) 그동안 다른 탭이 같은 판단 근거(guard·
 // 메모리 판)로 저장을 요청한 뒤 놓는다 — 두 계획이 겹치는 최악의 순서를 매번 만든다. 자유: 두 탭의 키 입력을 동시에 보낸다(순서는 브라우저가 정함).
 // 판정은 시험대 문서가 별도 연결로 읽은 head(rev·receipt·raw)와 intent 기록, 각 탭이 실제로 쓴 intent(operation ID·상태)로 한다.
-// docs/SAVE_01D4_DESIGN.md §14 · 원자료 docs/evidence/save-01d4/race-*.txt(D4-RACE 줄)
+// docs/SAVE_01D4_DESIGN.md §14 · 원자료 docs/evidence/save-01d4/d4-4a-race.txt(D4-RACE 줄)
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";

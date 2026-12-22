@@ -1,0 +1,17 @@
+# SAVE-01D4 D4-4A — 전체 browser 실행(520/520) 원자료, 시험 코드 HEAD 5282986, Chromium 159.0.8154.112 headless, 2026-12-22
+D4-FAULT {"name":"locks","unavailable":{"screen":"hold","reason":"lock-unavailable","writes":0},"denied":{"screen":"hold","reason":"lock-error","writes":0},"idbWithoutLocks":"menu"}
+D4-FAULT {"name":"ls-read-denied","idb":{"screen":"hold","reason":"startup-evidence","writes":0},"legacy":{"screen":"hold","reason":"startup-evidence","writes":0}}
+D4-FAULT {"name":"ls-write-denied","alert":"저장 안 됨","idbOpens":0}
+D4-FAULT {"name":"versionchange","alert":"저장 안 됨","next":{"screen":"hold","reason":"startup-evidence","writes":[]}}
+D4-FAULT {"name":"quota-abort","quota":{"alert":"저장 안 됨","tx":["complete:prepare","abort:head"],"left":[]},"abort":{"alert":"저장 안 됨","tx":["complete:prepare","abort:head"],"left":[]}}
+D4-FAULT {"name":"mismatch","case":"marker epoch 다름","reason":"startup-evidence"}
+D4-FAULT {"name":"mismatch","case":"marker 손상","reason":"startup-evidence"}
+D4-FAULT {"name":"mismatch","case":"marker만 있음(DB 외부 삭제)","reason":"startup-evidence"}
+D4-FAULT {"name":"mismatch","case":"DB만 있음(marker 외부 삭제)","reason":"startup-evidence"}
+D4-FAULT {"name":"mismatch","case":"head 손상","reason":"startup-evidence"}
+D4-FAULT {"name":"mismatch","case":"head epoch 다름","reason":"startup-evidence"}
+D4-FAULT {"name":"mismatch","case":"migration-source 없음","reason":"migration-source"}
+D4-FAULT {"name":"mismatch","case":"migration-source epoch 다름","reason":"migration-source"}
+D4-FAULT {"name":"c-accumulation","rows":[{"prepared":2,"left":1,"deletes":[false]},{"prepared":2,"left":2,"deletes":[false]},{"prepared":2,"left":3,"deletes":[false]}],"afterReload":["pending","pending","pending"]}
+D4-FAULT {"name":"evidence-full","realPending":2,"alert":"저장 멈춤","dialogOpened":1,"nextScreen":"menu","nextAlert":"저장 멈춤","nextWrites":[],"recoveryIntents":"read"}
+D4-FAULT {"name":"r10","idbRev":3,"lostCells":3,"startedAs":"legacy","warning":false}
