@@ -97,6 +97,13 @@ function agent(config) {
     note("idb:open", String(args[0]));
     return open.apply(this, args);
   };
+  // 제품이 IDB 연결을 닫는가(이미 받은 작업을 끊는다). 시험 자신의 읽기는 원래 close를 쓴다(__rawClose)
+  const closeDb = IDBDatabase.prototype.close;
+  /** @type {any} */ (window).__rawClose = closeDb;
+  IDBDatabase.prototype.close = function () {
+    note("idb:close", this.name);
+    return closeDb.call(this);
+  };
   /** @type {WeakMap<IDBTransaction, any>} */
   const metas = new WeakMap();
   let txSeq = 0;
@@ -411,10 +418,14 @@ export const nativeD4Suite = name => {
 
   return {
     env,
-    /** 새 프로필로 Chromium을 띄우고 /seed.html을 연다. 시험이 끝나면 닫는다 @param {import("node:test").TestContext} t */
-    async start(t) {
+    /**
+     * 새 프로필로 Chromium을 띄우고 /seed.html을 연다. 시험이 끝나면 닫는다
+     * @param {import("node:test").TestContext} t @param {{ mirror?: boolean }} [options] mirror: 문서 기록을 sessionStorage에 비춘다
+     */
+    async start(t, { mirror = false } = {}) {
       await active?.close();
       const run = new Run(env);
+      run.mirror = mirror;
       active = run;
       t.after(() => run.close());
       await run.launch();
@@ -424,7 +435,7 @@ export const nativeD4Suite = name => {
 };
 
 /** 한 번의 Chromium 실행: 문서 등록·명령 큐·돌아옴 알림 */
-class Run {
+export class Run {
   /** @param {{ origin: string, executable: string }} env */
   constructor(env) {
     this.env = env;
@@ -533,7 +544,7 @@ class Run {
 let commandSeq = 0;
 
 /** 한 문서(제품 문서 또는 에이전트 문서) */
-class Doc {
+export class Doc {
   /** @param {{ doc: string, path: string, opener: boolean, navigation: string | null, notRestored: unknown }} hello */
   constructor(hello) {
     this.id = hello.doc;
@@ -649,7 +660,7 @@ export function readDbInPage(name) {
       const keys = store.getAllKeys();
       const values = store.getAll();
       tx.oncomplete = () => {
-        db.close();
+        /** @type {any} */ ((window).__rawClose ?? db.close).call(db);
         const all = Object.fromEntries(keys.result.map((k, i) => [String(k), values.result[i]]));
         resolve({
           head: all.head ?? null,
