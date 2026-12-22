@@ -98,9 +98,12 @@ export function startD4(launch) {
       if (!started) return;
       if (started.kind === "legacy") {
         // Q5: 반납한 lease는 이 문서에서 다시 얻지 않는다. 반납이 store를 "failed"로 알리기 전에 저장 상태 창이 다시 열기만 내게 한다
-        // (일반 저장 실패의 다시 저장·인수 대신). 권한은 새 문서의 시작 판정으로만 돌아온다
-        status?.revoke();
-        lifetime.abort();
+        // (일반 저장 실패의 다시 저장·인수 대신). 권한은 새 문서의 시작 판정으로만 돌아온다. 표시가 실패해도(예외) 반납은 반드시 한다
+        try {
+          status?.revoke();
+        } finally {
+          lifetime.abort();
+        }
       } else if (event.persisted) started.store.requireRevalidation();
     },
     { capture: true }

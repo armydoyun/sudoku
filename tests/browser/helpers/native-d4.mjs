@@ -18,7 +18,8 @@ import { chromiumPath } from "../../helpers/browser.mjs";
  * 문서마다 맨 먼저 실행되는 계측 + 명령 에이전트(시험 전용). 문자열로 HTML에 들어간다 — 바깥 변수를 쓰지 않는다.
  * 기록(window.__n): 저장소 쓰기, IDB 열기·트랜잭션 시작/완료/중단(브라우저가 실제로 낸 이벤트)·put/delete, Web Lock 요청·허가·반납,
  * 생명주기 이벤트(isTrusted·persisted), 제품이 건 생명주기 리스너의 실행 순서(capture/bubble), 화면 전환, 화면 읽기 알림.
- * 장애 주입(window.__gates): IDB 트랜잭션 완료 알림을 제품에 늦게 전하거나(hold), 재검증 읽기를 중단시킨다(abort).
+ * 장애 주입(window.__gates): IDB 트랜잭션 완료 알림을 제품에 늦게 전하거나(hold), 재검증 읽기를 중단시키거나(abort),
+ * 제품의 쓰기 트랜잭션이 첫 쓰기를 낸 뒤 읽기를 이어 붙여 그 트랜잭션을 실제로 진행 중(커밋 전)으로 붙잡는다(spin, __unspin으로 놓는다).
  * @param {{ mirror: boolean }} config
  */
 function agent(config) {
@@ -40,6 +41,8 @@ function agent(config) {
       }
   };
   /** @type {any} */ (window).__note = note;
+  // 제품 코드가 던진 잡히지 않은 예외(장애 주입이 만든 것 포함)
+  addEventListener("error", event => note("page-error", String(event.message)));
   /** 조건이 참이 될 때까지 기다린다(명령 함수 안에서 쓴다) */
   /** @type {any} */ (window).__until = async (/** @type {() => unknown} */ condition, ms = 10_000) => {
     const end = Date.now() + ms;
@@ -107,7 +110,7 @@ function agent(config) {
   /** @type {WeakMap<IDBTransaction, any>} */
   const metas = new WeakMap();
   let txSeq = 0;
-  /** @type {{ kind: string, action: "hold" | "abort", remaining: number }[]} */
+  /** @type {{ kind: string, action: "hold" | "abort" | "spin", remaining: number }[]} */
   const gates = [];
   /** @type {{ id: number, kind: string, run: () => void }[]} */
   const held = [];
@@ -115,7 +118,7 @@ function agent(config) {
   /** @type {any} */ (window).__held = held;
   /** @type {any} */ (window).__gate = (
     /** @type {string} */ kind,
-    /** @type {"hold" | "abort"} */ action,
+    /** @type {"hold" | "abort" | "spin"} */ action,
     remaining = 1
   ) => gates.push({ kind, action, remaining });
   /** 붙잡아 둔 완료 알림 하나(가장 오래된 것, kind를 주면 그 종류)를 제품에 전한다 */
@@ -141,6 +144,25 @@ function agent(config) {
     if (m.puts.some((/** @type {any} */ p) => p.state === "pending")) return "prepare";
     if (m.puts.length === 0 && m.deletes > 0) return "cleanup";
     return "other";
+  };
+  /** @type {any[]} */
+  const spinning = [];
+  /** 이 트랜잭션에 읽기를 이어 붙여 커밋하지 못하게 붙잡는다(트랜잭션은 시작했고 쓰기도 냈지만 진행 중이다) */
+  const spin = (/** @type {IDBObjectStore} */ store, /** @type {any} */ meta) => {
+    meta.spinning = true;
+    spinning.push(meta);
+    note("gate:spin", { tx: meta.id, kind: classify(meta) });
+    const loop = () => {
+      if (meta.spinning) get.call(store, "head").onsuccess = loop;
+    };
+    loop();
+  };
+  /** 붙잡은 트랜잭션을 놓는다(이어 붙인 읽기가 끝나면 커밋한다) */
+  /** @type {any} */ (window).__unspin = () => {
+    for (const meta of spinning.splice(0)) {
+      meta.spinning = false;
+      note("gate:unspin", { tx: meta.id });
+    }
   };
   const transaction = IDBDatabase.prototype.transaction;
   IDBDatabase.prototype.transaction = function (...args) {
@@ -180,9 +202,12 @@ function agent(config) {
     const old = IDBObjectStore.prototype[name];
     IDBObjectStore.prototype[name] = function (...args) {
       const d = describe(String(args[1] ?? ""), args[0]);
-      metas.get(this.transaction)?.puts.push(d);
-      note(`idb:${name}`, { tx: metas.get(this.transaction)?.id, ...d });
-      return old.apply(this, args);
+      const meta = metas.get(this.transaction);
+      meta?.puts.push(d);
+      note(`idb:${name}`, { tx: meta?.id, ...d });
+      const out = old.apply(this, args);
+      if (meta && !meta.spinning && takeGate(classify(meta), "spin")) spin(this, meta);
+      return out;
     };
   }
   const del = IDBObjectStore.prototype.delete;
@@ -311,6 +336,15 @@ function agent(config) {
     else if (how.how === "reload") location.reload();
     else if (how.how === "close") window.close();
   };
+  /**
+   * 문서가 사라지는 시험: 맨 마지막 pagehide 리스너로 그때까지의 기록을 서버에 보낸다(sendBeacon). 제품의 pagehide 처리(저장 요청)까지는
+   * 담기지만, 그 뒤 문서가 없어질 때까지의 일(트랜잭션 결과 등)은 이 문서에서 관측할 수 없다
+   */
+  /** @type {any} */ (window).__flushOnHide = () =>
+    add.call(window, "pagehide", () => {
+      note("flush");
+      navigator.sendBeacon("/rpc/final", JSON.stringify({ doc, log }));
+    });
   const loop = async () => {
     if (polling) return;
     polling = true;
@@ -449,6 +483,24 @@ export class Run {
     this.closed = false;
     /** 문서 기록을 sessionStorage에 비춘다(문서가 사라지는 시험만: 비추기 자체가 같은 탭의 다른 문서에 storage 이벤트를 낸다) */
     this.mirror = false;
+    /** __flushOnHide가 문서 끝(마지막 pagehide 리스너)에서 보낸 기록 @type {Map<string, any[]>} */
+    this.finals = new Map();
+    /** @type {(() => void)[]} */
+    this.finalWaiters = [];
+  }
+
+  /** 그 문서가 끝에서 보낸 기록을 기다린다(오지 않으면 null: 관측하지 못함) @param {string} id */
+  async final(id, timeout = 5000) {
+    const end = Date.now() + timeout;
+    while (!this.finals.has(id) && Date.now() < end)
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, 100);
+        this.finalWaiters.push(() => {
+          clearTimeout(timer);
+          resolve(undefined);
+        });
+      });
+    return this.finals.get(id) ?? null;
   }
 
   async launch() {
@@ -521,6 +573,12 @@ export class Run {
       }
       case "/rpc/show": {
         this.docs.get(data.doc)?.shown(data);
+        res.end("ok");
+        return;
+      }
+      case "/rpc/final": {
+        this.finals.set(data.doc, data.log);
+        for (const w of this.finalWaiters.splice(0)) w();
         res.end("ok");
         return;
       }

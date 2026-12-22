@@ -107,11 +107,16 @@ export async function roundTrip(run, doc, onAway = async () => {}) {
   await onAway(away);
   await away.leave("back");
   const show = await doc.returned();
-  if (!show) {
-    const fresh = [...run.docs.values()].filter(d => d.path === doc.path && d !== doc).at(-1);
-    assert.fail(`BFCache 복귀 없음(이 실행은 표본이 아니다): ${JSON.stringify(fresh?.hello ?? null)}`);
-  }
+  if (!show) await notRestored(run, doc);
   return { from, show };
+}
+
+/** BFCache로 돌아오지 않았다: 그 자리에 새로 열린 문서의 notRestoredReasons를 담아 실패한다(성공 표본으로 세지 않는다) */
+export async function notRestored(run, doc, extra = {}) {
+  const fresh = await run.doc(doc.path, 5000).catch(() => null);
+  assert.fail(
+    `BFCache 복귀 없음(이 실행은 표본이 아니다): ${JSON.stringify({ hello: fresh?.hello ?? null, ...extra })}`
+  );
 }
 
 /** 생명주기 원자료 요약: 브라우저 이벤트(isTrusted·persisted)·제품 리스너 순서·쓰기 */
@@ -129,13 +134,22 @@ export const lsWrites = events => events.filter(e => /^ls:/.test(e.kind));
 export const index = (events, test) => events.findIndex(test);
 export const isEv = type => e => e.kind === "ev" && e.detail.type === type;
 
-/** 브라우저가 낸 실제 pagehide·pageshow 한 쌍(trusted·persisted)과, capture(시작 entry)가 bubble(main.js 저장)보다 먼저 돌았는지 */
+/**
+ * 왕복 하나의 기록(그 왕복 앞에서 표시한 자리부터): 브라우저가 낸 실제 pagehide·pageshow가 정확히 한 번씩, pagehide → pageshow 순서이고
+ * 둘 다 trusted·persisted인지, 그 사이 capture(시작 entry)가 bubble(main.js 저장)보다 먼저 돌았는지
+ */
 export function assertNativeTrip(events) {
-  const hide = events.find(isEv("pagehide"));
-  const show = events.find(isEv("pageshow"));
-  assert.deepEqual([hide?.detail.trusted, hide?.detail.persisted], [true, true], "네이티브 persisted pagehide");
-  assert.deepEqual([show?.detail.trusted, show?.detail.persisted], [true, true], "네이티브 persisted pageshow");
-  const runs = events.filter(e => e.kind === "run" && e.detail.type === "pagehide");
+  const hides = events.filter(isEv("pagehide"));
+  const shows = events.filter(isEv("pageshow"));
+  assert.deepEqual([hides.length, shows.length], [1, 1], "실제 pagehide·pageshow 한 번씩");
+  const [hide] = hides;
+  const [show] = shows;
+  assert.ok(events.indexOf(hide) < events.indexOf(show), "pagehide → pageshow 순서");
+  assert.deepEqual([hide.detail.trusted, hide.detail.persisted], [true, true], "네이티브 persisted pagehide");
+  assert.deepEqual([show.detail.trusted, show.detail.persisted], [true, true], "네이티브 persisted pageshow");
+  const runs = events
+    .slice(events.indexOf(hide), events.indexOf(show))
+    .filter(e => e.kind === "run" && e.detail.type === "pagehide");
   const capture = runs.findIndex(e => e.detail.capture);
   const bubble = runs.findIndex(e => !e.detail.capture);
   assert.ok(

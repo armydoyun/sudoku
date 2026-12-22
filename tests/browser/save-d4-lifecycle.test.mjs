@@ -138,6 +138,83 @@ test("legacy 네이티브 BFCache: capture에서 lease 반납, 돌아와도 재�
   });
 });
 
+test("legacy 네이티브 BFCache P1-10: revoke의 표시가 예외로 실패해도(장애 주입) capture에서 lease는 반납된다 — 이후 저장 차단, 다른 탭 저장 가능, 재획득 0", async t => {
+  const run = await suite.start(t);
+  const a = await openProduct(run, { "sudoku.current": JSON.stringify(game("native-legacy-revoke-throws")) });
+  await playAndSave(a);
+  // 장애 주입(시험 전용): 저장 상태 창을 띄우는 showModal이 예외를 던진다 — revoke()가 표시하다 실패한다
+  await a.eval(() => {
+    const original = HTMLDialogElement.prototype.showModal;
+    window.__failStatus = true;
+    HTMLDialogElement.prototype.showModal = function () {
+      if (window.__failStatus && this.id === "save-status") {
+        window.__note("inject:throw", "showModal");
+        throw new DOMException("injected: status display failed", "InvalidStateError");
+      }
+      return original.call(this);
+    };
+  });
+  let peer;
+  /** @type {any} */
+  const away = {};
+  const { from, show } = await roundTrip(run, a, async doc => {
+    away.leasesWhileAway = await heldLeases(doc);
+    await doc.eval(() => void window.open("/peer.html", "_blank", "noopener"));
+    peer = await run.doc("/peer.html");
+    await playAndSave(peer, "7", 1);
+    away.leasesWithPeer = await heldLeases(peer);
+  });
+  const events = await since(a, from);
+  assertNativeTrip(events);
+  // 주입한 예외가 실제로 시작 entry의 capture pagehide(revoke) 안에서 났다
+  const hide = index(events, isEv("pagehide"));
+  const capture = events.findIndex(e => e.kind === "run" && e.detail.type === "pagehide" && e.detail.capture);
+  const bubble = events.findIndex(e => e.kind === "run" && e.detail.type === "pagehide" && !e.detail.capture);
+  const thrown = events.findIndex(e => e.kind === "inject:throw");
+  assert.ok(capture < thrown && thrown < bubble, `예외는 capture(revoke) 안에서: ${[capture, thrown, bubble]}`);
+  assert.ok(
+    events.some(e => e.kind === "page-error" && /injected/.test(e.detail)),
+    "예외는 잡히지 않고 그대로 드러난다"
+  );
+  assert.equal(away.leasesWhileAway, 0, "표시가 실패해도 lease는 반납됐다");
+  assert.equal(away.leasesWithPeer, 1, "다른 탭이 lease를 얻어 저장했다");
+  assert.deepEqual(lsWrites(events.slice(hide)), [], "pagehide 뒤 LS 쓰기 0(main.js bubble 저장 거절)");
+
+  // 돌아온 뒤 주입을 끈다: 재획득 0, 입력해도 쓰기 0, 상태 창은 다시 열기 안내(일반 저장 실패 아님)
+  await a.eval(() => (window.__failStatus = false));
+  // 숨었다 돌아와 판은 일시정지 카드다(자동 표시된 창이 없으므로 그대로 보인다): 사용자가 이어 하기를 누른다
+  await a.eval(() => document.querySelector("#resume").click());
+  const before = await mark(a);
+  const typed = await typeDigit(a, "3", 2);
+  await pause(a, 500);
+  const later = await since(a, before);
+  assert.deepEqual(lsWrites(later), [], "돌아온 뒤 LS 쓰기 0");
+  const reacquire = [...events, ...later].filter(e => e.kind === "lock:request" && e.detail.name === LEASE);
+  assert.deepEqual(reacquire, [], "lease 재요청 0");
+  // 자동 표시는 주입한 예외로 실패했다. 머리글 경고는 다시 열기를 가리키고, 누르면 다시 열기 안내가 열린다(일반 저장 실패 아님)
+  assert.equal((await status(a)).alert, "다시 열기");
+  const shown = await a.eval(async () => {
+    document.querySelector("#save-alert").click();
+    await window.__until(() => document.querySelector("#save-status").open);
+    return window.__status();
+  });
+  assert.equal(shown.title, "다시 열어야 저장할 수 있어요");
+  assert.ok(!shown.actions.includes("save-status-retry"), "다시 저장 없음");
+  assert.ok(shown.actions.includes("save-status-reload"), "다시 열기");
+  assert.equal(await cellText(a, typed), "3", "a의 메모리 보존");
+  assert.equal(await heldLeases(peer), 1, "다른 탭의 lease 그대로");
+  evidence(t, "legacy-revoke-throws", {
+    injected: "save-status showModal throws during revoke",
+    trip: { trusted: show.trusted, persisted: show.persisted },
+    order: { capture, thrown, bubble },
+    leasesWhileAway: away.leasesWhileAway,
+    leasesWithPeer: away.leasesWithPeer,
+    lsWritesAfterPagehide: 0,
+    leaseRequestsAfterReturn: reacquire.length,
+    statusAfterReturn: { title: shown.title, actions: shown.actions },
+  });
+});
+
 // ───────── CP-c: 새 방식(IDB) — 재검증 전 쓰기 0, 오래된 guard 덮어쓰기 0 ─────────
 
 test("IDB 네이티브 BFCache 1: 변경 없이 복귀 — capture가 bubble 저장보다 먼저 재검증을 요구, 재검증 전 쓰기 0, 그 뒤 쓰기 재개", async t => {
@@ -408,6 +485,9 @@ async function twoGenerations(run, a, gates, between = []) {
   assert.equal(shows.length, 2, "실제 왕복 두 번");
   for (const e of [...shows, ...events.filter(isEv("pagehide"))])
     assert.deepEqual([e.detail.trusted, e.detail.persisted], [true, true]);
+  // 왕복마다 순서와 capture → bubble
+  assertNativeTrip(events.slice(0, second.from - first.from));
+  assertNativeTrip(events.slice(second.from - first.from));
   // 큐가 재검증을 한 줄로 세운다: R1의 결과가 전달되기 전에는 R2의 읽기 트랜잭션이 시작되지 않는다
   const secondShow = events.indexOf(shows[1]);
   const startedWhileHeld = events
