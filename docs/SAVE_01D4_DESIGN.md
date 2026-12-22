@@ -1,6 +1,6 @@
 # SAVE-01D4 — 실제 시작 통합 및 독립 검증 설계
 
-상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 Draft), 1/2A 조립 실패 경계 보완(§12.6~12.7), 1/2B 조립 실패 보류의 다시 열기 보호·물린 창 경계(§12.8)** · D4-3~D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
+상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 병합), 1/2A 조립 실패 경계 보완(§12.6~12.7), 1/2B 조립 실패 보류의 다시 열기 보호·물린 창 경계(§12.8)** · **D4-3 브라우저 생명주기·BFCache 통합 검증(§13, PR #152 Draft)** · D4-4~D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
 기준 main: `cc748223f25180968df6af84e6aa7f3db5c45b81` (SAVE-01D3 / PR #148 병합)  
 선행: SAVE-01A~D3 병합 완료  
 목표: 이미 구현된 저장 엔진을 실제 제품 시작 조립과 문서 생명주기에 연결할 수 있는지, 공개 저장 권위를 비활성으로 유지한 별도 검증 산출물에서 입증한다.
@@ -264,7 +264,7 @@ D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. �
 
 다음 작업: D4-1 + D4-2는 §12에 결과를 기록했다. D4-3·D4-4·D4-5는 조율자 별도 승인 전 시작하지 않는다.
 
-## 12. D4-1/D4-2 구현 결과 (PR #151, Draft)
+## 12. D4-1/D4-2 구현 결과 (PR #151, 병합)
 
 기준 main `a58e50125f7e366b0d9727cf5b7fa95b921c05c7`(PR #150 병합, main CI 성공). 브랜치는 세션 push 제한 때문에 권장 이름(`feature/save-01d4-startup`) 대신 `claude/youthful-einstein-9ejgyu`를 썼다. 원자료와 재실행 명령: [evidence/save-01d4](evidence/save-01d4/README.md).
 
@@ -458,7 +458,89 @@ D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. �
 - `switcher`(요소를 바꾸지 않는 전환 경로)에서 물린 창의 `open()`이 늦게 불리는 경우는 산출물에서 재현하지 않았다. 같은 `open` 경계가 막는다.
 - 일반 D3 다시 열기(IDB 제품 경고 상태)의 `reopenRisk`는 진행 중 작업을 세지 않는다. 조립 실패 보류에서만 더했다. D3 흐름의 진입 상태(재검증 실패·권위 불일치)에서는 진행 중 작업이 드물지만 0이라고 확인하지는 않았다.
 - `before-session`은 여전히 외부 주입 지점이 없다. 세션 전 진행(`sessionless`)은 `before-main`으로 확인했다.
-- 네이티브 생명주기(문서 해제 시 진행 중 IDB transaction의 결과, BFCache)는 D4-3에 남는다.
+- 네이티브 생명주기(문서 해제 시 진행 중 IDB transaction의 결과, BFCache)는 D4-3에 남는다 → §13.
+- (D4-3 정정) 위 4의 결정이 최종 코드다: `retire()`는 자동 표시와 직접 `open()`만 막는다. 이미 열린 창을 닫거나 창 안 버튼을 막지 않는다. 같은 PR의 [CURRENT](work/CURRENT.md) 1/2B 줄이 "열린 창은 닫힌다"고 적었던 것을 고쳤다.
+
+## 13. D4-3 — 실제 제품의 브라우저 생명주기와 BFCache (PR #152, Draft)
+
+기준 main `dcb394b`(PR #151 병합). 브랜치는 권장 이름(`feature/save-01d4-lifecycle`) 대신 세션 push 제한 브랜치 `claude/eloquent-planck-ua2y2y`다. 새 저장 엔진·lifecycle manager·추상화는 없다. marker·DB schema·C+D·C-meta·단일 head·10초 시작 제한·시작 seam·비공개 build 격리는 그대로다. D4-4(다중 탭 행렬 M1~M5)·D4-5·E는 시작하지 않았다.
+
+### 13.1 CP-a — 실제 호출 순서와 책임(조사, 코드 기준)
+
+| 사건 | 받는 곳(등록 순서) | 하는 일 |
+|---|---|---|
+| `pagehide` capture | `js/startup-d4.js`(판정 전부터 등록) | 판정 중이면 시작 취소. legacy: `status.revoke()` → `lifetime.abort()`(lease 반납, 이 뒤 store 쓰기 거절). IDB이고 `persisted`: `store.requireRevalidation()`(새 세대, 재검증 전 commit 금지) |
+| `pagehide` bubble | `js/main.js` | 게임 화면이면 `game.persist()` — capture 뒤에 오므로 legacy는 거절, IDB는 재검증 대기로 접수만 된다 |
+| `beforeunload` | `js/ui/save-status.js` `syncGuard` | IDB 문서이고 이 탭에만 남은 진행·결과 불명 작업이 있을 때만 붙고, 없어지면 뗀다(상시 리스너 없음) |
+| 복귀 직후 `visibilitychange`(visible) | `js/main.js`(+ `js/ui/game.js` 일시정지) | 일반 `syncOtherTabs()` — **네이티브 관측: `pageshow`보다 먼저 온다** |
+| `pageshow`(`persisted`) | `js/main.js` | `syncOtherTabs(true)` → `session.refreshOtherTabs` → `store.refresh(true)`(재검증 세대) |
+| `focus`·`storage` | `js/main.js` | 일반 `syncOtherTabs()`(재검증을 대신하지 않는다) |
+| 다시 열기 | `js/main.js` `reloadApp` | `session.leave()` 뒤 `location.reload()`. 권한은 새 문서의 시작 판정으로만 돌아온다 |
+| 전환 | `js/startup-d4.js` switcher | 기존 D3 경로(옛 창 retire) |
+
+IDB store의 재검증 세대(`js/app/idb-store.js` `requireRevalidation`·`refresh(restored)`)는 직렬 큐에서 돈다. 새 재검증은 앞 재검증이 끝난 뒤에야 읽기를 시작하고, commit은 최신 세대가 검증된 뒤에만 허락된다(`revalidation-required`). 일반 refresh(visibility·focus·storage)는 세대를 풀지 않는다.
+
+### 13.2 결함(실제 산출물에서 재현)과 수정
+
+1. **legacy 문서의 BFCache 탈락(`weblocks-contention`).** capture가 lease를 거둔 뒤에도 bubble `pagehide` 저장이 배타 잠금 `sudoku.storage`를 요청했다. 잠금 안의 일은 `canWrite`에서 거절되지만, 문서가 그 잠금을 쥔(또는 기다리는) 채 얼면 다른 탭이 같은 잠금을 요청하는 순간 Chromium이 그 문서를 BFCache에서 내쫓는다. 계측으로 잠금 요청·승인 순서를 확인했다. **수정**: `js/app/store.js` `transaction`이 협력 문서(`writeLease`가 있는 store)에서만 `locks.request(LOCK_NAME, { signal: writeLease }, job)`을 쓴다. 거둔 뒤에는 요청하지도, 기다리던 요청을 이어가지도 않고 `failed`로 끝난다. 공개 store(writeLease 없음)는 두 인자 형태 그대로다. 수정 뒤 away 문서의 `navigator.locks.query()` 보유 0, 복귀 성공.
+2. **돌아온 legacy 문서가 일반 저장 실패로 안내.** lease 반납이 store를 `failed`로 알리면 저장 상태 창이 "저장하지 못했어요"와 다시 저장(효과 없음)을 냈다(Q5 위반). **수정**: `save-status.js` `revoke()`와 보류 원인 `revoked`(`save-view.js`). capture에서 `lifetime.abort()`보다 먼저 부른다. 창은 "다시 열어야 저장할 수 있어요" + [복구 파일 받기 | 다시 열기]만 낸다. 다시 저장·인수 없음. 다시 열기는 즉시 reload가 아니라 조립 실패 보류와 같은 D3-R3 확인 흐름을 탄다. 자동 재획득은 없다(focus·visibility·storage·pageshow 어느 것도 lease를 다시 요청하지 않음 — 관측 0). 인계 타입(`startup-handoff.js`)에 `revoke`를 더했다. store 인터페이스는 바뀌지 않았다.
+3. IDB 쪽 capture 재검증 요구(D4-1부터 있던 코드)는 네이티브에서 필수로 확인됐다: 복귀 때 일반 refresh가 `pageshow`보다 먼저 오므로, `pageshow`만으로는 재검증 전 쓰기를 막지 못한다(변이 M3).
+
+### 13.3 네이티브 BFCache 관측(CP-b~d)
+
+**방법.** Playwright가 띄운 Chromium은 BFCache를 쓰지 않는다(`notRestoredReasons` `masked`, `--disable-back-forward-cache`를 빼도 같음). 그래서 C1(`tools/save-native-restore-race.mjs`)처럼 CDP 없이 Chromium을 직접 띄우고(격리 `--user-data-dir`, 127.0.0.1), 빌드한 `deploy-d4/index.html`에 시험용 HTTP RPC 에이전트를 주입해 조종한다(`tests/browser/helpers/native-d4.mjs`). 계측(IDB·LS·Web Locks 감싸기, 장애 게이트)은 주입 스크립트에만 있고 제품 코드에는 전역·쿼리·플래그가 없다. 모든 왕복은 `pagehide`·`pageshow`가 `isTrusted: true`·`persisted: true`인지, capture가 bubble보다 먼저인지 단언한다. 돌아오지 않은 실행은 성공으로 세지 않고 `notRestoredReasons`를 담아 실패한다. 합성 `PageTransitionEvent`는 쓰지 않았다. 환경: Chrome for Testing 159.0.8154.112, headless, Linux 컨테이너. 원자료 [native-lifecycle.txt](evidence/save-01d4/native-lifecycle.txt).
+
+| 시나리오(`save-d4-lifecycle.test.mjs`) | 관측 |
+|---|---|
+| legacy(Q5) | 다른 페이지에 있는 동안 이 문서의 lease 0, 다른 탭(opener 없음)이 lease 획득·저장. pagehide 뒤 LS 쓰기 0, 복귀 뒤 lease 요청 0. 알림은 "다시 열어야 저장할 수 있어요." 하나, 창 동작은 복구 파일·다시 열기. 다른 탭의 원문 그대로. 새 문서는 lease를 얻는다 |
+| IDB 1 변경 없음 | 재검증 읽기 전 쓰기 0(bubble 저장 포함). 복귀 직후 일반 refresh 읽기 1이 pageshow보다 먼저. 재검증 뒤 쓰기 재개(rev+1) |
+| IDB 2 다른 탭이 head·revision 변경 | 재검증 전 쓰기 0, 그 뒤 다른 탭의 rev 위에 쓴다(설정 원문 보존) |
+| IDB 3 다른 탭이 이 판(guard 원문) 변경 | 저장 충돌, A의 head put 0, 자동 재시도 없음 |
+| IDB 4 marker·migration-source(late legacy) 불일치 | "저장 멈춤", pagehide 뒤 쓰기 0, LS 원문 그대로 |
+| IDB 5a 재검증 읽기 실패(장애 주입: abort) | "저장을 계속하려면 다시 열어야 해요"(복구 파일·다시 열기), 쓰기 0 |
+| IDB 5b 재검증 완료 알림 지연(장애 주입: hold) | 붙잡은 동안 일반 refresh 읽기 6·네이티브 storage 이벤트 1이 와도 쓰기 0. 풀면 head 쓰기 1 |
+| 반복 3회 왕복 | 왕복마다 재검증 1, 재검증 전 쓰기 0 |
+| 오래된 세대 성공(네이티브 2회 + 완료 알림 2회 붙잡음) | R2 읽기는 R1을 놓아준 뒤에야 시작한다(큐 직렬) — "옛 응답이 새 응답보다 늦게 오는" 순서는 구조상 생기지 않는다. 옛 세대 성공 뒤 쓰기 0, 최신 세대 뒤에만 쓴다 |
+| 최신 세대 실패·앞 세대 성공(R1 붙잡음, R2 abort) | 다시 열기 필요, 쓰기 0 |
+
+**보이는 사실(바꾸지 않음).** IDB 1에서 복귀 직후 창은 "저장 안 됨"(다시 저장)을 보인다. 숨기 직전 bubble 저장이 재검증 대기로 멈췄기 때문이고 사실과 맞다. 다음 수 또는 다시 저장에서 정상으로 돌아온다. 오래된 세대의 *실패*는 최신 세대가 성공해도 다시 열기 필요로 남는다(fail-closed).
+
+### 13.4 P2-6 — 받은 작업의 정산(CP-e, `save-d4-settle.test.mjs`)
+
+상태는 opener 없는 팝업 탭에서 장애 게이트로 만든다. A 대기·B prepare 실행 중은 함께(B+A: prepare 완료 알림 붙잡고 다음 수 입력), C prepare 확정·head 전, D head tx 진행 중(다른 연결의 readwrite tx로 4초 막음), E tx 완료·전달 지연(head 완료 알림 붙잡음), F 결과 불명(E를 엔진 15초 제한까지). 결과는 브라우저가 낸 실제 tx 이벤트와 디스크(seed 문서에서 읽음)로 적었다. 문서가 사라지는 경우 같은 탭의 다음 문서가 sessionStorage 비춤으로 앞 문서의 기록을 읽는다.
+
+| 상태 | BFCache | 다른 페이지로 이동 · 새로고침 · 탭 닫기 |
+|---|---|---|
+| B+A | 복귀. pagehide 뒤 tx는 읽기·재검증만, 복귀 뒤 head put 0. 창 "저장 안 됨" | prepare complete, head 없음, intent `pending` 남음 |
+| C | 복귀. 완료 알림을 놓아도 스스로 다시 돌지 않음(쓰기 0), pending 1. 사용자가 다시 저장하면 정산되는 것은 pagehide에서 받은 **더 새 작업 하나**(새 ID)이고, 대체된 작업은 다시 돌지 않으며 그 pending은 그대로 남는다 | (C는 BFCache만 관측) |
+| D | 복귀. 막힌 head tx는 문서가 BFCache에 있는 동안 막힘이 풀린 뒤 complete, 재검증 뒤 정리 | 막힌 head tx는 끝내 complete 없음, head 그대로, intent `pending` 남음 |
+| E | 복귀. 전달 지연 동안 commit 완료, 복귀 뒤 정리 | head commit, intent `committed` 남음 |
+| F | 복귀. "저장 확인" 유지, 새 prepare 없음 | head commit, intent `committed` 남음 |
+
+- 문서가 사라지는 세 경우(이동·새로고침·닫기)에서 제품의 `IDBDatabase.close()` 호출 0. BFCache로 돌아온 칸에서 새 prepare 0(결과 불명·prepare된 작업을 새 ID로 다시 실행하지 않음). 모든 칸에서 head와 기록이 맞는다: 숫자가 head에 없으면 `pending` 기록이 남아 있고, 결과를 `committed`로 꾸민 기록은 없다. 확인하지 않은 증거를 지운 경우 0(정리는 확인된 commit 뒤에만).
+- 이 상태들에서 저장 상태 창은 "다시 열기"를 내지 않는다(저장 중은 조용함, F는 확인 안내). 그래서 `reloadApp`의 `session.leave()` 경로는 이 행렬에 들어오지 않는다. 경로 자체는 바꾸지 않았다.
+- `beforeunload`: 모든 칸에서 떠날 때 리스너가 붙어 있었고(`leaveGuard: true`), 그래도 BFCache 복귀는 모두 성공했다. 이 Chromium에서 `beforeunload` 리스너가 BFCache 자격을 잃게 하지 않았다. 저장 보호 리스너는 빼지 않았다.
+
+### 13.5 CP-f — 다시 열기 위험
+
+- 일반 D3 다시 열기가 나오는 IDB 상태(재검증 실패·권위 불일치·근거 불일치)는 저장 큐가 직렬이라 같은 큐에서 진행 중인 작업과 동시에 있을 수 없다. 충돌(다시 열기 제안)은 기다리는 작업을 남기므로 "저장 못 한 진행"으로 센다.
+- 큐 밖 작업(주인 없는 store 작업: 즐겨찾기)을 붙잡은 채 다른 탭과 충돌시켜 실제로 확인했다: 안내는 "저장하지 못한 진행이 있어요"·"복구 파일을 아직 받지 않았어요"이고 위험 0이 아니다. 합성 `beforeunload`는 막혔다(`defaultPrevented`). 위험을 읽는 동안 쓰기 0(저장·재시도·증거 정리 없음).
+- 결론: `reopenRisk` 코드는 바꾸지 않았다. §12.8 남은 한계("진행 중 작업을 세지 않음")는 이 경로에서 위험 0으로 드러나지 않음을 확인한 것으로 좁힌다.
+- 실제 `beforeunload` 확인 창(사용자 활성화 필요)은 headless 자동화에서 띄울 수 없어 관측하지 않았다. 합성 이벤트로 리스너 동작만 확인했다.
+
+### 13.6 시험·변이
+
+- 새 네이티브 시험 29개(`tests/browser/save-d4-lifecycle.test.mjs` 11, `tests/browser/save-d4-settle.test.mjs` 18), 도우미 `tests/browser/helpers/native-d4.mjs`·`native-d4-flow.mjs`. `npm run test:browser`에 들어간다.
+- unit: `store.test.mjs` lock signal 회귀 1개(네이티브 BFCache 없이 변이 M2를 잡는다), `save-view.test.mjs`에 `revoked` 단언.
+- 변이([lifecycle-mutations.txt](evidence/save-01d4/lifecycle-mutations.txt)): M1 `revoke` 제거 → legacy 시험 실패(일반 저장 실패 안내). M2 lock signal 제거 → legacy 시험 `weblocks-contention`으로 복귀 실패 + unit 실패. M3 capture 재검증 요구 제거 → IDB 시험 10개 실패(재검증 전 쓰기).
+
+### 13.7 시험하지 않은 환경과 남은 한계
+
+- Chromium headless(Linux) 하나만. Firefox·WebKit·모바일·headed·별도 hostname Pages는 관측하지 않았다. 다른 엔진의 BFCache 자격(Web Locks·IDB 진행 중 tx·`beforeunload`)은 다를 수 있다.
+- 실제 `beforeunload` 확인 창은 미관측(위).
+- **대체된 prepare의 pending 기록이 남는다**(C). 엔진의 기존 동작이고 지우지 않는 것이 정책에 맞지만, 정리되지 않은 기록은 증거 한도(256)를 차지한다. D4-3 범위(새 엔진 아님)에서 바꾸지 않았다.
+- 오래된 재검증 세대의 실패가 최신 성공을 이긴다(fail-closed, 다시 열기 필요). 안전 쪽이지만 드문 경우 불필요한 다시 열기를 요구할 수 있다.
+- 다중 탭 경쟁 행렬(M1~M5)과 다중 탭 전환은 D4-4다.
 
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8

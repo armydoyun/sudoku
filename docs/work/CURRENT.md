@@ -2,25 +2,31 @@
 
 | 항목 | 값 |
 |---|---|
-| Task | SAVE-01D4 D4-1/2B — 조립 실패 보류의 다시 열기 보호와 물린 창 경계(조율자 CONDITIONAL 후속, 검토 HEAD `e567d0c`) |
-| 기준 main | `a58e50125f7e366b0d9727cf5b7fa95b921c05c7` · PR #150(D4-0 조사) 병합 |
-| 브랜치 / PR | `claude/youthful-einstein-9ejgyu`(권장 이름 대신 세션 push 제한 브랜치) · [PR #151](https://github.com/armydoyun/sudoku/pull/151) Draft · 자동 병합 금지 |
-| 상태 | **P1-9 수정·시험 완료, 물린 창 경계 보완, 조율자 검토 대기.** P1-8 구조·1/2A 수정·10초 제한 유지 |
-| P1-9 | 조립 실패 보류(`assembly`)의 다시 열기는 D3-R3 확인 흐름(안내 → 돌아가기·닫기 취소 → 두 번 눌러 확정 → 진행 표지가 바뀌면 다시 확인)을 탄다. 진행은 근거대로 읽는다: 세션의 `reopenRisk` + 진행 중 작업, 세션 전이면 저장소가 받은 작업, 읽지 못하면 "확인할 수 없음"(위험). 이탈 경고는 D3 정책대로 IDB 시작 문서만. 시작 판정 보류는 그대로 바로 연다 — [설계 §12.8](../SAVE_01D4_DESIGN.md) |
-| 물린 창 | `retire()` 뒤 늦은 `open()`·남은 버튼은 아무 일도 하지 않고 열린 창은 닫힌다. 만들다 예외가 난 창은 스스로 `retire()` 뒤 다시 던진다(표시 버튼 처리·저장소 구독이 보류 창과 겹치지 않는다) |
-| 시험 | 실제 `deploy-d4` 장애 주입 5개 추가(다시 열기 IDB·결과 불명·세션 전·읽지 못함, 창 만드는 중). 기존 시작 판정 보류 시험에 즉시 다시 열기 회귀 단언을 더했고 1/2A 5개는 유지. 실패 뒤 새 prepare·head put·LS 쓰기 0. 변이(최종 코드): 1/2B 8/8, 1/2A 7/8 단독 + `no-detach`는 `open()` 차단과 함께 뺀 이중 변이로 검출(요소 교체는 이중 방어로 유지) |
-| 검증 | 코드 HEAD `cd9cb68`: lint·typecheck·format:check · unit 672/672 · browser 416/416 · build·build:pages·build:d4 · 공개 IDB 문자열 0 · CI all checks pass |
-| 남은 한계 | `switcher` 경로의 늦은 open은 산출물에서 미재현(같은 경계) · 일반 D3 다시 열기의 `reopenRisk`는 진행 중 작업을 세지 않음 · `before-session` 미재현 · 네이티브 생명주기는 D4-3 · Firefox·WebKit·모바일 미시험 |
-| 다음 | 조율자 검토·병합 판단. D4-3·D4-4(M1~M5)·D4-5·E는 별도 승인 전 시작하지 않는다 |
+| Task | SAVE-01D4 D4-3 — 실제 제품의 브라우저 생명주기 및 BFCache 통합 |
+| 기준 main | `dcb394bcd67f531c3b06f48056b0ba6fe0e7b0f9` · PR #151(D4-1/D4-2) 병합 |
+| 브랜치 / PR | `claude/eloquent-planck-ua2y2y`(권장 이름 `feature/save-01d4-lifecycle` 대신 세션 push 제한 브랜치) · [PR #152](https://github.com/armydoyun/sudoku/pull/152) Draft · 자동 병합 금지 |
+| 상태 | **구현·네이티브 검증 완료, 조율자 검토 대기.** 새 엔진·lifecycle manager 없음. marker·schema·C+D·단일 head·10초 제한·seam 유지 |
+| 결함·수정 | (1) 반납한 legacy 문서의 bubble pagehide 저장이 `sudoku.storage` 잠금을 쥔 채 얼어 `weblocks-contention`으로 BFCache 탈락 → 협력 store만 lease를 lock signal로 넘김(`store.js`). (2) 돌아온 legacy 문서가 일반 저장 실패·다시 저장을 안내(Q5 위반) → `save-status` `revoke()`·보류 원인 `revoked`: 복구 파일·확인 거친 다시 열기만 — [설계 §13.2](../SAVE_01D4_DESIGN.md) |
+| 네이티브 관측 | CDP 없이 띄운 Chromium 159(headless, 격리 프로필)에서 실제 back/forward, `isTrusted`·`persisted` 단언. legacy·IDB 1~5·반복·오래된 세대 11개, P2-6 A~F × BFCache·이동·새로고침·닫기 16 + C + CP-f. 복귀 직후 일반 refresh가 pageshow보다 먼저 온다 → capture 재검증 요구가 필수. 재검증 전 쓰기 0 — [§13.3~13.5](../SAVE_01D4_DESIGN.md) · [원자료](../evidence/save-01d4/native-lifecycle.txt) |
+| 변이 | M1 revoke · M2 lock signal(네이티브 + unit) · M3 capture 재검증 — 모두 검출([lifecycle-mutations.txt](../evidence/save-01d4/lifecycle-mutations.txt)) |
+| 검증 | 아래 "검증" 줄은 최종 HEAD에서 채운다 |
+| 남은 한계 | Chromium headless만(Firefox·WebKit·모바일·Pages hostname 미관측) · 실제 `beforeunload` 확인 창 미관측 · 대체된 prepare의 pending 기록이 남아 증거 한도를 차지(엔진 기존 동작) · 오래된 재검증 세대 실패는 fail-closed |
+| 다음 | 조율자 검토·병합 판단. D4-4(M1~M5)·D4-5·E는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | 공개 저장 권위 활성화 · marker/schema 변경 · 저장 프로토콜·엔진 변경 · 성능 연구 |
 
-## 직전 작업 · SAVE-01D4 D4-1/2A (PR #151, 같은 PR)
+## 직전 작업 · SAVE-01D4 D4-1/2B (병합 완료, PR #151)
+
+| 항목 | 값 |
+|---|---|
+| 결과 | 조립 실패 보류(`assembly`)의 다시 열기는 D3-R3 확인 흐름. 진행은 근거대로 읽는다(`reopenRisk` + 진행 중 작업, 세션 전이면 받은 작업, 읽지 못하면 위험). 물린 창: `retire()` 뒤 자동 표시와 늦은 직접 `open()`은 아무것도 하지 않는다(이미 열린 창을 닫거나 창 안 버튼을 막지는 않는다 — 그 경로가 산출물에 없어 뺐다, [§12.8](../SAVE_01D4_DESIGN.md) 4). 만들다 예외가 난 창은 스스로 `retire()`. 변이 1/2B 8/8. 검증 HEAD `cd9cb68`(unit 672, browser 416) |
+
+## 직전 작업 · SAVE-01D4 D4-1/2A (병합 완료, PR #151)
 
 | 항목 | 값 |
 |---|---|
 | 결과 | P1-8: 조립 실패 시 옛 창 물리기(retire + 요소 교체) → `session.leave()`·legacy lease 반납(IDB 연결은 닫지 않음) → 보류 원인 `assembly`·화면 고정·링크/뒤로 가기 차단. P2-6 조사(§12.7). 장애 주입 5개, 변이 8/8. 검증 HEAD `cb37d39`(unit 669, browser 411) — [설계 §12.6](../SAVE_01D4_DESIGN.md) |
 
-## 직전 작업 · SAVE-01D4 D4-1 + D4-2 (PR #151, 같은 PR)
+## 직전 작업 · SAVE-01D4 D4-1 + D4-2 (병합 완료, PR #151)
 
 | 항목 | 값 |
 |---|---|

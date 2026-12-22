@@ -1,0 +1,28 @@
+# SAVE-01D4 D4-3 변이 검증 (2026-12-22, Chrome for Testing 159.0.8154.112, CDP 없이 띄운 headless, 격리 프로필)
+# 각 변이는 작업 트리에만 넣고 아래 명령으로 돌린 뒤 git checkout으로 되돌렸다. 커밋된 코드에는 변이가 없다.
+# node --test --test-concurrency=1 --test-name-pattern="<pattern>" tests/browser/save-d4-lifecycle.test.mjs
+
+M1 legacy capture에서 status?.revoke() 제거 (js/startup-d4.js pagehide capture)
+  pattern: 레거시|legacy
+  결과: 0 ok / 1 not ok
+  실패: legacy 네이티브 BFCache — AssertionError '일반 저장 실패를 알리지 않는다: 저장하지 못했어요.'
+  의미: 돌아온 legacy 문서가 "다시 열기" 대신 일반 저장 실패(다시 시도 경로)를 알린다. revoke가 없으면 회귀를 잡는다.
+
+M2 store.transaction의 lock signal 제거 (js/app/store.js: locks.request(LOCK_NAME, job)로 되돌림)
+  pattern: 레거시|legacy
+  결과: 0 ok / 1 not ok
+  실패: 'BFCache 복귀 없음' notRestoredReasons [{"reason":"weblocks-contention"}]
+  의미: lease를 내려놓은 뒤 bubble pagehide 저장이 배타 "sudoku.storage" 잠금을 잡은 채 얼어 다른 탭과 경합 → 문서가 BFCache에서 쫓겨난다.
+        수정 전 제품에서 재현한 결함과 같은 결과다.
+
+M3 IDB capture의 requireRevalidation() 제거 (js/startup-d4.js: else if (event.persisted) … 삭제)
+  pattern: .
+  결과: 1 ok(legacy) / 10 not ok(IDB 전부)
+  실패 유형: '재검증 전 IDB 쓰기 0(pagehide의 main.js 저장 포함)', 'pagehide 뒤 IDB 쓰기 0', '전달 전 IDB 쓰기 0(일반 refresh가 재검증을 대신하지 않는다)',
+            'IDB 쓰기 0', 재검증 이후 head 쓰기 대기 시간 초과, 2건은 BFCache 복귀 없음(notRestoredReasons masked — 표본 아님으로 처리)
+  의미: capture가 bubble 저장보다 먼저 재검증을 요구하지 않으면, 돌아온 문서가 재검증 전에 head를 쓴다(복귀 직후 visibilitychange → 일반 refresh가
+        pageshow보다 먼저 오므로 pageshow만으로는 막지 못한다).
+
+M2' 같은 변이를 unit에서도 확인 (tests/unit/store.test.mjs "협력 문서(writeLease): 잠금 요청에 lease signal을 넘겨…")
+  node --test --test-name-pattern="writeLease" tests/unit/store.test.mjs
+  원본: ok · 변이: not ok (lease를 거둔 뒤에도 잠금을 기다렸다가 쥔다). 네이티브 BFCache 없이도 도는 회귀 시험이다.
