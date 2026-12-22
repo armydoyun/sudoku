@@ -9,7 +9,7 @@
 | 결함·수정 | (1) 반납한 legacy 문서의 bubble pagehide 저장이 `sudoku.storage` 잠금을 쥔 채 얼어 `weblocks-contention`으로 BFCache 탈락 → 협력 store만 lease를 lock signal로 넘김(`store.js`). (2) 돌아온 legacy 문서가 일반 저장 실패·다시 저장을 안내(Q5 위반) → `save-status` `revoke()`·보류 원인 `revoked`: 복구 파일·확인 거친 다시 열기만 — [설계 §13.2](../SAVE_01D4_DESIGN.md) |
 | 네이티브 관측 | CDP 없이 띄운 Chromium 159(headless, 격리 프로필)에서 실제 back/forward, `isTrusted`·`persisted` 단언. legacy·IDB 1~5·반복·오래된 세대 11개, P2-6 A~F × BFCache·이동·새로고침·닫기 16 + C + CP-f. 복귀 직후 일반 refresh가 pageshow보다 먼저 온다 → capture 재검증 요구가 필수. 재검증 전 쓰기 0 — [§13.3~13.5](../SAVE_01D4_DESIGN.md) · [원자료](../evidence/save-01d4/native-lifecycle.txt) |
 | 변이 | M1 revoke · M2 lock signal(네이티브 + unit) · M3 capture 재검증 — 모두 검출([lifecycle-mutations.txt](../evidence/save-01d4/lifecycle-mutations.txt)) |
-| 검증 | 아래 "검증" 줄은 최종 HEAD에서 채운다 |
+| 검증 | 코드 HEAD `c8b58b1`: lint·typecheck·format:check · unit 673/673 · browser 445/445(네이티브 29 포함) · build·build:pages·build:d4 · 공개 산출물 IDB 문자열 0 · 공개 산출물 491,879 → 492,451 B(공유 `save-status`·`save-view`·`store` 분기, 공개 동작 불변) |
 | 남은 한계 | Chromium headless만(Firefox·WebKit·모바일·Pages hostname 미관측) · 실제 `beforeunload` 확인 창 미관측 · 대체된 prepare의 pending 기록이 남아 증거 한도를 차지(엔진 기존 동작) · 오래된 재검증 세대 실패는 fail-closed |
 | 다음 | 조율자 검토·병합 판단. D4-4(M1~M5)·D4-5·E는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | 공개 저장 권위 활성화 · marker/schema 변경 · 저장 프로토콜·엔진 변경 · 성능 연구 |

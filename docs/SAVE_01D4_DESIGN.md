@@ -534,6 +534,8 @@ IDB store의 재검증 세대(`js/app/idb-store.js` `requireRevalidation`·`refr
 - unit: `store.test.mjs` lock signal 회귀 1개(네이티브 BFCache 없이 변이 M2를 잡는다), `save-view.test.mjs`에 `revoked` 단언.
 - 변이([lifecycle-mutations.txt](evidence/save-01d4/lifecycle-mutations.txt)): M1 `revoke` 제거 → legacy 시험 실패(일반 저장 실패 안내). M2 lock signal 제거 → legacy 시험 `weblocks-contention`으로 복귀 실패 + unit 실패. M3 capture 재검증 요구 제거 → IDB 시험 10개 실패(재검증 전 쓰기).
 
+**검증(코드 HEAD `c8b58b1`)**: lint·typecheck·format:check 통과 · unit 673/673 · browser 445/445(네이티브 29 포함, 전체를 한 번에) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 IDB 문자열 0(기존 산출물 계약 시험). 공개 산출물 491,879 → 492,451 B: 공유 `save-status.js`(`revoke`)·`save-view.js`(`revoked` 문구)·`store.js`(협력 store의 signal 분기). 공개 제품은 `revoke`를 부르지 않고 writeLease가 없어 동작이 바뀌지 않는다. 직접 띄운 Chromium은 구성요소 갱신 주소(`redirector.gvt1.com`·`www.google.com`)에 연결을 시도했고 컨테이너 네트워크가 거절했다 — 시험 결과와 무관하다.
+
 ### 13.7 시험하지 않은 환경과 남은 한계
 
 - Chromium headless(Linux) 하나만. Firefox·WebKit·모바일·headed·별도 hostname Pages는 관측하지 않았다. 다른 엔진의 BFCache 자격(Web Locks·IDB 진행 중 tx·`beforeunload`)은 다를 수 있다.
