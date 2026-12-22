@@ -2,17 +2,25 @@
 
 | 항목 | 값 |
 |---|---|
-| Task | SAVE-01D4 D4-3 — 실제 제품의 브라우저 생명주기 및 BFCache 통합 |
+| Task | SAVE-01D4 D4-3A — 생명주기 안전 경계 및 정산 시험 보완(조율자 CONDITIONAL 후속, 검토 HEAD `ecf7a30`) |
 | 기준 main | `dcb394bcd67f531c3b06f48056b0ba6fe0e7b0f9` · PR #151(D4-1/D4-2) 병합 |
-| 브랜치 / PR | `claude/eloquent-planck-ua2y2y`(권장 이름 `feature/save-01d4-lifecycle` 대신 세션 push 제한 브랜치) · [PR #152](https://github.com/armydoyun/sudoku/pull/152) Draft · 자동 병합 금지 |
-| 상태 | **구현·네이티브 검증 완료, 조율자 검토 대기.** 새 엔진·lifecycle manager 없음. marker·schema·C+D·단일 head·10초 제한·seam 유지 |
-| 결함·수정 | (1) 반납한 legacy 문서의 bubble pagehide 저장이 `sudoku.storage` 잠금을 쥔 채 얼어 `weblocks-contention`으로 BFCache 탈락 → 협력 store만 lease를 lock signal로 넘김(`store.js`). (2) 돌아온 legacy 문서가 일반 저장 실패·다시 저장을 안내(Q5 위반) → `save-status` `revoke()`·보류 원인 `revoked`: 복구 파일·확인 거친 다시 열기만 — [설계 §13.2](../SAVE_01D4_DESIGN.md) |
-| 네이티브 관측 | CDP 없이 띄운 Chromium 159(headless, 격리 프로필)에서 실제 back/forward, `isTrusted`·`persisted` 단언. legacy·IDB 1~5·반복·오래된 세대 11개, P2-6 A~F × BFCache·이동·새로고침·닫기 16 + C + CP-f. 복귀 직후 일반 refresh가 pageshow보다 먼저 온다 → capture 재검증 요구가 필수. 재검증 전 쓰기 0 — [§13.3~13.5](../SAVE_01D4_DESIGN.md) · [원자료](../evidence/save-01d4/native-lifecycle.txt) |
-| 변이 | M1 revoke · M2 lock signal(네이티브 + unit) · M3 capture 재검증 — 모두 검출([lifecycle-mutations.txt](../evidence/save-01d4/lifecycle-mutations.txt)) |
-| 검증 | 코드 HEAD `c8b58b1`: lint·typecheck·format:check · unit 673/673 · browser 445/445(네이티브 29 포함) · build·build:pages·build:d4 · 공개 산출물 IDB 문자열 0 · 공개 산출물 491,879 → 492,451 B(공유 `save-status`·`save-view`·`store` 분기, 공개 동작 불변) |
-| 남은 한계 | Chromium headless만(Firefox·WebKit·모바일·Pages hostname 미관측) · 실제 `beforeunload` 확인 창 미관측 · 대체된 prepare의 pending 기록이 남아 증거 한도를 차지(엔진 기존 동작) · 오래된 재검증 세대 실패는 fail-closed |
+| 브랜치 / PR | `claude/eloquent-planck-ua2y2y`(세션 push 제한 브랜치) · [PR #152](https://github.com/armydoyun/sudoku/pull/152) Draft · 자동 병합 금지 |
+| 상태 | **3A 보완·검증 완료, 조율자 검토 대기.** D4-3 구조(lock signal·`revoked`·IDB capture 재검증)는 그대로. 새 엔진·lifecycle manager 없음 |
+| P1-10 | legacy capture에서 `revoke()`를 `try/finally`로 감싸, 표시가 예외를 던져도 lease를 반납한다(`js/startup-d4.js`). 실제 deploy-d4 장애 주입(`showModal` 예외): 떠난 동안 lease 0·다른 탭 저장·LS 쓰기 0·재획득 0, 경고는 다시 열기. 변이(옛 순서) → `weblocks-contention` 실패 — [§13.8](../SAVE_01D4_DESIGN.md) |
+| P2-7 | 행렬 BFCache 칸은 공통 `roundTrip`으로 미복귀 시 `notRestoredReasons`와 함께 실패(폐기 검증으로 넘어가지 않음). `assertNativeTrip`: 실제 pagehide·pageshow 정확히 한 번씩·순서·trusted/persisted·capture→bubble. 시험대 변이로 실패 확인 |
+| P2-8 | 대상 operation ID로 head receipt·rev(+1)·칸 값과 그 ID의 기록을 대조. 돌아온 뒤 쓰기를 계속/새 트랜잭션으로 나눔(자동 재실행 0, C는 명시적 다시 저장 1을 따로). 문서 종료는 마지막 pagehide 리스너의 beacon 기록(직접 관측)과 디스크(독립)를 분리. 진행 중 B·D(spin) 추가, B′+A·D′ 성격 정정. 변이 M4(자동 재실행) 7/7·M5(증거 삭제) 검출, M5a 미검출 기록 — [§13.4](../SAVE_01D4_DESIGN.md) |
+| 정정 | D4-3 표의 D′ BFCache "BFCache 중 complete"는 틀렸다: 숨기 전 요청된 head 트랜잭션이 돌아온 뒤(재검증 완료 전) 실행됐다. 새 쓰기가 아닌 계속이며 트랜잭션 안에서 최신 head를 읽는다. 동작 불변, D′+다른 탭 guard 변경은 NOT TESTED(D4-4) |
+| 네이티브 | Chrome for Testing 159 headless, CDP 없음: lifecycle 12 + settle 26 = 38/38 · [원자료](../evidence/save-01d4/native-lifecycle.txt) · [변이](../evidence/save-01d4/lifecycle-mutations.txt) |
+| 검증 | 코드 HEAD `da133f6`: lint·typecheck·format:check · unit 673/673 · browser 454/454(네이티브 38 포함) · build·build:pages·build:d4 · 공개 산출물 IDB 문자열 0 · 공개 산출물 크기 3A 변경 없음(`startup-d4.js`는 비공개 build만) |
+| 남은 한계 | Chromium headless만 · 실제 `beforeunload` 확인 창 미관측 · 대체된 prepare의 pending 기록 잔존(엔진 기존 동작, 지우지 않음) · 오래된 재검증 실패 fail-closed · 순수 A·D′+guard 변경 NOT TESTED |
 | 다음 | 조율자 검토·병합 판단. D4-4(M1~M5)·D4-5·E는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | 공개 저장 권위 활성화 · marker/schema 변경 · 저장 프로토콜·엔진 변경 · 성능 연구 |
+
+## 직전 작업 · SAVE-01D4 D4-3 (같은 PR #152)
+
+| 항목 | 값 |
+|---|---|
+| 결과 | 반납한 legacy 문서의 lock signal(`weblocks-contention` 탈락 수정) · `revoke()`/`revoked`(Q5) · IDB capture 재검증이 네이티브에서 필수임을 확인 · P2-6 행렬 · CP-f. 검증 HEAD `c8b58b1`(unit 673, browser 445) — [설계 §13](../SAVE_01D4_DESIGN.md) |
 
 ## 직전 작업 · SAVE-01D4 D4-1/2B (병합 완료, PR #151)
 
