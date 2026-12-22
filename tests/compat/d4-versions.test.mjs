@@ -94,8 +94,13 @@ before(async () => {
       readDir(path.join(env.dir, name)),
     ])
   );
+  // 번들 계열(본문 스크립트 길이): 공개 단일 HTML과 Pages 본문은 같은 번들, d4-pages도 d4와 같은 번들
   env.scripts = Object.fromEntries(
-    Object.entries(env.deploys).map(([name, files]) => [name, scriptLength(files["index.html"].toString("utf8"))])
+    [
+      ["old", "old-public"],
+      ["new", "new-public"],
+      ["d4", "d4"],
+    ].map(([family, name]) => [family, scriptLength(env.deploys[name]["index.html"].toString("utf8"))])
   );
   env.server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
@@ -159,7 +164,7 @@ async function profile(t, { serviceWorkers = "block" } = {}) {
   return { ctx, lab };
 }
 
-/** 이 문서가 실행 중인 산출물 이름(본문 스크립트 길이로 가린다) */
+/** 이 문서가 실행 중인 번들 계열: old · new · d4(본문 스크립트 길이로 가린다) */
 const running = page =>
   page
     .evaluate(() => {
@@ -167,6 +172,10 @@ const running = page =>
       return s ? s.text.length : -1;
     })
     .then(n => Object.entries(env.scripts).find(([, v]) => v === n)?.[0] ?? `unknown:${n}`);
+
+/** 보류 사유(공개 산출물에는 시작 보류 판이 없다 → null) */
+const holdReason = page =>
+  page.evaluate(() => document.querySelector("#start-panel")?.getAttribute("data-hold-reason") ?? null);
 
 /** 새 탭에서 /index.html을 열고 시작 판정(첫 화면 또는 보류)까지 */
 async function open(ctx, url = "/index.html") {
@@ -176,7 +185,7 @@ async function open(ctx, url = "/index.html") {
   await page.goto(env.origin + url);
   await page.waitForFunction(() => ["menu", "hold"].includes(document.body.dataset.screen), null, { timeout: 20_000 });
   const screen = await page.evaluate(() => document.body.dataset.screen);
-  const reason = screen === "hold" ? await page.locator("#start-panel").getAttribute("data-hold-reason") : null;
+  const reason = screen === "hold" ? await holdReason(page) : null;
   return { page, screen, reason, errors, version: await running(page) };
 }
 
@@ -234,11 +243,15 @@ test("B1 산출물: 구 커밋·현재 공개·Pages·비공개 D4의 SHA-256, �
   assert.equal(rows["new-public"].indexedDB, 0, "현재 공개 산출물에 IDB 코드 없음");
   assert.equal(rows["new-pages"].indexedDB, 0, "현재 Pages 산출물에 IDB 코드 없음");
   assert.ok(rows.d4.indexedDB > 0, "비공개 D4에만 IDB 코드");
-  assert.deepEqual(
-    rows["new-pages"].files["index.html"].bytes - rows["new-public"].files["index.html"].bytes,
-    '  <link rel="manifest" href="./manifest.webmanifest">\n'.length,
-    "Pages 본문 = 공개 단일 HTML + manifest 링크"
-  );
+  for (const age of ["old", "new"])
+    assert.equal(
+      env.deploys[`${age}-pages`]["index.html"].toString("utf8"),
+      env.deploys[`${age}-public`]["index.html"]
+        .toString("utf8")
+        .replace("</head>", '  <link rel="manifest" href="./manifest.webmanifest">\n  </head>'),
+      `${age}: Pages 본문 = 공개 단일 HTML + manifest 링크`
+    );
+  assert.equal(new Set(Object.values(env.scripts)).size, 3, "구·신·D4 번들을 서로 가릴 수 있다");
 });
 
 test("B4 공개 단일 HTML·Pages 산출물: 기존 LS 권위, IDB open 0, 전환 UI 없음(실제 탭에서)", { skip }, async t => {
@@ -266,7 +279,7 @@ test("B4 공개 단일 HTML·Pages 산출물: 기존 LS 권위, IDB open 0, 전�
   }
   evidence(t, "public-isolation", out);
   for (const [name, row] of Object.entries(out)) {
-    assert.equal(row.version, name, `${name}가 실행됐다`);
+    assert.equal(row.version, name.replace(/-(public|pages)$/, ""), `${name}가 실행됐다`);
     assert.equal(row.idbOpen, 0, `${name}: IDB open 0`);
     assert.equal(row.idbWrites, 0);
     assert.equal(row.lsSaved, "5", `${name}: localStorage에 저장`);
@@ -301,7 +314,7 @@ test(
     await lab.evaluate(raw => localStorage.setItem("sudoku.current", raw), P.plainGame(SEED, "b2b"));
     // 1. 구버전 배포: 실제 구버전 탭에서 저장
     const o = await open(ctx);
-    assert.equal(o.version, "old-public");
+    assert.equal(o.version, "old");
     await enter(o.page, CELLS[0], 1);
     const leasesOld = await P.heldLeases(lab);
     // 2. D4 배포: 새 탭은 legacy로 시작(구버전 탭은 lease를 쥐지 않는다)
@@ -320,7 +333,7 @@ test(
     await n.page.waitForFunction(() => ["menu", "hold"].includes(document.body.dataset.screen));
     const n2 = {
       screen: await n.page.evaluate(() => document.body.dataset.screen),
-      reason: await n.page.locator("#start-panel").getAttribute("data-hold-reason"),
+      reason: await holdReason(n.page),
     };
     const final = { ls: await P.allLs(lab), db: await P.readDb(lab), marker: await marker(lab) };
     const file =
@@ -338,7 +351,7 @@ test(
     const o2 = {
       version: await running(o.page),
       screen: await o.page.evaluate(() => document.body.dataset.screen),
-      reason: await o.page.locator("#start-panel").getAttribute("data-hold-reason"),
+      reason: await holdReason(o.page),
       lsChangedByReload: JSON.stringify(await P.allLs(lab)) !== JSON.stringify(beforeReloadLs),
     };
     evidence(t, "noncooperative-old", {
@@ -412,7 +425,7 @@ test("B3a 롤백 — legacy 프로필: 구버전 → D4 → 구버전 → D4, �
   evidence(t, "rollback-legacy", { steps, final: CELLS.slice(0, 4).map(c => cellOf(g, c)), marker: await marker(lab) });
   assert.deepEqual(
     steps.map(s => s.version),
-    ["old-public", "d4", "old-public", "d4"]
+    ["old", "d4", "old", "d4"]
   );
   assert.deepEqual(
     steps.map(s => s.screen),
@@ -454,7 +467,16 @@ test(
     const ls1 = await P.allLs(lab);
     const marker1 = await marker(lab);
     await n1.page.close();
-    // 롤백: 구버전이 다시 배포된다 — 보기만(입력 없음)
+    // 롤백: 구버전이 다시 배포된다 — (1) 첫 화면만 열고 닫는다
+    deploy("old-public");
+    const o2m = await open(ctx);
+    const o2mWrites = P.writes(await P.events(o2m.page)).map(e => `${e.kind}:${e.detail}`);
+    await o2m.page.close();
+    const lsAfterMenu = await P.allLs(lab);
+    deploy("d4");
+    const n2m = await open(ctx);
+    await n2m.page.close();
+    // (2) 판을 이어 보기만(입력 없음) 하고 닫는다
     deploy("old-public");
     const o2 = await open(ctx);
     await P.continueGame(o2.page);
@@ -489,7 +511,14 @@ test(
     }
     const n3Writes = P.writes(await P.events(n3.page));
     const recoveryText = recovery ? JSON.stringify(recovery) : "";
+    const changed = (a, b) => [...new Set([...a.keys, ...b.keys])].filter(k => a.raw[k] !== b.raw[k]);
     evidence(t, "rollback-idb", {
+      oldMenuOnly: {
+        writesBeforeClose: o2mWrites,
+        changedKeys: changed(ls1, lsAfterMenu),
+        d4Next: { screen: n2m.screen, reason: n2m.reason },
+      },
+      oldContinueOnly: { changedKeys: changed(lsAfterMenu, lsAfterView) },
       oldSeesAfterIdb: o2Board,
       oldViewWrites: o2Writes,
       lsChangedByOldView: JSON.stringify(lsAfterView) !== JSON.stringify(ls1),
@@ -505,7 +534,7 @@ test(
       },
       writesAfterRecovery: P.writes(await P.since(n3.page, mark3)).length,
     });
-    assert.equal(o2.version, "old-public");
+    assert.equal(o2.version, "old");
     assert.deepEqual(
       o2Board,
       ["1", ""],
@@ -553,7 +582,7 @@ async function reloadSettled(page) {
   return {
     version: await running(page),
     screen: await page.evaluate(() => document.body.dataset.screen),
-    reason: await page.locator("#start-panel").getAttribute("data-hold-reason"),
+    reason: await holdReason(page),
   };
 }
 /** 새 서비스 워커를 확인하게 하고 설치 결과가 날 때까지 */
@@ -627,15 +656,15 @@ test(
     }
     evidence(t, "service-worker-public", rows);
     assert.equal(rows.normal.installed.controller, true);
-    assert.equal(rows.normal.online.version, "new-pages", "온라인 새로고침은 네트워크 우선 — 새 본문");
+    assert.equal(rows.normal.online.version, "new", "온라인 새로고침은 네트워크 우선 — 새 본문");
     assert.equal(rows.normal.update, "activated", "새 워커는 기다리지 않고 활성화(skipWaiting)");
     assert.equal(rows.normal.updated.caches.length, 1, "옛 캐시는 지워진다");
-    assert.equal(rows.normal.offline.version, "new-pages", "오프라인 재실행은 새 캐시");
+    assert.equal(rows.normal.offline.version, "new", "오프라인 재실행은 새 캐시");
     assert.equal(rows.normal.offlineBoard?.trim(), "1", "localStorage 진행 그대로");
-    assert.equal(rows.stale.online.version, "new-pages", "갱신 실패여도 온라인 본문은 새 것");
+    assert.equal(rows.stale.online.version, "new", "갱신 실패여도 온라인 본문은 새 것");
     assert.notEqual(rows.stale.update, "activated", "새 워커 설치 실패");
-    assert.equal(rows.stale.offline.version, "old-pages", "오프라인에서는 오래된 캐시의 구버전이 열린다(관측)");
-    assert.equal(rows.stale.recovered.version, "new-pages");
+    assert.equal(rows.stale.offline.version, "old", "오프라인에서는 오래된 캐시의 구버전이 열린다(관측)");
+    assert.equal(rows.stale.recovered.version, "new");
   }
 );
 
@@ -662,7 +691,7 @@ test(
       env.state.offline = true;
       const offline = await reloadSettled(a.page);
       let offlineWrite = null;
-      if (offline.version === "old-pages") {
+      if (offline.version === "old") {
         await enter(a.page, CELLS[2], 3);
         offlineWrite = cellOf(await lsGame(lab), CELLS[2]);
       }
@@ -675,7 +704,7 @@ test(
         update,
         switch: text.split("\n")[0],
         offline,
-        offlineSees: offline.version === "old-pages" ? cellOf(await lsGame(lab), CELLS[1]) : null,
+        offlineSees: offline.version === "old" ? cellOf(await lsGame(lab), CELLS[1]) : null,
         offlineWrite,
         back,
         headSame: JSON.stringify(idb2.head) === JSON.stringify(idb1.head),
@@ -686,10 +715,10 @@ test(
       await ctx.close();
     }
     evidence(t, "service-worker-d4-lab", rows);
-    assert.equal(rows.fresh.offline.version, "d4-pages", "캐시 갱신이 됐으면 오프라인에서도 D4");
+    assert.equal(rows.fresh.offline.version, "d4", "캐시 갱신이 됐으면 오프라인에서도 D4");
     assert.equal(rows.fresh.offline.screen, "menu", "D4 오프라인 재실행은 idb");
     assert.equal(rows.fresh.back.screen, "menu");
-    assert.equal(rows.stale.offline.version, "old-pages", "캐시 갱신 실패: 오프라인에서 구 공개본이 열린다");
+    assert.equal(rows.stale.offline.version, "old", "캐시 갱신 실패: 오프라인에서 구 공개본이 열린다");
     assert.equal(rows.stale.offlineSees, "0", "구 공개본은 IDB 진행을 보지 못한다");
     assert.equal(rows.stale.offlineWrite, "3", "구 공개본은 localStorage에 쓴다(막을 수 없음)");
     assert.equal(rows.stale.back.screen, "hold", "온라인 D4는 늦은 legacy 쓰기를 탐지해 멈춘다");
