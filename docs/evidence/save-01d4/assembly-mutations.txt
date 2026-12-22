@@ -1,10 +1,38 @@
-# SAVE-01D4-1/2A 변이 검출: js/startup-d4.js의 조립 실패 경계를 하나씩 되돌리고 '조립 실패' 시험 5개를 돌린 결과
-# 명령: node --test --test-name-pattern="조립 실패" tests/browser/save-d4.test.mjs (변이마다 소스 한 줄을 지우거나 순서를 바꾼다)
-no-leave: # pass 4 # fail 1  failing=[맨 끝, idb;]
-no-retire: # pass 2 # fail 3  failing=[저장 상태 창 뒤, IDB;맨 끝, legacy;맨 끝, idb;]
-no-detach: # pass 2 # fail 3  failing=[저장 상태 창 뒤, IDB;맨 끝, legacy;맨 끝, idb;]
-no-pin: # pass 3 # fail 2  failing=[맨 끝, legacy;맨 끝, idb;]
-no-gate: # pass 3 # fail 2  failing=[맨 끝, legacy;맨 끝, idb;]
-no-lease-revoke: # pass 2 # fail 3  failing=[인계 전;세션 뒤;맨 끝, legacy;]
-close-idb: # pass 3 # fail 2  failing=[저장 상태 창 뒤, IDB;맨 끝, idb;]
-abort-before-retire: # pass 4 # fail 1  failing=[맨 끝, legacy;]
+# SAVE-01D4 조립 실패 경계 변이 검출 — 최종 코드 HEAD cd9cb68에서 다시 실행(1/2B)
+# 명령: node --test --test-name-pattern="조립 실패|IDB 열기 거부" tests/browser/save-d4.test.mjs
+#       (변이마다 소스 한 곳을 지우거나 바꾸고 이 11개 시험을 돌린다: 1/2A 조립 실패 5 + 1/2B 다시 열기 4·창 만드는 중 1 + 시작 판정 보류 1)
+
+## 1/2A 경계(js/startup-d4.js) — 7/8 단독 검출, no-detach는 아래 이중 변이로 검출
+no-leave: # pass 10 # fail 1  failing=[조립 실패(맨 끝, idb)]
+no-retire: # pass 6 # fail 5  failing=[조립 실패(저장 상태 창 뒤, IDB);조립 실패(맨 끝, legacy);조립 실패(맨 끝, idb);조립 실패 보류의 다시 열기(IDB);조립 실패 보류의 다시 열기(IDB, 결과 불명)]
+no-detach: # pass 11 # fail 0  failing=[]
+no-pin: # pass 9 # fail 2  failing=[조립 실패(맨 끝, legacy);조립 실패(맨 끝, idb)]
+no-gate: # pass 9 # fail 2  failing=[조립 실패(맨 끝, legacy);조립 실패(맨 끝, idb)]
+no-lease-revoke: # pass 8 # fail 3  failing=[조립 실패(인계 전);조립 실패(세션 뒤);조립 실패(맨 끝, legacy)]
+close-idb: # pass 7 # fail 4  failing=[조립 실패(저장 상태 창 뒤, IDB);조립 실패(맨 끝, idb);조립 실패 보류의 다시 열기(IDB);조립 실패 보류의 다시 열기(IDB, 결과 불명)]
+abort-before-retire: # pass 10 # fail 1  failing=[조립 실패(맨 끝, legacy)]
+
+# no-detach(요소 교체 생략)는 1/2B의 retire() → open() 차단과 같은 일을 하는 이중 방어가 되었다: 물린 옛 창의 표시 버튼 처리가
+# 남아도 open()이 아무것도 하지 않으므로 단독으로는 관측 차이가 없다. 두 겹을 함께 빼면 1/2A의 검출 시험이 다시 실패한다:
+combined no-detach + open-after-retire: # pass 5 # fail 6  failing=[조립 실패(저장 상태 창 뒤, IDB);조립 실패(맨 끝, legacy);조립 실패(맨 끝, idb);조립 실패 보류의 다시 열기(IDB);조립 실패 보류의 다시 열기(IDB, 결과 불명);조립 실패(저장 상태 창을 만드는 중, IDB)]
+
+## 1/2B 경계(js/ui/save-status.js · js/startup-d4.js) — 8/8 검출
+hold-immediate: # pass 7 # fail 4  failing=[조립 실패 보류의 다시 열기(IDB);조립 실패 보류의 다시 열기(IDB, 결과 불명);조립 실패 보류의 다시 열기(옛 방식, 세션 전);조립 실패 보류의 다시 열기(옛 방식, 세션 뒤)]
+open-after-retire: # pass 9 # fail 2  failing=[조립 실패 보류의 다시 열기(IDB);조립 실패(저장 상태 창을 만드는 중, IDB)]
+no-build-retire: # pass 10 # fail 1  failing=[조립 실패(저장 상태 창을 만드는 중, IDB)]
+no-stamp: # pass 8 # fail 3  failing=[조립 실패 보류의 다시 열기(IDB);조립 실패 보류의 다시 열기(IDB, 결과 불명);조립 실패 보류의 다시 열기(옛 방식, 세션 뒤)]
+no-progress: # pass 7 # fail 4  failing=[조립 실패 보류의 다시 열기(IDB);조립 실패 보류의 다시 열기(IDB, 결과 불명);조립 실패 보류의 다시 열기(옛 방식, 세션 전);조립 실패 보류의 다시 열기(옛 방식, 세션 뒤)]
+no-running: # pass 9 # fail 2  failing=[조립 실패 보류의 다시 열기(IDB);조립 실패 보류의 다시 열기(IDB, 결과 불명)]
+no-watch: # pass 9 # fail 2  failing=[조립 실패 보류의 다시 열기(IDB);조립 실패 보류의 다시 열기(IDB, 결과 불명)]
+unreadable-safe: # pass 10 # fail 1  failing=[조립 실패 보류의 다시 열기(옛 방식, 세션 뒤)]
+
+# 변이 설명
+# hold-immediate      조립 실패 보류도 시작 판정 보류처럼 첫 누름에 바로 다시 연다
+# open-after-retire   retire() 뒤 직접 부른 open()을 막지 않는다
+# no-build-retire     만들다 예외가 난 저장 상태 창이 스스로 retire()하지 않는다
+# no-stamp            안내를 본 뒤 진행 표지가 바뀌어도 앞 확인으로 연다(D3-R3 경계)
+# no-progress         조립 실패 보류에 진행 읽기를 넘기지 않는다
+# no-running          엔진이 진행 중인 작업을 결과 불명으로 더하지 않는다
+# no-watch            IDB 시작 문서의 이탈 경고 구독을 넘기지 않는다
+# unreadable-safe     진행을 읽지 못한 경우를 "알 수 없음"으로 표시하지 않는다
+# 시도 후 뺀 보완(검증 전 실행에서 미검출, 재현 경로 없음): 물린 창의 남은 버튼 차단(perform-after-retire) · retire() 때 열린 창 닫기(retire-keeps-open)
