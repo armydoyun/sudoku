@@ -38,6 +38,8 @@ async function start(ctx) {
 }
 
 const settle = page => page.waitForTimeout(800);
+/** 증거 기록을 ID 순으로(비교용) */
+const byId = list => [...list].sort((x, y) => (x.id < y.id ? -1 : 1));
 
 // ───────── CP-e 저장 API 장애 ─────────
 
@@ -375,6 +377,7 @@ test(`CP-f 한도 도달(${MAX_INTENTS}): 새 쓰기는 prepare에서 멈추고(
   assert.equal(alert, "저장 멈춤");
   assert.deepEqual(disk.head, full.head, "head 그대로");
   assert.equal(disk.intents.length, MAX_INTENTS, "기록 수 그대로(지우거나 만료 0)");
+  assert.deepEqual(byId(disk.intents), byId(full.intents), "기록의 ID·상태·탭 그대로");
   assert.equal(trace.filter(e => e.kind === "idb:put" && e.detail.key === "head").length, 0);
   assert.equal(trace.filter(e => e.kind === "idb:delete").length, 0);
   assert.equal(P.writes(trace).filter(e => e.kind.startsWith("ls:")).length, 0, "fallback 0");
@@ -385,26 +388,125 @@ test(`CP-f 한도 도달(${MAX_INTENTS}): 새 쓰기는 prepare에서 멈추고(
   const mark = await P.mark(a);
   const file = await P.download(a, () => a.locator("#save-status-recovery").click());
   const read = /** @type {any} */ (readRecoveryFile(file));
-  assert.ok(read, "복구 파일을 읽을 수 있다");
-  assert.equal(read.intents.data.length, MAX_INTENTS, "미확정 증거 전부가 복구 파일에 담긴다");
-  const memory = P.parse(read.memory.data?.["sudoku.current"] ?? null) ?? read.memory.data?.raw?.["sudoku.current"];
-  void memory;
-  assert.ok(JSON.stringify(read.memory).includes(`${cells[2]}`), "이 탭 메모리(멈춘 입력 포함)가 담긴다");
+  assert.ok(read, "복구 파일을 읽을 수 있다(형식 검사 통과)");
   assert.deepEqual(P.writes(await P.since(a, mark)), [], "조회·복구 파일 받기의 쓰기 0");
-  // 새 문서: 시작 intent도 한도에 걸린다(관측). 판정 전 쓰기 0, 기록 그대로
+  // 메모리: 복구 형식(save-recovery.js observeMemory → session.memoryRecovery)의 current는 직렬화한 판, pending은 저장되지 않은 키
+  assert.equal(read.memory.status, "read", "메모리를 온전히 읽었다");
+  assert.equal(read.memory.verification, "unconfirmed");
+  const memory = read.memory.data;
+  assert.ok(memory.pending.includes("sudoku.current"), "현재 판이 저장되지 않은 키로 표시된다");
+  const memoryGame = memory.current;
+  const headGame = P.parse(disk.head.raw["sudoku.current"]);
+  assert.equal(memoryGame.attemptId, headGame.attemptId, "같은 판(같은 시도)");
+  assert.equal(memoryGame.board[cells[2]], "7", "저장이 멈춘 칸의 입력이 복구 파일 메모리에 정확히 있다");
+  assert.notEqual(headGame.board[cells[2]], "7", "저장된 head에는 그 입력이 없다");
+  assert.equal(
+    headGame.board[cells[2]],
+    P.parse(full.head.raw["sudoku.current"]).board[cells[2]],
+    "head의 그 칸은 한도 전 값"
+  );
+  const differs = [...memoryGame.board].flatMap((d, i) => (d === headGame.board[i] ? [] : [i]));
+  assert.deepEqual(differs, [cells[2]], "메모리와 head의 판 차이는 멈춘 입력 한 칸뿐");
+  // 증거: 개수만이 아니라 ID·상태가 디스크와 같다
+  const fileIntents = read.intents.data.map(entry => ({
+    id: String(entry.key).slice("intent:".length),
+    keyOk: entry.key === `intent:${entry.value?.id}`,
+    state: entry.value?.state,
+    tab: entry.value?.tab,
+  }));
+  assert.equal(read.intents.status, "read");
+  assert.ok(
+    fileIntents.every(x => x.keyOk),
+    "키와 기록 ID가 일치"
+  );
+  assert.deepEqual(
+    byId(fileIntents.map(({ id, state, tab }) => ({ id, state, tab }))),
+    byId(disk.intents.map(({ id, state, tab }) => ({ id, state, tab }))),
+    "복구 파일의 증거 256개 = 디스크 증거(ID·상태·탭)"
+  );
+  assert.equal(new Set(fileIntents.map(x => x.id)).size, MAX_INTENTS, "ID 중복 없음");
+  assert.ok(
+    fileIntents.every(x => x.state === "pending"),
+    "모두 미확정(pending) 그대로"
+  );
+
+  // 새 문서: 시작 판정 전 쓰기 0, 첫 화면 menu, 실제 저장을 시도해도 evidence-full로 멈춘다
+  const lsBefore = await P.allLs(labPage);
   const next = await start(ctx);
+  assert.equal(next.screen, "menu", "새 문서는 IDB 권위로 시작(hold 아님)");
+  assert.deepEqual(next.writes, [], "새 문서의 시작 전후 쓰기 0(시작 intent도 한도에 걸린다)");
   await settle(next.page);
+  const startAlert = await next.page.locator("#save-alert .btn-label").textContent();
+  assert.equal(startAlert, "저장 멈춤", "새 문서도 시작부터 저장 멈춤");
+  await next.page
+    .locator("#save-status")
+    .evaluate(d => /** @type {HTMLDialogElement} */ (d).open && /** @type {HTMLDialogElement} */ (d).close());
+  // (1) 이어서 하기: 판을 여는 길도 저장을 시도한다 → 한도에 걸려 판을 열지 못하고 메뉴에 남는다(관측, 쓰기 0)
+  const openFrom = await P.mark(next.page);
+  await next.page.locator("#continue-game").click();
+  await settle(next.page);
+  const openTrace = await P.since(next.page, openFrom);
+  const openScreen = await next.page.evaluate(() => document.body.dataset.screen);
+  const openNotice = await next.page.locator("#menu-notice").textContent();
+  assert.equal(openScreen, "menu", "한도에서는 새 문서가 판을 열지 못한다(관측)");
+  assert.equal(
+    openNotice,
+    "진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요.",
+    "관측한 안내 그대로"
+  );
+  assert.deepEqual(P.writes(openTrace), [], "판 열기 시도의 쓰기 0");
+  // (2) 설정 바꾸기: 실제 저장 시도 → evidence-full
+  const nextFrom = await P.mark(next.page);
+  await next.page.locator("#open-settings").click();
+  await next.page.locator("#settings[open] #set-scheme").waitFor();
+  await next.page.locator('#set-scheme button[aria-pressed="false"]').first().click();
+  await settle(next.page);
+  await next.page.locator("#settings").evaluate(d => /** @type {HTMLDialogElement} */ (d).close());
+  const nextTrace = await P.since(next.page, nextFrom);
+  const nextWhole = await P.events(next.page);
+  assert.ok(
+    nextTrace.some(e => e.kind === "idb:tx-start" && e.detail.mode === "readwrite"),
+    "새 문서가 실제로 저장(prepare)을 시도했다"
+  );
+  if (!(await next.page.locator("#save-status[open]").count())) await next.page.locator("#save-alert").click();
+  const nextText = await next.page.locator("#save-status").innerText();
   const nextAlert = await next.page.locator("#save-alert .btn-label").textContent();
-  const after = await P.readDb(labPage);
-  assert.equal(after.intents.length, MAX_INTENTS);
+  assert.equal(nextAlert, "저장 멈춤");
+  assert.match(nextText, /새 저장을 멈췄어요/);
+  assert.match(nextText, /확인할 항목이 쌓여 새 저장을 멈췄어요/);
+  assert.deepEqual(P.writes(nextTrace), [], "새 문서의 저장 시도: IDB·localStorage 쓰기 0(fallback·삭제 0)");
+  const forbidden = nextWhole.filter(
+    e => ["idb:deleteDatabase", "idb:created", "idb:upgrade", "idb:delete"].includes(e.kind) || /^ls:/.test(e.kind)
+  );
+  assert.deepEqual(forbidden, [], "새 문서 전체: 자동 초기화·DB 삭제·증거 삭제·localStorage 쓰기 0");
+  const end = await P.readDb(labPage);
+  assert.deepEqual(end.head, disk.head, "head 그대로(rev·receipt·raw)");
+  assert.deepEqual(byId(end.intents), byId(disk.intents), "증거 256개의 ID·상태·탭 그대로");
+  assert.deepEqual(end.source, disk.source, "migration-source 그대로");
+  assert.deepEqual(await P.allLs(labPage), lsBefore, "localStorage 전체 원문·키 목록 그대로");
   log(t, "evidence-full", {
     realPending: real,
     alert,
     dialogOpened: opened,
-    nextScreen: next.screen,
-    nextAlert,
-    nextWrites: next.writes,
-    recoveryIntents: read.intents.status,
+    recovery: {
+      intents: read.intents.status,
+      count: fileIntents.length,
+      matchesDisk: true,
+      memoryCell: memoryGame.board[cells[2]],
+      headCell: headGame.board[cells[2]],
+      pending: memory.pending,
+    },
+    next: {
+      screen: next.screen,
+      startWrites: next.writes.length,
+      startAlert,
+      open: {
+        screen: openScreen,
+        notice: openNotice,
+        readwrite: openTrace.filter(e => e.kind === "idb:tx-start" && e.detail.mode === "readwrite").length,
+      },
+      settingsSave: { alert: nextAlert, writes: 0 },
+    },
   });
 });
 
