@@ -1,6 +1,8 @@
 // npm run build       → deploy/index.html : HTML · CSS · JS를 모두 담은 한 파일짜리 배포본.
 //                        file://로 더블클릭해 열어도 동작한다(인라인 classic script라 ES Module의 CORS 제한이 없다).
 // npm run build:pages → deploy-pages/ : 위 파일 + 설치형 앱(PWA) 매니페스트·아이콘. GitHub Pages가 이 폴더를 올린다.
+// npm run build:d4    → deploy-d4/index.html : 비공개 검증 build(SAVE-01D4). 진입점만 js/bundle-d4.js로 바꾼 같은 한 파일 형식.
+//                        공개 Pages·CI 산출물로 올리지 않는다. 실제 사용자 자료와 다른 origin(localhost 등)에서만 연다.
 import { build as esbuild, transform } from "esbuild";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -31,7 +33,11 @@ const escapeClosing = (code, tag) => code.replace(new RegExp(`</${tag}`, "gi"), 
 /** index.html이 링크한 스타일시트 경로들(나온 순서대로) */
 export const cssHrefs = html => [...html.matchAll(STYLE_LINK)].map(m => m[1]);
 
-export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") } = {}) => {
+/** 공개 진입점과 비공개 검증 진입점. 고르는 것은 build-time뿐이다(런타임 플래그 없음) */
+export const ENTRIES = Object.freeze({ public: "js/bundle.js", d4: "js/bundle-d4.js" });
+export const D4_OUT = path.join(ROOT, "deploy-d4", "index.html");
+
+export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html"), entry = ENTRIES.public } = {}) => {
   // 소스의 주석 줄과 태그 앞 들여쓰기만 줄인다. 인라인 스타일·스크립트는 나중에 붙인다.
   let html = fs
     .readFileSync(path.join(ROOT, "index.html"), "utf8")
@@ -40,10 +46,10 @@ export const build = async ({ outFile = path.join(ROOT, "deploy", "index.html") 
   const sheets = cssHrefs(html);
   if (sheets.length === 0) throw new Error("index.html에 스타일시트 링크가 없습니다");
   const [bundle, styles] = await Promise.all([
-    // 진입점 js/bundle.js: 같은 스크립트가 페이지에서는 게임, Worker 안에서는 생성기(생성기를 두 벌 담지 않는다)
+    // 진입점 js/bundle.js(공개) 또는 js/bundle-d4.js(비공개 검증): 같은 스크립트가 페이지에서는 게임, Worker 안에서는 생성기(생성기를 두 벌 담지 않는다)
     esbuild({
       define: { "globalThis.__SUDOKU_BUNDLED__": "true" },
-      entryPoints: [path.join(ROOT, "js", "bundle.js")],
+      entryPoints: [path.join(ROOT, entry)],
       bundle: true,
       format: "iife",
       minify: true,
@@ -166,10 +172,14 @@ export const buildPages = async ({ outDir = path.join(ROOT, "deploy-pages") } = 
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pages = process.argv.includes("--pages");
+  const d4 = process.argv.includes("--d4");
+  if (pages && d4) throw new Error("--pages와 --d4는 함께 쓸 수 없습니다(비공개 검증 build는 Pages로 내보내지 않는다)");
   const outArg = process.argv.find(a => a.startsWith("--out="));
   const result = pages
     ? await buildPages(outArg ? { outDir: path.resolve(outArg.slice(6)) } : undefined)
-    : await build(outArg ? { outFile: path.resolve(outArg.slice(6)) } : undefined);
+    : d4
+      ? await build({ entry: ENTRIES.d4, outFile: outArg ? path.resolve(outArg.slice(6)) : D4_OUT })
+      : await build(outArg ? { outFile: path.resolve(outArg.slice(6)) } : undefined);
   const kb = n => `${(n / 1024).toFixed(1)} KB`;
   console.log(
     `${path.relative(ROOT, result.outFile)}  ${kb(result.bytes)} (js ${kb(result.jsBytes)}, css ${kb(result.cssBytes)})`

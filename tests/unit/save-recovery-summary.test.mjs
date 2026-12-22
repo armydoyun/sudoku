@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { summarizeRecovery } from "../../js/app/save-recovery-summary.js";
-import { describeRecovery } from "../../js/ui/recovery-report.js";
+import { describeRecovery, describeReopen, isRisky } from "../../js/ui/recovery-report.js";
 
 const src = (status, extra = {}) => ({ status, observedAt: "t", verification: "unconfirmed", data: {}, ...extra });
 const live = (over = {}) => ({
@@ -224,4 +224,44 @@ test("an unreadable evidence list does not prove a database, so it cannot turn a
   );
   assert.equal(states(summary).marker, "none");
   assert.equal(states(summary).intents, "unreadable");
+});
+
+// ---- SAVE-01D4-1/2B: 조립이 멈춘 보류의 다시 열기 안내 ----
+
+const SAFE = /안전|보존|문제없|모두 담겼어요\./;
+
+test("reopen guide: progress that could not be read is a risk, never 'nothing to lose'", () => {
+  const risk = { unsaved: false, unconfirmed: false, stamp: "unreadable", unknown: true };
+  assert.equal(isRisky(risk), true);
+  const { lines, risky } = describeReopen(risk, null);
+  assert.equal(risky, true);
+  assert.ok(lines[0].startsWith("이 탭의 진행을 읽지 못했어요."));
+  assert.ok(lines.includes("복구 파일을 아직 받지 않았어요."));
+  assert.ok(!lines.some(line => /진행이 없다|진행은 없어요/.test(line)));
+  for (const kind of ["requested", "partial", "failed", "cancelled"])
+    assert.doesNotMatch(describeReopen(risk, { kind, stamp: "unreadable" }).lines.join("\n"), SAFE, kind);
+});
+
+test("reopen guide: a document that stopped before its session says only what it knows", () => {
+  const none = describeReopen({ unsaved: false, unconfirmed: false, stamp: "store:", sessionless: true }, null);
+  assert.equal(none.risky, false);
+  assert.ok(none.lines.includes("앱이 판을 불러오기 전에 멈춰서, 이 탭에서 새로 둔 진행은 없어요."));
+  assert.ok(!none.lines.includes("이 탭에는 저장하지 못한 진행이 없다고 알고 있어요."));
+  // 세션 전이라도 저장소가 받은 작업이 남아 있으면 결과 불명으로 말하고 "진행 없음"을 말하지 않는다
+  const waiting = describeReopen({ unsaved: false, unconfirmed: true, stamp: "store:a", sessionless: true }, null);
+  assert.equal(waiting.risky, true);
+  assert.ok(waiting.lines.includes("저장됐는지 알 수 없는 작업이 있어요. 다시 열면 그 결과를 확인할 방법이 없어요."));
+  assert.ok(!waiting.lines.some(line => /진행은 없어요|진행이 없다/.test(line)));
+});
+
+test("reopen guide: the D3 wording is unchanged when no assembly evidence is given", () => {
+  assert.deepEqual(describeReopen({ unsaved: false, unconfirmed: false, stamp: "s" }, null), {
+    risky: false,
+    lines: [
+      "이 탭에는 저장하지 못한 진행이 없다고 알고 있어요.",
+      "다시 열면 저장된 판이 열려요. 복구 파일을 불러와 이어서 하는 기능은 아직 없어요.",
+    ],
+  });
+  const changed = describeReopen({ unsaved: true, unconfirmed: false, stamp: "b" }, { kind: "requested", stamp: "a" });
+  assert.ok(changed.lines.includes("파일을 받은 뒤 이 탭의 진행이 바뀌었어요. 다시 받아 두세요."));
 });

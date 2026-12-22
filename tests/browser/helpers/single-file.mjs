@@ -10,21 +10,32 @@ import { chromium } from "playwright";
 import { build } from "../../../tools/build.mjs";
 import { launchOptions } from "../../helpers/browser.mjs";
 
+/** 같은 origin의 빈 시험대 문서(저장소 준비·잠금 쥐기 전용. 제품 코드를 싣지 않는다) */
+export const LAB_PATH = "/lab.html";
+
 /**
  * 파일 맨 위에서 한 번 부른다. before/after 훅을 등록하고, 준비된 뒤에 채워지는 값을 돌려준다.
  * 훅이 돌기 전에는 값이 없다(테스트 본문에서만 읽는다).
  * @param {string} name 임시 폴더 이름에 붙는 suite 이름
+ * @param {{ entry?: string, lab?: boolean }} [options] entry: esbuild 진입점(기본 공개 js/bundle.js, 비공개 검증은 js/bundle-d4.js) ·
+ *   lab: LAB_PATH에 빈 문서를 함께 제공한다(그 밖의 요청은 여전히 404)
  */
-export const singleFileSuite = name => {
+export const singleFileSuite = (name, { entry, lab = false } = {}) => {
   /** @type {{ dir: string, html: string, origin: string, browser: import("playwright").Browser, server: import("node:http").Server }} */
   const env = /** @type {never} */ ({});
 
   before(async () => {
     env.dir = fs.mkdtempSync(path.join(os.tmpdir(), `sudoku-${name}-`));
-    const result = await build({ outFile: path.join(env.dir, "index.html") });
+    const result = await build({ outFile: path.join(env.dir, "index.html"), ...(entry ? { entry } : {}) });
     env.html = fs.readFileSync(result.outFile, "utf8");
     env.server = http.createServer((req, res) => {
-      if (new URL(req.url ?? "/", "http://x").pathname !== "/index.html") {
+      const pathname = new URL(req.url ?? "/", "http://x").pathname;
+      if (lab && pathname === LAB_PATH) {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end("<!doctype html><title>lab</title>");
+        return;
+      }
+      if (pathname !== "/index.html") {
         res.writeHead(404).end();
         return;
       }
