@@ -1,0 +1,196 @@
+# D4-4B P1 엔진 행렬(D4-COMPAT). 시험 코드 314b0b1(제품 코드 = main 29dc04c). tests/compat/d4-engines.test.mjs, ENGINE=chromium|firefox|webkitgtk
+# Chromium: Chrome for Testing 159.0.8154.112 headless(CDP 없이 직접) · Firefox 136.0(Ubuntu focal deb firefox_136.0+build3-0ubuntu0.20.04.1, sha256 b8d0e0cb0f9aad8f264427400ee12bd9791601df4135a6f257e0449f495a842f, 설치 없이 풀어 --headless) · WebKitGTK 2.52.6 MiniBrowser(Ubuntu 24.04 apt, Xvfb :99, UA Version/60.5 Safari/605.1.15) — 실제 Safari 아님
+## chromium: # pass 14 # fail 0 
+D4-COMPAT {"engine":"chromium","name":"env","executable":"/opt/pw-browsers/chromium-1243/chrome-linux64/chrome","ua":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36","secure":true,"locks":true,"locksQuery":true,"idb":true,"databases":true,"storageManager":true,"persist":true,"broadcast":true,"abortAny":true,"notRestoredReasons":true}
+D4-COMPAT {"engine":"chromium","name":"legacy","leases":1,"cell":0,"value":"5","dbs":[],"listed":[],"idbOpensBeforeMenu":2}
+D4-COMPAT {"engine":"chromium","name":"switch","screens":["menu","menu"],"rev":[0,1,1],"restartWrites":[["idb:put","idb:put","idb:delete"],["idb:put"]],"intents":[]}
+D4-COMPAT {"engine":"chromium","name":"locks","case":"Web Locks 없음","screen":"hold","reason":"lock-unavailable","writes":0}
+D4-COMPAT {"engine":"chromium","name":"locks","case":"Web Locks request 거부","screen":"hold","reason":"lock-error","writes":0}
+D4-COMPAT {"engine":"chromium","name":"mismatch","side":"DB 외부 삭제(marker만)","done":"deleted","screen":"hold","reason":"startup-evidence","writes":0,"listed":[[],[]]}
+D4-COMPAT {"engine":"chromium","name":"mismatch","side":"marker 외부 삭제(DB만)","done":"marker-removed","screen":"hold","reason":"startup-evidence","writes":0,"listed":[["sudoku.save@1"],["sudoku.save@1"]]}
+D4-COMPAT {"engine":"chromium","name":"stale-guard","waiting":["readwrite"],"rev":[1,2],"a":{"42576392-8993-4d98-a7d4-d09595ee334e":"committed"},"b":{"0e11983d-439f-43f3-89ff-c432189349a2":"pending"},"bAlert":"저장 충돌","intents":[{"id":"0e11983d-439f-43f3-89ff-c432189349a2","state":"pending","rev":null,"tab":"c2c41d1d-640d-4647-bf49-66da4a210fde"}]}
+D4-COMPAT {"engine":"chromium","name":"same-attempt","waiting":["readwrite"],"rev":[1,2],"a":{"f0414cbb-14c2-43ed-9dd9-36be72858387":"committed"},"b":{"97036ac4-8de4-4597-91f2-62d3b6d924d3":"noop"},"done":["e6"],"history":1,"wins":1,"intents":[]}
+D4-COMPAT {"engine":"chromium","name":"versionchange","upgraded":"ok","events":[],"alert":"저장 안 됨"}
+D4-COMPAT {"engine":"chromium","name":"versionchange-next","screen":"hold","reason":"startup-evidence","writes":0}
+D4-COMPAT {"engine":"chromium","name":"init-abort","case":"createObjectStore 예외(M2)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"chromium","name":"init-abort","case":"migration-source add quota(M4)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"chromium","name":"bfcache-legacy","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","leases":1,"raw":"{\\"v\\":4,\\"seed\\":9,\\"difficulty\\":\\"easy\\",\\"puzzle\\":\\"000080090625300008008001564306004800000130040094070006847000652013402700000000000\\",\\"rating\\":{\\"tier\\":1,\\"score\\":188,\\"hardest\\":\\"naked-single\\",\\"hardCount\\":47,\\"counts\\":{\\"naked-single\\":26,\\"full-house\\":21}},\\"board\\":\\"506080090625300008008001564306004800000130040094070006847000652013402700000000000\\",\\"notes\\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\\"noteDefined\\":\\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\\",\\"history\\":[[[0,0,0,0]],[[2,0,0,0]]],\\"future\\":[],\\"elapsed\\":0,\\"mistakes\\":2,\\"hints\\":0,\\"daily\\":null,\\"colors\\":\\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\\",\\"custom\\":false,\\"attemptId\\":\\"e9a\\",\\"view\\":{\\"head\\":2,\\"selection\\":[2],\\"mode\\":\\"value\\",\\"multi\\":false,\\"digitFocus\\":0,\\"strip\\":false,\\"candidateMask\\":0,\\"activeColor\\":0,\\"activeDigit\\":0},\\"lastPlayedAt\\":1797919038776}"},"alert":"다시 열기","writesAfter":0,"lockRequests":["sudoku.storage"]}
+D4-COMPAT {"engine":"chromium","name":"bfcache-idb","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","rev":2},"earlyWrites":0,"revalidated":true,"rev":[1,2,3]}
+## firefox: # pass 14 # fail 0 
+D4-COMPAT {"engine":"firefox","name":"env","executable":"/tmp/claude-0/s/092908675694/scratchpad/ff/root/usr/lib/firefox/firefox","ua":"Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0","secure":true,"locks":true,"locksQuery":true,"idb":true,"databases":true,"storageManager":true,"persist":true,"broadcast":true,"abortAny":true,"notRestoredReasons":false}
+D4-COMPAT {"engine":"firefox","name":"legacy","leases":1,"cell":0,"value":"5","dbs":[],"listed":[],"idbOpensBeforeMenu":2}
+D4-COMPAT {"engine":"firefox","name":"switch","screens":["menu","menu"],"rev":[0,1,1],"restartWrites":[["idb:put"],["idb:put"]],"intents":[]}
+D4-COMPAT {"engine":"firefox","name":"locks","case":"Web Locks 없음","screen":"hold","reason":"lock-unavailable","writes":0}
+D4-COMPAT {"engine":"firefox","name":"locks","case":"Web Locks request 거부","screen":"hold","reason":"lock-error","writes":0}
+D4-COMPAT {"engine":"firefox","name":"mismatch","side":"DB 외부 삭제(marker만)","done":"deleted","screen":"hold","reason":"startup-evidence","writes":0,"listed":[[],[]]}
+D4-COMPAT {"engine":"firefox","name":"mismatch","side":"marker 외부 삭제(DB만)","done":"marker-removed","screen":"hold","reason":"startup-evidence","writes":0,"listed":[["sudoku.save@1"],["sudoku.save@1"]]}
+D4-COMPAT {"engine":"firefox","name":"stale-guard","waiting":["readwrite"],"rev":[1,2],"a":{"80c8bb52-d206-4a84-95de-c3ad688b9b78":"committed"},"b":{"bdfe8125-3f00-49d9-87b4-fdd7a45f397e":"pending"},"bAlert":"저장 충돌","intents":[{"id":"bdfe8125-3f00-49d9-87b4-fdd7a45f397e","state":"pending","rev":null,"tab":"d3cddd1c-fa75-4567-88ab-ec88d21cd475"}]}
+D4-COMPAT {"engine":"firefox","name":"same-attempt","waiting":["readwrite"],"rev":[1,2],"a":{"c616e286-0ea3-4fe1-a3e6-d857947fdebb":"committed"},"b":{"15044b27-ba5d-4851-964d-735d8ecc00ab":"noop"},"done":["e6"],"history":1,"wins":1,"intents":[]}
+D4-COMPAT {"engine":"firefox","name":"versionchange","upgraded":"ok","events":[],"alert":"저장 안 됨"}
+D4-COMPAT {"engine":"firefox","name":"versionchange-next","screen":"hold","reason":"startup-evidence","writes":0}
+D4-COMPAT {"engine":"firefox","name":"init-abort","case":"createObjectStore 예외(M2)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"firefox","name":"init-abort","case":"migration-source add quota(M4)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"firefox","name":"bfcache-legacy","restored":false,"hello":{"doc":"37d53caa-3e04-45bf-8ee2-efa0166c1c1d","path":"/index.html","opener":false,"navigation":"back_forward","notRestored":null},"peer":{"screen":"menu","leases":1,"raw":"{\\"v\\":4,\\"seed\\":9,\\"difficulty\\":\\"easy\\",\\"puzzle\\":\\"000080090625300008008001564306004800000130040094070006847000652013402700000000000\\",\\"rating\\":{\\"tier\\":1,\\"score\\":188,\\"hardest\\":\\"naked-single\\",\\"hardCount\\":47,\\"counts\\":{\\"naked-single\\":26,\\"full-house\\":21}},\\"board\\":\\"506080090625300008008001564306004800000130040094070006847000652013402700000000000\\",\\"notes\\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\\"noteDefined\\":\\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\\",\\"history\\":[[[0,0,0,0]],[[2,0,0,0]]],\\"future\\":[],\\"elapsed\\":0,\\"mistakes\\":2,\\"hints\\":0,\\"daily\\":null,\\"colors\\":\\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\\",\\"custom\\":false,\\"attemptId\\":\\"e9a\\",\\"view\\":{\\"head\\":2,\\"selection\\":[2],\\"mode\\":\\"value\\",\\"multi\\":false,\\"digitFocus\\":0,\\"strip\\":false,\\"candidateMask\\":0,\\"activeColor\\":0,\\"activeDigit\\":0},\\"lastPlayedAt\\":1797919089600}"},"fresh":{"screen":"menu","writes":0}}
+D4-COMPAT {"engine":"firefox","name":"bfcache-idb","restored":false,"hello":{"doc":"9a80b806-d84e-4245-83fe-39813fbf3af2","path":"/index.html","opener":false,"navigation":"back_forward","notRestored":null},"peer":{"screen":"menu","rev":2},"fresh":{"screen":"menu","writes":["idb:put","idb:put","idb:delete"]},"rev":2}
+## webkitgtk: # pass 14 # fail 0 
+D4-COMPAT {"engine":"webkitgtk","name":"env","executable":"/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser","ua":"Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15","secure":true,"locks":true,"locksQuery":true,"idb":true,"databases":true,"storageManager":false,"persist":false,"broadcast":true,"abortAny":true,"notRestoredReasons":false}
+D4-COMPAT {"engine":"webkitgtk","name":"legacy","leases":1,"cell":0,"value":"5","dbs":[],"listed":["sudoku.save@0"],"idbOpensBeforeMenu":2}
+D4-COMPAT {"engine":"webkitgtk","name":"switch","screens":["menu","menu"],"rev":[0,1,1],"restartWrites":[[],[]],"intents":[{"id":"32faab5a-c6a7-48f4-a425-7bce8cf4ecca","state":"noop","rev":{"n":1,"tab":"9e310017-cdd1-4e55-81eb-57a65963088e"},"tab":"357bb3ad-dc03-4e0a-8018-1c856c6c471e"}]}
+D4-COMPAT {"engine":"webkitgtk","name":"locks","case":"Web Locks 없음","screen":"hold","reason":"lock-unavailable","writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"locks","case":"Web Locks request 거부","screen":"hold","reason":"lock-error","writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"mismatch","side":"DB 외부 삭제(marker만)","done":"deleted","screen":"hold","reason":"startup-evidence","writes":0,"listed":[[],["sudoku.save@0"]]}
+D4-COMPAT {"engine":"webkitgtk","name":"mismatch","side":"marker 외부 삭제(DB만)","done":"marker-removed","screen":"hold","reason":"startup-evidence","writes":0,"listed":[["sudoku.save@1"],["sudoku.save@1"]]}
+D4-COMPAT {"engine":"webkitgtk","name":"stale-guard","waiting":["readwrite"],"rev":[0,1],"a":{"9600f530-ef1b-4670-a23f-3a696fa1b811":"committed"},"b":{"ed984037-98a2-4245-ab55-aefbc3fe208c":"pending"},"bAlert":"저장 충돌","intents":[{"id":"ed984037-98a2-4245-ab55-aefbc3fe208c","state":"pending","rev":null,"tab":"2a54743e-0b01-42a3-b9bf-098e0275003b"}]}
+D4-COMPAT {"engine":"webkitgtk","name":"same-attempt","waiting":["readwrite"],"rev":[0,1],"a":{"8c4f8091-f130-4a5b-8ed8-1a20e181a276":"committed"},"b":{"4700be14-ae34-4292-9606-0b37b0b30ac0":"noop"},"done":["e6"],"history":1,"wins":1,"intents":[]}
+D4-COMPAT {"engine":"webkitgtk","name":"versionchange","upgraded":"ok","events":["ev","ev","ev","ev","ev","ev"],"alert":"저장 안 됨"}
+D4-COMPAT {"engine":"webkitgtk","name":"versionchange-next","screen":"hold","reason":"startup-evidence","writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"init-abort","case":"createObjectStore 예외(M2)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":["sudoku.save@0"],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"init-abort","case":"migration-source add quota(M4)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":["sudoku.save@0"],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"bfcache-legacy","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","leases":1,"raw":"{\\"v\\":4,\\"seed\\":9,\\"difficulty\\":\\"easy\\",\\"puzzle\\":\\"000080090625300008008001564306004800000130040094070006847000652013402700000000000\\",\\"rating\\":{\\"tier\\":1,\\"score\\":188,\\"hardest\\":\\"naked-single\\",\\"hardCount\\":47,\\"counts\\":{\\"naked-single\\":26,\\"full-house\\":21}},\\"board\\":\\"506080090625300008008001564306004800000130040094070006847000652013402700000000000\\",\\"notes\\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\\"noteDefined\\":\\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\\",\\"history\\":[[[0,0,0,0]],[[2,0,0,0]]],\\"future\\":[],\\"elapsed\\":0,\\"mistakes\\":2,\\"hints\\":0,\\"daily\\":null,\\"colors\\":\\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\\",\\"custom\\":false,\\"attemptId\\":\\"e9a\\",\\"view\\":{\\"head\\":2,\\"selection\\":[2],\\"mode\\":\\"value\\",\\"multi\\":false,\\"digitFocus\\":0,\\"strip\\":false,\\"candidateMask\\":0,\\"activeColor\\":0,\\"activeDigit\\":0},\\"lastPlayedAt\\":1797919156561}"},"alert":"다시 열기","writesAfter":0,"lockRequests":["sudoku.storage"]}
+D4-COMPAT {"engine":"webkitgtk","name":"bfcache-idb","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","rev":2},"earlyWrites":0,"revalidated":true,"rev":[1,2,3]}
+## firefox E9 재실행 3회(전체 browser 시험과 동시 실행 — 부하 아래)
+### run 1: # pass 2 # fail 0 
+D4-COMPAT {"engine":"firefox","name":"bfcache-legacy","restored":false,"hello":{"doc":"ace6c66b-e0ba-42c9-b109-1fcd8209d3ed","path":"/index.html","opener":false,"navigation":"back_forward","notRestored":null},"peer":{"screen":"menu","leases":1,"raw":"{\\"v\\":4,\\"seed\\":9,\\"difficulty\\":\\"easy\\",\\"puzzle\\":\\"000080090625300008008001564306004800000130040094070006847000652013402700000000000
+D4-COMPAT {"engine":"firefox","name":"bfcache-idb","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","rev":2},"earlyWrites":0,"revalidated":true,"rev":[1,2,3]}
+### run 2: # pass 2 # fail 0 
+D4-COMPAT {"engine":"firefox","name":"bfcache-legacy","restored":false,"hello":{"doc":"eee43db5-59a0-4324-9f26-360ec90b4953","path":"/index.html","opener":false,"navigation":"back_forward","notRestored":null},"peer":{"screen":"menu","leases":1,"raw":"{\\"v\\":4,\\"seed\\":9,\\"difficulty\\":\\"easy\\",\\"puzzle\\":\\"000080090625300008008001564306004800000130040094070006847000652013402700000000000
+D4-COMPAT {"engine":"firefox","name":"bfcache-idb","restored":false,"hello":{"doc":"3079a3d4-1fd6-4c79-960f-ef0cf31eed5c","path":"/index.html","opener":false,"navigation":"back_forward","notRestored":null},"peer":{"screen":"menu","rev":2},"fresh":{"screen":"menu","writes":["idb:put","idb:put","idb:delete"]},"rev":2}
+### run 3: # pass 2 # fail 0 
+D4-COMPAT {"engine":"firefox","name":"bfcache-legacy","restored":false,"hello":{"doc":"31fe3aa7-915e-4bc8-9aff-4d12923bc0f0","path":"/index.html","opener":false,"navigation":"back_forward","notRestored":null},"peer":{"screen":"menu","leases":1,"raw":"{\\"v\\":4,\\"seed\\":9,\\"difficulty\\":\\"easy\\",\\"puzzle\\":\\"000080090625300008008001564306004800000130040094070006847000652013402700000000000
+D4-COMPAT {"engine":"firefox","name":"bfcache-idb","restored":false,"hello":{"doc":"104080ca-e43f-45be-86d0-5fd6ff2aae5e","path":"/index.html","opener":false,"navigation":"back_forward","notRestored":null},"peer":{"screen":"menu","rev":2},"fresh":{"screen":"menu","writes":["idb:put","idb:put","idb:delete"]},"rev":2}
+## chromium headed(SUDOKU_HEADED=1, Xvfb :99, 시험 코드 dad91ff + headed 스위치): # pass 14 # fail 0 
+D4-COMPAT {"engine":"chromium","name":"env","executable":"/opt/pw-browsers/chromium-1243/chrome-linux64/chrome","ua":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36","secure":true,"locks":true,"locksQuery":true,"idb":true,"databases":true,"storageManager":true,"persist":true,"broadcast":true,"abortAny":true,"notRestoredReasons":true}
+D4-COMPAT {"engine":"chromium","name":"legacy","leases":1,"cell":0,"value":"5","dbs":[],"listed":[],"idbOpensBeforeMenu":2}
+D4-COMPAT {"engine":"chromium","name":"switch","screens":["menu","menu"],"rev":[0,1,1],"restartWrites":[["idb:put","idb:put","idb:delete"],["idb:put"]],"intents":[]}
+D4-COMPAT {"engine":"chromium","name":"locks","case":"Web Locks 없음","screen":"hold","reason":"lock-unavailable","writes":0}
+D4-COMPAT {"engine":"chromium","name":"locks","case":"Web Locks request 거부","screen":"hold","reason":"lock-error","writes":0}
+D4-COMPAT {"engine":"chromium","name":"mismatch","side":"DB 외부 삭제(marker만)","done":"deleted","screen":"hold","reason":"startup-evidence","writes":0,"listed":[[],[]]}
+D4-COMPAT {"engine":"chromium","name":"mismatch","side":"marker 외부 삭제(DB만)","done":"marker-removed","screen":"hold","reason":"startup-evidence","writes":0,"listed":[["sudoku.save@1"],["sudoku.save@1"]]}
+D4-COMPAT {"engine":"chromium","name":"stale-guard","waiting":["readwrite"],"rev":[1,2],"a":{"bb0fac57-1daf-4528-a17a-498cba90101f":"committed"},"b":{"5975e7c5-0bdf-4ded-8cc6-4242409822a4":"pending"},"bAlert":"저장 충돌","intents":[{"id":"5975e7c5-0bdf-4ded-8cc6-4242409822a4","state":"pending","rev":null,"tab":"17d2ac23-97fd-4326-a6ad-484d68428b5a"}]}
+D4-COMPAT {"engine":"chromium","name":"same-attempt","waiting":["readwrite"],"rev":[1,2],"a":{"57edaf3e-7bfe-4da5-b6af-dee1e4ecb81d":"committed"},"b":{"2b9dc5b5-50ea-4c12-9ec0-4c34b73056e3":"noop"},"done":["e6"],"history":1,"wins":1,"intents":[]}
+D4-COMPAT {"engine":"chromium","name":"versionchange","upgraded":"ok","events":[],"alert":"저장 안 됨"}
+D4-COMPAT {"engine":"chromium","name":"versionchange-next","screen":"hold","reason":"startup-evidence","writes":0}
+D4-COMPAT {"engine":"chromium","name":"init-abort","case":"createObjectStore 예외(M2)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"chromium","name":"init-abort","case":"migration-source add quota(M4)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"chromium","name":"bfcache-legacy","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","leases":1,"raw":"{\\"v\\":4,\\"seed\\":9,\\"difficulty\\":\\"easy\\",\\"puzzle\\":\\"000080090625300008008001564306004800000130040094070006847000652013402700000000000\\",\\"rating\\":{\\"tier\\":1,\\"score\\":188,\\"hardest\\":\\"naked-single\\",\\"hardCount\\":47,\\"counts\\":{\\"naked-single\\":26,\\"full-house\\":21}},\\"board\\":\\"506080090625300008008001564306004800000130040094070006847000652013402700000000000\\",\\"notes\\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\\"noteDefined\\":\\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\\",\\"history\\":[[[0,0,0,0]],[[2,0,0,0]]],\\"future\\":[],\\"elapsed\\":0,\\"mistakes\\":2,\\"hints\\":0,\\"daily\\":null,\\"colors\\":\\"000000000000000000000000000000000000000000000000000000000000000000000000000000000\\",\\"custom\\":false,\\"attemptId\\":\\"e9a\\",\\"view\\":{\\"head\\":2,\\"selection\\":[2],\\"mode\\":\\"value\\",\\"multi\\":false,\\"digitFocus\\":0,\\"strip\\":false,\\"candidateMask\\":0,\\"activeColor\\":0,\\"activeDigit\\":0},\\"lastPlayedAt\\":1797920951279}"},"alert":"다시 열기","writesAfter":0,"lockRequests":["sudoku.storage"]}
+D4-COMPAT {"engine":"chromium","name":"bfcache-idb","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","rev":2},"earlyWrites":0,"revalidated":true,"rev":[1,2,3]}
+
+# D4-4B 독립 검토 후속(판정 강화 뒤) 전체 재실행 · ENGINE=chromium · 시험 코드 HEAD 781d2b7
+ok 1 - [chromium] E0 환경: 실행 파일·UA·지원 API
+ok 2 - [chromium] E1 legacy 시작과 저장: 공유 lease 하나, localStorage에 저장, DB 생성 0
+ok 3 - [chromium] E2 실제 전환 UI → IDB, 저장, 두 번 다시 열어도 같은 head(판·칸·epoch·rev·receipt)·LS 원문 불변
+ok 4 - [chromium] E3 Web Locks 없음: legacy 후보는 hold, 쓰기·DB 생성 0
+ok 5 - [chromium] E3 Web Locks request 거부: legacy 후보는 hold, 쓰기·DB 생성 0
+ok 6 - [chromium] E4 DB 외부 삭제(marker만): 다음 시작 hold, 쓰기·삭제·재생성 0
+ok 7 - [chromium] E4 marker 외부 삭제(DB만): 다음 시작 hold, 쓰기·삭제·재생성 0
+ok 8 - [chromium] E5 두 탭 stale guard: commit 1, 진 쪽 대상 작업은 저장 충돌·pending 보존, 새 ID 재실행 0
+ok 9 - [chromium] E6 같은 시도 동시 완료: committed 1 + noop 1, 이력·승수 1
+ok 10 - [chromium] E7 IDB versionchange(다른 연결이 v2로 연다): 실행 중 문서 새 head 쓰기·LS 쓰기·삭제 0, 다음 시�
+ok 11 - [chromium] E8 초기화 abort: createObjectStore 예외(M2) → DB·marker 0, localStorage 전체 원문 그대로, 다음 시작 le
+ok 12 - [chromium] E8 초기화 abort: migration-source add quota(M4) → DB·marker 0, localStorage 전체 원문 그대로, 다음 시작 
+ok 13 - [chromium] E9a BFCache legacy(Q5): 떠난 동안 lease 0·다른 탭 저장, 돌아오면 다시 열기 필요·쓰기 0 — 미복�
+ok 14 - [chromium] E9b BFCache IDB: 재검증 전 쓰기 0, 그 뒤 다른 탭 rev 위에 쓴다(다른 탭 설정 보존) — 미복귀는 
+ok 15 - L1 file:// 단일 HTML: 공개본은 localStorage로 저장, D4는 관측한 판정 그대로 기록
+ok 16 - L2 비보안 HTTP(localhost 아님): 보안 컨텍스트 아님 — 공개본·D4의 실제 시작과 저장
+ok 17 - L3 모바일 뷰포트·터치(에뮬레이션) + 방향 전환: 실제 전환 UI·터치 입력 저장, 회전 중 쓰기 0·가로
+ok 18 - L4 실제 localStorage 한도: legacy 저장 실패는 실패로 보이고 원문 그대로, 전환은 marker 쓰기 실패로 DB만
+ok 19 - L5 쿠키·사이트 데이터 차단 프로필(실제 Chromium 설정): D4는 판정(쓰기 0), 공개본은 관측한 그대로 �
+ok 20 - L6a 해법 연습 칸 완료 경쟁(같은 시도, 결정적): committed 1 + noop 1, 끝낸 시도·연습 기록 한 번, 칸은 �
+ok 21 - L6b 튜토리얼 단계 칸: 같은 판 stale guard 저장 경쟁(commit 1·충돌·pending 보존)과 같은 시도 완료 경쟁(c
+ok 22 - B1 산출물: 구 커밋·현재 공개·Pages·비공개 D4의 SHA-256, 크기, IDB 문자열
+ok 23 - B4 공개 단일 HTML·Pages 산출물: 기존 LS 권위, IDB open 0, 전환 UI 없음(실제 탭에서)
+ok 24 - B2a 협력 문서: D4 legacy 탭이 열려 있으면 전환이 거절된다(초기화 0)
+ok 25 - B2b 비협력 실제 구버전 탭: 전환을 막지 못한다 — 전환 뒤 구버전 저장은 실행 중 IDB 문서가 모르고
+ok 26 - B3a 롤백 — legacy 프로필: 구버전 → D4 → 구버전 → D4, 진행 연속·DB·marker 0
+ok 27 - B3b 롤백 — IDB 전환 프로필: 구버전은 최신 IDB를 읽지 못한다(전환 시점 LS). 구버전이 쓰면 D4 다음 �
+ok 28 - B3c 서비스 워커(공개 Pages): 구 → 새 배포 갱신, 오프라인 재실행, 갱신 실패로 오래된 캐시가 남은 �
+ok 29 - B3d 격리 시험대(D4 + 서비스 워커): IDB 전환 뒤 오프라인에서 오래된 캐시의 구 공개본이 열리면 LS에 
+# tests 29
+# pass 29
+# fail 0
+# skipped 0
+D4-COMPAT {"engine":"chromium","name":"env","executable":"/opt/pw-browsers/chromium-1243/chrome-linux64/chrome","ua":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36","secure":true,"locks":true,"locksQuery":true,"idb":true,"databases":true,"storageManager":true,"persist":true,"broadcast":true,"abortAny":true,"notRestoredReasons":true}
+D4-COMPAT {"engine":"chromium","name":"legacy","leases":1,"cell":0,"value":"5","dbs":[],"listed":[],"idbOpensBeforeMenu":2}
+D4-COMPAT {"engine":"chromium","name":"switch","cell":0,"value":["0","5","5","5"],"shown":"5","screens":["menu","menu"],"rev":[{"n":0,"tab":""},{"n":1,"tab":"72632097-288f-4893-8399-31d466efa967"},{"n":1,"tab":"72632097-288f-4893-8399-31d466efa967"},{"n":1,"tab":"72632097-288f-4893-8399-31d466efa967"}],"epoch":["23fd5be2-0011-44c2-b41e-da6c06b30788","23fd5be2-0011-44c2-b41e-da6c06b30788"],"receipt":[{"id":"cd8d40f4-afcc-4198-9606-f3462e817418","outcome":"ok"},{"id":"cd8d40f4-afcc-4198-9606-f3462e817418","outcome":"ok"},{"id":"cd8d40f4-afcc-4198-9606-f3462e817418","outcome":"ok"}],"restartWrites":[["idb:put","idb:put","idb:delete"],["idb:put","idb:put","idb:delete"]],"intents":[]}
+D4-COMPAT {"engine":"chromium","name":"locks","case":"Web Locks 없음","screen":"hold","reason":"lock-unavailable","writes":0}
+D4-COMPAT {"engine":"chromium","name":"locks","case":"Web Locks request 거부","screen":"hold","reason":"lock-error","writes":0}
+D4-COMPAT {"engine":"chromium","name":"mismatch","side":"DB 외부 삭제(marker만)","done":"deleted","screen":"hold","reason":"startup-evidence","writes":0,"listed":[[],[]]}
+D4-COMPAT {"engine":"chromium","name":"mismatch","side":"marker 외부 삭제(DB만)","done":"marker-removed","screen":"hold","reason":"startup-evidence","writes":0,"listed":[["sudoku.save@1"],["sudoku.save@1"]]}
+D4-COMPAT {"engine":"chromium","name":"stale-guard","waiting":["readwrite"],"cells":{"a":0,"b":0},"values":{"disk":"5","bMemory":"6"},"rev":[1,2],"a":{"7546dd6e-ac98-4944-a1bf-300d13634df7":"committed"},"b":{"target":"1a437030-0c82-4c6b-9acc-3cb9e5d5a16f","targetState":"pending","unrelated":[],"rerun":[]},"bAlert":"저장 충돌","intents":[{"id":"1a437030-0c82-4c6b-9acc-3cb9e5d5a16f","state":"pending","rev":null,"tab":"63a531f4-62d6-4a86-89a5-f4733e73416e"}]}
+D4-COMPAT {"engine":"chromium","name":"same-attempt","waiting":["readwrite"],"rev":[1,2],"a":{"3113c61a-b3d6-4d6c-8741-9ce4e2b6e4ce":"committed"},"b":{"84be7a5d-5d15-4741-9a6f-2fad674e9f91":"noop"},"done":["e6"],"history":1,"wins":1,"intents":[]}
+D4-COMPAT {"engine":"chromium","name":"versionchange","upgraded":"ok","events":[],"alert":"저장 안 됨"}
+D4-COMPAT {"engine":"chromium","name":"versionchange-next","screen":"hold","reason":"startup-evidence","writes":0}
+D4-COMPAT {"engine":"chromium","name":"init-abort","case":"createObjectStore 예외(M2)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"chromium","name":"init-abort","case":"migration-source add quota(M4)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"chromium","name":"bfcache-legacy","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","leases":1,"cell":2},"alert":"다시 열기","writesAfter":0,"lockRequests":["sudoku.storage"]}
+D4-COMPAT {"engine":"chromium","name":"bfcache-idb","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","rev":2,"scheme":"light"},"earlyWrites":0,"writesAfterHide":3,"revalidated":true,"rev":[1,2,3],"scheme":[null,"light","light"]}
+
+# D4-4B 독립 검토 후속(판정 강화 뒤) 전체 재실행 · ENGINE=firefox · 시험 코드 HEAD 781d2b7
+ok 1 - [firefox] E0 환경: 실행 파일·UA·지원 API
+ok 2 - [firefox] E1 legacy 시작과 저장: 공유 lease 하나, localStorage에 저장, DB 생성 0
+ok 3 - [firefox] E2 실제 전환 UI → IDB, 저장, 두 번 다시 열어도 같은 head(판·칸·epoch·rev·receipt)·LS 원문 불변
+ok 4 - [firefox] E3 Web Locks 없음: legacy 후보는 hold, 쓰기·DB 생성 0
+ok 5 - [firefox] E3 Web Locks request 거부: legacy 후보는 hold, 쓰기·DB 생성 0
+ok 6 - [firefox] E4 DB 외부 삭제(marker만): 다음 시작 hold, 쓰기·삭제·재생성 0
+ok 7 - [firefox] E4 marker 외부 삭제(DB만): 다음 시작 hold, 쓰기·삭제·재생성 0
+ok 8 - [firefox] E5 두 탭 stale guard: commit 1, 진 쪽 대상 작업은 저장 충돌·pending 보존, 새 ID 재실행 0
+ok 9 - [firefox] E6 같은 시도 동시 완료: committed 1 + noop 1, 이력·승수 1
+ok 10 - [firefox] E7 IDB versionchange(다른 연결이 v2로 연다): 실행 중 문서 새 head 쓰기·LS 쓰기·삭제 0, 다음 시작
+ok 11 - [firefox] E8 초기화 abort: createObjectStore 예외(M2) → DB·marker 0, localStorage 전체 원문 그대로, 다음 시작 leg
+ok 12 - [firefox] E8 초기화 abort: migration-source add quota(M4) → DB·marker 0, localStorage 전체 원문 그대로, 다음 시작 l
+ok 13 - [firefox] E9a BFCache legacy(Q5): 떠난 동안 lease 0·다른 탭 저장, 돌아오면 다시 열기 필요·쓰기 0 — 미복�
+ok 14 - [firefox] E9b BFCache IDB: 재검증 전 쓰기 0, 그 뒤 다른 탭 rev 위에 쓴다(다른 탭 설정 보존) — 미복귀는 �
+# tests 14
+# pass 14
+# fail 0
+# skipped 0
+D4-COMPAT {"engine":"firefox","name":"env","executable":"/tmp/claude-0/s/092908675694/scratchpad/ff/root/usr/lib/firefox/firefox","ua":"Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0","secure":true,"locks":true,"locksQuery":true,"idb":true,"databases":true,"storageManager":true,"persist":true,"broadcast":true,"abortAny":true,"notRestoredReasons":false}
+D4-COMPAT {"engine":"firefox","name":"legacy","leases":1,"cell":0,"value":"5","dbs":[],"listed":[],"idbOpensBeforeMenu":2}
+D4-COMPAT {"engine":"firefox","name":"switch","cell":0,"value":["0","5","5","5"],"shown":"5","screens":["menu","menu"],"rev":[{"n":0,"tab":""},{"n":1,"tab":"3293388a-9ac3-40ca-a410-8bb7c00e42fc"},{"n":1,"tab":"3293388a-9ac3-40ca-a410-8bb7c00e42fc"},{"n":1,"tab":"3293388a-9ac3-40ca-a410-8bb7c00e42fc"}],"epoch":["7f545c63-621b-46b5-8f06-f5d0e9df0532","7f545c63-621b-46b5-8f06-f5d0e9df0532"],"receipt":[{"id":"76f46689-a634-4622-b750-3fd1aca57d6f","outcome":"ok"},{"id":"76f46689-a634-4622-b750-3fd1aca57d6f","outcome":"ok"},{"id":"76f46689-a634-4622-b750-3fd1aca57d6f","outcome":"ok"}],"restartWrites":[[],["idb:put"]],"intents":[]}
+D4-COMPAT {"engine":"firefox","name":"locks","case":"Web Locks 없음","screen":"hold","reason":"lock-unavailable","writes":0}
+D4-COMPAT {"engine":"firefox","name":"locks","case":"Web Locks request 거부","screen":"hold","reason":"lock-error","writes":0}
+D4-COMPAT {"engine":"firefox","name":"mismatch","side":"DB 외부 삭제(marker만)","done":"deleted","screen":"hold","reason":"startup-evidence","writes":0,"listed":[[],[]]}
+D4-COMPAT {"engine":"firefox","name":"mismatch","side":"marker 외부 삭제(DB만)","done":"marker-removed","screen":"hold","reason":"startup-evidence","writes":0,"listed":[["sudoku.save@1"],["sudoku.save@1"]]}
+D4-COMPAT {"engine":"firefox","name":"stale-guard","waiting":["readwrite"],"cells":{"a":0,"b":0},"values":{"disk":"5","bMemory":"6"},"rev":[1,2],"a":{"4fcfdcf9-ee3d-4249-aa16-b3dfd7fdc6b6":"committed"},"b":{"target":"ffee8208-fb8b-43cc-8f42-6973c750f16b","targetState":"pending","unrelated":[],"rerun":[]},"bAlert":"저장 충돌","intents":[{"id":"ffee8208-fb8b-43cc-8f42-6973c750f16b","state":"pending","rev":null,"tab":"6c6df3d9-8267-499e-976d-e5d6bd6db7e9"}]}
+D4-COMPAT {"engine":"firefox","name":"same-attempt","waiting":["readwrite"],"rev":[1,2],"a":{"edbf15c9-0c46-489e-9d49-2434c6a2689b":"committed"},"b":{"493f88b3-03f8-4947-a1c8-f704b3aeb508":"noop"},"done":["e6"],"history":1,"wins":1,"intents":[]}
+D4-COMPAT {"engine":"firefox","name":"versionchange","upgraded":"ok","events":[],"alert":"저장 안 됨"}
+D4-COMPAT {"engine":"firefox","name":"versionchange-next","screen":"hold","reason":"startup-evidence","writes":0}
+D4-COMPAT {"engine":"firefox","name":"init-abort","case":"createObjectStore 예외(M2)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"firefox","name":"init-abort","case":"migration-source add quota(M4)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":[],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"firefox","name":"bfcache-legacy","restored":false,"hello":{"doc":"4affeacc-46d5-4412-9264-67ed734a39ca","path":"/index.html","opener":false,"navigation":"back_forward","notRestored":null},"peer":{"screen":"menu","leases":1,"cell":2},"fresh":{"screen":"menu","reason":null,"leases":1,"writes":[]}}
+D4-COMPAT {"engine":"firefox","name":"bfcache-idb","restored":false,"hello":{"doc":"e7392006-4786-4b06-89ba-0122a9ac5fe4","path":"/index.html","opener":false,"navigation":"back_forward","notRestored":null},"peer":{"screen":"menu","rev":2,"scheme":"light"},"fresh":{"screen":"menu","reason":null,"writes":["idb:put:intent:pending","idb:put:intent:noop","idb:delete:intent:"],"ops":{"1b03b681-618b-4f5a-9adb-aeeff0e5d5c7":"noop"}},"rev":2,"scheme":"light"}
+
+# D4-4B 독립 검토 후속(판정 강화 뒤) 전체 재실행 · ENGINE=webkitgtk · 시험 코드 HEAD 781d2b7
+ok 1 - [webkitgtk] E0 환경: 실행 파일·UA·지원 API
+ok 2 - [webkitgtk] E1 legacy 시작과 저장: 공유 lease 하나, localStorage에 저장, DB 생성 0
+ok 3 - [webkitgtk] E2 실제 전환 UI → IDB, 저장, 두 번 다시 열어도 같은 head(판·칸·epoch·rev·receipt)·LS 원문 불�
+ok 4 - [webkitgtk] E3 Web Locks 없음: legacy 후보는 hold, 쓰기·DB 생성 0
+ok 5 - [webkitgtk] E3 Web Locks request 거부: legacy 후보는 hold, 쓰기·DB 생성 0
+ok 6 - [webkitgtk] E4 DB 외부 삭제(marker만): 다음 시작 hold, 쓰기·삭제·재생성 0
+ok 7 - [webkitgtk] E4 marker 외부 삭제(DB만): 다음 시작 hold, 쓰기·삭제·재생성 0
+ok 8 - [webkitgtk] E5 두 탭 stale guard: commit 1, 진 쪽 대상 작업은 저장 충돌·pending 보존, 새 ID 재실행 0
+ok 9 - [webkitgtk] E6 같은 시도 동시 완료: committed 1 + noop 1, 이력·승수 1
+ok 10 - [webkitgtk] E7 IDB versionchange(다른 연결이 v2로 연다): 실행 중 문서 새 head 쓰기·LS 쓰기·삭제 0, 다음 시�
+ok 11 - [webkitgtk] E8 초기화 abort: createObjectStore 예외(M2) → DB·marker 0, localStorage 전체 원문 그대로, 다음 시작 l
+ok 12 - [webkitgtk] E8 초기화 abort: migration-source add quota(M4) → DB·marker 0, localStorage 전체 원문 그대로, 다음 시작
+ok 13 - [webkitgtk] E9a BFCache legacy(Q5): 떠난 동안 lease 0·다른 탭 저장, 돌아오면 다시 열기 필요·쓰기 0 — 미복
+ok 14 - [webkitgtk] E9b BFCache IDB: 재검증 전 쓰기 0, 그 뒤 다른 탭 rev 위에 쓴다(다른 탭 설정 보존) — 미복귀는
+# tests 14
+# pass 14
+# fail 0
+# skipped 0
+D4-COMPAT {"engine":"webkitgtk","name":"env","executable":"/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser","ua":"Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15","secure":true,"locks":true,"locksQuery":true,"idb":true,"databases":true,"storageManager":false,"persist":false,"broadcast":true,"abortAny":true,"notRestoredReasons":false}
+D4-COMPAT {"engine":"webkitgtk","name":"legacy","leases":1,"cell":0,"value":"5","dbs":[],"listed":["sudoku.save@0"],"idbOpensBeforeMenu":2}
+D4-COMPAT {"engine":"webkitgtk","name":"switch","cell":0,"value":["0","5","5","5"],"shown":"5","screens":["menu","menu"],"rev":[{"n":0,"tab":""},{"n":1,"tab":"fbb4694e-3134-4c63-8f3d-4728c70eaedd"},{"n":1,"tab":"fbb4694e-3134-4c63-8f3d-4728c70eaedd"},{"n":1,"tab":"fbb4694e-3134-4c63-8f3d-4728c70eaedd"}],"epoch":["ee86d57c-d642-44d2-8bba-fcd7a34d605a","ee86d57c-d642-44d2-8bba-fcd7a34d605a"],"receipt":[{"id":"3a339194-6b2e-412d-8897-7269e5cbbe62","outcome":"ok"},{"id":"3a339194-6b2e-412d-8897-7269e5cbbe62","outcome":"ok"},{"id":"3a339194-6b2e-412d-8897-7269e5cbbe62","outcome":"ok"}],"restartWrites":[[],[]],"intents":[{"id":"a3043c95-3fc3-44b2-b9eb-5119316248d3","state":"noop","rev":{"n":1,"tab":"fbb4694e-3134-4c63-8f3d-4728c70eaedd"},"tab":"73a25a70-40ab-4895-b91f-ca9e9df2c6c0"}]}
+D4-COMPAT {"engine":"webkitgtk","name":"locks","case":"Web Locks 없음","screen":"hold","reason":"lock-unavailable","writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"locks","case":"Web Locks request 거부","screen":"hold","reason":"lock-error","writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"mismatch","side":"DB 외부 삭제(marker만)","done":"deleted","screen":"hold","reason":"startup-evidence","writes":0,"listed":[[],["sudoku.save@0"]]}
+D4-COMPAT {"engine":"webkitgtk","name":"mismatch","side":"marker 외부 삭제(DB만)","done":"marker-removed","screen":"hold","reason":"timeout","writes":0,"listed":[["sudoku.save@1"],["sudoku.save@1"]]}
+D4-COMPAT {"engine":"webkitgtk","name":"stale-guard","waiting":["readwrite"],"cells":{"a":0,"b":0},"values":{"disk":"5","bMemory":"6"},"rev":[0,1],"a":{"b7c84f1e-9d6a-4bcd-9eae-dd3a5bacf678":"committed"},"b":{"target":"ea21479b-fa18-49d6-beff-28241b8d39cf","targetState":"pending","unrelated":[],"rerun":[]},"bAlert":"저장 충돌","intents":[{"id":"ea21479b-fa18-49d6-beff-28241b8d39cf","state":"pending","rev":null,"tab":"882abc22-5821-4c4e-91ab-4f30c974ce21"}]}
+D4-COMPAT {"engine":"webkitgtk","name":"same-attempt","waiting":["readwrite"],"rev":[0,1],"a":{"0850fa0f-6b95-42fa-8eb0-6733c773b33c":"committed"},"b":{"96edc32f-4643-4c8f-b92e-c0ebe00a208c":"noop"},"done":["e6"],"history":1,"wins":1,"intents":[]}
+D4-COMPAT {"engine":"webkitgtk","name":"versionchange","upgraded":"ok","events":["ev","ev","ev","ev","ev","ev"],"alert":"저장 안 됨"}
+D4-COMPAT {"engine":"webkitgtk","name":"versionchange-next","screen":"hold","reason":"startup-evidence","writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"init-abort","case":"createObjectStore 예외(M2)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":["sudoku.save@0"],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"init-abort","case":"migration-source add quota(M4)","text":"새 저장 방식을 만드는 도중에 멈췄어요. 만들어졌는지 확인하지 못했어요.읽기 전용으로 멈췄고 이 창은 더 저장하지 않아요. 저장 자료를 지우거나","aborts":[],"dbs":[],"listed":["sudoku.save@0"],"next":"menu","reason":null,"leases":1,"writes":0}
+D4-COMPAT {"engine":"webkitgtk","name":"bfcache-legacy","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","leases":1,"cell":2},"alert":"다시 열기","writesAfter":0,"lockRequests":["sudoku.storage"]}
+D4-COMPAT {"engine":"webkitgtk","name":"bfcache-idb","restored":true,"trip":["pagehide(trusted=true,persisted=true)","listener:pagehide:capture\#2","listener:pagehide:bubble\#5","pageshow(trusted=true,persisted=true)","listener:pageshow:bubble\#1","listener:pageshow:bubble\#9"],"peer":{"screen":"menu","rev":2,"scheme":"light"},"earlyWrites":0,"writesAfterHide":3,"revalidated":true,"rev":[1,2,3],"scheme":[null,"light","light"]}

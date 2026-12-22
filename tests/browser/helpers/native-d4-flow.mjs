@@ -44,7 +44,8 @@ export async function switchToIdb(run, doc) {
     return document.querySelector("#save-switch-result").textContent;
   });
   assert.match(result, /저장 방식을 바꿨어요/);
-  await doc.eval(() => document.querySelector("#save-switch-reload").click());
+  // 누르면 곧바로 새로고침된다: 명령 결과를 보낸 뒤 누른다(Firefox는 떠나는 문서의 진행 중 요청을 끊는다)
+  await doc.eval(() => void setTimeout(() => document.querySelector("#save-switch-reload").click(), 50));
   return run.doc("/index.html");
 }
 

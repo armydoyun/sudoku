@@ -14,6 +14,7 @@
     "test": "npm run test:unit && npm run test:browser",
     "test:unit": "node --test \"tests/unit/*.test.mjs\"",
     "test:browser": "node --test \"tests/browser/*.test.mjs\"",
+    "test:compat": "node --test --test-concurrency=1 \"tests/compat/*.test.mjs\"",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p tsconfig.json",

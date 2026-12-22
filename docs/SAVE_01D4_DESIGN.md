@@ -1,6 +1,6 @@
 # SAVE-01D4 — 실제 시작 통합 및 독립 검증 설계
 
-상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 병합), 1/2A 조립 실패 경계 보완(§12.6~12.7), 1/2B 조립 실패 보류의 다시 열기 보호·물린 창 경계(§12.8)** · **D4-3 브라우저 생명주기·BFCache 통합 검증(§13, PR #152 병합), 3A 안전 경계·정산 시험 보완(§13.8)** · **D4-4A 저장 경쟁·초기화 실패 안전성 검증(§14, PR #153 Draft, 제품 코드 변경 0), 독립 검수 CONDITIONAL 후속 판정 조건 강화(§14.10)** · D4-4B·D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
+상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 병합), 1/2A 조립 실패 경계 보완(§12.6~12.7), 1/2B 조립 실패 보류의 다시 열기 보호·물린 창 경계(§12.8)** · **D4-3 브라우저 생명주기·BFCache 통합 검증(§13, PR #152 병합), 3A 안전 경계·정산 시험 보완(§13.8)** · **D4-4A 저장 경쟁·초기화 실패 안전성 검증(§14, PR #153 병합, 제품 코드 변경 0), 독립 검수 CONDITIONAL 후속 판정 조건 강화(§14.10)** · **D4-4B 환경 호환성·배포 안전성 검증(§15, PR #154 Draft, 제품 코드 변경 0)** · D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
 기준 main: `cc748223f25180968df6af84e6aa7f3db5c45b81` (SAVE-01D3 / PR #148 병합)  
 선행: SAVE-01A~D3 병합 완료  
 목표: 이미 구현된 저장 엔진을 실제 제품 시작 조립과 문서 생명주기에 연결할 수 있는지, 공개 저장 권위를 비활성으로 유지한 별도 검증 산출물에서 입증한다.
@@ -613,7 +613,7 @@ A만 따로(실행 중 작업이 없는 순수 대기)는 만들지 않았다(NO
 
 제품 코드에는 전역·쿼리·플래그를 더하지 않았다.
 
-## 14. D4-4A — 실제 제품 저장 경쟁·초기화 실패 안전성 (PR #153, Draft, 보완 §14.10)
+## 14. D4-4A — 실제 제품 저장 경쟁·초기화 실패 안전성 (PR #153 병합, 보완 §14.10)
 
 범위는 D4-4A(저장 안전성)뿐이다. 환경 호환성(D4-4B)·D4-5·E는 시작하지 않았다. **제품 코드 변경 0**: 안전성 계약을 어기는 결함을 재현하지 못했다. 아래 발견은 모두 시험 결과·관측이며, 정책 결정이 필요한 것은 §14.7에 따로 모았다.
 
@@ -842,6 +842,145 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 **남은 위험(재분류하지 않음).** CP-f 한도 도달은 여전히 영구적인 저장 중단이고 정책 결정이 필요하다(§14.7-1). R10(§14.5)과 D′ 계속 뒤 승인 epoch commit(§14.7-3)도 그대로 잔여 위험·결정 사항이다. 이번 보완은 이 위험들을 안전 통과로 바꾸지 않는다.
 
 **검증(시험 코드 HEAD `a316bf7`, 제품 코드는 기준 main `e61dda9`과 같음)**: lint·typecheck·format:check 통과 · unit 673/673 · browser 520/520(전체를 한 번에, 네이티브 45 포함) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 492,451 B·IDB 문자열 0(제품 코드 변경 0) · 원자료 [d4-4a-followup.txt](evidence/save-01d4/d4-4a-followup.txt). 최종 HEAD의 CI는 PR #153에 적는다.
+
+## 15. D4-4B — 환경 호환성·배포 안전성 검증 (PR #154, Draft)
+
+기준 main `29dc04c64038829c89a87665e49ae3d5ab91bb66`(PR #153 병합, main CI 성공). 브랜치는 권장 이름(`feature/save-01d4-4b-compatibility`) 대신 세션 push 제한 브랜치 `claude/trusting-maxwell-swr94o`다. **제품 코드 변경 0**: 새 저장 프로토콜·스키마·marker·intent 형식·CP-f·R10·D′ 변경 없음. 시험(`tests/compat/` 3개 파일, 29개)·시험 도구(`native-d4.mjs` 엔진 선택, `native-d4-flow.mjs` 새로고침 클릭 지연)·문서만 더했다. 원자료와 재실행 방법은 [evidence/save-01d4](evidence/save-01d4/README.md)의 `d4-4b-*.txt`.
+
+### 15.0 검증 계획 (먼저 커밋)
+
+| 행 | 방법 | 산출물 | 판정 근거 |
+|---|---|---|---|
+| B1 구버전 산출물 | 임시 git worktree에서 `cc748223`(PR #148 병합, D4 통합 이전)의 `tools/build.mjs`로 공개·Pages 빌드. 도구 버전(package-lock) 같음을 단언 | `tests/compat/d4-versions.test.mjs` B1 | SHA-256·크기·IDB 문자열 |
+| B2 구버전·D4 공존 | 같은 origin·같은 프로필(Playwright 컨텍스트)에서 `/index.html`에 배포 산출물을 바꿔 끼운다. 실제 구버전 탭이 실제 UI로 저장 → D4 탭이 실제 전환 UI | B2a(협력 D4 탭)·B2b(비협력 구버전 탭) | marker·epoch·revision·receipt·migration-source·intent·LS 전체 원문을 시험대가 독립 대조 |
+| B3 롤백·업데이트 | 구 → D4 → 구 → D4(legacy 프로필 / IDB 전환 프로필). 공개 Pages의 서비스 워커 정상 갱신·갱신 실패(오래된 캐시)·오프라인. D4 + 서비스 워커는 격리 시험대에서만 조합 | B3a~B3d | 역마이그레이션·삭제·병합 0, 두 출처 보존, 서비스 워커 상태·캐시 이름 |
+| B4 배포 격리 | 공개 단일 HTML·Pages 산출물을 실제 탭으로 열어 IDB open 0·전환 진입 없음. 별도 hostname Pages는 확보 못 하면 NOT TESTED | B4 | 계측 기록 |
+| P1 엔진 | 같은 네이티브 에이전트(`native-d4.mjs`)를 엔진만 바꿔 띄운다(`ENGINE`=chromium·firefox·webkitgtk). 핵심 사례 E0~E9 | `tests/compat/d4-engines.test.mjs` | D4-COMPAT 진단 줄 |
+| P2 제한 환경 | file://·비보안 HTTP·모바일 에뮬레이션·실제 localStorage 한도·제한 프로필·방향 전환, 연습 칸 완료·튜토리얼 저장 경쟁(Chromium) | `tests/compat/d4-limits.test.mjs` | 관측/주입/에뮬레이션 구분 |
+
+- 관측 구분: **실제**(그 엔진·산출물이 낸 동작) · **주입**(init script 장애) · **에뮬레이션**(뷰포트·터치·호스트 매핑) · **추론**. 관측하지 않은 행은 PASS로 올리지 않는다.
+- 새 시험은 필수 CI(`npm run test:browser`, 15분 제한)에 넣지 않는다. 독립 명령 `npm run test:compat`(엔진은 `ENGINE`·`SUDOKU_FIREFOX`·`SUDOKU_WEBKITGTK`)으로 돌린다.
+
+### 15.1 실제 환경과 산출물
+
+| 항목 | 값 |
+|---|---|
+| OS·런타임 | Ubuntu 24.04.5 x86_64 컨테이너, Node v22.24.0, Playwright 1.63.0 |
+| Chromium | Chrome for Testing **159.0.8154.112** headless. Playwright로(P0·P2) · CDP 없이 직접 실행(P1) |
+| Firefox | **136.0**(Ubuntu focal deb `firefox_136.0+build3-0ubuntu0.20.04.1`, sha256 `b8d0e0cb…a842f`) — 설치 없이 풀어 `--headless --no-remote --profile <임시>`로 직접 실행. Playwright Firefox 155는 내려받기 차단(403), Playwright BiDi는 이 판과 맞지 않아(`network.addDataCollector` 미지원) 쓰지 않았다 |
+| WebKitGTK | **2.52.6** MiniBrowser(Ubuntu apt `libwebkit2gtk-4.1-0`), Xvfb `:99`, UA `Version/60.5 Safari/605.1.15`. **실제 Safari·Playwright WebKit 아님**(Playwright WebKit 26.6 내려받기 차단) |
+| origin·프로필 | 시험마다 새 임시 프로필(Playwright 컨텍스트 / 엔진 임시 디렉터리) · `127.0.0.1:<임의 포트>` 로컬 서버 · 비보안 HTTP는 `sudoku.test`→127.0.0.1 호스트 매핑 · file://는 임시 폴더. 실제 사용자 origin·공개 Pages 사용 0, 비공개 D4 산출물의 외부 배포 0 |
+| 구버전 | `cc748223f25180968df6af84e6aa7f3db5c45b81`(2026-12-14). 공개 `index.html` 489,747 B `39e8abe9…cb2f5a`(다시 빌드해도 같음), Pages `index.html` `b35e63e7…99d4d9`, `sw.js` `8e830635…212505`(캐시 `sudoku-f88728656b5b`). CI 산출물(`sudoku-cc748223…`, id 16714117095)은 저장소가 막혀 받지 못했다 — 같은 커밋의 같은 도구로 다시 빌드한 것을 썼다 |
+| 현재 | 공개 `index.html` 492,451 B `b34bc5cd…a7c5c0`(IDB 문자열 0) · Pages `index.html` 492,507 B `e89c6b9d…2d81dee`, `sw.js` `21bfd66d…482096` · 비공개 D4 548,755 B `8bd3e66d…9b6a38`(IDB 문자열 2, 전환 UI) |
+
+### 15.2 판정 행렬
+
+| 행 | 판정 | 관측 | 요지 |
+|---|---|---|---|
+| B1 구버전·현재 산출물 | **PASS** | 실제 | 해시·크기 기록. 구 공개·구 Pages·현재 공개·현재 Pages IDB 문자열 0, D4만 IDB·전환 UI |
+| B4 공개 배포 격리(localhost Pages형) | **PASS** | 실제 | 현재 공개·현재 Pages·구 공개 모두 IDB open 0·쓰기 0·전환 버튼 0·LS 저장·DB 0 |
+| B4 별도 hostname HTTPS Pages | **NOT TESTED** | — | 별도 hostname 환경 없음. 같은 origin 다른 경로는 격리가 아니므로 대신 쓰지 않았다 |
+| B2a 협력 D4 문서 공존 | **PASS** | 실제 | D4 legacy 탭이 열려 있으면 전환 거절("다른 Sudoku 창이 아직 열려 있어서…"), DB 0 |
+| B2b 비협력 구버전 탭 공존 | **CONDITIONAL** | 실제 | 구버전 탭은 lease를 쥐지 않아 **전환을 막지 못한다**(열린 채 전환 성공). 전환 뒤 구버전 탭의 `sudoku.current`·`sudoku.rev` 쓰기를 실행 중 IDB 문서는 모른다. 다음 D4 시작은 `late-legacy` hold(쓰기 0), marker·epoch·head·source·intent 불변, LS 칸 = 구버전 값, head 칸 = IDB 값(병합 0). 구버전 탭을 새로고침하면(배포 = D4) 같은 hold, LS 변화 0 |
+| B3a 롤백 — legacy 프로필 | **PASS** | 실제 | 구→D4→구→D4 모두 첫 화면, 진행 1·2·3·4 연속, LS 키 그대로, DB·marker 0 |
+| B3b 롤백 — IDB 전환 프로필 | **CONDITIONAL** | 실제 | **구버전은 IDB를 읽지 못한다**(전환 시점 LS가 보인다 — IDB에서 둔 수는 없다, 명시적 한계). 첫 화면만·판 보기만(2.5초 뒤 실제 닫기)은 LS 변화 0 → 다음 D4 첫 화면. 구버전에서 수를 두면 다음 D4는 `late-legacy` hold(쓰기 0·복구 파일 받기 포함), head·source·marker 그대로, LS에 IDB 진행 없음 — 자동 역마이그레이션·IDB 삭제·병합 0 |
+| B3c 서비스 워커(공개 Pages) | **PASS**(관찰 사항 있음) | 실제 | 정상: 온라인 새 판(network-first), 갱신 activated, 캐시 새것 하나, 오프라인 새 판, LS 진행 유지. **갱신 실패**(새 manifest 500): 새 워커 redundant, 캐시에 새(부분·고아) `sudoku-2b8cd6e949a7`와 옛 `sudoku-f88728656b5b`가 함께 남고 **오프라인은 구버전**을 연다. 다음 갱신 성공으로 회복. 공개본끼리는 같은 LS라 자료 위험 없음 |
+| B3d D4 + 서비스 워커(격리 시험대) | **CONDITIONAL** | 실제(시험대 조합) | 정상 갱신이면 오프라인도 D4. **갱신 실패로 옛 캐시가 남으면 IDB 전환 프로필에서 오프라인에 구 공개본이 열린다** → IDB 진행이 안 보이고, 둔 수는 LS에 → 온라인 D4는 `late-legacy` hold. head(1,2,0)·LS(1,0,3) 둘 다 보존. 공식 `build:d4`·Pages 분리는 그대로 두었다(시험대만 조합) |
+| P1 Chromium 159 | **PASS** 14/14 | 실제(네이티브) | E1~E9 전부. BFCache 실제 왕복(trusted·persisted) legacy·IDB 모두 복귀 |
+| P1 Firefox 136 | **PASS** E0~E8 · **CONDITIONAL** E9 | 실제(네이티브) | 14/14 통과. BFCache 복귀가 **간헐적**: 첫 행렬 실행은 legacy·IDB 복귀, 최종 실행은 둘 다 미복귀, E9 재실행 3회(부하 아래) 6번 중 1번 복귀. 복귀한 경우 재검증 전 쓰기 0·상대 rev 위 쓰기, 미복귀는 새 문서(back_forward)로 따로 기록하고 왕복 성공으로 세지 않았다 |
+| P1 WebKitGTK 2.52.6 | **PASS** 14/14 | 실제(네이티브, Safari 아님) | BFCache 왕복 복귀. `navigator.storage`·`notRestoredReasons` 없음. **차이**: 첫 업그레이드를 중단해도 `indexedDB.databases()`에 `sudoku.save@0`이 남는다(Chromium·Firefox는 없음). 제품은 `databases()`를 쓰지 않고 생성 없는 탐색이 다시 AbortError(없음)로 판정 — 분류 영향 없음 |
+| P1 Playwright Firefox 155·WebKit 26.6 | **NOT TESTED** | — | 내려받기 차단(`playwright.download.prss.microsoft.com`·`cdn.playwright.dev` 403) |
+| P1 실제 Safari(macOS·iOS) | **NOT TESTED** | — | 장비 없음 |
+| L1 file:// 단일 HTML | **PASS**(관찰 사항 있음) | 실제 | Chromium은 file://를 보안 컨텍스트로 보고 Web Locks가 있다. 공개본 저장, D4 첫 화면·전환 성공. **관찰**: Chromium의 file:// 문서는 origin 하나(`file://`)를 함께 쓴다 — 로컬 HTML 사이 저장 격리는 없다 |
+| L2 비보안 HTTP(localhost 아님) | **PASS**(D4는 UNSUPPORTED로 안전 정지) | 실제(호스트 매핑) | `isSecureContext=false`·Web Locks·`randomUUID` 없음. D4 `lock-unavailable` hold, 쓰기 0, DB 0. 공개본은 정상 저장 |
+| L3 모바일 뷰포트·터치·방향 전환 | **PASS** | 에뮬레이션 | Pixel 7·iPad Mini: 터치로 legacy·전환 UI·IDB 저장, 회전 2번 사이 쓰기 0·가로 넘침 0. 실제 기기 아님 |
+| L4 실제 localStorage 한도 | **PASS** | 실제(엔진 한도까지 다른 키로 채움) | legacy 저장 실패 → "저장 안 됨", LS 전체 원문 그대로, IDB open 0. 전환: IDB는 만들어지고 marker 쓰기가 실제 QuotaExceeded → "새 저장 방식은 만들었지만 시작 표시를 확인하지 못했어요", LS 그대로, 다음 시작 `startup-evidence` hold(쓰기 0) |
+| L5 쿠키·사이트 데이터 차단 프로필 | **PASS** | 실제(Chromium 설정) | localStorage `SecurityError`. D4 `startup-evidence` hold·쓰기 0. 공개본은 첫 화면과 "저장 안 됨" |
+| L6a 해법 연습 칸 완료 경쟁 | **PASS** | 실제(결정적 spin) | committed 1 + noop 1, rev +1, 끝낸 시도 한 번, 칸 `{next, practiced:true}`, 학습 기록 한 번, 남은 기록 0 |
+| L6b 튜토리얼 단계 칸 저장·완료 경쟁 | **PASS** | 실제(결정적 spin) | 저장: commit 1, 진 탭 pending 보존·"저장 충돌". 완료: committed 1 + noop 1, 두 탭 결과 카드, 끝낸 시도 한 번, 단계 칸 삭제, 앞 pending은 지워지지 않음 |
+| Chromium 159 headed(Xvfb) | **PASS** | 실제(화면 있는 창, `SUDOKU_HEADED=1`) | 네이티브 E0~E9 14/14(UA에 `HeadlessChrome` 없음, BFCache legacy·IDB 복귀) · P2 L1~L6 7/7. 실제 데스크톱 화면·GPU가 아니라 가상 디스플레이 |
+| D/D′ 경합의 엔진별 실행 | Chromium **PASS**(D4-4A CP-b, 네이티브) · Firefox·WebKitGTK **NOT TESTED** | — | 이번 엔진 행렬의 E9는 BFCache 왕복·재검증 경계만 본다. D′(얼어 있는 문서의 계속 쓰기)를 Firefox·WebKitGTK에서 재현하는 시험은 만들지 않았다 — 엔진의 frozen 문서·내보냄 규칙이 달라 별도 설계가 필요 |
+| private 창(시크릿) 모드 | **NOT TESTED**(근사만) | — | 모든 시험이 새 임시 프로필(Playwright 컨텍스트는 시크릿과 비슷한 일회 프로필)이지만, 브라우저의 실제 시크릿 모드 저장 정책(Firefox·Safari 사설 브라우징의 IDB 제약 등)은 실행하지 않았다. 제한 프로필은 L5(사이트 데이터 차단)로 대신 관측 |
+| 설치한 PWA·오프라인 재시작 · 실제 모바일/태블릿 | **NOT TESTED** | — | 설치 UI·기기 없음(오프라인 재시작은 B3c·B3d의 서비스 워커 경로만) |
+| 실제 IDB·디스크 quota 고갈 · 실제 `beforeunload` 대화상자 | **NOT TESTED** | — | IDB 한도는 D4-4A 주입(CP-e)만. 대화상자는 headless에서 관측 불가 |
+
+### 15.3 안전 불변식 (관측한 모든 환경)
+
+무단 fallback · stale head 덮어쓰기 · 중복 완료 집계 · 가짜 성공 표시 · 새 operation ID 자동 재실행 · hold 중 무단 쓰기 · 미확인 증거 자동 삭제 · 자동 역마이그레이션 — **모두 0**(B1~B4, P1 세 엔진, P2 L1~L6). D4-4A의 CP-f 판정·R10·D′ 계약은 바꾸지 않았다. 제품 결함 재현 0.
+
+### 15.4 결정이 필요한 사항 (사용자·조율자)
+
+1. **비협력 구버전 탭(B2b)**: 공개 활성화 때 이미 열려 있는 구버전 탭은 전환을 막지 못하고, 그 탭의 이후 쓰기는 다음 시작에 `late-legacy` hold가 된다(자료 손실 0, 사용자는 복구 창). 받아들일지, 활성화 전에 "모든 탭이 새 판을 받은 뒤" 같은 단계(예: 일정 기간 D4 legacy 배포 뒤 전환 노출)를 둘지.
+2. **롤백(B3b)**: IDB로 바꾼 사용자에게 공개 구버전을 다시 배포하면, 구버전은 IDB 진행을 보지 못하고 수를 두는 순간 다음 D4 시작이 hold다. E 이후 공개 롤백을 금지할지, IDB를 읽는(또는 marker를 보고 멈추는) 롤백 판을 둘지.
+3. **서비스 워커 갱신 정책(B3c·B3d)**: 갱신 설치가 실패하면 옛 캐시가 오프라인을 맡는다. D4를 Pages(서비스 워커)로 내기 전에, marker가 있는 프로필에서 pre-D4 번들을 열지 않게 할 방법(캐시 버전 경계 등)과 실패한 설치의 고아 캐시 처리 방침이 필요하다. 이번 작업은 정책만 드러냈고 바꾸지 않았다.
+4. **Firefox BFCache 간헐 미복귀**: 미복귀 시 새 문서로 안전하게 다시 열린다. 별도 조치 불필요로 보이나, Firefox를 대상 환경에 넣을 때 실제 데스크톱 Firefox(headed)에서 다시 볼지.
+5. 그 밖(정보): WebKitGTK의 버전 0 DB 잔여(분류 영향 없음), file:// 공유 origin, 저장소 차단 시 hold 이유가 `startup-evidence`(문구는 D3 범위).
+
+### 15.5 시험 도구 메모
+
+- 결정적 경쟁(spin)의 준비 단계에서 칸 선택은 지연 저장(`view`)을 낳는다. 가라앉히지 않으면 두 번째 탭이 그 저장 뒤에 줄을 서고, 붙잡힌 트랜잭션이 제품 기한(15초)에 스스로 중단된다(관측). L6는 1.5초 기다린 뒤 1초 조용함을 확인한다.
+- 연습·튜토리얼 판은 빈 판에서 목표 칸 하나로 끝난다(`practiceProgress`) — 경쟁 전 다른 수는 되돌린다.
+- headed: `SUDOKU_HEADED=1`이면 `tests/helpers/browser.mjs`(Playwright)와 `native-d4.mjs`(네이티브 Chromium)가 `--headless` 없이 띄운다. 기본값·CI는 그대로 headless.
+- Firefox는 떠나는 문서의 진행 중 요청을 끊어서, 전환 뒤 새로고침 버튼 클릭은 명령 응답을 보낸 다음(50 ms) 누른다(`native-d4-flow.mjs`, Chromium 기존 시험 영향 없음 — 전체 browser 통과).
+
+### 15.6 검증
+
+| 명령 | 결과 |
+|---|---|
+| `npx eslint . --max-warnings=0` · `npx tsc -p tsconfig.json` · `npx prettier --check js tools tests css` | 통과(시험 코드 HEAD `f5c159e`) |
+| `npm run test:unit` | 673/673 (fail 0) |
+| `npm run test:browser` | 520/520 (fail 0, skipped 0, 네이티브 포함, 전체를 한 번에) — `native-d4.mjs`·`native-d4-flow.mjs` 변경 뒤 기존 Chromium 시험 회귀 0 |
+| `npm run build` · `build:pages` · `build:d4` | 성공. 공개 492,451 B `b34bc5cd…a7c5c0`(D4-4A와 같은 크기, IDB 문자열 0) · Pages `index.html` 492,507 B · `sw.js` 2,116 B · D4 548,755 B |
+| `tests/compat/d4-versions.test.mjs` | 8/8 (B3b는 `f5c159e`에서 다시 1/1) |
+| `tests/compat/d4-engines.test.mjs` | chromium 14/14 · firefox 14/14 · webkitgtk 14/14 (+ Firefox E9 재실행 3회 각 2/2) |
+| `tests/compat/d4-limits.test.mjs` | 7/7 · headed(`SUDOKU_HEADED=1`, Xvfb) 7/7 |
+| `ENGINE=chromium` headed | 14/14 |
+
+필수 CI(`.github/workflows/ci.yml`)와 제한 시간은 바꾸지 않았다. `tests/compat/`는 CI가 돌리지 않는다(`npm run test:compat`).
+
+### 15.7 독립 검토 CONDITIONAL 후속 — 판정 조건 강화
+
+검토 HEAD `f1ef90d`. 제품 코드·저장 정책·서비스 워커/롤백 정책 변경 없이 시험 판정만 강화한다.
+
+| 행 | 바꾼 판정 |
+|---|---|
+| E2 | 입력 칸·값을 디스크 head 판에서 확인(입력 전 0 → 5), receipt = 그 저장의 committed operation, 두 번 다시 연 뒤 head 전체(판·rev·epoch·receipt·raw)·source·localStorage 전체 원문 동일, 다시 연 판의 같은 칸 화면 값 |
+| E5 | 진 탭(B)의 대상 작업 = B 입력 뒤 처음 준비된 operation. 입력 전 작업은 따로 분류(commit 0이어야 함). 충돌 뒤 1.5초 안에 B가 새 ID로 준비한 operation 0을 직접 단언. 디스크 판 = A 입력값, B 화면 = B 입력값, 디스크에 B 대상 작업의 pending(rev 없음, B 탭) |
+| E9 | 결과를 restored / not-restored / 실패로 나눈다. 새 문서를 확보하지 못하면 실패. 미복귀는 새 문서 ID·`back_forward`·시작 판정·쓰기(legacy 0, idb는 자기 intent 정산만 — head·localStorage·다른 키 쓰기 0, commit 0)를 단언하고 왕복 PASS로 세지 않는다. 다른 탭의 실제 저장 값(legacy 칸 값, IDB 화면 색 설정)을 두 경로 모두 대조 |
+| B3b·B2b | 복구 파일을 `readRecoveryFile`로 읽고 observedHead = 디스크 head 전체, migrationSource = 디스크 source, legacy = localStorage 원문, marker 원문, intent 수를 대조. 출처별 판 칸 값(IDB 진행은 observedHead에만, 구버전 진행은 legacy에만). 받기 전후 head·source·intent·marker·localStorage 전체 동일. B2b: 보류 문서·새로고침한 구버전 탭의 쓰기 0, intent 그대로 |
+| L3 | `rotateWrites = []` 단언, 회전 전후 IDB·localStorage 전체 동일(에뮬레이션, 실기기 아님) |
+| L6a | `normalizeSkills`·`skillOf`로 그 해법의 변화량: 독립 성공 +1·도움 성공 +0·새 예제 = 그 예제 하나, 다른 해법 변화 0. 칸 = `{ next: 판 번호 + 1, practiced: true }` |
+
+**판정 변화와 관측.** 강화 뒤 PASS/CONDITIONAL 판정은 §15.2와 같다(새 제품 결함 0). 바뀐 것은 시험이 직접 보장하는 범위다.
+
+- E5 표본(Chromium): A·B가 같은 칸(nth 0)에 5·6. 디스크 판 5, B 화면 6, B 대상 작업 1개 pending(rev 없음)·입력 전 작업 0·재실행 0, 알림 "저장 충돌". 세 엔진 같은 결과.
+- E9 표본(대상 재실행 → 전체 재실행): Chromium 복귀·복귀 → 복귀·복귀 · Firefox legacy 미복귀·IDB 복귀 → **둘 다 미복귀** · WebKitGTK 복귀·복귀 → 복귀·복귀. Firefox 복귀는 이번에도 간헐적이며 그대로 적는다. 미복귀 표본은 왕복 PASS가 아니다.
+  - Firefox legacy 미복귀: 새 문서(다른 ID, `back_forward`) `menu`·lease 1·쓰기 `[]`, 다른 탭이 저장한 칸 값 그대로.
+  - Firefox IDB 미복귀: 새 문서 `menu`, 쓰기 `intent pending → intent noop → intent delete`(자기 noop operation의 정상 시작 정산, commit 0), head rev 2(다른 탭 값) 그대로, 다른 탭이 바꾼 화면 색 `light` 그대로.
+- **WebKitGTK E9b 관측**: 첫 실행에서 재검증 읽기(`tx-complete revalidate`)가 돌아온 직후 기록(pageshow까지)에 없어 강화한 단언이 실패했다. 재검증 완료가 pageshow 뒤에 기록되는 엔진이 있어서다. 판정을 "pagehide 뒤 새 입력의 저장까지 전체 기록에서, 모든 IDB 쓰기가 재검증 완료 뒤"로 바꿨다(조건을 넓힌 것이 아니라 경계를 저장 시점까지 연장 — 새 입력의 저장이 기록 안에 있어야 한다는 단언 추가). 이후 WebKitGTK 3/3·세 엔진 통과. 제품 동작 문제가 아니다(재검증 전 쓰기 0).
+- B3b 복구 파일: observedHead 판 c0·c1·c2 = 1·2·0, legacy = 1·0·3, intent 0, 받기 전후 저장소 동일. B2b: observedHead c0·c1 = 1·0, legacy = 1·2, 보류 문서 쓰기 `[]`, 새로고침한 구버전 탭 쓰기 `[]`.
+- L3: 두 기기 모두 `rotateWrites = []`, 회전 전후 IDB·localStorage 동일(에뮬레이션).
+- L6a: 도감 연습 `full-house` 독립 성공 +1·도움 성공 +0·새 예제 1개, 칸 `{ next: 2, practiced: true }`.
+
+**변이 검사(11개 모두 기대 단언으로 실패, 되돌림 확인)** — [`d4-4b-mutations.txt`](evidence/save-01d4/d4-4b-mutations.txt): E2 입력값·다시 연 뒤 head 되돌림, E5 새 ID 재실행 주입, E9 미복귀인데 새 문서 없음·미복귀 새 문서의 쓰기(Firefox 실제 미복귀 경로), B3b legacy에 옛 LS·출처 바꿔치기, B2b 보류 탭 쓰기, L3 회전 중 쓰기, L6a 이중 집계·다음 판 번호(제품 코드 임시 변이, 되돌림). 첫 회 Chromium 미복귀 유도(unload 처리기)는 Chromium이 그래도 복귀시켜 표본에서 뺐다.
+
+**간헐 실패 기록(원인 미확정).** `dad91ff` CI `test (browser)`([job](https://github.com/armydoyun/sudoku/actions/runs/50989026568/job/157414883749))에서 이 PR이 바꾸지 않은 `tests/browser/save-recovery-file.test.mjs:580`(`file.marker.problem` 기대 `marker-changed`, 실제 `undefined`)이 한 번 실패했다. 다음 HEAD CI·로컬 단독 5/5·전체 520/520은 통과했다. 앞서 PR 본문에 적은 "탭 간 localStorage 전파 시점" 추정은 근거가 없다(이 시험은 같은 페이지에서 쓴다) — 철회하고 **원인 미확정**으로 둔다. 시험은 바꾸거나 완화하지 않았다. 재현 시도: 그 시험만 단독 10회 10/10, 4개 동시 실행 3회 12/12 통과 — 재현 0, 원인 미확정 그대로.
+
+**검증(후속)** — 필수 검사와 호환성 시험을 나눈다.
+
+| 구분 | 명령 | 결과 |
+|---|---|---|
+| 필수 | `npx eslint . --max-warnings=0` · `npx tsc -p tsconfig.json` · `npx prettier --check js tools tests css` | 통과 |
+| 필수 | `npm run test:unit` | 673/673 |
+| 필수 | `npm run test:browser` | 520/520 (fail 0) |
+| 필수 | `npm run build` · `build:pages` · `build:d4` | 성공, 산출물 해시 §15.1과 같음(공개 `b34bc5cd…`, Pages `e89c6b9d…`·`sw.js` `21bfd66d…`, D4 `8bd3e66d…`) — 제품 변경 0 |
+| 호환성(CI 밖) | 대상: `ENGINE=… --test-name-pattern="E2\|E5\|E6\|E9"` | chromium 5/5 · firefox 5/5 · webkitgtk 4/5 → E9b 경계 보정 뒤 E9b 3/3 |
+| 호환성(CI 밖) | 대상: versions `B2b\|B3b` · limits `L3\|L6a` (Playwright Chromium) | 2/2 · 2/2 |
+| 호환성(CI 밖) | 전체: `ENGINE=chromium` engines+versions+limits · `ENGINE=firefox` engines · `ENGINE=webkitgtk` engines | 29/29 · 14/14 · 14/14 (skip 0) |
+| 변이 | `d4-4b-mutations.txt` | 11/11 거부 |
+
+**이번 후속에서 하지 않은 것(NOT TESTED 유지)**: 별도 hostname HTTPS Pages · 실제 Safari·모바일 기기 · 설치한 PWA · Firefox·WebKitGTK의 D′ 경합.
+
 
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8

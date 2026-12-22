@@ -8,9 +8,9 @@ export const chromiumPath = chromium => {
   return ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find(f => fs.existsSync(f));
 };
 
-/** @param {import("playwright").BrowserType} chromium */
+/** SUDOKU_HEADED=1이면 화면 있는 창(DISPLAY 필요, 예: Xvfb). 기본·CI는 headless @param {import("playwright").BrowserType} chromium */
 export const launchOptions = chromium => ({
-  headless: true,
+  headless: process.env.SUDOKU_HEADED !== "1",
   executablePath: chromiumPath(chromium),
   args: ["--no-sandbox"],
 });
