@@ -660,7 +660,8 @@ export function readDbInPage(name) {
       const keys = store.getAllKeys();
       const values = store.getAll();
       tx.oncomplete = () => {
-        /** @type {any} */ ((window).__rawClose ?? db.close).call(db);
+        const w = /** @type {any} */ (window);
+        (w.__rawClose ?? db.close).call(db);
         const all = Object.fromEntries(keys.result.map((k, i) => [String(k), values.result[i]]));
         resolve({
           head: all.head ?? null,
