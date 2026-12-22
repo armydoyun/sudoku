@@ -7,6 +7,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
+import { serializeGame } from "../../js/core/game.js";
+import { generatePractice } from "../../js/core/practice.js";
+import { TUTORIAL } from "../../js/core/tutorial.js";
 import * as P from "./helpers/d4-product.mjs";
 
 const env = P.d4Suite("save-d4-race");
@@ -343,6 +346,55 @@ test("CP-a 서로 다른 전환(결정적): 설정 변경 ↔ 완료(기록·이
   assert.equal(P.parse(disk.head.raw["sudoku.records"]).levels.easy.wins, 1);
   assert.deepEqual(errors, []);
   record(t, "transitions", { rev: [base.head.rev.n, disk.head.rev.n], a: opsA, b: opsB });
+});
+
+test("CP-a 서로 다른 전환(결정적): 해법 연습 칸 저장 ↔ 다른 탭의 현재 판 저장이 서로를 지우지 않는다(두 방향)", async t => {
+  const { technique } = TUTORIAL[0];
+  const practice = generatePractice(technique, 123456);
+  const key = `sudoku.practice.${technique}`;
+  const practiceCells = practice.puzzle.flatMap((d, i) => (d ? [] : [i])).slice(0, 2);
+  const currentCells = P.emptyCells(9, 2);
+  const { labPage, a, b, errors } = await twoTabs(t, {
+    "sudoku.current": P.plainGame(9, "mix-p"),
+    [key]: JSON.stringify({ ...serializeGame(practice), practiced: false }),
+  });
+  await a.locator("#open-glossary").click();
+  await a.locator(`#glossary [data-technique="${technique}"]`).click();
+  await a.locator("#technique-practice").click();
+  await a.locator('body[data-screen="play"]').waitFor();
+  await a.locator(".board-wrap:not(.is-loading) .cell.is-given").first().waitFor();
+  await P.continueGame(b);
+  await settled(a, b);
+  const base = await P.readDb(labPage);
+  const ma = await P.mark(a);
+  const mb = await P.mark(b);
+  // (1) 연습 칸(A)이 커밋 전인 동안 현재 판(B) (2) 반대 방향
+  await interleave(
+    a,
+    b,
+    () => P.enterAt(a, practiceCells[0], 5),
+    () => P.enterAt(b, currentCells[0], 5)
+  );
+  await settled(a, b);
+  await interleave(
+    b,
+    a,
+    () => P.enterAt(b, currentCells[1], 6),
+    () => P.enterAt(a, practiceCells[1], 6)
+  );
+  await settled(a, b);
+  const disk = await P.readDb(labPage);
+  const opsA = opsOf(await P.since(a, ma));
+  const opsB = opsOf(await P.since(b, mb));
+  const committed = invariants(base, disk, opsA, opsB);
+  assert.equal(committed.length, 4, "네 저장 모두 커밋");
+  const saved = P.parse(disk.head.raw[key]).board;
+  const current = P.parse(disk.head.raw["sudoku.current"]).board;
+  assert.deepEqual([saved[practiceCells[0]], saved[practiceCells[1]]], ["5", "6"], "연습 칸의 두 입력");
+  assert.deepEqual([current[currentCells[0]], current[currentCells[1]]], ["5", "6"], "현재 판의 두 입력");
+  assert.equal(P.parse(disk.head.raw["sudoku.current"]).attemptId, "mix-p", "현재 판은 연습 판으로 바뀌지 않는다");
+  assert.deepEqual(errors, []);
+  record(t, "practice-slot", { rev: [base.head.rev.n, disk.head.rev.n], a: opsA, b: opsB });
 });
 
 // ───────── 5. 일반 백업 가져오기와 다른 탭의 저장 ─────────
