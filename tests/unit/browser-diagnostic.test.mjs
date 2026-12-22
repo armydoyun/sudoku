@@ -45,7 +45,10 @@ writeFileSync(
   join(fixture, "tests/browser/failure.test.mjs"),
   `import { test } from "node:test";
 test("failure", () => { throw new Error("fixture failure"); });
-test("cancelled", () => new Promise(() => {}));
+const controller = new AbortController();
+test("cancelled", { signal: controller.signal }, async () => {
+  controller.abort(new Error("fixture cancelled"));
+});
 test("timeout", { timeout: 30 }, async () => {
   await new Promise(resolve => setTimeout(resolve, 80));
 });
@@ -117,7 +120,7 @@ test("browser diagnostic fails when no runnable test matches", () => {
 test("browser diagnostic propagates failures, cancellation and timeouts", () => {
   for (const [name, detail] of [
     ["failure", /fixture failure/],
-    ["cancelled", /cancelledByParent/],
+    ["cancelled", /fixture cancelled/],
     ["timeout", /testTimeoutFailure/],
   ]) {
     const result = diagnostic("failure.test.mjs", name);
