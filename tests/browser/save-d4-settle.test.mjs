@@ -307,7 +307,9 @@ for (const state of MATRIX)
         assertNativeTrip(events);
         const hide = index(events, isEv("pagehide"));
         const show = events.find(isEv("pageshow"));
-        const after = classifyAfterReturn(events, hide);
+        // 트랜잭션 출처는 상태를 만든 때부터의 기록으로 가른다(막힌 head 요청은 왕복 표시 전에 시작했다)
+        const whole = await since(a, start);
+        const after = classifyAfterReturn(whole, index(whole, isEv("pagehide")));
         assert.deepEqual(
           after.newPrepares,
           [],
@@ -315,7 +317,6 @@ for (const state of MATRIX)
         );
         assert.equal(after.newHeadWrites, 0, "돌아온 뒤 새 head 트랜잭션 0(접수된 작업을 스스로 정산하지 않는다)");
         const shown = await status(a);
-        const whole = await since(a, start);
         Object.assign(record, {
           trip: { trusted: show.detail.trusted, persisted: show.detail.persisted },
           observed: {
