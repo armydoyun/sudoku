@@ -15,7 +15,7 @@ for (const file of ["browser-diagnostic.mjs", "browser-manifest.mjs"]) {
 }
 writeFileSync(
   join(fixture, "tools/browser-groups.json"),
-  JSON.stringify({ fixture: ["sample.test.mjs", "failure.test.mjs"] })
+  JSON.stringify({ fixture: ["sample.test.mjs", "failure.test.mjs", "async-setup.test.mjs"] })
 );
 writeFileSync(
   join(fixture, "tests/browser/sample.test.mjs"),
@@ -27,6 +27,18 @@ describe("그룹", () => {
   test("건너뜀", { skip: true }, () => {});
   test("미완료", { todo: true }, () => {});
 });
+`
+);
+writeFileSync(
+  join(fixture, "tests/browser/async-setup.test.mjs"),
+  `import { after, before, test } from "node:test";
+let handle;
+before(async () => {
+  await new Promise(resolve => setTimeout(resolve, 30));
+  handle = setInterval(() => {}, 60_000);
+});
+after(() => clearInterval(handle));
+test("real test", () => {});
 `
 );
 writeFileSync(
@@ -43,6 +55,8 @@ test.after(() => rmSync(fixture, { recursive: true, force: true }));
 
 function diagnostic(file, name) {
   const env = { ...process.env, BROWSER_FILE: file, BROWSER_TEST_NAME: name };
+  // Launch the diagnostic as a standalone process, like the workflow step.
+  delete env.NODE_TEST_CONTEXT;
   if (name === undefined) delete env.BROWSER_TEST_NAME;
   const result = spawnSync(process.execPath, ["tools/browser-diagnostic.mjs"], {
     cwd: fixture,
@@ -95,6 +109,9 @@ test("browser diagnostic fails when no runnable test matches", () => {
     assert.equal(result.status, 1, name);
     assert.match(result.stderr, /No runnable browser tests matched/);
   }
+  const asyncSetup = diagnostic("async-setup.test.mjs", "missing");
+  assert.equal(asyncSetup.status, 1);
+  assert.match(asyncSetup.stderr, /No runnable browser tests matched/);
 });
 
 test("browser diagnostic propagates failures, cancellation and timeouts", () => {

@@ -14,7 +14,8 @@ if (!Object.values(groups).some(files => files.includes(filename))) {
 } else {
   const file = resolve(root, "tests/browser", filename);
   const testNamePatterns = name ? new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) : undefined;
-  const tests = run({ files: [file], cwd: root, testNamePatterns });
+  // Node 22 can finish a zero-match run before an async setup hook finishes.
+  const tests = run({ files: [file], cwd: root, testNamePatterns, forceExit: Boolean(testNamePatterns) });
   let fileSummary;
   let runSummary;
 
