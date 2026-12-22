@@ -1,0 +1,44 @@
+{
+  "gameplay-and-pages": [
+    "convenience.test.mjs",
+    "cycle.test.mjs",
+    "home.test.mjs",
+    "lifecycle.test.mjs",
+    "pages.test.mjs",
+    "play-render.test.mjs",
+    "play.test.mjs",
+    "progress.test.mjs",
+    "source-pages.test.mjs",
+    "storage.test.mjs"
+  ],
+  "learning-and-ui": [
+    "dialog-layout.test.mjs",
+    "hint-scene.test.mjs",
+    "hint.test.mjs",
+    "layout.test.mjs",
+    "learning-flows.test.mjs",
+    "learning.test.mjs",
+    "save-surfaces.test.mjs",
+    "save-ux.test.mjs"
+  ],
+  "d4-startup-and-lifecycle": [
+    "save-d4-faults.test.mjs",
+    "save-d4-init.test.mjs",
+    "save-d4-lifecycle.test.mjs",
+    "save-d4-race.test.mjs",
+    "save-d4.test.mjs"
+  ],
+  "save-authority-and-recovery": [
+    "save-authority.test.mjs",
+    "save-d4-native-race.test.mjs",
+    "save-d4-settle.test.mjs",
+    "save-evidence-followup.test.mjs",
+    "save-evidence.test.mjs",
+    "save-migration.test.mjs",
+    "save-product-sync.test.mjs",
+    "save-public.test.mjs",
+    "save-recovery-file.test.mjs",
+    "save-recovery.test.mjs",
+    "save-switch.test.mjs"
+  ]
+}
