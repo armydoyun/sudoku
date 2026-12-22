@@ -49,6 +49,8 @@ ENGINE=chromium node --test --test-reporter=tap tests/compat/d4-engines.test.mjs
 ENGINE=firefox SUDOKU_FIREFOX=/path/to/firefox node --test --test-reporter=tap tests/compat/d4-engines.test.mjs > e-firefox.tap
 ENGINE=webkitgtk SUDOKU_WEBKITGTK=/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser DISPLAY=:99 node --test --test-reporter=tap tests/compat/d4-engines.test.mjs > e-webkitgtk.tap
 grep -o "D4-COMPAT.*" e-*.tap   # D4-VERSION · D4-LIMIT도 같은 방식
+# headed Chromium: 화면(예: Xvfb :99)을 띄우고 SUDOKU_HEADED=1을 더한다
+DISPLAY=:99 SUDOKU_HEADED=1 ENGINE=chromium node --test --test-reporter=tap tests/compat/d4-engines.test.mjs > e-chromium-headed.tap
 ```
 
 - Firefox 136: Playwright 내려받기가 막혀 Ubuntu focal 저장소의 `firefox_136.0+build3-0ubuntu0.20.04.1_amd64.deb`(sha256 `b8d0e0cb0f9aad8f264427400ee12bd9791601df4135a6f257e0449f495a842f`)를 `dpkg-deb -x`로 풀어 `usr/lib/firefox/firefox`를 썼다(설치 없음). 시험이 임시 프로필에 `user.js`(팝업·창 닫기 허용, 원격 설정 끔)를 쓴다.

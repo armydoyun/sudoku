@@ -898,7 +898,10 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 | L5 쿠키·사이트 데이터 차단 프로필 | **PASS** | 실제(Chromium 설정) | localStorage `SecurityError`. D4 `startup-evidence` hold·쓰기 0. 공개본은 첫 화면과 "저장 안 됨" |
 | L6a 해법 연습 칸 완료 경쟁 | **PASS** | 실제(결정적 spin) | committed 1 + noop 1, rev +1, 끝낸 시도 한 번, 칸 `{next, practiced:true}`, 학습 기록 한 번, 남은 기록 0 |
 | L6b 튜토리얼 단계 칸 저장·완료 경쟁 | **PASS** | 실제(결정적 spin) | 저장: commit 1, 진 탭 pending 보존·"저장 충돌". 완료: committed 1 + noop 1, 두 탭 결과 카드, 끝낸 시도 한 번, 단계 칸 삭제, 앞 pending은 지워지지 않음 |
-| Chromium headed · 설치한 PWA·오프라인 재시작 · 실제 모바일/태블릿 | **NOT TESTED** | — | 화면 있는 브라우저·설치 UI·기기 없음(오프라인 재시작은 B3c·B3d의 서비스 워커 경로만) |
+| Chromium 159 headed(Xvfb) | **PASS** | 실제(화면 있는 창, `SUDOKU_HEADED=1`) | 네이티브 E0~E9 14/14(UA에 `HeadlessChrome` 없음, BFCache legacy·IDB 복귀) · P2 L1~L6 7/7. 실제 데스크톱 화면·GPU가 아니라 가상 디스플레이 |
+| D/D′ 경합의 엔진별 실행 | Chromium **PASS**(D4-4A CP-b, 네이티브) · Firefox·WebKitGTK **NOT TESTED** | — | 이번 엔진 행렬의 E9는 BFCache 왕복·재검증 경계만 본다. D′(얼어 있는 문서의 계속 쓰기)를 Firefox·WebKitGTK에서 재현하는 시험은 만들지 않았다 — 엔진의 frozen 문서·내보냄 규칙이 달라 별도 설계가 필요 |
+| private 창(시크릿) 모드 | **NOT TESTED**(근사만) | — | 모든 시험이 새 임시 프로필(Playwright 컨텍스트는 시크릿과 비슷한 일회 프로필)이지만, 브라우저의 실제 시크릿 모드 저장 정책(Firefox·Safari 사설 브라우징의 IDB 제약 등)은 실행하지 않았다. 제한 프로필은 L5(사이트 데이터 차단)로 대신 관측 |
+| 설치한 PWA·오프라인 재시작 · 실제 모바일/태블릿 | **NOT TESTED** | — | 설치 UI·기기 없음(오프라인 재시작은 B3c·B3d의 서비스 워커 경로만) |
 | 실제 IDB·디스크 quota 고갈 · 실제 `beforeunload` 대화상자 | **NOT TESTED** | — | IDB 한도는 D4-4A 주입(CP-e)만. 대화상자는 headless에서 관측 불가 |
 
 ### 15.3 안전 불변식 (관측한 모든 환경)
@@ -917,6 +920,7 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 
 - 결정적 경쟁(spin)의 준비 단계에서 칸 선택은 지연 저장(`view`)을 낳는다. 가라앉히지 않으면 두 번째 탭이 그 저장 뒤에 줄을 서고, 붙잡힌 트랜잭션이 제품 기한(15초)에 스스로 중단된다(관측). L6는 1.5초 기다린 뒤 1초 조용함을 확인한다.
 - 연습·튜토리얼 판은 빈 판에서 목표 칸 하나로 끝난다(`practiceProgress`) — 경쟁 전 다른 수는 되돌린다.
+- headed: `SUDOKU_HEADED=1`이면 `tests/helpers/browser.mjs`(Playwright)와 `native-d4.mjs`(네이티브 Chromium)가 `--headless` 없이 띄운다. 기본값·CI는 그대로 headless.
 - Firefox는 떠나는 문서의 진행 중 요청을 끊어서, 전환 뒤 새로고침 버튼 클릭은 명령 응답을 보낸 다음(50 ms) 누른다(`native-d4-flow.mjs`, Chromium 기존 시험 영향 없음 — 전체 browser 통과).
 
 ### 15.6 검증
@@ -929,7 +933,8 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 | `npm run build` · `build:pages` · `build:d4` | 성공. 공개 492,451 B `b34bc5cd…a7c5c0`(D4-4A와 같은 크기, IDB 문자열 0) · Pages `index.html` 492,507 B · `sw.js` 2,116 B · D4 548,755 B |
 | `tests/compat/d4-versions.test.mjs` | 8/8 (B3b는 `f5c159e`에서 다시 1/1) |
 | `tests/compat/d4-engines.test.mjs` | chromium 14/14 · firefox 14/14 · webkitgtk 14/14 (+ Firefox E9 재실행 3회 각 2/2) |
-| `tests/compat/d4-limits.test.mjs` | 7/7 |
+| `tests/compat/d4-limits.test.mjs` | 7/7 · headed(`SUDOKU_HEADED=1`, Xvfb) 7/7 |
+| `ENGINE=chromium` headed | 14/14 |
 
 필수 CI(`.github/workflows/ci.yml`)와 제한 시간은 바꾸지 않았다. `tests/compat/`는 CI가 돌리지 않는다(`npm run test:compat`).
 

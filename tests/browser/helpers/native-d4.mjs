@@ -579,7 +579,8 @@ export class Run {
     this.process = spawn(
       this.env.executable,
       [
-        "--headless",
+        // SUDOKU_HEADED=1: 화면 있는 Chromium(DISPLAY 필요, 예: Xvfb). 기본·CI는 headless
+        ...(process.env.SUDOKU_HEADED === "1" ? [] : ["--headless"]),
         "--no-sandbox",
         "--disable-dev-shm-usage",
         "--disable-popup-blocking",

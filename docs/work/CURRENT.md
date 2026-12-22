@@ -10,7 +10,8 @@
 | 서비스 워커 | 공개 Pages 정상 갱신·오프라인 PASS. 갱신 실패 시 옛 캐시가 오프라인을 맡고 고아 부분 캐시가 남음. D4+서비스 워커 격리 시험대: 옛 캐시의 구 공개본이 IDB 프로필에서 열려 LS에 씀 → D4 hold(CONDITIONAL, 정책 필요) |
 | P1 엔진 | Chromium 159 14/14 · Firefox 136 14/14(BFCache 복귀 간헐 — E9 CONDITIONAL) · WebKitGTK 2.52.6 14/14(Safari 아님, 버전 0 DB 잔여 — 분류 영향 없음). Playwright Firefox·WebKit은 내려받기 차단으로 NOT TESTED |
 | P2 | file:// · 비보안 HTTP(D4 `lock-unavailable` 안전 정지) · 모바일 에뮬레이션·회전 · 실제 LS 한도 · 사이트 데이터 차단 · 연습 칸 완료 경쟁 · 튜토리얼 저장·완료 경쟁 — 7/7 |
-| NOT TESTED | 별도 hostname HTTPS Pages · 실제 Safari·모바일·태블릿 · 설치한 PWA · headed · 실제 IDB/디스크 quota · `beforeunload` 대화상자 |
+| headed | Chromium 159 headed(Xvfb) 네이티브 14/14 · P2 7/7 |
+| NOT TESTED | 별도 hostname HTTPS Pages · 실제 Safari·모바일·태블릿 · 설치한 PWA · 실제 시크릿 모드 · Firefox·WebKitGTK의 D′ 경합 · 실제 IDB/디스크 quota · `beforeunload` 대화상자 · Playwright Firefox·WebKit |
 | 검증 | 아래 §15.6 값과 같음(시험 코드 HEAD는 PR 본문) |
 | 다음 | 조율자 검토: §15.4 결정 1~5(비협력 구버전 탭, 롤백 금지 여부, 서비스 워커 갱신 정책, Firefox 재확인). D4-5·E는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | 공개 저장 권위 활성화 · CP-f 복구 기능 · R10·D′ 프로토콜 · marker/schema/intent 형식 · 자동 만료·증거 삭제·한도 확대 |
