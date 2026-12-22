@@ -35,16 +35,49 @@ jobs:
       - name: Type check (JSDoc)
         run: npm run typecheck
 
-  # unit    Node만으로 도는 코어(생성·풀이·판정)·빌드 도구 테스트
-  # browser 한 파일 배포본을 실제 Chromium으로 열어 보는 테스트
-  test:
-    name: test (${{ matrix.suite }})
+  # Node만으로 도는 코어(생성·풀이·판정)·빌드 도구 테스트
+  unit:
+    name: test (unit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install tools
+        run: npm ci --no-audit --no-fund
+      - name: Run unit tests
+        run: npm run test:unit
+
+  browser-plan:
+    name: browser test coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      groups: ${{ steps.plan.outputs.groups }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Validate browser groups and create matrix
+        id: plan
+        run: |
+          groups="$(node tools/browser-groups.mjs --matrix)"
+          echo "groups=$groups" >> "$GITHUB_OUTPUT"
+
+  # 파일별 실행 방식은 유지하고, 그룹마다 독립 러너에서 Chromium을 실행한다.
+  browser:
+    name: test (browser / ${{ matrix.group }})
+    needs: browser-plan
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, browser]
+        group: ${{ fromJSON(needs.browser-plan.outputs.groups) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -56,14 +89,12 @@ jobs:
 
       # Chromium 내려받기는 Playwright 버전(lock 파일)이 같으면 캐시에서 꺼낸다. 시스템 라이브러리는 매번 설치한다.
       - name: Cache Playwright browsers
-        if: matrix.suite == 'browser'
         id: pw-cache
         uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium
-        if: matrix.suite == 'browser'
         run: |
           if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
             npx playwright install-deps chromium
@@ -71,13 +102,15 @@ jobs:
             npx playwright install --with-deps chromium
           fi
 
-      - name: Run ${{ matrix.suite }} tests
-        run: npm run test:${{ matrix.suite }}
+      - name: Run browser group
+        env:
+          BROWSER_GROUP: ${{ matrix.group }}
+        run: node tools/browser-groups.mjs "$BROWSER_GROUP"
 
   # lint와 테스트가 모두 통과하면 한 파일짜리 배포본을 만들어 실행 페이지의 Artifacts에 올린다.
   # 이름에 커밋 SHA를 붙여 어느 소스에서 만든 파일인지 알 수 있게 한다.
   build:
-    needs: [lint, test]
+    needs: [lint, unit, browser-plan, browser]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -106,13 +139,15 @@ jobs:
   all-checks:
     name: all checks pass
     if: always()
-    needs: [lint, test, build]
+    needs: [lint, unit, browser-plan, browser, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Every required job succeeded
         run: |
-          echo "lint=${{ needs.lint.result }} test=${{ needs.test.result }} build=${{ needs.build.result }}"
+          echo "lint=${{ needs.lint.result }} unit=${{ needs.unit.result }} browser-plan=${{ needs.browser-plan.result }} browser=${{ needs.browser.result }} build=${{ needs.build.result }}"
           test "${{ needs.lint.result }}" = success
-          test "${{ needs.test.result }}" = success
+          test "${{ needs.unit.result }}" = success
+          test "${{ needs.browser-plan.result }}" = success
+          test "${{ needs.browser.result }}" = success
           test "${{ needs.build.result }}" = success
