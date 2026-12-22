@@ -10,7 +10,7 @@
  *   kind?: string,
  *   status?: "clean" | "dirty" | "failed" | "conflict",
  *   detail?: { unconfirmed: boolean, reload: "authority" | "evidence" | null, revalidating: boolean, cause: string | null } | null,
- *   hold?: "mismatch" | "inaccessible" | "stalled" | "assembly" | null,
+ *   hold?: "mismatch" | "inaccessible" | "stalled" | "assembly" | "revoked" | null,
  * }} SaveInput
  * @typedef {{
  *   key: string, title: string, label: string, detail: string, alert: boolean,
@@ -138,6 +138,14 @@ const HOLD = {
     label: "저장 멈춤",
     detail:
       "저장 자료를 확인한 뒤 화면을 준비하다가 오류가 나서 멈췄어요. 이 창에서는 판을 열거나 새로 저장하지 않아요. 이 창에만 남은 진행이 있을 수 있으니 먼저 복구 파일을 받아 두세요. 그 뒤 다시 열어 주세요.",
+    actions: ["recovery", "reload"],
+  },
+  // 옛 방식(legacy)으로 시작한 비공개 검증 문서가 pagehide에서 저장 권한(lease)을 내려놓았다(SAVE-01D4 D4-3, Q5). 판 세션과 메모리는 남아 있지만
+  // 이 문서는 다시 저장하지 않는다 — 그 사이 다른 창이 저장했을 수 있고, 권한은 새 문서의 시작 판정으로만 다시 얻는다. 다시 저장·인수는 내지 않는다
+  revoked: {
+    title: "다시 열어야 저장할 수 있어요",
+    label: "다시 열기",
+    detail: `이 창은 다른 페이지로 넘어가면서 저장 권한을 내려놓았어요. 그 사이 다른 Sudoku 창이 저장했을 수 있어서 이 창은 다시 저장하지 않아요. 이 창에만 남은 진행은 먼저 복구 파일로 받아 두고, 그 뒤 다시 열어 주세요. ${PROGRESS_NOTE}`,
     actions: ["recovery", "reload"],
   },
 };

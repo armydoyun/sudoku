@@ -26,7 +26,11 @@ import { KEYS, parseStored } from "./storage.js";
 /** @typedef {<T>(plan: Plan<T>, settle?: SettleTransition<T>) => Promise<TransactionResult<T>>} Transaction */
 /** @typedef {(transact: Transaction) => WriteResult | Promise<WriteResult>} SaveJob */
 /** @typedef {Pick<Storage, "getItem" | "setItem" | "removeItem">} Area */
-/** @typedef {{ request: (name: string, callback: () => unknown) => Promise<unknown> }} Locks */
+/**
+ * 협력 문서(writeLease)만 signal을 넘긴다(navigator.locks의 옵션 형태). 공개 store는 두 인자 형태만 쓴다
+ * @typedef {{ request: ((name: string, callback: () => unknown) => Promise<unknown>) &
+ *   ((name: string, options: { signal: AbortSignal }, callback: () => unknown) => Promise<unknown>) }} Locks
+ */
 /**
  * 전환 계획: 저장소의 지금 값을 읽어 쓸 값을 정한다. null이면 아무것도 쓰지 않는다
  * @template T
@@ -294,8 +298,12 @@ export const createStore = ({ area, locks = null, tab, writeLease }) => {
     let run;
     const onLockFailure = () => (writeLease ? { result: /** @type {WriteResult} */ ("failed"), value: null } : job());
     try {
+      // 협력 문서(writeLease): 권한을 거둔 뒤에는 잠금을 요청하지도, 기다리던 요청을 이어가지도 않는다(signal). 거둔 문서가 쓰지도 못할 잠금을
+      // 쥔 채 BFCache에 얼면 다른 탭의 저장이 그 잠금을 기다린다(SAVE-01D4 D4-3 — Chromium은 그 문서를 BFCache에서 내쫓는다). 공개 store는 그대로다
       run = locks
-        ? /** @type {Promise<any>} */ (locks.request(LOCK_NAME, job)).catch(onLockFailure)
+        ? /** @type {Promise<any>} */ (
+            writeLease ? locks.request(LOCK_NAME, { signal: writeLease }, job) : locks.request(LOCK_NAME, job)
+          ).catch(onLockFailure)
         : Promise.resolve(onLockFailure());
     } catch {
       run = Promise.resolve(onLockFailure());

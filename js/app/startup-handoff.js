@@ -18,14 +18,15 @@
  * 두 콜백은 비공개 entry가 만든 최소 손잡이다 — main.js는 복구·전환 모듈을 직접 가져오지 않는다. main.js는 조립 순서대로 부른다:
  * - recovery: 세션을 만든 바로 뒤. 복구 파일 받기 함수를 돌려받는다. entry는 이때 받은 세션으로, 이 뒤 조립이 실패하면
  *   세션을 닫고(leave) 메모리를 복구 자료에 담는다(SAVE-01D4 P1-8).
- * - mounted: 저장 상태 창을 단 바로 뒤. entry는 조립이 실패하면 이 창을 물린다(retire). 옛 방식이면 전환 안내 여는 함수를 돌려받는다.
+ * - mounted: 저장 상태 창을 단 바로 뒤. entry는 조립이 실패하면 이 창을 물린다(retire). 옛 방식 lease를 pagehide에서 반납할 때는
+ *   이 창이 다시 열기만 내게 한다(revoke, D4-3). 옛 방식이면 전환 안내 여는 함수를 돌려받는다.
  * @typedef {{
  *   kind: "legacy" | "idb",
  *   store: Parameters<typeof import("./session.js").createSession>[0]["store"],
  *   recovery: (screen: { session: Session, captureScreen: CaptureScreen }) => (signal: AbortSignal) => Promise<import("../ui/recovery-report.js").RecoveryOutcome>,
  *   mounted: (app: {
  *     announce: (text: string) => void,
- *     saveStatus: { open: () => void, retire: () => void },
+ *     saveStatus: { open: () => void, retire: () => void, revoke: () => void },
  *   }) => (() => void) | undefined,
  * }} Startup
  */
