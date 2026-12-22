@@ -773,11 +773,6 @@ test(
       return;
     }
     assertNativeTrip(trip.events);
-    const ev = trip.events;
-    const hide = ev.findIndex(e => e.kind === "ev" && e.detail.type === "pagehide");
-    const after = ev.slice(hide);
-    const check = after.findIndex(e => e.kind === "idb:tx-complete" && e.detail.kind === "revalidate");
-    const early = idbWrites(after).filter(w => check < 0 || after.indexOf(w) < check);
     const from = await mark(doc);
     const cell = await typeIn(doc, "6", 1);
     await doc.eval(
@@ -787,18 +782,28 @@ test(
         ),
       from
     );
+    // 재검증 경계는 돌아온 직후가 아니라 새 입력의 저장까지 전체 기록에서 본다: pagehide 뒤 모든 IDB 쓰기는 재검증 읽기 완료 뒤여야 한다
+    // (재검증 읽기가 pageshow 기록 뒤에 끝나는 엔진이 있다 — WebKitGTK 관측)
+    const ev = await since(doc, trip.from);
+    const hide = ev.findIndex(e => e.kind === "ev" && e.detail.type === "pagehide");
+    const after = ev.slice(hide);
+    const check = after.findIndex(e => e.kind === "idb:tx-complete" && e.detail.kind === "revalidate");
+    const writes = idbWrites(after);
+    const early = writes.filter(w => check < 0 || after.indexOf(w) < check);
     const disk = await db(doc);
     evidence(t, "bfcache-idb", {
       restored: true,
       trip: lifecycle(ev),
       peer: { ...peer, board: undefined },
       earlyWrites: early.length,
+      writesAfterHide: writes.length,
       revalidated: check >= 0,
       rev: [base.head.rev.n, peer.rev, disk.head.rev.n],
       scheme: [schemeOf(base.head), peer.scheme, schemeOf(disk.head)],
     });
     assert.ok(check >= 0, "돌아온 뒤 재검증 읽기");
-    assert.deepEqual(early, [], "재검증 전 쓰기 0");
+    assert.deepEqual(early, [], "재검증 전 쓰기 0(새 입력의 저장 포함)");
+    assert.ok(writes.length > 0, "새 입력의 저장이 기록 안에 있다(경계 판정의 대상)");
     assert.equal(disk.head.rev.n, peer.rev + 1, "다른 탭 rev 위에 쓴다");
     assert.equal(headCell(disk.head, cell), "6", "돌아온 문서의 새 입력");
     assert.equal(headCell(disk.head, first), "5", "앞서 저장한 입력 그대로");
