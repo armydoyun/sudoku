@@ -399,21 +399,52 @@ const AGENT_PAGE = (/** @type {string} */ script) =>
   `<!doctype html><meta charset="utf-8"><title>native</title><script>${script}</script>`;
 
 /**
- * 파일 맨 위에서 한 번 부른다. D4 산출물을 만들고 서버를 연다. 반환값의 start(t)가 실행마다 새 프로필의 Chromium을 띄운다.
- * 경로: /index.html(제품) · /peer.html(같은 제품, 다른 탭용 이름) · /away.html(제품 없는 다른 문서) · /seed.html(시작 전 저장소 준비).
- * @param {string} name
+ * D4-4B: 같은 에이전트로 다른 엔진도 띄운다. 기본은 Chromium(기존 시험 그대로). 다른 엔진의 실행 파일은 환경 변수로만 받는다:
+ * SUDOKU_FIREFOX(Firefox 실행 파일), SUDOKU_WEBKITGTK(WebKitGTK MiniBrowser, X 화면 필요 — xvfb-run). 없으면 null(시험이 건너뛴다)
+ * @param {"chromium" | "firefox" | "webkitgtk"} engine
  */
-export const nativeD4Suite = name => {
-  /** @type {{ dir: string, html: string, origin: string, server: http.Server, executable: string }} */
-  const env = /** @type {never} */ ({});
+export const enginePath = engine =>
+  engine === "chromium"
+    ? (chromiumPath(chromium) ?? null)
+    : ((engine === "firefox" ? process.env.SUDOKU_FIREFOX : process.env.SUDOKU_WEBKITGTK) ?? null);
+
+/** Firefox 새 프로필의 기본값: 팝업 허용·스크립트 창 닫기·프록시 없음(127.0.0.1)·시작 화면·갱신·원격 설정 끔 */
+const FIREFOX_PREFS = {
+  "dom.disable_open_during_load": false,
+  "dom.allow_scripts_to_close_windows": true,
+  "network.proxy.type": 0,
+  "browser.shell.checkDefaultBrowser": false,
+  "browser.startup.homepage_override.mstone": "ignore",
+  "browser.aboutwelcome.enabled": false,
+  "browser.sessionstore.resume_from_crash": false,
+  "browser.tabs.warnOnClose": false,
+  "datareporting.policy.dataSubmissionEnabled": false,
+  "toolkit.telemetry.reportingpolicy.firstRun": false,
+  "app.update.disabledForTesting": true,
+  "services.settings.server": "http://127.0.0.1:9/",
+  "network.captive-portal-service.enabled": false,
+  "network.connectivity-service.enabled": false,
+};
+
+/**
+ * 파일 맨 위에서 한 번 부른다. D4 산출물을 만들고 서버를 연다. 반환값의 start(t)가 실행마다 새 프로필의 브라우저(기본 Chromium)를 띄운다.
+ * 경로: /index.html(제품) · /peer.html(같은 제품, 다른 탭용 이름) · /away.html(제품 없는 다른 문서) · /seed.html(시작 전 저장소 준비).
+ * @param {string} name @param {{ engine?: "chromium" | "firefox" | "webkitgtk", html?: string }} [options] html: 이미 만든 산출물(없으면 D4를 빌드)
+ */
+export const nativeD4Suite = (name, { engine = "chromium", html } = {}) => {
+  /** @type {{ dir: string, html: string, origin: string, server: http.Server, executable: string, engine: string }} */
+  const env = /** @type {never} */ ({ engine });
   /** @type {Run | null} */
   let active = null;
 
   before(async () => {
     env.dir = fs.mkdtempSync(path.join(os.tmpdir(), `sudoku-${name}-`));
-    const result = await build({ outFile: path.join(env.dir, "index.html"), entry: ENTRIES.d4 });
-    env.html = fs.readFileSync(result.outFile, "utf8");
-    env.executable = /** @type {string} */ (chromiumPath(chromium));
+    if (html) env.html = html;
+    else {
+      const result = await build({ outFile: path.join(env.dir, "index.html"), entry: ENTRIES.d4 });
+      env.html = fs.readFileSync(result.outFile, "utf8");
+    }
+    env.executable = /** @type {string} */ (enginePath(engine));
     env.server = http.createServer(async (req, res) => {
       const url = new URL(req.url ?? "/", "http://x");
       try {
@@ -425,8 +456,15 @@ export const nativeD4Suite = name => {
         const script = `(${agent})(${JSON.stringify({ mirror: active?.mirror ?? false })})`;
         res.setHeader("Cache-Control", "no-cache");
         if (url.pathname === "/index.html" || url.pathname === "/peer.html") {
+          // prelude: 실행(run)마다 시험이 정한 장애 주입(D4-4B, 제품 문서에만). 없으면 기존과 같다
+          const prelude = active?.prelude ? `\n<script>${active.prelude}</script>` : "";
           res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-          res.end(env.html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n<script>${script}</script>`));
+          res.end(
+            env.html.replace(
+              '<meta charset="UTF-8" />',
+              `<meta charset="UTF-8" />\n<script>${script}</script>${prelude}`
+            )
+          );
           return;
         }
         if (url.pathname === "/away.html" || url.pathname === "/seed.html") {
@@ -454,12 +492,14 @@ export const nativeD4Suite = name => {
     env,
     /**
      * 새 프로필로 Chromium을 띄우고 /seed.html을 연다. 시험이 끝나면 닫는다
-     * @param {import("node:test").TestContext} t @param {{ mirror?: boolean }} [options] mirror: 문서 기록을 sessionStorage에 비춘다
+     * @param {import("node:test").TestContext} t @param {{ mirror?: boolean, prelude?: string }} [options] mirror: 문서 기록을 sessionStorage에 비춘다
+     * prelude: 제품 문서에 넣을 장애 주입(D4-4B)
      */
-    async start(t, { mirror = false } = {}) {
+    async start(t, { mirror = false, prelude = "" } = {}) {
       await active?.close();
       const run = new Run(env);
       run.mirror = mirror;
+      run.prelude = prelude;
       active = run;
       t.after(() => run.close());
       await run.launch();
@@ -470,7 +510,7 @@ export const nativeD4Suite = name => {
 
 /** 한 번의 Chromium 실행: 문서 등록·명령 큐·돌아옴 알림 */
 export class Run {
-  /** @param {{ origin: string, executable: string }} env */
+  /** @param {{ origin: string, executable: string, engine: string }} env */
   constructor(env) {
     this.env = env;
     /** @type {Map<string, Doc>} */
@@ -483,6 +523,8 @@ export class Run {
     this.closed = false;
     /** 문서 기록을 sessionStorage에 비춘다(문서가 사라지는 시험만: 비추기 자체가 같은 탭의 다른 문서에 storage 이벤트를 낸다) */
     this.mirror = false;
+    /** 제품 문서에 에이전트 뒤에 넣을 장애 주입 스크립트(D4-4B). 빈 문자열이면 넣지 않는다 */
+    this.prelude = "";
     /** __flushOnHide가 문서 끝(마지막 pagehide 리스너)에서 보낸 기록 @type {Map<string, any[]>} */
     this.finals = new Map();
     /** @type {(() => void)[]} */
@@ -504,6 +546,36 @@ export class Run {
   }
 
   async launch() {
+    const url = `${this.env.origin}/seed.html`;
+    if (this.env.engine === "firefox") {
+      const prefs = Object.entries(FIREFOX_PREFS).map(
+        ([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`
+      );
+      fs.writeFileSync(path.join(this.profile, "user.js"), prefs.join("\n") + "\n");
+      this.process = spawn(this.env.executable, ["--headless", "--no-remote", "--profile", this.profile, url], {
+        stdio: "ignore",
+        env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: "1" },
+      });
+      this.exited = once(this.process, "exit");
+      return;
+    }
+    if (this.env.engine === "webkitgtk") {
+      // MiniBrowser는 XDG 폴더를 프로필로 쓴다(실행마다 새 임시 폴더). 프록시 변수는 지운다(127.0.0.1)
+      const env = { ...process.env, HOME: this.profile, XDG_DATA_HOME: path.join(this.profile, "data") };
+      Object.assign(env, {
+        XDG_CACHE_HOME: path.join(this.profile, "cache"),
+        XDG_CONFIG_HOME: path.join(this.profile, "config"),
+      });
+      for (const k of ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"])
+        delete env[k];
+      this.process = spawn(
+        this.env.executable,
+        ["--javascript-can-open-windows-automatically=true", "--enable-page-cache=true", url],
+        { stdio: "ignore", env }
+      );
+      this.exited = once(this.process, "exit");
+      return;
+    }
     this.process = spawn(
       this.env.executable,
       [
@@ -516,7 +588,7 @@ export class Run {
         "--disable-renderer-backgrounding",
         "--disable-backgrounding-occluded-windows",
         `--user-data-dir=${this.profile}`,
-        `${this.env.origin}/seed.html`,
+        url,
       ],
       { stdio: "ignore" }
     );

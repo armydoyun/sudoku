@@ -843,6 +843,24 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 
 **검증(시험 코드 HEAD `a316bf7`, 제품 코드는 기준 main `e61dda9`과 같음)**: lint·typecheck·format:check 통과 · unit 673/673 · browser 520/520(전체를 한 번에, 네이티브 45 포함) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 492,451 B·IDB 문자열 0(제품 코드 변경 0) · 원자료 [d4-4a-followup.txt](evidence/save-01d4/d4-4a-followup.txt). 최종 HEAD의 CI는 PR #153에 적는다.
 
+## 15. D4-4B — 환경 호환성·배포 안전성 검증 (진행 중, Draft PR)
+
+기준 main `29dc04c64038829c89a87665e49ae3d5ab91bb66`(PR #153 병합, main CI 성공). 브랜치는 권장 이름(`feature/save-01d4-4b-compatibility`) 대신 세션 push 제한 브랜치 `claude/trusting-maxwell-swr94o`다. 새 저장 프로토콜·제품 코드 변경 없이 시험과 문서만 더한다.
+
+### 15.0 검증 계획 (먼저 커밋)
+
+| 행 | 방법 | 산출물 | 판정 근거 |
+|---|---|---|---|
+| B1 구버전 산출물 | 임시 git worktree에서 `cc748223`(PR #148 병합, D4 통합 이전)의 `tools/build.mjs`로 공개·Pages 빌드. 도구 버전(package-lock) 같음을 단언 | `tests/compat/d4-versions.test.mjs` B1 | SHA-256·크기·IDB 문자열 |
+| B2 구버전·D4 공존 | 같은 origin·같은 프로필(Playwright 컨텍스트)에서 `/index.html`에 배포 산출물을 바꿔 끼운다. 실제 구버전 탭이 실제 UI로 저장 → D4 탭이 실제 전환 UI | B2a(협력 D4 탭)·B2b(비협력 구버전 탭) | marker·epoch·revision·receipt·migration-source·intent·LS 전체 원문을 시험대가 독립 대조 |
+| B3 롤백·업데이트 | 구 → D4 → 구 → D4(legacy 프로필 / IDB 전환 프로필). 공개 Pages의 서비스 워커 정상 갱신·갱신 실패(오래된 캐시)·오프라인. D4 + 서비스 워커는 격리 시험대에서만 조합 | B3a~B3d | 역마이그레이션·삭제·병합 0, 두 출처 보존, 서비스 워커 상태·캐시 이름 |
+| B4 배포 격리 | 공개 단일 HTML·Pages 산출물을 실제 탭으로 열어 IDB open 0·전환 진입 없음. 별도 hostname Pages는 확보 못 하면 NOT TESTED | B4 | 계측 기록 |
+| P1 엔진 | 같은 네이티브 에이전트(`native-d4.mjs`)를 엔진만 바꿔 띄운다(`ENGINE`=chromium·firefox·webkitgtk). 핵심 사례 E0~E9 | `tests/compat/d4-engines.test.mjs` | D4-COMPAT 진단 줄 |
+| P2 제한 환경 | file://·비보안 HTTP·모바일 에뮬레이션·실제 localStorage 한도·제한 프로필·방향 전환, 연습 칸 완료·튜토리얼 저장 경쟁(Chromium) | `tests/compat/d4-limits.test.mjs` | 관측/주입/에뮬레이션 구분 |
+
+- 관측 구분: **실제**(그 엔진·산출물이 낸 동작) · **주입**(init script 장애) · **에뮬레이션**(뷰포트·터치·호스트 매핑) · **추론**. 관측하지 않은 행은 PASS로 올리지 않는다.
+- 새 시험은 필수 CI(`npm run test:browser`, 15분 제한)에 넣지 않는다. 독립 명령 `npm run test:compat`(엔진은 `ENGINE`·`SUDOKU_FIREFOX`·`SUDOKU_WEBKITGTK`)으로 돌린다. 재실행 방법은 [evidence/save-01d4](evidence/save-01d4/README.md).
+
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8
 - `docs/SAVE_01D3_DESIGN.md` §13.2, §13.6, §13.7
