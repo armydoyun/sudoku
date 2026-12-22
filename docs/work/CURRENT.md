@@ -12,7 +12,8 @@
 | P2 | file:// · 비보안 HTTP(D4 `lock-unavailable` 안전 정지) · 모바일 에뮬레이션·회전 · 실제 LS 한도 · 사이트 데이터 차단 · 연습 칸 완료 경쟁 · 튜토리얼 저장·완료 경쟁 — 7/7 |
 | headed | Chromium 159 headed(Xvfb) 네이티브 14/14 · P2 7/7 |
 | NOT TESTED | 별도 hostname HTTPS Pages · 실제 Safari·모바일·태블릿 · 설치한 PWA · 실제 시크릿 모드 · Firefox·WebKitGTK의 D′ 경합 · 실제 IDB/디스크 quota · `beforeunload` 대화상자 · Playwright Firefox·WebKit |
-| 검증 | 아래 §15.6 값과 같음(시험 코드 HEAD는 PR 본문) |
+| 검토 후속 | 독립 검토 CONDITIONAL(검토 HEAD `f1ef90d`) 후속: E2·E5·E9·B2b·B3b·L3·L6a 판정 조건 강화(시험만, 제품 코드 변경 0), 변이 11개 모두 거부, WebKitGTK E9b 재검증 경계 판정 보정 — [설계 §15.7](../SAVE_01D4_DESIGN.md). `save-recovery-file.test.mjs:580` 간헐 실패 1회(`dad91ff` CI)는 **원인 미확정**, 시험 그대로 |
+| 검증 | 필수 검사(lint·tsc·prettier·unit·browser·빌드 3종)와 호환성 시험(`npm run test:compat`, CI 밖)을 나눠 §15.6·§15.7에 적는다(시험 코드 HEAD는 PR 본문) |
 | 다음 | 조율자 검토: §15.4 결정 1~5(비협력 구버전 탭, 롤백 금지 여부, 서비스 워커 갱신 정책, Firefox 재확인). D4-5·E는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | 공개 저장 권위 활성화 · CP-f 복구 기능 · R10·D′ 프로토콜 · marker/schema/intent 형식 · 자동 만료·증거 삭제·한도 확대 |
 

@@ -1,0 +1,27 @@
+# D4-4B 후속 변이 검사(시험 판정 강화 확인). 각 변이는 적용 → 해당 시험 실행 → 기대 단언으로 실패 확인 → git checkout으로 되돌림
+# 실행기: python3 run.py m1.json / m2.json (치환 목록). M1~M3 첫 회 출력은 여러 줄 오류를 못 읽어 caught=false로 찍혔고, 아래 오류 줄은 같은 실행의 TAP에서 옮겼다
+M1-e2-value: fail 1 · 디스크 head의 현재 판에 입력값
+M2-e2-restart-reverts: fail 1 · 두 번째 다시 열기 뒤 head 전체 그대로
+M3-e5-rerun-new-id: fail 1 · 충돌 뒤 B가 새 ID로 다시 준비한 operation 0(대상 저장의 재실행 없음)
+M4-e9-not-restored-no-fresh: fail 1 · BFCache로 돌아오지 않았고 새 문서도 확보하지 못했다 — 표본 아님(실패)
+M5-e9-fresh-unauthorized-write: fail 1 · 새 문서의 쓰기 0(legacy 시작은 쓰지 않는다)
+M6-b3b-legacy-stale-ls: fail 1 · legacy = 지금 localStorage 판 원문
+M7-b3b-sources-swapped: fail 1 · 복구 파일 legacy 판 칸 1
+M8-b2b-hold-write: fail 1 · 새로고침한 구버전 탭(이제 D4)의 보류 쓰기 0
+M9-l3-rotate-write: fail 1 · Pixel 7: 회전 2번 동안 저장소 쓰기 0
+M10-l6a-double-count(product, temporary): fail 1 · 힌트 없이 목표 해법으로 끝낸 완료가 정확히 한 번(독립 성공 +1, 도움 성공 +0, 이 예제 하나)
+M11-l6a-next-board(product, temporary): fail 1 · 칸은 다음 연습 판 표시(next = 이 판 번호 + 1, practiced)
+
+## 변이 내용
+- M1-e2-value | tests/compat/d4-engines.test.mjs | chromium | const cell = await playAndSave(doc, "5", 0); ⏎     const disk1 = await db(doc); → const cell = await playAndSave(doc, "4", 0); ⏎     const disk1 = await db(doc);
+- M2-e2-restart-reverts | tests/compat/d4-engines.test.mjs | chromium | const disk2 = await db(r2.doc); → const disk2 = { ...(await db(r2.doc)), head: disk0.head };
+- M3-e5-rerun-new-id | tests/compat/d4-engines.test.mjs | chromium | await pause(b, 1500); ⏎     const disk = await db(a); → await pause(b, 1500); ⏎     await b.eval(() => window.__n.push({ kind: "idb:put", detail: { key: "intent", id: "rerun-x", state: "pending" } }
+- M4-e9-not-restored-no-fresh | tests/compat/d4-engines.test.mjs | chromium | const show = await doc.returned(15_000); → await doc.returned(15_000); ⏎   const show = null;
+- M5-e9-fresh-unauthorized-write | tests/compat/d4-engines.test.mjs | firefox | const s = await settle(doc); ⏎   await pause(doc, 800); → const s = await settle(doc); ⏎   await doc.eval(() => localStorage.setItem("sudoku.current", localStorage.getItem("sudoku.current"))); ⏎   await
+- M6-b3b-legacy-stale-ls | tests/compat/d4-versions.test.mjs | playwright-chromium | { disk: idb3, ls: ls3, markerText: marker1 }, → { disk: idb3, ls: ls1, markerText: marker1 },
+- M7-b3b-sources-swapped | tests/compat/d4-versions.test.mjs | playwright-chromium | [CELLS[1]]: ["2", "0"], [CELLS[2]]: ["0", "3"] → [CELLS[1]]: ["2", "2"], [CELLS[2]]: ["0", "3"]
+- M8-b2b-hold-write | tests/compat/d4-versions.test.mjs | playwright-chromium | await o.page.waitForTimeout(800); → await o.page.waitForTimeout(800); ⏎     await o.page.evaluate(() => localStorage.setItem("sudoku.zz", "1"));
+- M9-l3-rotate-write | tests/compat/d4-limits.test.mjs | playwright-chromium | const rotateWrites = P.writes(await P.since(page, from)); → await page.evaluate(() => localStorage.setItem("sudoku.zz", "1")); ⏎     const rotateWrites = P.writes(await P.since(page, from));
+- M10-l6a-double-count(product, temporary) | js/core/skills.js | playwright-chromium | independentWins: count(now.independentWins + 1), → independentWins: count(now.independentWins + 2),
+- M11-l6a-next-board(product, temporary) | js/app/completion.js | playwright-chromium | { next: (g.seed + 1) >>> 0, practiced: true } → { next: g.seed >>> 0, practiced: true }
+- (기록) 첫 M4 시도는 unload 처리기를 더해 Chromium 미복귀를 유도하려 했으나 Chromium 159는 그래도 BFCache로 복귀시켜 미복귀 경로에 들어가지 않았다(fail 0) — 변이 표본에서 뺐다. 미복귀 경로의 실제 표본은 Firefox legacy E9a(M5 실행 포함).

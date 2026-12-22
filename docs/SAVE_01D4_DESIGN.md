@@ -938,7 +938,7 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 
 필수 CI(`.github/workflows/ci.yml`)와 제한 시간은 바꾸지 않았다. `tests/compat/`는 CI가 돌리지 않는다(`npm run test:compat`).
 
-### 15.7 독립 검토 CONDITIONAL 후속 — 판정 조건 강화 (진행 중)
+### 15.7 독립 검토 CONDITIONAL 후속 — 판정 조건 강화
 
 검토 HEAD `f1ef90d`. 제품 코드·저장 정책·서비스 워커/롤백 정책 변경 없이 시험 판정만 강화한다.
 
@@ -950,6 +950,37 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 | B3b·B2b | 복구 파일을 `readRecoveryFile`로 읽고 observedHead = 디스크 head 전체, migrationSource = 디스크 source, legacy = localStorage 원문, marker 원문, intent 수를 대조. 출처별 판 칸 값(IDB 진행은 observedHead에만, 구버전 진행은 legacy에만). 받기 전후 head·source·intent·marker·localStorage 전체 동일. B2b: 보류 문서·새로고침한 구버전 탭의 쓰기 0, intent 그대로 |
 | L3 | `rotateWrites = []` 단언, 회전 전후 IDB·localStorage 전체 동일(에뮬레이션, 실기기 아님) |
 | L6a | `normalizeSkills`·`skillOf`로 그 해법의 변화량: 독립 성공 +1·도움 성공 +0·새 예제 = 그 예제 하나, 다른 해법 변화 0. 칸 = `{ next: 판 번호 + 1, practiced: true }` |
+
+**판정 변화와 관측.** 강화 뒤 PASS/CONDITIONAL 판정은 §15.2와 같다(새 제품 결함 0). 바뀐 것은 시험이 직접 보장하는 범위다.
+
+- E5 표본(Chromium): A·B가 같은 칸(nth 0)에 5·6. 디스크 판 5, B 화면 6, B 대상 작업 1개 pending(rev 없음)·입력 전 작업 0·재실행 0, 알림 "저장 충돌". 세 엔진 같은 결과.
+- E9 표본(대상 재실행 → 전체 재실행): Chromium 복귀·복귀 → 복귀·복귀 · Firefox legacy 미복귀·IDB 복귀 → **둘 다 미복귀** · WebKitGTK 복귀·복귀 → 복귀·복귀. Firefox 복귀는 이번에도 간헐적이며 그대로 적는다. 미복귀 표본은 왕복 PASS가 아니다.
+  - Firefox legacy 미복귀: 새 문서(다른 ID, `back_forward`) `menu`·lease 1·쓰기 `[]`, 다른 탭이 저장한 칸 값 그대로.
+  - Firefox IDB 미복귀: 새 문서 `menu`, 쓰기 `intent pending → intent noop → intent delete`(자기 noop operation의 정상 시작 정산, commit 0), head rev 2(다른 탭 값) 그대로, 다른 탭이 바꾼 화면 색 `light` 그대로.
+- **WebKitGTK E9b 관측**: 첫 실행에서 재검증 읽기(`tx-complete revalidate`)가 돌아온 직후 기록(pageshow까지)에 없어 강화한 단언이 실패했다. 재검증 완료가 pageshow 뒤에 기록되는 엔진이 있어서다. 판정을 "pagehide 뒤 새 입력의 저장까지 전체 기록에서, 모든 IDB 쓰기가 재검증 완료 뒤"로 바꿨다(조건을 넓힌 것이 아니라 경계를 저장 시점까지 연장 — 새 입력의 저장이 기록 안에 있어야 한다는 단언 추가). 이후 WebKitGTK 3/3·세 엔진 통과. 제품 동작 문제가 아니다(재검증 전 쓰기 0).
+- B3b 복구 파일: observedHead 판 c0·c1·c2 = 1·2·0, legacy = 1·0·3, intent 0, 받기 전후 저장소 동일. B2b: observedHead c0·c1 = 1·0, legacy = 1·2, 보류 문서 쓰기 `[]`, 새로고침한 구버전 탭 쓰기 `[]`.
+- L3: 두 기기 모두 `rotateWrites = []`, 회전 전후 IDB·localStorage 동일(에뮬레이션).
+- L6a: 도감 연습 `full-house` 독립 성공 +1·도움 성공 +0·새 예제 1개, 칸 `{ next: 2, practiced: true }`.
+
+**변이 검사(11개 모두 기대 단언으로 실패, 되돌림 확인)** — [`d4-4b-mutations.txt`](evidence/save-01d4/d4-4b-mutations.txt): E2 입력값·다시 연 뒤 head 되돌림, E5 새 ID 재실행 주입, E9 미복귀인데 새 문서 없음·미복귀 새 문서의 쓰기(Firefox 실제 미복귀 경로), B3b legacy에 옛 LS·출처 바꿔치기, B2b 보류 탭 쓰기, L3 회전 중 쓰기, L6a 이중 집계·다음 판 번호(제품 코드 임시 변이, 되돌림). 첫 회 Chromium 미복귀 유도(unload 처리기)는 Chromium이 그래도 복귀시켜 표본에서 뺐다.
+
+**간헐 실패 기록(원인 미확정).** `dad91ff` CI `test (browser)`([job](https://github.com/armydoyun/sudoku/actions/runs/50989026568/job/157414883749))에서 이 PR이 바꾸지 않은 `tests/browser/save-recovery-file.test.mjs:580`(`file.marker.problem` 기대 `marker-changed`, 실제 `undefined`)이 한 번 실패했다. 다음 HEAD CI·로컬 단독 5/5·전체 520/520은 통과했다. 앞서 PR 본문에 적은 "탭 간 localStorage 전파 시점" 추정은 근거가 없다(이 시험은 같은 페이지에서 쓴다) — 철회하고 **원인 미확정**으로 둔다. 시험은 바꾸거나 완화하지 않았다. 재현 시도: 그 시험만 단독 10회 10/10, 4개 동시 실행 3회 12/12 통과 — 재현 0, 원인 미확정 그대로.
+
+**검증(후속)** — 필수 검사와 호환성 시험을 나눈다.
+
+| 구분 | 명령 | 결과 |
+|---|---|---|
+| 필수 | `npx eslint . --max-warnings=0` · `npx tsc -p tsconfig.json` · `npx prettier --check js tools tests css` | 통과 |
+| 필수 | `npm run test:unit` | 673/673 |
+| 필수 | `npm run test:browser` | 520/520 (fail 0) |
+| 필수 | `npm run build` · `build:pages` · `build:d4` | 성공, 산출물 해시 §15.1과 같음(공개 `b34bc5cd…`, Pages `e89c6b9d…`·`sw.js` `21bfd66d…`, D4 `8bd3e66d…`) — 제품 변경 0 |
+| 호환성(CI 밖) | 대상: `ENGINE=… --test-name-pattern="E2\|E5\|E6\|E9"` | chromium 5/5 · firefox 5/5 · webkitgtk 4/5 → E9b 경계 보정 뒤 E9b 3/3 |
+| 호환성(CI 밖) | 대상: versions `B2b\|B3b` · limits `L3\|L6a` (Playwright Chromium) | 2/2 · 2/2 |
+| 호환성(CI 밖) | 전체: `ENGINE=chromium` engines+versions+limits · `ENGINE=firefox` engines · `ENGINE=webkitgtk` engines | 29/29 · 14/14 · 14/14 (skip 0) |
+| 변이 | `d4-4b-mutations.txt` | 11/11 거부 |
+
+**이번 후속에서 하지 않은 것(NOT TESTED 유지)**: 별도 hostname HTTPS Pages · 실제 Safari·모바일 기기 · 설치한 PWA · Firefox·WebKitGTK의 D′ 경합.
+
 
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8

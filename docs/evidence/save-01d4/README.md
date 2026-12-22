@@ -62,6 +62,7 @@ DISPLAY=:99 SUDOKU_HEADED=1 ENGINE=chromium node --test --test-reporter=tap test
 | `d4-4b-engines.txt` | P1 `D4-COMPAT` 줄: 엔진별 E0 지원 API·UA, E1~E9 결과(BFCache 복귀 여부·재검증 전 쓰기·DB 목록 `listed`), Firefox E9 재실행 3회 |
 | `d4-4b-versions.txt` | P0 `D4-VERSION` 줄: 산출물 해시·크기·IDB 문자열, 공개 격리, 협력/비협력 공존, 롤백 두 프로필, 서비스 워커 정상·갱신 실패, D4+서비스 워커 시험대 |
 | `d4-4b-limits.txt` | P2 `D4-LIMIT` 줄: file://, 비보안 HTTP, 모바일 에뮬레이션, 실제 LS 한도, 사이트 데이터 차단, 연습·튜토리얼 경쟁 |
+| `d4-4b-mutations.txt` | 독립 검토 후속(§15.7) 변이 11개: 바꾼 줄·실행 엔진·실패한 단언. 위 세 파일 끝에 판정 강화 뒤 전체 재실행(시험 코드 HEAD `781d2b7`) 원자료를 덧붙였다 |
 
 - 백분위수는 최근접 순위다. 20개 표본의 p95는 관측치 하나다.
 - 시간은 `performance.now()` 기준 페이지 안 값이고, 쓰기 수는 원형 메서드를 감싸 센 호출 수다. 호출이 실제로 영속됐는지는 따로 판정하지 않는다(시험은 기록 뒤 원문·head를 직접 읽어 대조한다).
