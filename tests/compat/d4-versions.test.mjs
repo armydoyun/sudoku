@@ -484,8 +484,11 @@ test(
       cells => cells.map(c => document.querySelector(`.cell[data-index="${c}"]`).textContent.trim()),
       CELLS.slice(0, 2)
     );
+    // 사용자가 몇 초 보다가 창을 닫는 것처럼: 시계가 흐른 뒤 실제 닫기(pagehide가 돈다 — 구버전은 이때 흐른 시간을 저장한다)
+    await o2.page.waitForTimeout(2500);
     const o2Writes = P.writes(await P.events(o2.page)).map(e => `${e.kind}:${e.detail}`);
-    await o2.page.close();
+    await o2.page.close({ runBeforeUnload: true });
+    await lab.waitForTimeout(500);
     const lsAfterView = await P.allLs(lab);
     // 다시 D4: 보기만 한 구버전이 원문을 바꿨는지에 따라 판정
     deploy("d4");
@@ -540,6 +543,10 @@ test(
       ["1", ""],
       "구버전은 전환 시점 LS를 본다 — IDB에서 저장한 c1은 보이지 않는다(명시적 한계)"
     );
+    // 보기만 한 구버전이 LS 원문을 바꿨으면(흐른 시간 저장) 다음 D4는 hold, 아니면 IDB 그대로 첫 화면
+    if (JSON.stringify(lsAfterView) !== JSON.stringify(ls1))
+      assert.deepEqual([n2.screen, n2.reason], ["hold", "late-legacy"]);
+    else assert.deepEqual([n2.screen, n2.reason], ["menu", null]);
     assert.equal(n3.version, "d4");
     assert.equal(n3.screen, "hold", "구버전이 쓴 뒤 D4는 조용히 한쪽을 고르지 않는다");
     assert.equal(n3.reason, "late-legacy");
