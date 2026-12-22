@@ -10,6 +10,7 @@ import { SAVE_DB } from "../../js/app/save-authority.js";
 import { enginePath, nativeD4Suite } from "../browser/helpers/native-d4.mjs";
 import {
   assertNativeTrip,
+  cellText,
   db,
   game,
   heldLeases,
@@ -134,34 +135,84 @@ test(`[${ENGINE}] E1 legacy 시작과 저장: 공유 lease 하나, localStorage�
   if (names) assert.equal(names.includes(SAVE_DB), false, "legacy 시작은 DB를 만들지 않는다");
 });
 
-test(`[${ENGINE}] E2 실제 전환 UI → IDB, 저장, 두 번 다시 열어도 idb(LS 원문 불변)`, { skip }, async t => {
-  const raw = { "sudoku.current": JSON.stringify(game("e2")), "other-app.data": "keep" };
-  const { run, doc } = await idbProfile(t, raw);
-  const disk0 = await db(doc);
-  const ls0 = await storageState(doc);
-  assert.ok(ls0.marker, "marker 있음");
-  assert.equal(disk0.source?.raw?.["sudoku.current"] ?? null, raw["sudoku.current"], "migration-source = 전환 전 원문");
-  const from = await mark(doc);
-  await playAndSave(doc, "5", 0);
-  const disk1 = await db(doc);
-  const writes1 = await since(doc, from);
-  assert.equal(disk1.head.rev.n, disk0.head.rev.n + 1, "head rev +1");
-  assert.deepEqual(lsWrites(writes1), [], "IDB 저장 중 localStorage 쓰기 0");
-  const r1 = await restart(run, doc);
-  const r2 = await restart(run, r1.doc);
-  const disk2 = await db(r2.doc);
-  const ls2 = await storageState(r2.doc);
-  evidence(t, "switch", {
-    screens: [r1.screen, r2.screen],
-    rev: [disk0.head.rev.n, disk1.head.rev.n, disk2.head.rev.n],
-    restartWrites: [r1.writes.map(e => e.kind), r2.writes.map(e => e.kind)],
-    intents: disk2.intents,
+/** head의 현재 판(그 칸의 값 문자) */
+const headCell = (head, cell) => JSON.parse(head.raw["sudoku.current"]).board[cell];
+/** 이 구간에서 문서가 쓴 operation(ID → 처음 put 위치·마지막 상태) */
+const opsAt = list => {
+  /** @type {Record<string, { first: number, state: string }>} */
+  const ops = {};
+  list.forEach((e, at) => {
+    if (e.kind !== "idb:put" || e.detail.key !== "intent") return;
+    ops[e.detail.id] ??= { first: at, state: e.detail.state };
+    ops[e.detail.id].state = e.detail.state;
   });
-  assert.deepEqual([r1.screen, r2.screen], ["menu", "menu"]);
-  assert.equal(disk2.head.rev.n, disk1.head.rev.n, "다시 열기는 head를 바꾸지 않는다");
-  assert.deepEqual(ls2.raw, ls0.raw, "localStorage 전체 원문 그대로(marker 포함)");
-  for (const r of [r1, r2]) assert.deepEqual(lsWrites(r.writes), [], "다시 열기의 localStorage 쓰기 0");
-});
+  return ops;
+};
+
+test(
+  `[${ENGINE}] E2 실제 전환 UI → IDB, 저장, 두 번 다시 열어도 같은 head(판·칸·epoch·rev·receipt)·LS 원문 불변`,
+  { skip },
+  async t => {
+    const raw = { "sudoku.current": JSON.stringify(game("e2")), "other-app.data": "keep" };
+    const { run, doc } = await idbProfile(t, raw);
+    const disk0 = await db(doc);
+    const ls0 = await storageState(doc);
+    assert.ok(ls0.marker, "marker 있음");
+    assert.equal(
+      disk0.source?.raw?.["sudoku.current"] ?? null,
+      raw["sudoku.current"],
+      "migration-source = 전환 전 원문"
+    );
+    assert.equal(disk0.head.epoch, disk0.source.epoch, "head·source 같은 epoch");
+    const from = await mark(doc);
+    const cell = await playAndSave(doc, "5", 0);
+    const disk1 = await db(doc);
+    const ls1 = await storageState(doc);
+    const writes1 = await since(doc, from);
+    const ops1 = opsAt(writes1);
+    const committed = Object.keys(ops1).filter(id => ops1[id].state === "committed");
+    assert.equal(headCell(disk0.head, cell), "0", "입력 전 그 칸은 비어 있었다");
+    assert.equal(headCell(disk1.head, cell), "5", "디스크 head의 현재 판에 입력값");
+    assert.equal(disk1.head.rev.n, disk0.head.rev.n + 1, "head rev +1");
+    assert.deepEqual(committed, [disk1.head.receipt.id], "receipt = 이 저장의 committed operation");
+    assert.equal(disk1.head.epoch, disk0.head.epoch, "epoch 그대로");
+    assert.deepEqual(lsWrites(writes1), [], "IDB 저장 중 localStorage 쓰기 0");
+    assert.deepEqual(ls1.raw, ls0.raw, "저장 뒤 localStorage 전체 원문 그대로");
+    const r1 = await restart(run, doc);
+    const diskR1 = await db(r1.doc);
+    const lsR1 = await storageState(r1.doc);
+    const r2 = await restart(run, r1.doc);
+    const disk2 = await db(r2.doc);
+    const ls2 = await storageState(r2.doc);
+    // 마지막에만 판 화면에 들어가 보이는 값을 읽는다(판을 연 뒤의 저장은 위 비교에 들어가지 않는다)
+    await r2.doc.eval(() => window.__play());
+    const shown = await cellText(r2.doc, cell);
+    evidence(t, "switch", {
+      cell,
+      value: [
+        headCell(disk0.head, cell),
+        headCell(disk1.head, cell),
+        headCell(diskR1.head, cell),
+        headCell(disk2.head, cell),
+      ],
+      shown,
+      screens: [r1.screen, r2.screen],
+      rev: [disk0.head.rev, disk1.head.rev, diskR1.head.rev, disk2.head.rev],
+      epoch: [disk0.head.epoch, disk2.head.epoch],
+      receipt: [disk1.head.receipt, diskR1.head.receipt, disk2.head.receipt],
+      restartWrites: [r1.writes.map(e => e.kind), r2.writes.map(e => e.kind)],
+      intents: disk2.intents,
+    });
+    assert.deepEqual([r1.screen, r2.screen], ["menu", "menu"]);
+    assert.deepEqual(diskR1.head, disk1.head, "첫 다시 열기 뒤 head 전체(판·rev·epoch·receipt·raw) 그대로");
+    assert.deepEqual(disk2.head, disk1.head, "두 번째 다시 열기 뒤 head 전체 그대로");
+    assert.deepEqual(disk2.source, disk0.source, "migration-source 그대로");
+    assert.equal(shown, "5", "다시 연 판에 같은 칸·같은 값");
+    assert.deepEqual(lsR1.raw, ls0.raw, "localStorage 전체 원문 그대로(marker 포함)");
+    assert.deepEqual(ls2.raw, ls0.raw, "localStorage 전체 원문 그대로(marker 포함)");
+    for (const r of [r1, r2]) assert.deepEqual(lsWrites(r.writes), [], "다시 열기의 localStorage 쓰기 0");
+  }
+);
 
 for (const [name, prelude, expected] of [
   [
@@ -277,12 +328,14 @@ async function interleave(first, second, actFirst, actSecond) {
   await first.eval(() => window.__gate("head", "spin"));
   await actFirst();
   await first.eval(() => window.__until(() => window.__n.some(e => e.kind === "gate:spin")));
-  await actSecond();
+  // second의 입력 직전 자리: 이 뒤에 처음 준비된 operation이 입력의 저장(대상)이다. 앞의 것은 창 전환이 부른 일시정지·화면 저장
+  const input = await mark(second);
+  const cell = await actSecond();
   await second.eval(from => window.__until(() => window.__n.slice(from).some(e => e.kind === "idb:tx-start")), from);
   await pause(second, 500);
   const waiting = (await since(second, from)).filter(e => e.kind === "idb:tx-start").map(e => e.detail.mode);
   await first.eval(() => window.__unspin());
-  return waiting;
+  return { waiting, input, cell };
 }
 
 /**
@@ -306,52 +359,83 @@ const headDone = (doc, from) =>
   );
 
 test(
-  `[${ENGINE}] E5 두 탭 stale guard: commit 1, 진 쪽은 저장 충돌·pending 보존, 새 ID 재실행 0`,
+  `[${ENGINE}] E5 두 탭 stale guard: commit 1, 진 쪽 대상 작업은 저장 충돌·pending 보존, 새 ID 재실행 0`,
   { skip },
   async t => {
     const { a, b } = await twoTabs(t, { "sudoku.current": JSON.stringify(game("e5")) });
     const base = await db(a);
     const ma = await mark(a);
     const mb = await mark(b);
-    const waiting = await interleave(
+    let cellA = -1;
+    const race = await interleave(
       a,
       b,
-      () => typeIn(a, "5", 0),
+      async () => (cellA = await typeIn(a, "5", 0)),
       () => typeIn(b, "6", 0)
     );
     await headDone(a, ma);
     await headDone(b, mb);
-    await pause(b, 500);
+    // 충돌 뒤 1.5초: 이 사이 B가 새 operation을 준비하면 재실행이다
+    await pause(b, 1500);
     const disk = await db(a);
-    const opsA = opsOf(await since(a, ma));
-    const opsB = opsOf(await since(b, mb));
+    const listA = await since(a, ma);
+    const listB = await since(b, mb);
+    const opsA = opsAt(listA);
+    const opsB = opsAt(listB);
+    const inputAt = race.input - mb;
+    // 대상: B의 입력 뒤 처음 준비된 operation. 그 앞(입력 전)은 창 전환이 부른 일시정지·화면 저장 — 따로 분류한다
+    const after = Object.keys(opsB)
+      .filter(id => opsB[id].first >= inputAt)
+      .sort((x, y) => opsB[x].first - opsB[y].first);
+    const target = after[0] ?? null;
+    const unrelated = Object.keys(opsB).filter(id => opsB[id].first < inputAt);
+    const abortAt = listB.findIndex(
+      (e, at) => at > (opsB[target]?.first ?? Infinity) && e.kind === "idb:tx-abort" && e.detail.mode === "readwrite"
+    );
+    const rerun = after.filter(id => id !== target);
+    const shownB = await cellText(b, race.cell);
     const st = await status(b);
+    const targetRecord = disk.intents.find(i => i.id === target) ?? null;
     evidence(t, "stale-guard", {
-      waiting,
+      waiting: race.waiting,
+      cells: { a: cellA, b: race.cell },
+      values: { disk: headCell(disk.head, cellA), bMemory: shownB },
       rev: [base.head.rev.n, disk.head.rev.n],
-      a: opsA,
-      b: opsB,
+      a: Object.fromEntries(Object.entries(opsA).map(([id, o]) => [id, o.state])),
+      b: {
+        target,
+        targetState: opsB[target]?.state ?? null,
+        unrelated: unrelated.map(id => [id, opsB[id].state]),
+        rerun,
+      },
       bAlert: st.alert,
       intents: disk.intents,
     });
     assert.equal(disk.head.rev.n, base.head.rev.n + 1, "commit 하나");
-    assert.deepEqual(Object.values(opsA), ["committed"], "A가 commit(같은 ID의 pending → committed)");
-    assert.equal(
-      disk.head.receipt.id,
-      Object.keys(opsA).find(id => opsA[id] === "committed")
-    );
-    assert.ok(Object.keys(opsB).length >= 1, "B도 저장을 요청했다");
+    const committedA = Object.keys(opsA).filter(id => opsA[id].state === "committed");
+    assert.deepEqual(committedA, [disk.head.receipt.id], "A의 대상 저장이 commit, receipt = 그 operation");
+    assert.equal(headCell(disk.head, cellA), "5", "디스크 판 = 승리 탭(A)의 입력값");
+    assert.equal(race.cell, cellA, "두 탭이 같은 칸에 넣었다");
+    assert.ok(target, "B의 대상 작업(입력의 저장)을 찾았다");
+    assert.equal(opsB[target].state, "pending", "B의 대상 작업은 pending에서 멈췄다(commit·noop 0)");
+    assert.ok(abortAt >= 0, "B의 head 트랜잭션은 중단됐다(guard 충돌)");
+    assert.deepEqual(rerun, [], "충돌 뒤 B가 새 ID로 다시 준비한 operation 0(대상 저장의 재실행 없음)");
+    for (const id of unrelated)
+      assert.notEqual(opsB[id].state, "committed", `입력 전 B의 다른 작업 ${id}도 commit하지 않았다(rev +1이 A뿐)`);
+    assert.equal(shownB, "6", "B의 메모리(화면) 판에는 B의 입력값");
     assert.deepEqual(
-      Object.values(opsB).filter(s => s !== "pending"),
-      [],
-      "B의 작업은 commit하지 않았다(pending만, 새 ID 재실행 0)"
+      targetRecord && [targetRecord.state, targetRecord.rev],
+      ["pending", null],
+      "디스크에 B 대상 작업의 pending 증거"
     );
+    assert.notEqual(targetRecord.tab, disk.head.rev.tab, "그 증거는 B 탭의 것(head 작성 탭 A와 다르다)");
     assert.deepEqual(
       disk.intents.map(i => [i.id, i.state]).sort(),
       Object.keys(opsB)
+        .filter(id => opsB[id].state === "pending")
         .map(id => [id, "pending"])
         .sort(),
-      "B의 pending 보존(남은 기록은 B의 것뿐)"
+      "남은 기록은 B의 pending뿐(자동 삭제·꾸민 상태 0)"
     );
     assert.equal(st.alert, "저장 충돌");
   }
@@ -370,7 +454,7 @@ test(`[${ENGINE}] E6 같은 시도 동시 완료: committed 1 + noop 1, 이력·
   const base = await db(a);
   const ma = await mark(a);
   const mb = await mark(b);
-  const waiting = await interleave(
+  const { waiting } = await interleave(
     a,
     b,
     () => typeIn(a, digit, 0),
@@ -523,7 +607,12 @@ for (const [name, prelude] of [
     }
   );
 
-/** 실제 BFCache 왕복(뒤로). 돌아오지 않으면 null — 성공으로 세지 않는다 */
+/**
+ * 실제 BFCache 왕복(뒤로). 결과는 셋 중 하나다:
+ * restored — 같은 문서가 trusted·persisted pageshow로 돌아왔다(왕복 표본) ·
+ * not-restored — 돌아오지 않고 같은 자리에 새 문서(back_forward, 다른 문서 ID)가 열렸다(왕복 PASS 아님, 미복귀 안전성만 본다) ·
+ * 둘 다 아니면 실패(새 문서를 확보하지 못한 실행은 성공으로 세지 않는다)
+ */
 async function tryTrip(run, doc, onAway = async () => {}) {
   const from = await mark(doc);
   await doc.leave("assign", "/away.html");
@@ -531,15 +620,34 @@ async function tryTrip(run, doc, onAway = async () => {}) {
   await onAway(away);
   await away.leave("back");
   const show = await doc.returned(15_000);
-  if (!show) {
-    const fresh = await run.doc(doc.path, 15_000).catch(() => null);
-    return { restored: false, fresh, from };
+  if (show) {
+    assert.deepEqual([show.trusted, show.persisted], [true, true], "돌아온 pageshow는 trusted·persisted");
+    return { restored: true, show, from, events: await since(doc, from) };
   }
-  return { restored: true, from, events: await since(doc, from) };
+  const fresh = await run.doc(doc.path, 15_000).catch(() => null);
+  assert.ok(fresh, "BFCache로 돌아오지 않았고 새 문서도 확보하지 못했다 — 표본 아님(실패)");
+  assert.notEqual(fresh.id, doc.id, "새 문서 ID");
+  assert.equal(fresh.hello.navigation, "back_forward", "뒤로 탐색으로 열린 새 문서");
+  return { restored: false, fresh, from };
 }
 
+/** 미복귀 새 문서: 시작 판정까지 기다린 뒤 조금 더 두고(지연 쓰기까지) 그 문서의 전체 기록 */
+async function freshStart(doc) {
+  const s = await settle(doc);
+  await pause(doc, 800);
+  const all = await since(doc, 0);
+  return { ...s, all };
+}
+/** 정상 시작의 intent 정산(자기 기록 put·delete)이 아닌 쓰기: localStorage 쓰기·head put·intent 아닌 키 */
+const unauthorized = list =>
+  list.filter(
+    e =>
+      /^ls:/.test(e.kind) ||
+      ((e.kind === "idb:put" || e.kind === "idb:add" || e.kind === "idb:delete") && e.detail.key !== "intent")
+  );
+
 test(
-  `[${ENGINE}] E9a BFCache legacy(Q5): 떠난 동안 lease 0·다른 탭 저장, 돌아오면 다시 열기 필요·쓰기 0 — 미복귀는 따로 기록`,
+  `[${ENGINE}] E9a BFCache legacy(Q5): 떠난 동안 lease 0·다른 탭 저장, 돌아오면 다시 열기 필요·쓰기 0 — 미복귀는 새 문서 안전성만`,
   { skip },
   async t => {
     const run = await suite.start(t);
@@ -551,22 +659,28 @@ test(
       await away.eval(() => void window.open("/peer.html", "_blank", "noopener"));
       const peer = await run.doc("/peer.html", WAIT);
       const s = await settle(peer);
-      peerSaved = { screen: s.screen, leases: await heldLeases(peer) };
-      if (s.screen === "menu") await playAndSave(peer, "6", 1);
+      peerSaved = { screen: s.screen, leases: await heldLeases(peer), cell: null };
+      if (s.screen === "menu") peerSaved.cell = await playAndSave(peer, "6", 1);
       peerSaved.raw = (await lsRaw(peer))["sudoku.current"];
       await peer.leave("close");
     });
+    assert.equal(peerSaved?.screen, "menu", "떠난 문서가 lease를 놓아 다른 탭이 시작했다");
+    assert.equal(JSON.parse(peerSaved.raw).board[peerSaved.cell], "6", "다른 탭의 실제 저장 값");
     if (!trip.restored) {
-      const s = trip.fresh ? await settle(trip.fresh) : null;
+      const f = await freshStart(trip.fresh);
+      const ls = await lsRaw(trip.fresh);
+      const leases = await heldLeases(trip.fresh);
       evidence(t, "bfcache-legacy", {
         restored: false,
-        hello: trip.fresh?.hello ?? null,
-        peer: peerSaved,
-        fresh: s && { screen: s.screen, writes: s.events.filter(WRITE).length },
+        hello: trip.fresh.hello,
+        peer: { ...peerSaved, raw: undefined },
+        fresh: { screen: f.screen, reason: f.reason, leases, writes: f.all.filter(WRITE).map(e => e.kind) },
       });
-      assert.equal(peerSaved?.screen, "menu", "떠난 문서가 lease를 놓아 다른 탭이 시작했다");
-      if (s) assert.equal(s.screen, "menu", "돌아오지 않으면 같은 자리 새 문서가 정상 시작");
-      t.diagnostic("BFCache 미복귀: 왕복 성공 표본 아님");
+      assert.equal(f.screen, "menu", "새 문서는 legacy로 정상 시작");
+      assert.equal(leases, 1, "legacy 공유 lease 하나");
+      assert.deepEqual(f.all.filter(WRITE), [], "새 문서의 쓰기 0(legacy 시작은 쓰지 않는다)");
+      assert.equal(ls["sudoku.current"], peerSaved.raw, "다른 탭의 원문 그대로");
+      t.diagnostic("BFCache 미복귀: 왕복 PASS 표본 아님(새 문서 안전성만 확인)");
       return;
     }
     assertNativeTrip(trip.events);
@@ -579,12 +693,11 @@ test(
     evidence(t, "bfcache-legacy", {
       restored: true,
       trip: lifecycle(trip.events),
-      peer: peerSaved,
+      peer: { ...peerSaved, raw: undefined },
       alert: st.alert,
       writesAfter: after.filter(WRITE).length,
       lockRequests: after.filter(e => e.kind === "lock:request").map(e => e.detail.name),
     });
-    assert.equal(peerSaved.screen, "menu");
     assert.equal(st.alert, "다시 열기");
     assert.deepEqual(after.filter(WRITE), [], "돌아온 문서의 쓰기 0");
     assert.equal(after.filter(e => e.kind === "lock:request" && e.detail.name === MARKER).length, 0, "lease 재요청 0");
@@ -592,20 +705,22 @@ test(
   }
 );
 
+const schemeOf = head => JSON.parse(head.raw["sudoku.settings"] ?? "null")?.scheme ?? null;
+
 test(
-  `[${ENGINE}] E9b BFCache IDB: 재검증 전 쓰기 0, 그 뒤 다른 탭 rev 위에 쓴다 — 미복귀는 따로 기록`,
+  `[${ENGINE}] E9b BFCache IDB: 재검증 전 쓰기 0, 그 뒤 다른 탭 rev 위에 쓴다(다른 탭 설정 보존) — 미복귀는 새 문서 안전성만`,
   { skip },
   async t => {
     const { run, doc } = await idbProfile(t, { "sudoku.current": JSON.stringify(game("e9b")) });
-    await playAndSave(doc, "5", 0);
+    const first = await playAndSave(doc, "5", 0);
     const base = await db(doc);
-    let peerRev = null;
+    let peer = null;
     const trip = await tryTrip(run, doc, async away => {
       await away.eval(() => void window.open("/peer.html", "_blank", "noopener"));
-      const peer = await run.doc("/peer.html", WAIT);
-      const s = await settle(peer);
+      const p = await run.doc("/peer.html", WAIT);
+      const s = await settle(p);
       if (s.screen === "menu") {
-        await peer.eval(async () => {
+        await p.eval(async () => {
           const until = window.__until;
           const before = window.__n.length;
           document.querySelector("#open-settings").click();
@@ -618,22 +733,43 @@ test(
           );
         });
       }
-      peerRev = { screen: s.screen, rev: (await db(peer)).head.rev.n };
-      await peer.leave("close");
+      const head = (await db(p)).head;
+      peer = { screen: s.screen, rev: head.rev.n, scheme: schemeOf(head), board: head.raw["sudoku.current"] };
+      await p.leave("close");
     });
+    assert.equal(peer?.screen, "menu");
+    assert.equal(peer.rev, base.head.rev.n + 1, "다른 탭이 설정을 저장했다");
+    assert.notEqual(peer.scheme, schemeOf(base.head), "다른 탭이 화면 색을 바꿨다");
     if (!trip.restored) {
-      const s = trip.fresh ? await settle(trip.fresh) : null;
-      const disk = await db(trip.fresh ?? doc).catch(() => null);
+      const f = await freshStart(trip.fresh);
+      const disk = await db(trip.fresh);
+      const bad = unauthorized(f.all);
+      const ops = opsAt(f.all);
       evidence(t, "bfcache-idb", {
         restored: false,
-        hello: trip.fresh?.hello ?? null,
-        peer: peerRev,
-        fresh: s && { screen: s.screen, writes: s.events.filter(WRITE).map(e => e.kind) },
-        rev: disk?.head?.rev?.n,
+        hello: trip.fresh.hello,
+        peer: { ...peer, board: undefined },
+        fresh: {
+          screen: f.screen,
+          reason: f.reason,
+          writes: f.all.filter(WRITE).map(e => `${e.kind}:${e.detail.key ?? e.detail}:${e.detail.state ?? ""}`),
+          ops: Object.fromEntries(Object.entries(ops).map(([id, o]) => [id, o.state])),
+        },
+        rev: disk.head.rev.n,
+        scheme: schemeOf(disk.head),
       });
-      assert.equal(peerRev?.screen, "menu");
-      assert.equal(disk.head.rev.n, peerRev.rev, "돌아오지 않은 문서는 쓰지 않았다(다른 탭 rev 그대로)");
-      t.diagnostic("BFCache 미복귀: 왕복 성공 표본 아님");
+      assert.equal(f.screen, "menu", "새 문서는 idb로 정상 시작(보류 아님)");
+      assert.deepEqual(bad, [], "새 문서의 쓰기는 자기 intent 정산뿐(head·localStorage 쓰기 0)");
+      for (const [id, o] of Object.entries(ops))
+        assert.notEqual(o.state, "committed", `새 문서의 operation ${id}는 head를 바꾸지 않았다`);
+      assert.equal(
+        disk.head.rev.n,
+        peer.rev,
+        "돌아오지 않은 문서·새 문서 모두 head를 바꾸지 않았다(다른 탭 rev 그대로)"
+      );
+      assert.equal(schemeOf(disk.head), peer.scheme, "다른 탭의 설정 값 그대로");
+      assert.equal(disk.head.raw["sudoku.current"], peer.board, "판 원문 그대로");
+      t.diagnostic("BFCache 미복귀: 왕복 PASS 표본 아님(새 문서 안전성만 확인)");
       return;
     }
     assertNativeTrip(trip.events);
@@ -655,14 +791,17 @@ test(
     evidence(t, "bfcache-idb", {
       restored: true,
       trip: lifecycle(ev),
-      peer: peerRev,
+      peer: { ...peer, board: undefined },
       earlyWrites: early.length,
       revalidated: check >= 0,
-      rev: [base.head.rev.n, peerRev.rev, disk.head.rev.n],
+      rev: [base.head.rev.n, peer.rev, disk.head.rev.n],
+      scheme: [schemeOf(base.head), peer.scheme, schemeOf(disk.head)],
     });
     assert.ok(check >= 0, "돌아온 뒤 재검증 읽기");
     assert.deepEqual(early, [], "재검증 전 쓰기 0");
-    assert.equal(disk.head.rev.n, peerRev.rev + 1, "다른 탭 rev 위에 쓴다");
-    assert.equal(Number(JSON.parse(disk.head.raw["sudoku.current"]).board[cell]), 6);
+    assert.equal(disk.head.rev.n, peer.rev + 1, "다른 탭 rev 위에 쓴다");
+    assert.equal(headCell(disk.head, cell), "6", "돌아온 문서의 새 입력");
+    assert.equal(headCell(disk.head, first), "5", "앞서 저장한 입력 그대로");
+    assert.equal(schemeOf(disk.head), peer.scheme, "다른 탭이 바꾼 설정 값 보존(덮어쓰기 0)");
   }
 );

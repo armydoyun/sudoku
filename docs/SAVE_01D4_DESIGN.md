@@ -938,6 +938,19 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 
 필수 CI(`.github/workflows/ci.yml`)와 제한 시간은 바꾸지 않았다. `tests/compat/`는 CI가 돌리지 않는다(`npm run test:compat`).
 
+### 15.7 독립 검토 CONDITIONAL 후속 — 판정 조건 강화 (진행 중)
+
+검토 HEAD `f1ef90d`. 제품 코드·저장 정책·서비스 워커/롤백 정책 변경 없이 시험 판정만 강화한다.
+
+| 행 | 바꾼 판정 |
+|---|---|
+| E2 | 입력 칸·값을 디스크 head 판에서 확인(입력 전 0 → 5), receipt = 그 저장의 committed operation, 두 번 다시 연 뒤 head 전체(판·rev·epoch·receipt·raw)·source·localStorage 전체 원문 동일, 다시 연 판의 같은 칸 화면 값 |
+| E5 | 진 탭(B)의 대상 작업 = B 입력 뒤 처음 준비된 operation. 입력 전 작업은 따로 분류(commit 0이어야 함). 충돌 뒤 1.5초 안에 B가 새 ID로 준비한 operation 0을 직접 단언. 디스크 판 = A 입력값, B 화면 = B 입력값, 디스크에 B 대상 작업의 pending(rev 없음, B 탭) |
+| E9 | 결과를 restored / not-restored / 실패로 나눈다. 새 문서를 확보하지 못하면 실패. 미복귀는 새 문서 ID·`back_forward`·시작 판정·쓰기(legacy 0, idb는 자기 intent 정산만 — head·localStorage·다른 키 쓰기 0, commit 0)를 단언하고 왕복 PASS로 세지 않는다. 다른 탭의 실제 저장 값(legacy 칸 값, IDB 화면 색 설정)을 두 경로 모두 대조 |
+| B3b·B2b | 복구 파일을 `readRecoveryFile`로 읽고 observedHead = 디스크 head 전체, migrationSource = 디스크 source, legacy = localStorage 원문, marker 원문, intent 수를 대조. 출처별 판 칸 값(IDB 진행은 observedHead에만, 구버전 진행은 legacy에만). 받기 전후 head·source·intent·marker·localStorage 전체 동일. B2b: 보류 문서·새로고침한 구버전 탭의 쓰기 0, intent 그대로 |
+| L3 | `rotateWrites = []` 단언, 회전 전후 IDB·localStorage 전체 동일(에뮬레이션, 실기기 아님) |
+| L6a | `normalizeSkills`·`skillOf`로 그 해법의 변화량: 독립 성공 +1·도움 성공 +0·새 예제 = 그 예제 하나, 다른 해법 변화 0. 칸 = `{ next: 판 번호 + 1, practiced: true }` |
+
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8
 - `docs/SAVE_01D3_DESIGN.md` §13.2, §13.6, §13.7

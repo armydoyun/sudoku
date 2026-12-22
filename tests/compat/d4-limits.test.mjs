@@ -14,6 +14,7 @@ import { chromium, devices } from "playwright";
 import { SAVE_DB } from "../../js/app/save-authority.js";
 import { serializeGame } from "../../js/core/game.js";
 import { createPractice, practiceScene } from "../../js/core/practice.js";
+import { exampleId, normalizeSkills, skillOf } from "../../js/core/skills.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { build } from "../../tools/build.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
@@ -175,7 +176,10 @@ test("L3 모바일 뷰포트·터치(에뮬레이션) + 방향 전환: 실제 �
     await page.locator("#go-home").tap();
     await P.switchToIdb(page);
     await enterSaved(page, CELLS[1], 6, { tap: true });
+    // 지연 저장(칸 선택의 view)까지 가라앉힌 뒤를 회전 전 기준으로 삼는다
+    await quiet(page);
     const disk = await P.readDb(lab);
+    const ls = await P.allLs(lab);
     const vp = /** @type {{ width: number, height: number }} */ (page.viewportSize());
     const from = await P.mark(page);
     const rotations = [];
@@ -187,7 +191,10 @@ test("L3 모바일 뷰포트·터치(에뮬레이션) + 방향 전환: 실제 �
       await page.waitForTimeout(400);
       rotations.push(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
+    await page.waitForTimeout(1200);
     const rotateWrites = P.writes(await P.since(page, from));
+    const diskAfter = await P.readDb(lab);
+    const lsAfter = await P.allLs(lab);
     const g = JSON.parse(disk.head.raw["sudoku.current"]);
     out[name] = {
       start: s.screen,
@@ -195,14 +202,21 @@ test("L3 모바일 뷰포트·터치(에뮬레이션) + 방향 전환: 실제 �
       rotateWrites: rotateWrites.map(e => `${e.kind}:${e.detail?.key ?? e.detail}`),
       noOverflow: rotations,
       hasTouch: await page.evaluate(() => navigator.maxTouchPoints),
+      headSame: JSON.stringify(diskAfter) === JSON.stringify(disk),
+      lsSame: JSON.stringify(lsAfter) === JSON.stringify(ls),
+      rev: [disk.head.rev.n, diskAfter.head.rev.n],
     };
+    assert.deepEqual(rotateWrites, [], `${name}: 회전 2번 동안 저장소 쓰기 0`);
+    assert.deepEqual(diskAfter, disk, `${name}: 회전 전후 IDB head·source·intent 그대로`);
+    assert.deepEqual(lsAfter, ls, `${name}: 회전 전후 localStorage 전체 원문 그대로`);
   }
   evidence(t, "mobile-emulation", { kind: "에뮬레이션(실제 기기 아님)", ...out });
   for (const row of Object.values(out)) {
     assert.equal(row.start, "menu");
     assert.deepEqual(row.cells, ["5", "6"], "터치 입력이 legacy·IDB 양쪽에서 저장");
     assert.deepEqual(row.noOverflow, [true, true]);
-    assert.ok(row.hasTouch > 0);
+    assert.deepEqual(row.rotateWrites, []);
+    assert.ok(row.hasTouch > 0, "터치 에뮬레이션(실제 기기 아님)");
   }
 });
 
@@ -478,6 +492,16 @@ test("L6a 해법 연습 칸 완료 경쟁(같은 시도, 결정적): committed 1
   const skillsBefore = P.parse(base.head.raw["sudoku.skills"] ?? "null");
   const skills = P.parse(raw["sudoku.skills"]);
   const slot = P.parse(raw[key]);
+  // skills 실제 스키마(normalizeSkills·skillOf)로 그 해법의 변화량을 센다
+  const was = skillOf(normalizeSkills(skillsBefore), technique);
+  const now = skillOf(normalizeSkills(skills), technique);
+  const example = exampleId(technique, practice.puzzle, practice.practiceCandidates);
+  const delta = {
+    assistedWins: now.assistedWins - was.assistedWins,
+    independentWins: now.independentWins - was.independentWins,
+    newExamples: now.independentExamples.filter(x => !was.independentExamples.includes(x)),
+  };
+  const others = Object.keys(normalizeSkills(skills).items).filter(id => id !== technique);
   evidence(t, "practice-complete", {
     kind: "실제(Chromium, 결정적 spin)",
     rev: [base.head.rev.n, disk.head.rev.n],
@@ -485,14 +509,24 @@ test("L6a 해법 연습 칸 완료 경쟁(같은 시도, 결정적): committed 1
     b: opsB,
     done,
     slot,
-    skills: { before: skillsBefore, after: skills },
+    skills: { before: skillsBefore, after: skills, delta, others },
     intents: disk.intents,
   });
   assert.deepEqual([...Object.values(opsA), ...Object.values(opsB)].sort(), ["committed", "noop"]);
   assert.equal(disk.head.rev.n, base.head.rev.n + 1);
   assert.deepEqual(done, ["practice-race"], "끝낸 시도 ID 한 번");
-  assert.equal(slot.practiced, true);
-  assert.equal(JSON.stringify(skills).split(technique).length - 1 >= 1, true, "연습 기록에 해법이 있다");
+  assert.deepEqual(
+    slot,
+    { next: (practice.seed + 1) >>> 0, practiced: true },
+    "칸은 다음 연습 판 표시(next = 이 판 번호 + 1, practiced)"
+  );
+  assert.deepEqual(
+    delta,
+    { assistedWins: 0, independentWins: 1, newExamples: [example] },
+    "힌트 없이 목표 해법으로 끝낸 완료가 정확히 한 번(독립 성공 +1, 도움 성공 +0, 이 예제 하나)"
+  );
+  assert.deepEqual(others, [], "다른 해법 기록 변화 0");
+  assert.equal(typeof now.lastIndependentAt, "number");
   assert.deepEqual(disk.intents, []);
 });
 

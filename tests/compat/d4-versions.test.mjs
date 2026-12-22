@@ -217,6 +217,38 @@ const headGame = disk => (disk?.head?.raw?.["sudoku.current"] ? JSON.parse(disk.
 const cellOf = (g, i) => (g ? g.board[i] : null);
 const marker = lab => lab.evaluate(() => localStorage.getItem("sudoku.saveAuthority"));
 
+/**
+ * 받은 복구 파일(readRecoveryFile로 형식·내부 관계 검증)을 디스크·localStorage와 출처별로 대조한다(포함 문자열이 아니라 값 대조).
+ * cells: 칸 번호 → [observedHead 판의 값, legacy 판의 값]
+ * @param {any} file @param {{ disk: any, ls: { raw: Record<string, string | null> }, markerText: string | null }} truth
+ * @param {Record<number, [string, string]>} cells
+ */
+function assertRecovery(file, { disk, ls, markerText }, cells) {
+  assert.equal(file.observedHead.status, "read", "observedHead를 읽었다");
+  assert.deepEqual(file.observedHead.data, disk.head, "observedHead = 디스크 head 전체(판·rev·epoch·receipt·원문)");
+  assert.equal(file.migrationSource.status, "read");
+  assert.deepEqual(file.migrationSource.data, disk.source, "migrationSource = 디스크 migration-source 전체");
+  assert.equal(file.legacy.data.raw["sudoku.current"], ls.raw["sudoku.current"], "legacy = 지금 localStorage 판 원문");
+  for (const [key, text] of Object.entries(file.legacy.data.raw))
+    assert.equal(text, ls.raw[key], `legacy ${key} = localStorage 원문`);
+  assert.equal(file.marker.status, "read");
+  assert.equal(file.marker.data.text, markerText, "marker 원문");
+  assert.equal(file.intents.data.length, disk.intents.length, "작업 증거 수 = 디스크 intent 수");
+  const head = JSON.parse(file.observedHead.data.raw["sudoku.current"]);
+  const legacy = JSON.parse(file.legacy.data.raw["sudoku.current"]);
+  for (const [cell, [h, l]] of Object.entries(cells)) {
+    assert.equal(head.board[Number(cell)], h, `복구 파일 observedHead 판 칸 ${cell}`);
+    assert.equal(legacy.board[Number(cell)], l, `복구 파일 legacy 판 칸 ${cell}`);
+  }
+}
+/** 복구 파일을 받기 전후 저장소 전체가 같다(head·source·intent·marker·localStorage 전체 원문) */
+async function assertUntouched(lab, before, label) {
+  const now = { db: await P.readDb(lab), ls: await P.allLs(lab), marker: await marker(lab) };
+  assert.deepEqual(now.db, before.db, `${label}: IDB head·source·intent 그대로`);
+  assert.deepEqual(now.ls, before.ls, `${label}: localStorage 전체 원문·키 그대로`);
+  assert.equal(now.marker, before.marker, `${label}: marker 그대로`);
+}
+
 /** 실제 전환 UI(두 번 눌러 확정). 결과 글 */
 async function switchUi(page) {
   const source = await P.prepareSwitch(page);
@@ -344,15 +376,20 @@ test(
           })()
         : null;
     const recovery = file ? /** @type {any} */ (readRecoveryFile(file)) : null;
+    // 보류 문서(다시 연 전환 탭)의 쓰기: 시작부터 복구 파일 받기까지 전체
+    const n2Writes = P.writes(await P.events(n.page)).map(e => `${e.kind}:${e.detail?.key ?? e.detail}`);
+    await assertUntouched(lab, final, "복구 파일 받기");
     // 5. 구버전 탭 새로고침(배포는 D4) — 새 문서는 D4. 새로고침이 원문을 바꾸는지(구버전이 떠날 때 저장) 대조한다
     const beforeReloadLs = await P.allLs(lab);
     await o.page.reload();
     await o.page.waitForFunction(() => ["menu", "hold"].includes(document.body.dataset.screen));
+    await o.page.waitForTimeout(800);
     const o2 = {
       version: await running(o.page),
       screen: await o.page.evaluate(() => document.body.dataset.screen),
       reason: await holdReason(o.page),
       lsChangedByReload: JSON.stringify(await P.allLs(lab)) !== JSON.stringify(beforeReloadLs),
+      writes: P.writes(await P.events(o.page)).map(e => `${e.kind}:${e.detail?.key ?? e.detail}`),
     };
     evidence(t, "noncooperative-old", {
       leasesWhileOldOpen: leasesOld,
@@ -373,6 +410,13 @@ test(
         head: [cellOf(headGame(final.db), CELLS[0]), cellOf(headGame(final.db), CELLS[1])],
       },
       recoveryKeys: recovery ? Object.keys(recovery) : null,
+      holdWrites: { switched: n2Writes, oldReloaded: o2.writes },
+      recovery: recovery && {
+        observedHead: recovery.observedHead.status,
+        legacy: [recovery.legacy.status, recovery.legacy.problem ?? null],
+        marker: recovery.marker.status,
+        intents: recovery.intents.data.length,
+      },
     });
     assert.deepEqual(leasesOld, [], "구버전 탭은 협력 lease를 쥐지 않는다");
     assert.match(
@@ -394,7 +438,18 @@ test(
     assert.equal(cellOf(headGame(final.db), CELLS[1]), "0", "IDB head에는 섞이지 않는다");
     assert.equal(o2.version, "d4");
     assert.equal(o2.screen, "hold");
+    assert.equal(o2.reason, "late-legacy");
+    assert.deepEqual(n2Writes, [], "보류 문서의 쓰기 0(시작부터 복구 파일 받기까지)");
+    assert.deepEqual(o2.writes, [], "새로고침한 구버전 탭(이제 D4)의 보류 쓰기 0");
+    assert.equal(o2.lsChangedByReload, false, "새로고침이 localStorage를 바꾸지 않았다");
+    assert.deepEqual(final.db.intents, afterSwitch.db.intents, "작업 증거(intent) 그대로 — 지운 것·새로 쓴 것 0");
     assert.ok(recovery, "hold에서 복구 파일을 받을 수 있다");
+    // 두 출처가 각각 복구 파일에: IDB head(전환 뒤 IDB 쓰기 없음 → c0=1, c1=0) · legacy(구버전의 늦은 저장 c1=2)
+    assertRecovery(
+      recovery,
+      { disk: final.db, ls: final.ls, markerText: final.marker },
+      { [CELLS[0]]: ["1", "1"], [CELLS[1]]: ["0", "2"] }
+    );
   }
 );
 
@@ -505,6 +560,7 @@ test(
     const idb3 = await P.readDb(lab);
     const ls3 = await P.allLs(lab);
     const mark3 = await P.mark(n3.page);
+    const before3 = { db: idb3, ls: ls3, marker: await marker(lab) };
     let recovery = null;
     if (n3.screen === "hold") {
       await n3.page.locator("#start-status").click();
@@ -513,7 +569,7 @@ test(
       );
     }
     const n3Writes = P.writes(await P.events(n3.page));
-    const recoveryText = recovery ? JSON.stringify(recovery) : "";
+    await assertUntouched(lab, before3, "복구 파일 받기");
     const changed = (a, b) => [...new Set([...a.keys, ...b.keys])].filter(k => a.raw[k] !== b.raw[k]);
     evidence(t, "rollback-idb", {
       oldMenuOnly: {
@@ -533,7 +589,16 @@ test(
       markerSame: (await marker(lab)) === marker1,
       recovery: recovery && {
         keys: Object.keys(recovery),
-        hasLsCell2: recoveryText.includes(ls3.raw["sudoku.current"].slice(0, 40)),
+        observedHead: [
+          recovery.observedHead.status,
+          CELLS.slice(0, 3).map(c => cellOf(JSON.parse(recovery.observedHead.data.raw["sudoku.current"]), c)),
+        ],
+        legacy: [
+          recovery.legacy.status,
+          CELLS.slice(0, 3).map(c => cellOf(JSON.parse(recovery.legacy.data.raw["sudoku.current"]), c)),
+        ],
+        marker: recovery.marker.status,
+        intents: recovery.intents.data.length,
       },
       writesAfterRecovery: P.writes(await P.since(n3.page, mark3)).length,
     });
@@ -562,6 +627,13 @@ test(
     );
     assert.equal(await marker(lab), marker1, "구버전은 marker를 지우거나 바꾸지 않았다");
     assert.deepEqual(await P.databases(lab), [SAVE_DB]);
+    assert.ok(recovery, "hold에서 복구 파일을 받았다");
+    // 기존 IDB 진행(c1=2)은 observedHead에만, 구버전이 더한 LS 진행(c2=3)은 legacy에만 — 출처별로 정확히
+    assertRecovery(
+      recovery,
+      { disk: idb3, ls: ls3, markerText: marker1 },
+      { [CELLS[0]]: ["1", "1"], [CELLS[1]]: ["2", "0"], [CELLS[2]]: ["0", "3"] }
+    );
   }
 );
 
