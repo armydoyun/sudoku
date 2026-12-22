@@ -1,6 +1,6 @@
 # SAVE-01D4 — 실제 시작 통합 및 독립 검증 설계
 
-상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 병합), 1/2A 조립 실패 경계 보완(§12.6~12.7), 1/2B 조립 실패 보류의 다시 열기 보호·물린 창 경계(§12.8)** · **D4-3 브라우저 생명주기·BFCache 통합 검증(§13, PR #152 병합), 3A 안전 경계·정산 시험 보완(§13.8)** · **D4-4A 저장 경쟁·초기화 실패 안전성 검증(§14, PR #153 Draft, 제품 코드 변경 0)** · D4-4B·D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
+상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 병합), 1/2A 조립 실패 경계 보완(§12.6~12.7), 1/2B 조립 실패 보류의 다시 열기 보호·물린 창 경계(§12.8)** · **D4-3 브라우저 생명주기·BFCache 통합 검증(§13, PR #152 병합), 3A 안전 경계·정산 시험 보완(§13.8)** · **D4-4A 저장 경쟁·초기화 실패 안전성 검증(§14, PR #153 Draft, 제품 코드 변경 0), 독립 검수 CONDITIONAL 후속 판정 조건 강화(§14.10)** · D4-4B·D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
 기준 main: `cc748223f25180968df6af84e6aa7f3db5c45b81` (SAVE-01D3 / PR #148 병합)  
 선행: SAVE-01A~D3 병합 완료  
 목표: 이미 구현된 저장 엔진을 실제 제품 시작 조립과 문서 생명주기에 연결할 수 있는지, 공개 저장 권위를 비활성으로 유지한 별도 검증 산출물에서 입증한다.
@@ -613,7 +613,7 @@ A만 따로(실행 중 작업이 없는 순수 대기)는 만들지 않았다(NO
 
 제품 코드에는 전역·쿼리·플래그를 더하지 않았다.
 
-## 14. D4-4A — 실제 제품 저장 경쟁·초기화 실패 안전성 (PR #153, Draft)
+## 14. D4-4A — 실제 제품 저장 경쟁·초기화 실패 안전성 (PR #153, Draft, 보완 §14.10)
 
 범위는 D4-4A(저장 안전성)뿐이다. 환경 호환성(D4-4B)·D4-5·E는 시작하지 않았다. **제품 코드 변경 0**: 안전성 계약을 어기는 결함을 재현하지 못했다. 아래 발견은 모두 시험 결과·관측이며, 정책 결정이 필요한 것은 §14.7에 따로 모았다.
 
@@ -662,8 +662,8 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 |---|---|---|---|---|
 | D′ + 다른 탭 guard 변경(B의 head가 먼저) | head 트랜잭션 안에서 conflict → 쓰기 없이 abort | 0 | rev +1(B만), B 입력 유지, A 대상 `pending` | 저장 충돌, A 메모리 유지 |
 | D′ + 다른 키(B 설정, head·rev만 오름) | 최신 head 위에 commit | 정리(자기 기록 삭제)만 | rev +2, B 설정 유지, A 칸 값 | 저장 안 됨(숨기 직전 저장이 재검증 대기, §13.3의 알려진 표시) |
-| D′ + marker 다름(BFCache 중 변경) | commit(rev +1) → 그 뒤 재검증이 불일치를 봄 | 0 | localStorage 그대로 | 저장 멈춤, 이후 입력의 쓰기 0 |
-| D′ + legacy 원문 변경(migration-source 불일치) | 위와 같음 | 0 | legacy 원문은 바뀐 그대로, 섞지 않음 | 저장 멈춤, 쓰기 0 |
+| D′ + marker 다름(BFCache 중 변경) | commit(rev +1, head + 대상 `committed` 한 트랜잭션) → 그 뒤 재검증이 불일치를 봄 | 0(재검증 뒤 쓰기는 receipt로 확인된 자기 기록 정리 하나) | 승인 epoch의 head, receipt = 대상, localStorage 전체가 외부 변경 직후와 같음 | 저장 멈춤 — 권위 불일치 창, 이후 입력의 쓰기 0 · 사유: 복구 파일 marker `epoch-mismatch`, 새 문서 hold `startup-evidence` |
+| D′ + legacy 원문 변경(migration-source 불일치) | 위와 같음 | 위와 같음 | legacy 원문은 바뀐 그대로, 섞지 않음(localStorage 전체 불변) | 저장 멈춤 — 권위 불일치 창, 쓰기 0 · 사유: 복구 파일 legacy ≠ migration-source(`sudoku.current` 한 키), 새 문서 hold `late-legacy` |
 | D(A의 head 실행 중) + B가 같은 판 | A 계속 commit | 0 | rev +1, B 입력은 들어가지 않음 | B 저장 충돌 |
 | D′ + 다른 탭 쓰기가 A의 BFCache 중 진행 | — | — | A 대상 `pending`(commit 아님), rev +1(B만), B 유지 | A는 **BFCache에서 내보내짐**(`notRestoredReasons: masked`), 같은 자리 새 문서는 정상 시작 |
 
@@ -751,8 +751,10 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 **한도에서의 실제 동작.** 실제 경로로 2개를 만들고, 나머지 254개는 같은 형식의 다른 문서 기록(`{format, epoch, id, tab, state:"pending"}`)으로 채웠다.
 - 새 쓰기는 prepare에서 `evidence-full`로 멈춘다. head put 0, 삭제 0, LS fallback 0. 기록 수는 256 그대로다.
 - 표시는 "저장 멈춤 — 이전 저장을 확인할 항목이 쌓여 새 저장을 멈췄어요"이고 복구·백업 안내가 붙는다(창이 자동으로 열린다).
-- 복구 파일에는 `intents` 256개 전부와 이 탭 메모리(멈춘 입력 포함)가 담긴다. 조회와 복구 파일 받기의 쓰기는 0이다.
-- **새 문서도 첫 저장부터 "저장 멈춤"**이다. 한도에 닿으면 제품 안에서 풀 방법이 없다.
+- 복구 파일의 `intents` 256개는 디스크 기록과 ID·상태·탭까지 같다. 메모리 `current`(직렬화한 판)에는 멈춘 칸의 입력이 있고 head에는 없다(판 차이는 그 한 칸뿐, `pending`에 `sudoku.current`). 조회와 복구 파일 받기의 쓰기는 0이다(§14.10).
+- **새 문서도 시작부터 "저장 멈춤"**이다. 한도에 닿으면 제품 안에서 풀 방법이 없다.
+  - 시작 전후 쓰기 0. "이어서 하기"는 판을 열지 못하고 메뉴에 남는다(안내: "진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요." — 원인은 저장 공간이 아니라 증거 한도, §14.10 발견).
+  - 설정 변경으로 실제 저장을 시도하면 `evidence-full`(새 저장을 멈췄어요). head·증거·migration-source·localStorage 전체 원문과 키 목록이 그대로이고 fallback·삭제·자동 초기화는 0이다.
 
 **평가.** 안전성(덮어쓰기·삭제·꾸밈)은 지켜진다. 다만 한도 도달은 영구적인 저장 중단이다.
 - C·충돌·문서 종료의 실제 발생 빈도는 측정하지 않았다. 그래서 소진 기간을 계산하지 않는다.
@@ -782,6 +784,8 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 | D 증거 한도 검사 제거(`save-authority.js`) | CP-f 한도 도달 실패 |
 | E 같은 시도 중복 판정 제거(`completion.js`) | 같은 시도 동시 완료 결정적 4/4 실패 |
 
+보완(§14.10)의 변이 F1·F2′·F3·B1·B2는 [d4-4a-followup-mutations.txt](evidence/save-01d4/d4-4a-followup-mutations.txt)에 따로 적었다.
+
 ### 14.9 시험하지 않은 것 (NOT TESTED)
 
 - Chromium 159 headless(Linux)만. 다른 엔진·headed·모바일·별도 hostname은 D4-4B다.
@@ -792,6 +796,52 @@ D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트�
 - 다른 엔진의 BFCache 내보냄 조건.
 
 **검증(시험 코드 HEAD `5282986`, 제품 코드는 기준 main `e61dda9`과 같음)**: lint·typecheck·format:check 통과 · unit 673/673 · browser 520/520(기존 454 + D4-4A 66, 네이티브 45 포함, 전체를 한 번에) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 IDB 문자열 0·전환 창은 빈 틀뿐(`save-public` 통과) · 공개 산출물 492,451 B(D4-3A와 같음, 제품 코드 변경 0). 직접 띄운 Chromium의 구성요소 갱신 연결(`redirector.gvt1.com`·`www.google.com`)은 컨테이너 네트워크가 거절했다 — 시험 결과와 무관하다. 최종 HEAD의 CI는 PR #153에 적는다.
+
+### 14.10 보완 — 독립 검수 CONDITIONAL 후속 (판정 조건 강화)
+
+검수 판정 CONDITIONAL에 따라 **시험의 판정 조건만** 강화했다. 제품 코드·저장 프로토콜·사용자 정책·CP-f 정책·R10 정책·D′ 프로토콜은 바꾸지 않았다. 기존 단언은 지우거나 약화하지 않았다.
+
+**CP-f 한도 도달 — 복구 파일(`save-d4-faults.test.mjs`).**
+- `JSON.stringify(...).includes(셀 번호)`를 지웠다. 셀 번호 문자열은 판이 없어도 다른 숫자에 섞여 통과했다(변이 F1에서 이전 판정 통과).
+- 복구 형식대로 읽는다: `memory.status = "read"`, `memory.data.pending`에 `sudoku.current`, `memory.data.current`는 직렬화한 9×9 판이다.
+- 멈춘 칸의 입력 `"7"`이 메모리 판에 정확히 있고, 저장된 head의 그 칸은 한도 전 값 그대로다. 메모리와 head의 판 차이는 그 한 칸뿐이고, 시도 ID가 같다.
+- 증거: 개수가 아니라 ID·상태·탭 집합이 디스크와 같고(키 = `intent:` + 기록 ID, 중복 0), 모두 `pending`이다. 저장 시도 전후의 디스크 증거 집합도 같다.
+
+**CP-f 새 문서.**
+- `next.screen = "menu"`, 시작 전후 쓰기 `[]`, 시작 경고 "저장 멈춤"을 단언한다(전에는 기록만).
+- 실제 저장 시도 두 가지: "이어서 하기"(판 열기도 저장을 시도함 — 메뉴에 남고 쓰기 0, 관측한 안내 그대로 단언)와 설정 변경(readwrite 트랜잭션 시작을 확인한 뒤 `evidence-full` 창 문구).
+- 새 문서 시작 직전의 localStorage 전체(키 목록·원문), head, 증거 ID·상태·탭, migration-source가 끝까지 같다.
+- 새 문서 전체 이벤트에서 `idb:delete`·`idb:deleteDatabase`·`idb:created`·`idb:upgrade`·`ls:*` 0(fallback·증거 삭제·자동 초기화 0).
+
+**CP-b D′ + marker·legacy(`save-d4-native-race.test.mjs`).**
+- 외부 변경 직전·직후 localStorage 전체(모든 키 정렬 + 정확한 원문)를 그 문서에서 찍는다. 바뀐 키가 그 하나인지 먼저 확인한다.
+- 이 스냅숏이 계속된 트랜잭션 뒤, 재검증 뒤, 이후 입력 뒤, 새 문서 시작 뒤에도 그대로다. 전에는 `sudoku.*` 키만 비교했다(변이 B2: `sudoku.*` 밖 키 쓰기를 이전 판정이 놓침).
+- 계속된 트랜잭션의 쓰기는 정확히 `head` + 대상 `committed`이고, 재검증 완료보다 먼저 끝난다. 재검증 뒤의 쓰기는 receipt로 확인된 자기 기록 정리(`delete intent:대상`) 하나뿐이다.
+- 승인 epoch(숨기 전 marker) = head epoch = migration-source epoch. revision은 `{n: 이전+1, tab: 그대로}`, receipt = 대상 operation ID, 남은 기록 0.
+- 재검증 실패 상태를 정확히: 경고 "저장 멈춤", 상태 창 제목 "저장 자료가 서로 달라서 저장을 멈췄어요"(권위 불일치, `detail.reload = "authority"` → `mismatch-live`), 동작에 복구·다시 열기, 다시 저장 없음. 전에는 `assert.ok(alert)`라서 "다시 열기"(증거 재확인 창)도 통과했다(변이 B1).
+- 불일치 사유는 제품의 복구 파일로 대조한다: marker 조합은 `marker.data.text` = 주입한 원문, `verification: mismatch`, `problem: epoch-mismatch`, legacy는 migration-source와 같다. legacy 조합은 legacy 원문 = 주입한 원문 ≠ migration-source(다른 키는 `sudoku.current` 하나), marker는 승인 epoch 그대로. 같은 근거로 새 문서의 시작 hold 사유가 `startup-evidence` / `late-legacy`다.
+- 이후 입력의 IDB·localStorage 쓰기 0, 디스크 전체 그대로.
+
+**거절 확인([d4-4a-followup-mutations.txt](evidence/save-01d4/d4-4a-followup-mutations.txt)).** 제품 파일 하나를 바꾸고 이전 판정(905e378 시험 사본)과 강화한 판정을 각각 돌린 뒤 되돌렸다.
+
+| 변이 | 이전 판정 | 강화한 판정 |
+|---|---|---|
+| F1 복구 메모리에서 현재 판 누락(`session.js`) | 통과(놓침) | 실패: 메모리 현재 판 |
+| F2′ 복구 파일 증거 상태를 `revoked`로 거짓 보고(`save-recovery.js`) | 통과(놓침) | 실패: 증거 ID·상태·탭 = 디스크 |
+| F3 새 문서 시작 때 미확정 증거 자동 revoke(`save-entry.js`) | 통과(놓침) | 실패: 새 문서 시작 쓰기 0 |
+| B1 재검증 실패 사유 잃음 → "다시 열기" 창(`idb-store.js`) | 통과(놓침) 2/2 | 실패 2/2: 경고 `저장 멈춤` ≠ `다시 열기` |
+| B2 재검증 실패 때 `sudoku.*` 밖 localStorage 쓰기(`idb-store.js`) | 통과(놓침) 2/2 | 실패 2/2: 재검증 뒤 쓰기 |
+
+첫 F2(같은 기록 256번 반복)는 복구 형식 검사가 거절해 두 판정 모두 "복구 파일을 읽을 수 있다"에서 실패했다. 판정 구분에 쓰지 않았다.
+
+**새 발견(수정하지 않음, 별도 보고).** 증거 한도에서 새 문서의 "이어서 하기"는 판을 열지 못하고 "진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요."를 보인다.
+- 저장된 head는 그대로라 진행 손실은 없다. 복구·백업 안내는 상단 상태 창에 있다.
+- 다만 원인이 저장 공간이 아니라 증거 한도라서 안내가 사실과 다르다. 사용자는 저장된 판을 이 문서에서 볼 수도 없다.
+- 안전성 계약 위반은 아니다(덮어쓰기·삭제·꾸밈 0). §14.7-1 CP-f 정책 결정과 함께 다룰 안내 문제로 넘긴다.
+
+**남은 위험(재분류하지 않음).** CP-f 한도 도달은 여전히 영구적인 저장 중단이고 정책 결정이 필요하다(§14.7-1). R10(§14.5)과 D′ 계속 뒤 승인 epoch commit(§14.7-3)도 그대로 잔여 위험·결정 사항이다. 이번 보완은 이 위험들을 안전 통과로 바꾸지 않는다.
+
+**검증(시험 코드 HEAD `a316bf7`, 제품 코드는 기준 main `e61dda9`과 같음)**: lint·typecheck·format:check 통과 · unit 673/673 · browser 520/520(전체를 한 번에, 네이티브 45 포함) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 492,451 B·IDB 문자열 0(제품 코드 변경 0) · 원자료 [d4-4a-followup.txt](evidence/save-01d4/d4-4a-followup.txt). 최종 HEAD의 CI는 PR #153에 적는다.
 
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8

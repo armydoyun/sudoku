@@ -5,7 +5,9 @@
 | Task | SAVE-01D4 D4-4A — 실제 제품 저장 경쟁 및 초기화 실패 안전성 검증 |
 | 기준 main | `e61dda92cece969ae0d732b9d9d8b95f0cd07014` · PR #152(D4-3·3A) 병합 |
 | 브랜치 / PR | `claude/elegant-carson-pnzb51`(세션 push 제한 브랜치, 권장 이름 대신) · [PR #153](https://github.com/armydoyun/sudoku/pull/153) Draft · 자동 병합 금지 |
-| 상태 | **검증 완료, 조율자 검토 대기.** 제품 코드 변경 0(안전성 계약 위반 재현 0). 새 시험 66개(Playwright 59 + 네이티브 7)와 공통 도구 — [설계 §14](../SAVE_01D4_DESIGN.md) |
+| 상태 | **독립 검수 CONDITIONAL 후속(판정 조건 강화) 완료, 조율자 재검토 대기.** 제품 코드 변경 0(안전성 계약 위반 재현 0). 새 시험 66개(Playwright 59 + 네이티브 7)와 공통 도구 — [설계 §14](../SAVE_01D4_DESIGN.md), 보완 [§14.10](../SAVE_01D4_DESIGN.md) |
+| 보완(§14.10) | CP-f: 복구 파일 메모리 판을 형식대로 읽어 멈춘 칸 입력 = 메모리, ≠ head(차이 한 칸), 증거 256개 ID·상태·탭 = 디스크. 새 문서: 화면·시작 쓰기·경고 단언, 판 열기·설정 저장 실제 시도 → evidence-full, head·증거·source·LS 전체 원문/키 불변, 삭제·초기화·fallback 0. CP-b marker·legacy: LS 전체 스냅숏이 계속·재검증·이후 입력·새 문서 뒤 불변, 계속 쓰기 = head+대상 committed, 재검증 뒤 쓰기 = 확인된 자기 기록 정리 하나, 승인 epoch·receipt·rev, 권위 불일치 창 제목·동작, 사유(복구 파일 marker `epoch-mismatch` / legacy≠source, 새 문서 hold `startup-evidence`/`late-legacy`). 거절 확인: 변이 F1·F2′·F3·B1·B2 — 이전 판정 모두 통과(놓침), 강화한 판정 모두 실패([원자료](../evidence/save-01d4/d4-4a-followup-mutations.txt)) |
+| 새 발견(미수정) | 증거 한도에서 새 문서의 "이어서 하기"가 판을 못 열고 "브라우저 저장 공간을 확인해 주세요" 안내 — 원인(증거 한도)과 다른 문구. 진행 손실·쓰기 0. CP-f 정책 결정(§14.7-1)과 함께 다룰 안내 문제 |
 | CP-a | 두 탭 경쟁 26/26(opener 유무): 같은 시도 중복 완료 0, stale guard 덮어쓰기 0, 독립 변경 유실 0, 꾸민 성공 0, 새 ID 재실행 0. 결정적(spin) 중심 + 자유 6회씩 |
 | CP-b | D′+guard는 트랜잭션 안 conflict(덮어쓰기 0), D′+다른 키는 최신 head 위 commit, D′+marker·legacy 불일치는 접수된 계속이 commit된 뒤 재검증이 멈춤(쓰기 0), D는 A commit·B 충돌. 다른 연결이 frozen D′ 문서를 기다리면 Chromium이 BFCache에서 내보냄(작업 commit 0) |
 | CP-c·d | M1~M4·취소·종료: 초기화 abort, DB·marker 0, K5 전체 원문·키 동일, 다음 시작 legacy(쓰기 0). 검증 재개방·marker 쓰기 실패·**M5 실제 SIGKILL**: DB만 → hold 두 번, 쓰기·lease 0, 복구 창. 동시 전환은 구조적으로 거절, 비협력 쓰기는 marker 전 탐지·후 다음 시작 탐지 |
@@ -13,9 +15,10 @@
 | CP-f | C마다 대체된 pending +1, 지워지지 않음. 256에서 `evidence-full` "저장 멈춤"(head 0·삭제 0·복구 파일에 256개 전부) — **새 문서도 멈추고 제품 안에서 풀 방법 없음.** 정책 결정 필요(§14.7) |
 | R10 | 재현: DB+marker 동시 소실 뒤 경고 없이 legacy, IDB 진행 3칸 없음. A의 잔여 위험(E 결정), B 미도입 |
 | 변이 | A guard·B 검증 재비교·C 시작 판정·D 증거 한도·E 중복 완료 — 5/5 새 시험이 잡음 · [원자료](../evidence/save-01d4/d4-4a-mutations.txt) |
-| 검증 | 시험 코드 HEAD `5282986`(제품 코드는 기준 main과 같음): lint·typecheck·format:check 통과 · unit 673/673 · browser 520/520(기존 454 + D4-4A 66, 네이티브 45 포함, 전체를 한 번에) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 IDB 문자열 0·전환 창은 빈 틀뿐(`save-public` 통과) · 공개 산출물 492,451 B(D4-3A와 같음, 제품 코드 변경 0) |
+| 검증(보완) | 시험 코드 HEAD `a316bf7`: lint·typecheck·format:check 통과 · unit 673/673 · browser 520/520(전체를 한 번에, 네이티브 45 포함) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 492,451 B·IDB 문자열 0(제품 코드 변경 0) · 원자료 [d4-4a-followup.txt](../evidence/save-01d4/d4-4a-followup.txt) |
+| 검증(처음) | 시험 코드 HEAD `5282986`(제품 코드는 기준 main과 같음): lint·typecheck·format:check 통과 · unit 673/673 · browser 520/520(기존 454 + D4-4A 66, 네이티브 45 포함, 전체를 한 번에) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 IDB 문자열 0·전환 창은 빈 틀뿐(`save-public` 통과) · 공개 산출물 492,451 B(D4-3A와 같음, 제품 코드 변경 0) |
 | 남은 한계 | Chromium 159 headless만 · 실제 구버전·quota 미관측 · 연습 칸 완료 경쟁·튜토리얼 칸 NOT TESTED · 발생 빈도 미측정 |
-| 다음 | 조율자 검토: pending 누적 정책(§14.7-1), R10, D′ 계속 수용 여부. D4-4B·D4-5·E는 별도 승인 전 시작하지 않는다 |
+| 다음 | 조율자 재검토(보완 §14.10): pending 누적 정책(§14.7-1, 한도에서 판 열기 안내 포함), R10, D′ 계속 수용 여부. D4-4B·D4-5·E는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | 공개 저장 권위 활성화 · marker/schema/증거 형식 변경 · pending 자동 만료·삭제·한도 확대 · 성능 연구 |
 
 ## 직전 작업 · SAVE-01D4 D4-3A (병합 완료, PR #152)
