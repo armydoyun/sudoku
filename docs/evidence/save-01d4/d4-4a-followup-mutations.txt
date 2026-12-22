@@ -1,0 +1,27 @@
+# SAVE-01D4 D4-4A 보완(독립 검수 CONDITIONAL 후속) — 강화한 판정 조건의 거절 확인. 시험 코드 HEAD 8f39af4(+ a316bf7: F1을 단언으로 잡도록 보강), Chromium 159.0.8154.112 headless, 2026-12-22
+# 방법: 제품 파일 하나를 바꾸고(변이) 같은 시험의 "이전 판정"(905e378 시험 파일 사본)과 "강화한 판정"(현재 시험)을 각각 돌린 뒤 git checkout으로 되돌렸다(되돌린 뒤 git status --short js 출력 없음 확인).
+# 이전 판정 사본은 실행 뒤 지웠다(커밋하지 않음).
+#
+# F1 복구 파일 메모리에서 현재 판 누락: js/app/session.js  unsaved.current = serializeGame(saved) → unsaved.current = null (pending 표시는 그대로)
+# F2 복구 파일 증거 상태를 거짓 보고: js/app/save-recovery.js  intents 값의 state "pending" → "revoked"로 바꿔 기록(형식 검사는 통과)
+#    (첫 시도 F2 = 같은 기록 256번 반복은 형식 검사가 거절해 이전·강화 판정 모두 "복구 파일을 읽을 수 있다"에서 실패 — 판정 구분에 쓰지 않음)
+# F3 새 문서 시작 시 미확정 증거 자동 정리: js/app/save-entry.js  createIdbStore 뒤 inspectIntents()의 undetermined를 resolveIntent(id,"revoke")
+# B1 재검증 실패 사유 잃음: js/app/idb-store.js  AUTHORITY_CHANGED → reloadCause="authority" 줄 제거(사유가 evidence로 남음)
+# B2 재검증 실패 때 localStorage 진단 키 쓰기: js/app/idb-store.js  catch(restored)에 localStorage.setItem("d4.revalidate-failure", code) (sudoku.* 밖 키)
+
+== F1: js/app/session.js
+  [이전] save-d4-faults "한도 도달": 1 pass, 0 fail   ← JSON.stringify(...).includes(셀 번호)는 판 없이도 통과
+  [강화] save-d4-faults "한도 도달": 0 pass, 1 fail   '메모리의 현재 판(직렬화한 9×9 판)이 복구 파일에 있다'
+== F2: js/app/save-recovery.js
+  [이전] save-d4-faults "한도 도달": 1 pass, 0 fail   ← 개수(256)만 비교
+  [강화] save-d4-faults "한도 도달": 0 pass, 1 fail   '복구 파일의 증거 256개 = 디스크 증거(ID·상태·탭)'
+== F3: js/app/save-entry.js
+  [이전] save-d4-faults "한도 도달": 1 pass, 0 fail   ← 새 문서는 개수만 비교(revoke는 기록을 지우지 않음), nextWrites는 기록만
+  [강화] save-d4-faults "한도 도달": 0 pass, 1 fail   '새 문서의 시작 전후 쓰기 0(시작 intent도 한도에 걸린다)'
+== B1: js/app/idb-store.js
+  [이전] save-d4-native-race "marker 다름|legacy 원문": 2 pass, 0 fail   ← assert.ok(alert)는 "다시 열기"도 통과
+  [강화] save-d4-native-race "marker 다름|legacy 원문": 0 pass, 2 fail   expected '저장 멈춤', actual '다시 열기' (2/2)
+== B2: js/app/idb-store.js
+  [이전] save-d4-native-race "marker 다름|legacy 원문": 2 pass, 0 fail   ← lsRaw는 sudoku.* 키만, 쓰기는 이후 입력 뒤만 셈
+  [강화] save-d4-native-race "marker 다름|legacy 원문": 0 pass, 2 fail   '재검증 뒤 쓰기는 확인된 자기 기록 정리 하나' (2/2)
+DONE

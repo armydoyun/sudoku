@@ -1,6 +1,6 @@
 # SAVE-01D4 — 실제 시작 통합 및 독립 검증 설계
 
-상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 병합), 1/2A 조립 실패 경계 보완(§12.6~12.7), 1/2B 조립 실패 보류의 다시 열기 보호·물린 창 경계(§12.8)** · **D4-3 브라우저 생명주기·BFCache 통합 검증(§13, PR #152 Draft), 3A 안전 경계·정산 시험 보완(§13.8)** · D4-4~D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
+상태: 설계 확정 · **D4-0 조사 완료**(PR #150, [D4-0 보고서](SAVE_01D4_D0_INVENTORY.md)) · D4-0 결정 Q1~Q8 확정(§11) · **D4-1/D4-2 구현·검증 기록(§12, PR #151 병합), 1/2A 조립 실패 경계 보완(§12.6~12.7), 1/2B 조립 실패 보류의 다시 열기 보호·물린 창 경계(§12.8)** · **D4-3 브라우저 생명주기·BFCache 통합 검증(§13, PR #152 병합), 3A 안전 경계·정산 시험 보완(§13.8)** · **D4-4A 저장 경쟁·초기화 실패 안전성 검증(§14, PR #153 Draft, 제품 코드 변경 0), 독립 검수 CONDITIONAL 후속 판정 조건 강화(§14.10)** · D4-4B·D4-5 미착수(별도 승인) · 실제 저장 권위 활성화 미승인  
 기준 main: `cc748223f25180968df6af84e6aa7f3db5c45b81` (SAVE-01D3 / PR #148 병합)  
 선행: SAVE-01A~D3 병합 완료  
 목표: 이미 구현된 저장 엔진을 실제 제품 시작 조립과 문서 생명주기에 연결할 수 있는지, 공개 저장 권위를 비활성으로 유지한 별도 검증 산출물에서 입증한다.
@@ -461,7 +461,7 @@ D4-0은 조율자 검토가 끝나기 전 구현으로 넘어가지 않는다. �
 - 네이티브 생명주기(문서 해제 시 진행 중 IDB transaction의 결과, BFCache)는 D4-3에 남는다 → §13.
 - (D4-3 정정) 위 4의 결정이 최종 코드다: `retire()`는 자동 표시와 직접 `open()`만 막는다. 이미 열린 창을 닫거나 창 안 버튼을 막지 않는다. 같은 PR의 [CURRENT](work/CURRENT.md) 1/2B 줄이 "열린 창은 닫힌다"고 적었던 것을 고쳤다.
 
-## 13. D4-3 — 실제 제품의 브라우저 생명주기와 BFCache (PR #152, Draft)
+## 13. D4-3 — 실제 제품의 브라우저 생명주기와 BFCache (PR #152, 병합)
 
 기준 main `dcb394b`(PR #151 병합). 브랜치는 권장 이름(`feature/save-01d4-lifecycle`) 대신 세션 push 제한 브랜치 `claude/eloquent-planck-ua2y2y`다. 새 저장 엔진·lifecycle manager·추상화는 없다. marker·DB schema·C+D·C-meta·단일 head·10초 시작 제한·시작 seam·비공개 build 격리는 그대로다. D4-4(다중 탭 행렬 M1~M5)·D4-5·E는 시작하지 않았다.
 
@@ -612,6 +612,236 @@ A만 따로(실행 중 작업이 없는 순수 대기)는 만들지 않았다(NO
 - 문서 끝 기록(`__flushOnHide` → `/rpc/final`)
 
 제품 코드에는 전역·쿼리·플래그를 더하지 않았다.
+
+## 14. D4-4A — 실제 제품 저장 경쟁·초기화 실패 안전성 (PR #153, Draft, 보완 §14.10)
+
+범위는 D4-4A(저장 안전성)뿐이다. 환경 호환성(D4-4B)·D4-5·E는 시작하지 않았다. **제품 코드 변경 0**: 안전성 계약을 어기는 결함을 재현하지 못했다. 아래 발견은 모두 시험 결과·관측이며, 정책 결정이 필요한 것은 §14.7에 따로 모았다.
+
+**방법.** 모든 시험은 실제 `build:d4` 산출물을 연다. 저장 권위는 실제 전환 UI(`migrateSave` → `startSave`)로 만든다. 시험이 DB·marker를 직접 만든 곳은 CP-e 손상·외부 삭제와 R10뿐이다. 그 경우는 시험하려는 상황 자체라 각 시험에 적었다.
+- 판정 원자료는 시험대 문서(제품 코드 없음)가 별도 연결로 읽는다: head(rev·receipt·raw), migration-source, intent 기록(ID·상태), localStorage 전체 키 목록과 정확한 원문.
+- 컨텍스트·프로필마다 새 임시 origin이다. 실제 사용자 자료와 섞이지 않는다.
+- 관측 구분: **직접**(문서가 낸 브라우저 이벤트·트랜잭션), **주입**(init 스크립트 장애·게이트), **디스크**(별도 연결 읽기), **추론**(문서가 사라진 뒤의 일).
+- 환경: Chromium 159.0.8154.112 headless(Linux). Playwright(CDP) 시험과 같은 바이너리를 CDP 없이 띄운 네이티브 시험(BFCache·SIGKILL).
+- 새 시험 파일:
+  - `tests/browser/save-d4-race.test.mjs`(CP-a, 26)
+  - `save-d4-init.test.mjs`(CP-c·CP-d, 17)
+  - `save-d4-faults.test.mjs`(CP-e·CP-f·R10, 16)
+  - `save-d4-native-race.test.mjs`(CP-b·M5, 7)
+  - 공통 도구 `tests/browser/helpers/d4-product.mjs`
+- 원자료: [evidence/save-01d4/](evidence/save-01d4/README.md) `d4-4a-*.txt`.
+
+### 14.1 CP-a — 다중 탭 저장 경쟁 (Playwright, 26/26)
+
+**반복 수의 근거.** C6의 140쌍은 facade 위의 경쟁이었다. 이번 차이는 실제 UI → session → store → engine 경로뿐이다.
+- 그래서 결정적 시험을 중심에 뒀다. 한 탭의 head 트랜잭션을 첫 쓰기 뒤 커밋 전으로 붙잡고(spin), 다른 탭이 그동안 판단 근거(guard·메모리 판)를 정해 요청한 뒤 놓는다. 두 계획이 겹치는 최악의 순서가 매번 생긴다.
+- 자유 경쟁(동시 키 입력, 순서는 브라우저가 정함)은 게이트에 기대지 않는지 확인하는 정도로 6회씩만 돌렸다.
+- 표본 실패 0은 실패 확률 0의 증명이 아니다.
+
+| 경쟁 | 표본 | 결과(디스크·operation ID) |
+|---|---|---|
+| 같은 시도 동시 완료 | 결정적 4(opener 유무 × 순서) + 자유 6 | 매번 committed 1 + noop 1, rev +1, 시도 ID·이력·승수 각 1, 현재 판 지움, 남은 기록 0 |
+| 같은 판 stale guard | 결정적 2 + 자유 6 | 매번 commit 1, rev +1. 진 쪽은 "저장 충돌", 그 ID의 `pending` 보존, prepare 1(새 ID 재실행 0), 메모리 판 유지 |
+| 서로 다른 시도(현재 판·보관함) | 결정적 2 + 자유 1 | 둘 다 commit(rev +2), 시도 ID·이력·승수 2 |
+| 서로 다른 전환 | 설정 ↔ 완료 ↔ 즐겨찾기 1 · 해법 연습 칸 ↔ 현재 판(두 방향) 1 | 네 전환 모두 commit, 서로의 키 유지 |
+| 백업 가져오기 ↔ 다른 탭 저장 | 먼저 커밋 중인 쪽 2 | import 먼저: 저장 쪽 충돌·`pending`. 저장 먼저: 둘 다 commit, 가져온 판 유지. 보고한 성공은 모두 head에 있다 |
+
+- 공통 불변식(모든 칸): revision 증가 = commit한 operation 수, head receipt ∈ commit한 operation, 남은 기록은 이 시험의 미commit `pending`뿐(꾸민 committed 0), ID 중복 0.
+- opener 유무는 결과를 바꾸지 않았다(제품은 `window.opener`를 쓰지 않는다).
+- 관찰: 가져오기 문서는 commit 직후 다시 열려 자기 `committed` 기록을 지우지 못하고 남길 수 있다(관측 0 또는 1). receipt·rev와 일치하는 기록이다(§14.6 누적에 포함).
+
+### 14.2 CP-b — D′와 D의 잔여 경합 (네이티브 BFCache, 7/7)
+
+D′ = prepare 완료, head 트랜잭션 요청됨, 다른 연결의 쓰기 트랜잭션 때문에 시작 전. 모든 BFCache 칸은 실제 trusted·persisted 왕복을 `assertNativeTrip`으로 확인했다. 미복귀는 실패로 처리한다.
+
+**책임 위치(코드).**
+- 최신 head와 guard는 head 트랜잭션 **안에서** 읽고 판정한다(`save-head.js` `planHead`의 guard 비교 → `conflict`).
+- 권위(marker·migration-source)는 트랜잭션 밖의 재검증(`idb-store.js` revalidation, `canCommit`)이 맡는다. 새 작업만 막는다.
+- localStorage는 IDB 트랜잭션에 들어갈 수 없다. 그래서 이미 요청된 head 트랜잭션은 marker를 다시 보지 않는다.
+
+| 조합(막는 쪽) | 접수된 트랜잭션의 계속 | 새 트랜잭션 | 디스크 | 표시 |
+|---|---|---|---|---|
+| D′ + 다른 탭 guard 변경(B의 head가 먼저) | head 트랜잭션 안에서 conflict → 쓰기 없이 abort | 0 | rev +1(B만), B 입력 유지, A 대상 `pending` | 저장 충돌, A 메모리 유지 |
+| D′ + 다른 키(B 설정, head·rev만 오름) | 최신 head 위에 commit | 정리(자기 기록 삭제)만 | rev +2, B 설정 유지, A 칸 값 | 저장 안 됨(숨기 직전 저장이 재검증 대기, §13.3의 알려진 표시) |
+| D′ + marker 다름(BFCache 중 변경) | commit(rev +1, head + 대상 `committed` 한 트랜잭션) → 그 뒤 재검증이 불일치를 봄 | 0(재검증 뒤 쓰기는 receipt로 확인된 자기 기록 정리 하나) | 승인 epoch의 head, receipt = 대상, localStorage 전체가 외부 변경 직후와 같음 | 저장 멈춤 — 권위 불일치 창, 이후 입력의 쓰기 0 · 사유: 복구 파일 marker `epoch-mismatch`, 새 문서 hold `startup-evidence` |
+| D′ + legacy 원문 변경(migration-source 불일치) | 위와 같음 | 위와 같음 | legacy 원문은 바뀐 그대로, 섞지 않음(localStorage 전체 불변) | 저장 멈춤 — 권위 불일치 창, 쓰기 0 · 사유: 복구 파일 legacy ≠ migration-source(`sudoku.current` 한 키), 새 문서 hold `late-legacy` |
+| D(A의 head 실행 중) + B가 같은 판 | A 계속 commit | 0 | rev +1, B 입력은 들어가지 않음 | B 저장 충돌 |
+| D′ + 다른 탭 쓰기가 A의 BFCache 중 진행 | — | — | A 대상 `pending`(commit 아님), rev +1(B만), B 유지 | A는 **BFCache에서 내보내짐**(`notRestoredReasons: masked`), 같은 자리 새 문서는 정상 시작 |
+
+- 돌아온 뒤 재검증 읽기는 막힌 head 요청 **뒤에** 줄을 선다(같은 저장소 트랜잭션 순서). 그래서 계속된 head 트랜잭션이 재검증보다 먼저 실행된다(직접 관측 `order`).
+- 판정: D′의 계속은 오래된 head에 덮어쓰지 않는다(guard·최신 head를 트랜잭션 안에서 판정).
+- marker·legacy 불일치 조합에서 계속된 commit은 그 작업이 승인됐던 epoch의 IDB에만 쓴다. localStorage·두 번째 권위에는 쓰지 않는다. 직후 재검증이 새 쓰기를 멈추고, 다음 시작은 hold다(§14.4 CP-e).
+- 이 commit을 막으려면 접수된 트랜잭션을 임의로 끊거나 트랜잭션 안에서 localStorage를 읽어야 한다. 앞은 금지 사항이고, 뒤는 IDB에서 원자적으로 할 수 없다(프로토콜 변경). 바꾸지 않았다.
+- 비협력 쓰기가 만든 legacy 원문은 덮지도 합치지도 않고 별도 이력으로 남는다.
+- Chromium은 다른 연결이 frozen 문서의 막힌 트랜잭션 뒤에서 기다리게 되면 그 문서를 BFCache에서 내보냈다(3/3 관측). 같은 경로로 marker·legacy 조합에서 다른 제품 탭이 storage 이벤트로 IDB를 읽어도 내보내졌다. 그래서 "BFCache 중 계속 실행"은 이 Chromium에서 관측되지 않는다. 내보내진 문서의 작업은 commit되지 않았다(디스크).
+
+### 14.3 CP-c·CP-d — 전환 경쟁과 초기화 장애 (Playwright 17/17 + 네이티브 M5)
+
+**K5 fixture.** 현재 판 원문, 빈 문자열, 원문 `"null"`, 공백·유니코드, 잘못된 JSON, 미래 `sudoku.*` 키, 관련 없는 origin 키(`other-app.data`). 키 없음은 `sudoku.records`다.
+- 비교는 정확한 원문과 정렬한 전체 키 목록이다(정규화 비교 아님).
+- 관찰: legacy 시작은 기존 DC-08대로 잘못된 JSON 원문을 `sudoku.unreadable`에 보관한다. 그래서 기준은 전환 직전 스냅숏이고, 시작이 더한 키는 그것 하나만 허용한다.
+
+| 장애(주입 지점) | 초기화 트랜잭션 | 실패 직후 | 다음 시작(M6) |
+|---|---|---|---|
+| M1 `open("sudoku.save")` 직전 예외 | 시작 전 | DB 없음·marker 없음·LS 원문·키 동일 | legacy(공유 lease), 첫 화면 menu, 판정 전 쓰기 0, 트랜잭션·prepare·head put 0 |
+| M2 versionchange `createObjectStore` 예외 | upgrade abort | 같음 | 같음 |
+| M3a head add 요청 오류(비동기, migration-source add 요청 **뒤**) | abort(순서 직접 관측) | 같음(부분 head·source commit 0) | 같음 |
+| M3b head add 동기 예외 | abort | 같음 | 같음 |
+| M4 migration-source add quota | abort | 같음 | 같음 |
+| M4 versionchange abort | abort | 같음 | 같음 |
+| 취소(초기화 중 pagehide) | abort | 같음 | 같음 |
+| 초기화 중 탭 닫기 | 문서와 함께 끝 | DB 없음 | legacy |
+| 검증 재개방 실패(기존 보호) | commit됨 | DB만, marker 없음 | **hold**(`startup-evidence`), lease 0, 읽기 1, 쓰기·prepare·head put 0, 복구 파일 받기 가능 |
+| marker 쓰기 실패(기존 보호) | commit됨 | DB만 | 같음 |
+| **M5 실제 종료**: 검증 뒤 marker 쓰기 직전에 브라우저 프로세스 SIGKILL, 같은 프로필 재실행(네이티브) | commit됨 | 재실행 뒤 DB 있음(rev 0, source = legacy 원문), marker 없음, LS 원문 그대로 | 두 번 연속 **hold**(`startup-evidence`), 쓰기 0(DB 생성·삭제·재전환·LS 포함), lease 0, 복구 창 있음. 두 시작 뒤 디스크·LS 동일 |
+| marker 다시 읽기 불일치(쓰기는 성공) | commit됨 | 전환은 성공이라 말하지 않음 | 디스크가 일치하므로 idb(관측 기록) |
+
+- M5는 시험이 DB·marker를 만들지 않았다. 실제 전환이 verify까지 간 뒤, 마지막 `setItem(marker)` 호출 안에서 기록을 동기 전송하고 멈춘 문서를 프로세스째 죽였다(직접 + 디스크).
+- 종료 전 localStorage가 디스크에 닿도록 7초 기다렸다. 그렇지 않으면 원문 손실과 구별할 수 없다.
+
+| 전환 경쟁 | 결과 | 분류 |
+|---|---|---|
+| 다른 협력 legacy 문서가 lease를 쥠 | "다른 Sudoku 창이 아직 열려 있어" — 초기화 0, 원문 그대로, 다른 문서 계속 저장 | 차단 |
+| 두 문서 동시 확정 ×6 | 6회 모두 둘 다 위와 같이 거절(서로의 공유 lease가 상대의 배타 전환 잠금을 막음), 초기화 0 | 차단(구조적) |
+| 원본 받기 뒤 다른 탭이 원문 변경 | 확정 버튼 비활성, 초기화·배타 잠금 요청 0, 세션 유지 | 차단 |
+| 초기화 뒤·marker 전 비협력 쓰기 | 검증이 원문 변경 탐지 → 멈춤, 두 이력 보존(LS 새 원문 + source 옛 원문), 다음 시작 hold | 탐지 |
+| marker 뒤 비협력 쓰기 | 실행 중 IDB 문서는 모르고 계속 head에 씀. 다음 시작(또는 BFCache 재검증)이 `late-legacy`로 hold | 나중에 탐지. 실행 중에는 통제 불가 |
+| 전환 중 시작한 다른 문서 | 시작 판정이 versionchange를 기다린 뒤(약 0.85초) DB 있음·marker 없음을 보고 hold. lease·LS 쓰기 0 | 안전. 안내상 불편(전환이 곧 끝나도 hold), 다시 열면 idb |
+| 완료 뒤 이전 legacy 문서의 저장 | 협력 legacy 문서가 lease를 쥐면 전환이 완료되지 않는다(위). 전환한 문서는 migrate 전에 세션을 닫는다. BFCache로 돌아온 legacy 문서는 Q5 revoke(D4-3). 남는 것은 비협력 구버전뿐(위 두 줄) | — |
+
+- 비협력 구버전은 localStorage 원문 직접 쓰기로 흉내 냈다. 실제 구버전 산출물·캐시·rollback 행렬은 D4-4B다.
+- 협력하지 않는 코드를 실행 중에 막는다고 주장하지 않는다.
+
+### 14.4 CP-e — 저장 API 장애·권위 불일치 (Playwright 13/13)
+
+| 장애 | 결과 |
+|---|---|
+| Web Locks 없음 / `request` 거부 | legacy 후보는 hold(`lock-unavailable`·`lock-error`), 쓰기 0, DB 생성 0. IDB 권위 프로필은 잠금 없이 시작(IDB 쓰기는 Web Locks를 쓰지 않음, 관측) |
+| localStorage 읽기 거부 | marker를 읽지 못해 legacy·IDB 프로필 모두 hold(`startup-evidence`), 쓰기 0, DB·원문 그대로 |
+| localStorage 쓰기 거부(legacy 실행 중) | "저장 안 됨", IDB open 0(fallback 0), 원문 그대로 |
+| IDB versionchange(다른 연결이 v2로 연다) | 실행 중 문서는 새 head 쓰기 0·LS 쓰기 0·삭제 0, "저장 안 됨". 다음 시작 hold, 쓰기 0 |
+| head put quota / transaction abort | "저장 안 됨", head·원문 그대로, 남은 기록 0. 장애가 걷힌 뒤 다음 입력이 메모리 판 전체(실패한 입력 포함)를 저장 |
+| marker epoch 다름 · marker 손상 · marker만(DB 외부 삭제) · DB만(marker 외부 삭제) · head 손상 · head epoch 다름 | hold(`startup-evidence`), legacy lease 0, 쓰기·삭제·초기화 0, 복구 파일 받기도 쓰기 0 |
+| migration-source 없음 · epoch 다름 | hold(`migration-source`), 위와 같음 |
+| 늦은 비동기 응답 | prepare·head 완료 알림 지연(hold)과 진행 중 붙잡기(spin)를 CP-b·CP-f·D4-3 행렬에서 사용. 늦게 온 결과는 그 operation ID로만 정산되고 새 ID 재실행 0 |
+
+- 판정은 모두 그 시점의 DB·marker 실제 존재(디스크)와 대조했다.
+- 시작 hold·revoke·조립 실패 보류의 복구 UX(읽기 전용 복구 파일, 다시 열기 확인)는 바꾸지 않았다. 기존 시험도 그대로 통과한다.
+
+### 14.5 R10 — 현 스키마의 탐지 한계 (재현, 잔여 위험)
+
+- 순서: 정상 전환 → IDB에서 세 칸 저장(rev 3) → 시험대가 DB와 marker를 함께 삭제(외부 삭제 흉내) → 실제 시작.
+- 결과: 경고 없이 **legacy로 시작**(공유 lease)했고, 화면은 옛 판이다.
+  - localStorage 원문은 전환 시점 그대로다(marker 제외).
+  - IDB에서 저장한 세 칸 모두 legacy 원문에 없다.
+- **정상적인 자료 보존이 아니다.** 승인된 A 정책의 잔여 위험이고, E 승인 전 사용자 결정 사항이다(§11 1). B(pending migration intent 등 영속 증거)는 도입하지 않았다.
+
+### 14.6 CP-f — pending 작업 증거 누적과 한도 256
+
+**누적 조건(결정적 재현, 합성 생명주기 이벤트).**
+- C 상태: prepare 완료 알림과 head 요청 사이에 persisted pagehide가 오면, 재검증 요구 때문에 head 단계가 멈춘다.
+- 이때마다 대체된 operation의 `pending` 하나가 남는다(3회 → 3개).
+- 다음 입력은 새 ID로 최신 판 전체를 commit한다(진행 손실 0). 대체된 ID는 다시 돌지 않는다.
+- 남은 기록은 다시 열어도 지워지지 않는다. 엔진은 자기 탭의 확인된 기록만 지운다. 다른 문서의 기록은 `resolveIntent`로만 지우는데, 제품 UI에는 부르는 곳이 없다.
+
+**다른 누적 원인(관측).**
+- stale guard에서 진 쪽의 `pending`(CP-a 매번 1)
+- 가져오기 직후 다시 연 문서가 남긴 자기 `committed`(0 또는 1)
+- 문서가 사라질 때 끝나지 못한 작업의 `pending`(D4-3 행렬)
+
+**한도에서의 실제 동작.** 실제 경로로 2개를 만들고, 나머지 254개는 같은 형식의 다른 문서 기록(`{format, epoch, id, tab, state:"pending"}`)으로 채웠다.
+- 새 쓰기는 prepare에서 `evidence-full`로 멈춘다. head put 0, 삭제 0, LS fallback 0. 기록 수는 256 그대로다.
+- 표시는 "저장 멈춤 — 이전 저장을 확인할 항목이 쌓여 새 저장을 멈췄어요"이고 복구·백업 안내가 붙는다(창이 자동으로 열린다).
+- 복구 파일의 `intents` 256개는 디스크 기록과 ID·상태·탭까지 같다. 메모리 `current`(직렬화한 판)에는 멈춘 칸의 입력이 있고 head에는 없다(판 차이는 그 한 칸뿐, `pending`에 `sudoku.current`). 조회와 복구 파일 받기의 쓰기는 0이다(§14.10).
+- **새 문서도 시작부터 "저장 멈춤"**이다. 한도에 닿으면 제품 안에서 풀 방법이 없다.
+  - 시작 전후 쓰기 0. "이어서 하기"는 판을 열지 못하고 메뉴에 남는다(안내: "진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요." — 원인은 저장 공간이 아니라 증거 한도, §14.10 발견).
+  - 설정 변경으로 실제 저장을 시도하면 `evidence-full`(새 저장을 멈췄어요). head·증거·migration-source·localStorage 전체 원문과 키 목록이 그대로이고 fallback·삭제·자동 초기화는 0이다.
+
+**평가.** 안전성(덮어쓰기·삭제·꾸밈)은 지켜진다. 다만 한도 도달은 영구적인 저장 중단이다.
+- C·충돌·문서 종료의 실제 발생 빈도는 측정하지 않았다. 그래서 소진 기간을 계산하지 않는다.
+- 자동 만료·삭제·한도 확대는 하지 않았다. E 활성화 전 정책 결정 대안은 §14.7.
+
+### 14.7 결정이 필요한 사항 (조율자)
+
+1. **pending 누적(CP-f), E 전 필수.** 대안:
+   - (a) 사용자가 복구 파일을 받은 뒤 확인하고 미확정 기록을 정리하는 UI. 기존 `resolveIntent` 사용, 프로토콜 변경 없음, UX·문구 설계 필요.
+   - (b) 자기 문서가 head 요청을 한 적이 없음을 아는 대체된 prepare를 엔진이 자기 기록으로 정산. 작업 증거 형식·프로토콜 변경이라 승인 필요.
+   - (c) 그대로 두고 발생 빈도를 먼저 측정. 측정 없이 한도 여유를 주장하지 않는다.
+2. **R10(§14.5)**: A의 잔여 위험을 E에서 사용자에게 받아들이게 할지, B를 별도 프로토콜로 설계할지.
+3. **D′ 계속과 권위 불일치(§14.2)**: 접수된 head 트랜잭션은 marker·legacy 변경 뒤에도 승인된 epoch의 IDB에 commit한다(그 뒤 재검증이 멈춤). 바꾸려면 프로토콜 변경이다. 현 계약대로 수용할지 결정이 필요하다.
+4. **안내(안전 문제 아님)**:
+   - 전환 중 시작한 문서의 hold(§14.3)
+   - 동시 전환 확정은 둘 다 거절
+   - D′ 계속 뒤 "저장 안 됨" 표시(사실과 맞음)
+5. **D4-4B로 넘김**: 다른 엔진(Firefox·WebKit·모바일)의 BFCache 내보냄·IDB 순서·Web Locks, 실제 구버전 산출물·캐시·rollback 행렬, 별도 hostname, 실제 quota.
+
+### 14.8 변이 검증 ([d4-4a-mutations.txt](evidence/save-01d4/d4-4a-mutations.txt))
+
+| 변이(제품 코드, 실행 뒤 되돌림) | 잡은 새 시험 |
+|---|---|
+| A guard 비교 제거(`save-head.js`) | CP-a guard 결정적 2/2 실패, CP-b D′+guard 실패 |
+| B 검증 단계의 legacy 원문 재비교 제거(`save-migration.js`) | 초기화 뒤·marker 전 비협력 쓰기 실패 |
+| C DB가 있어도 marker가 없으면 legacy 후보(`save-startup.js`) | 검증 재개방·marker 쓰기 실패 2/2, DB만 있음, M5(네이티브) 실패 |
+| D 증거 한도 검사 제거(`save-authority.js`) | CP-f 한도 도달 실패 |
+| E 같은 시도 중복 판정 제거(`completion.js`) | 같은 시도 동시 완료 결정적 4/4 실패 |
+
+보완(§14.10)의 변이 F1·F2′·F3·B1·B2는 [d4-4a-followup-mutations.txt](evidence/save-01d4/d4-4a-followup-mutations.txt)에 따로 적었다.
+
+### 14.9 시험하지 않은 것 (NOT TESTED)
+
+- Chromium 159 headless(Linux)만. 다른 엔진·headed·모바일·별도 hostname은 D4-4B다.
+- 실제 구버전 산출물(비협력 쓰기는 원문 직접 쓰기로 흉내), 실제 저장 공간 고갈(quota는 주입), 실제 `beforeunload` 확인 창.
+- 해법 연습 칸의 **완료** 경쟁(입력 저장 경쟁만 시험), 튜토리얼 단계 칸 경쟁.
+- marker 쓰기가 멈추는(hang) 늦은 응답. 동기 API라 문서 종료(M5)로 대신했다.
+- 정상 사용에서 C·충돌·문서 종료의 발생 빈도.
+- 다른 엔진의 BFCache 내보냄 조건.
+
+**검증(시험 코드 HEAD `5282986`, 제품 코드는 기준 main `e61dda9`과 같음)**: lint·typecheck·format:check 통과 · unit 673/673 · browser 520/520(기존 454 + D4-4A 66, 네이티브 45 포함, 전체를 한 번에) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 IDB 문자열 0·전환 창은 빈 틀뿐(`save-public` 통과) · 공개 산출물 492,451 B(D4-3A와 같음, 제품 코드 변경 0). 직접 띄운 Chromium의 구성요소 갱신 연결(`redirector.gvt1.com`·`www.google.com`)은 컨테이너 네트워크가 거절했다 — 시험 결과와 무관하다. 최종 HEAD의 CI는 PR #153에 적는다.
+
+### 14.10 보완 — 독립 검수 CONDITIONAL 후속 (판정 조건 강화)
+
+검수 판정 CONDITIONAL에 따라 **시험의 판정 조건만** 강화했다. 제품 코드·저장 프로토콜·사용자 정책·CP-f 정책·R10 정책·D′ 프로토콜은 바꾸지 않았다. 기존 단언은 지우거나 약화하지 않았다.
+
+**CP-f 한도 도달 — 복구 파일(`save-d4-faults.test.mjs`).**
+- `JSON.stringify(...).includes(셀 번호)`를 지웠다. 셀 번호 문자열은 판이 없어도 다른 숫자에 섞여 통과했다(변이 F1에서 이전 판정 통과).
+- 복구 형식대로 읽는다: `memory.status = "read"`, `memory.data.pending`에 `sudoku.current`, `memory.data.current`는 직렬화한 9×9 판이다.
+- 멈춘 칸의 입력 `"7"`이 메모리 판에 정확히 있고, 저장된 head의 그 칸은 한도 전 값 그대로다. 메모리와 head의 판 차이는 그 한 칸뿐이고, 시도 ID가 같다.
+- 증거: 개수가 아니라 ID·상태·탭 집합이 디스크와 같고(키 = `intent:` + 기록 ID, 중복 0), 모두 `pending`이다. 저장 시도 전후의 디스크 증거 집합도 같다.
+
+**CP-f 새 문서.**
+- `next.screen = "menu"`, 시작 전후 쓰기 `[]`, 시작 경고 "저장 멈춤"을 단언한다(전에는 기록만).
+- 실제 저장 시도 두 가지: "이어서 하기"(판 열기도 저장을 시도함 — 메뉴에 남고 쓰기 0, 관측한 안내 그대로 단언)와 설정 변경(readwrite 트랜잭션 시작을 확인한 뒤 `evidence-full` 창 문구).
+- 새 문서 시작 직전의 localStorage 전체(키 목록·원문), head, 증거 ID·상태·탭, migration-source가 끝까지 같다.
+- 새 문서 전체 이벤트에서 `idb:delete`·`idb:deleteDatabase`·`idb:created`·`idb:upgrade`·`ls:*` 0(fallback·증거 삭제·자동 초기화 0).
+
+**CP-b D′ + marker·legacy(`save-d4-native-race.test.mjs`).**
+- 외부 변경 직전·직후 localStorage 전체(모든 키 정렬 + 정확한 원문)를 그 문서에서 찍는다. 바뀐 키가 그 하나인지 먼저 확인한다.
+- 이 스냅숏이 계속된 트랜잭션 뒤, 재검증 뒤, 이후 입력 뒤, 새 문서 시작 뒤에도 그대로다. 전에는 `sudoku.*` 키만 비교했다(변이 B2: `sudoku.*` 밖 키 쓰기를 이전 판정이 놓침).
+- 계속된 트랜잭션의 쓰기는 정확히 `head` + 대상 `committed`이고, 재검증 완료보다 먼저 끝난다. 재검증 뒤의 쓰기는 receipt로 확인된 자기 기록 정리(`delete intent:대상`) 하나뿐이다.
+- 승인 epoch(숨기 전 marker) = head epoch = migration-source epoch. revision은 `{n: 이전+1, tab: 그대로}`, receipt = 대상 operation ID, 남은 기록 0.
+- 재검증 실패 상태를 정확히: 경고 "저장 멈춤", 상태 창 제목 "저장 자료가 서로 달라서 저장을 멈췄어요"(권위 불일치, `detail.reload = "authority"` → `mismatch-live`), 동작에 복구·다시 열기, 다시 저장 없음. 전에는 `assert.ok(alert)`라서 "다시 열기"(증거 재확인 창)도 통과했다(변이 B1).
+- 불일치 사유는 제품의 복구 파일로 대조한다: marker 조합은 `marker.data.text` = 주입한 원문, `verification: mismatch`, `problem: epoch-mismatch`, legacy는 migration-source와 같다. legacy 조합은 legacy 원문 = 주입한 원문 ≠ migration-source(다른 키는 `sudoku.current` 하나), marker는 승인 epoch 그대로. 같은 근거로 새 문서의 시작 hold 사유가 `startup-evidence` / `late-legacy`다.
+- 이후 입력의 IDB·localStorage 쓰기 0, 디스크 전체 그대로.
+
+**거절 확인([d4-4a-followup-mutations.txt](evidence/save-01d4/d4-4a-followup-mutations.txt)).** 제품 파일 하나를 바꾸고 이전 판정(905e378 시험 사본)과 강화한 판정을 각각 돌린 뒤 되돌렸다.
+
+| 변이 | 이전 판정 | 강화한 판정 |
+|---|---|---|
+| F1 복구 메모리에서 현재 판 누락(`session.js`) | 통과(놓침) | 실패: 메모리 현재 판 |
+| F2′ 복구 파일 증거 상태를 `revoked`로 거짓 보고(`save-recovery.js`) | 통과(놓침) | 실패: 증거 ID·상태·탭 = 디스크 |
+| F3 새 문서 시작 때 미확정 증거 자동 revoke(`save-entry.js`) | 통과(놓침) | 실패: 새 문서 시작 쓰기 0 |
+| B1 재검증 실패 사유 잃음 → "다시 열기" 창(`idb-store.js`) | 통과(놓침) 2/2 | 실패 2/2: 경고 `저장 멈춤` ≠ `다시 열기` |
+| B2 재검증 실패 때 `sudoku.*` 밖 localStorage 쓰기(`idb-store.js`) | 통과(놓침) 2/2 | 실패 2/2: 재검증 뒤 쓰기 |
+
+첫 F2(같은 기록 256번 반복)는 복구 형식 검사가 거절해 두 판정 모두 "복구 파일을 읽을 수 있다"에서 실패했다. 판정 구분에 쓰지 않았다.
+
+**새 발견(수정하지 않음, 별도 보고).** 증거 한도에서 새 문서의 "이어서 하기"는 판을 열지 못하고 "진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요."를 보인다.
+- 저장된 head는 그대로라 진행 손실은 없다. 복구·백업 안내는 상단 상태 창에 있다.
+- 다만 원인이 저장 공간이 아니라 증거 한도라서 안내가 사실과 다르다. 사용자는 저장된 판을 이 문서에서 볼 수도 없다.
+- 안전성 계약 위반은 아니다(덮어쓰기·삭제·꾸밈 0). §14.7-1 CP-f 정책 결정과 함께 다룰 안내 문제로 넘긴다.
+
+**남은 위험(재분류하지 않음).** CP-f 한도 도달은 여전히 영구적인 저장 중단이고 정책 결정이 필요하다(§14.7-1). R10(§14.5)과 D′ 계속 뒤 승인 epoch commit(§14.7-3)도 그대로 잔여 위험·결정 사항이다. 이번 보완은 이 위험들을 안전 통과로 바꾸지 않는다.
+
+**검증(시험 코드 HEAD `a316bf7`, 제품 코드는 기준 main `e61dda9`과 같음)**: lint·typecheck·format:check 통과 · unit 673/673 · browser 520/520(전체를 한 번에, 네이티브 45 포함) · `build`·`build:pages`·`build:d4` 성공 · 공개 산출물 492,451 B·IDB 문자열 0(제품 코드 변경 0) · 원자료 [d4-4a-followup.txt](evidence/save-01d4/d4-4a-followup.txt). 최종 HEAD의 CI는 PR #153에 적는다.
 
 ## 참고 근거
 - `docs/SAVE_01_ACTIVATION_BLUEPRINT.md` §2, §5, §6, §7, §8
