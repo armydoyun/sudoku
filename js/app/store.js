@@ -81,10 +81,11 @@ export const isJournal = j => {
 };
 
 /**
- * @param {{ area: Area | null, locks?: Locks | null, tab: string, writeLease?: AbortSignal }} o
- *   area: localStorage(막혔으면 null) · locks: navigator.locks(없으면 null) · tab: 이 탭의 ID
+ * @param {{ area: Area | null, locks?: Locks | null, tab: string, writeLease?: AbortSignal, owns?: () => Promise<boolean> }} o
+ *   area: localStorage(막혔으면 null) · locks: navigator.locks(없으면 null) · tab: 이 탭의 ID ·
+ *   owns: 협력 문서가 지금도 저장 탭 잠금의 보유자인가(SAVE-02 — 빼앗긴 것을 늦게 알 수 있어 저장 잠금 안, 쓰기 직전에 묻는다)
  */
-export const createStore = ({ area, locks = null, tab, writeLease }) => {
+export const createStore = ({ area, locks = null, tab, writeLease, owns }) => {
   // A participating legacy session may never use the pre-transition best-effort fallback.
   const canWrite = () => !writeLease?.aborted;
   /** 키마다 이 탭이 마지막으로 읽거나 쓴 글자 @type {Map<string, string | null>} */
@@ -296,13 +297,15 @@ export const createStore = ({ area, locks = null, tab, writeLease }) => {
     notify();
     /** @type {Promise<{ result: WriteResult, value: T | null }>} */
     let run;
-    const onLockFailure = () => (writeLease ? { result: /** @type {WriteResult} */ ("failed"), value: null } : job());
+    const refused = () => ({ result: /** @type {WriteResult} */ ("failed"), value: null });
+    const onLockFailure = () => (writeLease ? refused() : job());
+    const owned = owns ? async () => ((await owns().catch(() => false)) ? job() : refused()) : job;
     try {
       // 협력 문서(writeLease): 권한을 거둔 뒤에는 잠금을 요청하지도, 기다리던 요청을 이어가지도 않는다(signal). 거둔 문서가 쓰지도 못할 잠금을
       // 쥔 채 BFCache에 얼면 다른 탭의 저장이 그 잠금을 기다린다(SAVE-01D4 D4-3 — Chromium은 그 문서를 BFCache에서 내쫓는다). 공개 store는 그대로다
       run = locks
         ? /** @type {Promise<any>} */ (
-            writeLease ? locks.request(LOCK_NAME, { signal: writeLease }, job) : locks.request(LOCK_NAME, job)
+            writeLease ? locks.request(LOCK_NAME, { signal: writeLease }, owned) : locks.request(LOCK_NAME, job)
           ).catch(onLockFailure)
         : Promise.resolve(onLockFailure());
     } catch {

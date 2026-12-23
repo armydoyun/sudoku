@@ -147,7 +147,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify(peerState));
     } else if (pathname === "/app") {
-      const html = app.replace('src="./js/main.js"', 'src="/test-main.js"');
+      const html = app.replace('src="./js/bundle.js"', 'src="/test-main.js"');
       res.writeHead(200, { "Content-Type": "text/html" });
       res.end(html.replace("</head>", `<script>${observe}</script></head>`));
     } else if (pathname === "/test-main.js") {

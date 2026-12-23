@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ICON = "assets/brand/mark.svg";
-const ENTRY_TAG = '<script type="module" src="./js/main.js"></script>';
+const ENTRY_TAG = '<script type="module" src="./js/bundle.js"></script>';
 /** index.html의 스타일시트 링크(순서가 곧 우선순위) */
 const STYLE_LINK = /[ \t]*<link rel="stylesheet" href="\.\/(css\/[\w-]+\.css)">\n?/g;
 const ICON_ATTR = `href="./${ICON}"`;

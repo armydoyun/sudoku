@@ -4,8 +4,8 @@
 
 /**
  * 멈춘 이유: idle(풀 판이 없다 · 만드는 중 · 편집 · 완료 · 메뉴) · pause(일시정지) · hidden(탭이 숨음) ·
- * dialog(설정·도움말·기록 같은 관리 창) · print(인쇄). 힌트·풀이 도구·체크포인트는 풀이라 시계를 멈추지 않는다
- * @typedef {"idle" | "pause" | "hidden" | "dialog" | "print"} HoldReason
+ * dialog(설정·도움말·기록 같은 관리 창) · print(인쇄) · writer(저장을 다른 탭에 넘겼다). 힌트·풀이 도구·체크포인트는 풀이라 시계를 멈추지 않는다
+ * @typedef {"idle" | "pause" | "hidden" | "dialog" | "print" | "writer"} HoldReason
  */
 
 /**
