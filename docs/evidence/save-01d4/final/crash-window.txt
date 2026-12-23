@@ -1,0 +1,222 @@
+# HEAD c2d2f2df09904e5eabbb0288ec548c331fbc6ec8 (diagnostic as committed). Ubuntu 24.04.5, 4 CPU, Node v22.24.0, Playwright 1.63.0 bundled Chrome for Testing 159.0.8154.112 headless (/opt/pw-browsers/chromium-1243). Started 2026-12-23T04:07:10Z. The session proxy refused Chromium background requests to www.google.com and redirector.gvt1.com during the run (browser-internal, not the product; 127.0.0.1 traffic unaffected).
+TAP version 13
+# Subtest: IDB: SIGKILL 0s after confirmed first input, rep 1
+ok 1 - IDB: SIGKILL 0s after confirmed first input, rep 1
+  ---
+  duration_ms: 8793.439105
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":0,"rep":1,"excluded":false,"stage":"done","ms":{"switch":174,"switchToConfirm":268,"kill":0},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 0s after confirmed first input, rep 2
+ok 2 - IDB: SIGKILL 0s after confirmed first input, rep 2
+  ---
+  duration_ms: 8722.059346
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":0,"rep":2,"excluded":false,"stage":"done","ms":{"switch":158,"switchToConfirm":249,"kill":0},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 0s after confirmed first input, rep 3
+ok 3 - IDB: SIGKILL 0s after confirmed first input, rep 3
+  ---
+  duration_ms: 9001.664007
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":0,"rep":3,"excluded":false,"stage":"done","ms":{"switch":220,"switchToConfirm":341,"kill":0},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 7s after confirmed first input, rep 1
+ok 4 - IDB: SIGKILL 7s after confirmed first input, rep 1
+  ---
+  duration_ms: 15862.123456
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":7,"rep":1,"excluded":false,"stage":"done","ms":{"switch":164,"switchToConfirm":261,"kill":7001},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":true,"m":true,"gSame":true,"mSame":true,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":["idb:put","idb:put","idb:delete"],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 7s after confirmed first input, rep 2
+ok 5 - IDB: SIGKILL 7s after confirmed first input, rep 2
+  ---
+  duration_ms: 15715.208994
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":7,"rep":2,"excluded":false,"stage":"done","ms":{"switch":170,"switchToConfirm":269,"kill":7000},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 7s after confirmed first input, rep 3
+ok 6 - IDB: SIGKILL 7s after confirmed first input, rep 3
+  ---
+  duration_ms: 15644.421335
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":7,"rep":3,"excluded":false,"stage":"done","ms":{"switch":157,"switchToConfirm":248,"kill":7001},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 15s after confirmed first input, rep 1
+ok 7 - IDB: SIGKILL 15s after confirmed first input, rep 1
+  ---
+  duration_ms: 25537.590959
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":15,"rep":1,"excluded":false,"stage":"done","ms":{"switch":199,"switchToConfirm":317,"kill":15001},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 15s after confirmed first input, rep 2
+ok 8 - IDB: SIGKILL 15s after confirmed first input, rep 2
+  ---
+  duration_ms: 23755.316627
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":15,"rep":2,"excluded":false,"stage":"done","ms":{"switch":189,"switchToConfirm":304,"kill":15000},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 15s after confirmed first input, rep 3
+ok 9 - IDB: SIGKILL 15s after confirmed first input, rep 3
+  ---
+  duration_ms: 23821.861184
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":15,"rep":3,"excluded":false,"stage":"done","ms":{"switch":162,"switchToConfirm":262,"kill":15000},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 35s after confirmed first input, rep 1
+ok 10 - IDB: SIGKILL 35s after confirmed first input, rep 1
+  ---
+  duration_ms: 43801.314388
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":35,"rep":1,"excluded":false,"stage":"done","ms":{"switch":154,"switchToConfirm":267,"kill":35000},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 35s after confirmed first input, rep 2
+ok 11 - IDB: SIGKILL 35s after confirmed first input, rep 2
+  ---
+  duration_ms: 43750.703246
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":35,"rep":2,"excluded":false,"stage":"done","ms":{"switch":168,"switchToConfirm":270,"kill":34999},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 35s after confirmed first input, rep 3
+ok 12 - IDB: SIGKILL 35s after confirmed first input, rep 3
+  ---
+  duration_ms: 43756.632317
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":35,"rep":3,"excluded":false,"stage":"done","ms":{"switch":186,"switchToConfirm":283,"kill":35000},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":false,"m":false,"gSame":null,"mSame":null,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"hold","reason":"startup-evidence","continueVisible":true,"writes":[],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 75s after confirmed first input, rep 1
+ok 13 - IDB: SIGKILL 75s after confirmed first input, rep 1
+  ---
+  duration_ms: 83831.747885
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":75,"rep":1,"excluded":false,"stage":"done","ms":{"switch":170,"switchToConfirm":263,"kill":75001},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":true,"m":true,"gSame":true,"mSame":true,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":["idb:put","idb:put","idb:delete"],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 75s after confirmed first input, rep 2
+ok 14 - IDB: SIGKILL 75s after confirmed first input, rep 2
+  ---
+  duration_ms: 83723.380243
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":75,"rep":2,"excluded":false,"stage":"done","ms":{"switch":153,"switchToConfirm":249,"kill":75001},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":true,"m":true,"gSame":true,"mSame":true,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":["idb:put","idb:put","idb:delete"],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 75s after confirmed first input, rep 3
+ok 15 - IDB: SIGKILL 75s after confirmed first input, rep 3
+  ---
+  duration_ms: 83731.795439
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":75,"rep":3,"excluded":false,"stage":"done","ms":{"switch":168,"switchToConfirm":267,"kill":75000},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":true,"m":true,"gSame":true,"mSame":true,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":["idb:put","idb:put","idb:delete"],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 150s after confirmed first input, rep 1
+ok 16 - IDB: SIGKILL 150s after confirmed first input, rep 1
+  ---
+  duration_ms: 160527.218418
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":150,"rep":1,"excluded":false,"stage":"done","ms":{"switch":162,"switchToConfirm":255,"kill":150001},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":true,"m":true,"gSame":true,"mSame":true,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":["idb:put","idb:put","idb:delete"],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 150s after confirmed first input, rep 2
+ok 17 - IDB: SIGKILL 150s after confirmed first input, rep 2
+  ---
+  duration_ms: 158669.966626
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":150,"rep":2,"excluded":false,"stage":"done","ms":{"switch":155,"switchToConfirm":242,"kill":150000},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":true,"m":true,"gSame":true,"mSame":true,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":["idb:put","idb:put","idb:delete"],"headAfterStart":1}}
+# Subtest: IDB: SIGKILL 150s after confirmed first input, rep 3
+ok 18 - IDB: SIGKILL 150s after confirmed first input, rep 3
+  ---
+  duration_ms: 158664.061065
+  type: 'test'
+  ...
+# WINDOW {"group":"idb","delay":150,"rep":3,"excluded":false,"stage":"done","ms":{"switch":146,"switchToConfirm":230,"kill":149999},"cell":0,"confirmed":{"rev":1,"headCell":"5","g":true,"m":true,"gEqualsM":true,"epochMatch":true,"sourceIsSeed":true,"lsCell":"0"},"after":{"g":true,"m":true,"gSame":true,"mSame":true,"seedRawSurvived":true,"lsCell":"0","names":["sudoku.save"],"headRev":1,"headCell":"5","headSame":true,"sourceSame":true,"intents":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":["idb:put","idb:put","idb:delete"],"headAfterStart":1}}
+# Subtest: LS control (public build): SIGKILL 0s after input, rep 1
+ok 19 - LS control (public build): SIGKILL 0s after input, rep 1
+  ---
+  duration_ms: 8779.042768
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":0,"rep":1,"excluded":false,"stage":"done","ms":{"kill":6},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":true,"lsCell":"0","inputSurvived":false,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 0s after input, rep 2
+ok 20 - LS control (public build): SIGKILL 0s after input, rep 2
+  ---
+  duration_ms: 8770.688522
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":0,"rep":2,"excluded":false,"stage":"done","ms":{"kill":10},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":true,"lsCell":"0","inputSurvived":false,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 0s after input, rep 3
+ok 21 - LS control (public build): SIGKILL 0s after input, rep 3
+  ---
+  duration_ms: 8832.350611
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":0,"rep":3,"excluded":false,"stage":"done","ms":{"kill":5},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":false,"lsCell":"5","inputSurvived":true,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 7s after input, rep 1
+ok 22 - LS control (public build): SIGKILL 7s after input, rep 1
+  ---
+  duration_ms: 15897.249409
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":7,"rep":1,"excluded":false,"stage":"done","ms":{"kill":7000},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":true,"lsCell":"0","inputSurvived":false,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 7s after input, rep 2
+ok 23 - LS control (public build): SIGKILL 7s after input, rep 2
+  ---
+  duration_ms: 15707.111587
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":7,"rep":2,"excluded":false,"stage":"done","ms":{"kill":7001},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":true,"lsCell":"0","inputSurvived":false,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 7s after input, rep 3
+ok 24 - LS control (public build): SIGKILL 7s after input, rep 3
+  ---
+  duration_ms: 15625.588766
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":7,"rep":3,"excluded":false,"stage":"done","ms":{"kill":7000},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":true,"lsCell":"0","inputSurvived":false,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 40s after input, rep 1
+ok 25 - LS control (public build): SIGKILL 40s after input, rep 1
+  ---
+  duration_ms: 48656.250179
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":40,"rep":1,"excluded":false,"stage":"done","ms":{"kill":40001},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":true,"lsCell":"0","inputSurvived":false,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 40s after input, rep 2
+ok 26 - LS control (public build): SIGKILL 40s after input, rep 2
+  ---
+  duration_ms: 48645.32599
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":40,"rep":2,"excluded":false,"stage":"done","ms":{"kill":39999},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":true,"lsCell":"0","inputSurvived":false,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 40s after input, rep 3
+ok 27 - LS control (public build): SIGKILL 40s after input, rep 3
+  ---
+  duration_ms: 48570.659365
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":40,"rep":3,"excluded":false,"stage":"done","ms":{"kill":40001},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":true,"lsCell":"0","inputSurvived":false,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 75s after input, rep 1
+ok 28 - LS control (public build): SIGKILL 75s after input, rep 1
+  ---
+  duration_ms: 83560.643747
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":75,"rep":1,"excluded":false,"stage":"done","ms":{"kill":75001},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":false,"lsCell":"5","inputSurvived":true,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 75s after input, rep 2
+ok 29 - LS control (public build): SIGKILL 75s after input, rep 2
+  ---
+  duration_ms: 85301.56599
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":75,"rep":2,"excluded":false,"stage":"done","ms":{"kill":75001},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":false,"lsCell":"5","inputSurvived":true,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+# Subtest: LS control (public build): SIGKILL 75s after input, rep 3
+ok 30 - LS control (public build): SIGKILL 75s after input, rep 3
+  ---
+  duration_ms: 83527.835568
+  type: 'test'
+  ...
+# WINDOW {"group":"ls","delay":75,"rep":3,"excluded":false,"stage":"done","ms":{"kill":74999},"cell":0,"confirmed":{"lsCell":"5","g":false,"m":false,"names":[]},"after":{"currentPresent":true,"seedRawSurvived":false,"lsCell":"5","inputSurvived":true,"names":[]},"restart":{"screen":"menu","reason":null,"continueVisible":true,"writes":[]}}
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1480635.55184
+# finished 2026-12-23T04:31:51Z
