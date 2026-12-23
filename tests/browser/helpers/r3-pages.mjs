@@ -14,6 +14,14 @@ export async function candidate(id, enabled) {
   try {
     const outDir = path.join(tmp, "pages");
     const { outFile } = await buildPages({ outDir });
+    const files = Object.fromEntries(
+      fs
+        .readdirSync(outDir)
+        .filter(file => !file.startsWith("."))
+        .map(file => [file, fs.readFileSync(path.join(outDir, file))])
+    );
+    if (id === "public") return files;
+    delete files["sw.js"];
     const worker = fs.readFileSync(path.join(root, "tools/sw-r3.js"), "utf8");
     const entry = path.join(tmp, "entry.js");
     const source = fs
@@ -36,12 +44,6 @@ export async function candidate(id, enabled) {
     const html = fs
       .readFileSync(outFile, "utf8")
       .replace("</head>", '<link rel="manifest" href="./manifest.webmanifest"></head>');
-    const files = Object.fromEntries(
-      fs
-        .readdirSync(outDir)
-        .filter(file => !file.startsWith(".") && file !== "sw.js")
-        .map(file => [file, fs.readFileSync(path.join(outDir, file))])
-    );
     files["index.html"] = Buffer.from(html);
     const assets = Object.fromEntries(Object.entries(files).map(([file, bytes]) => [file, digest(bytes)]));
     files["sw.js"] = Buffer.from(

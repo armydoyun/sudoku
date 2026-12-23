@@ -8,23 +8,25 @@ import * as P from "./helpers/d4-product.mjs";
 import { readRecoveryFile } from "../../js/app/save-recovery-format.js";
 import { createHash } from "node:crypto";
 
-let browser, on, off, rollback;
+let browser, on, off, rollback, legacy;
 const hash = data => createHash("sha256").update(data).digest("hex");
 before(async () => {
   browser = await chromium.launch(launchOptions(chromium));
-  [on, off, rollback] = await Promise.all([
+  [on, off, rollback, legacy] = await Promise.all([
     candidate("on", true),
     candidate("off", false),
     candidate("rollback", false),
+    candidate("public", false),
   ]);
 });
 after(async () => browser?.close());
 
 async function fixture(t, files = on) {
   const state = { files };
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const file = new URL(req.url, "http://localhost").pathname.slice(5) || "index.html";
 
+    if (file === "manifest.webmanifest" && state.pause) await state.pause;
     if (file === state.fail) return res.writeHead(500).end();
     const type = file.endsWith(".js")
       ? "text/javascript"
@@ -80,15 +82,23 @@ async function command(page, n) {
 async function update(page) {
   return page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration();
-    await reg.update();
-    const worker = reg.installing ?? reg.waiting ?? reg.active;
+    // A background update from navigation can already be in flight. Observe
+    // the new worker, never report success from an unchanged active one.
+    const previous = navigator.serviceWorker.controller;
+    let worker;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await reg.update();
+      worker = reg.installing ?? reg.waiting ?? reg.active;
+      if (worker !== previous) break;
+    }
+    if (!worker || worker === previous) return "unchanged";
     return new Promise(resolve => {
       const done = () => {
         if (["activated", "redundant"].includes(worker.state)) resolve(worker.state);
       };
       worker.addEventListener("statechange", done);
       done();
-      setTimeout(() => resolve(worker.state), 5500);
+      setTimeout(() => resolve(worker.state), 15000);
     });
   });
 }
@@ -133,6 +143,7 @@ test("R3 OFF → ON → compatible OFF preserves legacy and IDB. Late LS holds w
   await page.locator("#start-status").click();
   const text = await P.download(page, () => page.locator("#save-status-recovery").click());
   const file = readRecoveryFile(text);
+  assert.ok(file, "recovery format and source relationships");
   assert.deepEqual(file.observedHead.data, saved.db.head);
   assert.deepEqual(file.migrationSource.data, saved.db.source);
   assert.equal(file.legacy.data.raw["sudoku.current"], raw + " ");
@@ -194,7 +205,7 @@ test("R3 controlled navigation rejects 200 old HTML, 500 and offline partial/emp
     await page.locator("#mode-list .menu-row").first().waitFor();
     await command(page, 0);
   };
-  state.files = { ...on, "index.html": Buffer.from("<title>old</title>") };
+  state.files = { ...on, "index.html": legacy["index.html"] };
   await check();
   state.fail = "index.html";
   await check();
@@ -251,6 +262,70 @@ for (const phase of ["activate", "claim"]) {
     await visit();
     await command(page, 0);
     assert.deepEqual(await P.databases(page), []);
+    const sealed = await page.evaluate(async () =>
+      Promise.all(
+        (await caches.keys()).map(
+          async key => !!(await caches.match(new URL(".activated", location.href), { cacheName: key }))
+        )
+      )
+    );
+    assert.deepEqual(sealed.sort(), [false, true]);
     t.diagnostic(JSON.stringify({ phase, result }));
   });
 }
+
+test("R3 actual public controller cannot authorize a new online D4 document", async t => {
+  const { page, state, visit } = await fixture(t, legacy);
+  state.files = on;
+  state.fail = "manifest.webmanifest";
+  await visit();
+  await command(page, 0);
+  assert.deepEqual(await P.databases(page), []);
+  assert.ok((await page.evaluate(() => caches.keys())).some(key => /^sudoku-[0-9a-f]+$/.test(key)));
+});
+
+test("R3 installing and waiting deny permission even when the server returns the active HTML", async t => {
+  const { page, state, visit } = await fixture(t);
+  await P.prepareSwitch(page);
+  let resume;
+  state.pause = new Promise(resolve => {
+    resume = resolve;
+  });
+  t.after(() => resume());
+  state.files = {
+    ...rollback,
+    "sw.js": Buffer.from(rollback["sw.js"].toString().replace("await self.skipWaiting();", "")),
+  };
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.getRegistration()).update();
+  });
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).installing);
+  try {
+    await rejectStale(page);
+  } finally {
+    resume();
+  }
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
+  state.files = { ...state.files, "index.html": on["index.html"] };
+  await visit();
+  await command(page, 0);
+  assert.deepEqual(await P.databases(page), []);
+});
+
+test("R3 failed install cleanup leaves an untrusted orphan and blocks even the previous ON build", async t => {
+  const { page, state, visit } = await fixture(t);
+  state.files = {
+    ...rollback,
+    "sw.js": Buffer.from(
+      rollback["sw.js"].toString().replace("await caches.delete(cacheName);", 'throw Error("cleanup");')
+    ),
+  };
+  state.fail = "manifest.webmanifest";
+  assert.equal(await update(page), "redundant");
+  state.files = on;
+  state.fail = null;
+  await visit();
+  await command(page, 0);
+  assert.equal((await page.evaluate(() => caches.keys())).length, 2);
+  assert.deepEqual(await P.databases(page), []);
+});

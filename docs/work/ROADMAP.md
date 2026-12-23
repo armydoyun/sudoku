@@ -31,7 +31,8 @@ SAVE-01C의 초기 C4 P1과 활성화 FAIL은 [독립 결과](../SAVE_01_RESULT.
 | SAVE-01D4 | 비활성 조건의 실제 진입 통합 및 독립 검증 | [설계](../SAVE_01D4_DESIGN.md) · D4-0~D4-3A 병합(PR #150~#152) · D4-4A 저장 경쟁·초기화 실패 안전성(§14, PR #153 병합) · D4-4B 환경 호환성·배포 안전성 [PR #154 병합](https://github.com/armydoyun/sudoku/pull/154)(§15, 제품 코드 변경 0) · D4-5 미착수 |
 | SAVE-01D4-R0 | [잔여 위험 설계](../SAVE_01D4_RESIDUAL_RISK_PLAN.md) | 문서 검토 중 · R1 증거 한도 → R2 전환 증거 → R3 공존·철회 → D4-5 독립 검증 제안 · R0 병합은 위험 수용·증거 삭제·프로토콜 변경·권위 활성화 승인이 아님 |
 | SAVE-01D4-R1 | 증거 한도에서 진행 보존과 재개 | 격리 구현 [PR #158](https://github.com/armydoyun/sudoku/pull/158) 병합 |
-| SAVE-01D4-R2 | 전환 증거 G로 R10 부분 소실 탐지 | 격리 구현·검증 [Draft PR #159](https://github.com/armydoyun/sudoku/pull/159) · 모든 전환 증거 동반 소실은 탐지 한계 · R3·D4-5·E 미착수 |
+| SAVE-01D4-R2 | 전환 증거 G로 R10 부분 소실 탐지 | 격리 구현·검증 [PR #159](https://github.com/armydoyun/sudoku/pull/159) · 모든 전환 증거 동반 소실은 탐지 한계 · 병합 5675580 |
+| SAVE-01D4-R3 | 권위 인식 호환판·철회·SW 혼용 제한 | 격리 구현·검증 [Draft #160](https://github.com/armydoyun/sudoku/pull/160) · 구 탭·오프라인 혼용 잔여 · 공개 선배포·D4-5·E 미착수 |
 | SAVE-01E | 대상 환경의 실제 활성화와 배포 검증 | D4 통과 및 최종 사용자 승인 대기 |
 
 ## UI 트랙(별도)
