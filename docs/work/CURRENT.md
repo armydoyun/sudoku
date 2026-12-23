@@ -5,7 +5,7 @@
 
 ## SAVE-02 · 한 번에 한 탭만 저장 (현행 SAVE 작업)
 
-[설계](../SAVE_02_SINGLE_TAB_BLUEPRINT.md) 승인(2026-12-23). 구현 대기. 공개 localStorage 저장을 유지하며, IndexedDB 전환 경로(SAVE-01D4·01E)는 **동결**한다(코드·시험·CI 유지, 추가 개발·활성화 없음). 아래 SAVE-01 기록은 이력이다.
+[설계](../SAVE_02_SINGLE_TAB_BLUEPRINT.md) 승인(2026-12-23). 구현 검토 중([PR #163](https://github.com/armydoyun/sudoku/pull/163)) — 닫기 직전 흐른 시간 손실은 수용(설계 10절). 공개 localStorage 저장을 유지하며, IndexedDB 전환 경로(SAVE-01D4·01E)는 **동결**한다(코드·시험·CI 유지, 추가 개발·활성화 없음). 아래 SAVE-01 기록은 이력이다.
 
 ## SAVE-01D4-5 · 독립 검증
 

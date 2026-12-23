@@ -13,6 +13,7 @@ import { closeAll, startSourceServer } from "../helpers/source-server.mjs";
 import { useHoldStartup, useProductStartup } from "./helpers/save-product.mjs";
 import { audit } from "./helpers/recovery-d1.mjs";
 import { SAVE_DB } from "../../js/app/save-authority.js";
+import { skipWriterLock } from "./helpers/writer-lock.mjs";
 
 let browser, server;
 before(async () => {
@@ -45,8 +46,9 @@ async function legacy(t, { seed = true } = {}) {
   return { context, lab, page };
 }
 
-async function product(context) {
+async function product(context, own) {
   const page = await context.newPage();
+  if (own) await page.addInitScript(own);
   await useProductStartup(page);
   await page.addInitScript(() => {
     window.testHoldReload = true;
@@ -293,7 +295,7 @@ test("a changed value or key after the file was received invalidates the confirm
 
 test("another cooperating tab holds the switch: nothing initialised, source unchanged, resume is a new document", async t => {
   const { context, page, lab } = await legacy(t);
-  const peer = await product(context);
+  const peer = await product(context, skipWriterLock);
   const before = await sudokuRaw(lab);
   await page.evaluate(`window.collect = (${audit})()`);
   await openSwitch(page);
@@ -402,6 +404,7 @@ test("a successful switch is reported only after the real start decision chooses
 async function product2(page) {
   const next = await page.context().newPage();
   await useProductStartup(next);
+  await next.addInitScript(skipWriterLock);
   await next.goto(server.origin);
   await next.locator("#continue-game").waitFor();
   const kind = await next.evaluate(() => window.testStartup.kind);
@@ -415,7 +418,7 @@ test("a failure before initialisation resumes only through a new legacy observat
   await getSource(page);
   await keep(page);
   // 배타 lease를 얻지 못하게 한다: 다른 탭(안내 창과 별개의 제품 탭)이 협력 lease를 쥐고 있다
-  const peer = await product(context);
+  const peer = await product(context, skipWriterLock);
   const before = await sudokuRaw(lab);
   await confirm(page);
   await done(page);
@@ -431,7 +434,7 @@ test("a failure before initialisation resumes only through a new legacy observat
     page.locator("#save-switch-reload").click(),
   ]);
   // 다른 탭이 사라진 뒤 새 문서는 옛 방식으로 정상 시작한다
-  const fresh = await product(context);
+  const fresh = await product(context, skipWriterLock);
   assert.equal(await fresh.evaluate(() => window.testStartup.kind), "legacy");
 });
 
@@ -528,6 +531,7 @@ test("a failure after initialisation holds read-only without fallback, deletion 
   // 실제 새 문서의 시작 판정도 "읽기 전용 보류"다(DB는 있고 marker가 없으므로 옛 방식으로 되돌아가지 않는다)
   const fresh = await context.newPage();
   await useHoldStartup(fresh);
+  await fresh.addInitScript(skipWriterLock);
   await fresh.goto(server.origin);
   await fresh.waitForFunction(() => window.testStartup?.kind === "hold");
   assert.equal(await fresh.evaluate(() => window.testStartup.kind), "hold");
@@ -570,6 +574,7 @@ test("a failure while initialising leaves no reopen path, and the G it leaves ho
   assert.equal(await lab.evaluate(m => localStorage.getItem(m), MARKER), null);
   const manual = await context.newPage();
   await useHoldStartup(manual);
+  await manual.addInitScript(skipWriterLock);
   await manual.goto(server.origin);
   await manual.waitForFunction(() => window.testStartup?.kind === "hold");
   assert.equal(await manual.evaluate(() => window.testStartup.reason), "startup-evidence");
