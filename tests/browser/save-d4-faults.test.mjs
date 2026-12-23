@@ -642,6 +642,16 @@ test("R1 원본 파일만 허용 · 확인 취소 · revoke와 삭제 분리 · 
     () => "{",
     () => "{}",
     text => text + " ",
+    // Keep every disk and memory observation identical. Only the issued file's timestamp differs.
+    text => {
+      const parsed = JSON.parse(text);
+      parsed.capturedAt = new Date(Date.parse(parsed.capturedAt) - 1).toISOString();
+      const other = JSON.stringify(parsed);
+      assert.notEqual(other, text);
+      assert.equal(other.length, text.length);
+      assert.ok(readRecoveryFile(other));
+      return other;
+    },
     text => text.replace('"memory":', '"missing":'),
     text => {
       const other = text.replace('"tab":"other"', '"tab":"older"');
@@ -872,4 +882,27 @@ test("R1 새 문서 인계 중 재포화하면 시작 hold · 원래 탭 보존"
   assert.deepEqual(P.writes(await P.events(next)), []);
   assert.deepEqual(await rawReview(labPage), before);
   assert.equal(await a.locator("#save-review[open]").count(), 1);
+});
+
+test("R1 취소 응답이 오기 전에 문서 종료 · 새 문서가 tombstone 재조회", async t => {
+  const { ctx, a, labPage } = await fullReview(t);
+  const before = await rawReview(labPage);
+  await target(a, "test-1");
+  await a.evaluate(() => window.__gate("other", "hold"));
+  await twice(a, "revoke");
+  await a.waitForFunction(() => window.__held.some(item => item.kind === "other"));
+  before.records["intent:test-1"].state = "revoked";
+  assert.deepEqual(await rawReview(labPage), before);
+  await a.close();
+  const { page, writes } = await start(ctx);
+  assert.deepEqual(writes, []);
+  if (!(await page.locator("#save-status[open]").count())) await page.locator("#save-alert").click();
+  await page.locator("#review-open").click();
+  await page.locator("#review-inspect").click();
+  await page
+    .locator("#save-review")
+    .getByText(/작업 "test-1" .*취소됨/)
+    .waitFor({ timeout: 6000 });
+  assert.deepEqual(await rawReview(labPage), before);
+  assert.deepEqual(P.writes(await P.events(page)), []);
 });

@@ -1,0 +1,45 @@
+SAVE-01D4-R1 · 실제 격리 빌드 Chromium headless loopback / Node 24.22.3, Playwright 1.63.0, Debian Chromium 156.0.8078.79
+0df51ea 별도 임시 복사본에 아래 변경 하나씩 적용하고 같은 파일을 원복했다. 신규 테스트를 먼저 바꾸지 않았다.
+node --test --test-name-pattern="R1 승인" tests/browser/save-d4-faults.test.mjs (1, 2)
+node --test --test-name-pattern="R1 원본" tests/browser/save-d4-faults.test.mjs (3, 4)
+오류 발췌. 긴 합성 raw 덤프와 실행 경로는 생략했다. timeout 검출 0.
+
+1. save-authority.js, !sameSnapshot(value, records[i].value) 제거. 다른 탭의 기록이 달라져도 승인한 키가 사라졌다.
+2. save-authority.js, 같은 rev display와 expected.head 원문 비교 둘 다 제거. 같은 rev 판 한 칸 변경 후 승인한 키가 사라졌다.
+3. save-authority.js, 종료 삭제 대상 id를 test-0으로 바꿈. 선택 test-1 잔존 및 test-0 손실.
+4. save-review.js, text !== issued 제거. 길이가 같은 다른 tab 원문은 독립 상태 대조로도 거절되어 첫 실행에서 변이를 놓쳤다.
+   같은 변이 그대로, 관측은 전부 같고 capturedAt만 1ms 다른 유효 JSON 추가 후 다시 실행. 화면 선택지가 256개 노출됐다.
+
+[1]
+✖ R1 승인 뒤 같은 키 교체·타 기록·같은 rev 판 한 칸·source·epoch·손상·문서 변경은 쓰기 0 (14389.19656ms)
+ℹ pass 0
+  AssertionError [ERR_ASSERTION]: intent:test-3
+  -     'intent:test-0': {
+
+[2]
+✖ R1 승인 뒤 같은 키 교체·타 기록·같은 rev 판 한 칸·source·epoch·손상·문서 변경은 쓰기 0 (11038.664948ms)
+ℹ pass 0
+  AssertionError [ERR_ASSERTION]: head
+  -     'intent:test-0': {
+
+[3]
+✖ R1 원본 파일만 허용 · 확인 취소 · revoke와 삭제 분리 · 보존과 새 세션 (8296.560503ms)
+ℹ pass 0
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  +     'intent:test-1': {
+  -     'intent:test-0': {
+
+[4 최초 미검출]
+✔ R1 원본 파일만 허용 · 확인 취소 · revoke와 삭제 분리 · 보존과 새 세션 (31016.817586ms)
+ℹ pass 1
+
+[4 재검출]
+✖ R1 원본 파일만 허용 · 확인 취소 · revoke와 삭제 분리 · 보존과 새 세션 (15887.893337ms)
+ℹ pass 0
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  256 !== 0
+
+로컬 3종 빌드 SHA-256 (마지막 문구 줄바꿈 보완 포함)
+7b1ebf8a2478a5cf6e6dc4ca21a0f8418885306b54657914ae2f2b4902571f8d  public.html
+cbc79c1f7bf8409c4ab5990556ce5d1468c7aeaa54fa4f0de5aa5d580d0c2123  pages/index.html
+92d9baf2dbf6001e94507787badf3d6eb87ffc99b7a286a5c37836c8e1562dd2  d4.html

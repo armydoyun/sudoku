@@ -5,7 +5,12 @@ import { el } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
 
 const states = { pending: "결과 미확정", committed: "저장 완료", noop: "변경 없음", revoked: "취소됨" };
-const help = text => el("p", { class: "field-help", text });
+const help = text => {
+  const line = el("p", { class: "field-help", text });
+  // IDs and outcome codes can be 128 unbroken characters.
+  line.style.overflowWrap = "anywhere";
+  return line;
+};
 const describe = ({ id, tab, state, outcome, rev }) =>
   `작업 ${JSON.stringify(id)} · 탭 ${JSON.stringify(tab)} · ${states[state]}${rev ? " · 저장 번호 " + rev.n : ""}${outcome !== undefined ? " · 결과 " + JSON.stringify(outcome) : ""}`;
 
