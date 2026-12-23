@@ -77,6 +77,11 @@ export const acquireWriter = async ({ steal = false } = {}) => {
   }
 };
 
+/** 저장 탭이 접수한 저장이 끝날 때까지 기다린다(저장 잠금은 요청한 순서대로 잡힌다) */
+export const settleWrites = async () => {
+  await owner?.locks.request(LOCK_NAME, () => {}).catch(() => {});
+};
+
 /** 잠금을 얻은 문서의 권한 신호(빼앗기면 abort). 그 밖에는 null */
 export const writerLease = () => (owner ? lease.signal : null);
 

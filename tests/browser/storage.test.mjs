@@ -10,6 +10,7 @@ import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
+import { skipWriterLock } from "./helpers/writer-lock.mjs";
 
 const env = singleFileSuite("storage");
 
@@ -35,8 +36,10 @@ const openProfile = async ({ init = injectFaults } = {}) => {
   });
   await ctx.addInitScript(init);
   const errors = [];
-  const tab = async () => {
+  /** @param {() => void} [own] 이 탭에만 더하는 초기화 */
+  const tab = async own => {
     const page = await ctx.newPage();
+    if (own) await page.addInitScript(own);
     page.on("pageerror", e => errors.push(e.message));
     page.on("console", m => m.type() === "error" && errors.push(m.text()));
     await page.goto(`${env.origin}/index.html`);
@@ -94,7 +97,7 @@ test("두 탭: 다른 탭이 현재 칸을 바꾸면 덮어쓰지 않고 충돌 
   assert.equal((await read(one, "sudoku.current")).seed, 4242);
 
   // 둘째 탭이 다른 판을 연다 → 첫째 탭의 판(수 하나)은 보관함으로, 현재 칸은 둘째 탭의 판
-  const two = await tab();
+  const two = await tab(skipWriterLock);
   const easy = await openPuzzle(two, 777, "easy");
   const theirs = await placeAnswer(two, easy, 0);
   assert.equal((await read(two, "sudoku.current")).seed, 777);
@@ -149,7 +152,7 @@ test("같은 판의 두 탭 저장은 Web Lock을 기다리며, 패한 탭의 �
   try {
     const one = await tab();
     const made = await openPuzzle(one, 4242, "easy");
-    const two = await tab();
+    const two = await tab(skipWriterLock);
     await two.locator("#continue-game").click();
     await waitBoard(two);
     const blocker = await ctx.newPage();
@@ -206,15 +209,15 @@ test("같은 마지막 수를 동시에 완료하거나 오래된 탭에서 완�
     const g = createGame(4242, "easy");
     for (const i of blanks) place(g, i, made.solution[i]);
     await one.evaluate(save => localStorage.setItem("sudoku.current", JSON.stringify(save)), serializeGame(g));
-    const two = await tab();
-    const old = await tab();
+    const two = await tab(skipWriterLock);
+    const old = await tab(skipWriterLock);
     await Promise.all(
       [one, two, old].map(async page => {
         await page.locator("#continue-game").click();
         await waitBoard(page);
       })
     );
-    const blocker = await tab();
+    const blocker = await tab(skipWriterLock);
     await blocker.evaluate(() => {
       void navigator.locks.request(
         "sudoku.storage",
@@ -528,7 +531,7 @@ test("같은 시도를 두 탭에서 끝내도 기록은 한 번만 — 늦게 �
   const { ctx, tab, errors } = await openProfile();
   const one = await tab();
   const made = await openPuzzle(one, 4242, "easy");
-  const two = await tab();
+  const two = await tab(skipWriterLock);
   await two.locator("#continue-game").click();
   await waitBoard(two);
   const id = (await read(one, "sudoku.current")).attemptId;
@@ -664,7 +667,7 @@ test("다른 탭에서 백업을 가져오는 동안 열어 둔 판의 미저장
     const one = await tab();
     const made = await openPuzzle(one, 4242, "easy");
     const i = await placeAnswer(one, made);
-    const two = await tab();
+    const two = await tab(skipWriterLock);
     const replacement = serializeGame(createGame(777, "easy"));
     const backup = { app: "sudoku", version: 2, data: { "sudoku.current": replacement } };
     await two.locator("#open-records").click();

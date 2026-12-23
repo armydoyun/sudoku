@@ -244,7 +244,7 @@ test("module-graph: 실제 제품 트리를 모두 읽고 미해결 경로가 �
   assert.deepEqual(r.external, []);
   assert.deepEqual(
     entries.map(e => e.file),
-    ["js/main.js", "js/hint-preview/main.js", "js/workers/generate.js", "js/bundle.js", "js/bundle-d4.js"]
+    ["js/bundle.js", "js/hint-preview/main.js", "js/workers/generate.js", "js/bundle.js", "js/bundle-d4.js"]
   );
   assert.deepEqual(r.missingEntries, []);
   const { diffs } = await esbuildCheck(r);
