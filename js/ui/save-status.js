@@ -24,7 +24,7 @@ const STALE = "저장 상태가 바뀌어서 이 동작은 하지 않았어요. 
  *   onTakeOver: () => Promise<boolean>,
  *   onReload: () => void,
  *   onRecovery?: (signal: AbortSignal) => Promise<RecoveryOutcome>,
- *   onReview?: () => void,
+ *   onReview?: (allowed:()=>boolean) => HTMLButtonElement,
  *   onProgress?: () => ReopenRisk,
  *   leaveGuard?: (sync: () => void) => void,
  * }} o
@@ -133,15 +133,7 @@ export const mountSaveStatus = ({
     const actions = [];
 
     if (key === "evidence-full" && onReview)
-      actions.push(
-        button({
-          id: "review-open",
-          label: "이전 저장 확인",
-          onClick: () => {
-            if (current().key === key && !retired && dialog.open && !running.size) onReview();
-          },
-        })
-      );
+      actions.push(onReview(() => current().key === key && !retired && dialog.open && !running.size));
     if (offered("retry"))
       actions.push(
         button({

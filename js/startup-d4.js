@@ -209,22 +209,27 @@ export function startD4(launch) {
         store: current.store,
         review:
           current.kind === "idb"
-            ? () => {
-                if (!app || halted || !current.store.canReview || $("save-review")) return;
-                const captured = generation;
-                const screen = app;
-                openReview(
-                  active =>
-                    createReview({
-                      area,
-                      ...screen,
-                      store: current.store,
-                      intents: current.intents,
-                      active: () => active() && !halted && phase === "running" && captured === generation,
-                    }),
-                  MAX_INTENTS
-                );
-              }
+            ? allowed =>
+                button({
+                  id: "review-open",
+                  label: "이전 저장 확인",
+                  onClick: () => {
+                    if (!allowed() || !app || halted || !current.store.canReview || $("save-review")) return;
+                    const captured = generation;
+                    const screen = app;
+                    openReview(
+                      active =>
+                        createReview({
+                          area,
+                          ...screen,
+                          store: current.store,
+                          intents: current.intents,
+                          active: () => active() && !halted && phase === "running" && captured === generation,
+                        }),
+                      MAX_INTENTS
+                    );
+                  },
+                })
             : undefined,
         recovery: screen => {
           app = screen;

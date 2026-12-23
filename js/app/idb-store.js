@@ -473,9 +473,6 @@ export function createIdbStore(authority, tab, revalidate) {
     get display() {
       return display;
     },
-    get reviewing() {
-      return reviewing;
-    },
     get canReview() {
       return (
         failure === "evidence-full" &&

@@ -60,6 +60,10 @@ export async function verifyReviewStart(result, area, signal) {
 export function createReview({ area, store, session, captureScreen, intents, active }) {
   const input = { area, store, session, captureScreen };
   const ready = () => active() && store.canReview;
+  function hold() {
+    store.holdAuthority();
+    fail("authority");
+  }
   function current(expected) {
     if (!ready()) return false;
     try {
@@ -77,16 +81,29 @@ export function createReview({ area, store, session, captureScreen, intents, act
     );
   }
   function checked(file) {
-    const records = disk(file);
+    let records;
+    try {
+      records = disk(file);
+    } catch (error) {
+      // A damaged intent prevents cleanup. An uncertain authority also stops normal writes.
+      if (
+        [file.observedHead, file.migrationSource, file.legacy, file.marker].some(
+          record => record.status !== "read" || record.problem
+        ) ||
+        !sameRaw(file.migrationSource.data.raw, file.legacy.data.raw)
+      )
+        hold();
+      throw error;
+    }
     if (file.memory.status !== "read" || file.lastConfirmedHead.status !== "read") fail("partial");
     const expected = { ...records, memory: file.memory.data, confirmed: file.lastConfirmedHead.data };
     if (
       expected.head.epoch !== expected.confirmed.epoch ||
       expected.head.rev.n < expected.confirmed.rev.n ||
-      (expected.head.rev.n === expected.confirmed.rev.n && !sameSnapshot(expected.head, expected.confirmed)) ||
-      !current(expected)
+      (expected.head.rev.n === expected.confirmed.rev.n && !sameSnapshot(expected.head, expected.confirmed))
     )
-      fail("conflict");
+      hold();
+    if (!current(expected)) fail("conflict");
     return expected;
   }
   const collect = async () => {
@@ -102,6 +119,7 @@ export function createReview({ area, store, session, captureScreen, intents, act
       return text;
     },
     async verify(file, issued) {
+      if (file.size !== new TextEncoder().encode(issued).length) fail("format");
       const bytes = await file.arrayBuffer();
       const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
       const parsed = readRecoveryFile(text);

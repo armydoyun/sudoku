@@ -638,18 +638,33 @@ test("R1 원본 파일만 허용 · 확인 취소 · revoke와 삭제 분리 · 
   assert.equal(readRecoveryFile(file).memory.data.current.board[cell], "7");
   await selectFile(a, null);
   assert.equal(await a.locator("[data-record]").count(), 0);
-  for (const wrong of ["{", "{}", file + " ", file.replace('"memory":', '"missing":')]) {
-    await selectFile(a, wrong);
-    await a.locator("#review-download").waitFor({ timeout: 4000 });
+  for (const alter of [
+    () => "{",
+    () => "{}",
+    text => text + " ",
+    text => text.replace('"memory":', '"missing":'),
+    text => {
+      const other = text.replace('"tab":"other"', '"tab":"older"');
+      assert.notEqual(other, text);
+      assert.equal(other.length, text.length);
+      assert.ok(readRecoveryFile(other));
+      return other;
+    },
+  ]) {
+    const issued = (await a.locator("#review-file").count()) ? file : await reviewDownload(a);
+    await selectFile(a, alter(issued));
+    await a.locator("#review-download, [data-record]").first().waitFor({ timeout: 6000 });
     assert.equal(await a.locator("[data-record]").count(), 0);
-    if (wrong !== file.replace('"memory":', '"missing":')) await reviewDownload(a);
   }
   await target(a, "test-1");
+  await a.setViewportSize({ width: 360, height: 740 });
+  assert.ok(await a.locator("#save-review .dialog-body").evaluate(body => body.scrollWidth <= body.clientWidth));
   await a.locator("#review-revoke").click();
   await a.locator("#review-close").click();
   await a.locator("#save-review").waitFor({ state: "detached" });
   assert.equal(await a.evaluate(() => document.activeElement.id), "review-open");
   assert.deepEqual(P.writes(await P.since(a, from)), []);
+  await a.setViewportSize({ width: 1280, height: 800 });
   await a.locator("#review-open").click();
   await target(a, "test-1");
   await twice(a, "revoke");
@@ -664,7 +679,7 @@ test("R1 원본 파일만 허용 · 확인 취소 · revoke와 삭제 분리 · 
   assert.deepEqual(await rawReview(labPage), before);
   await target(a, "test-1");
   await twice(a, "delete");
-  await a.locator("#review-resume").waitFor({ timeout: 5000 });
+  await a.locator("#review-resume, #review-inspect").first().waitFor({ timeout: 5000 });
   delete before.records["intent:test-1"];
   assert.deepEqual(await rawReview(labPage), before);
   assert.equal((await P.readDb(labPage)).intents.length, 255);
@@ -782,4 +797,79 @@ test("R1 삭제 완료 전달 전 닫기 · 재조회만, 자동 재실행 0", a
   await a.getByText(/이전 요청의 성공 여부는 알 수 없어요/).waitFor();
   assert.deepEqual(await rawReview(labPage), before);
   assert.equal(P.writes(await P.since(a, from)).length, 1);
+});
+
+test("R1 메모리 재검증 · 판/시도/미저장 키 변경 거절 · marker 원문 변경 시 권위 보류", async t => {
+  const { a, labPage } = await fullReview(t);
+  const before = await rawReview(labPage);
+  const from = await P.mark(a);
+  // Inject a changed capture at the product memory boundary. Never touch the live game.
+  await a.evaluate(() => {
+    const clone = window.structuredClone;
+    window.structuredClone = (value, ...args) => {
+      const result = clone(value, ...args);
+      if (result?.pendingJobs && result?.current?.board) {
+        if (window.change === "board") result.current.board = "0".repeat(81);
+        if (window.change === "attempt") result.current.attemptId = "other";
+        if (window.change === "pending") result.pending.push("sudoku.settings");
+      }
+      return result;
+    };
+  });
+  for (const change of ["board", "attempt", "pending"]) {
+    await target(a, "test-0");
+    await a.evaluate(mode => {
+      window.change = mode;
+    }, change);
+    await twice(a, "delete");
+    await a.locator("#review-download").waitFor({ timeout: 5000 });
+    await a.evaluate(() => {
+      window.change = null;
+    });
+    assert.deepEqual(await rawReview(labPage), before, change);
+  }
+  await target(a, "test-0");
+  await labPage.evaluate(key => localStorage.setItem(key, localStorage.getItem(key) + " "), P.MARKER);
+  const changed = await rawReview(labPage);
+  await twice(a, "delete");
+  await a.locator("#review-close").click();
+  await a.getByText("저장 자료가 서로 달라서 저장을 멈췄어요", { exact: true }).first().waitFor();
+  assert.deepEqual(P.writes(await P.since(a, from)), []);
+  assert.deepEqual(await rawReview(labPage), changed);
+});
+
+test("R1 완료 직후 LS 변경은 사후 보류 · 완료 추정/롤백/재실행 0", async t => {
+  const { a, labPage } = await fullReview(t);
+  await target(a, "test-0");
+  await a.evaluate(() => window.__gate("cleanup", "hold"));
+  const from = await P.mark(a);
+  await twice(a, "delete");
+  await a.waitForFunction(() => window.__held.length > 0);
+  await labPage.evaluate(() => localStorage.setItem("sudoku.current", "null"));
+  const after = await rawReview(labPage);
+  assert.equal(Object.hasOwn(after.records, "intent:test-0"), false);
+  await a.evaluate(() => window.__release("cleanup"));
+  await a.getByText(/처리 결과를 확인할 수 없어요/).waitFor({ timeout: 5000 });
+  assert.equal(await a.locator("#review-resume").count(), 0);
+  await a.locator("#review-close").click();
+  assert.match(await a.locator("#save-status").innerText(), /저장 자료가 서로 달라서/);
+  assert.deepEqual(await rawReview(labPage), after);
+  assert.equal(P.writes(await P.since(a, from)).length, 1);
+});
+
+test("R1 새 문서 인계 중 재포화하면 시작 hold · 원래 탭 보존", async t => {
+  const { ctx, a, labPage } = await fullReview(t);
+  const before = await rawReview(labPage);
+  await target(a, "test-0");
+  await twice(a, "delete");
+  await a.locator("#review-resume").waitFor();
+  await ctx.route("**/index.html*", async route => {
+    await mutateDb(labPage, `store.put(${JSON.stringify(before.records["intent:test-0"])},"intent:test-0")`);
+    await route.continue();
+  });
+  const [next] = await Promise.all([ctx.waitForEvent("page"), a.locator("#review-resume").click()]);
+  await next.locator('body[data-screen="hold"]').waitFor({ timeout: 10000 });
+  assert.deepEqual(P.writes(await P.events(next)), []);
+  assert.deepEqual(await rawReview(labPage), before);
+  assert.equal(await a.locator("#save-review[open]").count(), 1);
 });

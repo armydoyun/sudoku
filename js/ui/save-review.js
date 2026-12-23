@@ -37,12 +37,14 @@ export function openReview(create, limit) {
     notice.textContent = "확인 중이에요.";
     try {
       await task();
-    } catch {
+    } catch (error) {
       if (active())
         start(
-          decision
-            ? "처리 결과를 확인할 수 없어요. 다시 실행하지 말고 현재 기록을 조회해 주세요."
-            : "자료나 상태를 확인하지 못했어요. 정리를 보류해요."
+          error?.code === "own-operation"
+            ? "이 탭이 처리 중인 작업은 정리할 수 없어요."
+            : decision
+              ? "처리 결과를 확인할 수 없어요. 다시 실행하지 말고 현재 기록을 조회해 주세요."
+              : "자료나 상태를 확인하지 못했어요. 정리를 보류해요."
         );
     } finally {
       busy = false;
@@ -153,6 +155,7 @@ export function openReview(create, limit) {
       pending ? "저장 취소 확인" : "종료 기록 삭제 확인",
       [
         describe(value),
+        "확정 직후 다른 탭이 저장 자료를 바꾸면 결과 확인이 멈출 수 있어요. 이미 처리된 작업은 되돌릴 수 없어요.",
         pending
           ? "다른 탭이 아직 저장 중일 수 있어요. 이 작업의 향후 저장을 포기해요. 취소 기록은 남고 자리는 늘지 않아요."
           : "이 작업의 결과를 입증할 기록을 영구히 지워요. 다른 탭에서 결과를 확인하지 못할 수 있어요.",
