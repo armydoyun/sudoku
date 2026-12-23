@@ -9,6 +9,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { createGame, serializeGame } from "../../js/core/game.js";
+import { newSession } from "../../js/core/quiz-session.js";
 import { readRecoveryFile } from "../../js/app/save-recovery-format.js";
 import { SAVE_DB } from "../../js/app/save-authority.js";
 import { START_LIMIT_MS } from "../../js/startup-d4.js";
@@ -520,6 +521,69 @@ const backupData = async page => {
   await closeRecords(page);
   return file;
 };
+
+test("D4-5 혼합 원문: v3 보존본·v4 판·퀴즈·연습·기록·손상 단계는 실제 전환과 재열기 후에도 같다", async t => {
+  const ctx = await context(t);
+  const observer = await lab(ctx);
+  const old = JSON.parse(fs.readFileSync(new URL("../fixtures/storage-v3.json", import.meta.url), "utf8")).profiles
+    .normal;
+  const mixed = {
+    ...old,
+    "sudoku.current": JSON.stringify({ ...serializeGame(createGame(42, "easy")), attemptId: "d4-5" }),
+    "sudoku.quiz": JSON.stringify(newSession("d4-5-quiz", "basic", 4242)),
+    "sudoku.tutorial.full-house": " {broken: 한글 ",
+  };
+  await observer.evaluate(raw => {
+    for (const [key, value] of Object.entries(raw)) localStorage.setItem(key, value);
+  }, mixed);
+  const page = await openD4(ctx);
+  await page.locator("#continue-game").waitFor();
+  const before = await backupData(page);
+  const ls = await sudokuRaw(observer);
+  assert.ok(ls["sudoku.legacy.v3"]);
+  for (const [key, value] of Object.entries(mixed)) assert.equal(ls[key], value, key);
+  const source = await switchToIdb(page);
+  // UI-only preference stays in LS, outside gameKey (activation blueprint §3.1).
+  const { "sudoku.techniqueTier": preference, ...migrationRaw } = ls;
+  assert.equal(preference, old["sudoku.techniqueTier"]);
+  assert.deepEqual(source.raw, migrationRaw);
+  const disk = await readDb(observer);
+  assert.deepEqual(disk.source.raw, migrationRaw);
+  const { "sudoku.rev": rev, ...gameRaw } = migrationRaw;
+  assert.deepEqual(disk.head.raw, gameRaw);
+  const retained = {
+    ...ls,
+    [MARKER]: JSON.stringify({ format: 1, epoch: disk.head.epoch }),
+    "sudoku.saveTransition": JSON.stringify({ format: 1, epoch: disk.head.epoch }),
+  };
+  for (let i = 0; i < 2; i++) {
+    if (i) await page.reload();
+    await page.locator("#continue-game").waitFor();
+    const backup = await backupData(page);
+    // snapshotBackup stores corrupt JSON verbatim in the IDB export. Compare the entire file data,
+    // including this extra row that the LS export omits. Both source copies must keep the original.
+    assert.equal(before.data["sudoku.unreadable"], undefined);
+    assert.deepEqual(backup.data, {
+      ...before.data,
+      "sudoku.unreadable": [
+        { key: "sudoku.tutorial.full-house", text: mixed["sudoku.tutorial.full-house"], reason: "json" },
+      ],
+    });
+    assert.deepEqual(await sudokuRaw(observer), retained);
+    const latest = await readDb(observer);
+    assert.deepEqual(latest.source, disk.source);
+    assert.deepEqual(latest.head, disk.head);
+  }
+  evidence(t, "mixed-reopen", {
+    lsKeys: Object.keys(ls).sort(),
+    sourceKeys: Object.keys(source.raw).sort(),
+    rev: !!rev,
+    headRev: disk.head.rev,
+    backupVersion: before.version,
+    reopens: 2,
+    extraIdbBackupRow: "sudoku.unreadable (tutorial.full-house, json)",
+  });
+});
 
 test("전환: legacy 시작 → 실제 전환 UI → 새 문서가 IDB 권위로 시작·저장, 원문·marker·source·head 대조와 데이터 동등성", async t => {
   const ctx = await context(t);

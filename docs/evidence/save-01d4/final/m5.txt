@@ -1,0 +1,10 @@
+✔ CP-d M5 실제 문서 종료(검증 뒤·marker 쓰기 전 브라우저 프로세스 SIGKILL): 같은 프로필의 다음 시작은 DB 있음·marker 없음 → hold, legacy store·lease·쓰기 0, 복구 자료 읽기, 두 번째 시작도 같다 (12765.24234ms)
+ℹ D4-NATIVE {"name":"m5","stages":["idb:open:\"sudoku.save\"","idb:open:\"sudoku.save\"","idb:open:\"sudoku.save\"","ls:setItem:\"sudoku.saveTransition\"","idb:open:\"sudoku.save\"","idb:tx-complete:{\"tx\":1,\"mode\":\"readonly\",\"kind\":\"read\"}","idb:close:\"sudoku.save\"","idb:open:\"sudoku.save\"","idb:tx-complete:{\"tx\":2,\"mode\":\"readonly\",\"kind\":\"read\"}","idb:tx-complete:{\"tx\":3,\"mode\":\"readonly\",\"kind\":\"revalidate\"}"],"afterKill":{"transition":null,"marker":null,"dbs":["sudoku.save"]},"starts":[{"navigation":"navigate","screen":"hold","reason":"startup-evidence","writes":0,"leases":0,"recovery":true,"idbOpens":1},{"navigation":"reload","screen":"hold","reason":"startup-evidence","writes":0,"leases":0,"recovery":true,"idbOpens":1}]}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15230.572488

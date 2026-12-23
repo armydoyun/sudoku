@@ -28,11 +28,12 @@ SAVE-01C의 초기 C4 P1과 활성화 FAIL은 [독립 결과](../SAVE_01_RESULT.
 | SAVE-01D1 | 출처별 복구 데이터와 파일 내보내기 | [구현·검증 결과](../SAVE_01D1_RESULT.md) · [PR #146](https://github.com/armydoyun/sudoku/pull/146) 병합 |
 | SAVE-01D2 | 제품 저장 비용 실측 및 판정 · 안전성이 확인된 최적화만 조건부 | [독립 평가](../SAVE_01D2_RESULT.md) · [PR #147](https://github.com/armydoyun/sudoku/pull/147) · Chromium에서 확인한 범위를 초기 적용 후보로 권고. 절대 기록 비용과 대상 환경 승인 대기 |
 | SAVE-01D3 | 기존 디자인 시스템의 저장 상태·복구·전환 UX | [설계](../SAVE_01D3_DESIGN.md) · [Draft PR #148](https://github.com/armydoyun/sudoku/pull/148) · R0~R2(상태 표시·복구 자료 받기) 구현. 전환 흐름 등 R3 이후는 지시 미수신 |
-| SAVE-01D4 | 비활성 조건의 실제 진입 통합 및 독립 검증 | [설계](../SAVE_01D4_DESIGN.md) · D4-0~D4-3A 병합(PR #150~#152) · D4-4A 저장 경쟁·초기화 실패 안전성(§14, PR #153 병합) · D4-4B 환경 호환성·배포 안전성 [PR #154 병합](https://github.com/armydoyun/sudoku/pull/154)(§15, 제품 코드 변경 0) · D4-5 미착수 |
-| SAVE-01D4-R0 | [잔여 위험 설계](../SAVE_01D4_RESIDUAL_RISK_PLAN.md) | 문서 검토 중 · R1 증거 한도 → R2 전환 증거 → R3 공존·철회 → D4-5 독립 검증 제안 · R0 병합은 위험 수용·증거 삭제·프로토콜 변경·권위 활성화 승인이 아님 |
+| SAVE-01D4 | 비활성 조건의 실제 진입 통합 및 독립 검증 | [설계](../SAVE_01D4_DESIGN.md) · D4-0~D4-3A 병합(PR #150~#152) · D4-4A 저장 경쟁·초기화 실패 안전성(§14, PR #153 병합) · D4-4B 환경 호환성·배포 안전성 [PR #154 병합](https://github.com/armydoyun/sudoku/pull/154)(§15, 제품 코드 변경 0) · [D4-5 조건부](../SAVE_01D4_FINAL_VERIFICATION.md) |
+| SAVE-01D4-R0 | [잔여 위험 설계](../SAVE_01D4_RESIDUAL_RISK_PLAN.md) | [#157 병합](https://github.com/armydoyun/sudoku/pull/157) · R1 증거 한도 → R2 전환 증거 → R3 공존·철회 → D4-5 독립 검증 제안 · R0 병합은 위험 수용·증거 삭제·프로토콜 변경·권위 활성화 승인이 아님 |
 | SAVE-01D4-R1 | 증거 한도에서 진행 보존과 재개 | 격리 구현 [PR #158](https://github.com/armydoyun/sudoku/pull/158) 병합 |
 | SAVE-01D4-R2 | 전환 증거 G로 R10 부분 소실 탐지 | 격리 구현·검증 [PR #159](https://github.com/armydoyun/sudoku/pull/159) · 모든 전환 증거 동반 소실은 탐지 한계 · 병합 5675580 |
-| SAVE-01D4-R3 | 권위 인식 호환판·철회·SW 혼용 제한 | 격리 구현·검증 [Draft #160](https://github.com/armydoyun/sudoku/pull/160) · 구 탭·오프라인 혼용 잔여 · 공개 선배포·D4-5·E 미착수 |
+| SAVE-01D4-R3 | 권위 인식 호환판·철회·SW 혼용 제한 | 격리 구현·검증 [#160 병합](https://github.com/armydoyun/sudoku/pull/160) · 구 탭·오프라인 혼용 잔여 · 공개 선배포·E 보류 |
+| SAVE-01D4-5 | [독립 검증·E 결정 자료](../SAVE_01D4_FINAL_VERIFICATION.md) | [Draft #161](https://github.com/armydoyun/sudoku/pull/161) · [원자료](../evidence/save-01d4/final/) · CONDITIONAL · 정산 뒤 종료로 G·marker 동반 소실(이 환경 0~35초 11/12, 75초 이상 0/6), DB 잔존 시 재개 경로 없는 보류 · 현행 LS도 입력 손실(별개) · 혼용·장기 보류·지원 범위와 비용 미결 |
 | SAVE-01E | 대상 환경의 실제 활성화와 배포 검증 | D4 통과 및 최종 사용자 승인 대기 |
 
 ## UI 트랙(별도)

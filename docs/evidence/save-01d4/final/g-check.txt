@@ -1,0 +1,13 @@
+✔ IDB 네이티브 BFCache 4: G가 어긋난 뒤 복귀 — 재검증 실패, 모든 새 쓰기 차단, 메모리 보존 (3324.214318ms)
+ℹ D4-NATIVE {"name":"idb-G-mismatch","trip":{"trusted":true,"persisted":true},"writesAfterPagehide":0,"expect":"mismatch","status":{"alert":"저장 멈춤","title":null,"actions":[]}}
+✔ CP-b D′ + G 다름(away 중 변경): 접수된 head 트랜잭션의 계속만 있고(새 prepare·head 0), 다른 탭 변경을 덮어쓰지 않으며, 결과를 operation ID로 대조 (6551.463288ms)
+ℹ D4-NATIVE {"name":"native-script","expected":"22b463ee646a0d44d1ff2e9cfd26d52e2f5f20c279fd5852bdd550c5b9dbc3e5","actual":"22b463ee646a0d44d1ff2e9cfd26d52e2f5f20c279fd5852bdd550c5b9dbc3e5"}
+ℹ D4-NATIVE {"name":"cp-b","combo":"G 다름(away 중 변경)","nature":"D′: head 요청이 다른 연결의 쓰기 트랜잭션 뒤에 막힌 채 BFCache 왕복, 돌아온 뒤 막힘이 풀림","blocker":"seed","continued":["put:head","put:intent:committed"],"fresh":["delete:intent"],"order":["prepare:complete","head:complete","revalidate:complete","cleanup:complete"],"tx":{"targetHeadTx":14,"headTxEnds":["complete"]},"landed":true,"targetRecord":"absent","head":{"rev":2,"from":1},"alert":"저장 멈춤","actions":["save-status-recovery","save-status-recovery-cancel","save-status-reload","save-status-close"],"afterRecheck":{"alert":"저장 멈춤","writes":0},"approved":"f89356d5-49cf-470a-92ec-3ba9d17d1709","receipt":"target","rev":2,"continuedWrites":["put:head::","put:intent:51b35d2d-eee6-48b8-b4d6-268181b206cc:committed"],"afterRevalidation":["idb:delete:intent:target"],"failed":{"title":"저장 자료가 서로 달라서 저장을 멈췄어요","actions":["save-status-recovery","save-status-recovery-cancel","save-status-reload","save-status-close"]},"recovery":{"transition":"epoch-mismatch"},"freshStart":{"screen":"hold","reason":"startup-evidence","writes":0}}
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13649.47608

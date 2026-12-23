@@ -1,0 +1,135 @@
+Initial /index.html diagnostics before URL identity checks (excluded for navigation attribution).
+✖ R10 after confirmed transition and input, SIGKILL delay 0 (11262.852403ms)
+ℹ {"delay":0,"cell":0,"confirmedRev":{"n":1,"tab":"e38f9619-e0f1-4540-95b9-f835ff010943"},"receipt":"83ebd047-523e-4060-a8e7-9c68a71debf6","guard":false,"marker":false,"names":["sudoku.save"]}
+ℹ {"afterKill":{"screen":"hold","reason":"startup-evidence","writes":[]}}
+ℹ {"afterExternalDbDeletion":{"screen":"hold","reason":"startup-evidence","writes":[]},"oldValue":"0"}
+✔ R10 after confirmed transition and input, SIGKILL delay 7000 (18096.775265ms)
+ℹ {"delay":7000,"cell":0,"confirmedRev":{"n":1,"tab":"1b3d4aab-f49d-4901-a0df-20e469c77c8b"},"receipt":"5dc7b9be-5d5b-413d-8406-45605776d604","guard":true,"marker":true,"names":["sudoku.save"]}
+ℹ {"afterKill":{"screen":"menu","reason":null,"writes":["idb:put","idb:put","idb:delete"]}}
+ℹ {"afterExternalDbDeletion":{"screen":"hold","reason":"startup-evidence","writes":[]},"oldValue":"0"}
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30901.653439
+
+✖ failing tests:
+
+test at tests/compat/d4-crash.mjs:37:3
+✖ R10 after confirmed transition and input, SIGKILL delay 0 (11262.852403ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  'hold' !== 'menu'
+
+      at TestContext.<anonymous> (file:///workspace/sudoku/tests/compat/d4-crash.mjs:95:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'hold',
+    expected: 'menu',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+✖ R10 after confirmed transition and input, SIGKILL delay 0 (12346.886638ms)
+ℹ {"delay":0,"cell":0,"confirmedRev":{"n":1,"tab":"15e51dcc-d4de-462f-b93a-f3b7a5cbf524"},"receipt":"778ce4bd-1fd9-4359-8ddd-88087cc887c7","guard":false,"marker":false,"names":["sudoku.save"]}
+ℹ {"afterKill":{"screen":"hold","reason":"startup-evidence","writes":[]}}
+ℹ {"afterDelete":{"names":[],"g":null,"m":null}}
+ℹ {"afterExternalDbDeletion":{"screen":"hold","reason":"startup-evidence","writes":[]},"oldValue":"0"}
+ℹ {"navigation":"navigate","observed":{"keys":["sudoku.current"],"names":[]},"events":[{"seq":2,"kind":"idb:open","detail":"sudoku.save","at":312},{"seq":6,"kind":"idb:tx-start","detail":{"tx":1,"mode":"readonly"},"at":321},{"seq":7,"kind":"idb:tx-complete","detail":{"tx":1,"mode":"readonly","kind":"read"},"at":325},{"seq":8,"kind":"idb:close","detail":"sudoku.save","at":326}]}
+✔ R10 after confirmed transition and input, SIGKILL delay 7000 (18501.486768ms)
+ℹ {"delay":7000,"cell":0,"confirmedRev":{"n":1,"tab":"f194e8e3-34a5-4806-8bdb-a1a18da176de"},"receipt":"aea0a94e-b1d1-453f-bff3-ce677e64d48c","guard":false,"marker":false,"names":["sudoku.save"]}
+ℹ {"afterKill":{"screen":"hold","reason":"startup-evidence","writes":[]}}
+ℹ {"afterDelete":{"names":[],"g":null,"m":null}}
+ℹ {"afterExternalDbDeletion":{"screen":"menu","reason":null,"writes":[]},"oldValue":"0"}
+ℹ {"navigation":"navigate","observed":{"keys":["sudoku.current"],"names":[]},"events":[{"seq":2,"kind":"idb:open","detail":"sudoku.save","at":21},{"seq":8,"kind":"idb:open","detail":"sudoku.save","at":42}]}
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 32674.788678
+
+✖ failing tests:
+
+test at tests/compat/d4-crash.mjs:37:3
+✖ R10 after confirmed transition and input, SIGKILL delay 0 (12346.886638ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  'hold' !== 'menu'
+
+      at TestContext.<anonymous> (file:///workspace/sudoku/tests/compat/d4-crash.mjs:113:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'hold',
+    expected: 'menu',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+Probe using /index.html and visit tag. First page is not the requested navigation (null).
+✖ R10 after confirmed transition and input, SIGKILL delay 0 (11559.178113ms)
+ℹ {"docs":[["/seed.html",true],["/index.html",true],["/index.html",true],["/seed.html",true]]}
+ℹ {"delay":0,"cell":0,"confirmedRev":{"n":1,"tab":"99b8986a-50de-4f1f-bc71-f08769930a69"},"receipt":"12b7ad19-efe8-4cbc-a57a-97b595bd7268","guard":false,"marker":false,"names":["sudoku.save"]}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13951.711952
+
+✖ failing tests:
+
+test at ../v/index-crash.mjs:39:3
+✖ R10 after confirmed transition and input, SIGKILL delay 0 (11559.178113ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + null
+  - 'c7fb60cf-212a-4483-a11d-9e0b457f866f'
+
+      at start (file:///workspace/v/index-crash.mjs:28:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///workspace/v/index-crash.mjs:77:28)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'c7fb60cf-212a-4483-a11d-9e0b457f866f',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+Same D4 bytes at /peer.html. New visit token checked twice. Only this run used for the two-step loss result.
+✔ R10 after confirmed transition and input, SIGKILL delay 0 (15673.220568ms)
+ℹ {"docs":[["/seed.html",true],["/index.html",true],["/index.html",true],["/seed.html",true]]}
+ℹ {"delay":0,"cell":0,"confirmedRev":{"n":1,"tab":"18b2a6bb-b819-4188-957f-0c174714bc3e"},"receipt":"d9a13267-5c24-4127-9034-558942bbef9b","guard":false,"marker":false,"names":["sudoku.save"]}
+ℹ {"afterKill":{"screen":"hold","reason":"startup-evidence","writes":[]}}
+ℹ {"afterDelete":{"names":[],"g":null,"m":null}}
+ℹ {"afterExternalDbDeletion":{"screen":"menu","reason":null,"writes":[]},"oldValue":"0"}
+ℹ {"navigation":"navigate","observed":{"keys":["sudoku.current"],"names":[]},"events":[{"seq":2,"kind":"idb:open","detail":"sudoku.save","at":566},{"seq":8,"kind":"idb:open","detail":"sudoku.save","at":669}]}
+✔ R10 after confirmed transition and input, SIGKILL delay 7000 (20392.132679ms)
+ℹ {"docs":[["/seed.html",true],["/index.html",true],["/index.html",true],["/seed.html",true]]}
+ℹ {"delay":7000,"cell":0,"confirmedRev":{"n":1,"tab":"2771899c-a071-4c46-b379-ca572bc2d41f"},"receipt":"d08820a4-e462-4f7e-a95a-bb67b4463ce7","guard":false,"marker":false,"names":["sudoku.save"]}
+ℹ {"afterKill":{"screen":"hold","reason":"startup-evidence","writes":[]}}
+ℹ {"afterDelete":{"names":[],"g":null,"m":null}}
+ℹ {"afterExternalDbDeletion":{"screen":"menu","reason":null,"writes":[]},"oldValue":"0"}
+ℹ {"navigation":"navigate","observed":{"keys":["sudoku.current"],"names":[]},"events":[{"seq":2,"kind":"idb:open","detail":"sudoku.save","at":72},{"seq":8,"kind":"idb:open","detail":"sudoku.save","at":113}]}
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38003.565549
