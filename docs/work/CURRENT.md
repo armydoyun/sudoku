@@ -3,12 +3,18 @@
 - [CI-01 — 브라우저 CI 병렬 분할](CI-01.md) · 별도 작업 기록
 - [CI-02 — 브라우저 시험 수동 진단](CI-02.md) · 별도 작업 기록
 
+## SAVE-01D4-R0 · [잔여 위험 통합 설계](../SAVE_01D4_RESIDUAL_RISK_PLAN.md)
+
+기준 main `a57ea33`(#156). 문서만 검토 중. R1 증거 정리·R2 전환 증거·R3 호환 배포·D′ 제한은 승인 대기다. D4-5 미착수, 공개 LS 유지, E 미승인.
+
+## 직전 SAVE 작업 · D4-4B
+
 | 항목 | 값 |
 |---|---|
 | Task | SAVE-01D4 D4-4B — 환경 호환성·배포 안전성 검증 |
 | 기준 main | `29dc04c64038829c89a87665e49ae3d5ab91bb66` · PR #153(D4-4A) 병합 · main CI 성공 |
-| 브랜치 / PR | `claude/trusting-maxwell-swr94o`(세션 push 제한 브랜치, 권장 `feature/save-01d4-4b-compatibility` 대신) · [PR #154](https://github.com/armydoyun/sudoku/pull/154) Draft · 자동 병합 금지 |
-| 상태 | **시험·기록 완료, 조율자 검토 대기.** 제품 코드 변경 0(안전성 불변식 위반 재현 0). 새 시험 29개(`tests/compat/`: 버전 8 · 엔진 14×3 엔진 · 제한 7), 독립 명령 `npm run test:compat` — [설계 §15](../SAVE_01D4_DESIGN.md) |
+| 브랜치 / PR | `claude/trusting-maxwell-swr94o`(세션 push 제한 브랜치, 권장 `feature/save-01d4-4b-compatibility` 대신) · [PR #154](https://github.com/armydoyun/sudoku/pull/154) · [최종 검사](https://github.com/armydoyun/sudoku/actions/runs/51031724074) `c948d7a` PASS → `4eb5d05` 병합 |
+| 상태 | **시험·기록 및 병합 완료.** 제품 코드 변경 0(안전성 불변식 위반 재현 0). 새 시험 29개(`tests/compat/`: 버전 8 · 엔진 14×3 엔진 · 제한 7), 독립 명령 `npm run test:compat` — [설계 §15](../SAVE_01D4_DESIGN.md) |
 | P0 구버전·롤백 | 구 `cc748223` 실제 빌드(공개 `39e8abe9…`, 489,747 B). 협력 D4 탭은 전환 거절 PASS. **비협력 구버전 탭은 전환을 막지 못함**(CONDITIONAL): 이후 쓰기 → 다음 시작 `late-legacy` hold, 두 출처 보존·병합 0. 롤백: legacy 프로필 PASS, IDB 프로필 CONDITIONAL(구버전은 IDB를 못 읽음, 두면 hold, 역마이그레이션·삭제 0) |
 | 서비스 워커 | 공개 Pages 정상 갱신·오프라인 PASS. 갱신 실패 시 옛 캐시가 오프라인을 맡고 고아 부분 캐시가 남음. D4+서비스 워커 격리 시험대: 옛 캐시의 구 공개본이 IDB 프로필에서 열려 LS에 씀 → D4 hold(CONDITIONAL, 정책 필요) |
 | P1 엔진 | Chromium 159 14/14 · Firefox 136 14/14(BFCache 복귀 간헐 — E9 CONDITIONAL) · WebKitGTK 2.52.6 14/14(Safari 아님, 버전 0 DB 잔여 — 분류 영향 없음). Playwright Firefox·WebKit은 내려받기 차단으로 NOT TESTED |
@@ -17,7 +23,7 @@
 | NOT TESTED | 별도 hostname HTTPS Pages · 실제 Safari·모바일·태블릿 · 설치한 PWA · 실제 시크릿 모드 · Firefox·WebKitGTK의 D′ 경합 · 실제 IDB/디스크 quota · `beforeunload` 대화상자 · Playwright Firefox·WebKit |
 | 검토 후속 | 독립 검토 CONDITIONAL(검토 HEAD `f1ef90d`) 후속: E2·E5·E9·B2b·B3b·L3·L6a 판정 조건 강화(시험만, 제품 코드 변경 0), 변이 11개 모두 거부, WebKitGTK E9b 재검증 경계 판정 보정 — [설계 §15.7](../SAVE_01D4_DESIGN.md). `save-recovery-file.test.mjs:580` 간헐 실패 1회(`dad91ff` CI)는 **원인 미확정**, 시험 그대로 |
 | 검증 | 필수 검사(lint·tsc·prettier·unit·browser·빌드 3종)와 호환성 시험(`npm run test:compat`, CI 밖)을 나눠 §15.6·§15.7에 적는다(시험 코드 HEAD는 PR 본문) |
-| 다음 | 조율자 검토: §15.4 결정 1~5(비협력 구버전 탭, 롤백 금지 여부, 서비스 워커 갱신 정책, Firefox 재확인). D4-5·E는 별도 승인 전 시작하지 않는다 |
+| 다음 | R0에서 검토할 §15.4 결정 1~5(비협력 구버전 탭, 롤백 금지 여부, 서비스 워커 갱신 정책, Firefox 재확인). D4-5·E는 별도 승인 전 시작하지 않는다 |
 | 범위 밖 | 공개 저장 권위 활성화 · CP-f 복구 기능 · R10·D′ 프로토콜 · marker/schema/intent 형식 · 자동 만료·증거 삭제·한도 확대 |
 
 ## 직전 작업 · SAVE-01D4 D4-4A (병합 완료, PR #153)
