@@ -5,7 +5,10 @@
 
 ## SAVE-01D4-5 · 독립 검증
 
-[계획 및 결과](../SAVE_01D4_FINAL_VERIFICATION.md) · #160 병합 후 CP1. D′에서 G만 바뀌는 네이티브 시험 추가. 공개 LS 유지, E 보류.
+[Draft #161](https://github.com/armydoyun/sudoku/pull/161) · [결과·결정 자료](../SAVE_01D4_FINAL_VERIFICATION.md) · [원자료](../evidence/save-01d4/final/) · [최종 검사](https://github.com/armydoyun/sudoku/pull/161/checks). #160 병합 259f7ed 기준. **CONDITIONAL, 공개 LS 유지, 선배포·E·위험 수용 보류**.
+
+- Chromium 격리 장애·SW 55/55, 네이티브 race 8/8, compat 29/30(L1 관리자 정책 차단). D′ G 단독 변경은 접수한 ID만 완료, 이후 쓰기 0. D2 기본 표본 시간 기준 충족, 절대 기록 비용 미결.
+- 전환 및 첫 입력 후 강제 종료에서 G·marker 동반 소실 관측. DB 생존 시 hold, 이후 시험용 DB만 따로 삭제하자 옛 LS로 시작. 손상 JSON은 IDB 일반 백업에 unreadable 한 행 추가. 실배포 대상과 조율자 검토는 미결이다.
 
 ## SAVE-01D4-R3 · 격리 검증
 
