@@ -93,11 +93,11 @@ test("L1 file:// 단일 HTML: 공개본은 localStorage로 저장, D4는 관측�
         .board[CELLS[0]];
       if (name === "d4") {
         await page.locator("#go-home").click();
-        const { text } = await (async () => {
-          await P.prepareSwitch(page);
-          return { text: await P.confirmSwitch(page) };
-        })().catch(e => ({ text: `error:${String(e).slice(0, 120)}` }));
-        switched = text.split("\n")[0];
+        await P.openRecords(page);
+        switched = await page.locator("#backup-switch").count();
+        assert.equal(switched, 0);
+        assert.deepEqual(await P.databases(page), []);
+        assert.equal(await page.evaluate(() => localStorage.getItem("sudoku.saveTransition")), null);
       }
     }
     out[name] = { ...s, saved, switched, errors };

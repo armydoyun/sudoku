@@ -237,7 +237,7 @@ export function startD4(launch) {
         },
         mounted: ({ announce, saveStatus }) => {
           status = saveStatus;
-          return current.kind === "legacy" && app
+          return current.kind === "legacy" && app && isSecureContext && location.protocol !== "file:"
             ? switcher({
                 area,
                 locks,

@@ -548,7 +548,7 @@ for (const [name, prelude] of [
   ],
 ])
   test(
-    `[${ENGINE}] E8 초기화 abort: ${name} → DB·marker 0, localStorage 전체 원문 그대로, 다음 시작 legacy`,
+    `[${ENGINE}] E8 초기화 abort: ${name} → DB·marker 0, G만 추가, 다음 시작 hold`,
     { skip },
     async t => {
       const run = await suite.start(t, { prelude });
@@ -601,9 +601,14 @@ for (const [name, prelude] of [
       assert.equal(result.reload, false, "초기화 이후 멈춤은 다시 열기를 내지 않는다");
       if (after.names) assert.equal(after.names.includes(SAVE_DB), false, "DB 없음(부분 head·source commit 0)");
       assert.equal(after.marker, null, "marker 없음");
-      assert.deepEqual(after.raw, before.raw, "localStorage 전체 원문·키 그대로");
-      assert.equal(next.screen, "menu", "다음 시작 legacy");
-      assert.equal(leases, 1);
+      const guard = after.raw["sudoku.saveTransition"];
+      const { epoch } = JSON.parse(guard);
+      assert.match(epoch, /^[a-f0-9-]{36}$/);
+      assert.equal(guard, JSON.stringify({ format: 1, epoch }));
+      assert.deepEqual(after.raw, { ...before.raw, "sudoku.saveTransition": guard });
+      assert.deepEqual([next.screen, next.reason, leases], ["hold", "startup-evidence", 0]);
+      assert.deepEqual(next.writes, []);
+      assert.deepEqual((await storageState(next.doc)).raw, after.raw);
     }
   );
 
