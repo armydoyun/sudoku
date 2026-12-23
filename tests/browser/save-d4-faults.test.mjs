@@ -956,7 +956,11 @@ for (const change of ["head", "replace", "refill", "hash", "cancel"]) {
     const writes = P.writes(trace);
     log(t, "review-digest", { change, screens, writes: writes.map(e => e.kind) });
     assert.deepEqual([...new Set(screens)], ["starting", "hold"]);
-    assert.equal(await next.locator("#start-panel").getAttribute("data-hold-reason"), "startup-error");
+    // 판정 전 pagehide는 기존 계약대로 취소(cancelled), 나머지는 시작 대조 거절(startup-error)
+    assert.equal(
+      await next.locator("#start-panel").getAttribute("data-hold-reason"),
+      change === "cancel" ? "cancelled" : "startup-error"
+    );
     assert.deepEqual(writes, []);
     assert.equal(await next.locator("#continue-game").isVisible(), false);
     assert.equal(await a.locator("#save-review[open]").count(), 1);

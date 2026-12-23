@@ -41,12 +41,20 @@ export async function verifyReviewStart(result, area, signal) {
   try {
     if (result.kind !== "idb") fail("conflict");
     const records = disk(await snapshotRecovery({ area, signal }));
+    if (records.intents.length >= MAX_INTENTS || !sameSnapshot(result.store.display, records.head)) fail("conflict");
+    const digest = await fingerprint(records);
+    // Another tab may change head, receipt or intents while the digest is pending. Read IDB again
+    // after the last await and assemble only if it still equals the hashed snapshot. This narrows,
+    // but cannot close, the gap to IDB, LS and the screen; the write guards still compare exact values.
+    const latest = disk(await snapshotRecovery({ area, signal }));
     if (
-      records.intents.length >= MAX_INTENTS ||
-      !sameSnapshot(result.store.display, records.head) ||
-      hash !== (await fingerprint(records)) ||
+      signal?.aborted ||
+      !sameSnapshot(latest, records) ||
+      latest.intents.length >= MAX_INTENTS ||
+      !sameSnapshot(result.store.display, latest.head) ||
+      hash !== digest ||
       hash !== location.hash ||
-      !localMatches(area, records)
+      !localMatches(area, latest)
     )
       fail("conflict");
     history.replaceState(history.state, "", location.pathname + location.search);

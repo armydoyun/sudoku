@@ -297,8 +297,10 @@ export function startD4(launch) {
     () => {
       if (phase !== "starting" && phase !== "cancelled") return;
       clearTimeout(timer);
+      // 판정 전 pagehide는 늦게 온 결과가 성공이든 거절이든 같은 취소다(시작 대조의 재관측이 취소된 signal로 거절돼도)
+      const reason = phase === "cancelled" ? "cancelled" : "startup-error";
       phase = "hold";
-      hold(stalled("startup-error"));
+      hold(stalled(reason));
     }
   );
 }
