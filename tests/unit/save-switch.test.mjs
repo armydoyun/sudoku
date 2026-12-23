@@ -298,3 +298,32 @@ test("the guidance names other windows, installed apps, old downloads, data dele
     assert.ok(text.includes(word), word);
   assert.doesNotMatch(text, /epoch|marker|lease|intent|receipt/);
 });
+
+test("R2: a stop while writing G is a before-init step whose observation decides — G left behind holds, never other data", async () => {
+  const area = fakeArea(RAW);
+  for (const [seen, kind] of [
+    [{ kind: "hold", reason: "startup-evidence", cause: "mismatch" }, "hold"],
+    [{ kind: "legacy", close: () => {} }, "resume"],
+  ]) {
+    const { args, calls } = input(area, {
+      migrate: async () => (calls.push("migrate"), { kind: "hold", reason: "guard", cause: "quota" }),
+      start: async () => (calls.push("start"), seen),
+    });
+    const result = await runSwitch(args);
+    assert.equal(result.kind, kind);
+    assert.deepEqual(calls, ["seal", "release", "migrate", "start"], "새 시작 관측만 한다(자동 재시도·G 삭제 0)");
+    if (result.kind !== "hold") continue;
+    assert.deepEqual(result, {
+      kind: "hold",
+      stage: "before-init",
+      reason: "startup-evidence",
+      cause: "mismatch",
+      step: "guard",
+    });
+    const { lines, recovery } = describeSwitchResult(result);
+    assert.equal(recovery, true);
+    assert.match(lines.join(" "), /읽기 전용/);
+    assert.match(lines.join(" "), /자동으로 지우거나 다시 시도하지 않아요/);
+    assert.doesNotMatch(lines.join(" "), /다른 저장 자료|저장 방식을 바꿨어요|성공/);
+  }
+});

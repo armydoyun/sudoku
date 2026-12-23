@@ -54,6 +54,7 @@ test("배포 파일: 신규 저장 권위·전환·시험 진입 코드와 이�
   for (const absent of [
     "indexedDB",
     "sudoku.saveAuthority",
+    "sudoku.saveTransition",
     "review-open",
     "review-revoke",
     "review-delete",
@@ -103,10 +104,12 @@ test("공개 제품: 첫 화면·판 풀이·기록·백업 내보내기 동안 
       calls: /** @type {any} */ (window).__calls,
       testKeys: Object.keys(window).filter(key => /^test[A-Z]/.test(key)),
       marker: localStorage.getItem("sudoku.saveAuthority"),
+      transition: localStorage.getItem("sudoku.saveTransition"),
       keys: Object.keys(localStorage).sort(),
     }));
     assert.deepEqual(probe.testKeys, []);
     assert.equal(probe.marker, null);
+    assert.equal(probe.transition, null, "공개 제품은 전환 증거 G를 만들지 않는다");
     assert.equal(probe.calls.idbOpen, 0);
     assert.equal(probe.calls.idbDelete, 0);
     assert.equal(probe.calls.databases, 0);
@@ -141,6 +144,7 @@ test("공개 제품: 새 방식의 흔적(marker·DB)이 있는 프로필에서�
     await fresh.addInitScript(raw => {
       localStorage.setItem("sudoku.current", raw);
       localStorage.setItem("sudoku.saveAuthority", JSON.stringify({ format: 1, epoch: "someone-else" }));
+      localStorage.setItem("sudoku.saveTransition", JSON.stringify({ format: 1, epoch: "someone-else" }));
     }, raw);
     await fresh.goto(`${env.origin}/index.html`);
     await fresh.locator("#continue-game").click();
@@ -157,6 +161,11 @@ test("공개 제품: 새 방식의 흔적(marker·DB)이 있는 프로필에서�
       await fresh.evaluate(() => localStorage.getItem("sudoku.saveAuthority")),
       JSON.stringify({ format: 1, epoch: "someone-else" }),
       "공개 제품은 marker를 읽지도 지우지도 않는다"
+    );
+    assert.equal(
+      await fresh.evaluate(() => localStorage.getItem("sudoku.saveTransition")),
+      JSON.stringify({ format: 1, epoch: "someone-else" }),
+      "공개 제품은 전환 증거 G를 지우지 않는다"
     );
   } finally {
     await ctx.close();

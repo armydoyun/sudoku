@@ -945,3 +945,99 @@ test("memory depth limits and corrupt structures have distinct, independently ve
   };
   verify(changed); // The previous v1 representation remains readable.
 });
+
+test("R2: version 2 carries G's exact text and failures; version 1 files stay readable; G-less or altered version 2 is rejected", async t => {
+  const page = await lab(t);
+  const guardText = ' \n{"format":1,"epoch":"d1-epoch"}';
+  await page.evaluate(async guardText => {
+    await window.d1.seed({ "sudoku.current": '{"seeded":true}' });
+    localStorage.setItem("sudoku.saveTransition", guardText);
+  }, guardText);
+  const before = await page.evaluate(() => window.d1.state());
+  const { file } = await actualDownload(page, () => window.recovery.downloadRecovery({ area: localStorage }));
+  assert.equal(file.version, 2);
+  // 앞뒤 공백은 JSON으로 읽히므로(marker와 같은 판정) read이고, 정규화하지 않은 원문 그대로 담는다
+  assert.deepEqual([file.transition.status, file.transition.verification], ["read", "structural-only"]);
+  assert.equal(file.transition.data.text, guardText);
+  assert.deepEqual(await page.evaluate(() => window.d1.state()), before, "수집은 쓰지 않는다");
+
+  // 정상 G: 같은 epoch이면 read, 다른 epoch이면 mismatch
+  const observe = text =>
+    page.evaluate(async text => {
+      localStorage.setItem("sudoku.saveTransition", text);
+      return window.recovery.snapshotRecovery({ area: localStorage });
+    }, text);
+  const same = await observe('{"format":1,"epoch":"d1-epoch"}');
+  assert.deepEqual([same.transition.status, same.transition.verification], ["read", "structural-only"]);
+  verify(same);
+  const other = await observe('{"format":1,"epoch":"other"}');
+  assert.deepEqual([other.transition.verification, other.transition.problem], ["mismatch", "epoch-mismatch"]);
+  verify(other);
+  const malformed = await observe('{"format":1,"epoch":"d1-epoch","extra":1}');
+  assert.deepEqual([malformed.transition.status, malformed.transition.problem], ["invalid", "transition-format"]);
+  assert.equal(malformed.transition.data.text, '{"format":1,"epoch":"d1-epoch","extra":1}', "손상 원문 보존");
+  verify(malformed);
+  const absent = await page.evaluate(async () => {
+    localStorage.removeItem("sudoku.saveTransition");
+    return window.recovery.snapshotRecovery({ area: localStorage });
+  });
+  assert.deepEqual([absent.transition.status, absent.transition.problem], ["absent", "transition-absent"]);
+  verify(absent);
+
+  // 두 LS 표본 사이에 G가 바뀌거나 거부되면 부분 관측(원문은 첫 표본, 다시 읽은 값은 recheck)
+  const raced = await page.evaluate(async () => {
+    const get = Storage.prototype.getItem;
+    const out = {};
+    for (const mode of ["changed", "denied", "denied-first"]) {
+      localStorage.setItem("sudoku.saveTransition", '{"format":1,"epoch":"d1-epoch"}');
+      let reads = 0;
+      Storage.prototype.getItem = function (key) {
+        if (key === "sudoku.saveTransition") {
+          reads++;
+          if (mode === "changed" && reads === 2) return '{"format":1,"epoch":"late"}';
+          if (mode === "denied" && reads === 2) throw new DOMException("", "SecurityError");
+          if (mode === "denied-first") throw new DOMException("", "SecurityError");
+        }
+        return get.call(this, key);
+      };
+      try {
+        out[mode] = await window.recovery.snapshotRecovery({ area: localStorage });
+      } finally {
+        Storage.prototype.getItem = get;
+      }
+    }
+    return out;
+  });
+  assert.deepEqual(
+    [raced.changed.transition.status, raced.changed.transition.problem],
+    ["partial", "transition-changed"]
+  );
+  assert.equal(raced.changed.transition.data.recheck.text, '{"format":1,"epoch":"late"}');
+  assert.deepEqual(
+    [raced.denied.transition.status, raced.denied.transition.problem],
+    ["partial", "transition-partial"]
+  );
+  assert.deepEqual(
+    [raced["denied-first"].transition.status, raced["denied-first"].transition.problem],
+    ["unreadable", "transition-denied"]
+  );
+  for (const recovery of Object.values(raced)) verify(recovery);
+  const { summarizeRecovery } = await import("../../js/app/save-recovery-summary.js");
+  assert.equal(summarizeRecovery(raced.changed).changed, true);
+  assert.equal(states(summarizeRecovery(raced["denied-first"])).transition, "unreadable");
+
+  // 판독 호환: G가 없는 version 1 파일은 그대로 읽는다. version과 출처 목록이 어긋나거나 G 원문만 고친 파일은 거절
+  const { transition, ...v1 } = same;
+  assert.deepEqual(readRecoveryFile(JSON.stringify({ ...v1, version: 1 })), { ...v1, version: 1 });
+  assert.equal(readRecoveryFile(JSON.stringify(v1)), null, "version 2에 G가 없다");
+  assert.equal(readRecoveryFile(JSON.stringify({ ...same, version: 1 })), null, "version 1에 G가 있다");
+  const altered = structuredClone(same);
+  altered.transition.data.text = '{"format":1,"epoch":"forged"}';
+  assert.equal(readRecoveryFile(JSON.stringify(altered)), null, "판독 결과와 어긋난 G 원문");
+  const deniedWithText = structuredClone(raced["denied-first"]);
+  deniedWithText.transition.problem = "marker-denied";
+  assert.equal(readRecoveryFile(JSON.stringify(deniedWithText)), null, "G 실패 코드는 G 이름이어야 한다");
+  assert.ok(transition);
+});
+
+const states = summary => Object.fromEntries(summary.sources.map(({ key, state }) => [key, state]));

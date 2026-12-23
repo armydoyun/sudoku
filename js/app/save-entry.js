@@ -3,7 +3,7 @@ import { createIdbStore } from "./idb-store.js";
 import { openAuthority, readRecovery, SAVE_DB } from "./save-authority.js";
 import { checkedHead, fail, SaveError } from "./save-head.js";
 import { captureLegacySource, sameRaw, validMigrationSource, validSource } from "./save-migration.js";
-import { enterLegacy, inspectSaveStartup, readSaveMarker } from "./save-startup.js";
+import { enterLegacy, inspectSaveStartup, readSaveMarker, readTransition } from "./save-startup.js";
 import { downloadRecovery, downloadRecoveryReport, snapshotRecovery } from "./save-recovery.js";
 
 const originalRaw = (source, epoch) =>
@@ -45,10 +45,13 @@ async function readIdbCopy({ area, factory, deadline }) {
   const source = records.problems.source ? { problem: records.problems.source } : judgeSource(records.source);
   const head = records.problems.head ? { problem: records.problems.head } : judgeHead(records.head);
   const marker = readSaveMarker(area);
+  const transition = readTransition(area);
   let mismatch = null;
   if (!("epoch" in source)) mismatch = "source-unusable";
   else if (marker.state !== "present") mismatch = `marker-${marker.state}`;
   else if (marker.epoch !== source.epoch) mismatch = "epoch-mismatch";
+  else if (transition.state !== "present") mismatch = `transition-${transition.state}`;
+  else if (transition.epoch !== source.epoch) mismatch = "transition-epoch-mismatch";
   else if ("head" in head && head.head.epoch !== source.epoch) mismatch = "head-epoch-mismatch";
   const confirmed = mismatch === null;
   const evidence = {
@@ -71,7 +74,7 @@ async function readIdbCopy({ area, factory, deadline }) {
 
 // Database read codes that mean the stored history disagrees with itself, as opposed to a read that could not happen.
 const INCONSISTENT = new Set(["missing-head", "partial-head", "format", "schema", "epoch"]);
-const CHANGED = new Set(["migration-source", "late-legacy", "marker-changed"]);
+const CHANGED = new Set(["migration-source", "late-legacy", "marker-changed", "transition-changed"]);
 
 /**
  * The start boundary's own account of why it holds, for display: `mismatch` (the stored evidence disagrees, so no
@@ -82,9 +85,12 @@ const CHANGED = new Set(["migration-source", "late-legacy", "marker-changed"]);
 export function holdCause(evidence, reason) {
   if (CHANGED.has(reason)) return "mismatch";
   if (reason !== "startup-evidence") return "inaccessible";
-  const { marker, database } = evidence;
+  const { marker, transition, database } = evidence;
   if (INCONSISTENT.has(database.state)) return "mismatch";
-  const readable = marker.state !== "denied" && (database.state === "head" || database.state === "absent");
+  const readable =
+    marker.state !== "denied" &&
+    transition.state !== "denied" &&
+    (database.state === "head" || database.state === "absent");
   return readable ? "mismatch" : "inaccessible";
 }
 
@@ -144,6 +150,9 @@ export async function startSave(input) {
       if (!sameRaw(original, captureLegacySource(area))) fail("late-legacy");
       const marker = readSaveMarker(area);
       if (marker.state !== "present" || marker.epoch !== epoch) fail("marker-changed");
+      // R2 and D′: a later revalidation also stops on any change or denied read of G.
+      const transition = readTransition(area);
+      if (transition.state !== "present" || transition.epoch !== epoch) fail("transition-changed");
       return head;
     };
     await revalidate(authority);
@@ -157,10 +166,7 @@ export async function startSave(input) {
     };
     return { kind: /** @type {const} */ ("idb"), store, close: authority.close, intents };
   } catch (error) {
-    const reason =
-      error instanceof SaveError && ["migration-source", "late-legacy", "marker-changed"].includes(error.code)
-        ? error.code
-        : "startup-read";
+    const reason = error instanceof SaveError && CHANGED.has(error.code) ? error.code : "startup-read";
     return held(input, evidence, reason);
   } finally {
     if (!ready) authority?.close();

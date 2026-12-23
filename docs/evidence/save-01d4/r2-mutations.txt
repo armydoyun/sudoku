@@ -1,0 +1,61 @@
+SAVE-01D4-R2 · 실제 격리 빌드(deploy-d4) Chromium 159.0.8154.112 headless loopback / Node v22.24.0, Playwright 1.63.0
+표적 실행만 적는다. 전체 CI 결과는 Draft PR #159 본문의 최종 HEAD 링크가 권위다.
+
+## 기준본 R10 재현 (main 33709a2, 변경 전)
+node --test --test-name-pattern="R10" tests/browser/save-d4-faults.test.mjs
+# D4-FAULT {"name":"r10","idbRev":3,"lostCells":3,"startedAs":"legacy","warning":false}
+→ 전환·rev 3 저장 뒤 DB·marker 외부 삭제 → 다음 시작 legacy, 세 칸 유실, 경고 없음.
+
+## 후보 관측 (R2-2 799bb3a 코드, 시험 보강 포함)
+# D4-FAULT {"name":"r10-guard","idbRev":3,"screen":"hold","reason":"startup-evidence","writes":0,"lsKeys":["sudoku.current","sudoku.saveTransition"],"databases":0}
+# D4-FAULT {"name":"r10-all-evidence-lost","idbRev":3,"lostCells":3,"startedAs":"legacy","warning":false}
+# D4-FAULT {"name":"r2-loss","case":"G만 삭제(구 D4 DB+marker·G 없음과 구분 불가)","idbRev":3,"reason":"startup-evidence","writes":0,"guard":null,"marker":"{\\"format\\":1,\\"epoch\\":\\"e773bc34-ae23-4a4b-b488-876bf658870a\\"}","db":3,"fileTransition":["absent","transition-absent"]}
+# D4-FAULT {"name":"r2-loss","case":"DB만 삭제","idbRev":3,"reason":"startup-evidence","writes":0,"guard":"{\\"format\\":1,\\"epoch\\":\\"d33283b0-7692-4ec6-9ce5-6efda951c043\\"}","marker":"{\\"format\\":1,\\"epoch\\":\\"d33283b0-7692-4ec6-9ce5-6efda951c043\\"}","db":null,"fileTransition":["read",""]}
+# D4-FAULT {"name":"r2-loss","case":"marker만 삭제","idbRev":3,"reason":"startup-evidence","writes":0,"guard":"{\\"format\\":1,\\"epoch\\":\\"6edadbbe-64d3-4caf-b20d-153fb8c6129b\\"}","marker":null,"db":3,"fileTransition":["read",""]}
+# D4-FAULT {"name":"r2-loss","case":"G·marker 삭제(DB만 남음)","idbRev":3,"reason":"startup-evidence","writes":0,"guard":null,"marker":null,"db":3,"fileTransition":["absent","transition-absent"]}
+# D4-FAULT {"name":"r2-loss","case":"G·DB 삭제(marker만 남음)","idbRev":3,"reason":"startup-evidence","writes":0,"guard":null,"marker":"{\\"format\\":1,\\"epoch\\":\\"38b1295e-77ca-4c70-8799-59602b507abf\\"}","db":null,"fileTransition":["absent","transition-absent"]}
+# D4-FAULT {"name":"r2-loss","case":"다른 epoch의 G","idbRev":3,"reason":"startup-evidence","writes":0,"guard":"{\\"format\\":1,\\"epoch\\":\\"other-epoch\\"}","marker":"{\\"format\\":1,\\"epoch\\":\\"9f8cf9b4-ff5c-4fbe-a587-b2071ddacb98\\"}","db":3,"fileTransition":["read","epoch-mismatch"]}
+# D4-FAULT {"name":"r2-loss","case":"형식이 깨진 G","idbRev":3,"reason":"startup-evidence","writes":0,"guard":"{\\"format\\":1,\\"epoch\\":\\"e\\",\\"extra\\":true}","marker":"{\\"format\\":1,\\"epoch\\":\\"cd06bc30-0935-4117-9651-fd7dec5c3589\\"}","db":4,"fileTransition":["invalid","transition-format"]}
+# D4-FAULT {"name":"r2-loss","case":"G 읽기 거부","idbRev":3,"reason":"startup-evidence","writes":0,"guard":"{\\"format\\":1,\\"epoch\\":\\"6afc93ea-9137-470d-883d-ca6646063316\\"}","marker":"{\\"format\\":1,\\"epoch\\":\\"6afc93ea-9137-470d-883d-ca6646063316\\"}","db":3,"fileTransition":["unreadable","transition-denied"]}
+# D4-FAULT {"name":"r2-loss","case":"원본 LS 변경","idbRev":3,"reason":"late-legacy","writes":0,"guard":"{\\"format\\":1,\\"epoch\\":\\"8a264bf3-15ea-465b-85d1-3b75eac6bf8e\\"}","marker":"{\\"format\\":1,\\"epoch\\":\\"8a264bf3-15ea-465b-85d1-3b75eac6bf8e\\"}","db":3,"fileTransition":["read",""]}
+# D4-FAULT {"name":"r2-origin-cleared","screen":"menu","ls":[]}
+# D4-FAULT {"name":"r1-guard","change":"changed","writes":0}
+# D4-FAULT {"name":"r1-guard","change":"removed","writes":0}
+# D4-FAULT {"name":"r1-guard","change":"denied","writes":0}
+# D4-FAULT {"name":"review-digest","change":"guard","screens":["starting","hold"],"writes":0}
+# D4-INIT {"name":"guard-failure","case":"G 쓰기 전 quota","result":"바꾸는 일을 시작하지 못했어요.","guard":null,"next":{"screen":"menu","firstScreenMs":79,"writesBeforeFirstScreen":0,"transactions":0,"readwrite":0,"prepare":0,"headPut":0,"created":0,"deleted":0,"ls":0,"ss":0,"leases":["shared","shared"]},"kind":"legacy","reason":null}
+# D4-INIT {"name":"guard-failure","case":"G 쓴 뒤 예외(응답 불명)","result":"바꾸기 전 기록을 남기는 중에 멈췄어요. 새 저장 방식은 만들지 않았지만, 남은 기록 때문에 읽기 전용으로 멈췄어요. 이 창은 더 저장하지 않아요.","guard":"{\\"format\\":1,\\"epoch\\":\\"944a23d3-1216-4ad9-8e2e-5536c26c7978\\"}","next":{"screen":"hold","firstScreenMs":74,"writesBeforeFirstScreen":0,"transactions":0,"readwrite":0,"prepare":0,"headPut":0,"created":0,"deleted":0,"ls":0,"ss":0,"leases":[]},"kind":"hold","reason":"startup-evidence"}
+# D4-INIT {"name":"guard-failure","case":"G 재독 불일치","result":"바꾸기 전 기록을 남기는 중에 멈췄어요. 새 저장 방식은 만들지 않았지만, 남은 기록 때문에 읽기 전용으로 멈췄어요. 이 창은 더 저장하지 않아요.","guard":"{\\"format\\":1,\\"epoch\\":\\"408c51ef-6c89-4e45-9ac9-d734677bd6a0\\"}","next":{"screen":"hold","firstScreenMs":79,"writesBeforeFirstScreen":0,"transactions":0,"readwrite":0,"prepare":0,"headPut":0,"created":0,"deleted":0,"ls":0,"ss":0,"leases":[]},"kind":"hold","reason":"startup-evidence"}
+# D4-INIT {"name":"guard-failure","case":"G 재독 거부","result":"바꾸기 전 기록을 남기는 중에 멈췄어요. 새 저장 방식은 만들지 않았지만, 남은 기록 때문에 읽기 전용으로 멈췄어요. 이 창은 더 저장하지 않아요.","guard":"{\\"format\\":1,\\"epoch\\":\\"77cae6f4-dc18-4509-8d07-d1f2644d08eb\\"}","next":{"screen":"hold","firstScreenMs":84,"writesBeforeFirstScreen":0,"transactions":0,"readwrite":0,"prepare":0,"headPut":0,"created":0,"deleted":0,"ls":0,"ss":0,"leases":[]},"kind":"hold","reason":"startup-evidence"}
+
+판독: G가 남은 모든 부분 소실·변조(G만/DB만/marker만/쌍별/다른 epoch/형식 손상/읽기 거부/원본 LS 변경)는 판 표시 전 hold, 쓰기 0,
+DB 재생성 0, LS 전체 원문 불변, 복구 파일 version 2에 G 원문 또는 실패 코드. "G만 삭제"는 구 D4(DB+marker, G 없음)와 같은 관측이며 hold(소급 기록 0).
+탐지 한계(대조군): DB·marker·G 모두 삭제 → legacy 조용히 시작, 세 칸 유실(기준본과 같음). origin 전체 삭제 → 빈 legacy 시작.
+G 쓰기 전 quota는 G·DB·marker 확정 부재라 legacy 재개. G가 디스크에 남은 실패(쓴 뒤 예외·재독 불일치·재독 거부)는 hold, 자동 G 삭제·재시도 0.
+
+## 변이 (원복 후 같은 표적 통과)
+각 변이를 js/에 적용 → 표적 실행 → git checkout -- js. 시험은 변이에 맞춰 바꾸지 않았다(아래 2·4는 첫 검출이 null 파싱 예외·30초 대기 초과라
+판정 단언을 앞당긴 뒤 같은 변이로 다시 실행). timeout을 검출로 세지 않는다.
+
+1. skip-guard: inspectSaveStartup이 G를 무시(legacy·idb 판정에서 transition 조건 제거)
+   tests/browser/save-d4-faults.test.mjs "R10|R2 G만|R2 G·marker" → fail 2/4
+   R10(R2 G 생존): "옛 LS로 시작하지 않는다" 'menu' !== 'hold' · R2 G만 삭제: 'menu' !== 'hold'
+2. guard-after-marker: G 기록을 marker 뒤로 옮김(DB 생성 전 기록·재독 제거)
+   tests/browser/save-d4-init.test.mjs "CP-d M1|R2 G 쓴 뒤" → fail 2/2
+   CP-d M1: "G가 DB 초기화 전에 기록되어 남았다" 'undefined' !== 'string'
+   R2 G 쓴 뒤 예외: "DB 초기화 0(시작 판정의 비생성 probe는 생성이 아니다)" createObjectStore·add 발생
+   (첫 실행: CP-d M1/M4·R2 G 쓴 뒤·재독 불일치 4/4 fail, 그중 M1·M4는 null 파싱 예외였다)
+3. denied-as-absent: observeTransition이 읽기 거부를 absent로 반환
+   tests/unit/save-transition-guard.test.mjs → fail 1/2 (state 'absent' ≠ 'denied')
+   tests/browser/save-d4-faults.test.mjs "R2 G 읽기 거부" → fail 1/1 (hold가 아님)
+4. review-ignores-guard (R1 회귀): save-review localMatches에서 G 원문 대조 제거
+   tests/browser/save-d4-faults.test.mjs "R1·R2 승인" → fail 3/3 "정리·head·LS 쓰기 0"(승인한 삭제가 실행됨)
+   (첫 실행은 보류 문구 대기 30초 초과로만 드러나 쓰기 단언을 문구 대기 앞으로 옮겼다)
+원복 뒤: "CP-d M1|R2 G 쓴 뒤" pass 2/2 · "R1·R2 승인" pass 3/3 · save-d4-init "^R2" 4/4 · faults "R2|R10|R1·R2" 17/17.
+
+## 빌드 해시 (sha256 앞 16자)
+main 33709a2: deploy 7b1ebf8a2478a5cf (493,087 B) · deploy-pages cbc79c1f7bf8409c · deploy-d4 9f771b1c9ed77439 (566,168 B)
+R2 799bb3a:   deploy 30125d3c3516843e (493,128 B) · deploy-pages 989e374e57e7fafd · deploy-d4 ee81699065f94c3e (568,094 B)
+공개 deploy·deploy-pages: "sudoku.saveTransition" 0 · "sudoku.saveAuthority" 0 · "indexedDB" 0. main 대비 유일한 차이는 공용 복구 안내
+문구 표(recovery-report LABEL)의 `transition:"저장 방식 전환 기록"` 한 항목(+41 B). 공개 제품은 복구 수집을 열지 않으므로(save-public) 쓰이지 않는다.
+deploy-d4는 배포하지 않는다(Pages 산출물은 deploy-pages만).

@@ -13,6 +13,7 @@ const LABEL = {
   marker: "저장 방식 표시",
   intents: "저장 확인 기록",
   memory: "이 탭에만 남은 진행",
+  transition: "저장 방식 전환 기록",
 };
 const STATE = {
   read: "담았어요",

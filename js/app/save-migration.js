@@ -1,7 +1,7 @@
 // Explicit, source-only transition. The original localStorage game keys are never written here.
 import { createMigratedAuthority, openAuthority, SAVE_DB } from "./save-authority.js";
 import { fail, gameKey, identifier, SaveError } from "./save-head.js";
-import { inspectSaveStartup, readSaveMarker, SAVE_MARKER } from "./save-startup.js";
+import { inspectSaveStartup, readSaveMarker, readTransition, SAVE_MARKER, SAVE_TRANSITION } from "./save-startup.js";
 import { TRANSITION_LOCK } from "./save-transition.js";
 import { KEYS, parseStored } from "./storage.js";
 import { createStore, isJournal, isRevision, sameRevision } from "./store.js";
@@ -177,6 +177,19 @@ export async function migrateSave({ area, locks, tab, confirmed, backup, signal,
       const epoch = crypto.randomUUID();
       checkCancelled();
 
+      // R2: G is written and read back before any database exists. Any doubt stops here, before initialization.
+      stage = "guard";
+      if (readTransition(area).state !== "absent") fail("guard-present");
+      area.setItem(SAVE_TRANSITION, JSON.stringify({ format: 1, epoch }));
+      const guard = () => {
+        const reading = readTransition(area);
+        if (reading.state !== "present" || reading.epoch !== epoch) fail("guard-mismatch");
+      };
+      guard();
+      if (!sameRaw(captureLegacySource(area), original)) fail("source-changed");
+      if (readSaveMarker(area).state !== "absent") fail("marker-changed");
+      checkCancelled();
+
       stage = "initialize";
       (await createMigratedAuthority({ ...options, epoch, tab, initial, original })).close();
 
@@ -195,12 +208,15 @@ export async function migrateSave({ area, locks, tab, confirmed, backup, signal,
           fail("migration-mismatch");
         if (!sameRaw(captureLegacySource(area), original)) fail("source-changed");
         if (readSaveMarker(area).state !== "absent") fail("marker-changed");
+        guard();
         checkCancelled();
 
         stage = "marker";
         area.setItem(SAVE_MARKER, JSON.stringify({ format: 1, epoch }));
         const marker = readSaveMarker(area);
         if (marker.state !== "present" || marker.epoch !== epoch) fail("marker-mismatch");
+        guard();
+        if (!sameRaw(captureLegacySource(area), original)) fail("source-changed");
         return { kind: /** @type {const} */ ("migrated"), epoch };
       } finally {
         reopened.close();

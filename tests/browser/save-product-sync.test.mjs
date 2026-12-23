@@ -201,16 +201,18 @@ test("product persisted pageshow revalidates IDB and adopts a peer commit", asyn
   );
 });
 
-for (const failure of ["closed", "refresh", "marker", "legacy-source"]) {
+for (const failure of ["closed", "refresh", "marker", "legacy-source", "transition", "transition-removed"]) {
   test(`product IDB synchronization does not grant writes after ${failure} failure`, async t => {
     const { page, peer } = await product(t);
     const original = await disk(peer);
     const state = await page.evaluate(async failure => {
       const { store, close } = window.testStartup;
-      const { SAVE_MARKER } = await import("/js/app/save-startup.js");
+      const { SAVE_MARKER, SAVE_TRANSITION } = await import("/js/app/save-startup.js");
       const marker = localStorage.getItem(SAVE_MARKER);
+      const guard = localStorage.getItem(SAVE_TRANSITION);
+      if (guard === null) throw new Error("the product transition left no G");
       const legacy = localStorage.getItem("sudoku.current");
-      const authorityChanged = failure === "marker" || failure === "legacy-source";
+      const authorityChanged = failure !== "closed" && failure !== "refresh";
       const transaction = IDBDatabase.prototype.transaction;
       if (failure === "closed") close();
       if (failure === "refresh") {
@@ -221,6 +223,9 @@ for (const failure of ["closed", "refresh", "marker", "legacy-source"]) {
       }
       if (failure === "marker") localStorage.setItem(SAVE_MARKER, '{"format":1,"epoch":"invalid-on-return"}');
       if (failure === "legacy-source") localStorage.setItem("sudoku.current", " null");
+      // R2·D′: G changed or removed after the authority was accepted stops writes like a marker change.
+      if (failure === "transition") localStorage.setItem(SAVE_TRANSITION, '{"format":1,"epoch":"invalid-on-return"}');
+      if (failure === "transition-removed") localStorage.removeItem(SAVE_TRANSITION);
       const changed = new Promise(resolve => store.onStatus(status => status === "failed" && resolve()));
       let planned = false;
       const write = () =>
@@ -241,6 +246,7 @@ for (const failure of ["closed", "refresh", "marker", "legacy-source"]) {
         IDBDatabase.prototype.transaction = transaction;
         if (failure === "marker") localStorage.setItem(SAVE_MARKER, marker);
         if (failure === "legacy-source") localStorage.setItem("sudoku.current", legacy);
+        if (failure.startsWith("transition")) localStorage.setItem(SAVE_TRANSITION, guard);
       }
       const denied = await (immediate ?? write());
       if (failure !== "refresh") {

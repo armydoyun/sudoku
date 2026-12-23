@@ -3,7 +3,7 @@ import { readRecovery } from "./save-authority.js";
 import { requestJsonDownload } from "./json-download.js";
 import { SaveError } from "./save-head.js";
 import { inspectLegacySource, validMigrationSource } from "./save-migration.js";
-import { observeSaveMarker } from "./save-startup.js";
+import { observeSaveMarker, observeTransition } from "./save-startup.js";
 import { summarizeRecovery } from "./save-recovery-summary.js";
 import {
   epochProblem,
@@ -13,6 +13,7 @@ import {
   legacyContents,
   observation,
   RECOVERY_FORMAT,
+  RECOVERY_VERSION,
   recoveryMemoryValue,
   recoveryValue,
 } from "./save-recovery-format.js";
@@ -79,7 +80,12 @@ export function observeMemory(session, captureScreen, at) {
 }
 
 function readLocal(area) {
-  return { at: now(), legacy: inspectLegacySource(area), marker: observeSaveMarker(area) };
+  return {
+    at: now(),
+    legacy: inspectLegacySource(area),
+    marker: observeSaveMarker(area),
+    transition: observeTransition(area),
+  };
 }
 
 function observedLegacy(before, after) {
@@ -114,19 +120,20 @@ function observedLegacy(before, after) {
     : observation("read", at, "structural-only", data);
 }
 
-function observedMarker(before, after, peers) {
-  const firstRead = before.marker.reading.state === "denied" ? after : before;
+/** The marker and G (R2) are observed the same way under their own keys and problem codes. */
+function observedMarker(before, after, peers, name = "marker") {
+  const firstRead = before[name].reading.state === "denied" ? after : before;
   const other = firstRead === before ? after : before;
-  const { at, marker } = firstRead;
-  const { text, reading } = marker;
-  if (reading.state === "denied") return unavailable("unreadable", at, "marker-denied");
-  const denied = other.marker.reading.state === "denied";
-  const recheck = { observedAt: other.at, text: other.marker.text, state: denied ? "denied" : "compared" };
+  const { at } = firstRead;
+  const { text, reading } = firstRead[name];
+  if (reading.state === "denied") return unavailable("unreadable", at, `${name}-denied`);
+  const denied = other[name].reading.state === "denied";
+  const recheck = { observedAt: other.at, text: other[name].text, state: denied ? "denied" : "compared" };
   const data = { text, reading, recheck };
-  if (denied || other.marker.text !== text)
-    return observation("partial", at, "unconfirmed", data, denied ? "marker-partial" : "marker-changed");
-  if (reading.state === "absent") return observation("absent", at, "not-applicable", data, "marker-absent");
-  if (reading.state === "invalid") return observation("invalid", at, "not-applicable", data, "marker-format");
+  if (denied || other[name].text !== text)
+    return observation("partial", at, "unconfirmed", data, denied ? `${name}-partial` : `${name}-changed`);
+  if (reading.state === "absent") return observation("absent", at, "not-applicable", data, `${name}-absent`);
+  if (reading.state === "invalid") return observation("invalid", at, "not-applicable", data, `${name}-format`);
   const mismatch = epochProblem(reading.epoch, peers);
   return observation("read", at, mismatch ? "mismatch" : "structural-only", data, mismatch);
 }
@@ -178,6 +185,7 @@ export async function snapshotRecovery({ area, store, session, captureScreen, ..
   const original = migrationSource.status === "read" ? migrationSource.data : null;
   const marker = observedMarker(before, after, [checked?.epoch, original?.epoch]);
   const markerEpoch = marker.status === "read" ? marker.data.reading.epoch : null;
+  const transition = observedMarker(before, after, [checked?.epoch, original?.epoch, markerEpoch], "transition");
   let intents;
   if (!records || (records.problems.intents && !records.intents.length && !records.completionProblem))
     intents = notRead("intents");
@@ -204,7 +212,7 @@ export async function snapshotRecovery({ area, store, session, captureScreen, ..
   }
   return {
     format: RECOVERY_FORMAT,
-    version: 1,
+    version: RECOVERY_VERSION,
     capturedAt,
     lastConfirmedHead,
     observedHead: compareEpoch(observedHead, [original?.epoch, markerEpoch]),
@@ -213,6 +221,7 @@ export async function snapshotRecovery({ area, store, session, captureScreen, ..
     marker,
     intents,
     memory,
+    transition,
   };
 }
 

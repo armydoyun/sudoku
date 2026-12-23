@@ -22,6 +22,7 @@ const EVIDENCE_LOST = new Set(["revoked", "evidence-missing", "evidence-corrupt"
 const AUTHORITY_CHANGED = new Set([
   "late-legacy",
   "marker-changed",
+  "transition-changed",
   "migration-source",
   "epoch",
   "missing-head",

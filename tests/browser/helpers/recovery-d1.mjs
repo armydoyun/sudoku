@@ -1,10 +1,12 @@
 import { createMigratedAuthority, openAuthority, SAVE_DB } from "../../../js/app/save-authority.js";
-import { SAVE_MARKER } from "../../../js/app/save-startup.js";
+import { SAVE_MARKER, SAVE_TRANSITION } from "../../../js/app/save-startup.js";
 import { nativeOpen } from "./save-authority.mjs";
 
 export const epoch = "d1-epoch";
 export const marker = JSON.stringify({ format: 1, epoch });
-export async function seed(initial = {}, original = initial) {
+/** A completed transition. R2 writes G before the database; `guard: false` models an old D4 profile without G. */
+export async function seed(initial = {}, original = initial, { guard = true } = {}) {
+  if (guard) localStorage.setItem(SAVE_TRANSITION, marker);
   const authority = await createMigratedAuthority({ initial, original, epoch, tab: "seed" });
   authority.close();
   for (const [key, text] of Object.entries(original)) localStorage.setItem(key, text);

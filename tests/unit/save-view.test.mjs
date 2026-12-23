@@ -122,8 +122,12 @@ test("user wording avoids internal storage terms", () => {
 });
 
 test("the start boundary separates mismatching evidence from unreadable evidence", () => {
-  const ev = (marker, database) => ({ marker: { state: marker }, database: { state: database } });
-  for (const reason of ["migration-source", "late-legacy", "marker-changed"])
+  const ev = (marker, database, transition = "present") => ({
+    marker: { state: marker },
+    transition: { state: transition },
+    database: { state: database },
+  });
+  for (const reason of ["migration-source", "late-legacy", "marker-changed", "transition-changed"])
     assert.equal(holdCause(ev("present", "head"), reason), "mismatch");
   assert.equal(holdCause(ev("present", "head"), "startup-read"), "inaccessible");
   for (const [marker, database] of [
@@ -146,6 +150,19 @@ test("the start boundary separates mismatching evidence from unreadable evidence
     assert.equal(holdCause(ev(marker, database), "startup-evidence"), "inaccessible", `${marker}/${database}`);
   for (const reason of ["lock-unavailable", "lock-error", "cancelled"])
     assert.equal(holdCause(ev("absent", "absent"), reason), "inaccessible");
+  // R2: G alone, a missing or malformed G beside a readable marker/DB is a mismatch; a denied G read is inaccessible.
+  for (const [marker, database, transition] of [
+    ["absent", "absent", "present"],
+    ["present", "head", "absent"],
+    ["present", "head", "invalid"],
+    ["absent", "head", "present"],
+  ])
+    assert.equal(holdCause(ev(marker, database, transition), "startup-evidence"), "mismatch", `G ${transition}`);
+  for (const [marker, database] of [
+    ["present", "head"],
+    ["absent", "absent"],
+  ])
+    assert.equal(holdCause(ev(marker, database, "denied"), "startup-evidence"), "inaccessible", "G denied");
 });
 
 const quiet = { unconfirmed: false, reload: null, revalidating: false };

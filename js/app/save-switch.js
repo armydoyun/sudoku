@@ -69,6 +69,8 @@ const BEFORE_INIT = new Set([
   "lock",
   "inspect",
   "source",
+  // R2: G may have been written, but no database. The new start observation holds unless all three are absent.
+  "guard",
 ]);
 
 /**
@@ -84,7 +86,7 @@ const BEFORE_INIT = new Set([
  *   | { kind: "switched", epoch: string }
  *   | { kind: "resume", reason: string, close: () => unknown }
  *   | { kind: "other-switched", reason: string }
- *   | { kind: "hold", stage: "before-init" | "after-init", reason: string, cause?: string }} SwitchResult
+ *   | { kind: "hold", stage: "before-init" | "after-init", reason: string, cause?: string, step?: string }} SwitchResult
  *   blocked: 닫기 전에 멈췄다(세션 그대로) · switched: 이동했고 시작 판정도 새 방식 · resume: 초기화 전에 멈췄고 새 관측이 옛 방식
  *   후보라 새 문서로 다시 열 수 있다 · other-switched: 다른 문서가 이미 바꿔 놓았다 · hold: 읽기 전용 보류(되살리지 않는다)
  */
@@ -178,5 +180,7 @@ async function observe({ area, locks, tab, signal, start, epoch, before }) {
     await seen.close();
     return { kind: "other-switched", reason };
   }
-  return { kind: "hold", stage: "before-init", reason: seen.reason, cause: seen.cause };
+  // step "guard": this migration stopped while writing its own G (R2). What remains is not another document's data
+  const step = reason === "guard" ? { step: reason } : {};
+  return { kind: "hold", stage: "before-init", reason: seen.reason, cause: seen.cause, ...step };
 }

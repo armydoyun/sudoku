@@ -3,27 +3,37 @@ import { MAX_INTENTS } from "./save-authority.js";
 import { sameSnapshot } from "./save-exact.js";
 import { fail } from "./save-head.js";
 import { captureLegacySource, sameRaw } from "./save-migration.js";
-import { observeSaveMarker } from "./save-startup.js";
+import { observeSaveMarker, observeTransition } from "./save-startup.js";
 import { observeMemory, snapshotRecovery } from "./save-recovery.js";
 import { readRecoveryFile } from "./save-recovery-format.js";
 import { requestJsonDownload } from "./json-download.js";
 
+// R2: a file without a read, matching G (a version 1 file included) never authorizes cleanup or resume.
+const authorityRecords = file => [file.observedHead, file.migrationSource, file.legacy, file.marker, file.transition];
+
 function disk(file) {
-  const { observedHead, migrationSource, legacy, marker, intents } = file;
-  for (const record of [observedHead, migrationSource, legacy, marker, intents])
-    if (record.status !== "read" || record.problem) fail("incomplete");
+  const { observedHead, migrationSource, legacy, marker, intents, transition } = file;
+  for (const record of [...authorityRecords(file), intents])
+    if (!record || record.status !== "read" || record.problem) fail("incomplete");
   if (!sameRaw(migrationSource.data.raw, legacy.data.raw)) fail("late-legacy");
   return {
     head: observedHead.data,
     source: migrationSource.data,
     legacy: legacy.data.raw,
     marker: marker.data.text,
+    transition: transition.data.text,
     intents: intents.data.map(({ key, value }) => ({ key, value })),
   };
 }
 
 function localMatches(area, expected) {
-  return observeSaveMarker(area).text === expected.marker && sameRaw(captureLegacySource(area), expected.legacy);
+  const transition = observeTransition(area);
+  return (
+    observeSaveMarker(area).text === expected.marker &&
+    transition.reading.state !== "denied" &&
+    transition.text === expected.transition &&
+    sameRaw(captureLegacySource(area), expected.legacy)
+  );
 }
 
 // Only a digest goes in the fragment. No game data, LS key or durable handoff.
@@ -95,9 +105,7 @@ export function createReview({ area, store, session, captureScreen, intents, act
     } catch (error) {
       // A damaged intent prevents cleanup. An uncertain authority also stops normal writes.
       if (
-        [file.observedHead, file.migrationSource, file.legacy, file.marker].some(
-          record => record.status !== "read" || record.problem
-        ) ||
+        authorityRecords(file).some(record => !record || record.status !== "read" || record.problem) ||
         !sameRaw(file.migrationSource.data.raw, file.legacy.data.raw)
       )
         hold();

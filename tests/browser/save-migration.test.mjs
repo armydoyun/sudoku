@@ -34,11 +34,24 @@ async function session(t) {
 test("startup evidence matrix and non-creating probe", async t => {
   const { page } = await session(t);
   const result = await page.evaluate(async () => {
-    const { inspectSaveStartup, SAVE_MARKER } = await import("/js/app/save-startup.js");
+    const { inspectSaveStartup, SAVE_MARKER, SAVE_TRANSITION } = await import("/js/app/save-startup.js");
     const { SAVE_DB, openAuthority } = await import("/js/app/save-authority.js");
     const { nativeOpen } = await import("/tests/browser/helpers/save-authority.mjs");
     const inspect = options => inspectSaveStartup(localStorage, options);
     const marker = epoch => localStorage.setItem(SAVE_MARKER, JSON.stringify({ format: 1, epoch }));
+    const guard = epoch => localStorage.setItem(SAVE_TRANSITION, JSON.stringify({ format: 1, epoch }));
+    // R2: G read denied while the marker and DB stay readable
+    const deniedGuard = new Proxy(localStorage, {
+      get(area, property) {
+        if (property === "getItem")
+          return key => {
+            if (key === SAVE_TRANSITION) throw new DOMException("", "SecurityError");
+            return area.getItem(key);
+          };
+        const value = Reflect.get(area, property, area);
+        return typeof value === "function" ? value.bind(area) : value;
+      },
+    });
     const forge = fn => ({ factory: { open: fn } });
     const eraseDb = () =>
       new Promise(resolve => indexedDB.deleteDatabase(SAVE_DB).addEventListener("success", resolve));
@@ -57,7 +70,16 @@ test("startup evidence matrix and non-creating probe", async t => {
     marker("A");
     rows.dbDeleted = await inspect();
     const authority = await openAuthority({ name: SAVE_DB, epoch: "A", tab: "A", initial: {} });
+    // An old D4 profile (DB and marker, no G) cannot be told apart from one whose G was removed.
+    rows.withoutGuard = await inspect();
+    guard("A");
     rows.valid = await inspect();
+    rows.guardDenied = await inspectSaveStartup(deniedGuard);
+    guard("B");
+    rows.guardMismatch = await inspect();
+    localStorage.setItem(SAVE_TRANSITION, "broken");
+    rows.guardInvalid = await inspect();
+    guard("A");
     marker("B");
     rows.epochMismatch = await inspect();
     localStorage.removeItem(SAVE_MARKER);
@@ -71,7 +93,11 @@ test("startup evidence matrix and non-creating probe", async t => {
     (await nativeOpen(SAVE_DB, 2)).close();
     rows.version = await inspect();
     await eraseDb();
+    // R10: DB and marker gone, G survives
     rows.bothDeleted = await inspect();
+    localStorage.removeItem(SAVE_TRANSITION);
+    rows.allDeleted = await inspect();
+    guard("A");
     (await nativeOpen(SAVE_DB)).close();
     rows.schema = await inspect();
     await eraseDb();
@@ -95,29 +121,37 @@ test("startup evidence matrix and non-creating probe", async t => {
     db.close();
     return {
       rows: Object.fromEntries(
-        Object.entries(rows).map(([name, row]) => [name, [row.kind, row.marker.state, row.database.state]])
+        Object.entries(rows).map(([name, row]) => [
+          name,
+          [row.kind, row.marker.state, row.transition.state, row.database.state],
+        ])
       ),
       databasesAfterProbe,
     };
   });
   assert.deepEqual(result.databasesAfterProbe, []);
   assert.deepEqual(result.rows, {
-    fresh: ["legacy-candidate", "absent", "absent"],
-    deniedMarker: ["hold", "denied", "absent"],
-    deniedDb: ["hold", "absent", "denied"],
-    openTimeout: ["hold", "absent", "open-timeout"],
-    invalid: ["hold", "invalid", "absent"],
-    dbDeleted: ["hold", "present", "absent"],
-    valid: ["idb", "present", "head"],
-    epochMismatch: ["hold", "present", "head"],
-    markerDeleted: ["hold", "absent", "head"],
-    blocked: ["hold", "absent", "blocked"],
-    version: ["hold", "absent", "version"],
-    bothDeleted: ["legacy-candidate", "absent", "absent"],
-    schema: ["hold", "absent", "schema"],
-    manifest: ["hold", "absent", "partial-head"],
-    format: ["hold", "absent", "format"],
-    missingHead: ["hold", "absent", "missing-head"],
+    fresh: ["legacy-candidate", "absent", "absent", "absent"],
+    deniedMarker: ["hold", "denied", "denied", "absent"],
+    deniedDb: ["hold", "absent", "absent", "denied"],
+    openTimeout: ["hold", "absent", "absent", "open-timeout"],
+    invalid: ["hold", "invalid", "absent", "absent"],
+    dbDeleted: ["hold", "present", "absent", "absent"],
+    withoutGuard: ["hold", "present", "absent", "head"],
+    valid: ["idb", "present", "present", "head"],
+    guardDenied: ["hold", "present", "denied", "head"],
+    guardMismatch: ["hold", "present", "present", "head"],
+    guardInvalid: ["hold", "present", "invalid", "head"],
+    epochMismatch: ["hold", "present", "present", "head"],
+    markerDeleted: ["hold", "absent", "present", "head"],
+    blocked: ["hold", "absent", "present", "blocked"],
+    version: ["hold", "absent", "present", "version"],
+    bothDeleted: ["hold", "absent", "present", "absent"],
+    allDeleted: ["legacy-candidate", "absent", "absent", "absent"],
+    schema: ["hold", "absent", "present", "schema"],
+    manifest: ["hold", "absent", "present", "partial-head"],
+    format: ["hold", "absent", "present", "format"],
+    missingHead: ["hold", "absent", "present", "missing-head"],
   });
 });
 
@@ -350,11 +384,11 @@ test("a journal with revision ahead of the exact writes is held", async t => {
 });
 
 for (const scenario of ["abort", "quota", "cancel", "reopen", "marker"]) {
-  test(`migration ${scenario} preserves source and never selects legacy after initialization`, async t => {
+  test(`migration ${scenario} preserves source and G and never selects legacy after the guard is written`, async t => {
     const { page } = await session(t);
     const result = await page.evaluate(async scenario => {
       const { exportMigrationSource, migrateSave } = await import("/js/app/save-migration.js");
-      const { inspectSaveStartup, SAVE_MARKER } = await import("/js/app/save-startup.js");
+      const { inspectSaveStartup, SAVE_MARKER, SAVE_TRANSITION } = await import("/js/app/save-startup.js");
       const { enterLegacy } = await import("/js/app/save-startup.js");
       const { KEYS: K } = await import("/js/app/storage.js");
       const native = IDBObjectStore.prototype.add;
@@ -382,8 +416,9 @@ for (const scenario of ["abort", "quota", "cancel", "reopen", "marker"]) {
       const area = new Proxy(localStorage, {
         get(area, property) {
           if (property === "setItem" && scenario === "marker")
-            return () => {
-              throw new DOMException("", "QuotaExceededError");
+            return (key, value) => {
+              if (key === SAVE_MARKER) throw new DOMException("", "QuotaExceededError");
+              return area.setItem(key, value);
             };
           const value = Reflect.get(area, property, area);
           return typeof value === "function" ? value.bind(area) : value;
@@ -409,18 +444,23 @@ for (const scenario of ["abort", "quota", "cancel", "reopen", "marker"]) {
         entered.kind,
         localStorage.getItem(K.current),
         localStorage.getItem(SAVE_MARKER),
+        JSON.parse(localStorage.getItem(SAVE_TRANSITION)),
       ];
     }, scenario);
     const committed = ["reopen", "marker"].includes(scenario);
+    // R2: G was written before initialization, so every case keeps it and holds. Nothing deletes it.
+    const guard = result.pop();
+    assert.equal(guard.format, 1);
+    assert.match(guard.epoch, /^[0-9a-f-]{36}$/);
     assert.deepEqual(result, [
       {
         kind: "hold",
         reason: { reopen: "verify", marker: "marker" }[scenario] ?? "initialize",
         cause: { reopen: "open", marker: "quota", abort: "abort", cancel: "cancelled", quota: "quota" }[scenario],
       },
-      committed ? "hold" : "legacy-candidate",
+      "hold",
       committed ? "head" : "absent",
-      committed ? "hold" : "legacy",
+      "hold",
       "  null  ",
       null,
     ]);

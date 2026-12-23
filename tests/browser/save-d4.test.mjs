@@ -545,9 +545,10 @@ test("전환: legacy 시작 → 실제 전환 UI → 새 문서가 IDB 권위로
   assert.equal(db.head.epoch, marker.epoch);
   assert.equal(db.source.epoch, marker.epoch);
   assert.deepEqual(db.source.raw, source.raw, "DB의 이동 원본 = 받은 원본 파일");
-  const { [MARKER]: added, ...rawAfter } = await sudokuRaw(labPage);
+  const { [MARKER]: added, "sudoku.saveTransition": guard, ...rawAfter } = await sudokuRaw(labPage);
   assert.equal(added, JSON.stringify(marker));
-  assert.deepEqual(rawAfter, rawBefore, "옛 원문은 그대로(marker만 늘었다)");
+  assert.equal(guard, JSON.stringify(marker), "R2: 같은 epoch의 전환 증거 G가 남는다");
+  assert.deepEqual(rawAfter, rawBefore, "옛 원문은 그대로(marker와 G만 늘었다)");
   assert.equal(rawAfter["sudoku.favorites"], "[ ]\n");
 
   // 시작 쓰기 계측(Q6): 판정 전 0, 첫 화면 뒤 preserveLegacySaves의 intent prepare·noop만, head 변화 없음
@@ -614,7 +615,7 @@ test("전환: legacy 시작 → 실제 전환 UI → 새 문서가 IDB 권위로
     [SAVE_DB, revBefore]
   );
   assert.equal(await page.locator("#save-alert").evaluate(b => b.classList.contains("is-invisible")), true);
-  const { [MARKER]: _m, ...rawPlayed } = await sudokuRaw(labPage);
+  const { [MARKER]: _m, "sudoku.saveTransition": _g, ...rawPlayed } = await sudokuRaw(labPage);
   assert.deepEqual(rawPlayed, rawBefore, "IDB 문서는 옛 원문을 쓰지 않는다");
 
   // C1(idb): BFCache로 들어가는 persisted pagehide 뒤에는 재검증 전 head 쓰기 0. 같은 pagehide의 main.js 저장(game.persist)과

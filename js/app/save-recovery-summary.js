@@ -11,6 +11,7 @@ export const SOURCES = /** @type {const} */ ([
   "marker",
   "intents",
   "memory",
+  "transition",
 ]);
 
 /**
@@ -26,7 +27,8 @@ export const SOURCES = /** @type {const} */ ([
 
 const PRESENT = new Set(["read", "invalid", "partial"]);
 
-/** @param {{ [key in typeof SOURCES[number]]: { status: string, verification: string, problem?: string, data?: any } }} recovery
+/** @param {{ [key in Exclude<typeof SOURCES[number], "transition">]: { status: string, verification: string, problem?: string, data?: any } } &
+ *   { transition?: { status: string, verification: string, problem?: string, data?: any } }} recovery
  * @returns {RecoverySummary} */
 export function summarizeRecovery(recovery) {
   // 시작이 보류된 문서에는 살아 있는 세션이 없다 → 마지막 확인본과 메모리는 읽을 수 없는 것이 정상이다
@@ -42,8 +44,9 @@ export function summarizeRecovery(recovery) {
   const idbTrace =
     recovery.lastConfirmedHead.status === "read" ||
     databaseRead ||
-    ["observedHead", "migrationSource", "marker"].some(key => PRESENT.has(recovery[key].status));
-  const summary = SOURCES.map(key => {
+    ["observedHead", "migrationSource", "marker", "transition"].some(key => PRESENT.has(recovery[key]?.status));
+  // R2: G exists only in version 2 files. An object without it (version 1) is summarized without that row.
+  const summary = SOURCES.filter(key => recovery[key]).map(key => {
     const { status, verification } = recovery[key];
     /** @type {SourceState} */
     let state;
@@ -75,6 +78,8 @@ export function summarizeRecovery(recovery) {
     recovery.legacy.problem === "source-changed" ||
     recovery.marker.problem === "marker-changed" ||
     recovery.legacy.problem === "source-partial" ||
-    recovery.marker.problem === "marker-partial";
+    recovery.marker.problem === "marker-partial" ||
+    recovery.transition?.problem === "transition-changed" ||
+    recovery.transition?.problem === "transition-partial";
   return { outcome, sources: summary, progress, changed, mismatch: summary.some(source => source.mismatch), live };
 }

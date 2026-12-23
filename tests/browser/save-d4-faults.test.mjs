@@ -517,7 +517,8 @@ test(`CP-f 한도 도달(${MAX_INTENTS}): 새 쓰기는 prepare에서 멈추고(
 
 // ───────── R10 ─────────
 
-test("R10(잔여 위험, 정상 보존 아님): IDB 전환 뒤 진행을 저장하고 DB와 marker가 함께 외부 삭제되면 다음 시작은 legacy — 최신 IDB 진행 없이 옛 원문으로 조용히 시작", async t => {
+/** 전환 뒤 IDB에만 세 칸을 저장한 프로필(R10 준비). 기준 main 33709a2에서는 이 뒤 DB·marker 삭제가 조용한 legacy 시작이었다 */
+async function r10Profile(t) {
   const { ctx, labPage, a } = await idbProfile(t);
   const lsAtSwitch = await P.allLs(labPage);
   await P.continueGame(a);
@@ -530,23 +531,60 @@ test("R10(잔여 위험, 정상 보존 아님): IDB 전환 뒤 진행을 저장�
     cells.every(c => idbBoard[c] === "4"),
     "IDB에 최신 진행"
   );
+  assert.equal(idb.head.rev.n, 3);
+  const guard = P.parse(lsAtSwitch.raw[P.GUARD]);
+  assert.deepEqual(guard, { format: 1, epoch: idb.head.epoch }, "전환이 G를 남겼다(marker와 같은 epoch)");
+  assert.equal(lsAtSwitch.raw[P.GUARD], lsAtSwitch.raw[P.MARKER], "G와 marker는 같은 모양, 다른 키");
   await a.close();
-  // 외부 삭제(브라우저의 사이트 데이터 일부 정리 등을 흉내): DB와 marker를 함께 지운다
-  await labPage.evaluate(
-    ([name, marker]) =>
+  return { ctx, labPage, lsAtSwitch, cells, idb, idbBoard };
+}
+
+/** 외부 삭제(브라우저의 사이트 데이터 일부 정리 등을 흉내): DB와 지정한 LS 키를 함께 지운다 */
+const removeExternally = (labPage, keys) =>
+  labPage.evaluate(
+    ([name, keys]) =>
       new Promise((resolve, reject) => {
-        localStorage.removeItem(marker);
+        for (const key of keys) localStorage.removeItem(key);
         const r = indexedDB.deleteDatabase(name);
         r.onsuccess = () => resolve(undefined);
         r.onerror = () => reject(r.error);
       }),
-    [SAVE_DB, P.MARKER]
+    [SAVE_DB, keys]
   );
+
+test("R10(R2 G 생존): IDB 전환 뒤 진행을 저장하고 DB와 marker가 함께 외부 삭제돼도 G가 남으면 판 표시 전 hold — 옛 판 첫 프레임·LS 쓰기·DB 재생성 0", async t => {
+  const { ctx, labPage, lsAtSwitch, idb } = await r10Profile(t);
+  await removeExternally(labPage, [P.MARKER]);
+  const lsBefore = await P.allLs(labPage);
+  assert.equal(lsBefore.raw[P.GUARD], lsAtSwitch.raw[P.GUARD], "G만 남았다");
   const next = await start(ctx);
-  assert.equal(next.screen, "menu", "hold가 아니다(탐지하지 못한다)");
+  assert.equal(next.screen, "hold", "옛 LS로 시작하지 않는다");
+  assert.equal(next.reason, "startup-evidence");
+  assert.equal(P.firstScreen(next.list, "menu"), undefined, "첫 화면 프레임 0");
+  assert.equal(P.firstScreen(next.list, "play"), undefined, "옛 판 프레임 0");
+  assert.deepEqual(next.writes, [], "LS·IDB 쓰기 0");
+  assert.deepEqual(await P.heldLeases(next.page), [], "legacy lease 없음");
+  assert.deepEqual(await P.allLs(labPage), lsBefore, "G·옛 원문 그대로(자동 G 삭제·marker 복원 0)");
+  assert.deepEqual(await P.databases(labPage), [], "DB 재생성 0");
+  assert.equal(await next.page.locator("#start-status").count(), 1, "복구 파일 받기만 연다");
+  log(t, "r10-guard", {
+    idbRev: idb.head.rev.n,
+    screen: next.screen,
+    reason: next.reason,
+    writes: next.writes.length,
+    lsKeys: lsBefore.keys,
+    databases: 0,
+  });
+});
+
+test("R10 대조군(탐지 한계, 정상 보존 아님): DB·marker·G가 모두 외부 삭제되면 다음 시작은 legacy — 최신 IDB 진행 없이 옛 원문으로 조용히 시작", async t => {
+  const { ctx, labPage, lsAtSwitch, cells, idb, idbBoard } = await r10Profile(t);
+  await removeExternally(labPage, [P.MARKER, P.GUARD]);
+  const next = await start(ctx);
+  assert.equal(next.screen, "menu", "hold가 아니다(모든 전환 증거가 없으면 미전환 사용자와 구분하지 못한다)");
   assert.deepEqual(await P.heldLeases(next.page), ["shared"], "legacy로 시작");
-  const { [P.MARKER]: _m, ...ls } = (await P.allLs(labPage)).raw;
-  const { [P.MARKER]: _n, ...atSwitch } = lsAtSwitch.raw;
+  const { [P.MARKER]: _m, [P.GUARD]: _g, ...ls } = (await P.allLs(labPage)).raw;
+  const { [P.MARKER]: _n, [P.GUARD]: _h, ...atSwitch } = lsAtSwitch.raw;
   assert.deepEqual(ls, atSwitch, "옛 원문은 전환 시점 그대로(최신 IDB 진행이 없다)");
   const legacyBoard = P.parse(ls["sudoku.current"]).board;
   const lost = cells.filter(c => legacyBoard[c] !== idbBoard[c]);
@@ -563,7 +601,93 @@ test("R10(잔여 위험, 정상 보존 아님): IDB 전환 뒤 진행을 저장�
     true,
     "경고 없이 시작"
   );
-  log(t, "r10", { idbRev: idb.head.rev.n, lostCells: lost.length, startedAs: "legacy", warning: false });
+  log(t, "r10-all-evidence-lost", {
+    idbRev: idb.head.rev.n,
+    lostCells: lost.length,
+    startedAs: "legacy",
+    warning: false,
+  });
+});
+
+/**
+ * R2 부분 소실·변조 행렬(완전한 전환 + IDB 진행 rev 3 뒤). 시험대 문서가 직접 지우거나 바꾼다(외부 변경이 시험 대상).
+ * remove: 지울 LS 키 · db: DB 삭제 · set: 바꿀 LS 원문 · deny: 새 문서에서 G 읽기 거부 · reason: 기대하는 보류 이유
+ */
+const LOSS_CASES = {
+  "G만 삭제(구 D4 DB+marker·G 없음과 구분 불가)": { remove: [P.GUARD] },
+  "DB만 삭제": { db: true },
+  "marker만 삭제": { remove: [P.MARKER] },
+  "G·marker 삭제(DB만 남음)": { remove: [P.GUARD, P.MARKER] },
+  "G·DB 삭제(marker만 남음)": { remove: [P.GUARD], db: true },
+  "다른 epoch의 G": { set: { [P.GUARD]: JSON.stringify({ format: 1, epoch: "other-epoch" }) } },
+  "형식이 깨진 G": { set: { [P.GUARD]: '{"format":1,"epoch":"e","extra":true}' } },
+  "G 읽기 거부": { deny: true },
+  "원본 LS 변경": { set: { "sudoku.current": P.plainGame(10, "late") }, reason: "late-legacy" },
+};
+for (const [name, spec] of Object.entries(LOSS_CASES))
+  test(`R2 ${name}: 판 표시 전 hold — 옛 판 첫 프레임·LS/IDB 쓰기·DB 생성·자동 G 기록/삭제·marker 복원 0`, async t => {
+    const { ctx, labPage, idb } = await r10Profile(t);
+    await labPage.evaluate(
+      ([remove, set]) => {
+        for (const key of remove) localStorage.removeItem(key);
+        for (const [key, text] of Object.entries(set)) localStorage.setItem(key, text);
+      },
+      [spec.remove ?? [], spec.set ?? {}]
+    );
+    if (spec.db) await removeExternally(labPage, []);
+    if (spec.deny)
+      await ctx.addInitScript(() => {
+        const get = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (key) {
+          if (key === "sudoku.saveTransition") throw new DOMException("injected", "SecurityError");
+          return get.call(this, key);
+        };
+      });
+    const lsBefore = await P.allLs(labPage);
+    const dbBefore = spec.db ? null : await P.readDb(labPage);
+    const next = await start(ctx);
+    assert.equal(next.screen, "hold");
+    assert.equal(next.reason, spec.reason ?? "startup-evidence");
+    assert.equal(P.firstScreen(next.list, "menu"), undefined, "첫 화면 프레임 0");
+    assert.equal(P.firstScreen(next.list, "play"), undefined, "옛 판 프레임 0");
+    assert.deepEqual(next.writes, [], "LS·IDB 쓰기 0");
+    assert.deepEqual(await P.heldLeases(next.page), [], "legacy lease 없음");
+    assert.deepEqual(await P.allLs(labPage), lsBefore, "LS 전체 원문 그대로(G 소급 기록·삭제·marker 복원 0)");
+    if (dbBefore) assert.deepEqual(await P.readDb(labPage), dbBefore, "DB 그대로");
+    else assert.deepEqual(await P.databases(labPage), [], "DB 재생성 0");
+    // 읽기 전용 복구 자료에 G의 관측(원문 또는 실패)이 담긴다
+    await next.page.locator("#start-status").click();
+    const file = readRecoveryFile(
+      await P.download(next.page, () => next.page.locator("#save-status-recovery").click())
+    );
+    assert.ok(file, "복구 파일 형식 검사 통과");
+    assert.equal(file.version, 2);
+    if (spec.deny)
+      assert.deepEqual([file.transition.status, file.transition.problem], ["unreadable", "transition-denied"]);
+    else assert.equal(file.transition.data.text, lsBefore.raw[P.GUARD] ?? null, "G 원문 그대로");
+    assert.deepEqual(await P.allLs(labPage), lsBefore, "복구 파일 받기도 쓰지 않는다");
+    log(t, "r2-loss", {
+      case: name,
+      idbRev: idb.head.rev.n,
+      reason: next.reason,
+      writes: next.writes.length,
+      guard: lsBefore.raw[P.GUARD] ?? null,
+      marker: lsBefore.raw[P.MARKER] ?? null,
+      db: dbBefore ? dbBefore.head?.rev.n : null,
+      fileTransition: [file.transition.status, file.transition.problem ?? ""],
+    });
+  });
+
+test("R2 대조군(탐지 한계): origin의 LS와 DB가 모두 사라지면 첫 사용자와 같다 — legacy 빈 시작, 이전 사용을 증명할 단서 0", async t => {
+  const { ctx, labPage } = await r10Profile(t);
+  await labPage.evaluate(() => localStorage.clear());
+  await removeExternally(labPage, []);
+  const next = await start(ctx);
+  assert.equal(next.screen, "menu", "모든 자료 소실은 탐지하지 못한다");
+  assert.deepEqual(await P.heldLeases(next.page), ["shared"]);
+  assert.equal(await next.page.locator("#continue-game").isVisible(), false, "이어 할 판이 없다");
+  assert.deepEqual(await P.databases(labPage), []);
+  log(t, "r2-origin-cleared", { screen: next.screen, ls: (await P.allLs(labPage)).keys });
 });
 
 // R1: read every unprojected value independently, including malformed fields.
@@ -971,3 +1095,93 @@ for (const change of ["head", "replace", "refill", "hash", "cancel"]) {
     assert.deepEqual(await rawReview(labPage), expected);
   });
 }
+
+// ───────── R2 × R1: G is part of the approved exact snapshot ─────────
+
+for (const change of ["changed", "removed", "denied"])
+  test(`R1·R2 승인 뒤 G ${change}: 정리 중지·권위 보류, 쓰기 0, 증거·미저장 진행 보존`, async t => {
+    const { a, labPage, cell } = await fullReview(t);
+    await target(a, "test-0");
+    const from = await P.mark(a);
+    if (change === "changed")
+      await labPage.evaluate(key => localStorage.setItem(key, localStorage.getItem(key) + " "), P.GUARD);
+    if (change === "removed") await labPage.evaluate(key => localStorage.removeItem(key), P.GUARD);
+    if (change === "denied")
+      await a.evaluate(key => {
+        const get = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (name) {
+          if (name === key) throw new DOMException("injected", "SecurityError");
+          return get.call(this, name);
+        };
+      }, P.GUARD);
+    const changed = await rawReview(labPage);
+    await twice(a, "delete");
+    await settle(a);
+    // 승인 뒤 G가 다르면 정산 트랜잭션 전에 멈춘다: 판정 문구를 기다리기 전에 쓰기와 원문부터 단언한다
+    assert.deepEqual(P.writes(await P.since(a, from)), [], "정리·head·LS 쓰기 0");
+    assert.deepEqual(await rawReview(labPage), changed, "증거 256개·G·LS 그대로");
+    await a.locator("#review-close").click();
+    await a.getByText("저장 자료가 서로 달라서 저장을 멈췄어요", { exact: true }).first().waitFor({ timeout: 5000 });
+    if (change !== "denied") {
+      const recovery = readRecoveryFile(await P.download(a, () => a.locator("#save-status-recovery").click()));
+      assert.equal(recovery.memory.data.current.board[cell], "7", "미저장 진행 보존");
+      assert.equal(recovery.transition.data.text, changed.ls.raw[P.GUARD] ?? null);
+    }
+    log(t, "r1-guard", { change, writes: 0 });
+  });
+
+test("R1·R2 정리 완료 응답 전 G 변경은 사후 보류 · 성공 추정/롤백/재실행 0", async t => {
+  const { a, labPage } = await fullReview(t);
+  await target(a, "test-0");
+  await a.evaluate(() => window.__gate("cleanup", "hold"));
+  const from = await P.mark(a);
+  await twice(a, "delete");
+  await a.waitForFunction(() => window.__held.length > 0);
+  await labPage.evaluate(key => localStorage.setItem(key, JSON.stringify({ format: 1, epoch: "late" })), P.GUARD);
+  const after = await rawReview(labPage);
+  assert.equal(Object.hasOwn(after.records, "intent:test-0"), false, "IDB 정리는 이미 끝났다(LS와 원자화 불가)");
+  await a.evaluate(() => window.__release("cleanup"));
+  await a.getByText(/처리 결과를 확인할 수 없어요/).waitFor({ timeout: 5000 });
+  assert.equal(await a.locator("#review-resume").count(), 0, "재개 0");
+  await a.locator("#review-close").click();
+  assert.match(await a.locator("#save-status").innerText(), /저장 자료가 서로 달라서/);
+  assert.deepEqual(await rawReview(labPage), after);
+  assert.equal(P.writes(await P.since(a, from)).length, 1, "승인한 삭제 한 건 밖의 쓰기 0");
+});
+
+test("R1·R2 새 탭 재개 digest 대기 중 G 변경은 첫 화면부터 hold · 원래 탭 보존", async t => {
+  const { ctx, a, labPage, cell } = await fullReview(t);
+  await target(a, "test-0");
+  await twice(a, "delete");
+  await a.locator("#review-resume").waitFor();
+  await ctx.addInitScript(() => {
+    if (!location.hash.startsWith("#review-saved-")) return;
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = async (...args) => {
+      const result = await digest(...args);
+      await new Promise(resolve => {
+        window.releaseDigest = resolve;
+      });
+      return result;
+    };
+  });
+  const [next] = await Promise.all([ctx.waitForEvent("page"), a.locator("#review-resume").click()]);
+  await next.waitForFunction(() => typeof window.releaseDigest === "function", null, { timeout: 8000 });
+  assert.equal(await next.evaluate(() => document.body.dataset.screen), "starting");
+  await labPage.evaluate(key => localStorage.setItem(key, localStorage.getItem(key) + "\n"), P.GUARD);
+  const expected = await rawReview(labPage);
+  await next.evaluate(() => window.releaseDigest());
+  await next.waitForFunction(() => document.body.dataset.screen !== "starting");
+  await settle(next);
+  const trace = await P.events(next);
+  const screens = trace.filter(e => e.kind === "screen").map(e => e.detail);
+  assert.deepEqual([...new Set(screens)], ["starting", "hold"]);
+  assert.equal(await next.locator("#start-panel").getAttribute("data-hold-reason"), "startup-error");
+  assert.deepEqual(P.writes(trace), []);
+  assert.equal(await a.locator("#save-review[open]").count(), 1, "원래 탭 유지");
+  await a.locator("#review-close").click();
+  const recovery = readRecoveryFile(await P.download(a, () => a.locator("#save-status-recovery").click()));
+  assert.equal(recovery.memory.data.current.board[cell], "7");
+  assert.deepEqual(await rawReview(labPage), expected);
+  log(t, "review-digest", { change: "guard", screens, writes: 0 });
+});
