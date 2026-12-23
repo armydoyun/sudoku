@@ -491,7 +491,7 @@ test("L6a 해법 연습 칸 완료 경쟁(같은 시도, 결정적): committed 1
     await page.locator(`#glossary [data-technique="${technique}"]`).click();
     await page.locator("#technique-practice").click();
     await page.locator(".board-wrap:not(.is-loading) .cell.is-given").first().waitFor();
-    await page.locator(`.cell[data-index="${last}"]`).click();
+    await page.locator(`#board button.cell[data-index="${last}"]`).click();
   }
   await quiet(a, b);
   const base = await P.readDb(lab);

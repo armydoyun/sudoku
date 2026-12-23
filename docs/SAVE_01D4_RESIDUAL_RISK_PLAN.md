@@ -115,6 +115,15 @@ R1·R2는 병합했고 R3는 격리 검증 중이다. D′는 기존 제한을 �
 - ON은 새 온라인 탐색의 resultingClientId를 worker가 확인하고, 같은 scope의 active와 실제 controller, script URL·빌드 ID·호환 하한 3·온라인 HTML·cache 완결성을 대조한다. installing/waiting·교체·offline·pagehide·응답 불명은 닫는다. 확정과 배타 lock 안에서도 재확인한다. 사용자에게 진행 보관·다른 창 종료·온라인 재열기와 원본 보관을 확인받는다. 서버·worker·저장소 사이의 원자성이나 다른 창의 부재를 보장하지 않는다.
 - **배포 제외**. 구버전·오프라인 혼용과 같은 origin의 다른 경로·scope, file://, 비보안 HTTP. 별도 HTTPS hostname, 설치 PWA·실기기, Firefox·WebKit·Safari는 이번 R3에서 NOT TESTED. 별도 hostname은 저장 영역도 달라진다. 공개 선배포·E·최종 손실 위험 수용은 미승인이다. D4-5는 착수하지 않았다.
 
+**Chromium 결과** · 코드 `f7ebd2b`, [원자료·실패·변이·SHA-256](evidence/save-01d4/r3.txt). [실제 후보 시험](../tests/browser/save-r3.test.mjs) 9/9. 기준 `5675580`과 공개 HTML·Pages HTML·공개 sw.js 바이트 동일. 로컬 관리자 정책이 file://를 차단했다. [CI의 D4 파일 시험](https://github.com/armydoyun/sudoku/actions/runs/51232431318/job/158248970033)은 Web Locks가 있어도 버튼 0·DB/marker/G 없음. 로컬 L1 전체 성공으로 세지 않는다.
+
+| 관측 | 결과 |
+|---|---|
+| OFF → ON → 호환 OFF | LS 원문 보존. 전환 뒤 한 수의 head rev 1·receipt·원본·intent·marker·G 유지. 늦은 공백 한 글자 차이도 다음 시작 late-legacy, 복구 파일에서 출처별 대조·쓰기가 없고 시작 전 메모리는 not-available |
+| 실제 구 탭 cc748223 + ON | **잔여 위험**. claim 후에도 구 탭이 LS에 쓴다. 원본 첫 칸 1, head (1,0), LS (1,2). 두 탭 재열기 모두 late-legacy, 보류 쓰기 0. 기존 구 worker 장애 시 오프라인 구 앱이 열리는 B3d도 제외 근거다 |
+| 새 worker의 실패 주입 | 옛 controller·설치 중·대기·교체·활성화/claim 예외·고아 정리 실패는 신규 전환 0. Chromium에서 activate 예외 뒤에도 activated가 관측되어 완료 표식이 필요했다. manifest 500은 직전 완성본 유지. 옛 HTML 200·500·오프라인은 검증된 동일 빌드, 부분·빈 cache 오프라인 탐색은 실패 |
+| 변이 | 옛 HTML 통과, 전역 cache 반환, hold에서 임의 LS 쓰기, 복구 LS 원문을 head로 교체한 네 경우 각각 의도한 단언 실패. 원복 뒤 9/9 |
+
 ## 5. D′ — 접수한 쓰기와 재검증 사이
 
 **Chromium 관측**(§14.2·14.10, `save-d4-native-race`). prepare가 끝나 head 트랜잭션을 요청했으나 다른 연결 뒤에 대기하는 때가 D′다. [planHead](../js/app/save-head.js)는 트랜잭션 안에서 최신 head와 guard를 검사한다. 같은 판의 변경이면 conflict·pending 보존, 다른 키면 그 변경을 살려 commit한다. [idb-store](../js/app/idb-store.js)의 권위 재검증은 밖에서 새 접수를 막는다. 복귀 시 재검증 읽기는 접수된 요청 뒤에 선다.
