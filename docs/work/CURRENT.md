@@ -3,6 +3,10 @@
 - [CI-01 — 브라우저 CI 병렬 분할](CI-01.md) · 별도 작업 기록
 - [CI-02 — 브라우저 시험 수동 진단](CI-02.md) · 별도 작업 기록
 
+## SAVE-01D4-5 · 독립 검증
+
+[계획 및 결과](../SAVE_01D4_FINAL_VERIFICATION.md) · #160 병합 후 CP1. D′에서 G만 바뀌는 네이티브 시험 추가. 공개 LS 유지, E 보류.
+
 ## SAVE-01D4-R3 · 격리 검증
 
 [Draft #160](https://github.com/armydoyun/sudoku/pull/160) · #159 병합 5675580 기준. [R0 §4](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#4-r3--구버전-공존과-배포-철회) 참조. 승인 범위는 격리 검증까지. 공개 선배포·E·D4-5·최종 위험 수용 제외.

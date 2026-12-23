@@ -1,0 +1,10 @@
+# SAVE-01D4-5 독립 검증
+
+## CP1 · 계획과 작업 범위
+
+원격 main과 깨끗한 작업본 `259f7ed3af41b55b27cbef668b46688617c8d8d5` (#160 병합), 열린 PR 0건에서 시작했다. [기준 CI](https://github.com/armydoyun/sudoku/actions/runs/51235550883)와 [Pages](https://github.com/armydoyun/sudoku/actions/runs/51236518396)의 성공을 별도 확인했다. [R0 §6](SAVE_01D4_RESIDUAL_RISK_PLAN.md#6-d4-5-독립-종료-기준과-잔여-위험-대장)과 [설계 §§9·14·15](SAVE_01D4_DESIGN.md)를 따른다.
+
+- Draft 개설 후 동일 제품 소스로 공개 HTML·Pages, D4 및 격리 R3를 빌드하고 해시와 실제 진입을 확인한다. 공개 기본 LS 유지와 전환 코드 배제, 원문·복구·화면 회귀를 확인한다.
+- R1~3 실패·경합·철회와 네이티브 BFCache를 재검증한다. 기존 D′의 marker·legacy 외에 G만 바뀌는 경우를 추가한다. 접수한 ID와 epoch, 이후 쓰기, 파일 출처, 새 문서 보류를 구별한다.
+- 별도 compat와 엔진 가용성, D2 비용, 격리 변이와 원복을 기록한다. 전체 PR CI와 조율자 독립 검토를 별도 관문으로 둔다.
+- 실측·기존 근거·코드·미검증을 구분한다. 제품 변경, 공개 선배포, 활성화, 위험 수용 및 병합은 범위 밖이다.
