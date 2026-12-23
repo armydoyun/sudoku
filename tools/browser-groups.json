@@ -26,7 +26,8 @@
     "save-d4-init.test.mjs",
     "save-d4-lifecycle.test.mjs",
     "save-d4-race.test.mjs",
-    "save-d4.test.mjs"
+    "save-d4.test.mjs",
+    "save-r3.test.mjs"
   ],
   "save-authority-and-recovery": [
     "save-authority.test.mjs",

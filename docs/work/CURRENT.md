@@ -218,3 +218,7 @@ B2B2는 영속 작업 증거와 재시작 복구, B2B3는 호환성·성능·통
 
 - P1: D 보류의 IDB 사본을 정상 head 검증과 분리했다. `readRecovery`(생성·변경 없음)가 head와 `migration-source`를 한 readonly 스냅숏으로 읽고 `save-entry.js`가 각각 독립 판정한다. marker·epoch가 모두 일치할 때만 `idb.head`/`idb.original`을 채우고, 아니면 `idb.recovery` 증거와 `mismatch`로 분리한다. 표적 13개(`tests/browser/save-recovery.test.mjs`)는 수정 전 전부 실패한다.
 - P2: 공유 lease 폐기 뒤 `store.status`가 다음 쓰기 전까지 `clean`으로 남음을 확인했고 B2B3 인수인계로만 기록했다. 결과·한계는 [SAVE-01B2B1 결과](../SAVE_01B2B1_RESULT.md).
+
+### R3 CP2
+
+[Draft #160](https://github.com/armydoyun/sudoku/pull/160) · 임시 산출물 OFF → ON → 호환 OFF, controller 교체, 500·구 HTML·오프라인·불완전 cache, activate·claim 예외까지 Chromium 표적 6건 통과 후 미완성 형제 cache도 전환 차단하도록 보강. 초기 compat 27/29, L4는 R2 G 전 quota와 marker quota를 분리해 표적 통과. 로컬 file:// 정책 차단으로 CI에 D4 파일 실측 추가. CP1 CI는 format과 터치 시험 실패, 후속 전체 검사 필요.

@@ -547,70 +547,66 @@ for (const [name, prelude] of [
     `{ const o = IDBObjectStore.prototype.add; IDBObjectStore.prototype.add = function (...a) { if (a[1] === "migration-source" && this.transaction.mode === "versionchange") throw new DOMException("injected", "QuotaExceededError"); return o.apply(this, a); }; }`,
   ],
 ])
-  test(
-    `[${ENGINE}] E8 초기화 abort: ${name} → DB·marker 0, G만 추가, 다음 시작 hold`,
-    { skip },
-    async t => {
-      const run = await suite.start(t, { prelude });
-      const raw = {
-        "sudoku.current": JSON.stringify(game("e8")),
-        "sudoku.records": "",
-        "sudoku.unknownFuture": "null",
-        "sudoku.space": "  공백 ✓ ",
-        "other-app.data": "keep",
+  test(`[${ENGINE}] E8 초기화 abort: ${name} → DB·marker 0, G만 추가, 다음 시작 hold`, { skip }, async t => {
+    const run = await suite.start(t, { prelude });
+    const raw = {
+      "sudoku.current": JSON.stringify(game("e8")),
+      "sudoku.records": "",
+      "sudoku.unknownFuture": "null",
+      "sudoku.space": "  공백 ✓ ",
+      "other-app.data": "keep",
+    };
+    const legacy = await openProduct(run, raw);
+    await settle(legacy);
+    const before = await storageState(legacy);
+    const result = await legacy.eval(async () => {
+      const until = window.__until;
+      const click = sel => document.querySelector(sel).click();
+      click("#open-records");
+      await until(() => document.querySelector("#backup-switch"));
+      click("#backup-switch");
+      await until(() => document.querySelector("#save-switch[open]"));
+      await until(() => !document.querySelector("#save-switch-export").disabled);
+      click("#save-switch-export");
+      await until(() => !document.querySelector("#save-switch-kept").disabled);
+      click("#save-switch-kept");
+      await until(() => !document.querySelector("#save-switch-confirm").disabled);
+      click("#save-switch-confirm");
+      click("#save-switch-confirm");
+      await until(() => document.querySelector("#save-switch-result"), 30_000);
+      return {
+        text: document.querySelector("#save-switch-result").textContent,
+        reload: Boolean(document.querySelector("#save-switch-reload")),
       };
-      const legacy = await openProduct(run, raw);
-      await settle(legacy);
-      const before = await storageState(legacy);
-      const result = await legacy.eval(async () => {
-        const until = window.__until;
-        const click = sel => document.querySelector(sel).click();
-        click("#open-records");
-        await until(() => document.querySelector("#backup-switch"));
-        click("#backup-switch");
-        await until(() => document.querySelector("#save-switch[open]"));
-        await until(() => !document.querySelector("#save-switch-export").disabled);
-        click("#save-switch-export");
-        await until(() => !document.querySelector("#save-switch-kept").disabled);
-        click("#save-switch-kept");
-        await until(() => !document.querySelector("#save-switch-confirm").disabled);
-        click("#save-switch-confirm");
-        click("#save-switch-confirm");
-        await until(() => document.querySelector("#save-switch-result"), 30_000);
-        return {
-          text: document.querySelector("#save-switch-result").textContent,
-          reload: Boolean(document.querySelector("#save-switch-reload")),
-        };
-      });
-      const after = await storageState(legacy);
-      const aborts = (await since(legacy, 0)).filter(e => e.kind === "idb:tx-abort").map(e => e.detail.mode);
-      const next = await restart(run, legacy);
-      const leases = await heldLeases(next.doc);
-      evidence(t, "init-abort", {
-        case: name,
-        text: result.text.slice(0, 80),
-        aborts,
-        dbs: after.names,
-        listed: after.listed,
-        next: next.screen,
-        reason: next.reason,
-        leases,
-        writes: next.writes.length,
-      });
-      assert.match(result.text, /새 저장 방식을 만드는 도중에 멈췄어요/, "실패를 실패로 알린다(가짜 성공 0)");
-      assert.equal(result.reload, false, "초기화 이후 멈춤은 다시 열기를 내지 않는다");
-      if (after.names) assert.equal(after.names.includes(SAVE_DB), false, "DB 없음(부분 head·source commit 0)");
-      assert.equal(after.marker, null, "marker 없음");
-      const guard = after.raw["sudoku.saveTransition"];
-      const { epoch } = JSON.parse(guard);
-      assert.match(epoch, /^[a-f0-9-]{36}$/);
-      assert.equal(guard, JSON.stringify({ format: 1, epoch }));
-      assert.deepEqual(after.raw, { ...before.raw, "sudoku.saveTransition": guard });
-      assert.deepEqual([next.screen, next.reason, leases], ["hold", "startup-evidence", 0]);
-      assert.deepEqual(next.writes, []);
-      assert.deepEqual((await storageState(next.doc)).raw, after.raw);
-    }
-  );
+    });
+    const after = await storageState(legacy);
+    const aborts = (await since(legacy, 0)).filter(e => e.kind === "idb:tx-abort").map(e => e.detail.mode);
+    const next = await restart(run, legacy);
+    const leases = await heldLeases(next.doc);
+    evidence(t, "init-abort", {
+      case: name,
+      text: result.text.slice(0, 80),
+      aborts,
+      dbs: after.names,
+      listed: after.listed,
+      next: next.screen,
+      reason: next.reason,
+      leases,
+      writes: next.writes.length,
+    });
+    assert.match(result.text, /새 저장 방식을 만드는 도중에 멈췄어요/, "실패를 실패로 알린다(가짜 성공 0)");
+    assert.equal(result.reload, false, "초기화 이후 멈춤은 다시 열기를 내지 않는다");
+    if (after.names) assert.equal(after.names.includes(SAVE_DB), false, "DB 없음(부분 head·source commit 0)");
+    assert.equal(after.marker, null, "marker 없음");
+    const guard = after.raw["sudoku.saveTransition"];
+    const { epoch } = JSON.parse(guard);
+    assert.match(epoch, /^[a-f0-9-]{36}$/);
+    assert.equal(guard, JSON.stringify({ format: 1, epoch }));
+    assert.deepEqual(after.raw, { ...before.raw, "sudoku.saveTransition": guard });
+    assert.deepEqual([next.screen, next.reason, leases], ["hold", "startup-evidence", 0]);
+    assert.deepEqual(next.writes, []);
+    assert.deepEqual((await storageState(next.doc)).raw, after.raw);
+  });
 
 /**
  * 실제 BFCache 왕복(뒤로). 결과는 셋 중 하나다:

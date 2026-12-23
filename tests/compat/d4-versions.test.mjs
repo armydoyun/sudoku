@@ -231,9 +231,12 @@ function assertRecovery(file, { disk, ls, markerText }, cells) {
   assert.equal(file.legacy.data.raw["sudoku.current"], ls.raw["sudoku.current"], "legacy = 지금 localStorage 판 원문");
   for (const [key, text] of Object.entries(file.legacy.data.raw))
     assert.equal(text, ls.raw[key], `legacy ${key} = localStorage 원문`);
+  assert.equal(file.transition.status, "read");
+  assert.equal(file.transition.data.text, ls.raw[P.GUARD]);
+  assert.equal(JSON.parse(file.transition.data.text).epoch, disk.head.epoch);
   assert.equal(file.marker.status, "read");
   assert.equal(file.marker.data.text, markerText, "marker 원문");
-  assert.equal(file.intents.data.length, disk.intents.length, "작업 증거 수 = 디스크 intent 수");
+  assert.deepEqual(file.intents.data, disk.intents, "작업 증거 전체");
   const head = JSON.parse(file.observedHead.data.raw["sudoku.current"]);
   const legacy = JSON.parse(file.legacy.data.raw["sudoku.current"]);
   for (const [cell, [h, l]] of Object.entries(cells)) {
@@ -274,6 +277,9 @@ test("B1 산출물: 구 커밋·현재 공개·Pages·비공개 D4의 SHA-256, �
   assert.equal(rows["old-public"].indexedDB, 0, "구 공개 산출물에 IDB 코드 없음");
   assert.equal(rows["new-public"].indexedDB, 0, "현재 공개 산출물에 IDB 코드 없음");
   assert.equal(rows["new-pages"].indexedDB, 0, "현재 Pages 산출물에 IDB 코드 없음");
+  for (const name of ["new-pages", "new-public"])
+    for (const key of [P.MARKER, P.GUARD, "migration-source", "sudoku-release", "save-switch-confirm"])
+      assert.equal(env.deploys[name]["index.html"].includes(key), false, key);
   assert.ok(rows.d4.indexedDB > 0, "비공개 D4에만 IDB 코드");
   for (const age of ["old", "new"])
     assert.equal(

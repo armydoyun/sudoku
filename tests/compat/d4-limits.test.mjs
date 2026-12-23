@@ -241,7 +241,7 @@ const fillToQuota = page =>
     return { keys: n, chars: total };
   });
 
-test("L4 실제 localStorage 한도: legacy 저장 실패는 실패로 보이고 원문 그대로, 전환은 marker 쓰기 실패로 DB만 남아 다음 시작 hold", async t => {
+test("L4 실제 localStorage 한도: legacy 저장 실패는 실패로 보이고 원문 그대로, G 전 quota와 G 이후 marker quota를 구분", async t => {
   // (a) legacy 실행 중 한도
   const ctx = await P.context(env, t);
   const lab = await P.lab(env, ctx);
@@ -257,7 +257,7 @@ test("L4 실제 localStorage 한도: legacy 저장 실패는 실패로 보이고
   const trace = await P.since(a, from);
   const alert = await a.locator("#save-alert .btn-label").textContent();
   const after = await P.allLs(lab);
-  // (b) 전환: 한도까지 찬 프로필에서 전환 확정 → IDB 초기화·검증 뒤 marker 쓰기가 실제 QuotaExceededError
+  // (b) 전환: 한도까지 찬 프로필에서 G 기록 전 중지
   const ctx2 = await P.context(env, t);
   const lab2 = await P.lab(env, ctx2);
   await lab2.evaluate(raw => localStorage.setItem("sudoku.current", raw), P.plainGame(SEED, "quota-b"));
@@ -304,7 +304,29 @@ test("L4 실제 localStorage 한도: legacy 저장 실패는 실패로 보이고
   assert.doesNotMatch(text, /저장 방식을 바꿨어요/, "marker를 못 쓰면 성공이라 말하지 않는다");
   assert.equal(marker, null);
   assert.deepEqual(ls2After, ls2, "전환 실패 뒤 localStorage 전체 그대로");
-  assert.equal(sn.screen, "hold", "DB만 남은 다음 시작은 hold(legacy fallback 0)");
+  assert.deepEqual(dbs, []);
+  assert.equal(sn.screen, "menu", "G·marker·DB 모두 없음");
+  await next.close();
+  await b.close();
+  // Leave space for G alone. The next real quota failure must still exercise marker, after DB commit.
+  await lab2.evaluate(() => {
+    const key = "other-app.fill0";
+    localStorage.setItem(key, localStorage.getItem(key).slice(100));
+  });
+  const original = await P.allLs(lab2);
+  const c = await P.openD4(env, ctx2);
+  await P.prepareSwitch(c);
+  const failure = await P.confirmSwitch(c);
+  assert.match(failure, /시작 표시를 확인하지 못했어요/);
+  const disk = await P.readDb(lab2);
+  assert.equal(disk.head.rev.n, 0);
+  const retained = await P.allLs(lab2);
+  assert.deepEqual(retained.raw, { ...original.raw, [P.GUARD]: JSON.stringify({ format: 1, epoch: disk.head.epoch }) });
+  const held = await settled(await P.openD4(env, ctx2));
+  assert.deepEqual([held.screen, held.reason, held.writes], ["hold", "startup-evidence", 0]);
+  assert.deepEqual(await P.readDb(lab2), disk);
+  assert.deepEqual(await P.allLs(lab2), retained);
+  evidence(t, "marker-quota", { epoch: disk.head.epoch, screen: held.screen, writes: held.writes });
   assert.equal(sn.writes, 0);
 });
 

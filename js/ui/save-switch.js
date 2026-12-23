@@ -11,6 +11,7 @@ import { button, confirmButton, fileButton, toggle } from "./components.js";
 /** 전환을 시작하기 전에 읽어 두어야 하는 안내(상시 표시가 아니라 이 창을 열었을 때만) */
 export const SWITCH_NOTES = Object.freeze([
   "이 브라우저에 있는 진행과 기록을 새 저장 방식으로 옮겨요. 취소하면 지금 그대로예요.",
+  "다른 창의 진행을 먼저 보관하고 모두 닫은 뒤 온라인에서 새 버전을 다시 열어 주세요.",
   "다른 Sudoku 탭과 창, 설치한 앱, 예전에 내려받은 HTML 파일을 모두 닫고 이 창 하나만 남겨 주세요. 이 앱은 다른 창이 정말 닫혔는지 알 수 없어요.",
   "브라우저 데이터를 지우면 이 브라우저의 저장 자료를 잃을 수 있어요. 바꾼 뒤에도 아래 원본 파일을 따로 보관해 두세요.",
   "바꾼 뒤 예전 방식의 문서나 파일을 다시 열면 다른 진행이 보이거나 저장되지 않을 수 있어요. 서로 호환되지 않아요.",
@@ -31,6 +32,7 @@ export const describeReady = reason =>
 
 /** 닫기 전에 멈춘 이유(세션은 그대로다) @param {string} reason */
 export function describeBlocked(reason) {
+  if (reason === "release") return "새 버전을 확인할 수 없어 바꾸지 않았어요. 온라인에서 다시 열어 주세요.";
   if (reason === "source-changed")
     return "원본 파일을 받은 뒤 저장 자료가 바뀌었어요. 이전 확인은 사라졌어요. 새 원본 파일을 받아 주세요. 아직 아무것도 바꾸지 않았어요.";
   return `${describeReady(reason)} 아직 아무것도 바꾸지 않았어요.`;
@@ -338,7 +340,7 @@ export const mountSaveSwitch = ({
         : []),
       fieldRow({
         id: "save-switch-kept",
-        label: "받은 파일을 따로 보관했어요",
+        label: "새 버전을 열고 다른 창을 닫았으며 받은 파일을 따로 보관했어요",
         hint: "확인해야 바꿀 수 있어요. 저장 자료가 바뀌면 다시 받아야 해요.",
         control: kept,
         disabled: !source || !ready,

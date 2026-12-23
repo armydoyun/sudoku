@@ -141,10 +141,10 @@ const hold = reason => ({ kind: /** @type {const} */ ("hold"), reason });
 /** The caller confirms an independently retained exact-raw export and the closure of old versions.
  * @param {{
  *   area: Storage | null, locks: LockManager | null, tab: string, confirmed: boolean, backup: string,
- *   signal?: AbortSignal, factory?: IDBFactory, deadline?: number
+ *   signal?: AbortSignal, factory?: IDBFactory, deadline?: number, release?: () => Promise<boolean>
  * }} input
  */
-export async function migrateSave({ area, locks, tab, confirmed, backup, signal, factory, deadline }) {
+export async function migrateSave({ area, locks, tab, confirmed, backup, signal, factory, deadline, release }) {
   if (!confirmed) return hold("confirmation-required");
   if (!locks) return hold("lock-unavailable");
   let approved;
@@ -170,6 +170,8 @@ export async function migrateSave({ area, locks, tab, confirmed, backup, signal,
       const evidence = await inspectSaveStartup(area, options);
       if (evidence.kind !== "legacy-candidate") return { ...hold("existing-evidence"), evidence };
 
+      // Recheck inside the exclusive lease, before synchronously comparing raw and writing G.
+      if (release && (!(await release()) || readSaveMarker(area).state !== "absent")) return hold("inspect");
       stage = "source";
       const original = captureLegacySource(area);
       if (!sameRaw(approved, original)) return hold("source-changed");
