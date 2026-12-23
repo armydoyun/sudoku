@@ -37,6 +37,8 @@ const PRIVATE_ONLY = [
 ];
 const ENTRY_BUNDLES = [BUNDLE, BUNDLE_D4];
 const MAIN = "js/main.js";
+/** 공개 진입점의 페이지 가지가 거치는 저장 잠금(SAVE-02) */
+const START = "js/start.js";
 const PREVIEW = "js/hint-preview/main.js";
 const WORKER = "js/workers/generate.js";
 const CLIENT = "js/app/generate-client.js";
@@ -138,9 +140,9 @@ const contractViolations = ({ result, files }) => {
   }
 
   // 4. 진입점: generate-client만 정적으로(WORKER_SOURCE_GLOBAL), document 유무로 Worker/페이지를 조건부 동적 진입.
-  //    공개 bundle.js의 페이지 가지는 main.js 하나, 비공개 bundle-d4.js는 저장 시작(startup-d4) 뒤 main.js — Worker 가지는 둘 다 생성기만
+  //    공개 bundle.js의 페이지 가지는 저장 잠금(start.js) 뒤 main.js, 비공개 bundle-d4.js는 저장 시작(startup-d4) 뒤 main.js — Worker 가지는 둘 다 생성기만
   const expectedBranches = {
-    [BUNDLE]: `page:${MAIN}, worker:${WORKER}`,
+    [BUNDLE]: `page:${MAIN}, page:${START}, worker:${WORKER}`,
     [BUNDLE_D4]: `page:${MAIN}, page:${STARTUP_D4}, worker:${WORKER}`,
   };
   for (const file of ENTRY_BUNDLES) {
@@ -188,7 +190,12 @@ const contractViolations = ({ result, files }) => {
 
 // ───────── 실제 트리 ─────────
 
-const repo = loadRepo(); // 전체 그래프를 한 번 읽고 이 파일의 시험이 함께 쓴다
+const loaded = loadRepo(); // 전체 그래프를 한 번 읽고 이 파일의 시험이 함께 쓴다
+// main.js는 HTML에 없고 저장 잠금(start.js) 뒤에 지연 import된다(SAVE-02). 도달 범위는 계속 본다
+const repo = {
+  ...loaded,
+  result: analyze({ files: loaded.files, entries: [...loaded.entries, { file: MAIN, via: START }] }),
+};
 
 test("module-contracts: 실제 제품 트리는 의존 계약을 모두 지킨다", () => {
   assert.deepEqual(contractViolations(repo), []);
@@ -204,7 +211,7 @@ test("module-contracts: 실제 트리의 의도된 예외는 존재하고 좁다
     runtimePairs.filter(p => p.startsWith("js/app/") && p.includes("\0js/workers/")),
     [FALLBACK]
   );
-  assert.deepEqual(bundleBranches(repo.files[BUNDLE]), [`page:${MAIN}`, `worker:${WORKER}`]);
+  assert.deepEqual(bundleBranches(repo.files[BUNDLE]), [`page:${MAIN}`, `page:${START}`, `worker:${WORKER}`]);
   assert.deepEqual(
     result.nonliteral.map(n => `${n.from}:${n.kind}`),
     [`${CLIENT}:worker-nonliteral`]
@@ -227,9 +234,10 @@ const GOOD = {
     '  import("./workers/generate.js");',
     "} else {",
     "  globalThis[WORKER_SOURCE_GLOBAL] = '';",
-    '  import("./main.js");',
+    '  import("./start.js").then(({ start }) => start(() => import("./main.js")));',
     "}",
   ].join("\n"),
+  [START]: 'import "./app/storage.js";\nimport "./ui/dom.js";',
   [BUNDLE_D4]: [
     'import { WORKER_SOURCE_GLOBAL } from "./app/generate-client.js";',
     'if (typeof document === "undefined") {',
@@ -339,7 +347,7 @@ const CASES = [
   ["인계 모듈이 저장 모듈을 가져옴", mutate(HANDOFF, 'import "./save-entry.js";'), "entry"],
   [
     "공개 bundle이 저장 시작을 부름",
-    mutate(BUNDLE, GOOD[BUNDLE].replace('import("./main.js");', 'import("./startup-d4.js");'), true),
+    mutate(BUNDLE, GOOD[BUNDLE].replace('import("./main.js")', 'import("./startup-d4.js")'), true),
     "bundle",
   ],
   // 같은 대상을 동적으로도 가져오므로 간선은 하나로 합쳐진다 → 정적 도달 범위 검사(entry)가 잡는다

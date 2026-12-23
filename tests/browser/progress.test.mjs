@@ -240,6 +240,7 @@ test("일일 진행(4-5, U02): 다른 판을 열어 보관함으로 간 오늘 �
       localStorage.setItem("sudoku.records", JSON.stringify({ ...r, daily: { ...r.daily, done: { [day]: 300000 } } }));
     }, today);
     await page.reload();
+    await page.waitForFunction(() => !document.body.dataset.writer);
     const badges = (await page.locator("#daily-badges").textContent()) ?? "";
     assert.match(badges, /완료 05:00/);
     assert.match(badges, /다시 푸는 중/);

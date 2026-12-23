@@ -11,6 +11,7 @@ import { createGame, serializeGame } from "../../js/core/game.js";
 import { launchOptions } from "../helpers/browser.mjs";
 import { closeAll, startSourceServer } from "../helpers/source-server.mjs";
 import { useProductStartup } from "./helpers/save-product.mjs";
+import { skipWriterLock } from "./helpers/writer-lock.mjs";
 
 let browser, server;
 before(async () => {
@@ -245,6 +246,7 @@ for (const size of SIZES) {
     // 다른 협력 탭이 있어서 멈추는 결과(가장 긴 문구 중 하나)
     const peer = await page.context().newPage();
     await useProductStartup(peer);
+    await peer.addInitScript(skipWriterLock);
     await peer.goto(server.origin);
     await peer.locator("#continue-game").waitFor();
     await page.locator("#save-switch-confirm").click();

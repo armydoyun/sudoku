@@ -164,6 +164,18 @@ body[data-halted] .header-actions {
   visibility: hidden;
 }
 
+/* 저장 탭 안내(SAVE-02, js/ui/writer-screen.js): 저장 잠금을 기다리는 중(starting)·다른 탭이 저장 중(waiting)·넘겨줌(handed) */
+body[data-writer] .home,
+body[data-writer="waiting"] .stage,
+body[data-writer="handed"] .stage {
+  display: none;
+}
+
+body[data-writer] .header-actions,
+body[data-writer] .session-title {
+  visibility: hidden;
+}
+
 .start-panel {
   width: min(560px, 100%);
   display: grid;

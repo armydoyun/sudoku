@@ -50,6 +50,8 @@ import { newAchievements } from "./core/achievements.js";
 import { readBackup } from "./core/backup.js";
 import { downloadBackup, restoreBackup } from "./app/backup.js";
 import { installBrowserLifecycle } from "./ui/browser-lifecycle.js";
+import { acquireWriter, loseWriter, reacquireWriter, releaseWriter, writerLease, writerStore } from "./app/writer.js";
+import { showWriterScreen } from "./ui/writer-screen.js";
 
 /** @typedef {import("./core/generator.js").Level} Difficulty */
 /** @typedef {import("./core/game.js").Game} Game */
@@ -79,12 +81,20 @@ let requestSwitch;
 const startup = takeStartup();
 
 /**
+ * 저장 탭 잠금의 권한(js/app/writer.js — SAVE-02). null이면 잠금을 얻지 않은 문서(Web Locks 없음 · 비공개 검증 build)라 지금처럼 저장한다.
+ * 빼앗기면 넘겨준다. store가 저장 상태를 알리기 전에 받아야 하므로 저장소를 만들기 전에 등록한다
+ */
+const lease = writerLease();
+lease?.addEventListener("abort", () => handOver(), { once: true });
+const lock = writerStore();
+
+/**
  * 이 탭의 저장 세션(js/app/store.js): 저장 상태(clean·dirty·failed·conflict), 판 칸의 덮어쓰기 막기(guard),
  * 여러 키를 한 번에 바꾸는 전환(저널 · Web Locks). 강제 종료로 남은 저널은 여기서 먼저 끝까지 쓴다(옛 방식에서만 —
  * IDB store에는 저널이 없다)
  */
 const store =
-  startup?.store ?? createStore({ area: storageArea(), locks: navigator.locks ?? null, tab: newAttemptId() });
+  startup?.store ?? createStore({ area: storageArea(), locks: navigator.locks ?? null, tab: newAttemptId(), ...lock });
 if (store.kind === "legacy") {
   store.previewRecovery();
   if (store.text(KEYS.journal) !== null)
@@ -1008,9 +1018,23 @@ $("open-history").addEventListener("click", () => showHistory());
 $("open-calendar").addEventListener("click", showCalendar);
 
 // 창을 닫거나 다른 곳으로 가기 전에 진행 중인 판(흐른 시간 포함)을 저장한다
-window.addEventListener("pagehide", () => {
+const persistPlaying = () => {
   if (document.body.dataset.screen === "play") game.persist();
+};
+/** 이 문서가 떠날 때의 revision 원문(뒤로 가기로 돌아왔을 때 비교한다) @type {string | null} */
+let leftRevision = null;
+window.addEventListener("pagehide", () => {
+  persistPlaying();
+  if (!lease) return;
+  leftRevision = store.text(KEYS.rev);
+  releaseWriter(); // 위에서 접수한 저장 뒤에 잠금만 놓는다
 });
+
+/** 뒤로 가기로 돌아온 저장 탭: 잠금을 다시 얻고, 떠난 뒤 남이 쓰지 않았을 때만 계속한다(마지막 쓰기가 이 탭이면 떠날 때 접수한 저장이다) */
+const resumeWriter = async () => {
+  const free = await reacquireWriter();
+  if (!free || (store.text(KEYS.rev) !== leftRevision && store.revision().tab !== store.tab)) loseWriter();
+};
 
 // ---- 저장 상태(S04): 저장 실패 · 다른 탭과의 충돌 ----
 
@@ -1018,6 +1042,24 @@ window.addEventListener("pagehide", () => {
 const exportBackup = async () => {
   if (document.body.dataset.screen === "play") game.persist();
   return downloadBackup(store, session.overlayBackup);
+};
+
+/** 저장 잠금을 빼앗겼다(SAVE-02): 이 탭은 더 쓰지 않고 시계를 멈춘 뒤 안내만 남긴다. 되돌리지 않는다 */
+const handOver = () => {
+  saveStatus.retire();
+  session.leave();
+  gen.next(); // 만들던 판의 결과를 버린다
+  game.hold("writer");
+  for (const dialog of document.querySelectorAll("dialog[open]")) /** @type {HTMLDialogElement} */ (dialog).close();
+  showScreen("menu"); // 판의 키 입력·뒤로 가기·pagehide 저장은 게임 화면에서만 움직인다
+  const screen = showWriterScreen("handed", async () => {
+    await acquireWriter({ steal: true });
+    reloadApp();
+  });
+  // 취소된 저장 요청이 실패로 정리된 뒤에, 이 탭에만 남은 진행이 있는지 본다
+  setTimeout(() => {
+    if (session.reopenRisk().unsaved) screen.offerBackup(exportBackup);
+  }, 0);
 };
 
 /** 저장된 것으로 다시 연다(이 탭은 더 쓰지 않는다 — 창을 닫을 때의 저장이 저장된 것을 덮지 않게) */
@@ -1062,7 +1104,9 @@ const tabView = {
     refreshCalendar();
   },
 };
-const syncOtherTabs = (restored = false) => void session.refreshOtherTabs(tabView, restored);
+const syncOtherTabs = (restored = false) => {
+  if (!lease?.aborted) void session.refreshOtherTabs(tabView, restored);
+};
 let syncQueued = false;
 window.addEventListener("storage", () => {
   if (syncQueued) return;
@@ -1077,12 +1121,18 @@ window.addEventListener("focus", () => {
   checkDay();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
+  if (document.visibilityState !== "visible") {
+    // 저장 탭은 가려질 때 저장한다: 다른 탭으로 옮겨 가기 전에 흐른 시간까지 남긴다(SAVE-02)
+    if (lease && !lease.aborted) persistPlaying();
+    return;
+  }
   syncOtherTabs();
   checkDay();
 });
 window.addEventListener("pageshow", event => {
-  if (event.persisted) syncOtherTabs(true);
+  if (!event.persisted) return;
+  if (lease && !lease.aborted) void resumeWriter();
+  syncOtherTabs(true);
 });
 
 // 브라우저 뒤로가기·관리 창 시계 hold·인쇄: 상태와 이벤트는 js/ui/browser-lifecycle.js가 소유한다(설치 순서는 그대로)
@@ -1101,9 +1151,13 @@ syncBackGuard();
 const initialLink = takeLink();
 const previousLink = readIncoming();
 if (previousLink && (previousLink.kind !== "daily" || !isFutureDaily(previousLink.key))) setIncoming(previousLink);
-openLink(initialLink);
+// 앱을 읽어 오는 사이에 이미 빼앗겼으면 abort 이벤트는 다시 오지 않는다
+if (lease?.aborted) handOver();
+else openLink(initialLink);
 // 이미 열려 있는 앱에서 공유 링크를 열면 해시만 바뀐다
-window.addEventListener("hashchange", () => openLink(takeLink()));
+window.addEventListener("hashchange", () => {
+  if (!lease?.aborted) openLink(takeLink()); // 넘겨준 탭은 링크를 남겨 둔다(다시 열면 연다)
+});
 
 // 설치형 앱(GitHub Pages 배포본): 매니페스트가 걸려 있을 때만 서비스 워커를 등록한다 → 한 번 열면 오프라인에서도 열린다.
 // 한 파일 배포본(파일로 열기)·개발용에는 매니페스트가 없어서 등록하지 않는다.

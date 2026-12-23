@@ -127,7 +127,7 @@ const server = createServer(async (req, res) => {
         return;
       case "/app": {
         res.setHeader("Content-Type", "text/html");
-        const html = mode === "ordinary-ls" ? app : app.replace('src="./js/main.js"', 'src="/test-main.js"');
+        const html = mode === "ordinary-ls" ? app : app.replace('src="./js/bundle.js"', 'src="/test-main.js"');
         res.end(html.replace("</head>", `<script>${observer}</script></head>`));
         return;
       }

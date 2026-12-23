@@ -1886,7 +1886,7 @@ export const mountGame = ({
     },
     /**
      * 관리 창·인쇄가 열린 동안 시계를 멈추고 판을 가린다(설계 §4-7). 이유마다 따로 넣고 빼므로 겹쳐 열어도, 그사이 일시정지해도 맞는다
-     * @param {"dialog" | "print"} reason
+     * @param {"dialog" | "print" | "writer"} reason writer: 저장을 다른 탭에 넘겼다(SAVE-02, 되돌리지 않는다)
      */
     hold(reason) {
       if (playClock.holds(reason)) return;
