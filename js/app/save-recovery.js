@@ -42,7 +42,7 @@ function compareEpoch(record, peers) {
   return problem ? { ...record, verification: "mismatch", problem } : record;
 }
 
-function observeMemory(session, captureScreen, at) {
+export function observeMemory(session, captureScreen, at) {
   if (!session) return unavailable("not-available", at, "no-live-session");
   try {
     const memory = session.memoryRecovery();

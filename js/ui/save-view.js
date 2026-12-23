@@ -208,7 +208,7 @@ export const allows = (view, action) => view.actions.includes(action);
  * final: 상태가 바뀌어도 그대로 참인 사실이라 늦게 도착해도 보이는 문구
  * @param {{
  *   confirmation: { kind: "committed" | "revoked" | "evidence-lost" | "authority" | "unfinished" } | null,
- *   detail: { unconfirmed: boolean, reload: "authority" | "evidence" | null, revalidating: boolean } | null,
+ *   detail: { unconfirmed: boolean, reload: "authority" | "evidence" | null, revalidating: boolean, cause?: string | null } | null,
  *   done: boolean,
  * }} input done: 기다리던 다른 저장까지 모두 끝났는가(retry의 결과)
  * @returns {{ text: string, final: boolean }}
@@ -255,7 +255,9 @@ export function describeConfirmation({ confirmation, detail, done }) {
       return {
         text: reload
           ? `그 저장을 확인하다가 끝내지 못했어요. 저장됐는지 이 탭에서는 알 수 없어요. ${again}`
-          : "확인했지만 그 저장은 아직 끝나지 않았어요. 공간을 비운 뒤 다시 눌러 주세요.",
+          : detail?.cause !== "quota"
+            ? "확인했지만 그 저장은 아직 끝나지 않았어요. 저장 상태를 확인해 주세요."
+            : "확인했지만 그 저장은 아직 끝나지 않았어요. 공간을 비운 뒤 다시 눌러 주세요.",
         final: Boolean(reload),
       };
   }

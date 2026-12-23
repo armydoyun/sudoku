@@ -24,6 +24,7 @@ const STALE = "저장 상태가 바뀌어서 이 동작은 하지 않았어요. 
  *   onTakeOver: () => Promise<boolean>,
  *   onReload: () => void,
  *   onRecovery?: (signal: AbortSignal) => Promise<RecoveryOutcome>,
+ *   onReview?: (allowed:()=>boolean) => HTMLButtonElement,
  *   onProgress?: () => ReopenRisk,
  *   leaveGuard?: (sync: () => void) => void,
  * }} o
@@ -42,6 +43,7 @@ export const mountSaveStatus = ({
   onTakeOver,
   onReload,
   onRecovery,
+  onReview,
   onProgress,
   leaveGuard,
 }) => {
@@ -130,6 +132,8 @@ export const mountSaveStatus = ({
     const offered = action => allows(view, action);
     const actions = [];
 
+    if (key === "evidence-full" && onReview)
+      actions.push(onReview(() => current().key === key && !retired && dialog.open && !running.size));
     if (offered("retry"))
       actions.push(
         button({
@@ -141,7 +145,9 @@ export const mountSaveStatus = ({
             perform(key, "retry", async () =>
               (await /** @type {NonNullable<typeof store>} */ (store).retry())
                 ? "모두 저장했어요."
-                : "아직 저장하지 못했어요. 저장 공간을 비운 뒤 다시 눌러 주세요."
+                : store?.kind === "idb" && current().key !== "quota"
+                  ? current().title
+                  : "아직 저장하지 못했어요. 저장 공간을 비운 뒤 다시 눌러 주세요."
             ),
         })
       );

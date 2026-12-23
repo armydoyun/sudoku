@@ -1,4 +1,5 @@
 // Independent SAVE-01B1 engine. The caller owns the epoch, guard bases and all session/UI state.
+import { sameSnapshot } from "./save-exact.js";
 import {
   checkedHead,
   classifyIntent,
@@ -456,7 +457,7 @@ async function connect(
             // left for the user's explicit decision and merely forgotten here.
             const judged = judgeIntent(reads[i].result);
             if (!judged.intent) removed.push(id);
-            else if (!intentProblem(judged.intent, { id, epoch, tab })) {
+            else if (judged.intent.state !== "revoked" && !intentProblem(judged.intent, { id, epoch, tab })) {
               store.delete(INTENT + id);
               removed.push(id);
             } else removed.push(id);
@@ -496,7 +497,12 @@ async function connect(
             let deleted = 0;
             own.forEach((g, i) => {
               const judged = judgeIntent(trash[i].result);
-              if (judged.intent && g !== id && !intentProblem(judged.intent, { id: g, epoch, tab })) {
+              if (
+                judged.intent &&
+                judged.intent.state !== "revoked" &&
+                g !== id &&
+                !intentProblem(judged.intent, { id: g, epoch, tab })
+              ) {
                 store.delete(INTENT + g);
                 removed.push(g);
                 deleted++;
@@ -604,15 +610,55 @@ async function connect(
      * a late commit by its writer fails definitively; if the writer won first the real state is returned.
      * `acknowledge`: removes a finished (committed, noop, revoked) or damaged record; a pending one is never removed.
      */
-    async resolveIntent(id, decision) {
+    async resolveIntent(id, decision, expected = undefined) {
       if (!identifier(id) || (decision !== "revoke" && decision !== "acknowledge")) fail("format");
       if (live.has(id)) fail("own-operation");
       return transact(
         "readwrite",
         (store, set, abort) => {
+          // The product supplies a validated recovery snapshot. Legacy engine callers retain
+          // the original two-argument contract, including explicit damaged-record handling.
+          const range = IDBKeyRange.bound(INTENT, "intent;", false, true);
+          const headRead = expected && store.get(HEAD);
+          const sourceRead = expected && store.get(SOURCE);
+          const keys = expected && store.getAllKeys(range, MAX_RECOVERY_INTENTS + 1);
+          const values = expected && store.getAll(range, MAX_RECOVERY_INTENTS + 1);
           const get = store.get(INTENT + id);
           get.onsuccess = () => {
             try {
+              if (expected) {
+                const head = checkedHead(headRead.result, epoch);
+                const source = sourceRead.result;
+                if (live.has(id)) fail("own-operation");
+                if (
+                  head.rev.n < display.rev.n ||
+                  (head.rev.n === display.rev.n && !sameSnapshot(head, display)) ||
+                  !sameSnapshot(head, expected.head) ||
+                  source?.epoch !== epoch ||
+                  !sameSnapshot(source, expected.source) ||
+                  keys.result.length !== expected.intents.length ||
+                  keys.result.length > MAX_RECOVERY_INTENTS
+                )
+                  fail("conflict");
+                const records = expected.intents;
+                for (const [i, key] of keys.result.entries()) {
+                  const value = values.result[i];
+                  if (
+                    key !== records[i].key ||
+                    !sameSnapshot(value, records[i].value) ||
+                    classifyIntent(key, value, epoch, false, head).class === "damaged"
+                  )
+                    fail("conflict");
+                }
+                const target = records.find(row => row.key === INTENT + id);
+                if (
+                  !target ||
+                  !sameSnapshot(get.result, target.value) ||
+                  (decision === "revoke") !== (target.value.state === "pending") ||
+                  !expected.current()
+                )
+                  fail("conflict");
+              }
               const judged = judgeIntent(get.result);
               // A record whose content does not belong to this key and epoch is damaged evidence: never revoked as if
               // it were a real operation, only removable by acknowledging.

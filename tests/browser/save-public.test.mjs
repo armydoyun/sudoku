@@ -54,6 +54,10 @@ test("배포 파일: 신규 저장 권위·전환·시험 진입 코드와 이�
   for (const absent of [
     "indexedDB",
     "sudoku.saveAuthority",
+    "review-open",
+    "review-revoke",
+    "review-delete",
+    "#review-saved-",
     "migration-source",
     "sudoku-migration-source",
     "testStartup",

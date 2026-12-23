@@ -65,3 +65,20 @@ test("늦은 표시본·다른 탭 revision·epoch와 부분 손실을 구별한
   assert.throws(() => checkedHead({ ...newer, rev: { n: -1, tab: "A" } }, "epoch"), failure("format"));
   assert.throws(() => apply(head, () => ({ writes: { "other-game.score": 42 } })), failure("format"));
 });
+
+test("R1 구조화 복제 원문 비교는 JSON에서 사라지거나 바뀌는 값도 거절한다", async () => {
+  const { sameSnapshot } = await import("../../js/app/save-exact.js");
+  const expected = { rev: { n: 0, tab: "" }, raw: { a: "0" }, keys: ["a"], receipt: null };
+  assert.equal(sameSnapshot(structuredClone(expected), expected), true);
+  for (const change of [
+    { extra: undefined },
+    { rev: { n: -0, tab: "" } },
+    { raw: { a: "1" } },
+    { keys: ["b"] },
+    { receipt: NaN },
+    { keys: Object.assign(["a"], { extra: undefined }) },
+  ]) {
+    assert.equal(sameSnapshot({ ...expected, ...change }, expected), false);
+  }
+  assert.equal(sameSnapshot(new Map(), {}), false);
+});
