@@ -23,6 +23,7 @@
  * @typedef {{
  *   kind: "legacy" | "idb",
  *   store: Parameters<typeof import("./session.js").createSession>[0]["store"],
+ *   review?: () => void,
  *   recovery: (screen: { session: Session, captureScreen: CaptureScreen }) => (signal: AbortSignal) => Promise<import("../ui/recovery-report.js").RecoveryOutcome>,
  *   mounted: (app: {
  *     announce: (text: string) => void,

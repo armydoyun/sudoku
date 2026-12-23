@@ -7,6 +7,9 @@
 // 런타임 분기(query·localStorage flag·window 전역)는 없다: 이 경로를 고르는 것은 어느 entry를 번들했는가(build-time)뿐이다.
 // 정책: docs/SAVE_01D4_DESIGN.md §11(Q1·Q2·Q4·Q5) · 조사: docs/SAVE_01D4_D0_INVENTORY.md §7·§13.
 import { cancelStartup, expectStartup, handStartup } from "./app/startup-handoff.js";
+import { createReview, verifyReviewStart } from "./app/save-review.js";
+import { MAX_INTENTS } from "./app/save-authority.js";
+import { openReview } from "./ui/save-review.js";
 import { startSave } from "./app/save-entry.js";
 import { downloadRecoveryReport } from "./app/save-recovery.js";
 import {
@@ -82,12 +85,14 @@ export function startD4(launch) {
   let status = null;
   /** main.js 조립이 중간에 멈췄다: 옛 앱으로 들어가는 길(공유 링크·뒤로 가기)을 이 문서가 끝날 때까지 막는다 */
   let halted = false;
+  let generation = 0;
 
   // 판정 전부터 관측한다(capture: main.js의 bubble pagehide 저장보다 먼저). C1: 옛 방식은 lease를 먼저 거두고(이 뒤 쓰기는 거절),
   // 새 방식은 BFCache로 들어갈 때 재검증 전 쓰기를 막는다. 판정 중이면 시작을 취소하고, 늦게 오는 결과는 앱을 조립하지 못한다
   addEventListener(
     "pagehide",
     event => {
+      generation++;
       cancelStartup();
       if (phase === "starting") {
         phase = "cancelled";
@@ -143,7 +148,8 @@ export function startD4(launch) {
     if (result.kind !== "hold") void result.close();
   };
 
-  startSave(options).then(
+  const checkedStart = startSave(options).then(result => verifyReviewStart(result, area, options.signal));
+  checkedStart.then(
     result => {
       if (phase !== "starting") {
         discard(result);
@@ -201,6 +207,25 @@ export function startD4(launch) {
       handStartup({
         kind: current.kind,
         store: current.store,
+        review:
+          current.kind === "idb"
+            ? () => {
+                if (!app || halted || !current.store.canReview || $("save-review")) return;
+                const captured = generation;
+                const screen = app;
+                openReview(
+                  active =>
+                    createReview({
+                      area,
+                      ...screen,
+                      store: current.store,
+                      intents: current.intents,
+                      active: () => active() && !halted && phase === "running" && captured === generation,
+                    }),
+                  MAX_INTENTS
+                );
+              }
+            : undefined,
         recovery: screen => {
           app = screen;
           return recover;

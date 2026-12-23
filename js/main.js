@@ -31,6 +31,7 @@ import { createCompletion } from "./app/completion.js";
 import { createSession, stampPlayed } from "./app/session.js";
 import { createCollections } from "./app/collections.js";
 import { createGeneration } from "./app/generation.js";
+import { describeSave } from "./ui/save-view.js";
 import { mountSaveStatus } from "./ui/save-status.js";
 import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme } from "./app/settings.js";
@@ -489,7 +490,16 @@ const play = async next => {
   if (!g) {
     exitToMenu();
     if (store.conflictId !== null) saveStatus.open();
-    else notice("진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요.");
+    else if (store.kind === "idb") {
+      const view = describeSave({ kind: store.kind, status: store.status, detail: store.detail });
+      notice(
+        view.key === "evidence-full"
+          ? "이전 저장 확인 항목이 가득 차 저장을 멈췄어요. 이 탭을 닫기 전에 복구 자료를 받아 주세요."
+          : view.alert
+            ? view.title
+            : "진행 중인 판을 보관할 수 없어요. 저장 상태를 확인해 주세요."
+      );
+    } else notice("진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요.");
     return false;
   }
   if (!g.practice && incoming && sharedHash(incoming) === linkHash(g)) setIncoming(null);
@@ -1029,6 +1039,7 @@ const saveStatus = mountSaveStatus({
   onTakeOver: takeOver,
   onReload: reloadApp,
   onRecovery: requestRecovery,
+  onReview: startup?.review,
   onProgress: session.reopenRisk,
 });
 // 비공개 검증 entry: 저장 상태 창을 알린다(이 뒤 조립이 실패하면 entry가 이 창을 물린다). 옛 방식이면 전환 안내 여는 함수를 돌려받는다

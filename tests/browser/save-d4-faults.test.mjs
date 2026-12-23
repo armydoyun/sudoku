@@ -455,8 +455,8 @@ test(`CP-f 한도 도달(${MAX_INTENTS}): 새 쓰기는 prepare에서 멈추고(
   assert.equal(openScreen, "menu", "한도에서는 새 문서가 판을 열지 못한다(관측)");
   assert.equal(
     openNotice,
-    "진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요.",
-    "관측한 안내 그대로"
+    "이전 저장 확인 항목이 가득 차 저장을 멈췄어요. 이 탭을 닫기 전에 복구 자료를 받아 주세요.",
+    "한도 원인과 진행 보호"
   );
   assert.deepEqual(P.writes(openTrace), [], "판 열기 시도의 쓰기 0");
   // (2) 설정 바꾸기: 실제 저장 시도 → evidence-full
@@ -476,6 +476,7 @@ test(`CP-f 한도 도달(${MAX_INTENTS}): 새 쓰기는 prepare에서 멈추고(
   const nextText = await next.page.locator("#save-status").innerText();
   const nextAlert = await next.page.locator("#save-alert .btn-label").textContent();
   assert.equal(nextAlert, "저장 멈춤");
+  assert.doesNotMatch(openNotice + nextText, /저장 공간/);
   assert.match(nextText, /새 저장을 멈췄어요/);
   assert.match(nextText, /확인할 항목이 쌓여 새 저장을 멈췄어요/);
   assert.deepEqual(P.writes(nextTrace), [], "새 문서의 저장 시도: IDB·localStorage 쓰기 0(fallback·삭제 0)");
