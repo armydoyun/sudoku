@@ -10,6 +10,8 @@ import { ENTRIES } from "../../../tools/build.mjs";
 import { LAB_PATH, singleFileSuite } from "./single-file.mjs";
 
 export const MARKER = "sudoku.saveAuthority";
+/** SAVE-01D4-R2 전환 증거 G(marker와 다른 예약 키) */
+export const GUARD = "sudoku.saveTransition";
 export const LEASE = "sudoku.saveAuthority";
 
 /** @param {string} name */

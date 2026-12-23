@@ -3,6 +3,14 @@
 - [CI-01 — 브라우저 CI 병렬 분할](CI-01.md) · 별도 작업 기록
 - [CI-02 — 브라우저 시험 수동 진단](CI-02.md) · 별도 작업 기록
 
+## SAVE-01D4-R2 · [R10 전환 증거 G](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#3-r2--r10과-전환-중단)
+
+기준 main 33709a2 (#158 R1 병합). 소유자 2026-12-23 09:11 KST 다섯 정책 격리 승인 중 R2(및 D′ 제한 유지)만 진행. 공개 LS 유지, R3·D4-5·E·최종 위험 수용 미승인.
+
+- 기준본 재현: 33709a2 `deploy-d4`에서 전환 → rev 3 → DB·marker 외부 삭제 → 다음 시작 legacy, 세 칸 유실·경고 없음(`r10` 진단 줄).
+- CP R2-1 예약 LS 키 `sudoku.saveTransition`(G, `{format:1, epoch}`). `migrateSave`가 배타 lock·원본 대조 아래 **DB 생성 직전** G 부재 확인 → 기록 → 재독, 원본·marker 재확인. 검증 재개방 뒤·marker 기록 뒤에도 G·원본 대조. 실패 단계 `guard`는 초기화 전으로 분류해 새 시작 관측에 맡긴다(G가 남으면 hold). `inspectSaveStartup`은 marker·G·DB 모두 확정 부재만 legacy 후보, G·marker·head epoch 일치만 IDB 후보. `startSave` 재검증(D′ 복귀 포함)에 G 포함 → `transition-changed`. 구 D4 DB+marker에 G 없음은 hold(소급 기록 0). marker·schema·intent 형식 불변. 공개 산출물에 G 문자열 0 검사.
+- 표적: R10 G 생존 hold(첫 화면 프레임 0·쓰기 0·DB 재생성 0) / 대조군 DB·marker·G 모두 삭제 시 legacy 조용히 시작(탐지 한계 유지).
+
 ## SAVE-01D4-R1 · [증거 한도와 재개](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#2-r1--증거-한도에서-진행-보존과-재개)
 
 기준 main bd6d1aa (#157). 소유자 2026-12-23 09:11 KST 다섯 정책 격리 승인 중 R1만 진행. 공개 LS 유지, E·최종 위험 수용 미승인.

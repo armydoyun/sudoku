@@ -517,7 +517,8 @@ test(`CP-f 한도 도달(${MAX_INTENTS}): 새 쓰기는 prepare에서 멈추고(
 
 // ───────── R10 ─────────
 
-test("R10(잔여 위험, 정상 보존 아님): IDB 전환 뒤 진행을 저장하고 DB와 marker가 함께 외부 삭제되면 다음 시작은 legacy — 최신 IDB 진행 없이 옛 원문으로 조용히 시작", async t => {
+/** 전환 뒤 IDB에만 세 칸을 저장한 프로필(R10 준비). 기준 main 33709a2에서는 이 뒤 DB·marker 삭제가 조용한 legacy 시작이었다 */
+async function r10Profile(t) {
   const { ctx, labPage, a } = await idbProfile(t);
   const lsAtSwitch = await P.allLs(labPage);
   await P.continueGame(a);
@@ -530,23 +531,60 @@ test("R10(잔여 위험, 정상 보존 아님): IDB 전환 뒤 진행을 저장�
     cells.every(c => idbBoard[c] === "4"),
     "IDB에 최신 진행"
   );
+  assert.equal(idb.head.rev.n, 3);
+  const guard = P.parse(lsAtSwitch.raw[P.GUARD]);
+  assert.deepEqual(guard, { format: 1, epoch: idb.head.epoch }, "전환이 G를 남겼다(marker와 같은 epoch)");
+  assert.equal(lsAtSwitch.raw[P.GUARD], lsAtSwitch.raw[P.MARKER], "G와 marker는 같은 모양, 다른 키");
   await a.close();
-  // 외부 삭제(브라우저의 사이트 데이터 일부 정리 등을 흉내): DB와 marker를 함께 지운다
-  await labPage.evaluate(
-    ([name, marker]) =>
+  return { ctx, labPage, lsAtSwitch, cells, idb, idbBoard };
+}
+
+/** 외부 삭제(브라우저의 사이트 데이터 일부 정리 등을 흉내): DB와 지정한 LS 키를 함께 지운다 */
+const removeExternally = (labPage, keys) =>
+  labPage.evaluate(
+    ([name, keys]) =>
       new Promise((resolve, reject) => {
-        localStorage.removeItem(marker);
+        for (const key of keys) localStorage.removeItem(key);
         const r = indexedDB.deleteDatabase(name);
         r.onsuccess = () => resolve(undefined);
         r.onerror = () => reject(r.error);
       }),
-    [SAVE_DB, P.MARKER]
+    [SAVE_DB, keys]
   );
+
+test("R10(R2 G 생존): IDB 전환 뒤 진행을 저장하고 DB와 marker가 함께 외부 삭제돼도 G가 남으면 판 표시 전 hold — 옛 판 첫 프레임·LS 쓰기·DB 재생성 0", async t => {
+  const { ctx, labPage, lsAtSwitch, idb } = await r10Profile(t);
+  await removeExternally(labPage, [P.MARKER]);
+  const lsBefore = await P.allLs(labPage);
+  assert.equal(lsBefore.raw[P.GUARD], lsAtSwitch.raw[P.GUARD], "G만 남았다");
   const next = await start(ctx);
-  assert.equal(next.screen, "menu", "hold가 아니다(탐지하지 못한다)");
+  assert.equal(next.screen, "hold", "옛 LS로 시작하지 않는다");
+  assert.equal(next.reason, "startup-evidence");
+  assert.equal(P.firstScreen(next.list, "menu"), undefined, "첫 화면 프레임 0");
+  assert.equal(P.firstScreen(next.list, "play"), undefined, "옛 판 프레임 0");
+  assert.deepEqual(next.writes, [], "LS·IDB 쓰기 0");
+  assert.deepEqual(await P.heldLeases(next.page), [], "legacy lease 없음");
+  assert.deepEqual(await P.allLs(labPage), lsBefore, "G·옛 원문 그대로(자동 G 삭제·marker 복원 0)");
+  assert.deepEqual(await P.databases(labPage), [], "DB 재생성 0");
+  assert.equal(await next.page.locator("#start-status").count(), 1, "복구 파일 받기만 연다");
+  log(t, "r10-guard", {
+    idbRev: idb.head.rev.n,
+    screen: next.screen,
+    reason: next.reason,
+    writes: next.writes.length,
+    lsKeys: lsBefore.keys,
+    databases: 0,
+  });
+});
+
+test("R10 대조군(탐지 한계, 정상 보존 아님): DB·marker·G가 모두 외부 삭제되면 다음 시작은 legacy — 최신 IDB 진행 없이 옛 원문으로 조용히 시작", async t => {
+  const { ctx, labPage, lsAtSwitch, cells, idb, idbBoard } = await r10Profile(t);
+  await removeExternally(labPage, [P.MARKER, P.GUARD]);
+  const next = await start(ctx);
+  assert.equal(next.screen, "menu", "hold가 아니다(모든 전환 증거가 없으면 미전환 사용자와 구분하지 못한다)");
   assert.deepEqual(await P.heldLeases(next.page), ["shared"], "legacy로 시작");
-  const { [P.MARKER]: _m, ...ls } = (await P.allLs(labPage)).raw;
-  const { [P.MARKER]: _n, ...atSwitch } = lsAtSwitch.raw;
+  const { [P.MARKER]: _m, [P.GUARD]: _g, ...ls } = (await P.allLs(labPage)).raw;
+  const { [P.MARKER]: _n, [P.GUARD]: _h, ...atSwitch } = lsAtSwitch.raw;
   assert.deepEqual(ls, atSwitch, "옛 원문은 전환 시점 그대로(최신 IDB 진행이 없다)");
   const legacyBoard = P.parse(ls["sudoku.current"]).board;
   const lost = cells.filter(c => legacyBoard[c] !== idbBoard[c]);
@@ -563,7 +601,12 @@ test("R10(잔여 위험, 정상 보존 아님): IDB 전환 뒤 진행을 저장�
     true,
     "경고 없이 시작"
   );
-  log(t, "r10", { idbRev: idb.head.rev.n, lostCells: lost.length, startedAs: "legacy", warning: false });
+  log(t, "r10-all-evidence-lost", {
+    idbRev: idb.head.rev.n,
+    lostCells: lost.length,
+    startedAs: "legacy",
+    warning: false,
+  });
 });
 
 // R1: read every unprojected value independently, including malformed fields.

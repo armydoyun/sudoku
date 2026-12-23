@@ -104,7 +104,7 @@ test("비공개 검증 build(SAVE-01D4)는 진입점만 다르고, Pages 폴더�
     // 같은 한 파일 형식(인라인 classic script, 외부 파일 없음)이고 저장 시작 코드는 비공개 쪽에만 있다
     assert.ok(!d4Html.includes('type="module"'));
     assert.ok(!d4Html.includes("./js/"));
-    for (const word of ["indexedDB", "sudoku.saveAuthority", "migration-source"]) {
+    for (const word of ["indexedDB", "sudoku.saveAuthority", "sudoku.saveTransition", "migration-source"]) {
       assert.ok(d4Html.includes(word), `비공개: ${word}`);
       assert.ok(!html.includes(word), `공개 Pages: ${word}`);
     }

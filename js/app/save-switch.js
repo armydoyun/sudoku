@@ -69,6 +69,8 @@ const BEFORE_INIT = new Set([
   "lock",
   "inspect",
   "source",
+  // R2: G may have been written, but no database. The new start observation holds unless all three are absent.
+  "guard",
 ]);
 
 /**
