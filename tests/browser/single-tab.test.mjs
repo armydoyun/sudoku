@@ -133,13 +133,37 @@ const storageOf = page => page.evaluate(() => ({ ...localStorage }));
 const writes = page => page.evaluate(() => /** @type {any} */ (window).__writes.length);
 const foreign = page => page.evaluate(() => /** @type {any} */ (window).__foreign);
 const held = async page => page.evaluate(async () => (await navigator.locks.query()).held.map(l => l.name));
+/**
+ * 조건이 참이 될 때까지 evaluate로 묻는다. waitForFunction은 async 조건을 기다리지 않는다(Promise가 참으로 읽힌다)
+ */
+const until = async (page, check, arg) => {
+  for (let i = 0; i < 400; i++) {
+    if (await page.evaluate(check, arg)) return;
+    await page.waitForTimeout(25);
+  }
+  assert.fail(`조건을 기다리다 시간 초과: ${check}`);
+};
 const waitForHeld = (page, name, expected) =>
-  page.waitForFunction(
+  until(
+    page,
     async ([name, expected]) => (await navigator.locks.query()).held.some(l => l.name === name) === expected,
     [name, expected]
   );
 const waitForPending = (page, count) =>
-  page.waitForFunction(async count => (await navigator.locks.query()).pending.length >= count, count);
+  until(page, async count => (await navigator.locks.query()).pending.length >= count, count);
+const writerHolder = page =>
+  page.evaluate(async () => (await navigator.locks.query()).held.find(l => l.name === "sudoku.writer")?.clientId);
+/** 다른 탭이 저장 탭 잠금을 가져가고, 그 탭의 장벽이 저장 잠금에 줄을 설 때까지 */
+const waitForStealBarrier = (page, previous) =>
+  until(
+    page,
+    async previous => {
+      const { held, pending } = await navigator.locks.query();
+      const next = held.find(l => l.name === "sudoku.writer")?.clientId;
+      return !!next && next !== previous && pending.some(l => l.name === "sudoku.storage" && l.clientId === next);
+    },
+    previous
+  );
 /** 저장 잠금에 앞서 줄 선 쓰기가 모두 끝날 때까지 */
 const settled = page => page.evaluate(() => navigator.locks.request("sudoku.storage", () => {}));
 const blockStorage = async lab => {
@@ -252,8 +276,9 @@ test("A3: 옛 탭의 쓰기가 저장 잠금을 기다리는 동안 넘겨받으
   const first = await placeAnswer(one, made, 0); // 저장 잠금을 기다린다
   await waitForPending(observer, 1);
   const two = await waiting();
+  const holder = await writerHolder(observer);
   await two.locator("#writer-continue").click();
-  await waitForPending(observer, 2); // 옛 탭의 쓰기 뒤에 새 탭의 장벽
+  await waitForStealBarrier(observer, holder); // 옛 탭의 쓰기 뒤에 새 탭의 장벽
   await release();
   await ready(two);
   assert.equal((await read(observer, "sudoku.current")).board[first], "0", "빼앗긴 뒤의 쓰기는 거절한다");
