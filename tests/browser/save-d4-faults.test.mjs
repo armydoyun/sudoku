@@ -906,3 +906,64 @@ test("R1 취소 응답이 오기 전에 문서 종료 · 새 문서가 tombstone
   assert.deepEqual(await rawReview(labPage), before);
   assert.deepEqual(P.writes(await P.events(page)), []);
 });
+
+// Hold only the new document's real WebCrypto result, after its first snapshot.
+for (const change of ["head", "replace", "refill", "hash", "cancel"]) {
+  test("R1 digest 대기 중 변경은 첫 화면부터 hold · " + change, async t => {
+    const { ctx, a, labPage, cell } = await fullReview(t);
+    const before = await rawReview(labPage);
+    await target(a, "test-0");
+    await twice(a, "delete");
+    await a.locator("#review-resume").waitFor();
+    await ctx.addInitScript(() => {
+      if (!location.hash.startsWith("#review-saved-")) return;
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = async (...args) => {
+        const result = await digest(...args);
+        await new Promise(resolve => {
+          window.releaseDigest = resolve;
+        });
+        return result;
+      };
+    });
+    const [next] = await Promise.all([ctx.waitForEvent("page"), a.locator("#review-resume").click()]);
+    await next.waitForFunction(() => typeof window.releaseDigest === "function", null, { timeout: 8000 });
+    assert.equal(await next.evaluate(() => document.body.dataset.screen), "starting");
+    const expected = await rawReview(labPage);
+    const { records } = expected;
+    assert.equal(Object.keys(records).filter(key => key.startsWith("intent:")).length, 255);
+    if (change === "head") {
+      const head = records.head;
+      head.rev = { n: head.rev.n + 1, tab: "peer" };
+      head.receipt = { id: "late-commit", outcome: "saved" };
+      const game = P.parse(head.raw["sudoku.current"]);
+      game.board = game.board.slice(0, cell) + "3" + game.board.slice(cell + 1);
+      head.raw["sudoku.current"] = JSON.stringify(game);
+      await mutateDb(labPage, `store.put(${JSON.stringify(head)},"head")`);
+    } else if (change === "replace" || change === "refill") {
+      const key = change === "replace" ? "intent:test-1" : "intent:test-0";
+      records[key] = { ...before.records[key], tab: "peer", state: "pending" };
+      await mutateDb(labPage, `store.put(${JSON.stringify(records[key])},"${key}")`);
+    } else if (change === "hash") await next.evaluate(() => history.replaceState(null, "", "#changed"));
+    else await next.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    assert.deepEqual(expected.ls, before.ls);
+    assert.deepEqual(await rawReview(labPage), expected);
+    await next.evaluate(() => window.releaseDigest());
+    await next.waitForFunction(() => document.body.dataset.screen !== "starting");
+    await settle(next);
+    const trace = await P.events(next);
+    const screens = trace.filter(e => e.kind === "screen").map(e => e.detail);
+    const writes = P.writes(trace);
+    log(t, "review-digest", { change, screens, writes: writes.map(e => e.kind) });
+    assert.deepEqual([...new Set(screens)], ["starting", "hold"]);
+    assert.equal(await next.locator("#start-panel").getAttribute("data-hold-reason"), "startup-error");
+    assert.deepEqual(writes, []);
+    assert.equal(await next.locator("#continue-game").isVisible(), false);
+    assert.equal(await a.locator("#save-review[open]").count(), 1);
+    await a.locator("#review-close").click();
+    const recovery = readRecoveryFile(await P.download(a, () => a.locator("#save-status-recovery").click()));
+    assert.equal(recovery.memory.data.current.board[cell], "7");
+    assert.equal(recovery.memory.data.current.attemptId, P.parse(before.records.head.raw["sudoku.current"]).attemptId);
+    assert.deepEqual(await rawReview(labPage), expected);
+  });
+}
