@@ -111,6 +111,7 @@ async function afterFailure(labPage) {
  */
 function onlyGuardAdded(ls, before) {
   const { [P.GUARD]: guard, ...rest } = ls.raw;
+  assert.equal(typeof guard, "string", "G가 DB 초기화 전에 기록되어 남았다");
   assert.deepEqual(rest, before.raw, "G 밖의 원문 그대로(byte-for-byte)");
   assert.deepEqual(
     ls.keys.filter(k => k !== P.GUARD),

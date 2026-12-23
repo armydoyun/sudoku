@@ -1116,10 +1116,12 @@ for (const change of ["changed", "removed", "denied"])
       }, P.GUARD);
     const changed = await rawReview(labPage);
     await twice(a, "delete");
-    await a.locator("#review-close").click();
-    await a.getByText("저장 자료가 서로 달라서 저장을 멈췄어요", { exact: true }).first().waitFor();
+    await settle(a);
+    // 승인 뒤 G가 다르면 정산 트랜잭션 전에 멈춘다: 판정 문구를 기다리기 전에 쓰기와 원문부터 단언한다
     assert.deepEqual(P.writes(await P.since(a, from)), [], "정리·head·LS 쓰기 0");
     assert.deepEqual(await rawReview(labPage), changed, "증거 256개·G·LS 그대로");
+    await a.locator("#review-close").click();
+    await a.getByText("저장 자료가 서로 달라서 저장을 멈췄어요", { exact: true }).first().waitFor({ timeout: 5000 });
     if (change !== "denied") {
       const recovery = readRecoveryFile(await P.download(a, () => a.locator("#save-status-recovery").click()));
       assert.equal(recovery.memory.data.current.board[cell], "7", "미저장 진행 보존");
