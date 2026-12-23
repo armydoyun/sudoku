@@ -14,6 +14,7 @@
 - CP5 메모리 캡처 3종·marker 공백·commit 후 legacy 변경·새 문서 재포화 주입 통과. D4에서만 버튼을 만들고 공개 산출물 금지 문자열을 검사한다. 원문이 같은 길이인 다른 파일도 거절. 확인 영역 360px 가로 넘침 없음. 재개는 opener 없는 새 탭에서 저장본만 사용하며 Web Crypto 미지원·팝업 차단 시 원 탭 유지. fragment의 비교값은 인증·일회용 권한이 아니며 시작 대조 후 제거한다.
 - CP6 [변이 4종·실패 기록·빌드 해시](../evidence/save-01d4/r1-mutations.txt). 파일 대조 제거 변이 첫 미검출 후 생성 시각 단독 변경 단언으로 검출. 취소 응답 전달 전 실제 탭 종료 뒤 새 문서가 취소 기록을 재조회했고 자동 쓰기 0. 표적 시험과 전체 CI는 구분하며 최종 결과는 [Draft #158](https://github.com/armydoyun/sudoku/pull/158)에서 확인한다. test:compat·D4-5·비 Chromium 검증은 이번 범위 밖이다.
 - 독립 검토 보완 1 · 새 탭에서 첫 IDB 관측 후 Web Crypto 결과 전달을 시험 코드로 보류한다. 별도 연결의 head 변경·증거 교체·재포화 및 주소 변경·수명 취소 각각의 첫 화면과 쓰기를 검사한다. b27b164 제품 재현 전.
+- 독립 검토 보완 2 · afe2628 전체 CI에서 head·증거 교체·재포화가 menu로 진입(앞 둘은 IDB 쓰기)한 결함 재현. 원인은 시작 대조가 IDB 관측 뒤 digest 대기만 하고 다시 읽지 않은 것. digest 뒤 마지막 await로 IDB·marker·legacy를 다시 읽어 해시한 관측과 정확히 같고 한도 미만이며 store.display·주소·LS와 일치할 때만 조립하고, 아니면 조립 전 hold(쓰기·생성·fallback 0). 판정 전 pagehide는 재관측이 거절돼도 기존 계약대로 cancelled. 재관측 뒤 조립까지의 간격과 IDB·LS·화면 비원자성은 남고 기존 쓰기 guard가 막는다. 결과는 Draft #158 본문.
 
 ## 직전 SAVE 작업 · D4-4B
 
