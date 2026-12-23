@@ -497,7 +497,12 @@ async function connect(
             let deleted = 0;
             own.forEach((g, i) => {
               const judged = judgeIntent(trash[i].result);
-              if (judged.intent && judged.intent.state !== "revoked" && g !== id && !intentProblem(judged.intent, { id: g, epoch, tab })) {
+              if (
+                judged.intent &&
+                judged.intent.state !== "revoked" &&
+                g !== id &&
+                !intentProblem(judged.intent, { id: g, epoch, tab })
+              ) {
                 store.delete(INTENT + g);
                 removed.push(g);
                 deleted++;
@@ -625,22 +630,34 @@ async function connect(
                 const head = checkedHead(headRead.result, epoch);
                 const source = sourceRead.result;
                 if (live.has(id)) fail("own-operation");
-                if (head.rev.n < display.rev.n ||
-                    (head.rev.n === display.rev.n && !sameSnapshot(head, display)) ||
-                    !sameSnapshot(head,expected.head) || source?.epoch !== epoch ||
-                    !sameSnapshot(source,expected.source) ||
-                    keys.result.length !== expected.intents.length ||
-                    keys.result.length > MAX_RECOVERY_INTENTS) fail("conflict");
+                if (
+                  head.rev.n < display.rev.n ||
+                  (head.rev.n === display.rev.n && !sameSnapshot(head, display)) ||
+                  !sameSnapshot(head, expected.head) ||
+                  source?.epoch !== epoch ||
+                  !sameSnapshot(source, expected.source) ||
+                  keys.result.length !== expected.intents.length ||
+                  keys.result.length > MAX_RECOVERY_INTENTS
+                )
+                  fail("conflict");
                 const records = expected.intents;
-                for (const [i,key] of keys.result.entries()) {
+                for (const [i, key] of keys.result.entries()) {
                   const value = values.result[i];
-                  if (key !== records[i].key || !sameSnapshot(value,records[i].value) ||
-                      classifyIntent(key,value,epoch,false,head).class === "damaged") fail("conflict");
+                  if (
+                    key !== records[i].key ||
+                    !sameSnapshot(value, records[i].value) ||
+                    classifyIntent(key, value, epoch, false, head).class === "damaged"
+                  )
+                    fail("conflict");
                 }
                 const target = records.find(row => row.key === INTENT + id);
-                if (!target || !sameSnapshot(get.result,target.value) ||
-                    (decision === "revoke") !== (target.value.state === "pending") ||
-                    !expected.current()) fail("conflict");
+                if (
+                  !target ||
+                  !sameSnapshot(get.result, target.value) ||
+                  (decision === "revoke") !== (target.value.state === "pending") ||
+                  !expected.current()
+                )
+                  fail("conflict");
               }
               const judged = judgeIntent(get.result);
               // A record whose content does not belong to this key and epoch is damaged evidence: never revoked as if

@@ -61,6 +61,9 @@ export function createIdbStore(authority, tab, revalidate) {
   let added = 0;
   let unavailable = false;
   let reloadRequired = false;
+  // After authorizing evidence settlement, this session keeps its memory but cannot
+  // race a fresh session for the freed slot (including on focus, exit or a queued retry).
+  let reviewing = false;
   /** @type {"authority" | "evidence"} why a reload became required (read-only report; never grants anything) */
   let reloadCause = "evidence";
   /** @type {"quota" | "evidence-full" | null} typed cause of the latest definite write failure */
@@ -83,7 +86,7 @@ export function createIdbStore(authority, tab, revalidate) {
   let confirmation = null;
 
   const status = () =>
-    reloadRequired || unavailable
+    reviewing || reloadRequired || unavailable
       ? "failed"
       : conflicts.size
         ? "conflict"
@@ -226,7 +229,7 @@ export function createIdbStore(authority, tab, revalidate) {
               pausedBasis ??= guardBasis();
               return { result: "failed", value: null };
             }
-            if (reloadRequired || unavailable || (unknown && unknown !== intent))
+            if (reviewing || reloadRequired || unavailable || (unknown && unknown !== intent))
               return { result: "failed", value: null };
             if (owner?.cancelled && unknown !== intent) {
               release(intent);
@@ -374,7 +377,7 @@ export function createIdbStore(authority, tab, revalidate) {
   const retry = () =>
     (retrying ??= (async () => {
       confirmation = null;
-      if (reloadRequired || needsRevalidation()) return false;
+      if (reviewing || reloadRequired || needsRevalidation()) return false;
       const uncertain = unknown;
       if (uncertain) {
         const job = uncertain.owner;
@@ -411,7 +414,7 @@ export function createIdbStore(authority, tab, revalidate) {
   /** @param {string} id @param {SaveJob} save */
   const keepAsync = async (id, save) => {
     const job = jobFor(id, save);
-    if (reloadRequired) {
+    if (reviewing || reloadRequired) {
       // Nothing runs any more, but this change is still unsaved memory: keep it visible to recovery export.
       for (const prior of [active.get(id), waiting.get(id)]) if (prior) prior.cancelled = true;
       active.delete(id);
@@ -470,6 +473,32 @@ export function createIdbStore(authority, tab, revalidate) {
     get display() {
       return display;
     },
+    get reviewing() {
+      return reviewing;
+    },
+    get canReview() {
+      return (
+        failure === "evidence-full" &&
+        !reloadRequired &&
+        !unavailable &&
+        !needsRevalidation() &&
+        !unknown &&
+        !running &&
+        !busy &&
+        !active.size &&
+        !conflicts.size &&
+        !retrying
+      );
+    },
+    pauseForReview() {
+      if (!this.canReview) fail("conflict");
+      reviewing = true;
+    },
+    holdAuthority() {
+      reloadRequired = true;
+      reloadCause = "authority";
+      notify();
+    },
     get confirmedAt() {
       return confirmedAt;
     },
@@ -516,7 +545,7 @@ export function createIdbStore(authority, tab, revalidate) {
     },
     unconfirmed: (/** @type {string} */ id) => unknown?.owner?.id === id,
     get held() {
-      return reloadRequired || needsRevalidation() || unknown !== null;
+      return reviewing || reloadRequired || needsRevalidation() || unknown !== null;
     },
     get recovery() {
       return reloadRequired ? "reload-required" : unknown && !unknown.owner ? "unconfirmed" : null;

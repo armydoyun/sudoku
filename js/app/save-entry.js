@@ -152,8 +152,8 @@ export async function startSave(input) {
     // Restart report and explicit decisions about other documents' operation records. Nothing here runs by itself.
     const intents = {
       list: () => authority.inspectIntents(),
-      resolve: (/** @type {string} */ id, /** @type {"revoke" | "acknowledge"} */ decision) =>
-        authority.resolveIntent(id, decision),
+      resolve: (/** @type {string} */ id, /** @type {"revoke" | "acknowledge"} */ decision, expected = undefined) =>
+        authority.resolveIntent(id, decision, expected),
     };
     return { kind: /** @type {const} */ ("idb"), store, close: authority.close, intents };
   } catch (error) {
