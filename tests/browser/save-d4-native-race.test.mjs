@@ -7,6 +7,7 @@
 // M5: 검증과 marker 쓰기 사이에서 실제로 브라우저 프로세스를 죽이고(SIGKILL) 같은 프로필로 다시 띄운다. DB·marker 상태를 직접 만들지 않는다.
 // 원자료: D4-NATIVE 줄(docs/evidence/save-01d4/), 결과: docs/SAVE_01D4_DESIGN.md §14
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { nativeD4Suite } from "./helpers/native-d4.mjs";
 import {
@@ -232,6 +233,18 @@ for (const [name, spec] of Object.entries(COMBOS))
     const { seed, a, b } = await twoIdbTabs(run, `dprime-${spec.blocker}-${spec.change ?? ""}`, {
       peer: spec.blocker !== "seed",
     });
+    if (spec.change === "transition") {
+      const html = suite.env.html;
+      const raw = html.slice(html.lastIndexOf("<script>") + 8, html.lastIndexOf("</script>"));
+      const expected = createHash("sha256").update(raw).digest("hex");
+      const actual = await a.eval(async () => {
+        const text = Array.from(document.scripts).at(-1).textContent;
+        const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+      });
+      assert.equal(actual, expected, "계측 후에도 실행한 D4 본문은 빌드와 동일");
+      evidence(t, "native-script", { expected, actual });
+    }
     const base = (await db(seed)).head;
     let peerCell = null;
     const blocker =
@@ -471,6 +484,7 @@ test("CP-b D′ + 다른 탭 쓰기가 A의 BFCache 동안 진행: Chromium이 A
   const run = await suite.start(t);
   const { seed, a, b } = await twoIdbTabs(run, "dprime-evict");
   const base = (await db(seed)).head;
+  const originalLs = await allLs(seed);
   let peerCell = null;
   const { target } = await aInDprime(a, async () => {
     peerCell = await peerHeadInFlight(b);
@@ -500,7 +514,23 @@ test("CP-b D′ + 다른 탭 쓰기가 A의 BFCache 동안 진행: Chromium이 A
   if (fresh) {
     await fresh.eval(() => window.__until(() => ["menu", "hold"].includes(document.body.dataset.screen), 15_000));
     out.freshScreen = await fresh.eval(() => document.body.dataset.screen);
-    out.freshWrites = (await since(fresh, 0)).filter(e => ["idb:put", "idb:add", "idb:delete"].includes(e.kind)).length;
+    assert.notEqual(fresh.id, a.id);
+    assert.equal(out.navigation, "back_forward");
+    await pause(fresh, 800);
+    const writes = (await since(fresh, 0)).filter(
+      e => /^ls:/.test(e.kind) || ["idb:put", "idb:add", "idb:delete"].includes(e.kind)
+    );
+    out.freshWrites = writes.map(e => [e.kind, e.detail.key, e.detail.state]);
+    const own = new Set();
+    for (const e of writes) {
+      assert.equal(e.detail.key, "intent", "새 문서는 자기 시작 정산만");
+      assert.notEqual(e.detail.id, target);
+      if (e.kind === "idb:put" && e.detail.state === "pending") own.add(e.detail.id);
+      assert.ok(own.has(e.detail.id));
+      assert.ok(e.kind === "idb:delete" || (e.kind === "idb:put" && ["pending", "noop"].includes(e.detail.state)));
+    }
+    assert.deepEqual(await allLs(seed), originalLs);
+    assert.deepEqual((await db(seed)).head, disk.head);
   }
   evidence(t, "cp-b-evicted", out);
   assert.equal(out.peerKept, true, "B의 입력이 head에 남아 있다");
@@ -610,6 +640,10 @@ test("CP-d M5 실제 문서 종료(검증 뒤·marker 쓰기 전 브라우저 �
   assert.equal(afterKill.ls["sudoku.current"], lsBefore["sudoku.current"], "legacy 원문 그대로");
   const disk = await db(first);
   assert.equal(disk.head.rev.n, 0);
+  const transition = afterKill.ls[TRANSITION] ?? null;
+  // LS가 종료 전에 디스크에 반영된 경우와 아닌 경우를 구분한다. 어느 쪽도 marker 없이 재개할 수 없다.
+  if (transition !== null) assert.deepEqual(JSON.parse(transition), { format: 1, epoch: disk.head.epoch });
+  assert.equal(log.filter(e => e.kind === "ls:setItem" && e.detail === TRANSITION).length, 1);
   assert.equal(disk.source.raw["sudoku.current"], lsBefore["sudoku.current"], "migration-source = legacy 원문");
   const starts = [];
   let page = first;
@@ -648,5 +682,9 @@ test("CP-d M5 실제 문서 종료(검증 뒤·marker 쓰기 전 브라우저 �
   const end = { ls: await lsRaw(page), disk: await db(page) };
   assert.deepEqual(end.ls, afterKill.ls);
   assert.deepEqual(end.disk, disk);
-  evidence(t, "m5", { stages, afterKill: { marker: afterKill.ls[MARKER] ?? null, dbs: afterKill.dbs }, starts });
+  evidence(t, "m5", {
+    stages,
+    afterKill: { transition, marker: afterKill.ls[MARKER] ?? null, dbs: afterKill.dbs },
+    starts,
+  });
 });

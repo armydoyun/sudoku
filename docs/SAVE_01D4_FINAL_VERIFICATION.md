@@ -8,3 +8,7 @@
 - R1~3 실패·경합·철회와 네이티브 BFCache를 재검증한다. 기존 D′의 marker·legacy 외에 G만 바뀌는 경우를 추가한다. 접수한 ID와 epoch, 이후 쓰기, 파일 출처, 새 문서 보류를 구별한다.
 - 별도 compat와 엔진 가용성, D2 비용, 격리 변이와 원복을 기록한다. 전체 PR CI와 조율자 독립 검토를 별도 관문으로 둔다.
 - 실측·기존 근거·코드·미검증을 구분한다. 제품 변경, 공개 선배포, 활성화, 위험 수용 및 병합은 범위 밖이다.
+
+## CP2 · 실제 진입과 네이티브 경계 보강
+
+[Draft #161](https://github.com/armydoyun/sudoku/pull/161) 개설 후 CP1 `f76ba01`의 [산출물](evidence/save-01d4/final/artifacts.txt)과 [임시 사본 변이·원복](evidence/save-01d4/final/mutations.txt)을 기록했다. G만 제거한 일반 복귀, 미복귀 새 문서 ID·탐색·자기 정산 외 쓰기 금지, SIGKILL 전 G 호출과 재시작 후 실제 잔존 여부, 계측 문서의 본문 해시를 추가 대조한다.
