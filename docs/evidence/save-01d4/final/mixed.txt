@@ -1,0 +1,24 @@
+Initial comparison deltas only (large unchanged fixture omitted):
+  + actual - expected
+  -   'sudoku.techniqueTier': '"basic"',
+      at TestContext.<anonymous> (file:///workspace/sudoku/tests/browser/save-d4.test.mjs:546:10)
+  + actual - expected
+  +   'sudoku.unreadable': [
+  +     {
+  +       key: 'sudoku.tutorial.full-house',
+  +       reason: 'json',
+  +       text: ' {broken: 한글 '
+  +     }
+  +   ]
+      at TestContext.<anonymous> (file:///workspace/sudoku/tests/browser/save-d4.test.mjs:563:12)
+Full game source and LS compared separately, IDB unreadable row asserted verbatim:
+✔ D4-5 혼합 원문: v3 보존본·v4 판·퀴즈·연습·기록·손상 단계는 실제 전환과 재열기 후에도 같다 (6261.43548ms)
+ℹ D4-EVIDENCE {"name":"mixed-reopen","lsKeys":["sudoku.course","sudoku.current","sudoku.legacy.v3","sudoku.library","sudoku.practice.full-house","sudoku.practice.hidden-single","sudoku.practice.naked-single","sudoku.practice.pointing","sudoku.practice.x-wing","sudoku.quiz","sudoku.records","sudoku.rev","sudoku.settings","sudoku.techniqueTier","sudoku.tutorial.full-house"],"sourceKeys":["sudoku.course","sudoku.current","sudoku.legacy.v3","sudoku.library","sudoku.practice.full-house","sudoku.practice.hidden-single","sudoku.practice.naked-single","sudoku.practice.pointing","sudoku.practice.x-wing","sudoku.quiz","sudoku.records","sudoku.rev","sudoku.settings","sudoku.tutorial.full-house"],"rev":true,"headRev":{"n":0,"tab":""},"backupVersion":2,"reopens":2,"extraIdbBackupRow":"sudoku.unreadable (tutorial.full-house, json)"}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7164.796329

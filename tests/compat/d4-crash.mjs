@@ -21,9 +21,11 @@ const M = "sudoku.saveAuthority";
 const K = "sudoku.current";
 const write = e => /^(ls:|idb:(put|add|delete|created))/.test(e.kind);
 
-async function start(run, seed) {
-  await seed.leave("assign", "/index.html");
-  const doc = await run.doc("/index.html");
+async function start(run, seed, path) {
+  const token = await seed.eval(() => crypto.randomUUID());
+  await seed.leave("assign", path + "?visit=" + token);
+  const doc = await run.doc(path);
+  assert.equal(await doc.eval(() => new URL(location.href).searchParams.get("visit")), token);
   await doc.eval(() => window.__until(() => ["hold", "menu"].includes(document.body.dataset.screen)));
   await pause(doc, 800);
   const state = await doc.eval(() => ({
@@ -52,6 +54,7 @@ for (const delay of [0, 7000]) {
     await run.exited;
     await run.launch();
     const seed = await run.doc("/seed.html");
+    t.diagnostic(JSON.stringify({ docs: [...run.docs.values()].map(d => [d.path, d.claimed]) }));
     const ls = await lsRaw(seed);
     const names = await seed.eval(async () => (await indexedDB.databases()).map(d => d.name));
     const report = {
@@ -71,7 +74,7 @@ for (const delay of [0, 7000]) {
     assert.deepEqual(disk.source, confirmed.source);
     if (ls[G]) assert.equal(ls[G], before[G]);
     if (ls[M]) assert.equal(ls[M], before[M]);
-    const { doc, state } = await start(run, seed);
+    const { doc, state } = await start(run, seed, "/peer.html");
     t.diagnostic(JSON.stringify({ afterKill: state }));
     assert.equal(state.screen, ls[G] && ls[M] ? "menu" : "hold");
     if (state.screen === "hold") assert.deepEqual(state.writes, []);
@@ -88,10 +91,28 @@ for (const delay of [0, 7000]) {
           request.onsuccess = () => resolve(true);
         })
     );
-    const next = await start(run, lab);
+    const afterDelete = await lab.eval(async () => ({
+      names: await indexedDB.databases(),
+      g: localStorage.getItem("sudoku.saveTransition"),
+      m: localStorage.getItem("sudoku.saveAuthority"),
+    }));
+    t.diagnostic(JSON.stringify({ afterDelete }));
+    assert.deepEqual(afterDelete.names, []);
+    assert.deepEqual(await lsRaw(lab), ls);
+    const next = await start(run, lab, "/peer.html");
     const rest = await lsRaw(next.doc);
     const oldValue = JSON.parse(rest[K]).board[cell];
     t.diagnostic(JSON.stringify({ afterExternalDbDeletion: next.state, oldValue }));
+    t.diagnostic(
+      JSON.stringify({
+        navigation: next.doc.hello.navigation,
+        observed: await next.doc.eval(async () => ({
+          keys: Object.keys(localStorage),
+          names: await indexedDB.databases(),
+        })),
+        events: (await since(next.doc, 0)).filter(e => e.kind.startsWith("idb:")),
+      })
+    );
     assert.equal(next.state.screen, ls[G] || ls[M] ? "hold" : "menu");
     assert.deepEqual(next.state.writes, []);
     assert.deepEqual(rest, ls);

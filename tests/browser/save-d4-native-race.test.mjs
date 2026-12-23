@@ -647,9 +647,14 @@ test("CP-d M5 실제 문서 종료(검증 뒤·marker 쓰기 전 브라우저 �
   assert.equal(disk.source.raw["sudoku.current"], lsBefore["sudoku.current"], "migration-source = legacy 원문");
   const starts = [];
   let page = first;
+  // A restarted browser may also open the old index URL. Match the requested visits to this tab.
+  const visit = await first.eval(() => crypto.randomUUID());
   for (let n = 0; n < 2; n++) {
-    await page.leave(n === 0 ? "assign" : "reload", n === 0 ? "/index.html" : undefined);
-    const doc = await run.doc("/index.html");
+    await page.leave(n === 0 ? "assign" : "reload", n === 0 ? "/peer.html?visit=" + visit : undefined);
+    const doc = await run.doc("/peer.html");
+    assert.notEqual(doc.id, page.id);
+    assert.equal(await doc.eval(() => new URL(location.href).searchParams.get("visit")), visit);
+    assert.equal(doc.hello.navigation, n === 0 ? "navigate" : "reload");
     await doc.eval(() => window.__until(() => ["menu", "hold"].includes(document.body.dataset.screen), 15_000));
     await pause(doc, 800);
     const events = await since(doc, 0);
@@ -666,6 +671,7 @@ test("CP-d M5 실제 문서 종료(검증 뒤·marker 쓰기 전 브라우저 �
       return Boolean(document.querySelector("#save-status-recovery"));
     });
     starts.push({
+      navigation: doc.hello.navigation,
       screen,
       reason,
       writes: writes.length,
