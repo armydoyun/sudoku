@@ -8,7 +8,7 @@
 [Draft #161](https://github.com/armydoyun/sudoku/pull/161) · [결과·결정 자료](../SAVE_01D4_FINAL_VERIFICATION.md) · [원자료](../evidence/save-01d4/final/) · [최종 검사](https://github.com/armydoyun/sudoku/pull/161/checks). #160 병합 259f7ed 기준. **CONDITIONAL, 공개 LS 유지, 선배포·E·위험 수용 보류**.
 
 - Chromium 격리 장애·SW 55/55, 네이티브 race 8/8, compat 29/30(L1 관리자 정책 차단). D′ G 단독 변경은 접수한 ID만 완료, 이후 쓰기 0. D2 기본 표본 시간 기준 충족, 절대 기록 비용 미결.
-- 전환 및 첫 입력 후 강제 종료에서 G·marker 동반 소실 관측. DB 생존 시 hold, 이후 시험용 DB만 따로 삭제하자 옛 LS로 시작. 손상 JSON은 IDB 일반 백업에 unreadable 한 행 추가. 실배포 대상과 조율자 검토는 미결이다.
+- 전환·첫 입력 정산 뒤 SIGKILL에서 G·marker 동반 소실: 기존 진단 6/7, 지연 측정 0~35초 11/12·75~150초 0/6, DB 25/25 생존. DB만 남으면 `startup-evidence` 보류이고 복구 파일 받기 외 재개 경로 없음(코드 확인). 이후 시험용 DB만 따로 삭제하자 옛 LS로 시작. 현행 LS 대조군은 별개로 입력 손실(0~40초 1/9 생존, 75초 3/3). 원인(Chromium LS 지연 커밋)은 추정, Linux headless Chromium 측정만. 손상 JSON은 IDB 일반 백업에 unreadable 한 행 추가. 실배포 대상과 조율자 검토는 미결이다.
 
 ## SAVE-01D4-R3 · 격리 검증
 

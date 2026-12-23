@@ -1,12 +1,12 @@
 # SAVE-01D4-5 독립 검증과 E 결정 자료
 
-**종합 판정은 CONDITIONAL, E는 보류한다.** 공개판은 LS 기본을 유지한다. Chromium 데스크톱의 격리 전환·복구·철회는 관측한 경계 안에서만 평가했다. **G 기록·재독 성공은 강제 종료 후 생존을 보증하지 않는다.** 전환 성공과 첫 입력 정산 뒤에도 G·marker가 함께 사라진 표본이 있다. DB가 남았을 때는 안전하게 멈췄다. 이 상태에서 DB까지 잃으면 옛 판을 구별할 수 없다. 별도 HTTPS 배포 대상, 실제 설치 경로, 비용과 손실 위험 수용은 미결이다.
+**종합 판정은 CONDITIONAL, E는 보류한다.** 공개판은 LS 기본을 유지한다. Chromium 데스크톱의 격리 전환·복구·철회는 관측한 경계 안에서만 평가했다. **G 기록·재독 성공은 강제 종료 후 생존을 보증하지 않는다.** 전환 성공과 첫 입력 정산 뒤 SIGKILL에서 G·marker가 함께 사라졌다. 기존 진단은 7회 중 6회, 이번 지연 측정은 정산 확인 후 0·7·15·35초에서 11/12, 75·150초에서 0/6이다. DB는 25/25 남았고, 이번 측정 18/18에서 head rev 1·칸 5가 정산 확인 값과 같았다. **DB가 남고 G·marker가 사라지면 매 시작이 `startup-evidence` 보류(쓰기 0)이며, 복구 파일 받기 외에 제품 안 재개 경로가 없다**([코드 확인](#16-db만-남은-보류에는-재개-경로가-없다)). 이 상태에서 DB까지 잃으면 옛 판을 구별할 수 없다. 현행 LS 방식은 이와 별개로 같은 종료에서 직전 입력을 경고 없이 잃었다(0·7·40초 1/9 생존, 75초 3/3). 원인으로 Chromium LS 지연 커밋을 추정하지만 확인하지 않았다. Linux headless Chromium 시험 환경(기존 진단과 지연 측정은 서로 다른 시험 기계)의 SIGKILL 측정이며 빈도·전원 차단·모바일로 일반화하지 않는다. 별도 HTTPS 배포 대상, 실제 설치 경로, 비용과 손실 위험 수용은 미결이다.
 
 ## 검증 기준과 재현
 
 - [독립 원자료 확인] 시작 때 원격 main과 깨끗한 작업본은 `259f7ed3af41b55b27cbef668b46688617c8d8d5` (#160 병합), 열린 PR 0건. 동일 SHA [CI](https://github.com/armydoyun/sudoku/actions/runs/51235550883)와 [Pages](https://github.com/armydoyun/sudoku/actions/runs/51236518396)는 성공했다. 원격 운영 프로필에서 전환을 시도하지 않았다.
-- [직접 시험] [Draft #161](https://github.com/armydoyun/sudoku/pull/161) CP1 `f76ba01` 계획·D′ 추가 후 정식 검증 시작. CP2 `1a400ed` 복귀·M5·변이, CP3 `27e0f4e` compat·종료 진단, CP4 `5471fd7c1b61a968bd8fc73858ebf666c0b7f125` 방문 식별·혼합 원문·비용. 이들 사이에 제품·빌드·워크플로 변경은 없다. 실행 코드 기준은 전부 #160이다. 최종 문서 커밋 SHA·전체 CI 실행 및 **실제** 그룹별 수는 [PR 본문](https://github.com/armydoyun/sudoku/pull/161)과 [Checks](https://github.com/armydoyun/sudoku/pull/161/checks)를 대조한다. 대상 시험만으로 전체 통과를 선언하지 않는다.
-- [직접 시험] Debian 13, Node 24.22.3, Playwright 1.63.0, 시스템 Chromium 156.0.8078.79 headless, 127.0.0.1 임시 포트·시험별 새 프로필. 네이티브는 CDP 없이 별도 프로세스를 사용했다. Chromium의 LS·IDB·SW는 실제 API이며 실패 주입과 합성 이벤트는 아래에서 구분한다. 일반 CI는 Node 22와 CI용 Chromium이다.
+- [직접 시험] [Draft #161](https://github.com/armydoyun/sudoku/pull/161) CP1 `f76ba01` 계획·D′ 추가 후 정식 검증 시작. CP2 `1a400ed` 복귀·M5·변이, CP3 `27e0f4e` compat·종료 진단, CP4 `5471fd7c1b61a968bd8fc73858ebf666c0b7f125` 방문 식별·혼합 원문·비용, 보고 `2fa2f52`. 보완 CP5 `c2d2f2d` 지연 창 진단, CP6 `2c6e32a` 그 원자료, 이후 문서 정정. 이들 사이에 제품·빌드·워크플로 변경은 없다. 실행 코드 기준은 전부 #160이다. 최종 문서 커밋 SHA·전체 CI 실행 및 **실제** 그룹별 수는 [PR 본문](https://github.com/armydoyun/sudoku/pull/161)과 [Checks](https://github.com/armydoyun/sudoku/pull/161/checks)를 대조한다. 대상 시험만으로 전체 통과를 선언하지 않는다.
+- [직접 시험] Debian 13, Node 24.22.3, Playwright 1.63.0, 시스템 Chromium 156.0.8078.79 headless, 127.0.0.1 임시 포트·시험별 새 프로필. 네이티브는 CDP 없이 별도 프로세스를 사용했다. Chromium의 LS·IDB·SW는 실제 API이며 실패 주입과 합성 이벤트는 아래에서 구분한다. 일반 CI는 Node 22와 CI용 Chromium이다. §1.2·1.3 지연 창 측정만 Ubuntu 24.04.5, Node 22.24.0, Playwright 1.63.0 번들 Chrome for Testing 159.0.8154.112 headless, 4 CPU에서 했다.
 - [판정 기준](SAVE_01D4_RESIDUAL_RISK_PLAN.md#6-d4-5-독립-종료-기준과-잔여-위험-대장) · [D4 §§9·14·15](SAVE_01D4_DESIGN.md) · [활성화 설계](SAVE_01_ACTIVATION_BLUEPRINT.md) · [시험 그룹](../tools/browser-groups.json). 최초 증거 수집 스크립트의 ESLint 오류는 `node:console` 명시적 import로 수정했다. 검사 제외·허용 목록·기존 기대값 완화는 없다.
 
 ```sh
@@ -14,6 +14,8 @@ npm run build && npm run build:pages && npm run build:d4
 node docs/evidence/save-01d4/final/artifacts.mjs
 npm run test:compat
 node --test tests/compat/d4-crash.mjs
+D4_WINDOW_OUT=crash-window.ndjson node --test tests/compat/d4-crash-window.mjs   # 약 25분, 30표본
+node docs/evidence/save-01d4/final/crash-window-summary.mjs crash-window.ndjson
 node --test --test-concurrency=1 tests/browser/save-d4-native-race.test.mjs tests/browser/save-d4-lifecycle.test.mjs
 node --test --test-concurrency=1 tests/browser/save-d4-faults.test.mjs tests/browser/save-r3.test.mjs
 node tools/save-d2-bench.mjs --profiles 2,60,400 --trials 1 --force-peer-click > d2.ndjson
@@ -24,14 +26,72 @@ node tools/save-d2-summary.mjs docs/evidence/save-01d4/final/d2.ndjson.gz
 
 ### 1. 전환 직후 종료와 R10의 결합
 
-[직접 시험] [진단 코드](../tests/compat/d4-crash.mjs) · [초기 실패 포함 로그](evidence/save-01d4/final/crash.txt) · [M5 재확인](evidence/save-01d4/final/m5.txt). 종료는 Linux 시험용 Chromium 부모 프로세스에 SIGKILL을 보냈다. OS 전원 차단이나 자연스러운 브라우저 퇴거의 빈도는 측정하지 않았다.
+[직접 시험] [진단 코드](../tests/compat/d4-crash.mjs) · [초기 실패 포함 로그](evidence/save-01d4/final/crash.txt) · [M5 재확인](evidence/save-01d4/final/m5.txt) · [지연 창 진단](../tests/compat/d4-crash-window.mjs) · [지연 창 원자료](evidence/save-01d4/final/crash-window.ndjson)·[로그](evidence/save-01d4/final/crash-window.txt)·[요약](evidence/save-01d4/final/crash-window-summary.txt). 종료는 Linux 시험용 Chromium 부모 프로세스에 SIGKILL을 보냈다. **모두 Linux headless Chromium, 127.0.0.1, 새 프로필의 측정이다**(§1.1은 위 Debian·Chromium 156 환경, §1.2·1.3은 Ubuntu·Chromium 159 환경). 발생 빈도, OS 전원 차단, 자연스러운 브라우저 퇴거, 모바일·다른 엔진으로 일반화하지 않는다.
 
-1. `sudoku.current` 원문을 심고 7초 뒤 실제 D4 전환·다시 열기를 거쳐 첫 칸 5를 저장했다. G와 marker의 원문 및 epoch 일치, 별도 readonly 조회로 head rev 1·receipt·판 5와 source의 처음 원문을 확인했다.
-2. 추가 지연 0ms와 7000ms 각 1회 후 종료했다. 같은 프로필을 다시 열자 두 표본 모두 G·marker가 없었고 DB의 head와 source는 그대로였다. 실제 새 문서는 `startup-evidence` hold, 쓰기 0이었다. 별도 M5에서는 marker 직전 G setItem 1회가 관측됐지만 재시작 때 G가 없었고 DB rev 0만 남았다. 최초 방문과 reload 모두 hold, lease·쓰기 0, 복구 진입 가능이었다.
-3. **여기서 별도로** 시험용 DB만 외부 삭제했다. DB 목록과 G·marker의 부재, 나머지 LS 불변을 확인했다. 다음 새 문서는 모두 menu, 기존 LS 칸 0, DB 재생성·쓰기 0이었다. 첫 입력이 사라지는 데 이 두 번째 사건이 필요했다. 따라서 G 생존 시의 R10 방어는 유지되지만, G와 marker가 같은 LS에 있어 둘을 독립적인 디스크 사본으로 계산할 수 없다.
-4. 초기 진단에서는 삭제 후에도 hold가 나왔다. 경로만으로 고른 index 문서가 DB 삭제 전의 read를 갖고 있었고, 재현 시 새 탐색 표식도 없었다. 초기 결과를 성공으로 세지 않았다. 같은 D4 본문을 제공하는 `/peer.html`에 방문별 임의 표식을 붙여 일치해야만 판정했다. 초기 7초 표본 중 G·marker가 살아남은 경우도 있어 대기 시간을 내구성 보장으로 사용하지 않는다.
+공통 절차. `sudoku.current` 원문을 심고 7초 뒤 실제 D4 전환·다시 열기를 거쳐 첫 칸 5를 저장했다. G와 marker의 원문 및 epoch 일치, 별도 readonly 조회로 head rev 1·receipt·판 5와 source의 처음 원문을 확인한 시점이 "첫 입력 정산 확인"이다.
 
-**권고**. DB만 남으면 창을 유지하고 출처별 복구 자료를 먼저 보관한다. 증거 재발급·자동 복원·LS로의 자동 복귀는 금지한다. G의 종료 후 생존이 필수 조건이라면 현 프로토콜은 그 조건을 충족하지 못한다. 이 결합 위험의 수용 또는 별도 설계·수정·재검증이 E보다 앞선다.
+#### 1.1 기존 진단(crash.txt) 재집계
+
+[독립 원자료 확인] `crash.txt`의 네 실행을 제외 실행까지 모두 직접 다시 셌다. 종료 직후 G·marker·DB 관측은 재시작 직후 새 `/seed.html` 문서에서 LS와 DB 목록을 직접 읽은 값이다. 제외 사유(재시작 화면을 낸 문서의 식별)는 그 뒤의 **화면 관측**에만 해당하고 이 저장소 관측에는 해당하지 않는다.
+
+| 로그 순서 | 추가 지연 | 종료 후 G·marker | DB | 종료 후 재시작 화면 | DB 삭제 후 화면 | 제외 사유와 해당 관측 |
+|---|---:|---|---|---|---|---|
+| 1 초기 `/index.html` | 0 ms | 둘 다 없음 | 있음 | hold `startup-evidence` | hold (단언 실패) | 두 화면 모두 경로로만 고른 문서. 화면 관측 제외 |
+| 1 초기 `/index.html` | 7000 ms | **둘 다 있음** | 있음 | menu, IDB put 2·delete 1 | hold | 같음 |
+| 2 초기 `/index.html` | 0 ms | 둘 다 없음 | 있음 | hold `startup-evidence` | hold (단언 실패) | 같음. 삭제 후 문서에 DB read 기록 |
+| 2 초기 `/index.html` | 7000 ms | 둘 다 없음 | 있음 | hold `startup-evidence` | menu | 같음 |
+| 3 `/index.html`+표식 | 0 ms | 둘 다 없음 | 있음 | 관측 없음 | 관측 없음 | 첫 문서가 요청한 탐색이 아님(표식 null)으로 중단. 화면 관측 없음 |
+| 4 `/peer.html`+표식 | 0 ms | 둘 다 없음 | 있음 | hold `startup-evidence`, 쓰기 0 | menu, 칸 0 | 제외 없음 |
+| 4 `/peer.html`+표식 | 7000 ms | 둘 다 없음 | 있음 | hold `startup-evidence`, 쓰기 0 | menu, 칸 0 | 제외 없음 |
+
+- 종료 직후 G·marker 동반 소실은 **7회 중 6회**(0 ms 4/4, 7000 ms 2/3)다. 한쪽만 남은 표본은 0회, DB `sudoku.save`는 7/7 남았다. 이전 판의 "두 표본 모두"는 실행 4만 센 것이었다.
+- 방문 표식으로 식별한 재시작 화면은 실행 4의 2회(둘 다 hold, 쓰기 0)뿐이다. 실행 1·2의 화면 4회는 경로만으로 고른 문서라 판정에 넣지 않는다. 실행 3은 화면을 관측하지 못했다.
+- 별도 [M5](evidence/save-01d4/final/m5.txt)는 marker 쓰기 **전** 종료라 위 7회에 넣지 않았다. marker 직전 G setItem 1회가 관측됐지만 재시작 때 G가 없었고 DB rev 0만 남았다. 최초 방문과 reload 모두 hold, lease·쓰기 0, 복구 진입 가능이었다.
+
+#### 1.2 지연 창 측정(IDB, 이번 보완)
+
+[직접 시험] 첫 입력 정산 확인 뒤 Node 쪽 `setTimeout`으로 기다렸다가 SIGKILL했다(문서 안 대기는 명령 30초 제한에 걸린다). 지연별 3회, 30/30 실행 완료, 제외·실패 0. 환경은 이 보고서의 다른 시험과 다르다: Ubuntu 24.04.5, 4 CPU, Node 22.24.0, Playwright 1.63.0 번들 Chrome for Testing 159.0.8154.112 headless. 전환 클릭부터 정산 확인까지는 230~341 ms였으므로 G·marker 기록 후 경과 시간은 표의 지연보다 약 0.3초 길다.
+
+| 정산 확인 후 종료 | G 생존 | marker 생존 | DB head rev 1·칸 5 | 재시작 화면(방문 표식 확인) | 재시작 쓰기 |
+|---:|---:|---:|---:|---|---|
+| 0초 | 0/3 | 0/3 | 3/3 | hold `startup-evidence` 3 | 0 |
+| 7초 | 1/3 | 1/3 | 3/3 | hold `startup-evidence` 2 · menu 1 | hold 0 · menu IDB put 2·delete 1 |
+| 15초 | 0/3 | 0/3 | 3/3 | hold `startup-evidence` 3 | 0 |
+| 35초 | 0/3 | 0/3 | 3/3 | hold `startup-evidence` 3 | 0 |
+| 75초 | 3/3 | 3/3 | 3/3 | menu 3 | IDB put 2·delete 1 |
+| 150초 | 3/3 | 3/3 | 3/3 | menu 3 | IDB put 2·delete 1 |
+
+- G와 marker는 18회 모두 함께 남거나 함께 사라졌다. 남은 7회의 원문은 종료 전과 같았다. DB head·source는 18/18 정산 확인 값과 같았고 미정산 intent는 0이었다. 심은 LS 원문은 18/18 그대로였다(IDB 권위에서 LS 칸은 0으로 남는다).
+- 재시작 뒤 head rev는 18/18 1로 유지됐다. menu 표본의 IDB put·delete가 무엇을 썼는지는 이번에 분해하지 않았다.
+- 이 환경에서 손실 구간은 35초 이하, 생존 구간은 75초 이상이었다. 그 사이(35~75초)의 경계는 측정하지 않았고 7초 1/3 생존의 원인도 조사하지 않았다. **대기 시간을 내구성 보장으로 쓰지 않는다.**
+
+#### 1.3 현행 LS 방식 대조군(공개 빌드)
+
+[직접 시험] 같은 하니스에 현행 공개 빌드(`js/bundle.js`, G·marker·DB 없음)를 올려 같은 7초 정착 뒤 첫 칸 5를 LS에 저장(setItem 관측)하고 SIGKILL했다. 지연별 3회, 12/12 완료, 제외 0. 실험군과 다른 손실이며 IDB 결과와 합산하지 않는다.
+
+| 입력 후 종료 | 입력 5 생존 | 심은 원문(칸 0)으로 되돌아감 | 재시작 화면 |
+|---:|---:|---:|---|
+| 0초(5~10 ms) | 1/3 | 2/3 | menu 3, 쓰기 0 |
+| 7초 | 0/3 | 3/3 | menu 3, 쓰기 0 |
+| 40초 | 0/3 | 3/3 | menu 3, 쓰기 0 |
+| 75초 | 3/3 | 0/3 | menu 3, 쓰기 0 |
+
+- 현행 LS 방식은 같은 종료에서 **경고 없이 직전 입력을 잃고 옛 판으로 이어 한다**. `sudoku.current` 자체가 사라진 표본은 0이다.
+- IDB 쪽은 입력(head 칸 5)이 18/18 디스크에 남았다. 손실된 것은 입력이 아니라 같은 LS에 있는 G·marker이고, 그 결과는 옛 판이 아닌 보류다. 두 결과는 같은 LS 지연에서 비롯된 것으로 보이지만 피해 양상이 다르다.
+
+#### 1.4 원인 [추정]
+
+Chromium이 localStorage 변경을 디스크에 늦게, 묶어서 커밋한다는 추정과 관측이 맞는다. 7초 정착 대기 전에 심은 원문은 30/30 남았고, 그 뒤에 쓴 키는 IDB 35초·LS 40초까지 대부분 잃었으며(예외: IDB 7초 1/3, LS 0초 1/3), 75초 뒤에는 6/6·3/3 남았다. Chromium 소스와 디스크 기록 시점을 이번에 확인하지 않았으므로 **확인된 원인이 아니다.** 지연의 길이·조건·버전 차이도 확인하지 않았다.
+
+#### 1.5 DB까지 잃는 두 번째 사건
+
+[직접 시험] 판정에 넣은 실행 4(2회)에서 종료 관측 뒤 **별도로** 시험용 DB를 외부 삭제했다. DB 목록과 G·marker의 부재, 나머지 LS 불변을 확인했다. 다음 새 문서는 모두 menu, 기존 LS 칸 0, DB 재생성·쓰기 0이었다. 첫 입력이 사라지는 데 이 두 번째 사건이 필요했다. 따라서 G 생존 시의 R10 방어는 유지되지만, G와 marker가 같은 LS에 있어 둘을 독립적인 디스크 사본으로 계산할 수 없다. 초기 실행 1·2의 삭제 후 hold는 경로만으로 고른 index 문서가 DB 삭제 전의 read를 갖고 있던 결과로 보고, 성공으로 세지 않았다. 같은 D4 본문을 제공하는 `/peer.html`에 방문별 임의 표식을 붙여 일치할 때만 판정했다. 이번 지연 측정은 DB를 삭제하지 않았다.
+
+#### 1.6 DB만 남은 보류에는 재개 경로가 없다
+
+[코드 확인] G·marker가 없고 DB head가 있으면 [inspectSaveStartup](../js/app/save-startup.js)은 legacy 후보도 idb도 아닌 hold를 돌려주고, [startSave](../js/app/save-entry.js)는 이를 `startup-evidence` 보류로 낸다. G가 없는 프로필에 증거를 소급 기록하지 않는다. 판정은 매 시작 같으므로 다시 열어도 같은 보류다. [보류 화면](../js/startup-d4.js)은 main.js를 평가하지 않고 "저장 상태와 복구 파일" 창(복구 파일 받기)과 다시 열기만 제공한다. 백업 복원·인수·전환·증거 재발급 경로는 연결되지 않는다. 복구 파일은 [증거일 뿐 쓰기·복원의 원본이 아니며](../js/app/save-review.js) G가 read가 아닌 파일은 R1 정리·재개 근거도 되지 못한다. **따라서 이 상태의 프로필은 복구 파일 받기 외에 제품 안에서 진행을 이어 갈 방법이 없다.** [R0 §3](SAVE_01D4_RESIDUAL_RISK_PLAN.md#3-r2--r10과-전환-중단)도 장기 보류의 해소 경로를 별도 결정으로 남겼다. 이 PR은 해소 경로를 만들지 않는다.
+
+**권고**. DB만 남으면 창을 유지하고 출처별 복구 자료를 먼저 보관한다. 증거 재발급·자동 복원·LS로의 자동 복귀는 금지한다. G의 종료 후 생존이 필수 조건이라면 현 프로토콜은 그 조건을 충족하지 못한다. 이 결합 위험과 해소 경로 없는 장기 보류의 수용, 또는 별도 설계·수정·재검증이 E보다 앞선다.
 
 ### 2. 손상 JSON을 포함한 백업
 
@@ -74,6 +134,6 @@ node tools/save-d2-summary.mjs docs/evidence/save-01d4/final/d2.ndjson.gz
 
 1. **지원 환경**. 우선 재검토 범위는 일반 데스크톱 Chromium 탭이다. 실제 관측은 Linux loopback에 한정한다. [미검증] 별도 hostname HTTPS, 설치 PWA·실제 오프라인 재기동, Safari·실기기, 사생활 보호 모드, 실제 IDB 디스크 quota, beforeunload 대화상자, 비 Chromium D′. 시스템 Firefox/ESR·WebKitGTK MiniBrowser 및 Playwright Firefox 1543·WebKit 2359 실행 파일이 없었다. 관리자 정책 변경이나 설치는 하지 않았다. [과거 기록](evidence/save-01d4/d4-4b-engines.txt)의 Firefox E9 미복귀 새 문서와 WebKitGTK 왕복은 이번 후보의 합격 근거가 아니다. 같은 origin의 경로·scope 분리는 저장소 격리가 아니다. 다른 hostname은 기존 LS 자체를 공유하지 않으므로 백업 이동 정책도 별도 승인한다.
 2. **전환과 보관**. 신규·기존 모두 LS 기본, 확인된 지원 범위에서만 온라인으로 원본 파일 보관과 다른 창 종료를 확인한 뒤 사용자가 명시적으로 전환한다. IDB와 기존 원문·G·marker를 유지한다. 취소 시 임의 삭제·역전환을 하지 않는다. 미확정·충돌·한도에서는 모든 창의 입력을 멈추고 창별로 복구 파일을 받는다. 파일 재선택은 이후의 보관이나 다른 창의 미저장 입력을 보증하지 않는다.
-3. **개별 위험**. 승인한 한 건의 revoke와 종료 증거 삭제는 각각 재대조·별도 확정한다. 삭제 뒤 결과 증명 불가, 사후 LS 변경, 파일 밖 진행, R10 동반 소실·고립 G의 장기 보류, 비협력 앱, D′의 직전 입력만 남을 수 있는 이력 분기 및 절대 기록량을 각각 결정한다. 허용하지 않는 경계는 닫고 별도 수정 PR에서 검토한다.
+3. **개별 위험**. 승인한 한 건의 revoke와 종료 증거 삭제는 각각 재대조·별도 확정한다. 삭제 뒤 결과 증명 불가, 사후 LS 변경, 파일 밖 진행, R10 동반 소실·고립 G의 장기 보류, **정산 뒤 강제 종료로 G·marker만 사라진 DB 잔존 프로필의 `startup-evidence` 보류**(이 환경에서 정산 후 35초 이하 종료 11/12. [코드 확인] 복구 파일 받기 외의 재개 경로가 없고 복구 파일도 복원 원본이 아니다. 이 PR은 해소 경로를 만들지 않는다), 비협력 앱, D′의 직전 입력만 남을 수 있는 이력 분기 및 절대 기록량을 각각 결정한다. 허용하지 않는 경계는 닫고 별도 수정 PR에서 검토한다.
 4. **노출·철회**. 별도 승인 후에만 격리 HTTPS에서 권위 인식 OFF를 검증하고, 모든 진입·캐시·controller·온라인/오프라인 재열기와 이미 열려 있던 옛 탭의 종료를 확인한다. 공개 선배포와 소수 프로필 ON을 각각 승인한 뒤 제한적으로 확대한다. 권위 오판·진행 누락·지원 회귀·비용 초과 시 즉시 확대 중단, 새 빌드 ID의 호환 OFF로 신규 전환을 닫는다. 기존 IDB 판독과 불일치 보류·복구를 유지한다. 옛 LS 전용판으로 돌리거나 캐시·증거를 일괄 삭제하지 않는다.
 5. **출시 게이트**. 조율자 독립 재현, 실제 대상별 미해결 안전 결함 0 확인, 사용자 위험 수용과 최종 SHA의 명시적 활성화 승인이 모두 필요하다. [Pages 워크플로](../.github/workflows/pages.yml)는 main CI에 연결된다. 이 Draft는 시험·문서에 한정하며 Ready 전환·병합·공개 배포를 하지 않는다.
