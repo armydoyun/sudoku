@@ -33,8 +33,9 @@ SAVE-01C의 초기 C4 P1과 활성화 FAIL은 [독립 결과](../SAVE_01_RESULT.
 | SAVE-01D4-R1 | 증거 한도에서 진행 보존과 재개 | 격리 구현 [PR #158](https://github.com/armydoyun/sudoku/pull/158) 병합 |
 | SAVE-01D4-R2 | 전환 증거 G로 R10 부분 소실 탐지 | 격리 구현·검증 [PR #159](https://github.com/armydoyun/sudoku/pull/159) · 모든 전환 증거 동반 소실은 탐지 한계 · 병합 5675580 |
 | SAVE-01D4-R3 | 권위 인식 호환판·철회·SW 혼용 제한 | 격리 구현·검증 [#160 병합](https://github.com/armydoyun/sudoku/pull/160) · 구 탭·오프라인 혼용 잔여 · 공개 선배포·E 보류 |
-| SAVE-01D4-5 | [독립 검증·E 결정 자료](../SAVE_01D4_FINAL_VERIFICATION.md) | [Draft #161](https://github.com/armydoyun/sudoku/pull/161) · [원자료](../evidence/save-01d4/final/) · CONDITIONAL · 정산 뒤 종료로 G·marker 동반 소실(이 환경 0~35초 11/12, 75초 이상 0/6), DB 잔존 시 재개 경로 없는 보류 · 현행 LS도 입력 손실(별개) · 혼용·장기 보류·지원 범위와 비용 미결 |
-| SAVE-01E | 대상 환경의 실제 활성화와 배포 검증 | D4 통과 및 최종 사용자 승인 대기 |
+| SAVE-01D4-5 | [독립 검증·E 결정 자료](../SAVE_01D4_FINAL_VERIFICATION.md) | [#161 병합](https://github.com/armydoyun/sudoku/pull/161) · [원자료](../evidence/save-01d4/final/) · CONDITIONAL · 정산 뒤 종료로 G·marker 동반 소실(이 환경 0~35초 11/12, 75초 이상 0/6), DB 잔존 시 재개 경로 없는 보류 · 현행 LS도 입력 손실(별개) · 혼용·장기 보류·지원 범위와 비용 미결 |
+| SAVE-01E | 대상 환경의 실제 활성화와 배포 검증 | **동결**(2026-12-23 사용자 결정) · 미착수 |
+| SAVE-02 | 공개 localStorage 저장에서 한 번에 한 탭만 쓰기 | [설계](../SAVE_02_SINGLE_TAB_BLUEPRINT.md) 승인 · 구현 대기 · 현행 |
 
 ## UI 트랙(별도)
 
