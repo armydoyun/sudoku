@@ -2,8 +2,10 @@
 // 배포본 + 실제 Chromium의 실제 Web Locks로 본다. A7의 pagehide/pageshow는 합성 이벤트다(Playwright는 BFCache를 쓰지 않는다).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 import { buffer } from "node:stream/consumers";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
+import { startSourceServer } from "../helpers/source-server.mjs";
 import { LAB_PATH, singleFileSuite } from "./helpers/single-file.mjs";
 
 const env = singleFileSuite("single-tab", { lab: true });
@@ -476,6 +478,30 @@ test("첫 화면: 시작 저장이 끝나기 전에는 조작할 수 없다", as
   assert.equal((await read(observer, "sudoku.unreadable"))[0].key, "sudoku.settings", "보일 때는 이미 저장했다");
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("첫 화면: 게임을 읽는 동안(load 뒤)에도 머리글과 첫 화면을 누를 수 없다(개발용 index.html)", async () => {
+  const server = await startSourceServer(path.join(import.meta.dirname, "..", ".."));
+  const ctx = await env.browser.newContext();
+  try {
+    const page = await ctx.newPage();
+    let send;
+    const held = new Promise(resolve => (send = resolve));
+    await page.route("**/js/start.js", async route => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(server.origin); // load까지
+    for (const id of ["#open-records", "#open-settings"])
+      assert.equal(await page.locator(id).isVisible(), false, `리스너가 붙기 전의 ${id}`);
+    send();
+    await ready(page);
+    await page.locator("#open-records").click();
+    await page.locator("#backup-export").waitFor();
+  } finally {
+    await ctx.close();
+    await server.close();
+  }
 });
 
 test("A8: 공유 링크로 연 두 번째 탭은 주소를 남기고, 넘겨받으면 그 링크의 판이 열린다", async () => {

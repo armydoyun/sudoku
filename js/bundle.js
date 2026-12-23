@@ -10,6 +10,8 @@ if (typeof document === "undefined") {
   // 페이지: 지금 실행 중인 인라인 스크립트의 글을 Worker 소스로 남겨 두고 게임을 시작한다
   /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (globalThis))[WORKER_SOURCE_GLOBAL] =
     document.currentScript?.textContent ?? "";
-  // 저장 잠금을 얻은 뒤에 게임을 조립한다(js/start.js — SAVE-02). 개발용 index.html도 이 파일을 연다
+  // 저장 잠금을 얻은 뒤에 게임을 조립한다(js/start.js — SAVE-02). 개발용 index.html도 이 파일을 연다.
+  // 조립은 load 뒤라서, 리스너가 없는 버튼이 눌리지 않게 여기서 곧바로 첫 화면을 가린다
+  document.body.dataset.writer = "starting";
   import("./start.js").then(({ start }) => start(() => import("./main.js")));
 }

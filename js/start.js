@@ -13,7 +13,6 @@ export async function start(launch) {
     await settleWrites();
     if (document.body.dataset.writer === "starting") delete document.body.dataset.writer; // 그새 넘겨줬으면 안내를 둔다
   };
-  document.body.dataset.writer = "starting";
   if ((await acquireWriter()) !== "busy" && !writerLease()?.aborted) return open();
   const screen = showWriterScreen("waiting", async () => {
     if ((await acquireWriter({ steal: true })) === "busy") return;
