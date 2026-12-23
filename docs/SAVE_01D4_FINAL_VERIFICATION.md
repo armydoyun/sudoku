@@ -12,3 +12,7 @@
 ## CP2 · 실제 진입과 네이티브 경계 보강
 
 [Draft #161](https://github.com/armydoyun/sudoku/pull/161) 개설 후 CP1 `f76ba01`의 [산출물](evidence/save-01d4/final/artifacts.txt)과 [임시 사본 변이·원복](evidence/save-01d4/final/mutations.txt)을 기록했다. G만 제거한 일반 복귀, 미복귀 새 문서 ID·탐색·자기 정산 외 쓰기 금지, SIGKILL 전 G 호출과 재시작 후 실제 잔존 여부, 계측 문서의 본문 해시를 추가 대조한다.
+
+## CP3 · G의 재시작 관측
+
+[compat](evidence/save-01d4/final/compat.txt) 29/30. L1 공개 HTML을 열기 전에 관리 정책으로 중단했다. [네이티브](evidence/save-01d4/final/native.txt) M5에서 marker 직전 SIGKILL 후 G도 사라졌다. DB가 남아 두 번 모두 보류했다. [G 표적](evidence/save-01d4/final/g-check.txt)에서 추가한 실제 본문 해시도 일치했다. 전환 성공과 첫 입력 정산 뒤 같은 현상이 가능한지 [별도 진단](../tests/compat/d4-crash.mjs)으로 조사한다. 이 시점의 새 증거 스크립트 ESLint 오류(console)는 Node 내장 모듈을 직접 가져와 수정했다.

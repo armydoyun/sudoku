@@ -1,4 +1,5 @@
 // Run after build, build:pages and build:d4, at repository root.
+import console from "node:console";
 import { candidate } from "../../../../tests/browser/helpers/r3-pages.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
