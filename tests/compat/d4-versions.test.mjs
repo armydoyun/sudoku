@@ -21,6 +21,7 @@ import { SAVE_DB } from "../../js/app/save-authority.js";
 import { readRecoveryFile } from "../../js/app/save-recovery-format.js";
 import { build, buildPages, ENTRIES } from "../../tools/build.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
+import { candidate } from "../browser/helpers/r3-pages.mjs";
 import * as P from "../browser/helpers/d4-product.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -231,9 +232,12 @@ function assertRecovery(file, { disk, ls, markerText }, cells) {
   assert.equal(file.legacy.data.raw["sudoku.current"], ls.raw["sudoku.current"], "legacy = 지금 localStorage 판 원문");
   for (const [key, text] of Object.entries(file.legacy.data.raw))
     assert.equal(text, ls.raw[key], `legacy ${key} = localStorage 원문`);
+  assert.equal(file.transition.status, "read");
+  assert.equal(file.transition.data.text, ls.raw[P.GUARD]);
+  assert.equal(JSON.parse(file.transition.data.text).epoch, disk.head.epoch);
   assert.equal(file.marker.status, "read");
   assert.equal(file.marker.data.text, markerText, "marker 원문");
-  assert.equal(file.intents.data.length, disk.intents.length, "작업 증거 수 = 디스크 intent 수");
+  assert.deepEqual(file.intents.data, disk.intents, "작업 증거 전체");
   const head = JSON.parse(file.observedHead.data.raw["sudoku.current"]);
   const legacy = JSON.parse(file.legacy.data.raw["sudoku.current"]);
   for (const [cell, [h, l]] of Object.entries(cells)) {
@@ -274,6 +278,9 @@ test("B1 산출물: 구 커밋·현재 공개·Pages·비공개 D4의 SHA-256, �
   assert.equal(rows["old-public"].indexedDB, 0, "구 공개 산출물에 IDB 코드 없음");
   assert.equal(rows["new-public"].indexedDB, 0, "현재 공개 산출물에 IDB 코드 없음");
   assert.equal(rows["new-pages"].indexedDB, 0, "현재 Pages 산출물에 IDB 코드 없음");
+  for (const name of ["new-pages", "new-public"])
+    for (const key of [P.MARKER, P.GUARD, "migration-source", "sudoku-release", "save-switch-confirm"])
+      assert.equal(env.deploys[name]["index.html"].includes(key), false, key);
   assert.ok(rows.d4.indexedDB > 0, "비공개 D4에만 IDB 코드");
   for (const age of ["old", "new"])
     assert.equal(
@@ -338,11 +345,13 @@ test("B2a 협력 문서: D4 legacy 탭이 열려 있으면 전환이 거절된�
   assert.deepEqual(await P.allLs(lab), before);
 });
 
-test(
-  "B2b 비협력 실제 구버전 탭: 전환을 막지 못한다 — 전환 뒤 구버전 저장은 실행 중 IDB 문서가 모르고, 다음 시작이 late-legacy로 hold, 두 출처 보존",
-  { skip },
-  async t => {
-    const { ctx, lab } = await profile(t);
+function noncooperative(version) {
+  return async t => {
+    const { ctx, lab } = await profile(t, { serviceWorkers: version === "r3" ? "allow" : "block" });
+    if (version === "r3") {
+      env.deploys.r3 = await candidate("on", true);
+      env.scripts.r3 = scriptLength(env.deploys.r3["index.html"].toString("utf8"));
+    }
     await lab.evaluate(raw => localStorage.setItem("sudoku.current", raw), P.plainGame(SEED, "b2b"));
     // 1. 구버전 배포: 실제 구버전 탭에서 저장
     const o = await open(ctx);
@@ -350,9 +359,14 @@ test(
     await enter(o.page, CELLS[0], 1);
     const leasesOld = await P.heldLeases(lab);
     // 2. D4 배포: 새 탭은 legacy로 시작(구버전 탭은 lease를 쥐지 않는다)
-    deploy("d4");
+    deploy(version);
     const n = await open(ctx);
-    assert.equal(n.version, "d4");
+    assert.equal(n.version, version);
+    if (version === "r3") {
+      await controlled(n.page);
+      await n.page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+      assert.equal((await reloadSettled(n.page)).version, version);
+    }
     assert.equal(n.screen, "menu");
     const { source, text } = await switchUi(n.page);
     const afterSwitch = { ls: await P.allLs(lab), db: await P.readDb(lab), marker: await marker(lab) };
@@ -392,6 +406,7 @@ test(
       writes: P.writes(await P.events(o.page)).map(e => `${e.kind}:${e.detail?.key ?? e.detail}`),
     };
     evidence(t, "noncooperative-old", {
+      version,
       leasesWhileOldOpen: leasesOld,
       switch: text.split("\n")[0],
       oldWritesAfterSwitch: oWrites,
@@ -430,13 +445,14 @@ test(
     );
     assert.equal(n2.screen, "hold", "다음 시작이 늦은 legacy 쓰기를 탐지한다");
     assert.equal(n2.reason, "late-legacy");
+    assert.equal(final.ls.raw[P.GUARD], afterSwitch.ls.raw[P.GUARD]);
     assert.equal(final.marker, afterSwitch.marker, "marker 그대로");
     assert.deepEqual(final.db.head, afterSwitch.db.head, "IDB head 그대로(자동 병합 0)");
     assert.deepEqual(final.db.source, afterSwitch.db.source, "migration-source 그대로");
     assert.equal(final.db.head.epoch, JSON.parse(/** @type {string} */ (final.marker)).epoch);
     assert.equal(cellOf(await lsGame(lab), CELLS[1]), "2", "구버전의 늦은 저장은 localStorage에 남는다(덮지 않음)");
     assert.equal(cellOf(headGame(final.db), CELLS[1]), "0", "IDB head에는 섞이지 않는다");
-    assert.equal(o2.version, "d4");
+    assert.equal(o2.version, version);
     assert.equal(o2.screen, "hold");
     assert.equal(o2.reason, "late-legacy");
     assert.deepEqual(n2Writes, [], "보류 문서의 쓰기 0(시작부터 복구 파일 받기까지)");
@@ -450,8 +466,16 @@ test(
       { disk: final.db, ls: final.ls, markerText: final.marker },
       { [CELLS[0]]: ["1", "1"], [CELLS[1]]: ["0", "2"] }
     );
-  }
-);
+  };
+}
+
+for (const version of ["d4", "r3"])
+  test(
+    version +
+      " B2b 비협력 실제 구버전 탭: 전환을 막지 못한다 — 전환 뒤 구버전 저장은 실행 중 IDB 문서가 모르고, 다음 시작이 late-legacy로 hold, 두 출처 보존",
+    { skip },
+    noncooperative(version)
+  );
 
 test("B3a 롤백 — legacy 프로필: 구버전 → D4 → 구버전 → D4, 진행 연속·DB·marker 0", { skip }, async t => {
   const { ctx, lab } = await profile(t);

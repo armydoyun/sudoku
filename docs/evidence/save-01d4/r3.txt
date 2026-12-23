@@ -1,0 +1,100 @@
+SAVE-01D4-R3 | Node v24.22.3, Debian Chromium 156.0.8078.79 headless, separate temporary profiles + 127.0.0.1 ports.
+Code f7ebd2bc3d52d5e0962dfb0d8acaa2718ef6e106. Each run creates fresh epochs, ports and receipts.
+Public files compared byte-for-byte with a clean git archive of 5675580c556c6478796ed6a83e99c8ea12551d72. All three identical.
+Build outputs (sha256):
+30125d3c3516843ef29cf5e07dd5774ffb25eedff91d77c9cad2ddc8c236550c  deploy/index.html
+989e374e57e7fafd998bbbce9985c5083d8ea4977f5a93ffe0e87e6dff1905e0  deploy-pages/index.html
+10faa861302a3f55cb7b448c17726d80bc486202027944fe1027bb912be14d31  deploy-pages/sw.js
+f5234bf36e7449619ca1bf131db10f9a22368ec6cbacac1eb3e3a5e129af136d  deploy-d4/index.html
+
+Mutation runs in disposable git archives. SHA-256 is the mutated source file, not the commit. No mutants in this tree.
+5c5de58 / tools/sw-r3.js (old) replace verified network navigation with fetch(event.request).
+5c5de58 / tools/sw-r3.js (global) return caches.match(new URL(file,scope)) without complete().
+5c5de58 / js/startup-d4.js (hold) set sudoku.mutation in enterHold.
+f7ebd2b / js/app/save-recovery.js (real) substitute both legacy observations of sudoku.current with the IDB head raw before observedLegacy. File still parses.
+Excluded: structurally malformed source (reader returned null), direct mutation of frozen raw (no change).
+old 92a1df80a30f767833387660d05ea8e226d8db73599ea4244d72df3d7762bba3
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+operator: 'strictEqual',
+global fd95a6af17e5230073fe389d6e45033a4cf6fc87e878a9eec5309364cb325d51
+AssertionError [ERR_ASSERTION]: Missing expected rejection.
+operator: 'rejects',
+hold b2461a10f85d6232e0fe2c34c1886440742d372651d8768a2a9a597b8babbde1
+ℹ {"screen":"hold","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:34929/app/:AXJug1cmIDcHNOFsi7AOM+U34MbC0kQG4P8PgOpfMcg=","sudoku-r3:http://127.0.0.1:34929/app/:oaJ4c31WN+61KnZhtpHhcdwGhqwj2bWkLkOFBsXM9Xo=","sudoku-r3:http://127.0.0.1:34929/app/:YXGN7W3du21EdgScovY6NXaVpIRPrPG9VBQZOxtSsEw="],"trace":[{"kind":"screen","detail":"starting","at":247},{"kind":"ls:setItem","detail":"sudoku.mutation","at":533},{"kind":"screen","detail":"hold","at":551}]}
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++     detail: 'sudoku.mutation',
+actual: [ { kind: 'ls:setItem', detail: 'sudoku.mutation', at: 533 } ],
+sources 91b80619e2cea6d4ba172aaba0bb34d082c77a1aff48a5feb7a88708f04cb661
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+operator: 'strictEqual',
+actual sudoku.current sha256 5bee85b485cd636e6dea081bda1b1038ace355d107875d0afbe31ea1997b3a27
+expected sudoku.current sha256 d07f874adeac792fd9dcfb101604dd2e0a4b8248bac9a66222b4f6bb9ad4ebe4
+
+Observed failures and retries:
+CP1 CI 51231503627 Prettier d4-engines and play.test.mjs:149 touch assertion failed; formatting fixed, no changes to gameplay tests.
+Initial npm run test:compat 27/29. L1 public file navigation blocked by local administrator. D4 file test executed in Actions job 158248970033. L4 G quota stopped before DB creation. Retested with separate marker quota.
+Temporary B1 check found preexisting dormant backup-switch label in public script. Check actual confirm routine plus B4 runtime entry, not the label.
+Initial R3 fixture waited for nonexistent settle (actual trace cleanup). Concurrent run 8/9 timed out waiting for #backup-switch after update with only previous cache present. Now require a distinct worker.
+Concurrent compat rerun 28/29 (L1 excluded). L6a strict locator matched glossary sample div and live button. Scoped to #board button.cell with same index.
+
+R3 worker tests, HTML and worker digests ordered OFF, ON, rollback. node --test tests/browser/save-r3.test.mjs
+✔ R3 OFF → ON → compatible OFF preserves legacy and IDB. Late LS holds with exact recovery (30121.187432ms)
+ℹ {"screen":"menu","caches":["sudoku-r3:http://127.0.0.1:37255/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis="],"trace":[{"kind":"screen","detail":"starting","at":1952},{"kind":"screen","detail":"menu","at":2447}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:37255/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis="],"trace":[{"kind":"screen","detail":"starting","at":106},{"kind":"screen","detail":"menu","at":206}]}
+ℹ {"html":"26808279e509df4c16ceb5d24cce90a573b4216149c0b9e150273d1c807c67f4","sw":"0ea9d979f8eb46885c604063bfaa8485475a2fe990773044f0ac85ceba8be76e"}
+ℹ {"html":"96c75877d817e0c54fb8150b560f6d2181a5ceb5d91bdd2444cd763361f5353d","sw":"4b30ef4c73d9865dac16d747f869e98db0b4171ce7beb703c16e6b9d2dfc37b6"}
+ℹ {"html":"c891bd723488db039a49227e94d6b065c572279d93d34d2c6b93028e55aab01c","sw":"9423e99ac08e20548384549ad387c63725998c9eafcea85d5699adf469eef3bc"}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:37255/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis=","sudoku-r3:http://127.0.0.1:37255/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":128},{"kind":"screen","detail":"menu","at":452}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:37255/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis=","sudoku-r3:http://127.0.0.1:37255/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k=","sudoku-r3:http://127.0.0.1:37255/app/:ZN5hjVVkW3eVwJfgVkXxXwbAJkwHJiKlK0XZN0vQX5M="],"trace":[{"kind":"screen","detail":"starting","at":123},{"kind":"screen","detail":"menu","at":203}]}
+ℹ {"screen":"hold","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:37255/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis=","sudoku-r3:http://127.0.0.1:37255/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k=","sudoku-r3:http://127.0.0.1:37255/app/:ZN5hjVVkW3eVwJfgVkXxXwbAJkwHJiKlK0XZN0vQX5M="],"trace":[{"kind":"screen","detail":"starting","at":100},{"kind":"screen","detail":"hold","at":203}]}
+ℹ {"recovery":"c2767d1af0f165a20a59a3c12d3333ce567fddecc0229aee4a7e7010f614a9e0","rev":{"n":1,"tab":"dceed7dc-0579-49ae-af55-b50ef0ce4b1b"},"receipt":{"id":"c9dc969d-4d6a-42ee-a576-498b544cf833","outcome":"ok"},"memory":"not-available"}
+✔ R3 controller replacement revokes an open confirmation, rollback keeps legacy (11462.115888ms)
+ℹ {"screen":"menu","caches":["sudoku-r3:http://127.0.0.1:37523/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":447},{"kind":"screen","detail":"menu","at":1198}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:37523/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":52},{"kind":"screen","detail":"menu","at":365}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:37523/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":330},{"kind":"screen","detail":"menu","at":696}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:37523/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k=","sudoku-r3:http://127.0.0.1:37523/app/:ZN5hjVVkW3eVwJfgVkXxXwbAJkwHJiKlK0XZN0vQX5M="],"trace":[{"kind":"screen","detail":"starting","at":109},{"kind":"screen","detail":"menu","at":245}]}
+✔ R3 controlled navigation rejects 200 old HTML, 500 and offline partial/empty cache (15027.750215ms)
+ℹ {"screen":"menu","caches":["sudoku-r3:http://127.0.0.1:34547/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":891},{"kind":"screen","detail":"menu","at":1187}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:34547/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":119},{"kind":"screen","detail":"menu","at":276}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:34547/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k=","sudoku-r3:http://127.0.0.1:34547/other/:old"],"trace":[{"kind":"screen","detail":"starting","at":90},{"kind":"screen","detail":"menu","at":605}]}
+✔ R3 manifest 500 discards only this install and leaves previous complete cache (9657.909019ms)
+ℹ {"screen":"menu","caches":["sudoku-r3:http://127.0.0.1:43123/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis="],"trace":[{"kind":"screen","detail":"starting","at":375},{"kind":"screen","detail":"menu","at":1112}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:43123/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis="],"trace":[{"kind":"screen","detail":"starting","at":236},{"kind":"screen","detail":"menu","at":615}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:43123/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis=","sudoku-r3:http://127.0.0.1:43123/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":27},{"kind":"screen","detail":"menu","at":555}]}
+✔ R3 failed activate never grants a switch (10439.902852ms)
+ℹ {"screen":"menu","caches":["sudoku-r3:http://127.0.0.1:39231/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis="],"trace":[{"kind":"screen","detail":"starting","at":1395},{"kind":"screen","detail":"menu","at":1876}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:39231/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis="],"trace":[{"kind":"screen","detail":"starting","at":191},{"kind":"screen","detail":"menu","at":499}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:39231/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis=","sudoku-r3:http://127.0.0.1:39231/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":124},{"kind":"screen","detail":"menu","at":634}]}
+ℹ {"phase":"activate","result":"activated"}
+✔ R3 failed claim never grants a switch (14259.044285ms)
+ℹ {"screen":"menu","active":"activating","caches":["sudoku-r3:http://127.0.0.1:37211/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis="],"trace":[{"kind":"screen","detail":"starting","at":927},{"kind":"screen","detail":"menu","at":1823}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:37211/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis="],"trace":[{"kind":"screen","detail":"starting","at":364},{"kind":"screen","detail":"menu","at":619}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:37211/app/:KU0Db2V3+cEOQ6G0ciq1SkHzvQVHgNBPUbjPHk/9Qis=","sudoku-r3:http://127.0.0.1:37211/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":412},{"kind":"screen","detail":"menu","at":911}]}
+ℹ {"phase":"claim","result":"activated"}
+✔ R3 actual public controller cannot authorize a new online D4 document (13219.773964ms)
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-24db420982d9"],"trace":[]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-24db420982d9"],"trace":[]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-24db420982d9"],"trace":[{"kind":"screen","detail":"starting","at":724},{"kind":"screen","detail":"menu","at":4531}]}
+✔ R3 installing and waiting deny permission even when the server returns the active HTML (8074.591555ms)
+ℹ {"screen":"menu","caches":["sudoku-r3:http://127.0.0.1:38569/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":309},{"kind":"screen","detail":"menu","at":659}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:38569/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":166},{"kind":"screen","detail":"menu","at":812}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:38569/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k=","sudoku-r3:http://127.0.0.1:38569/app/:ZN5hjVVkW3eVwJfgVkXxXwbAJkwHJiKlK0XZN0vQX5M="],"trace":[{"kind":"screen","detail":"starting","at":117},{"kind":"screen","detail":"menu","at":296}]}
+✔ R3 failed install cleanup leaves an untrusted orphan and blocks even the previous ON build (8313.284658ms)
+ℹ {"screen":"menu","caches":["sudoku-r3:http://127.0.0.1:39631/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":542},{"kind":"screen","detail":"menu","at":842}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:39631/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":103},{"kind":"screen","detail":"menu","at":419}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:39631/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k=","sudoku-r3:http://127.0.0.1:39631/app/:ZN5hjVVkW3eVwJfgVkXxXwbAJkwHJiKlK0XZN0vQX5M="],"trace":[{"kind":"screen","detail":"starting","at":636},{"kind":"screen","detail":"menu","at":1136}]}
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 123071.636736
+
+Selected independent D4-VERSION rows from the compat rerun, including historical unsafe controls.
+ℹ D4-VERSION {"name":"artifacts","old":"cc748223f25180968df6af84e6aa7f3db5c45b81","rows":{"old-public":{"files":{"index.html":{"bytes":489747,"sha256":"39e8abe9d2b097a6f02c61ffa7c64f1434a5601da6c7475d92b3f2a79acb2f5a"}},"indexedDB":0,"saveDb":0,"switchUi":false},"old-pages":{"files":{"icon-192.png":{"bytes":851,"sha256":"550ab93d53adb72005d58e3d8d2da14d46a77c7f9e275de4f316b90c8ca7cadd"},"icon-512.png":{"bytes":1983,"sha256":"182fc8e6d6e8e547e06168887881e469d751fd6c8d2554f120b979e4b4ebf035"},"icon.svg":{"bytes":761,"sha256":"14237ddef985738714c187446accc3a3cce1da38a3fe7e1a39d1aee6eed290dd"},"index.html":{"bytes":489803,"sha256":"b35e63e7dc790ea178b0c869f0a377594f6c6a39cb0ab163053277db1599d4d9"},"manifest.webmanifest":{"bytes":813,"sha256":"ebdcfe689fe4b160ae98a022a61094d6d51c30497965114204ed3acb491075fc"},"sw.js":{"bytes":2116,"sha256":"8e830635c58b1c7d35b2c28d3ed0bb3d85b8bdbf73c530cbb1efd0f91d212505"}},"indexedDB":0,"saveDb":0,"switchUi":false},"new-public":{"files":{"index.html":{"bytes":493128,"sha256":"30125d3c3516843ef29cf5e07dd5774ffb25eedff91d77c9cad2ddc8c236550c"}},"indexedDB":0,"saveDb":0,"switchUi":false},"new-pages":{"files":{"icon-192.png":{"bytes":851,"sha256":"550ab93d53adb72005d58e3d8d2da14d46a77c7f9e275de4f316b90c8ca7cadd"},"icon-512.png":{"bytes":1983,"sha256":"182fc8e6d6e8e547e06168887881e469d751fd6c8d2554f120b979e4b4ebf035"},"icon.svg":{"bytes":761,"sha256":"14237ddef985738714c187446accc3a3cce1da38a3fe7e1a39d1aee6eed290dd"},"index.html":{"bytes":493184,"sha256":"989e374e57e7fafd998bbbce9985c5083d8ea4977f5a93ffe0e87e6dff1905e0"},"manifest.webmanifest":{"bytes":813,"sha256":"ebdcfe689fe4b160ae98a022a61094d6d51c30497965114204ed3acb491075fc"},"sw.js":{"bytes":2116,"sha256":"10faa861302a3f55cb7b448c17726d80bc486202027944fe1027bb912be14d31"}},"indexedDB":0,"saveDb":0,"switchUi":false},"d4":{"files":{"index.html":{"bytes":568665,"sha256":"f5234bf36e7449619ca1bf131db10f9a22368ec6cbacac1eb3e3a5e129af136d"}},"indexedDB":2,"saveDb":1,"switchUi":true},"d4-pages":{"files":{"icon-192.png":{"bytes":851,"sha256":"550ab93d53adb72005d58e3d8d2da14d46a77c7f9e275de4f316b90c8ca7cadd"},"icon-512.png":{"bytes":1983,"sha256":"182fc8e6d6e8e547e06168887881e469d751fd6c8d2554f120b979e4b4ebf035"},"icon.svg":{"bytes":761,"sha256":"14237ddef985738714c187446accc3a3cce1da38a3fe7e1a39d1aee6eed290dd"},"index.html":{"bytes":568721,"sha256":"f15b92ca3176e3da60674f8ab42c6965312d35c7db3b22eca43fcbea3488153e"},"manifest.webmanifest":{"bytes":813,"sha256":"ebdcfe689fe4b160ae98a022a61094d6d51c30497965114204ed3acb491075fc"},"sw.js":{"bytes":2122,"sha256":"2c75ea65f709321ea7ccc37e25af01d83f4c716b328d66e4e780866b636a56c2"}},"indexedDB":2,"saveDb":1,"switchUi":true}}}
+ℹ D4-VERSION {"name":"noncooperative-old","version":"d4","leasesWhileOldOpen":[],"switch":"저장 방식을 바꿨어요. 이전 저장 자료와 원본 파일을 보관해 두세요.","oldWritesAfterSwitch":["ls:setItem:sudoku.current","ls:setItem:sudoku.rev"],"next":{"screen":"hold","reason":"late-legacy"},"oldReload":{"version":"d4","screen":"hold","reason":"late-legacy","lsChangedByReload":false,"writes":[]},"marker":{"same":true,"epoch":"e673e1f2-39d0-434e-aeaa-ed332d04ad40"},"epochs":{"head":"e673e1f2-39d0-434e-aeaa-ed332d04ad40","source":"e673e1f2-39d0-434e-aeaa-ed332d04ad40"},"rev":[{"n":0,"tab":""},{"n":0,"tab":""}],"intents":[],"cells":{"sourceCell0":"1","ls":["1","2"],"head":["1","0"]},"recoveryKeys":["format","version","capturedAt","lastConfirmedHead","observedHead","migrationSource","legacy","marker","intents","memory","transition"],"holdWrites":{"switched":[],"oldReloaded":[]},"recovery":{"observedHead":"read","legacy":["read",null],"marker":"read","intents":0}}
+ℹ D4-VERSION {"name":"noncooperative-old","version":"r3","leasesWhileOldOpen":[],"switch":"저장 방식을 바꿨어요. 이전 저장 자료와 원본 파일을 보관해 두세요.","oldWritesAfterSwitch":["ls:setItem:sudoku.current","ls:setItem:sudoku.rev"],"next":{"screen":"hold","reason":"late-legacy"},"oldReload":{"version":"r3","screen":"hold","reason":"late-legacy","lsChangedByReload":false,"writes":[]},"marker":{"same":true,"epoch":"5c96a445-aa34-4797-a7c9-946cdd6b1819"},"epochs":{"head":"5c96a445-aa34-4797-a7c9-946cdd6b1819","source":"5c96a445-aa34-4797-a7c9-946cdd6b1819"},"rev":[{"n":0,"tab":""},{"n":0,"tab":""}],"intents":[],"cells":{"sourceCell0":"1","ls":["1","2"],"head":["1","0"]},"recoveryKeys":["format","version","capturedAt","lastConfirmedHead","observedHead","migrationSource","legacy","marker","intents","memory","transition"],"holdWrites":{"switched":[],"oldReloaded":[]},"recovery":{"observedHead":"read","legacy":["read",null],"marker":"read","intents":0}}
+ℹ D4-VERSION {"name":"rollback-idb","oldMenuOnly":{"writesBeforeClose":[],"changedKeys":[],"d4Next":{"screen":"menu","reason":null}},"oldContinueOnly":{"changedKeys":["sudoku.current","sudoku.rev"]},"oldSeesAfterIdb":["1",""],"oldViewWrites":[],"lsChangedByOldView":true,"afterView":{"version":"d4","screen":"hold","reason":"late-legacy"},"afterOldWrite":{"version":"d4","screen":"hold","reason":"late-legacy","writes":0},"head":["1","2","0"],"ls":["1","0","3"],"rev":[{"n":1,"tab":"4369cd30-96ba-4351-8919-91bdf27891f5"},{"n":1,"tab":"4369cd30-96ba-4351-8919-91bdf27891f5"}],"markerSame":true,"recovery":{"keys":["format","version","capturedAt","lastConfirmedHead","observedHead","migrationSource","legacy","marker","intents","memory","transition"],"observedHead":["read",["1","2","0"]],"legacy":["read",["1","0","3"]],"marker":"read","intents":0},"writesAfterRecovery":0}
+ℹ D4-VERSION {"name":"service-worker-d4-lab","fresh":{"online":{"version":"d4","screen":"menu","reason":null},"update":"activated","switch":"저장 방식을 바꿨어요. 이전 저장 자료와 원본 파일을 보관해 두세요.","offline":{"version":"d4","screen":"menu","reason":null},"offlineSees":null,"offlineWrite":null,"back":{"version":"d4","screen":"menu","reason":null},"headSame":true,"head":["1","2","0"],"ls":["1","0","0"]},"stale":{"online":{"version":"d4","screen":"menu","reason":null},"update":"redundant","switch":"저장 방식을 바꿨어요. 이전 저장 자료와 원본 파일을 보관해 두세요.","offline":{"version":"old","screen":"menu","reason":null},"offlineSees":"0","offlineWrite":"3","back":{"version":"d4","screen":"hold","reason":"late-legacy"},"headSame":true,"head":["1","2","0"],"ls":["1","0","3"]}}

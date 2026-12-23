@@ -51,8 +51,9 @@ export const START_LIMIT_MS = 10_000;
 /**
  * 비공개 검증 문서를 시작한다. launch는 main.js를 지연 import하는 함수(bundle-d4.js가 넘긴다 — 동적 import는 진입점에만 둔다)
  * @param {() => Promise<unknown>} launch
+ * @param {() => Promise<boolean>} [release] Temporary Pages build only
  */
-export function startD4(launch) {
+export function startD4(launch, release) {
   expectStartup();
   const body = document.body;
   const logo = /** @type {HTMLButtonElement} */ ($("go-home"));
@@ -148,7 +149,13 @@ export function startD4(launch) {
     if (result.kind !== "hold") void result.close();
   };
 
-  const checkedStart = startSave(options).then(result => verifyReviewStart(result, area, options.signal));
+  let exposed = isSecureContext && location.protocol !== "file:";
+  const checkedStart = startSave(options)
+    .then(result => verifyReviewStart(result, area, options.signal))
+    .then(async result => {
+      if (release && exposed && result.kind === "legacy") exposed = await release();
+      return result;
+    });
   checkedStart.then(
     result => {
       if (phase !== "starting") {
@@ -237,13 +244,14 @@ export function startD4(launch) {
         },
         mounted: ({ announce, saveStatus }) => {
           status = saveStatus;
-          return current.kind === "legacy" && app
+          return current.kind === "legacy" && app && exposed
             ? switcher({
                 area,
                 locks,
                 tab,
                 lifetime: lifetime.signal,
                 started: current,
+                release,
                 app: { ...app, announce, saveStatus },
               })
             : undefined;
@@ -384,11 +392,12 @@ function enterHold(view, panel) {
  * 옛 방식(legacy)으로 시작한 비공개 문서의 저장 방식 전환 안내(D3 R4 UI 그대로). 실제 migrateSave → startSave 판정을 쓴다.
  * 세션 닫기(seal)·lease 반납·결과 불명 보류·다시 열기 제한은 runSwitch와 mountSaveSwitch가 지킨다
  * @param {{ area: Storage | null, locks: LockManager | null, tab: string, lifetime: AbortSignal,
+ *   release?: () => Promise<boolean>,
  *   started: Extract<Started, { kind: "legacy" }>,
  *   app: { session: Session, captureScreen: CaptureScreen, announce: (text: string) => void,
  *     saveStatus: { open: () => void, retire: () => void, revoke: () => void } } }} input
  */
-function switcher({ area, locks, tab, lifetime, started, app }) {
+function switcher({ area, locks, tab, lifetime, started, app, release }) {
   const { store } = started;
   const { session, captureScreen, announce, saveStatus } = app;
   /** @type {ReturnType<typeof mountSaveSwitch> | undefined} */
@@ -406,8 +415,10 @@ function switcher({ area, locks, tab, lifetime, started, app }) {
           return false;
         }
       },
-      run: source =>
-        runSwitch({
+      run: async source => {
+        if (release && !(await release())) return { kind: "blocked", reason: "release" };
+        return runSwitch({
+          release,
           area,
           locks,
           tab,
@@ -421,7 +432,8 @@ function switcher({ area, locks, tab, lifetime, started, app }) {
             return ready;
           },
           releaseLease: () => started.close(),
-        }),
+        });
+      },
       onReload: result => {
         if (result && "close" in result) void result.close();
         location.reload();

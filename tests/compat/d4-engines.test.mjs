@@ -240,7 +240,7 @@ for (const [name, prelude, expected] of [
     if (state.names) assert.equal(state.names.includes(SAVE_DB), false, "DB 생성 0");
   });
 
-for (const side of ["DB 외부 삭제(marker만)", "marker 외부 삭제(DB만)"])
+for (const side of ["DB 외부 삭제(marker·G)", "marker 외부 삭제(DB·G)"])
   test(`[${ENGINE}] E4 ${side}: 다음 시작 hold, 쓰기·삭제·재생성 0`, { skip }, async t => {
     const { run, doc } = await idbProfile(t, { "sudoku.current": JSON.stringify(game("e4")) });
     await doc.leave("assign", "/seed.html");
@@ -548,7 +548,7 @@ for (const [name, prelude] of [
   ],
 ])
   test(
-    `[${ENGINE}] E8 초기화 abort: ${name} → DB·marker 0, localStorage 전체 원문 그대로, 다음 시작 legacy`,
+    `[${ENGINE}] E8 초기화 abort: ${name} → DB·marker 0, G만 추가, 나머지 원문 그대로, 다음 시작 hold·쓰기 0`,
     { skip },
     async t => {
       const run = await suite.start(t, { prelude });
@@ -601,9 +601,14 @@ for (const [name, prelude] of [
       assert.equal(result.reload, false, "초기화 이후 멈춤은 다시 열기를 내지 않는다");
       if (after.names) assert.equal(after.names.includes(SAVE_DB), false, "DB 없음(부분 head·source commit 0)");
       assert.equal(after.marker, null, "marker 없음");
-      assert.deepEqual(after.raw, before.raw, "localStorage 전체 원문·키 그대로");
-      assert.equal(next.screen, "menu", "다음 시작 legacy");
-      assert.equal(leases, 1);
+      const guard = after.raw["sudoku.saveTransition"];
+      const { epoch } = JSON.parse(guard);
+      assert.match(epoch, /^[a-f0-9-]{36}$/);
+      assert.equal(guard, JSON.stringify({ format: 1, epoch }));
+      assert.deepEqual(after.raw, { ...before.raw, "sudoku.saveTransition": guard });
+      assert.deepEqual([next.screen, next.reason, leases], ["hold", "startup-evidence", 0]);
+      assert.deepEqual(next.writes, []);
+      assert.deepEqual((await storageState(next.doc)).raw, after.raw);
     }
   );
 

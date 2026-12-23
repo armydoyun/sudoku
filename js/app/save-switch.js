@@ -79,6 +79,7 @@ const BEFORE_INIT = new Set([
  *   source: { text: string, raw: Readonly<Record<string, string>> },
  *   seal: () => { ok: true } | { ok: false, reason: string },
  *   releaseLease: () => Promise<unknown> | void,
+ *   release?: () => Promise<boolean>,
  *   migrate?: typeof migrateSave, start?: typeof startSave,
  * }} SwitchInput
  *
@@ -106,6 +107,7 @@ export async function runSwitch({
   source,
   seal,
   releaseLease,
+  release,
   migrate = migrateSave,
   start = startSave,
 }) {
@@ -124,7 +126,7 @@ export async function runSwitch({
   /** @type {Awaited<ReturnType<typeof migrateSave>>} */
   let moved;
   try {
-    moved = await migrate({ area, locks, tab, confirmed: true, backup: source.text, signal });
+    moved = await migrate({ area, locks, tab, confirmed: true, backup: source.text, signal, release });
   } catch {
     return { kind: "hold", stage: "after-init", reason: "migrate-threw" };
   }

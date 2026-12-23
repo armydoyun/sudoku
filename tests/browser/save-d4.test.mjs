@@ -5,6 +5,8 @@
 // 시작 쓰기 원자료는 `D4-EVIDENCE` 진단 줄로 남는다(docs/evidence/save-01d4/README.md).
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { createGame, serializeGame } from "../../js/core/game.js";
 import { readRecoveryFile } from "../../js/app/save-recovery-format.js";
@@ -1374,4 +1376,23 @@ test("비공개 산출물: 시험 전역·런타임 활성화 플래그가 없�
   await page.locator("#mode-list .menu-row").first().waitFor();
   const own = await page.evaluate(() => Object.keys(window).filter(k => /^test[A-Z]/.test(k)));
   assert.deepEqual(own, []);
+});
+
+test("R3 file:// D4 legacy has no switch even with Web Locks", async t => {
+  const ctx = await env.browser.newContext({ offline: true });
+  t.after(() => ctx.close());
+  const page = await ctx.newPage();
+  await page.goto(pathToFileURL(path.join(env.dir, "index.html")).href);
+  await page.locator("#mode-list .menu-row").first().waitFor();
+  await page.locator("#open-records").click();
+  assert.equal(await page.locator("#backup-switch").count(), 0);
+  assert.deepEqual(
+    await page.evaluate(async () => [
+      typeof navigator.locks?.request,
+      localStorage.getItem("sudoku.saveTransition"),
+      localStorage.getItem("sudoku.saveAuthority"),
+      await indexedDB.databases(),
+    ]),
+    ["function", null, null, []]
+  );
 });

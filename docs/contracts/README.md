@@ -19,6 +19,8 @@
 불확실·확인 필요: `UX_IMPLEMENTATION_BLUEPRINT.md`의 번호 절은 설계 당시 기준이며 구현 후 결정은 `UX_SESSION_HANDOFF.md`(예: 메모 비움 처리 S13-F1)에 있다. 둘이 다르면 인수인계의 결정이 현행이고, 소스 주석·시험이 마지막 근거다. 이 색인은 그 대조를 대신하지 않는다.
 
 
+K5의 [R3 임시 Pages 후보](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#4-r3--구버전-공존과-배포-철회)는 새 전환만 worker 검증으로 제한한다. 기존 권위는 OFF·ON 모두 G·marker·DB·원본으로 판정한다.
+
 K5의 일반 배포는 localStorage와 저널 경로다. 테스트 전용 IDB 권위의 복귀 대기열 결함과 보류 계약은 [SAVE-01C C4](../SAVE_01_RESULT.md#c4-제품-수명과-복귀)에 기록했다.
 
 K8의 제품 백업은 v1/v2 호환이다. D1의 시험 전용 `sudoku-recovery` v1은 마지막 확인 head, 이번 IDB 관측, 전환 원문, 현재 LS·marker, 작업 증거와 메모리를 출처별로 내려받는다. SAVE-01D4-R2부터 새 파일은 v2이고 전환 증거 G(`sudoku.saveTransition`)의 원문·재확인·읽기 실패를 `transition`으로 더한다. v1 파일은 계속 판독하지만 R1 정리·재개 근거가 되지 않는다. 일반 백업 가져오기는 복구 파일과 전환 원문 파일을 거절한다. [SAVE-01D1 결과](../SAVE_01D1_RESULT.md) D3의 상태 창은 같은 파일을 바꾸지 않고 내려받는 스냅숏에서 출처별 요약(`downloadRecoveryReport`)만 더 낸다. 다운로드 요청의 성공은 디스크 저장을 뜻하지 않고, 저장 창의 취소는 앱이 알 수 없다. [SAVE-01D3 설계](../SAVE_01D3_DESIGN.md)
