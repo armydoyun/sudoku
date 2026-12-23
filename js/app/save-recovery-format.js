@@ -3,10 +3,18 @@ import { KEYS, parseStored } from "./storage.js";
 import { isJournal, isRevision } from "./store.js";
 import { checkedHead, gameKey, identifier, INTENT, intentProblem, judgeIntent, SaveError } from "./save-head.js";
 import { validMigrationSource, validSource } from "./save-migration.js";
-import { judgeSaveMarker } from "./save-startup.js";
+import { judgeSaveMarker, judgeTransition } from "./save-startup.js";
 
 export const RECOVERY_FORMAT = "sudoku-recovery";
 const SOURCES = ["lastConfirmedHead", "observedHead", "migrationSource", "legacy", "marker", "intents", "memory"];
+// R2: version 2 adds the transition evidence G. Version 1 files stay readable but carry no G observation.
+export const RECOVERY_VERSION = 2;
+const SOURCES_BY_VERSION = { 1: SOURCES, 2: [...SOURCES, "transition"] };
+/** Marker and G share one observation shape; only the problem codes and the judge differ. */
+const LOCAL_KEYS = {
+  marker: { prefix: "marker", judge: judgeSaveMarker },
+  transition: { prefix: "transition", judge: judgeTransition },
+};
 const STATUSES = ["read", "absent", "unreadable", "invalid", "partial", "not-available"];
 const VERIFICATIONS = ["confirmed", "structural-only", "unconfirmed", "mismatch", "not-applicable"];
 const EMPTY = ["absent", "unreadable", "not-available"];
@@ -294,24 +302,26 @@ function validLegacy(source) {
   );
 }
 
-function validMarker(source, epochs) {
-  if (source.status === "unreadable") return true;
+function validMarker(source, epochs, name = "marker") {
+  const { prefix, judge } = LOCAL_KEYS[name];
+  // Version 1 marker files are read as before; G (version 2 only) must name its denied read.
+  if (source.status === "unreadable") return name === "marker" || source.problem === `${prefix}-denied`;
   const { data } = source;
   if (
     !plain(data) ||
     !(data.text === null || typeof data.text === "string") ||
-    !matching(data.reading, judgeSaveMarker(data.text))
+    !matching(data.reading, judge(data.text))
   )
     return false;
   const second = data.recheck;
   if (!plain(second) || !isoTime(second.observedAt) || !(second.text === null || typeof second.text === "string"))
     return false;
   if (second.state === "denied")
-    return second.text === null && expectedState(source, "partial", "unconfirmed", "marker-partial");
+    return second.text === null && expectedState(source, "partial", "unconfirmed", `${prefix}-partial`);
   if (second.state !== "compared") return false;
-  if (second.text !== data.text) return expectedState(source, "partial", "unconfirmed", "marker-changed");
-  if (data.reading.state === "absent") return expectedState(source, "absent", "not-applicable", "marker-absent");
-  if (data.reading.state === "invalid") return expectedState(source, "invalid", "not-applicable", "marker-format");
+  if (second.text !== data.text) return expectedState(source, "partial", "unconfirmed", `${prefix}-changed`);
+  if (data.reading.state === "absent") return expectedState(source, "absent", "not-applicable", `${prefix}-absent`);
+  if (data.reading.state === "invalid") return expectedState(source, "invalid", "not-applicable", `${prefix}-format`);
   const problem = epochProblem(data.reading.epoch, epochs);
   return expectedState(source, "read", problem ? "mismatch" : "structural-only", problem);
 }
@@ -459,12 +469,13 @@ export function readRecoveryFile(text) {
     if (
       !plain(file) ||
       file.format !== RECOVERY_FORMAT ||
-      file.version !== 1 ||
-      !isoTime(file.capturedAt) ||
-      Object.keys(file).length !== SOURCES.length + 3
+      !Object.hasOwn(SOURCES_BY_VERSION, file.version) ||
+      !isoTime(file.capturedAt)
     )
       return null;
-    for (const name of SOURCES) {
+    const sources = SOURCES_BY_VERSION[file.version];
+    if (Object.keys(file).length !== sources.length + 3) return null;
+    for (const name of sources) {
       const entry = file[name];
       if (
         !plain(entry) ||
@@ -478,7 +489,7 @@ export function readRecoveryFile(text) {
       if (
         EMPTY.includes(entry.status) &&
         (entry.verification !== "not-applicable" ||
-          (entry.data !== null && !(name === "marker" && entry.status === "absent")))
+          (entry.data !== null && !(name in LOCAL_KEYS && entry.status === "absent")))
       )
         return null;
     }
@@ -505,6 +516,7 @@ export function readRecoveryFile(text) {
       migrationSource.status === "not-available" ||
       !validLegacy(legacy) ||
       !validMarker(marker, [observedEpoch, sourceEpoch]) ||
+      (file.version >= 2 && !validMarker(file.transition, [observedEpoch, sourceEpoch, markerEpoch], "transition")) ||
       !validIntents(intents, observedHead.status === "read" ? observedHead.data : null) ||
       !validMemory(memory)
     )

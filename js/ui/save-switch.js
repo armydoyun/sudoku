@@ -80,6 +80,16 @@ export function describeSwitchResult(result) {
         reopen: true,
       };
     default:
+      // R2: 이 창이 DB를 만들기 전에 남긴 전환 기록(G)만 남았을 수 있다. 다른 자료라고 말하지 않고, 지우거나 다시 시도하지 않는다
+      if (result.stage === "before-init" && result.step === "guard")
+        return {
+          lines: [
+            "바꾸기 전 기록을 남기는 중에 멈췄어요. 새 저장 방식은 만들지 않았지만, 남은 기록 때문에 읽기 전용으로 멈췄어요. 이 창은 더 저장하지 않아요.",
+            "복구 파일로 읽을 수 있는 자료를 받아 두세요. 남은 기록은 자동으로 지우거나 다시 시도하지 않아요.",
+          ],
+          recovery: true,
+          reopen: true,
+        };
       return result.stage === "before-init"
         ? {
             lines: [

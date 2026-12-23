@@ -24,7 +24,8 @@ export const d4Suite = name => singleFileSuite(name, { entry: ENTRIES.d4, lab: t
  *   spin(첫 쓰기 뒤 읽기를 이어 붙여 트랜잭션을 커밋 전 진행 중으로 붙잡음, __unspin으로 놓음).
  * window.__fault(at, action, n): 다음 지점의 브라우저 호출을 실패시킨다(문서 안에서만, 횟수만큼).
  *   open-save(n번째 이후 "sudoku.save" open throw) · createObjectStore · add-head(error|throw) · add-source(quota|abort) ·
- *   put-head(quota) · marker-set(throw|hang) · marker-get(mismatch) · tx-abort-head
+ *   put-head(quota) · marker-set(throw|hang) · marker-get(mismatch) · tx-abort-head ·
+ *   R2 G: guard-set(throw = 쓰기 전 quota | after = 쓴 뒤 예외, 응답 불명) · guard-get(mismatch|deny|absent)
  */
 export function probe() {
   const w = /** @type {any} */ (window);
@@ -54,6 +55,7 @@ export function probe() {
   };
 
   const MARK = "sudoku.saveAuthority";
+  const GUARD = "sudoku.saveTransition";
   const setItem = Storage.prototype.setItem;
   const getItem = Storage.prototype.getItem;
   for (const name of ["setItem", "removeItem", "clear"]) {
@@ -64,10 +66,24 @@ export function probe() {
         const action = takeFault("marker-set");
         if (action === "throw") throw new DOMException("injected", "QuotaExceededError");
       }
+      if (name === "setItem" && args[0] === GUARD && this === localStorage) {
+        const action = takeFault("guard-set");
+        if (action === "throw") throw new DOMException("injected", "QuotaExceededError");
+        if (action === "after") {
+          old.apply(this, args);
+          throw new DOMException("injected after write", "UnknownError");
+        }
+      }
       return old.apply(this, args);
     };
   }
   Storage.prototype.getItem = function (key) {
+    if (key === GUARD && this === localStorage) {
+      const action = takeFault("guard-get");
+      if (action === "deny") throw new DOMException("injected", "SecurityError");
+      if (action === "absent") return null;
+      if (action === "mismatch") return JSON.stringify({ format: 1, epoch: "00000000-0000-4000-8000-00000000000g" });
+    }
     const value = getItem.call(this, key);
     if (key === MARK && this === localStorage && value !== null && takeFault("marker-get") === "mismatch")
       return JSON.stringify({ format: 1, epoch: "00000000-0000-4000-8000-000000000000" });

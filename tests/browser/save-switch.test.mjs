@@ -57,6 +57,12 @@ async function product(context) {
   return page;
 }
 
+/** R2: 전환이 DB 생성 직전에 남기는 G. 그 밖의 sudoku.* 원문은 before와 같아야 한다 */
+const GUARD = "sudoku.saveTransition";
+async function withoutGuard(page) {
+  const { [GUARD]: guard, ...rest } = await sudokuRaw(page);
+  return { guard: guard === undefined ? null : JSON.parse(guard), rest };
+}
 const sudokuRaw = page =>
   page.evaluate(() =>
     Object.fromEntries(
@@ -365,20 +371,22 @@ test("a successful switch is reported only after the real start decision chooses
   });
   assert.equal(migration.epoch, marker.epoch);
   assert.deepEqual(migration.raw, JSON.parse(text).raw, "DB의 이동 원본은 받은 원본 파일과 같다");
-  // 옛 저장 자료는 지우지 않았고 marker만 늘었다
-  const { "sudoku.saveAuthority": added, ...after } = await sudokuRaw(lab);
+  // 옛 저장 자료는 지우지 않았고 marker와 같은 epoch의 G만 늘었다
+  const { "sudoku.saveAuthority": added, [GUARD]: guard, ...after } = await sudokuRaw(lab);
   assert.equal(added, JSON.stringify(marker));
+  assert.equal(guard, JSON.stringify(marker), "R2: 전환 증거 G는 완료 뒤에도 남는다");
   assert.deepEqual(after, before);
   const calls = await page.evaluate(() => window.collect());
   assert.deepEqual(
     calls.writes.filter(w => w.startsWith("ls:")),
-    ["ls:setItem"],
-    "localStorage 쓰기는 marker 한 번뿐"
+    ["ls:setItem", "ls:setItem"],
+    "localStorage 쓰기는 G(초기화 전)와 marker(검증 뒤) 한 번씩뿐"
   );
   assert.equal(await page.evaluate(() => window.testReloaded ?? 0), 0, "다시 열기를 누르기 전에는 열지 않는다");
   // 옛 세션의 늦은 쓰기는 어떤 저장소에도 닿지 않는다
   assert.deepEqual(await lateWrites(page), ["failed", "failed"]);
-  const { "sudoku.saveAuthority": same, ...late } = await sudokuRaw(lab);
+  const { "sudoku.saveAuthority": same, [GUARD]: sameGuard, ...late } = await sudokuRaw(lab);
+  assert.equal(sameGuard, guard, "G 그대로");
   assert.equal(same, added);
   assert.deepEqual(late, before);
   // 다시 열면 새 문서가 새 방식으로 시작한다
@@ -504,12 +512,14 @@ test("a failure after initialisation holds read-only without fallback, deletion 
     "marker를 쓰지 못했고 대신 쓰지도 않았다"
   );
   assert.deepEqual(await databases(lab), [SAVE_DB], "DB를 지우지 않았다");
-  assert.deepEqual(await sudokuRaw(lab), before, "옛 저장 자료는 그대로");
+  const left = await withoutGuard(lab);
+  assert.deepEqual(left.rest, before, "옛 저장 자료는 그대로");
+  assert.equal(left.guard?.format, 1, "R2: 초기화 전에 쓴 G가 남는다(자동 삭제 0)");
   assert.deepEqual(await page.evaluate(() => window.deleted), []);
   const calls = await page.evaluate(() => window.collect());
   assert.equal(calls.writes.filter(w => w === "ls:removeItem" || w === "ls:clear").length, 0);
   assert.equal(await page.evaluate(() => window.markerTries), 1, "marker는 한 번만 시도했다(다시 시도하지 않았다)");
-  assert.equal(calls.writes.filter(w => w === "ls:setItem").length, 0, "그 밖의 localStorage 쓰기는 없다");
+  assert.equal(calls.writes.filter(w => w === "ls:setItem").length, 1, "그 밖의 localStorage 쓰기는 G 하나뿐");
   assert.deepEqual(await lateWrites(page), ["failed", "failed"]);
   // 초기화 이후의 멈춤에는 일반 다시 열기 길이 없다(새 문서의 시작 판정을 이 화면이 열어 주지 않는다)
   assert.equal(await page.locator("#save-switch-reload").count(), 0);
@@ -523,10 +533,11 @@ test("a failure after initialisation holds read-only without fallback, deletion 
   assert.equal(await fresh.evaluate(() => window.testStartup.kind), "hold");
   assert.deepEqual(await databases(lab), [SAVE_DB], "관측도 DB를 지우거나 만들지 않았다");
   assert.equal(await lab.evaluate(m => localStorage.getItem(m), MARKER), null);
-  assert.deepEqual(await sudokuRaw(lab), before);
+  assert.deepEqual((await withoutGuard(lab)).rest, before);
+  assert.deepEqual((await withoutGuard(lab)).guard, left.guard);
 });
 
-test("a failure while initialising leaves no reopen path, and the restart decision it leaves is recorded as it is", async t => {
+test("a failure while initialising leaves no reopen path, and the G it leaves holds the restart (R2)", async t => {
   const { context, page, lab } = await legacy(t);
   await openSwitch(page);
   await getSource(page);
@@ -549,15 +560,20 @@ test("a failure while initialising leaves no reopen path, and the restart decisi
   assert.equal(await page.locator("#save-switch-reload").count(), 0, "초기화 결과가 불명이면 다시 열기를 내지 않는다");
   assert.equal(await page.locator("#save-switch-recovery").count(), 1);
   assert.equal(await page.evaluate(() => document.activeElement?.id), "save-switch-recovery");
-  assert.deepEqual(await sudokuRaw(lab), before, "옛 저장 자료는 그대로");
+  const left = await withoutGuard(lab);
+  assert.deepEqual(left.rest, before, "옛 저장 자료는 그대로");
+  assert.equal(left.guard?.format, 1);
   assert.deepEqual(await lateWrites(page), ["failed", "failed"]);
-  // 관찰: 이 실패에서는 DB도 marker도 남지 않아 사용자가 직접 새로 열면 시작 판정이 옛 방식 후보가 된다.
-  // 이는 현재 저장 구조(영속 시도 증거 없음)의 한계이며 이 화면이 만들거나 막는 경로가 아니다 — 설계서 §13의 D4 계약 참고
+  // R2 이전(33709a2)에는 DB도 marker도 남지 않아 새 문서가 옛 방식 후보가 됐다. 이제 DB 생성 직전에 쓴 G가 남아,
+  // R10과 구분할 수 없는 이 중단은 사용자가 직접 새로 열어도 읽기 전용 보류다(자동 G 삭제·취소·재시도 0)
   assert.deepEqual(await databases(lab), []);
   assert.equal(await lab.evaluate(m => localStorage.getItem(m), MARKER), null);
-  const manual = await product(context);
-  assert.equal(await manual.evaluate(() => window.testStartup.kind), "legacy");
-  assert.deepEqual(await sudokuRaw(lab), before);
+  const manual = await context.newPage();
+  await useHoldStartup(manual);
+  await manual.goto(server.origin);
+  await manual.waitForFunction(() => window.testStartup?.kind === "hold");
+  assert.equal(await manual.evaluate(() => window.testStartup.reason), "startup-evidence");
+  assert.deepEqual(await withoutGuard(lab), left);
 });
 
 test("a start decision that fails after a completed migration is a read-only hold without a reopen path", async t => {

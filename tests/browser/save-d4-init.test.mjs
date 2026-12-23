@@ -105,6 +105,39 @@ async function afterFailure(labPage) {
   return { ls, dbs, db, marker: ls.raw[P.MARKER] ?? null };
 }
 
+/**
+ * R2: 전환은 DB 생성 직전에 G를 기록한다. G 밖의 원문·키 목록은 전환 직전(before) 그대로이고 G는 {format:1, epoch} 하나다
+ * @returns {string} G의 epoch
+ */
+function onlyGuardAdded(ls, before) {
+  const { [P.GUARD]: guard, ...rest } = ls.raw;
+  assert.deepEqual(rest, before.raw, "G 밖의 원문 그대로(byte-for-byte)");
+  assert.deepEqual(
+    ls.keys.filter(k => k !== P.GUARD),
+    before.keys,
+    "G 밖의 키 목록 그대로"
+  );
+  const parsed = P.parse(guard);
+  assert.deepEqual(Object.keys(parsed), ["format", "epoch"]);
+  assert.equal(parsed.format, 1);
+  return parsed.epoch;
+}
+
+/** R2: G만 남은 프로필(초기화 중단 또는 R10, 구분 불가)의 다음 시작은 판 표시 전 hold, G·원문 보존 */
+async function heldWithGuard(ctx, labPage, expected) {
+  const next = await nextStart(ctx);
+  assert.equal(next.kind, "hold", "G가 남으면 legacy로 시작하지 않는다");
+  assert.equal(next.reason, "startup-evidence");
+  assert.deepEqual(next.counts.leases, [], "legacy lease·store 0");
+  assert.deepEqual(
+    [next.counts.created, next.counts.deleted, next.counts.readwrite, next.counts.ls, next.counts.ss],
+    [0, 0, 0, 0, 0],
+    "DB 생성·삭제·쓰기 0, 자동 G 삭제 0"
+  );
+  assert.deepEqual(await P.allLs(labPage), expected, "새 문서 시작 뒤에도 G·원문 그대로");
+  return next;
+}
+
 const INIT_CASES = {
   "M1 open 직전 예외": { faults: [["open-save", "throw", 1]], cause: "open" },
   "M2 createObjectStore 예외": { faults: [["createObjectStore", "throw"]], cause: "open" },
@@ -115,7 +148,7 @@ const INIT_CASES = {
 };
 
 for (const [name, spec] of Object.entries(INIT_CASES))
-  test(`CP-d ${name}: 초기화 transaction이 commit되지 않고(DB·marker 0) 전체 원문·키 목록이 그대로, 다음 시작은 lease를 얻은 legacy`, async t => {
+  test(`CP-d ${name}: 초기화 transaction이 commit되지 않고(DB·marker 0) G 밖의 원문·키 목록이 그대로, G가 남아 다음 시작은 hold(R2)`, async t => {
     const { ctx, labPage, a, before, errors } = await legacyDoc(t);
     await P.prepareSwitch(a);
     const from = await P.mark(a);
@@ -148,40 +181,83 @@ for (const [name, spec] of Object.entries(INIT_CASES))
     const failed = await afterFailure(labPage);
     assert.deepEqual(failed.dbs, [], "DB가 남지 않았다");
     assert.equal(failed.marker, null, "marker 없음");
-    assert.deepEqual(failed.ls, before, "실패 직후 원문·키 목록 그대로(byte-for-byte)");
+    const epoch = onlyGuardAdded(failed.ls, before);
+    // 전환 문서의 저장소 쓰기는 DB 생성 직전의 G 한 번뿐이고, 초기화 요청보다 앞선다
+    const storageWrites = P.writes(trace).filter(e => e.kind.startsWith("ls:") || e.kind.startsWith("ss:"));
     assert.deepEqual(
-      P.writes(trace).filter(e => e.kind.startsWith("ls:") || e.kind.startsWith("ss:")),
-      [],
-      "전환 문서의 localStorage·sessionStorage 쓰기 0"
+      storageWrites.map(e => `${e.kind}:${e.detail}`),
+      [`ls:setItem:${P.GUARD}`],
+      "localStorage·sessionStorage 쓰기는 G 하나"
     );
-    // 실패한 문서는 닫힌 세션: 판을 고쳐도 쓰지 않는다
-    const next = await nextStart(ctx);
+    // 시작 판정의 비생성 probe(upgrade 후 abort)는 생성이 아니다. 실제 생성 단계(createObjectStore·add)보다 G가 앞선다
+    const guardAt = trace.findIndex(e => e.kind === "ls:setItem" && e.detail === P.GUARD);
+    const createAt = trace.findIndex(e => e.kind === "idb:createObjectStore" || e.kind === "idb:add");
+    assert.ok(guardAt >= 0 && (createAt === -1 || guardAt < createAt), "G 기록이 DB 생성 단계보다 먼저");
+    const next = await heldWithGuard(ctx, labPage, failed.ls);
     log(t, "init-failure", {
       case: name,
       order,
       result: text.split("\n")[0],
-      failed: { dbs: failed.dbs, marker: failed.marker },
+      failed: { dbs: failed.dbs, marker: failed.marker, guardEpoch: epoch },
       next: next.counts,
+      reason: next.reason,
     });
-    assert.equal(next.kind, "legacy", "다음 시작은 legacy 후보 → lease 안에서 다시 확인한 legacy");
-    assert.deepEqual(next.counts.leases, ["shared"]);
-    assert.equal(next.counts.writesBeforeFirstScreen, 0);
-    assert.deepEqual(
-      [
-        next.counts.created,
-        next.counts.deleted,
-        next.counts.prepare,
-        next.counts.headPut,
-        next.counts.ls,
-        next.counts.ss,
-      ],
-      [0, 0, 0, 0, 0, 0],
-      "새 문서의 시작은 DB 생성·삭제·쓰기 0"
-    );
-    assert.deepEqual(await P.allLs(labPage), before, "새 문서 시작 뒤에도 원문 그대로");
     assert.deepEqual(await P.databases(labPage), []);
-    // 그 문서는 다시 전환할 수 있다(명시적 사용자 동작만): 자동 재전환은 없었다
-    await P.continueGame(next.page);
+    // 읽기 전용 보류: 판을 열지 않고 복구 파일만 연다. 자동 G 삭제·자동 취소·자동 재전환은 없었다
+    assert.equal(await next.page.locator("#start-status").count(), 1);
+    assert.deepEqual(errors, []);
+  });
+
+/**
+ * R2 G 기록·재독 실패(DB 생성 전). 재독 실패는 inspect(1)·부재 확인(2) 뒤 세 번째 G 읽기에 넣는다.
+ * written: 실패 뒤 G가 디스크에 남는가 · next: 새 문서의 실제 시작
+ */
+const GUARD_CASES = {
+  "G 쓰기 전 quota": { faults: [["guard-set", "throw"]], written: false, next: "legacy" },
+  "G 쓴 뒤 예외(응답 불명)": { faults: [["guard-set", "after"]], written: true, next: "hold" },
+  "G 재독 불일치": { faults: [["guard-get", "mismatch", 2]], written: true, next: "hold" },
+  "G 재독 거부": { faults: [["guard-get", "deny", 2]], written: true, next: "hold" },
+};
+for (const [name, spec] of Object.entries(GUARD_CASES))
+  test(`R2 ${name}: DB 초기화 0, 성공 표시 0 — 세 증거 모두 확정 부재일 때만 legacy, G가 남으면 hold`, async t => {
+    const { ctx, labPage, a, before, errors } = await legacyDoc(t);
+    await P.prepareSwitch(a);
+    const from = await P.mark(a);
+    await arm(a, spec.faults);
+    const text = await P.confirmSwitch(a);
+    assert.doesNotMatch(text, /저장 방식을 바꿨어요/);
+    const trace = await P.since(a, from);
+    assert.ok(
+      trace.some(e => e.kind === "fault"),
+      "장애가 실제로 들어갔다"
+    );
+    assert.deepEqual(
+      trace.filter(e => ["idb:createObjectStore", "idb:add", "idb:created"].includes(e.kind)),
+      [],
+      "DB 초기화 0(시작 판정의 비생성 probe는 생성이 아니다)"
+    );
+    const failed = await afterFailure(labPage);
+    assert.deepEqual(failed.dbs, []);
+    assert.equal(failed.marker, null);
+    if (spec.written) onlyGuardAdded(failed.ls, before);
+    else assert.deepEqual(failed.ls, before, "G를 쓰지 못했다: 원문·키 목록 그대로");
+    let next;
+    if (spec.next === "hold") next = await heldWithGuard(ctx, labPage, failed.ls);
+    else {
+      next = await nextStart(ctx);
+      assert.equal(next.kind, "legacy", "marker·G·DB 모두 확정 부재 → lease 안에서 다시 확인한 legacy");
+      assert.equal(next.counts.writesBeforeFirstScreen, 0);
+      assert.deepEqual(await P.allLs(labPage), before);
+      assert.deepEqual(await P.databases(labPage), []);
+    }
+    log(t, "guard-failure", {
+      case: name,
+      result: text.split("\n")[0],
+      guard: failed.ls.raw[P.GUARD] ?? null,
+      next: next.counts,
+      kind: next.kind,
+      reason: next.reason,
+    });
     assert.deepEqual(errors, []);
   });
 
@@ -199,7 +275,8 @@ for (const [name, spec] of Object.entries(AFTER_CASES))
     const failed = await afterFailure(labPage);
     assert.deepEqual(failed.dbs, [SAVE_DB]);
     assert.equal(failed.marker, null);
-    assert.deepEqual(failed.ls, before, "원문 그대로");
+    const epoch = onlyGuardAdded(failed.ls, before);
+    assert.equal(failed.db.head.epoch, epoch, "G와 DB는 같은 전환 시도");
     assert.deepEqual(failed.db.source.raw, source.raw, "DB의 이동 원본 = 받은 원본 파일");
     assert.equal(failed.db.head.rev.n, 0);
     const next = await nextStart(ctx);
@@ -212,13 +289,15 @@ for (const [name, spec] of Object.entries(AFTER_CASES))
       [0, 0, 0, 0, 0]
     );
     const again = await afterFailure(labPage);
-    assert.deepEqual(again.ls, before);
+    assert.deepEqual(again.ls, failed.ls, "G·원문 그대로");
     assert.deepEqual(again.db, failed.db, "DB 내용 그대로(자동 초기화·삭제·재전환 0)");
-    // 읽기 전용 복구 자료: 복구 파일에 두 출처가 담긴다
+    // 읽기 전용 복구 자료: 복구 파일에 두 출처와 G 원문이 담긴다
     await next.page.locator("#start-status").click();
     const file = JSON.parse(await P.download(next.page, () => next.page.locator("#save-status-recovery").click()));
     assert.ok(JSON.stringify(file).includes("k5"), "복구 파일에 옛 원문이 담긴다");
-    assert.deepEqual(await P.allLs(labPage), before, "복구 파일 받기도 쓰지 않는다");
+    assert.equal(file.version, 2);
+    assert.equal(file.transition.data.text, failed.ls.raw[P.GUARD], "복구 파일에 G 원문");
+    assert.deepEqual(await P.allLs(labPage), failed.ls, "복구 파일 받기도 쓰지 않는다");
   });
 
 test("CP-e marker 다시 읽기 불일치(쓰기는 성공): 전환은 결과를 성공으로 말하지 않고 멈춘다 — 디스크는 일치하므로 다음 시작은 idb(관측 기록)", async t => {
@@ -235,8 +314,9 @@ test("CP-e marker 다시 읽기 불일치(쓰기는 성공): 전환은 결과를
     failed.db.head.epoch,
     "디스크의 marker는 실제로 일치"
   );
-  const { [P.MARKER]: _m, ...rest } = failed.ls.raw;
-  assert.deepEqual(rest, before.raw, "marker 밖의 원문 그대로");
+  const { [P.MARKER]: _m, [P.GUARD]: guard, ...rest } = failed.ls.raw;
+  assert.deepEqual(rest, before.raw, "marker·G 밖의 원문 그대로");
+  assert.equal(guard, failed.marker, "G와 marker는 같은 epoch");
   const next = await nextStart(ctx);
   log(t, "marker-reread-mismatch", { next: next.counts });
   assert.equal(next.kind, "idb", "주입은 읽기에만 있었으므로 새 문서는 일치하는 증거로 idb를 고른다");
@@ -245,7 +325,7 @@ test("CP-e marker 다시 읽기 불일치(쓰기는 성공): 전환은 결과를
 
 // ───────── CP-c 전환 경쟁 ─────────
 
-test("CP-c 취소·중복 시작: 시작 intent를 연 문서의 pagehide(취소)는 초기화를 abort하고, 다음 시작은 legacy", async t => {
+test("CP-c 취소·중복 시작: 시작 intent를 연 문서의 pagehide(취소)는 초기화를 abort하고, G가 남아 다음 시작은 hold(R2)", async t => {
   const { ctx, labPage, a, before } = await legacyDoc(t);
   await P.prepareSwitch(a);
   await arm(a, [], [["upgrade", "spin"]]);
@@ -268,13 +348,12 @@ test("CP-c 취소·중복 시작: 시작 intent를 연 문서의 pagehide(취소
   assert.ok(trace.some(e => e.kind === "idb:upgrade-aborted"));
   const failed = await afterFailure(labPage);
   assert.deepEqual(failed.dbs, []);
-  assert.deepEqual(failed.ls, before);
-  const next = await nextStart(ctx);
-  assert.equal(next.kind, "legacy");
+  onlyGuardAdded(failed.ls, before);
+  const next = await heldWithGuard(ctx, labPage, failed.ls);
   log(t, "cancel", { result: (await a.locator("#save-switch-result").innerText()).split("\n")[0], next: next.counts });
 });
 
-test("CP-c 전환 도중 페이지 종료(초기화 진행 중 탭 닫기): 새 문서의 시작 판정은 남은 증거대로(관측) — 부분 commit·원문 변경 0", async t => {
+test("CP-c 전환 도중 페이지 종료(초기화 진행 중 탭 닫기): 새 문서의 시작 판정은 남은 증거대로 — 부분 commit 0, G만 남아 hold(R2)", async t => {
   const { ctx, labPage, a, before } = await legacyDoc(t);
   await P.prepareSwitch(a);
   await arm(a, [], [["upgrade", "spin"]]);
@@ -284,14 +363,12 @@ test("CP-c 전환 도중 페이지 종료(초기화 진행 중 탭 닫기): 새 
   await a.close({ runBeforeUnload: false });
   await labPage.waitForTimeout(500);
   const failed = await afterFailure(labPage);
-  const next = await nextStart(ctx);
-  log(t, "close-during-init", { dbs: failed.dbs, marker: failed.marker, next: next.counts, kind: next.kind });
-  assert.deepEqual(failed.ls, before, "원문 그대로");
+  onlyGuardAdded(failed.ls, before);
   assert.equal(failed.marker, null);
-  // 초기화 transaction은 문서가 사라지며 abort됐다: DB가 남지 않았고 다음 시작은 legacy
+  // 초기화 transaction은 문서가 사라지며 abort됐다: DB가 남지 않았다. G만 남은 중단은 R10과 구분할 수 없어 hold
   assert.deepEqual(failed.dbs, []);
-  assert.equal(next.kind, "legacy");
-  assert.deepEqual(await P.allLs(labPage), before);
+  const next = await heldWithGuard(ctx, labPage, failed.ls);
+  log(t, "close-during-init", { dbs: failed.dbs, marker: failed.marker, next: next.counts, kind: next.kind });
 });
 
 test("CP-c 다른 협력 legacy 문서가 lease를 쥔 채 전환: 초기화 0, 원문 그대로, 닫힌 세션은 되살리지 않고 새 문서로만 이어 감, 다른 문서는 계속 저장", async t => {

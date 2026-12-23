@@ -10,6 +10,8 @@
 - 기준본 재현: 33709a2 `deploy-d4`에서 전환 → rev 3 → DB·marker 외부 삭제 → 다음 시작 legacy, 세 칸 유실·경고 없음(`r10` 진단 줄).
 - CP R2-1 예약 LS 키 `sudoku.saveTransition`(G, `{format:1, epoch}`). `migrateSave`가 배타 lock·원본 대조 아래 **DB 생성 직전** G 부재 확인 → 기록 → 재독, 원본·marker 재확인. 검증 재개방 뒤·marker 기록 뒤에도 G·원본 대조. 실패 단계 `guard`는 초기화 전으로 분류해 새 시작 관측에 맡긴다(G가 남으면 hold). `inspectSaveStartup`은 marker·G·DB 모두 확정 부재만 legacy 후보, G·marker·head epoch 일치만 IDB 후보. `startSave` 재검증(D′ 복귀 포함)에 G 포함 → `transition-changed`. 구 D4 DB+marker에 G 없음은 hold(소급 기록 0). marker·schema·intent 형식 불변. 공개 산출물에 G 문자열 0 검사.
 - 표적: R10 G 생존 hold(첫 화면 프레임 0·쓰기 0·DB 재생성 0) / 대조군 DB·marker·G 모두 삭제 시 legacy 조용히 시작(탐지 한계 유지).
+- CP R2-2 복구 파일 version 2에 `transition`(G 원문·두 LS 표본 재확인·`transition-denied/partial/changed/absent/format`·epoch 대조) 추가. version 1 파일은 그대로 판독하되 R1 정리·재개는 G가 read인 파일만(새로 발급한 v2와 바이트 동일해야 하므로 v1로 우회 불가). R1 `localMatches`·`disk`·새 탭 fingerprint에 G 원문 포함, G 거부는 불일치. D′는 `startSave` 재검증의 `transition-changed`가 `AUTHORITY_CHANGED`로 새 쓰기 차단(접수된 head 트랜잭션은 기존 계약대로 완료될 수 있음). 전환 화면은 G 기록 단계에서 멈춘 경우 "다른 저장 자료"라 하지 않는다.
+- 기존 시험 기대 변경(완화 아님): 초기화 중단(M1~M4·취소·탭 종료·초기화 중 quota)의 다음 시작 legacy → **hold**(G가 남아 R10과 구분 불가, 승인된 계약). 전환 뒤 LS 비교는 marker와 같은 epoch의 G 한 키 추가를 명시 단언. `recovery-d1.seed`는 완료 전환을 모델링하므로 G 포함(구 D4는 `guard:false`).
 
 ## SAVE-01D4-R1 · [증거 한도와 재개](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#2-r1--증거-한도에서-진행-보존과-재개)
 
