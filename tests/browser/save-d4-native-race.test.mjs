@@ -7,6 +7,7 @@
 // M5: 검증과 marker 쓰기 사이에서 실제로 브라우저 프로세스를 죽이고(SIGKILL) 같은 프로필로 다시 띄운다. DB·marker 상태를 직접 만들지 않는다.
 // 원자료: D4-NATIVE 줄(docs/evidence/save-01d4/), 결과: docs/SAVE_01D4_DESIGN.md §14
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { nativeD4Suite } from "./helpers/native-d4.mjs";
 import {
@@ -28,6 +29,7 @@ import {
 } from "./helpers/native-d4-flow.mjs";
 
 const suite = nativeD4Suite("save-d4-native-race");
+const TRANSITION = "sudoku.saveTransition";
 const MARKER = "sudoku.saveAuthority";
 
 /** localStorage 전체(키 목록 + 정확한 원문, sudoku.* 밖 포함) */
@@ -218,6 +220,7 @@ const settleAll = (doc, from) =>
 const COMBOS = {
   "guard(같은 판, 다른 탭 commit이 먼저)": { blocker: "peer-head" },
   "다른 키(head·revision만 오름)": { blocker: "peer-settings" },
+  "G 다름(away 중 변경)": { blocker: "seed", change: "transition" },
   "marker 다름(away 중 변경)": { blocker: "seed", change: "marker" },
   "legacy 원문(migration-source 불일치, away 중 변경)": { blocker: "seed", change: "legacy" },
 };
@@ -225,11 +228,23 @@ const COMBOS = {
 for (const [name, spec] of Object.entries(COMBOS))
   test(`CP-b D′ + ${name}: 접수된 head 트랜잭션의 계속만 있고(새 prepare·head 0), 다른 탭 변경을 덮어쓰지 않으며, 결과를 operation ID로 대조`, async t => {
     const run = await suite.start(t);
-    // marker·legacy 조합에는 B를 열지 않는다: A가 BFCache에 있는 동안 B가 storage 이벤트로 IDB를 읽으면 그 읽기가 A의 막힌 요청 뒤에 줄을 서고,
+    // G·marker·legacy 조합에는 B를 열지 않는다: A가 BFCache에 있는 동안 B가 storage 이벤트로 IDB를 읽으면 그 읽기가 A의 막힌 요청 뒤에 줄을 서고,
     // Chromium은 다른 연결을 막는 A를 내보낸다(관측: notRestoredReasons masked) — 그 경로는 위 내보냄 시험이 다룬다
     const { seed, a, b } = await twoIdbTabs(run, `dprime-${spec.blocker}-${spec.change ?? ""}`, {
       peer: spec.blocker !== "seed",
     });
+    if (spec.change === "transition") {
+      const html = suite.env.html;
+      const raw = html.slice(html.lastIndexOf("<script>") + 8, html.lastIndexOf("</script>"));
+      const expected = createHash("sha256").update(raw).digest("hex");
+      const actual = await a.eval(async () => {
+        const text = Array.from(document.scripts).at(-1).textContent;
+        const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+      });
+      assert.equal(actual, expected, "계측 후에도 실행한 D4 본문은 빌드와 동일");
+      evidence(t, "native-script", { expected, actual });
+    }
     const base = (await db(seed)).head;
     let peerCell = null;
     const blocker =
@@ -248,12 +263,15 @@ for (const [name, spec] of Object.entries(COMBOS))
     const away = async awayDoc => {
       if (!spec.change) return;
       lsBeforeChange = await allLs(awayDoc);
-      if (spec.change === "marker")
-        injected = await awayDoc.eval(m => {
-          const text = JSON.stringify({ format: 1, epoch: "11111111-1111-4111-8111-111111111111" });
-          localStorage.setItem(m, text);
-          return text;
-        }, MARKER);
+      if (spec.change === "marker" || spec.change === "transition")
+        injected = await awayDoc.eval(
+          m => {
+            const text = JSON.stringify({ format: 1, epoch: "11111111-1111-4111-8111-111111111111" });
+            localStorage.setItem(m, text);
+            return text;
+          },
+          spec.change === "marker" ? MARKER : TRANSITION
+        );
       if (spec.change === "legacy")
         injected = await awayDoc.eval(() => {
           const g = JSON.parse(localStorage.getItem("sudoku.current"));
@@ -323,7 +341,7 @@ for (const [name, spec] of Object.entries(COMBOS))
       assert.notEqual(disk.head.raw["sudoku.settings"], base.raw["sudoku.settings"], "B의 설정 변경이 남는다");
     } else {
       // 막는 쪽이 시험대 탭이면 A의 계속은 실행된다(접수된 트랜잭션 — 임의로 끊지 않는다). 재검증은 그 뒤에 돈다
-      const key = spec.change === "marker" ? MARKER : "sudoku.current";
+      const key = spec.change === "marker" ? MARKER : spec.change === "transition" ? TRANSITION : "sudoku.current";
       // 외부 변경은 그 키 하나만 바꿨다(시험대 자신의 확인)
       assert.deepEqual(lsAfterChange.keys, lsBeforeChange.keys, "외부 변경 전후 키 목록");
       assert.deepEqual(
@@ -334,6 +352,7 @@ for (const [name, spec] of Object.entries(COMBOS))
       assert.equal(lsAfterChange.raw[key], injected);
       // 승인된 epoch: 숨기 전 marker·head·migration-source가 가리키던 epoch
       const approved = JSON.parse(lsBeforeChange.raw[MARKER]).epoch;
+      assert.equal(JSON.parse(lsBeforeChange.raw[TRANSITION]).epoch, approved);
       assert.equal(base.epoch, approved, "숨기 전 head의 epoch = marker");
       // (1) 접수된 트랜잭션의 계속: 대상 ID의 head·committed 기록 한 트랜잭션, 그 밖의 계속 쓰기 0
       const hide = index(whole, isEv("pagehide"));
@@ -378,7 +397,15 @@ for (const [name, spec] of Object.entries(COMBOS))
       const file = await recoveryFile(a);
       assert.equal(file.observedHead.data.epoch, approved);
       assert.equal(file.migrationSource.data.epoch, approved);
-      if (spec.change === "marker") {
+      if (spec.change === "transition") {
+        assert.equal(file.transition.data.text, injected);
+        assert.equal(file.transition.verification, "mismatch");
+        assert.equal(file.transition.problem, "epoch-mismatch");
+        assert.equal(file.marker.data.text, lsBeforeChange.raw[MARKER]);
+        assert.equal(file.marker.verification, "structural-only");
+        assert.equal(file.legacy.data.recheck.state, "same");
+        assert.deepEqual(file.legacy.data.raw, file.migrationSource.data.raw);
+      } else if (spec.change === "marker") {
         assert.equal(file.marker.data.text, injected, "문서가 읽은 marker = 외부 변경");
         assert.equal(file.marker.verification, "mismatch");
         assert.equal(file.marker.problem, "epoch-mismatch", "marker epoch ≠ head·source epoch");
@@ -431,7 +458,7 @@ for (const [name, spec] of Object.entries(COMBOS))
         ).length,
       };
       assert.equal(freshStart.screen, "hold");
-      assert.equal(freshStart.reason, spec.change === "marker" ? "startup-evidence" : "late-legacy");
+      assert.equal(freshStart.reason, spec.change === "legacy" ? "late-legacy" : "startup-evidence");
       assert.equal(freshStart.writes, 0);
       assert.deepEqual(await allLs(seed), lsAfterChange, "새 문서 뒤에도 localStorage 그대로");
       Object.assign(out, {
@@ -442,9 +469,11 @@ for (const [name, spec] of Object.entries(COMBOS))
         afterRevalidation: afterCheck.map(w => w.replace(target, "target")),
         failed: { title: failed.title, actions: failed.actions },
         recovery:
-          spec.change === "marker"
-            ? { marker: `${file.marker.verification}/${file.marker.problem}` }
-            : { legacy: "differs-from-source", marker: file.marker.verification },
+          spec.change === "transition"
+            ? { transition: file.transition.problem }
+            : spec.change === "marker"
+              ? { marker: `${file.marker.verification}/${file.marker.problem}` }
+              : { legacy: "differs-from-source", marker: file.marker.verification },
         freshStart,
       });
     }
@@ -455,6 +484,7 @@ test("CP-b D′ + 다른 탭 쓰기가 A의 BFCache 동안 진행: Chromium이 A
   const run = await suite.start(t);
   const { seed, a, b } = await twoIdbTabs(run, "dprime-evict");
   const base = (await db(seed)).head;
+  const originalLs = await allLs(seed);
   let peerCell = null;
   const { target } = await aInDprime(a, async () => {
     peerCell = await peerHeadInFlight(b);
@@ -484,7 +514,23 @@ test("CP-b D′ + 다른 탭 쓰기가 A의 BFCache 동안 진행: Chromium이 A
   if (fresh) {
     await fresh.eval(() => window.__until(() => ["menu", "hold"].includes(document.body.dataset.screen), 15_000));
     out.freshScreen = await fresh.eval(() => document.body.dataset.screen);
-    out.freshWrites = (await since(fresh, 0)).filter(e => ["idb:put", "idb:add", "idb:delete"].includes(e.kind)).length;
+    assert.notEqual(fresh.id, a.id);
+    assert.equal(out.navigation, "back_forward");
+    await pause(fresh, 800);
+    const writes = (await since(fresh, 0)).filter(
+      e => /^ls:/.test(e.kind) || ["idb:put", "idb:add", "idb:delete"].includes(e.kind)
+    );
+    out.freshWrites = writes.map(e => [e.kind, e.detail.key, e.detail.state]);
+    const own = new Set();
+    for (const e of writes) {
+      assert.equal(e.detail.key, "intent", "새 문서는 자기 시작 정산만");
+      assert.notEqual(e.detail.id, target);
+      if (e.kind === "idb:put" && e.detail.state === "pending") own.add(e.detail.id);
+      assert.ok(own.has(e.detail.id));
+      assert.ok(e.kind === "idb:delete" || (e.kind === "idb:put" && ["pending", "noop"].includes(e.detail.state)));
+    }
+    assert.deepEqual(await allLs(seed), originalLs);
+    assert.deepEqual((await db(seed)).head, disk.head);
   }
   evidence(t, "cp-b-evicted", out);
   assert.equal(out.peerKept, true, "B의 입력이 head에 남아 있다");
@@ -594,12 +640,21 @@ test("CP-d M5 실제 문서 종료(검증 뒤·marker 쓰기 전 브라우저 �
   assert.equal(afterKill.ls["sudoku.current"], lsBefore["sudoku.current"], "legacy 원문 그대로");
   const disk = await db(first);
   assert.equal(disk.head.rev.n, 0);
+  const transition = afterKill.ls[TRANSITION] ?? null;
+  // LS가 종료 전에 디스크에 반영된 경우와 아닌 경우를 구분한다. 어느 쪽도 marker 없이 재개할 수 없다.
+  if (transition !== null) assert.deepEqual(JSON.parse(transition), { format: 1, epoch: disk.head.epoch });
+  assert.equal(log.filter(e => e.kind === "ls:setItem" && e.detail === TRANSITION).length, 1);
   assert.equal(disk.source.raw["sudoku.current"], lsBefore["sudoku.current"], "migration-source = legacy 원문");
   const starts = [];
   let page = first;
+  // A restarted browser may also open the old index URL. Match the requested visits to this tab.
+  const visit = await first.eval(() => crypto.randomUUID());
   for (let n = 0; n < 2; n++) {
-    await page.leave(n === 0 ? "assign" : "reload", n === 0 ? "/index.html" : undefined);
-    const doc = await run.doc("/index.html");
+    await page.leave(n === 0 ? "assign" : "reload", n === 0 ? "/peer.html?visit=" + visit : undefined);
+    const doc = await run.doc("/peer.html");
+    assert.notEqual(doc.id, page.id);
+    assert.equal(await doc.eval(() => new URL(location.href).searchParams.get("visit")), visit);
+    assert.equal(doc.hello.navigation, n === 0 ? "navigate" : "reload");
     await doc.eval(() => window.__until(() => ["menu", "hold"].includes(document.body.dataset.screen), 15_000));
     await pause(doc, 800);
     const events = await since(doc, 0);
@@ -616,6 +671,7 @@ test("CP-d M5 실제 문서 종료(검증 뒤·marker 쓰기 전 브라우저 �
       return Boolean(document.querySelector("#save-status-recovery"));
     });
     starts.push({
+      navigation: doc.hello.navigation,
       screen,
       reason,
       writes: writes.length,
@@ -632,5 +688,9 @@ test("CP-d M5 실제 문서 종료(검증 뒤·marker 쓰기 전 브라우저 �
   const end = { ls: await lsRaw(page), disk: await db(page) };
   assert.deepEqual(end.ls, afterKill.ls);
   assert.deepEqual(end.disk, disk);
-  evidence(t, "m5", { stages, afterKill: { marker: afterKill.ls[MARKER] ?? null, dbs: afterKill.dbs }, starts });
+  evidence(t, "m5", {
+    stages,
+    afterKill: { transition, marker: afterKill.ls[MARKER] ?? null, dbs: afterKill.dbs },
+    starts,
+  });
 });

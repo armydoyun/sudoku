@@ -1,0 +1,171 @@
+R1 js/app/save-review.js ' || text !== issued' -> '' sha256 6f175965429fd1b9ef8da382bd23f591de445559ddf31da8a7bf2406b5358bd1
+mutated 6f175965429fd1b9ef8da382bd23f591de445559ddf31da8a7bf2406b5358bd1 ['node', '--test', '--test-name-pattern=R1 원본 파일만 허용', 'tests/browser/save-d4-faults.test.mjs'] 1
+restored 5766654a336ae56a80e7d40a08afc99c30dde0d7209c22c1462bf37e5c1c8f38 ['node', '--test', '--test-name-pattern=R1 원본 파일만 허용', 'tests/browser/save-d4-faults.test.mjs'] 0
+R2 js/app/save-startup.js 'transition.state === "absent" && ' -> '' sha256 e55a4c29d53c9c0be9edfb90a24d80a824eb871ab156e410e53d380346c1e0d9
+mutated e55a4c29d53c9c0be9edfb90a24d80a824eb871ab156e410e53d380346c1e0d9 ['node', '--test', '--test-name-pattern=R10.*G 생존', 'tests/browser/save-d4-faults.test.mjs'] 1
+restored 3b68fbf3fe960c6876ff15f127dcae434d6358bf4a900269175c27d4237e9f02 ['node', '--test', '--test-name-pattern=R10.*G 생존', 'tests/browser/save-d4-faults.test.mjs'] 0
+R3 tools/sw-r3.js 'await online(file, event.request.url)' -> 'await fetch(event.request)' sha256 92a1df80a30f767833387660d05ea8e226d8db73599ea4244d72df3d7762bba3
+mutated 92a1df80a30f767833387660d05ea8e226d8db73599ea4244d72df3d7762bba3 ['node', '--test', '--test-name-pattern=R3 controlled navigation', 'tests/browser/save-r3.test.mjs'] 1
+restored 37d89ef552b43b9f9546927617b1ea31a4873b288028b90dee7403b4d338d89f ['node', '--test', '--test-name-pattern=R3 controlled navigation', 'tests/browser/save-r3.test.mjs'] 0
+Dprime js/app/save-entry.js 'if (transition.state !== "present" || transition.epoch !== epoch) fail("transition-changed");' -> '' sha256 e22d70a7c49168aa9d1af37d29ded4c5a4ee0bc02055ffe31538c12fda2306e5
+mutated e22d70a7c49168aa9d1af37d29ded4c5a4ee0bc02055ffe31538c12fda2306e5 ['node', '--test', '--test-name-pattern=G 다름', 'tests/browser/save-d4-native-race.test.mjs'] 1
+restored 063fee61ef48e1eb8ad7d43c278d52a09669322bd37e8161a7c4b0bde217fb5b ['node', '--test', '--test-name-pattern=G 다름', 'tests/browser/save-d4-native-race.test.mjs'] 0
+✖ R1 원본 파일만 허용 · 확인 취소 · revoke와 삭제 분리 · 보존과 새 세션 (5705.22647ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6978.837928
+
+✖ failing tests:
+
+test at tests/browser/save-d4-faults.test.mjs:757:1
+✖ R1 원본 파일만 허용 · 확인 취소 · revoke와 삭제 분리 · 보존과 새 세션 (5705.22647ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  256 !== 0
+
+      at TestContext.<anonymous> (file:///workspace/v/isolated/tests/browser/save-d4-faults.test.mjs:791:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 256,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+✔ R1 원본 파일만 허용 · 확인 취소 · revoke와 삭제 분리 · 보존과 새 세션 (7943.449381ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9212.343292
+✖ R10(R2 G 생존): IDB 전환 뒤 진행을 저장하고 DB와 marker가 함께 외부 삭제돼도 G가 남으면 판 표시 전 hold — 옛 판 첫 프레임·LS 쓰기·DB 재생성 0 (4286.479669ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5058.636001
+
+✖ failing tests:
+
+test at tests/browser/save-d4-faults.test.mjs:555:1
+✖ R10(R2 G 생존): IDB 전환 뒤 진행을 저장하고 DB와 marker가 함께 외부 삭제돼도 G가 남으면 판 표시 전 hold — 옛 판 첫 프레임·LS 쓰기·DB 재생성 0 (4286.479669ms)
+  AssertionError [ERR_ASSERTION]: 옛 LS로 시작하지 않는다
+
+  'menu' !== 'hold'
+
+      at TestContext.<anonymous> (file:///workspace/v/isolated/tests/browser/save-d4-faults.test.mjs:561:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'menu',
+    expected: 'hold',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+✔ R10(R2 G 생존): IDB 전환 뒤 진행을 저장하고 DB와 marker가 함께 외부 삭제돼도 G가 남으면 판 표시 전 hold — 옛 판 첫 프레임·LS 쓰기·DB 재생성 0 (5609.045847ms)
+ℹ D4-FAULT {"name":"r10-guard","idbRev":3,"screen":"hold","reason":"startup-evidence","writes":0,"lsKeys":["sudoku.current","sudoku.saveTransition"],"databases":0}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6693.712018
+✖ R3 controlled navigation rejects 200 old HTML, 500 and offline partial/empty cache (6154.588106ms)
+ℹ {"screen":"menu","caches":["sudoku-r3:http://127.0.0.1:41667/app/:AI5hC2bTVkUbvpQneOpOhgwJ78uGTI2YHaFeQga3/Bc="],"trace":[{"kind":"screen","detail":"starting","at":262},{"kind":"screen","detail":"menu","at":458}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:41667/app/:AI5hC2bTVkUbvpQneOpOhgwJ78uGTI2YHaFeQga3/Bc="],"trace":[{"kind":"screen","detail":"starting","at":37},{"kind":"screen","detail":"menu","at":134}]}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6759.006602
+
+✖ failing tests:
+
+test at tests/browser/save-r3.test.mjs:190:1
+✖ R3 controlled navigation rejects 200 old HTML, 500 and offline partial/empty cache (6154.588106ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + '989e374e57e7fafd998bbbce9985c5083d8ea4977f5a93ffe0e87e6dff1905e0'
+  - 'e64065498a32d0763883660ad115779d1523fc06adce48a11ec44e746fef0932'
+
+      at check (file:///workspace/v/isolated/tests/browser/save-r3.test.mjs:204:12)
+      at async TestContext.<anonymous> (file:///workspace/v/isolated/tests/browser/save-r3.test.mjs:209:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '989e374e57e7fafd998bbbce9985c5083d8ea4977f5a93ffe0e87e6dff1905e0',
+    expected: 'e64065498a32d0763883660ad115779d1523fc06adce48a11ec44e746fef0932',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+✔ R3 controlled navigation rejects 200 old HTML, 500 and offline partial/empty cache (8578.76335ms)
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:40861/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":122},{"kind":"screen","detail":"menu","at":470}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:40861/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k="],"trace":[{"kind":"screen","detail":"starting","at":63},{"kind":"screen","detail":"menu","at":126}]}
+ℹ {"screen":"menu","controller":"activated","active":"activated","caches":["sudoku-r3:http://127.0.0.1:40861/app/:YLZ8Bsc3H561tXWqOm9Cj5JkpBRyzFfRsNw8JwM2p7k=","sudoku-r3:http://127.0.0.1:40861/other/:old"],"trace":[{"kind":"screen","detail":"starting","at":34},{"kind":"screen","detail":"menu","at":124}]}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9407.116737
+✖ CP-b D′ + G 다름(away 중 변경): 접수된 head 트랜잭션의 계속만 있고(새 prepare·head 0), 다른 탭 변경을 덮어쓰지 않으며, 결과를 operation ID로 대조 (4139.588375ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5575.105825
+
+✖ failing tests:
+
+test at tests/browser/save-d4-native-race.test.mjs:228:3
+✖ CP-b D′ + G 다름(away 중 변경): 접수된 head 트랜잭션의 계속만 있고(새 prepare·head 0), 다른 탭 변경을 덮어쓰지 않으며, 결과를 operation ID로 대조 (4139.588375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  '저장 안 됨' !== '저장 멈춤'
+
+      at TestContext.<anonymous> (file:///workspace/v/isolated/tests/browser/save-d4-native-race.test.mjs:378:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '저장 안 됨',
+    expected: '저장 멈춤',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+✔ CP-b D′ + G 다름(away 중 변경): 접수된 head 트랜잭션의 계속만 있고(새 prepare·head 0), 다른 탭 변경을 덮어쓰지 않으며, 결과를 operation ID로 대조 (6611.39143ms)
+ℹ D4-NATIVE {"name":"cp-b","combo":"G 다름(away 중 변경)","nature":"D′: head 요청이 다른 연결의 쓰기 트랜잭션 뒤에 막힌 채 BFCache 왕복, 돌아온 뒤 막힘이 풀림","blocker":"seed","continued":["put:head","put:intent:committed"],"fresh":["delete:intent"],"order":["prepare:complete","head:complete","revalidate:complete","cleanup:complete"],"tx":{"targetHeadTx":14,"headTxEnds":["complete"]},"landed":true,"targetRecord":"absent","head":{"rev":2,"from":1},"alert":"저장 멈춤","actions":["save-status-recovery","save-status-recovery-cancel","save-status-reload","save-status-close"],"afterRecheck":{"alert":"저장 멈춤","writes":0},"approved":"6ad416a0-e8d1-4fe1-a9c2-9b589fa71996","receipt":"target","rev":2,"continuedWrites":["put:head::","put:intent:b8b1c21e-461c-458b-b44f-71556710e5a4:committed"],"afterRevalidation":["idb:delete:intent:target"],"failed":{"title":"저장 자료가 서로 달라서 저장을 멈췄어요","actions":["save-status-recovery","save-status-recovery-cancel","save-status-reload","save-status-close"]},"recovery":{"transition":"epoch-mismatch"},"freshStart":{"screen":"hold","reason":"startup-evidence","writes":0}}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8389.012628

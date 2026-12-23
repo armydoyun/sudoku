@@ -327,6 +327,7 @@ for (const [name, change, expect] of [
     () => localStorage.setItem("sudoku.saveAuthority", JSON.stringify({ format: 1, epoch: crypto.randomUUID() })),
     "mismatch",
   ],
+  ["G", () => localStorage.removeItem("sudoku.saveTransition"), "mismatch"],
   // 전환 원본(migration-source)과 옛 원문이 어긋나게 된다(late-legacy): 옛 저장 키를 바꾼다
   ["migration-source", () => localStorage.setItem("sudoku.current", "late legacy write"), "mismatch"],
 ])
