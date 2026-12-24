@@ -19,6 +19,25 @@ const storedKeys = () => {
 const list = value => (Array.isArray(value) ? value : []);
 
 /**
+ * 옛 저장소(localStorage)의 백업 데이터. 즐겨찾기·이력은 시작할 때 읽지 않아(고칠 때만 원문을 따로 남긴다) 손상돼도 sudoku.unreadable에
+ * 없다 — 그 원문을 이 파일의 읽지 못한 원문 목록에만 더한다. 저장소에는 쓰지 않으므로 이 기기에 남겨 둔 원문은 밀려나지 않는다.
+ * 파일의 목록은 20개로 자르지 않고, 더한 것을 앞에 둔다(가져올 때 한도를 넘으면 앞에서부터 빠진다)
+ * @param {import("./idb-store.js").SessionStore} store
+ */
+const legacyData = store => {
+  /** @type {Record<string, unknown>} */
+  const data = Object.fromEntries(storedKeys().map(key => [key, store.read(key).value]));
+  const kept = data[KEYS.unreadable];
+  const broken = [KEYS.favorites, KEYS.history, KEYS.unreadable].flatMap(key => {
+    const { state, text } = store.read(key);
+    const lost = state === "corrupt" || (key === KEYS.unreadable && state === "ok" && !Array.isArray(kept));
+    return lost && !list(kept).some(e => e?.key === key && e.text === text) ? [{ key, reason: "json", text }] : [];
+  });
+  if (broken.length) data[KEYS.unreadable] = [...broken, ...list(kept)];
+  return data;
+};
+
+/**
  * 마지막으로 확인한 head에서 읽는 경우나 미확정 완료를 재생할 수 없는 경우 complete가 false다.
  * @param {import("./idb-store.js").SessionStore} store
  * @param {(data: Record<string, unknown>) => void} overlay
@@ -51,7 +70,7 @@ export const snapshotBackup = async (store, overlay) => {
     if (retained.length) data[KEYS.unreadable] = retained;
     return { backup: finish(data), complete: complete && !store.held };
   }
-  const snapshot = () => finish(Object.fromEntries(storedKeys().map(key => [key, store.read(key).value])));
+  const snapshot = () => finish(legacyData(store));
   const { value } = await store.transaction(() => ({ writes: {}, value: snapshot() }));
   return { backup: value ?? snapshot(), complete: value !== null };
 };
@@ -98,7 +117,8 @@ export const restoreBackup = async (store, data, onRestored) => {
         if (isBackupKey(key) && (store.kind !== "idb" || key !== KEYS.unreadable)) writes[key] = value;
       }
       if (store.kind === "idb") return { writes, mergeUnreadable: list(data[KEYS.unreadable]), value: true };
-      const merged = [...list(read(KEYS.unreadable).value), ...list(data[KEYS.unreadable])];
+      // 한도를 넘으면 앞에서부터 빠진다: 백업의 원문은 파일에 남으므로, 다른 사본이 없는 이 기기의 원문을 뒤에 두어 지킨다
+      const merged = [...list(data[KEYS.unreadable]), ...list(read(KEYS.unreadable).value)];
       const unique = [...new Map(merged.map(e => [JSON.stringify(e), e])).values()];
       writes[KEYS.unreadable] = unique.length ? unique.slice(-UNREADABLE_KEEP) : null;
       return { writes, value: true };
