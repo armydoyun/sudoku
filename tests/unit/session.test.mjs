@@ -10,7 +10,7 @@ import { createPracticeSlots, practiceKey } from "../../js/app/practice-slots.js
 import { createCompletion } from "../../js/app/completion.js";
 import { createSession } from "../../js/app/session.js";
 import { normalizeSettings } from "../../js/app/settings.js";
-import { createGame, place, restoreGame, serializeGame } from "../../js/core/game.js";
+import { createGame, hasProgress, place, restartGame, restoreGame, serializeGame } from "../../js/core/game.js";
 import { createPractice } from "../../js/core/practice.js";
 import { normalizeHistory } from "../../js/core/ledger.js";
 import { normalizeRecords } from "../../js/core/records.js";
@@ -287,6 +287,115 @@ test("지우기·다시 시작: 지운 판은 다시 저장되지 않고, 다시
   session.persistGame(g);
   await flush();
   assert.equal(area.data.has(KEYS.current), false, "지운 판은 화면을 떠나며 되살아나지 않는다");
+});
+
+test("명시적 보관(4-3): 고정·직접 보관·직접 입력한 판은 진행 흔적이 없어도 다른 판을 열 때 보관함에 남고, 일반 번호 판은 버린다", async () => {
+  const custom = () => {
+    const g = plain("a-custom");
+    g.custom = true;
+    return g;
+  };
+  /** @type {[string, () => Game, (session: ReturnType<typeof openTab>["session"], g: Game) => Promise<unknown>, boolean][]} */
+  const cases = [
+    ["일반 번호 판", plain, async () => {}, false],
+    ["고정", plain, (session, g) => session.pinGame(g, true), true],
+    [
+      "고정했다가 풂",
+      plain,
+      async (session, g) => {
+        await session.pinGame(g, true);
+        await session.pinGame(g, false);
+      },
+      false,
+    ],
+    ["보관하고 메뉴로", plain, (session, g) => session.keepCurrent(g), true],
+    ["직접 입력", custom, async () => {}, true],
+    ["직접 입력을 처음부터 다시", custom, (session, g) => session.restart(g), true],
+    [
+      "직접 입력이 실수 제한에 걸린 뒤",
+      custom,
+      async (session, g) => {
+        touched(g);
+        session.persistGame(g);
+        await flush();
+        restartGame(g); // 화면(js/ui/game.js fail)이 판을 처음으로 되돌리고 알린 뒤 저장한다
+        session.failedAttempt(g);
+        session.persistGame(g);
+        await flush();
+      },
+      true,
+    ],
+  ];
+  for (const [name, make, act, want] of cases) {
+    const area = shared();
+    const { session } = openTab(area);
+    const g = make();
+    assert.equal(await session.activate(g, { wanted: always }), g);
+    await act(session, g);
+    assert.equal(hasProgress(g), false, `${name}: 진행 흔적은 없다`);
+    await session.activate(other(), { wanted: always });
+    const ids = (/** @type {{ attemptId?: string }[] | null} */ list) => (list ?? []).map(x => x.attemptId);
+    assert.deepEqual(ids(stored(area, KEYS.library)), want ? [g.attemptId] : [], name);
+    assert.deepEqual(ids(session.archived()), want ? [g.attemptId] : [], name);
+    if (!want) continue;
+    // 새로 고친 뒤 다시 열었다가 또 다른 판을 열어도 남고, 지우면 되살아나지 않는다
+    const again = openTab(area, "B").session;
+    const back = /** @type {Game} */ (again.archived()[0]);
+    assert.equal(back.puzzle.join(""), g.puzzle.join(""), name);
+    await again.activate(back, { wanted: always });
+    await again.activate(other("a-other-2"), { wanted: always });
+    assert.deepEqual(ids(stored(area, KEYS.library)), [g.attemptId], `${name}: 다시 열었다 떠나도 남는다`);
+    assert.equal(await again.deleteSaved(again.archived()[0]), true);
+    await again.activate(
+      fresh("third", () => createGame(78, "easy"), "a-third"),
+      { wanted: always }
+    );
+    assert.deepEqual(ids(stored(area, KEYS.library)), [], `${name}: 지운 판은 되살아나지 않는다`);
+  }
+});
+
+test("명시적 보관(4-3): 현재 칸에서 지운 판은 다른 판을 열어도 되살아나지 않고, 보관을 쓰지 못하면 표시를 되돌리고 판을 바꾸지 않는다", async () => {
+  const area = shared();
+  const { session } = openTab(area);
+  const g = plain();
+  await session.activate(g, { wanted: always });
+  assert.equal(await session.pinGame(g, true), true);
+  assert.equal(await session.keepCurrent(g), true);
+  assert.equal(await session.discard(g), true);
+  session.persistGame(g);
+  await flush();
+  await session.activate(other(), { wanted: always });
+  assert.equal(area.data.has(KEYS.library), false, "지운 판은 고정·보관했어도 돌아오지 않는다");
+
+  const next = plain("a-next");
+  await session.activate(next, { wanted: always });
+  area.failing = true;
+  assert.equal(await session.keepCurrent(next), false);
+  assert.equal(next.kept, undefined, "저장하지 못한 보관은 표시하지 않는다");
+  area.failing = false;
+  assert.equal(await session.keepCurrent(next), true);
+  const before = new Map(area.data);
+  area.failing = true;
+  assert.equal(
+    await session.activate(other("a-other-2"), { wanted: always }),
+    null,
+    "보관함에 넣지 못하면 열지 않는다"
+  );
+  assert.deepEqual(area.data, before);
+  assert.equal(session.saved(), next);
+});
+
+test("명시적 보관(4-3): 진행 흔적이 없는 판이 보관함에 있는 같은 판의 진행을 덮지 않는다", async () => {
+  const progress = touched(plain("a-progress"));
+  const blank = plain("a-blank");
+  blank.pinned = true;
+  const area = shared({ [KEYS.current]: serializeGame(blank), [KEYS.library]: [serializeGame(progress)] });
+  const { session } = openTab(area);
+  await session.activate(other(), { wanted: always });
+  assert.deepEqual(
+    session.archived().map(x => x.attemptId),
+    ["a-progress"]
+  );
 });
 
 test("완료 재시도: 오늘 날짜는 다시 시도할 때마다 새로 읽고, 완료 시각은 처음 값을 쓴다(자정을 넘긴 일일)", async () => {

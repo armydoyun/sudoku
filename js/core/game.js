@@ -70,6 +70,7 @@ import { createGrid } from "./logic/grid.js";
  *   view?: PlayView,
  *   lastPlayedAt?: number,
  *   pinned?: boolean,
+ *   kept?: boolean,
  * }} Game
  *   rating: 생성기가 잰 난이도(가장 어려운 해법의 등급·점수)
  *   notes: 칸마다 남겨 둔 후보 메모 의도(비트 d-1이 켜져 있으면 숫자 d). 숫자가 있는 칸의 메모는 보이지 않을 뿐 남아 있다
@@ -86,6 +87,7 @@ import { createGrid } from "./logic/grid.js";
  *   view: 마지막 탐색 맥락(화면이 저장할 때 적는다). 처음 만든 판에는 없다
  *   lastPlayedAt: 마지막으로 플레이·편집·보관한 때(ms, 앱이 시계를 준다 — 보관함 정렬용). 없던 예전 판에는 없다(미상)
  *   pinned: 보관함 맨 위에 고정했는가(S08 4-4). 완료 즐겨찾기와는 별개
+ *   kept: 사용자가 "보관하고 메뉴로"로 직접 보관했는가(4-3). 진행 흔적이 없어도 다른 판을 열 때 버리지 않는다
  *   colors: 칸마다 색칠(0 없음, 1~COLORS)
  */
 
@@ -607,7 +609,7 @@ export const hasMoves = game =>
 export const KEEP_ELAPSED_MS = 30_000;
 
 /**
- * 보관할 만한 판인가: 다른 판으로 바꿀 때 이 판을 보관함에 넣을지, 받은 링크를 바로 열지 정한다(설계 §4-2).
+ * 진행 흔적이 있는 판인가: 받은 링크를 바로 열지, 처음부터 다시 하기 전에 확인할지 정한다(설계 §4-2). 보관 여부는 worthKeeping.
  * 되돌리기 기록·색칠·체크포인트, 힌트를 본 판, 30초 이상 들여다본 판, 기록이 없어도 판·메모가 처음과 다른 판(손상·정리된 기록 보호).
  * 연속 완료를 끊을지는 hasMoves가 따로 정한다(시간·힌트·색칠만으로는 끊지 않는다)
  * @param {Game} game
@@ -622,6 +624,13 @@ export const hasProgress = game =>
   game.board.some((d, i) => d !== game.puzzle[i]) ||
   // 해법 연습은 시작 후보를 메모로 적고 시작한다 — 일반 판만 메모 작성 여부를 본다
   (!game.practice && game.noteDefined.some(Boolean));
+
+/**
+ * 다른 판을 열 때 보관함에 남길 판인가: 진행 흔적이 있거나, 흔적이 없어도 사용자가 고정했거나 직접 보관했거나(4-3)
+ * 직접 입력한 판(번호가 없어 버리면 다시 만들 수 없다). 그 밖의 손대지 않은 번호·일일 판은 쌓지 않는다
+ * @param {Game} game
+ */
+export const worthKeeping = game => hasProgress(game) || game.custom || Boolean(game.pinned) || Boolean(game.kept);
 
 /**
  * 숫자마다 판에 놓인 칸(주어진 칸 포함, 맞고 틀림은 따지지 않는다). 숫자 현황 줄이 쓴다.
@@ -684,6 +693,7 @@ export const serializeGame = game => ({
   ...(game.view ? { view: { ...game.view, selection: game.view.selection.slice() } } : {}),
   ...(game.lastPlayedAt ? { lastPlayedAt: game.lastPlayedAt } : {}),
   ...(game.pinned ? { pinned: true } : {}),
+  ...(game.kept ? { kept: true } : {}),
 });
 
 const VIEW_MODES = /** @type {const} */ (["value", "note", "color"]);
@@ -918,6 +928,7 @@ export const restoreGame = (raw, difficulties) => {
   if (view) game.view = view;
   if (Number.isFinite(r.lastPlayedAt) && r.lastPlayedAt > 0) game.lastPlayedAt = Math.round(r.lastPlayedAt);
   if (r.pinned === true) game.pinned = true;
+  if (r.kept === true) game.kept = true;
   return game;
 };
 
