@@ -254,6 +254,8 @@ node tools/hint-explanation-baseline.mjs diff --base /tmp/base/js/core/hint-expl
 | 사례 | 바뀐 부분 | 이유 |
 | --- | --- | --- |
 | `practice/unique-rectangle-2#0` · `generated/unique-rectangle-2@1` | `brief`·`refs` | 2형 요약이 추가 후보가 없는 바닥 두 칸까지 "추가 후보가 들어가야" 하는 칸으로 말했다. 지붕 두 칸만 말하게 고쳤다 |
+| 유니크 렉탱글 1~6형·히든 렉탱글 전부 36개(`practice/…#0..3` 28 · `generated/…@1` 7 · `teaching/523658/022`) | `refs` | 문장은 그대로다. "…은 두 후보만 남아 있어요. **이 칸들**을 바닥"의 링크가 사각형 네 칸을 모두 짚었다. 바로 앞에서 부른 바닥 칸만 짚게 고쳤다 |
+| 강제 네트 요약 6개(`practice/forcing-net#0`·`#2`, `easter/011`·`012`, `synthetic/forcing-with-net`, 민감도 `synthetic/variant/forcing-net/split-without-evidence`) | `refs` | 문장은 그대로다. "5행 8열에 남은 후보는 2·6뿐이에요. **이 칸**에는"의 링크가 처음 가정한 칸을 짚었다. 갈림 칸을 짚게 고쳤다 |
 
 ### 변이 시험(검출력) — 05A CP2, 기준 코드에 한 가지씩 바꾸고 `check` 뒤 되돌림
 

@@ -21,6 +21,37 @@ import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
  */
 
 /**
+ * 풀이기가 쓴 해법을 어려운 것부터(등급 → 점수, 둘 다 같으면 먼저 쓴 것부터). 모르는 해법 ID는 뺀다
+ * @param {Record<string, number> | null | undefined} counts
+ */
+const hardestFirst = counts =>
+  Object.entries(counts ?? {})
+    .map(([id, n]) => ({ id, t: ALL_TECHNIQUE_BY_ID[id], n }))
+    .filter(({ t }) => t)
+    .sort((a, b) => b.t.tier - a.t.tier || b.t.score - a.t.score);
+
+/**
+ * 결과 카드의 난이도 한 줄: 가장 어려운 해법 · 그 등급의 해법 횟수 · 난이도 점수.
+ * rating.hardest는 가장 높은 등급에서 "처음" 쓴 해법이라, 같은 등급에 점수가 더 높은 해법이 있으면 아래 풀이 요약의 첫 해법과 어긋난다.
+ * 그래서 쓴 횟수(counts)에서 고른다 — 이미 저장된 판도 바르게 보인다. counts가 없는 예전 판만 rating.hardest를 쓴다.
+ * 마스터의 hardest는 확장 해법 중 가장 어려운 것이고(생성용 해법이 더 어려울 수 있다), 횟수는 확장 해법을 쓴 횟수다 → "확장 해법"이라고 밝힌다
+ * @param {Pick<Game, "rating" | "difficulty">} game
+ */
+export const ratingLine = ({ rating, difficulty }) => {
+  if (!rating?.hardest) return "";
+  const master = difficulty === "master";
+  const hardest = (master ? null : hardestFirst(rating.counts)[0]?.t) ?? ALL_TECHNIQUE_BY_ID[rating.hardest];
+  if (!hardest) return "";
+  const tier = TIER_NAMES[hardest.tier];
+  return [
+    `가장 어려운 ${master ? "확장 " : ""}해법: ${hardest.name}(${tier})`,
+    // 같은 등급 안의 체감 차이: 그 등급의 해법이 몇 번 필요했나(기초 등급은 늘 많아서 뺀다)
+    ...(hardest.tier >= 2 && rating.hardCount ? [`${master ? "확장" : tier} 해법 ${rating.hardCount}번 필요`] : []),
+    `난이도 점수 ${rating.score}`,
+  ].join(" · ");
+};
+
+/**
  * 결과 카드의 풀이 요약(설계 §7-6): 이 판에 쓴 중급 이상 해법과 횟수(어려운 것부터 다섯 가지까지). 기초 해법만 썼으면 그렇게 말한다.
  * 집계 주체는 풀이기다(사용자가 쓴 해법이 아니다). 해법 이름은 공용 해법 상세로 이어지는 버튼이고, 열어 봐도 완료 기록은 그대로다.
  * 카운트가 없는 예전 판이나 모르는 해법 ID는 요약 없이 비운다
@@ -31,11 +62,9 @@ import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 export const renderTechniques = (container, counts, onOpen) => {
   container.replaceChildren();
   if (!counts) return;
-  const used = Object.entries(counts)
-    .map(([id, n]) => ({ id, t: ALL_TECHNIQUE_BY_ID[id], n }))
-    .filter(({ t }) => t);
+  const used = hardestFirst(counts);
   if (!used.length) return;
-  const hard = used.filter(({ t }) => t.tier >= 2).sort((a, b) => b.t.tier - a.t.tier || b.t.score - a.t.score);
+  const hard = used.filter(({ t }) => t.tier >= 2);
   if (!hard.length) {
     container.append("풀이기가 사용한 해법: 기초 해법만");
     return;
@@ -231,20 +260,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
         (game.hints ? ` · 힌트 ${game.hints}` : "");
       $("result-summary").textContent = summary(showMistakes);
       renderExtras(game, origin, showMistakes ? null : () => ($("result-summary").textContent = summary(true)));
-      const hardest = game.rating?.hardest ? ALL_TECHNIQUE_BY_ID[game.rating.hardest] : null;
-      // 마스터: 가장 어려운 해법은 힌트용 확장 해법이고, 횟수는 확장 해법을 쓴 횟수
-      const hardGroup = game.difficulty === "master" ? "확장" : hardest ? TIER_NAMES[hardest.tier] : "";
-      $("result-rating").textContent =
-        hardest && game.rating
-          ? [
-              `가장 어려운 해법: ${hardest.name}(${TIER_NAMES[hardest.tier]})`,
-              // 같은 등급 안의 체감 차이: 그 등급의 해법이 몇 번 필요했나(기초 등급은 늘 많아서 뺀다)
-              ...(hardest.tier >= 2 && game.rating.hardCount
-                ? [`${hardGroup} 해법 ${game.rating.hardCount}번 필요`]
-                : []),
-              `난이도 점수 ${game.rating.score}`,
-            ].join(" · ")
-          : "";
+      $("result-rating").textContent = ratingLine(game);
       renderTechniques($("result-techniques"), exercise ? null : game.rating?.counts, result.technique);
       $("result-achievements").textContent = achievements.length ? `새 업적: ${achievements.join(" · ")}` : "";
       const note = [];

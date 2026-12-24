@@ -10,7 +10,11 @@ import { makeStep } from "./step.js";
 /** @typedef {import("./grid.js").Grid} Grid */
 /** @typedef {import("./step.js").StepFilter} StepFilter */
 
-export const simpleColors = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
+/** 무리의 최소 칸 수: 링크 하나·둘짜리는 더 쉬운 해법이 처리한다 */
+const MIN_CELLS = 4;
+
+/** @param {Grid} g @param {StepFilter} [accept] @param {number} [minCells] 이보다 작은 무리는 보지 않는다 */
+export const simpleColors = (g, accept, minCells = MIN_CELLS) => {
   for (let d = 1; d <= 9; d++) {
     /** @type {Map<number, number[]>} */
     const adj = new Map();
@@ -33,7 +37,7 @@ export const simpleColors = (/** @type {Grid} */ g, /** @type {StepFilter} */ ac
           cluster.push(n);
         }
       }
-      if (cluster.length < 4) continue; // 링크 하나·둘짜리는 더 쉬운 해법이 처리한다
+      if (cluster.length < minCells) continue;
       const side = [0, 1].map(k => cluster.filter(c => color.get(c) === k));
       /** 두 색 후보와 강한 링크 선 @type {VisualParts} */
       const visual = {

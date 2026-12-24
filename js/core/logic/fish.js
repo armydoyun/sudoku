@@ -74,8 +74,12 @@ const makeFranken = (g, digit, bases, covers) => {
   });
 };
 
-/** 프랑켄 소드피시: 평행선 두 개와 상자 하나가 기준 또는 덮개에 놓인다. 각 쪽의 단위끼리는 겹치지 않는다. */
-export const frankenSwordfish = (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
+/**
+ * 프랑켄 소드피시: 평행선 두 개와 상자 하나가 기준 또는 덮개에 놓인다. 각 쪽의 단위끼리는 겹치지 않는다.
+ * loose: 덮개 셋이 모두 기준 상자를 지나는 모양(더 쉬운 교차 해법으로도 풀린다)까지 본다
+ * @param {Grid} g @param {StepFilter} [accept] @param {boolean} [loose]
+ */
+export const frankenSwordfish = (g, accept, loose = false) => {
   // 기존 기준 쪽의 상자 모양을 먼저 찾는다.
   for (const boxCovers of [false, true]) {
     for (let digit = 1; digit <= 9; digit++) {
@@ -109,8 +113,8 @@ export const frankenSwordfish = (/** @type {Grid} */ g, /** @type {StepFilter} *
             const disjoint = lines.filter(({ unit }) => !boxCells.some(cell => UNITS[unit].includes(cell)));
             for (const [a, b] of combinations(disjoint, 2)) {
               const covers = [...new Set([...a.cells, ...b.cells, ...inside].map(cell => cross + axis(cell)))];
-              if (covers.length !== 3 || covers.every(unit => boxCells.some(cell => cross + axis(cell) === unit)))
-                continue;
+              if (covers.length !== 3) continue;
+              if (!loose && covers.every(unit => boxCells.some(cell => cross + axis(cell) === unit))) continue;
               const step = makeFranken(g, digit, [a.unit, b.unit, box], covers);
               if (step && (!accept || accept(step))) return step;
             }
@@ -150,10 +154,11 @@ const seenByBoth = (
  * 강한 링크 둘을 약한 링크 하나로 잇는 단일 숫자 패턴(터보 피시 계열).
  * 강한 링크 [a1 = a2], [b1 = b2]에서 a2와 b1이 서로 보면 a1, b2 중 하나는 참 → 둘을 모두 보는 칸에서 d 제거.
  * @param {"skyscraper" | "kite"} kind  skyscraper: 같은 방향(행·행 또는 열·열) 두 링크 · kite: 행 하나·열 하나가 상자에서 만남
+ *   loose: 카이트의 반대쪽 끝까지 같은 상자에 있는 모양(더 쉬운 교차 해법으로도 풀린다)까지 본다
  */
 const turbot =
   kind =>
-  (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
+  (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined, loose = false) => {
     for (let d = 1; d <= 9; d++) {
       const links = conjugatePairs(g, d).filter(([, , u]) => u < 18);
       for (let i = 0; i < links.length; i++) {
@@ -176,7 +181,8 @@ const turbot =
                 // 바닥(a2·b1)이 같은 칸 줄, 꼭대기(a1·b2)는 다른 줄
                 const pos = ua < 9 ? colOf : rowOf;
                 if (pos(a2) !== pos(b1) || pos(a1) === pos(b2)) continue;
-              } else if (boxOf(a2) !== boxOf(b1) || boxOf(a1) === boxOf(a2) || boxOf(b2) === boxOf(b1)) continue;
+              } else if (boxOf(a2) !== boxOf(b1)) continue;
+              else if (!loose && (boxOf(a1) === boxOf(a2) || boxOf(b2) === boxOf(b1))) continue;
               const elim = seenByBoth(g, a1, b2, d, [a1, a2, b1, b2]);
               if (elim.length) {
                 const step = makeStep(kind === "skyscraper" ? "skyscraper" : "two-string-kite", {
