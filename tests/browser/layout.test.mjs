@@ -320,6 +320,64 @@ for (const viewport of [
   });
 }
 
+test("UI-03B: 풀이 도구·이 판 창은 1280×800·1280×720·390×844에서 안쪽 스크롤 없이 모두 보인다", async () => {
+  for (const [width, height, mobile] of [
+    [1280, 800, false],
+    [1280, 720, false],
+    [390, 844, true],
+  ]) {
+    const { ctx, page, errors } = await openApp({ viewport: { width, height }, mobile });
+    await openPuzzle(page);
+    for (const [opener, id] of [
+      ["#open-play-tools", "play-tools"],
+      ["#open-game-menu", "game-menu"],
+    ]) {
+      await page.locator(opener).click();
+      await page.locator(`#${id}[open]`).waitFor();
+      const size = await page.evaluate(id => {
+        const body = document.querySelector(`#${id} .dialog-body`);
+        return { x: body.scrollWidth - body.clientWidth, y: body.scrollHeight - body.clientHeight };
+      }, id);
+      assert.deepEqual(size, { x: 0, y: 0 }, `${width}×${height} ${id}`);
+      await page.keyboard.press("Escape");
+    }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test("UI-03B: 320px에서 저장이 실패해도 '저장 안 됨'과 '이 판'을 모두 누를 수 있고 머리글이 넘치지 않는다", async () => {
+  const { ctx, page } = await openApp({ viewport: { width: 320, height: 568 }, mobile: true });
+  const { puzzle, solution } = await openPuzzle(page);
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("injected", "QuotaExceededError");
+    };
+  });
+  const at = puzzle.indexOf(0);
+  await cell(page, at).tap();
+  await page.locator(`#pad [data-value="${solution[at]}"]`).tap();
+  await page.locator("#save-status[open]").waitFor();
+  await page.locator("#save-status-close").tap();
+  assert.equal(await page.locator("#save-alert.is-invisible").count(), 0);
+  assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 320);
+  // 눌리는 자리(가운데)에 다른 것이 겹치지 않는다
+  for (const id of ["save-alert", "open-game-menu"])
+    assert.equal(
+      await page.locator(`#${id}`).evaluate(e => {
+        const r = e.getBoundingClientRect();
+        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("button")?.id;
+      }),
+      id
+    );
+  await page.locator("#save-alert").tap();
+  await page.locator("#save-status[open]").waitFor();
+  await page.locator("#save-status-close").tap();
+  await page.locator("#open-game-menu").tap();
+  await page.locator("#game-menu[open]").waitFor();
+  await ctx.close();
+});
+
 test("390×844 터치: 힌트 장면을 열어도 보드가 고정되고 조작이 화면에 들어온다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
   await openPuzzle(page, SEED, "intro");
