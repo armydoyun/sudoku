@@ -1343,7 +1343,7 @@ export const mountGame = ({
         el("div", { class: "actions-row" }, eraseColors, eraseNotes),
         el("p", {
           class: "field-help",
-          text: "색칠 지우기는 색만 지워요. 메모 지우기는 숫자 칸의 숨은 메모까지, 자동 후보도 비워요. 칸을 골라 ‘선택한 메모 해제’로 되돌려요.",
+          text: "색칠 지우기는 색만 지워요. 메모 지우기는 숫자 칸의 숨은 메모까지, 자동 후보도 비워요. 자동 후보로 돌아가려면 칸을 골라 ‘선택한 메모 해제’를 쓰세요.",
         })
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),
