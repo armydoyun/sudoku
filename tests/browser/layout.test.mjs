@@ -21,6 +21,7 @@ test("퍼즐 인쇄: 320px에서 원본과 풀던 판을 구분하고 정답을 
     await page.keyboard.press(String(solution[second]));
     await page.keyboard.press("K");
     await page.keyboard.press("3");
+    await page.locator("#open-game-menu").click();
     const opener = page.locator("#print-game");
     assert.ok(await opener.isEnabled());
     assert.ok(

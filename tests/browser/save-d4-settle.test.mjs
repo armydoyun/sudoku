@@ -424,7 +424,7 @@ test("CP-f 다시 열기 위험: 주인 없는 작업(즐겨찾기)이 진행 �
   await a.eval(() => window.__gate("head", "hold"));
   // 즐겨찾기는 세션 작업 목록에 오르지 않는 직접 트랜잭션이다(collections.setFavorite → store.transaction)
   await a.eval(async () => {
-    document.querySelector("#open-play-tools").click();
+    document.querySelector("#open-game-menu").click();
     await window.__until(() => document.querySelector("#favorite-puzzle"));
     document.querySelector("#favorite-puzzle").click();
   });

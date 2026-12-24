@@ -36,6 +36,10 @@ const openTools = async page => {
   await page.locator("#open-play-tools").click();
   await page.locator("#play-tools[open]").waitFor();
 };
+const openMenu = async page => {
+  await page.locator("#open-game-menu").click();
+  await page.locator("#game-menu[open]").waitFor();
+};
 
 test("색칠·메모 모두 지우기(8-05·8-06): 해당 것만 지우고 되돌리기 한 번으로 돌아온다", async () => {
   const { ctx, page, errors } = await openApp();
@@ -142,10 +146,10 @@ test("퍼즐 문자열 복사(8-09): 81자리, 처음 퍼즐과 지금 숫자를
     const at = made.puzzle.indexOf(0);
     await cell(page, at).click();
     await page.keyboard.press(String(made.solution[at]));
-    await openTools(page);
+    await openMenu(page);
     await page.locator("#copy-puzzle").click();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), made.puzzle.join(""));
-    assert.match((await page.locator("#play-tools [role=status]").first().textContent()) ?? "", /복사했어요/);
+    assert.match((await page.locator("#game-menu [role=status]").first().textContent()) ?? "", /복사했어요/);
     await page.locator("#copy-board").click();
     const board = made.puzzle.map((d, i) => (i === at ? made.solution[at] : d));
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), board.join(""));
@@ -158,7 +162,7 @@ test("퍼즐 문자열 복사(8-09): 81자리, 처음 퍼즐과 지금 숫자를
     await page.locator("#copy-puzzle").click();
     await page.locator("#copy-fallback:not(.is-invisible)").waitFor();
     assert.equal(await page.locator("#copy-fallback").inputValue(), made.puzzle.join(""));
-    assert.doesNotMatch((await page.locator("#play-tools").textContent()) ?? "", /복사했어요/);
+    assert.doesNotMatch((await page.locator("#game-menu").textContent()) ?? "", /복사했어요/);
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();
@@ -206,6 +210,8 @@ test("풀이 도구(S12): 짧은 가로 화면에서도 줄이 눌려 잘리지 
         [...document.querySelectorAll("#play-tools .field-row")].filter(r => r.scrollHeight > r.clientHeight + 1).length
     );
     assert.equal(clipped, 0, "설정 줄이 대화상자 높이에 눌려 잘리지 않는다");
+    await page.keyboard.press("Escape");
+    await openMenu(page);
     const last = page.locator("#favorite-puzzle");
     await last.scrollIntoViewIfNeeded();
     assert.equal(await last.isVisible(), true);

@@ -302,11 +302,11 @@ test("튜토리얼 처음부터(7-4): 단계 판만 처음 상태로 돌아가�
       [`sudoku.tutorial.${lesson.id}`, other]
     );
     const before = await read(page, `sudoku.tutorial.${lesson.id}`);
-    await page.locator("#open-play-tools").click();
+    await page.locator("#open-game-menu").click();
     const restart = page.locator("#restart-puzzle");
     await restart.click();
     await restart.click(); // 두 번 눌러 확정
-    await page.locator("#play-tools:not([open])").waitFor({ state: "attached" });
+    await page.locator("#game-menu:not([open])").waitFor({ state: "attached" });
     await page.waitForFunction(
       ([key, id, at]) => {
         const v = JSON.parse(localStorage.getItem(key) ?? "null");

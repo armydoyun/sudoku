@@ -1343,7 +1343,7 @@ export const mountGame = ({
         el("div", { class: "actions-row" }, eraseColors, eraseNotes),
         el("p", {
           class: "field-help",
-          text: "메모 지우기는 숫자 칸의 숨은 메모까지 비우고 자동 후보도 비워 둬요. 자동 후보는 칸을 골라 ‘선택한 메모 해제’로 다시 켜요.",
+          text: "색칠 지우기는 색만 지워요. 메모 지우기는 숫자 칸의 숨은 메모까지, 자동 후보도 비워요. 칸을 골라 ‘선택한 메모 해제’로 되돌려요.",
         })
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),
@@ -1459,7 +1459,7 @@ export const mountGame = ({
         el("div", { class: "actions-row" }, restart, other, archive, favorite),
         el("p", {
           class: "field-help",
-          text: "처음부터 다시는 새 시도예요(기록된 완료는 그대로). 손댄 판을 다시 시작하거나 삭제하면 연속 완료 기록이 끊겨요. 보관은 확인 없이 저장해요.",
+          text: "처음부터 다시는 새 시도예요(기록된 완료는 그대로). 값·메모를 손댄 판을 다시 시작하거나 삭제하면 연속 완료 기록이 끊겨요. 보관은 확인 없이 저장해요.",
         }),
         el("h3", { class: "records-subtitle", text: "인쇄와 복사" }),
         el(
