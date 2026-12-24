@@ -70,6 +70,11 @@ golden: 86개 키 동일, 14개 변경(풀이 도구·관리·복사·연습 창
 
 스크린숏(전 → 후): 풀이 도구 [1280](./ui-03b/tools-1280x800-before.png) → [후](./ui-03b/tools-1280x800-after.png) · [390](./ui-03b/tools-390x844t-before.png) → [후](./ui-03b/tools-390x844t-after.png) · [320](./ui-03b/tools-320x568t-before.png) → [후](./ui-03b/tools-320x568t-after.png) · 이 판 [1280](./ui-03b/game-menu-1280x800-after.png) · [390](./ui-03b/game-menu-390x844t-after.png) · [320](./ui-03b/game-menu-320x568t-after.png) · [일시정지 390](./ui-03b/game-menu-paused-390x844t-after.png) · 681px [전](./ui-03b/game-681x900-before.png) → [후](./ui-03b/game-681x900-after.png)
 
+### 검사 결과 및 CI HEAD
+
+- 로컬(e9ba97d): `eslint --max-warnings=0` · `tsc` · `prettier --check` 0건, 단위 681/681, 브라우저 590/590, `npm run build` 성공(488.4 KB).
+- CI(e9ba97d): lint · unit 681/681 · browser 4개 작업 141+131+139+179 = 590/590 · browser coverage · build · `all checks pass` 모두 성공. 이후 커밋은 이 기록뿐이다.
+
 ### 미검증
 
 실기기, Safari·Firefox, 스크린 리더, 2배 확대, 실제 프린터.
