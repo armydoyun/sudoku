@@ -104,3 +104,31 @@ test("완료 이력 한 줄 지우기: 그 시도만 빠지고, 읽지 못한 �
     "손상된 원문 보존"
   );
 });
+
+test("읽지 못한 즐겨찾기 항목은 넣고 빼도 원문 그대로 남고, 따로 남긴 원문 목록을 쓰지 않는다", async () => {
+  const strange = [{ v: 9, puzzle: "다음 버전", note: "메모" }, "글자", 7];
+  const kept = Array.from({ length: 20 }, (_, i) => ({ key: KEYS.current, reason: "json", text: `{${i}` }));
+  const a = original(5);
+  const { area, collections } = open({
+    [KEYS.favorites]: { v: 1, items: [strange[0], { ...a, savedAt: 3 }, strange[1], strange[2]] },
+    [KEYS.unreadable]: kept,
+  });
+  assert.equal(collections.favorites().items.length, 1, "목록에는 읽은 것만");
+  assert.equal(await collections.setFavorite(original(9), true), "ok");
+  assert.deepEqual(stored(area, KEYS.favorites).items.slice(0, 3), strange);
+  assert.equal(collections.favorites().items.length, 2);
+  assert.equal(await collections.setFavorite(a, false), "ok");
+  assert.equal(await collections.setFavorite(original(9), false), "ok");
+  assert.deepEqual(stored(area, KEYS.favorites), { v: 1, items: strange }, "모두 빼도 원문은 남는다");
+  assert.deepEqual(stored(area, KEYS.unreadable), kept);
+});
+
+test("모양이 통째로 다른 즐겨찾기 값도 덮어쓰지 않고 읽지 못한 항목 하나로 남긴다", async () => {
+  const whole = { v: 9, list: ["다음 버전"] };
+  const { area, collections } = open({ [KEYS.favorites]: whole });
+  assert.equal(await collections.setFavorite(original(5), true), "ok");
+  assert.equal(await collections.setFavorite(original(9), true), "ok");
+  assert.deepEqual(stored(area, KEYS.favorites).items[0], whole);
+  assert.equal(stored(area, KEYS.favorites).items.length, 3, "다시 써도 겹겹이 싸지 않는다");
+  assert.equal(collections.favorites().items.length, 2);
+});

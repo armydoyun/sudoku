@@ -55,6 +55,14 @@ const identify = locks => {
   return locks.request(name, async () => (await locks.query()).held?.find(lock => lock.name === name)?.clientId);
 };
 
+/** 미리 렌더링 중인 문서는 화면에 나올 때까지 기다린다: 브라우저가 그때까지 잠금 요청을 미루므로 기다리는 시간이 먼저 끝난다 */
+const activated = () =>
+  new Promise(resolve => {
+    if (/** @type {{ prerendering?: boolean }} */ (document).prerendering)
+      document.addEventListener("prerenderingchange", resolve, { once: true });
+    else resolve(undefined);
+  });
+
 /**
  * @param {{ steal?: boolean }} [options] steal: 사용자가 "여기서 이어 하기"를 눌렀다
  * @returns {Promise<"owner" | "busy" | "unsupported">}
@@ -63,6 +71,7 @@ export const acquireWriter = async ({ steal = false } = {}) => {
   try {
     const locks = navigator.locks;
     if (!locks) return "unsupported";
+    await activated();
     const got = await take(locks, steal);
     if (typeof got === "string") return got;
     const clientId = await identify(locks).catch(() => undefined);
