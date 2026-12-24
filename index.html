@@ -125,38 +125,16 @@
         </aside>
       </section>
 
-      <!-- 게임 화면: [판 | 계기판], 판 아래 숫자 패드 -->
+      <!-- 게임 화면. 문서 순서가 곧 화면 순서(Tab·읽기): 계기판 → 판 → 숫자 현황 → 입력 → 힌트·도구 → 키 안내.
+           넓은 화면은 [계기판 / 판 / 숫자 현황 | 입력 / 힌트·도구 / 키 안내] 두 열, 좁은 화면은 같은 순서의 한 열(css/play.css) -->
       <section id="stage" class="stage" aria-label="게임 화면">
-        <div class="stage-side">
-          <div class="stage-info">
-            <dl class="hud">
-              <div><dt>난이도</dt><dd id="hud-difficulty"></dd></div>
-              <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd></div>
-              <div><dt id="hud-left-label">남은 칸</dt><dd id="hud-left" class="num"></dd></div>
-              <!-- 실수: 정답과 다른 숫자를 넣은 횟수. 실수 제한을 켜면 "1/3"처럼 남은 여유도 보인다 -->
-              <div class="hud-mistakes"><dt>오답 횟수</dt><dd id="hud-mistakes" class="num">0</dd></div>
-            </dl>
-            <!-- 힌트: 다음 숫자(확정까지의 근거를 장면으로) · 다음 한 수(지금 쓸 수 있는 해법 하나). 설명은 판 위 그림 -->
-            <section id="hint-panel" class="hint-panel" aria-label="힌트">
-              <div class="hint-buttons">
-                <button id="hint" aria-description="숫자 확정에 이르는 근거를 찾아요" class="btn btn-small" type="button"><span class="btn-label">다음 숫자</span><kbd></kbd></button>
-                <button id="hint-step" aria-description="지금 쓸 해법 하나를 찾아요. 후보를 지울 수도 있어요" class="btn btn-small" type="button"><span class="btn-label">다음 한 수</span><kbd></kbd></button>
-                <button id="fill-notes" class="btn btn-small hint-fill" type="button"><span data-icon="edit"></span><span class="btn-label">선택 채우기</span><kbd></kbd></button>
-                <!-- 색칠 모드: 숫자 현황 자리에 색 견본 줄, 숫자 키 1–6은 고른 칸에 색, 0은 지우기 -->
-                <button id="color-mode" class="btn btn-small btn-toggle" type="button" aria-pressed="false"><span data-icon="paint"></span><span class="btn-label">색칠</span><kbd></kbd></button>
-                <button id="strip-mode" class="btn btn-small btn-toggle" type="button" aria-pressed="false"><span data-icon="hash"></span><span class="btn-label">후보 위치 보기</span><kbd></kbd></button>
-                <button id="open-play-tools" class="btn btn-small" type="button"><span data-icon="sliders"></span><span class="btn-label">풀이 도구</span><kbd></kbd></button>
-              </div>
-            </section>
-          </div>
-          <!-- 넓은 화면에서 힌트 설명 카드가 머무는 자리: 키보드 안내 위에 겹쳐 놓는다(js/ui/play-hint-card.js createHintCard의 place·layout) -->
-          <div id="hint-dock" class="hint-dock hint-dock-side"></div>
-          <!-- 키보드 조작: 숫자 패드가 숨겨질 때(마우스·키보드 기기) 대신 보인다 -->
-          <section id="key-guide" class="keys key-guide" aria-label="키보드 조작">
-            <div><span class="keys-label">입력</span><strong id="key-guide-mode" class="key-guide-mode">숫자</strong></div>
-            <div id="key-guide-rows" class="key-guide-rows"></div>
-          </section>
-        </div>
+        <dl class="hud">
+          <div><dt>난이도</dt><dd id="hud-difficulty"></dd></div>
+          <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd></div>
+          <div><dt id="hud-left-label">남은 칸</dt><dd id="hud-left" class="num"></dd></div>
+          <!-- 실수: 정답과 다른 숫자를 넣은 횟수. 실수 제한을 켜면 "1/3"처럼 남은 여유도 보인다 -->
+          <div class="hud-mistakes"><dt>오답 횟수</dt><dd id="hud-mistakes" class="num">0</dd></div>
+        </dl>
         <div class="board-column">
           <div class="board-wrap">
             <div id="board" class="board" role="grid" aria-label="스도쿠 판" aria-multiselectable="true"></div>
@@ -189,14 +167,18 @@
           <!-- 숫자 현황: 1~9 배치 수와 위치 강조 -->
           <!-- 숫자 현황과 색 견본은 같은 자리(색칠 모드일 때만 색 견본) -->
           <div class="strip-slot">
+            <!-- 좁은 화면에서 힌트 설명 카드가 머무는 자리: 숫자 현황부터 입력 영역 위에 겹쳐 놓는다(힌트를 보는 동안에는 둘 다 쓰지 않는다).
+                 짧은 가로 화면에서는 js/ui/play-hint-card.js place가 입력 영역 앞으로 옮긴다.
+                 좁은 세로 터치 화면에서는 같은 place가 #candidate-tools를 힌트 칸 뒤로 옮긴다 -->
+            <div id="hint-dock-pad" class="hint-dock hint-dock-pad"></div>
             <div id="digit-strip" class="digit-strip" role="group" aria-label="숫자 현황"></div>
             <div id="color-strip" class="color-strip is-invisible" role="group" aria-label="색 견본"></div>
             <div id="candidate-tools" class="candidate-tools is-invisible" role="group" aria-label="후보 강조 도구"></div>
           </div>
           <!-- 직접 입력(편집) 중에만: [비우기 | 검사하고 시작] -->
           <div id="edit-bar" class="edit-bar" role="group" aria-label="직접 입력"></div>
-          <!-- 좁은 화면에서 힌트 설명 카드가 머무는 자리: 숫자 패드 위에 겹쳐 놓는다(힌트를 보는 동안 패드는 쓰지 않는다) -->
-          <div id="hint-dock-pad" class="hint-dock hint-dock-pad"></div>
+        </div>
+        <div class="stage-side">
           <div id="input-controls" class="input-controls">
             <div id="pad" class="pad" role="group" aria-label="숫자 입력"></div>
             <div id="play-controls" class="play-controls" role="group" aria-label="기본 조작"></div>
@@ -205,6 +187,25 @@
             <div id="hint-head" class="hint-head"><h2 id="hint-chip" class="hint-chip"></h2><span id="hint-dots" class="num"></span></div>
             <div id="hint-text" class="hint-text" tabindex="0"></div>
             <div id="hint-nav" class="hint-nav"></div>
+          </section>
+          <!-- 힌트: 다음 숫자(확정까지의 근거를 장면으로) · 다음 한 수(지금 쓸 수 있는 해법 하나). 설명은 판 위 그림 -->
+          <section id="hint-panel" class="hint-panel" aria-label="힌트">
+            <div class="hint-buttons">
+              <button id="hint" aria-description="숫자 확정에 이르는 근거를 찾아요" class="btn btn-small" type="button"><span class="btn-label">다음 숫자</span><kbd></kbd></button>
+              <button id="hint-step" aria-description="지금 쓸 해법 하나를 찾아요. 후보를 지울 수도 있어요" class="btn btn-small" type="button"><span class="btn-label">다음 한 수</span><kbd></kbd></button>
+              <button id="fill-notes" class="btn btn-small hint-fill" type="button"><span data-icon="edit"></span><span class="btn-label">선택 채우기</span><kbd></kbd></button>
+              <!-- 색칠 모드: 숫자 현황 자리에 색 견본 줄, 숫자 키 1–6은 고른 칸에 색, 0은 지우기 -->
+              <button id="color-mode" class="btn btn-small btn-toggle" type="button" aria-pressed="false"><span data-icon="paint"></span><span class="btn-label">색칠</span><kbd></kbd></button>
+              <button id="strip-mode" class="btn btn-small btn-toggle" type="button" aria-pressed="false"><span data-icon="hash"></span><span class="btn-label">후보 위치 보기</span><kbd></kbd></button>
+              <button id="open-play-tools" class="btn btn-small" type="button"><span data-icon="sliders"></span><span class="btn-label">풀이 도구</span><kbd></kbd></button>
+            </div>
+          </section>
+          <!-- 넓은 화면에서 힌트 설명 카드가 머무는 자리: 키보드 안내 위에 겹쳐 놓는다(js/ui/play-hint-card.js createHintCard의 place·layout) -->
+          <div id="hint-dock" class="hint-dock hint-dock-side"></div>
+          <!-- 키보드 조작: 숫자 패드가 숨겨질 때(마우스·키보드 기기) 대신 보인다 -->
+          <section id="key-guide" class="keys key-guide" aria-label="키보드 조작">
+            <div><span class="keys-label">입력</span><strong id="key-guide-mode" class="key-guide-mode">숫자</strong></div>
+            <div id="key-guide-rows" class="key-guide-rows"></div>
           </section>
           <p id="hint-feedback" class="hint-feedback"></p>
         </div>
