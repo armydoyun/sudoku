@@ -1,0 +1,3914 @@
+{
+ "before": {
+  "head": "8f0cdc7",
+  "viewports": {
+   "1280x800": {
+    "home": {
+     "total": 24,
+     "byRegion": {
+      "home-main": 15,
+      "home-side": 9
+     },
+     "belowFold": 4,
+     "clipped": 0,
+     "scrollHeight": 916,
+     "innerHeight": 800,
+     "overflowY": 116,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "새 게임": 99,
+     "난이도 목록": 270,
+     "다른 퍼즐 열기": 732,
+     "배우기": 99,
+     "기록과 도구": 593
+    },
+    "game": {
+     "total": 31,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false,
+     "board": [
+      237,
+      142.2,
+      472,
+      472
+     ]
+    },
+    "hintOpen": {
+     "total": 37,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6,
+      "hint-card": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "total": 25,
+     "byRegion": {
+      "dialog#settings": 25
+     },
+     "belowFold": 6,
+     "clipped": 0
+    },
+    "settingsFields": 13,
+    "errors": [],
+    "homeContinue": {
+     "total": 25,
+     "byRegion": {
+      "home-main": 16,
+      "home-side": 9
+     },
+     "belowFold": 4,
+     "clipped": 0,
+     "scrollHeight": 930,
+     "innerHeight": 800,
+     "overflowY": 130,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 6,
+     "byRegion": {
+      "dialog#records": 6
+     },
+     "belowFold": 3,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false
+    },
+    "resultCard": {
+     "hiddenHeight": 0,
+     "overlaps": 0
+    },
+    "resultText": "완성 00:04 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "1280x720": {
+    "home": {
+     "total": 24,
+     "byRegion": {
+      "home-main": 15,
+      "home-side": 9
+     },
+     "belowFold": 8,
+     "clipped": 0,
+     "scrollHeight": 916,
+     "innerHeight": 720,
+     "overflowY": 196,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "새 게임": 99,
+     "난이도 목록": 270,
+     "다른 퍼즐 열기": 732,
+     "배우기": 99,
+     "기록과 도구": 593
+    },
+    "game": {
+     "total": 31,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 756,
+     "innerHeight": 720,
+     "overflowY": 36,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false,
+     "board": [
+      237,
+      142.2,
+      472,
+      472
+     ]
+    },
+    "hintOpen": {
+     "total": 37,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6,
+      "hint-card": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 756,
+     "innerHeight": 720,
+     "overflowY": 36,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "total": 25,
+     "byRegion": {
+      "dialog#settings": 25
+     },
+     "belowFold": 9,
+     "clipped": 0
+    },
+    "settingsFields": 13,
+    "errors": [],
+    "homeContinue": {
+     "total": 25,
+     "byRegion": {
+      "home-main": 16,
+      "home-side": 9
+     },
+     "belowFold": 9,
+     "clipped": 0,
+     "scrollHeight": 930,
+     "innerHeight": 720,
+     "overflowY": 210,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 6,
+     "byRegion": {
+      "dialog#records": 6
+     },
+     "belowFold": 3,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 756,
+     "innerHeight": 720,
+     "overflowY": 36,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false
+    },
+    "resultCard": {
+     "hiddenHeight": 0,
+     "overlaps": 0
+    },
+    "resultText": "완성 00:04 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "820x1180": {
+    "home": {
+     "total": 24,
+     "byRegion": {
+      "home-main": 15,
+      "home-side": 9
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "새 게임": 99,
+     "난이도 목록": 270,
+     "다른 퍼즐 열기": 732,
+     "배우기": 99,
+     "기록과 도구": 629
+    },
+    "game": {
+     "total": 31,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false,
+     "board": [
+      16,
+      142.2,
+      472,
+      472
+     ]
+    },
+    "hintOpen": {
+     "total": 37,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6,
+      "hint-card": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "total": 25,
+     "byRegion": {
+      "dialog#settings": 25
+     },
+     "belowFold": 5,
+     "clipped": 0
+    },
+    "settingsFields": 13,
+    "errors": [],
+    "homeContinue": {
+     "total": 25,
+     "byRegion": {
+      "home-main": 16,
+      "home-side": 9
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 6,
+     "byRegion": {
+      "dialog#records": 6
+     },
+     "belowFold": 3,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 12,
+     "byRegion": {
+      "dialog#quiz": 12
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false
+    },
+    "resultCard": {
+     "hiddenHeight": 0,
+     "overlaps": 0
+    },
+    "resultText": "완성 00:04 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "680x900": {
+    "home": {
+     "total": 24,
+     "byRegion": {
+      "home-main": 16,
+      "home-side": 8
+     },
+     "belowFold": 11,
+     "clipped": 0,
+     "scrollHeight": 1658,
+     "innerHeight": 900,
+     "overflowY": 758,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "새 게임": 99,
+     "난이도 목록": 369,
+     "다른 퍼즐 열기": 831,
+     "배우기": 1012,
+     "기록과 도구": 1334
+    },
+    "game": {
+     "total": 31,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 4,
+     "clipped": 0,
+     "scrollHeight": 1246,
+     "innerHeight": 900,
+     "overflowY": 346,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false,
+     "board": [
+      99,
+      138.2,
+      472,
+      472
+     ]
+    },
+    "hintOpen": {
+     "total": 26,
+     "byRegion": {
+      "header": 5,
+      "hint-card": 6,
+      "digit-strip": 9,
+      "hint-panel": 6
+     },
+     "belowFold": 4,
+     "clipped": 0,
+     "scrollHeight": 1246,
+     "innerHeight": 900,
+     "overflowY": 346,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "total": 25,
+     "byRegion": {
+      "dialog#settings": 25
+     },
+     "belowFold": 6,
+     "clipped": 0
+    },
+    "settingsFields": 13,
+    "errors": [],
+    "homeContinue": {
+     "total": 25,
+     "byRegion": {
+      "home-main": 17,
+      "home-side": 8
+     },
+     "belowFold": 11,
+     "clipped": 0,
+     "scrollHeight": 1689,
+     "innerHeight": 900,
+     "overflowY": 789,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 6,
+     "byRegion": {
+      "dialog#records": 6
+     },
+     "belowFold": 3,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1246,
+     "innerHeight": 900,
+     "overflowY": 346,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false
+    },
+    "resultCard": {
+     "hiddenHeight": 0,
+     "overlaps": 0
+    },
+    "resultText": "완성 00:03 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "390x844t": {
+    "home": {
+     "total": 24,
+     "byRegion": {
+      "home-main": 16,
+      "home-side": 8
+     },
+     "belowFold": 16,
+     "clipped": 0,
+     "scrollHeight": 1956,
+     "innerHeight": 844,
+     "overflowY": 1112,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "새 게임": 99,
+     "난이도 목록": 369,
+     "다른 퍼즐 열기": 1080,
+     "배우기": 1297,
+     "기록과 도구": 1623
+    },
+    "game": {
+     "total": 41,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "pad": 10,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 3,
+     "clipped": 0,
+     "scrollHeight": 942,
+     "innerHeight": 844,
+     "overflowY": 98,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true,
+     "board": [
+      16,
+      114.2,
+      358,
+      358
+     ]
+    },
+    "hintOpen": {
+     "total": 26,
+     "byRegion": {
+      "header": 5,
+      "hint-card": 6,
+      "digit-strip": 9,
+      "hint-panel": 6
+     },
+     "belowFold": 3,
+     "clipped": 0,
+     "scrollHeight": 942,
+     "innerHeight": 844,
+     "overflowY": 98,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "total": 25,
+     "byRegion": {
+      "dialog#settings": 25
+     },
+     "belowFold": 12,
+     "clipped": 0
+    },
+    "settingsFields": 13,
+    "errors": [],
+    "homeContinue": {
+     "total": 25,
+     "byRegion": {
+      "home-main": 17,
+      "home-side": 8
+     },
+     "belowFold": 18,
+     "clipped": 0,
+     "scrollHeight": 2106,
+     "innerHeight": 844,
+     "overflowY": 1262,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 6,
+     "byRegion": {
+      "dialog#records": 6
+     },
+     "belowFold": 3,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 942,
+     "innerHeight": 844,
+     "overflowY": 98,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true
+    },
+    "resultCard": {
+     "hiddenHeight": 79,
+     "overlaps": 1
+    },
+    "resultText": "완성 00:03 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "320x568t": {
+    "home": {
+     "total": 24,
+     "byRegion": {
+      "home-main": 16,
+      "home-side": 8
+     },
+     "belowFold": 20,
+     "clipped": 0,
+     "scrollHeight": 2055,
+     "innerHeight": 568,
+     "overflowY": 1487,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "새 게임": 99,
+     "난이도 목록": 387,
+     "다른 퍼즐 열기": 1082,
+     "배우기": 1359,
+     "기록과 도구": 1721
+    },
+    "game": {
+     "total": 41,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "pad": 10,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 14,
+     "clipped": 0,
+     "scrollHeight": 812,
+     "innerHeight": 568,
+     "overflowY": 244,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true,
+     "board": [
+      38.8,
+      119.6,
+      242.5,
+      242.5
+     ]
+    },
+    "hintOpen": {
+     "total": 26,
+     "byRegion": {
+      "header": 5,
+      "hint-card": 6,
+      "digit-strip": 9,
+      "hint-panel": 6
+     },
+     "belowFold": 6,
+     "clipped": 0,
+     "scrollHeight": 812,
+     "innerHeight": 568,
+     "overflowY": 244,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 3,
+     "clipped": 0
+    },
+    "playToolsOverflow": 459,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 1,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 254,
+    "settings": {
+     "total": 25,
+     "byRegion": {
+      "dialog#settings": 25
+     },
+     "belowFold": 15,
+     "clipped": 0
+    },
+    "settingsFields": 13,
+    "errors": [],
+    "homeContinue": {
+     "total": 25,
+     "byRegion": {
+      "home-main": 17,
+      "home-side": 8
+     },
+     "belowFold": 22,
+     "clipped": 0,
+     "scrollHeight": 2222,
+     "innerHeight": 568,
+     "overflowY": 1654,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 6,
+     "byRegion": {
+      "dialog#records": 6
+     },
+     "belowFold": 3,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 4,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 812,
+     "innerHeight": 568,
+     "overflowY": 244,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true
+    },
+    "resultCard": {
+     "hiddenHeight": 298,
+     "overlaps": 1
+    },
+    "resultText": "완성 00:03 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "844x390t": {
+    "home": {
+     "total": 24,
+     "byRegion": {
+      "home-main": 15,
+      "home-side": 9
+     },
+     "belowFold": 19,
+     "clipped": 0,
+     "scrollHeight": 948,
+     "innerHeight": 390,
+     "overflowY": 558,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "새 게임": 99,
+     "난이도 목록": 276,
+     "다른 퍼즐 열기": 745,
+     "배우기": 99,
+     "기록과 도구": 611
+    },
+    "game": {
+     "total": 41,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "pad": 10,
+      "hint-panel": 6,
+      "play-controls": 11
+     },
+     "belowFold": 17,
+     "clipped": 0,
+     "scrollHeight": 549,
+     "innerHeight": 390,
+     "overflowY": 159,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true,
+     "board": [
+      113,
+      60,
+      322,
+      322
+     ]
+    },
+    "hintOpen": {
+     "total": 20,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "hint-card": 6
+     },
+     "belowFold": 9,
+     "clipped": 0,
+     "scrollHeight": 549,
+     "innerHeight": 390,
+     "overflowY": 159,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 4,
+     "clipped": 0
+    },
+    "playToolsOverflow": 334,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 1,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 179,
+    "settings": {
+     "total": 25,
+     "byRegion": {
+      "dialog#settings": 25
+     },
+     "belowFold": 15,
+     "clipped": 0
+    },
+    "settingsFields": 13,
+    "errors": [],
+    "homeContinue": {
+     "total": 25,
+     "byRegion": {
+      "home-main": 16,
+      "home-side": 9
+     },
+     "belowFold": 21,
+     "clipped": 0,
+     "scrollHeight": 990,
+     "innerHeight": 390,
+     "overflowY": 600,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 6,
+     "byRegion": {
+      "dialog#records": 6
+     },
+     "belowFold": 3,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 4,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 3,
+     "clipped": 0,
+     "scrollHeight": 549,
+     "innerHeight": 390,
+     "overflowY": 159,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true
+    },
+    "resultCard": {
+     "hiddenHeight": 167,
+     "overlaps": 1
+    },
+    "resultText": "완성 00:04 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   }
+  }
+ },
+ "after": {
+  "head": "fe29d3b",
+  "viewports": {
+   "1280x800": {
+    "home": {
+     "total": 21,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 10,
+      "home-other": 6,
+      "home-more": 2
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "탭": 84,
+     "새 게임": 138,
+     "난이도 목록": 291,
+     "다른 퍼즐 열기": 138,
+     "배우기": 138,
+     "기록": 138
+    },
+    "home-learn": {
+     "total": 7,
+     "byRegion": {
+      "home-top": 3,
+      "home-learn": 4
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "home-records": {
+     "total": 6,
+     "byRegion": {
+      "home-top": 3,
+      "home-records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "game": {
+     "total": 31,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false,
+     "board": [
+      237,
+      142.2,
+      472,
+      472
+     ]
+    },
+    "hintOpen": {
+     "total": 37,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6,
+      "hint-card": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "play": {
+      "total": 16,
+      "byRegion": {
+       "dialog#settings": 16
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 6,
+      "overflow": 111
+     },
+     "screen": {
+      "total": 15,
+      "byRegion": {
+       "dialog#settings": 15
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 4,
+      "overflow": 0
+     },
+     "keys": {
+      "total": 46,
+      "byRegion": {
+       "dialog#settings": 46
+      },
+      "belowFold": 26,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 822
+     },
+     "hint": {
+      "total": 10,
+      "byRegion": {
+       "dialog#settings": 10
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 0
+     },
+     "data": {
+      "total": 11,
+      "byRegion": {
+       "dialog#settings": 11
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 0,
+      "overflow": 0
+     }
+    },
+    "errors": [],
+    "homeContinue": {
+     "total": 22,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 11,
+      "home-other": 6,
+      "home-more": 2
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 3,
+     "byRegion": {
+      "dialog#records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 12,
+     "byRegion": {
+      "dialog#quiz": 12
+     },
+     "belowFold": 1,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 800,
+     "innerHeight": 800,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false
+    },
+    "resultCard": {
+     "hiddenHeight": 0,
+     "overlaps": 0
+    },
+    "resultText": "완성 00:04 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "1280x720": {
+    "home": {
+     "total": 21,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 10,
+      "home-other": 6,
+      "home-more": 2
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 736,
+     "innerHeight": 720,
+     "overflowY": 16,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "탭": 84,
+     "새 게임": 138,
+     "난이도 목록": 291,
+     "다른 퍼즐 열기": 138,
+     "배우기": 138,
+     "기록": 138
+    },
+    "home-learn": {
+     "total": 7,
+     "byRegion": {
+      "home-top": 3,
+      "home-learn": 4
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 720,
+     "innerHeight": 720,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "home-records": {
+     "total": 6,
+     "byRegion": {
+      "home-top": 3,
+      "home-records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 720,
+     "innerHeight": 720,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "game": {
+     "total": 31,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 756,
+     "innerHeight": 720,
+     "overflowY": 36,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false,
+     "board": [
+      237,
+      142.2,
+      472,
+      472
+     ]
+    },
+    "hintOpen": {
+     "total": 37,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6,
+      "hint-card": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 756,
+     "innerHeight": 720,
+     "overflowY": 36,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "play": {
+      "total": 16,
+      "byRegion": {
+       "dialog#settings": 16
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 6,
+      "overflow": 111
+     },
+     "screen": {
+      "total": 15,
+      "byRegion": {
+       "dialog#settings": 15
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 4,
+      "overflow": 0
+     },
+     "keys": {
+      "total": 46,
+      "byRegion": {
+       "dialog#settings": 46
+      },
+      "belowFold": 28,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 822
+     },
+     "hint": {
+      "total": 10,
+      "byRegion": {
+       "dialog#settings": 10
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 0
+     },
+     "data": {
+      "total": 11,
+      "byRegion": {
+       "dialog#settings": 11
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 0,
+      "overflow": 0
+     }
+    },
+    "errors": [],
+    "homeContinue": {
+     "total": 22,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 11,
+      "home-other": 6,
+      "home-more": 2
+     },
+     "belowFold": 1,
+     "clipped": 0,
+     "scrollHeight": 767,
+     "innerHeight": 720,
+     "overflowY": 47,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 3,
+     "byRegion": {
+      "dialog#records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 756,
+     "innerHeight": 720,
+     "overflowY": 36,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false
+    },
+    "resultCard": {
+     "hiddenHeight": 0,
+     "overlaps": 0
+    },
+    "resultText": "완성 00:04 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "820x1180": {
+    "home": {
+     "total": 21,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 10,
+      "home-other": 6,
+      "home-more": 2
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "탭": 84,
+     "새 게임": 138,
+     "난이도 목록": 291,
+     "다른 퍼즐 열기": 138,
+     "배우기": 138,
+     "기록": 138
+    },
+    "home-learn": {
+     "total": 7,
+     "byRegion": {
+      "home-top": 3,
+      "home-learn": 4
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "home-records": {
+     "total": 6,
+     "byRegion": {
+      "home-top": 3,
+      "home-records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "game": {
+     "total": 31,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false,
+     "board": [
+      16,
+      142.2,
+      472,
+      472
+     ]
+    },
+    "hintOpen": {
+     "total": 37,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6,
+      "hint-card": 6
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "play": {
+      "total": 16,
+      "byRegion": {
+       "dialog#settings": 16
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 6,
+      "overflow": 111
+     },
+     "screen": {
+      "total": 15,
+      "byRegion": {
+       "dialog#settings": 15
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 4,
+      "overflow": 0
+     },
+     "keys": {
+      "total": 46,
+      "byRegion": {
+       "dialog#settings": 46
+      },
+      "belowFold": 20,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 822
+     },
+     "hint": {
+      "total": 10,
+      "byRegion": {
+       "dialog#settings": 10
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 0
+     },
+     "data": {
+      "total": 11,
+      "byRegion": {
+       "dialog#settings": 11
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 0,
+      "overflow": 0
+     }
+    },
+    "errors": [],
+    "homeContinue": {
+     "total": 22,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 11,
+      "home-other": 6,
+      "home-more": 2
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 3,
+     "byRegion": {
+      "dialog#records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1180,
+     "innerHeight": 1180,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false
+    },
+    "resultCard": {
+     "hiddenHeight": 0,
+     "overlaps": 0
+    },
+    "resultText": "완성 00:05 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "680x900": {
+    "home": {
+     "total": 21,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 11,
+      "home-other": 6,
+      "home-more": 1
+     },
+     "belowFold": 7,
+     "clipped": 0,
+     "scrollHeight": 1205,
+     "innerHeight": 900,
+     "overflowY": 305,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "탭": 84,
+     "새 게임": 138,
+     "난이도 목록": 390,
+     "다른 퍼즐 열기": 834,
+     "배우기": 138,
+     "기록": 138
+    },
+    "home-learn": {
+     "total": 7,
+     "byRegion": {
+      "home-top": 3,
+      "home-learn": 4
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 900,
+     "innerHeight": 900,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "home-records": {
+     "total": 6,
+     "byRegion": {
+      "home-top": 3,
+      "home-records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 900,
+     "innerHeight": 900,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "game": {
+     "total": 31,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 4,
+     "clipped": 0,
+     "scrollHeight": 1246,
+     "innerHeight": 900,
+     "overflowY": 346,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false,
+     "board": [
+      99,
+      138.2,
+      472,
+      472
+     ]
+    },
+    "hintOpen": {
+     "total": 26,
+     "byRegion": {
+      "header": 5,
+      "hint-card": 6,
+      "digit-strip": 9,
+      "hint-panel": 6
+     },
+     "belowFold": 4,
+     "clipped": 0,
+     "scrollHeight": 1246,
+     "innerHeight": 900,
+     "overflowY": 346,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "play": {
+      "total": 16,
+      "byRegion": {
+       "dialog#settings": 16
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 6,
+      "overflow": 111
+     },
+     "screen": {
+      "total": 15,
+      "byRegion": {
+       "dialog#settings": 15
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 4,
+      "overflow": 0
+     },
+     "keys": {
+      "total": 46,
+      "byRegion": {
+       "dialog#settings": 46
+      },
+      "belowFold": 24,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 822
+     },
+     "hint": {
+      "total": 10,
+      "byRegion": {
+       "dialog#settings": 10
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 0
+     },
+     "data": {
+      "total": 11,
+      "byRegion": {
+       "dialog#settings": 11
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 0,
+      "overflow": 0
+     }
+    },
+    "errors": [],
+    "homeContinue": {
+     "total": 22,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 12,
+      "home-other": 6,
+      "home-more": 1
+     },
+     "belowFold": 7,
+     "clipped": 0,
+     "scrollHeight": 1237,
+     "innerHeight": 900,
+     "overflowY": 337,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 3,
+     "byRegion": {
+      "dialog#records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 1246,
+     "innerHeight": 900,
+     "overflowY": 346,
+     "overflowX": 0,
+     "keyGuide": true,
+     "pad": false
+    },
+    "resultCard": {
+     "hiddenHeight": 0,
+     "overlaps": 0
+    },
+    "resultText": "완성 00:04 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "390x844t": {
+    "home": {
+     "total": 21,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 11,
+      "home-other": 6,
+      "home-more": 1
+     },
+     "belowFold": 11,
+     "clipped": 0,
+     "scrollHeight": 1509,
+     "innerHeight": 844,
+     "overflowY": 665,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "탭": 84,
+     "새 게임": 152,
+     "난이도 목록": 404,
+     "다른 퍼즐 열기": 1090,
+     "배우기": 152,
+     "기록": 152
+    },
+    "home-learn": {
+     "total": 7,
+     "byRegion": {
+      "home-top": 3,
+      "home-learn": 4
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 844,
+     "innerHeight": 844,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "home-records": {
+     "total": 6,
+     "byRegion": {
+      "home-top": 3,
+      "home-records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 844,
+     "innerHeight": 844,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "game": {
+     "total": 41,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "pad": 10,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 3,
+     "clipped": 0,
+     "scrollHeight": 942,
+     "innerHeight": 844,
+     "overflowY": 98,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true,
+     "board": [
+      16,
+      114.2,
+      358,
+      358
+     ]
+    },
+    "hintOpen": {
+     "total": 26,
+     "byRegion": {
+      "header": 5,
+      "hint-card": 6,
+      "digit-strip": 9,
+      "hint-panel": 6
+     },
+     "belowFold": 3,
+     "clipped": 0,
+     "scrollHeight": 942,
+     "innerHeight": 844,
+     "overflowY": 98,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "playToolsOverflow": 0,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 0,
+    "settings": {
+     "play": {
+      "total": 16,
+      "byRegion": {
+       "dialog#settings": 16
+      },
+      "belowFold": 2,
+      "clipped": 0,
+      "fields": 6,
+      "overflow": 330
+     },
+     "screen": {
+      "total": 15,
+      "byRegion": {
+       "dialog#settings": 15
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 4,
+      "overflow": 46
+     },
+     "keys": {
+      "total": 46,
+      "byRegion": {
+       "dialog#settings": 46
+      },
+      "belowFold": 32,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 1142
+     },
+     "hint": {
+      "total": 10,
+      "byRegion": {
+       "dialog#settings": 10
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 0
+     },
+     "data": {
+      "total": 11,
+      "byRegion": {
+       "dialog#settings": 11
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 0,
+      "overflow": 91
+     }
+    },
+    "errors": [],
+    "homeContinue": {
+     "total": 22,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 12,
+      "home-other": 6,
+      "home-more": 1
+     },
+     "belowFold": 12,
+     "clipped": 0,
+     "scrollHeight": 1659,
+     "innerHeight": 844,
+     "overflowY": 815,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 3,
+     "byRegion": {
+      "dialog#records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 942,
+     "innerHeight": 844,
+     "overflowY": 98,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true
+    },
+    "resultCard": {
+     "hiddenHeight": 79,
+     "overlaps": 1
+    },
+    "resultText": "완성 00:04 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "320x568t": {
+    "home": {
+     "total": 21,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 11,
+      "home-other": 6,
+      "home-more": 1
+     },
+     "belowFold": 14,
+     "clipped": 0,
+     "scrollHeight": 1544,
+     "innerHeight": 568,
+     "overflowY": 976,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "탭": 84,
+     "새 게임": 152,
+     "난이도 목록": 422,
+     "다른 퍼즐 열기": 1108,
+     "배우기": 152,
+     "기록": 152
+    },
+    "home-learn": {
+     "total": 7,
+     "byRegion": {
+      "home-top": 3,
+      "home-learn": 4
+     },
+     "belowFold": 1,
+     "clipped": 0,
+     "scrollHeight": 643,
+     "innerHeight": 568,
+     "overflowY": 75,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "home-records": {
+     "total": 6,
+     "byRegion": {
+      "home-top": 3,
+      "home-records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 568,
+     "innerHeight": 568,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "game": {
+     "total": 41,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "pad": 10,
+      "play-controls": 11,
+      "hint-panel": 6
+     },
+     "belowFold": 14,
+     "clipped": 0,
+     "scrollHeight": 812,
+     "innerHeight": 568,
+     "overflowY": 244,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true,
+     "board": [
+      38.8,
+      119.6,
+      242.5,
+      242.5
+     ]
+    },
+    "hintOpen": {
+     "total": 26,
+     "byRegion": {
+      "header": 5,
+      "hint-card": 6,
+      "digit-strip": 9,
+      "hint-panel": 6
+     },
+     "belowFold": 6,
+     "clipped": 0,
+     "scrollHeight": 812,
+     "innerHeight": 568,
+     "overflowY": 244,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 3,
+     "clipped": 0
+    },
+    "playToolsOverflow": 459,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 1,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 254,
+    "settings": {
+     "play": {
+      "total": 16,
+      "byRegion": {
+       "dialog#settings": 16
+      },
+      "belowFold": 6,
+      "clipped": 0,
+      "fields": 6,
+      "overflow": 520
+     },
+     "screen": {
+      "total": 15,
+      "byRegion": {
+       "dialog#settings": 15
+      },
+      "belowFold": 3,
+      "clipped": 0,
+      "fields": 4,
+      "overflow": 166
+     },
+     "keys": {
+      "total": 46,
+      "byRegion": {
+       "dialog#settings": 46
+      },
+      "belowFold": 36,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 1299
+     },
+     "hint": {
+      "total": 10,
+      "byRegion": {
+       "dialog#settings": 10
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 0
+     },
+     "data": {
+      "total": 11,
+      "byRegion": {
+       "dialog#settings": 11
+      },
+      "belowFold": 1,
+      "clipped": 0,
+      "fields": 0,
+      "overflow": 250
+     }
+    },
+    "errors": [],
+    "homeContinue": {
+     "total": 22,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 12,
+      "home-other": 6,
+      "home-more": 1
+     },
+     "belowFold": 17,
+     "clipped": 0,
+     "scrollHeight": 1711,
+     "innerHeight": 568,
+     "overflowY": 1143,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 3,
+     "byRegion": {
+      "dialog#records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 11,
+     "byRegion": {
+      "dialog#quiz": 11
+     },
+     "belowFold": 4,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 812,
+     "innerHeight": 568,
+     "overflowY": 244,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true
+    },
+    "resultCard": {
+     "hiddenHeight": 298,
+     "overlaps": 1
+    },
+    "resultText": "완성 00:04 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   },
+   "844x390t": {
+    "home": {
+     "total": 21,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 10,
+      "home-other": 6,
+      "home-more": 2
+     },
+     "belowFold": 13,
+     "clipped": 0,
+     "scrollHeight": 756,
+     "innerHeight": 390,
+     "overflowY": 366,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "headerHome": 3,
+    "homeSectionTops": {
+     "탭": 84,
+     "새 게임": 152,
+     "난이도 목록": 311,
+     "다른 퍼즐 열기": 152,
+     "배우기": 152,
+     "기록": 152
+    },
+    "home-learn": {
+     "total": 7,
+     "byRegion": {
+      "home-top": 3,
+      "home-learn": 4
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 396,
+     "innerHeight": 390,
+     "overflowY": 6,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "home-records": {
+     "total": 6,
+     "byRegion": {
+      "home-top": 3,
+      "home-records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0,
+     "scrollHeight": 390,
+     "innerHeight": 390,
+     "overflowY": 0,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "game": {
+     "total": 41,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "pad": 10,
+      "hint-panel": 6,
+      "play-controls": 11
+     },
+     "belowFold": 17,
+     "clipped": 0,
+     "scrollHeight": 549,
+     "innerHeight": 390,
+     "overflowY": 159,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true,
+     "board": [
+      113,
+      60,
+      322,
+      322
+     ]
+    },
+    "hintOpen": {
+     "total": 20,
+     "byRegion": {
+      "header": 5,
+      "digit-strip": 9,
+      "hint-card": 6
+     },
+     "belowFold": 9,
+     "clipped": 0,
+     "scrollHeight": 549,
+     "innerHeight": 390,
+     "overflowY": 159,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "boardMoved": {
+     "칸 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "숫자 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 입력": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "메모 모드 해제": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "색칠 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 켜기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "후보 위치 끄기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "다중 선택 도구": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "행 선택": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 열기": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "힌트 닫기": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "playTools": {
+     "total": 11,
+     "byRegion": {
+      "dialog#play-tools": 11
+     },
+     "belowFold": 4,
+     "clipped": 0
+    },
+    "playToolsOverflow": 334,
+    "gameMenu": {
+     "total": 10,
+     "byRegion": {
+      "dialog#game-menu": 10
+     },
+     "belowFold": 1,
+     "clipped": 0
+    },
+    "gameMenuOverflow": 179,
+    "settings": {
+     "play": {
+      "total": 16,
+      "byRegion": {
+       "dialog#settings": 16
+      },
+      "belowFold": 6,
+      "clipped": 0,
+      "fields": 6,
+      "overflow": 424
+     },
+     "screen": {
+      "total": 15,
+      "byRegion": {
+       "dialog#settings": 15
+      },
+      "belowFold": 3,
+      "clipped": 0,
+      "fields": 4,
+      "overflow": 178
+     },
+     "keys": {
+      "total": 46,
+      "byRegion": {
+       "dialog#settings": 46
+      },
+      "belowFold": 36,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 1350
+     },
+     "hint": {
+      "total": 10,
+      "byRegion": {
+       "dialog#settings": 10
+      },
+      "belowFold": 0,
+      "clipped": 0,
+      "fields": 2,
+      "overflow": 80
+     },
+     "data": {
+      "total": 11,
+      "byRegion": {
+       "dialog#settings": 11
+      },
+      "belowFold": 1,
+      "clipped": 0,
+      "fields": 0,
+      "overflow": 207
+     }
+    },
+    "errors": [],
+    "homeContinue": {
+     "total": 22,
+     "byRegion": {
+      "home-top": 3,
+      "home-new": 11,
+      "home-other": 6,
+      "home-more": 2
+     },
+     "belowFold": 13,
+     "clipped": 0,
+     "scrollHeight": 798,
+     "innerHeight": 390,
+     "overflowY": 408,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": false
+    },
+    "dialog-records": {
+     "total": 3,
+     "byRegion": {
+      "dialog#records": 3
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-library": {
+     "total": 9,
+     "byRegion": {
+      "dialog#library": 9
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-history": {
+     "total": 4,
+     "byRegion": {
+      "dialog#history": 4
+     },
+     "belowFold": 0,
+     "clipped": 0
+    },
+    "dialog-quiz": {
+     "total": 12,
+     "byRegion": {
+      "dialog#quiz": 12
+     },
+     "belowFold": 5,
+     "clipped": 0
+    },
+    "result": {
+     "total": 7,
+     "byRegion": {
+      "other": 7
+     },
+     "belowFold": 3,
+     "clipped": 0,
+     "scrollHeight": 549,
+     "innerHeight": 390,
+     "overflowY": 159,
+     "overflowX": 0,
+     "keyGuide": false,
+     "pad": true
+    },
+    "resultCard": {
+     "hiddenHeight": 167,
+     "overlaps": 1
+    },
+    "resultText": "완성 00:03 · 실수 0 첫 기록 · 힌트 없이 가장 어려운 해법: 포인팅(중급) · 중급 해법 1번 필요 · 난이도 점수 432 풀이기가 사용한 해법: 포인팅 1번 새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판 · 빠른 손 목록으로 공유 다음 퍼즐 난이도 바꾸기 같은 판 다시 "
+   }
+  }
+ }
+}

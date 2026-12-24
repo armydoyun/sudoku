@@ -16,7 +16,7 @@
 | 3 | `css/controls.css` | 907 | 버튼·세그먼트·드롭다운·스위치·슬라이더·글자 입력·목록 줄·도구 줄·키 칸 | 컨트롤 크기·여백·정렬의 **단일 권위**(`design-rules`) |
 | 4 | `css/components.css` | 435 | 공용 조각(키캡·배지·알림 줄·제목)·대화상자·설정 줄·키 설정 표 | 옛 `components.css` 1~419. 풀이 도구·이 판 창·보관함 줄(`.dialog-tools`·`.copy-slot`·`.library-*`)이 59~118에 섞여 있다(§2.2) |
 | 5 | `css/dialog-features.css` | 395 | 기능별 대화상자 내용 — 기록·조작 안내·코스·백업·업적·달력·해법 퀴즈·해법 상세 | 옛 `components.css` 421~815. 바로 앞 `components.css`의 대화상자·설정 줄 규칙 뒤라는 위치가 우선순위(§3) |
-| 6 | `css/shell-home.css` | 413 | 머리글·로고·저장 경고·화면 전환·첫 화면(카드·난이도·퍼즐 열기) | 옛 `game.css` 1~413 |
+| 6 | `css/shell-home.css` | 499 | 머리글·로고·저장 경고·화면 전환·첫 화면(탭·카드·난이도·퍼즐 열기) | 옛 `game.css` 1~413 + 뒤에 더한 시작·저장 탭 안내(148~190)와 첫 화면 탭 |
 | 7 | `css/play.css` | 663 | 판 자리·SVG 선·칸·계기판·숫자 패드·결과·가림·키 안내·메모·만드는 중 | 옛 415~1049 |
 | 8 | `css/play-hint.css` | 658 | 힌트 도구·장면 바·보드 근거·범례·가상 배치·도크·링크·가정 | 옛 1051~1696. 도크 두 조건·링크 강조 순서(§3) |
 | 9 | `css/play-overrides.css` | 390 | 숫자 현황·위치 참조·이전 제거·색칠·직접 입력·터치/짧은 가로·cell-picker | 옛 1698~2125. 앞 시트를 덮는 후행 규칙이라 재배열하지 않는다 |
@@ -38,7 +38,7 @@
 | 슬라이더 | `controls:449-541`, 터치 `@483` | `.range` `.touch-range` `.range-gesture` | `ui/components.js` | `unit/design-rules`, `browser/hint-scene` |
 | 글자 입력 | `controls:542-574` | `.text-input` | `ui/components.js` `textInput` | `unit/design-rules` |
 | 목록 줄 | `controls:575-771`, `@737` | `.menu-list` `.menu-row` `.menu-index` `.mode-best` `.menu-note` | `ui/components.js` `menuRow`·`ui/home.js`·`ui/history.js`·`ui/library.js`·`ui/quiz.js` | `browser/home`·`cycle`·`lifecycle`, `unit/design-rules` |
-| 도구 줄 | `controls:772-833` | `.tool-list` `.tool-row` `.tool-note` `.tool-meta` | `index.html`(첫 화면 오른쪽 칸)·`ui/calendar.js` | `browser/home`·`play` |
+| 도구 줄 | `controls:772-833` | `.tool-list` `.tool-row` `.tool-note` `.tool-meta` | `index.html`(첫 화면 보관함·학습지·기록 탭)·`ui/calendar.js` | `browser/home`·`play` |
 | 키 칸 | `controls:834-890` | `.key-slot` `.is-waiting` `.is-empty` | `ui/dialogs.js`·`ui/keycap.js`·`input/keymap.js` | `browser/play`·`hint`, `unit/keymap` |
 | 터치 최소 크기 | `controls:891-907`, `@892` | 컨트롤 전부(`--touch-min`) | — | `unit/design-rules`(9곳), `browser/layout` |
 
@@ -68,9 +68,10 @@
 | 기능 | 구간 | 대표 selector | 소비 JS | 시험 |
 | --- | --- | --- | --- | --- |
 | 머리글·로고·저장 경고 | `shell-home:1-141`, `@43`·`@75`·`@94` | `.app` `.app-header` `.header-actions` `.logo*` `.save-alert` `#share-game` `#print-game` | `index.html`·`ui/save-status.js`·`ui/game.js`·`ui/dialogs.js` | `browser/layout`·`home`·`storage` |
-| 화면 전환 | `shell-home:142-147`(+첫 화면 전체 148-413) | `.stage` `.home` `.home-main` `.home-side` `.home-block` | `js/main.js`(`body[data-screen]`)·`app/session.js` | `browser/home`·`learning` |
-| 대표 카드·진행 막대·수치 | `shell-home:194-317` | `.home-hero` `.hero-card` `.continue-card` `.hero-progress*` `.hero-stats` | `ui/home.js`·`index.html` | `browser/home`·`cycle`·`storage` |
-| 난이도 목록·다른 퍼즐 열기 | `shell-home:318-413`, `@358` | `.level-groups` `.level-grid` `.open-panels` `.open-by-number` `.input-error` | `ui/home.js`·`ui/components.js` | `browser/home`·`convenience`·`cycle` |
+| 화면 전환 | `shell-home:142-190`(시작·보류 148, 저장 탭 안내 167) | `.stage` `.home` `.start-panel` | `js/main.js`(`body[data-screen]`)·`app/session.js` | `browser/home`·`learning` |
+| 첫 화면 배치·탭 | `shell-home:191-278`, `@253` | `.home` `.home-top` `#home-tabs` `.home-block` `.home-rows` | `ui/home.js`·`index.html` | `browser/home-settings`·`home` |
+| 대표 카드·진행 막대·수치 | `shell-home:280-402` | `.home-hero` `.hero-card` `.continue-card` `.hero-progress*` `.hero-stats` | `ui/home.js`·`index.html` | `browser/home`·`cycle`·`storage` |
+| 난이도 목록·다른 퍼즐 열기 | `shell-home:404-499`, `@444` | `.level-groups` `.level-grid` `.open-panels` `.open-by-number` `.input-error` | `ui/home.js`·`ui/components.js` | `browser/home`·`convenience`·`cycle` |
 
 ### 2.4 판·입력·결과(`play.css`)
 
