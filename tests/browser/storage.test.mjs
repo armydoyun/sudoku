@@ -225,9 +225,33 @@ test("같은 마지막 수를 동시에 완료하거나 오래된 탭에서 완�
       );
     });
     await blocker.waitForFunction(() => typeof window.releaseStorageLock === "function");
+    // 잠금을 받은 직후 다른 탭의 쓰기가 localStorage에 보인다는 보장은 없다(SAVE_02 설계 6절). 둘째 탭은 첫째 탭의
+    // 기록이 보일 때까지(최대 5초) 기다린 뒤 저장한다. 판을 여는 저장은 기다리면 안 되므로 입력 직전에 건다.
+    await two.evaluate(() => {
+      const request = navigator.locks.request.bind(navigator.locks);
+      navigator.locks.request = (name, ...args) => {
+        if (name !== "sudoku.storage") return request(name, ...args);
+        const callback = args.pop();
+        return request(name, ...args, async lock => {
+          for (let i = 0; i < 500 && localStorage.getItem("sudoku.records") === null; i++)
+            await new Promise(resolve => setTimeout(resolve, 10));
+          return callback(lock);
+        });
+      };
+    });
     for (const page of [one, two]) {
       await cell(page, last).click();
       await page.keyboard.press(String(made.solution[last]));
+      if (page !== one) continue;
+      // 첫째 탭이 먼저 잠금을 기다리게 한 뒤 둘째 탭에 입력한다
+      const queued = await blocker.evaluate(async () => {
+        for (let i = 0; i < 500; i++) {
+          if ((await navigator.locks.query()).pending.length === 1) return true;
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        return false;
+      });
+      assert.ok(queued, "첫째 탭이 저장 잠금을 기다린다");
     }
     assert.equal(await read(blocker, "sudoku.records"), null);
     const { pending } = await blocker.evaluate(() => navigator.locks.query());
