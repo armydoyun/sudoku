@@ -117,17 +117,16 @@ export const createHintCard = ({ shown, boardEl, inputControls, on }) => {
    */
   const place = () => {
     const short = shortLandscape.matches;
+    // 옮기는 요소(힌트 칸·카드가 든 좁은 도크) 안의 포커스는 옮긴 뒤에도 그 자리에 둔다
+    const focused = /** @type {HTMLElement | null} */ (document.activeElement);
+    const moving = focused && (hintPanel.contains(focused) || hintDocks.narrow.contains(focused)) ? focused : null;
     if (short && hintDocks.narrow.nextElementSibling !== inputControls) inputControls.before(hintDocks.narrow);
     if (!short && hintDocks.narrow.parentElement !== stripSlot) stripSlot.prepend(hintDocks.narrow);
     if (short && boardColumn.nextElementSibling !== hud) boardColumn.after(hud);
     if (!short && hud.nextElementSibling !== boardColumn) boardColumn.before(hud);
     const next = short ? playControls : hintDocks.wide;
-    if (hintPanel.nextElementSibling === next) return;
-    const focused = hintPanel.contains(document.activeElement)
-      ? /** @type {HTMLElement} */ (document.activeElement)
-      : null;
-    next.before(hintPanel);
-    focused?.focus({ preventScroll: true });
+    if (hintPanel.nextElementSibling !== next) next.before(hintPanel);
+    if (moving && document.activeElement !== moving) moving.focus({ preventScroll: true });
   };
   /** 카드를 화면에 맞는 도크로 옮기고, 보이는 힌트가 있으면 폭·설명 칸 높이를 맞춘다 */
   const layout = () => {

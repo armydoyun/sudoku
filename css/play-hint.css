@@ -547,11 +547,13 @@
   inset-inline: 0;
 }
 
-/* 좁은 화면 카드는 판 아래 입력 영역 높이 안에 들도록 안쪽 여백을 한 단계 줄인다(힌트 칸이 그 아래에 있다) */
+/* 좁은 화면 카드는 판 아래 입력 영역 높이 안에 들도록 안쪽 여백을 한 단계 줄인다(힌트 칸이 그 아래에 있다).
+   판 바로 아래에 놓이므로 그림자가 판의 아래 선을 흐리지 않게 뺀다 */
 @media (max-width: 680px) {
   .hint-dock-pad > .hint-card {
     gap: var(--space-1);
     padding: var(--space-2);
+    box-shadow: none;
   }
 }
 
