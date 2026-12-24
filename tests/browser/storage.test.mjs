@@ -11,6 +11,7 @@ import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
 import { skipWriterLock } from "./helpers/writer-lock.mjs";
+import { openHomeRow, openSettings } from "./helpers/app.mjs";
 
 const env = singleFileSuite("storage");
 
@@ -637,7 +638,7 @@ test("손상된 저장값(DC-08): 기본값으로 덮기 전에 원문을 따로
   await page.locator("#settings-close").click();
   assert.equal((await read(page, "sudoku.settings")).mistakeLimit, 3);
   // 해법 연습 칸의 더 새로운 판: 새 연습 판이 덮기 전에 따로 남긴다
-  await page.locator("#open-glossary").click();
+  await openHomeRow(page, "#open-glossary");
   await page.locator("#technique-search").fill("x-wing");
   await page.locator('#glossary [data-technique="x-wing"]').click();
   await page.locator("#technique-practice").click();
@@ -672,14 +673,14 @@ test("백업 가져오기가 도중에 거절되면 아무것도 바뀌지 않�
       "sudoku.practice.x-wing": { next: 2, practiced: true },
     },
   };
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
   await chooser.setFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
-  await page.locator("#records .notice-slot", { hasText: "해법 연습 1개" }).waitFor();
+  await page.locator("#settings .notice-slot", { hasText: "해법 연습 1개" }).waitFor();
   // 셋째 키(기록)에서 거절
   await faults(page, { keys: ["sudoku.records"] });
   await press(page.locator("#backup-restore"));
-  await page.locator("#records .notice-slot", { hasText: "백업을 저장하지 못했어요" }).waitFor();
+  await page.locator("#settings .notice-slot", { hasText: "백업을 저장하지 못했어요" }).waitFor();
   assert.deepEqual(await page.evaluate(() => ({ ...localStorage })), before, "설정·기록·연습 칸 모두 그대로");
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -694,7 +695,7 @@ test("다른 탭에서 백업을 가져오는 동안 열어 둔 판의 미저장
     const two = await tab(skipWriterLock);
     const replacement = serializeGame(createGame(777, "easy"));
     const backup = { app: "sudoku", version: 2, data: { "sudoku.current": replacement } };
-    await two.locator("#open-records").click();
+    await openSettings(two, "data");
     const [chooser] = await Promise.all([two.waitForEvent("filechooser"), two.locator("#backup-import").click()]);
     await chooser.setFiles({
       name: "b.json",

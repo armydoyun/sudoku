@@ -27,6 +27,21 @@ export const createOpenApp =
     return { ctx, page, errors, requests };
   };
 
+/** 첫 화면 탭을 고른다(play · learn · records). 다시 열면 늘 play다 */
+export const homeTab = (page, tab) => page.locator(`#home-tabs button[data-value="${tab}"]`).click();
+
+/** 첫 화면의 줄을 연다: 그 줄이 있는 탭을 먼저 고른다 */
+export const openHomeRow = async (page, selector) => {
+  await homeTab(page, await page.locator(selector).evaluate(e => e.closest("[data-tab]").dataset.tab));
+  await page.locator(selector).click();
+};
+
+/** 설정을 열고 분류를 고른다(play · screen · keys · hint · data) */
+export const openSettings = async (page, section) => {
+  await page.locator("#open-settings").click();
+  await page.locator(`#dialog-tab button[data-value="${section}"]`).click();
+};
+
 /** 번호로 열기: 난이도 선택, 번호 입력, 열기 */
 export const chooseDifficulty = async (page, difficulty) => {
   await page.locator("#open-difficulty").click();
@@ -72,7 +87,7 @@ export const boardDigits = page =>
 export const cell = (page, i) => page.locator(`.cell[data-index="${i}"]`);
 
 export const chooseTechnique = async (page, id) => {
-  await page.locator("#open-glossary").click();
+  await openHomeRow(page, "#open-glossary");
   await page.locator("#technique-search").fill(id);
   await page.locator(`#glossary [data-technique="${id}"]`).click();
   // 도감의 해법은 상세로 열린다(설계 §7-1) — 연습은 상세에서 명시적으로 시작한다

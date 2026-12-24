@@ -14,7 +14,7 @@ import { readRecoveryFile } from "../../js/app/save-recovery-format.js";
 import { SAVE_DB } from "../../js/app/save-authority.js";
 import { START_LIMIT_MS } from "../../js/startup-d4.js";
 import { ENTRIES } from "../../tools/build.mjs";
-import { openPuzzle } from "./helpers/app.mjs";
+import { openPuzzle, openSettings } from "./helpers/app.mjs";
 import { LAB_PATH, singleFileSuite } from "./helpers/single-file.mjs";
 
 const env = singleFileSuite("save-d4", { entry: ENTRIES.d4, lab: true });
@@ -177,11 +177,11 @@ const download = async (page, click) => {
   assert.equal(await file.failure(), null);
   return fs.readFileSync(await file.path(), "utf8");
 };
-const openRecords = async page => {
+const openData = async page => {
   if (await page.locator('body[data-screen="play"]').count()) await page.locator("#go-home").click();
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
 };
-const closeRecords = page => page.locator("#records-close").click();
+const closeData = page => page.locator("#settings-close").click();
 const evidence = (t, name, data) => t.diagnostic(`D4-EVIDENCE ${JSON.stringify({ name, ...data })}`);
 
 // ───────── 정상 시작: 옛 방식(legacy) ─────────
@@ -501,7 +501,7 @@ test("판정 중 pagehide: 시작을 취소하고 lease를 쥐지 않으며 늦�
 
 /** 옛 방식 시작에서 실제 전환 UI로 IDB로 바꾸고, 다시 열기로 새 문서를 연다 */
 async function switchToIdb(page) {
-  await openRecords(page);
+  await openData(page);
   await page.locator("#backup-switch").click();
   await page.locator("#save-switch[open]").waitFor();
   const source = await download(page, () => page.locator("#save-switch-export").click());
@@ -516,9 +516,9 @@ async function switchToIdb(page) {
 }
 
 const backupData = async page => {
-  await openRecords(page);
+  await openData(page);
   const file = JSON.parse(await download(page, () => page.locator("#backup-export").click()));
-  await closeRecords(page);
+  await closeData(page);
   return file;
 };
 
@@ -717,7 +717,7 @@ test("전환 뒤 IDB 문서: 일반 백업 v2·v1 가져오기와 다시 시작�
     await enterDigit(page, "5");
     await page.waitForTimeout(300);
     const file = { ...original, version };
-    await openRecords(page);
+    await openData(page);
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
     await chooser.setFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
     await page.waitForFunction(
@@ -1448,7 +1448,7 @@ test("R3 file:// D4 legacy has no switch even with Web Locks", async t => {
   const page = await ctx.newPage();
   await page.goto(pathToFileURL(path.join(env.dir, "index.html")).href);
   await page.locator("#mode-list .menu-row").first().waitFor();
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
   assert.equal(await page.locator("#backup-switch").count(), 0);
   assert.deepEqual(
     await page.evaluate(async () => [

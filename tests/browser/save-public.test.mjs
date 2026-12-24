@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import { createGame, serializeGame } from "../../js/core/game.js";
-import { createOpenApp, openPuzzle } from "./helpers/app.mjs";
+import { createOpenApp, openPuzzle, openSettings } from "./helpers/app.mjs";
 import { singleFileSuite } from "./helpers/single-file.mjs";
 
 const env = singleFileSuite("save-public");
@@ -90,7 +90,7 @@ test("공개 제품: 첫 화면·판 풀이·기록·백업 내보내기 동안 
     await fresh.keyboard.press("5");
     await fresh.waitForFunction(() => localStorage.getItem("sudoku.current") !== null);
     await fresh.locator("#go-home").click();
-    await fresh.locator("#open-records").click();
+    await openSettings(fresh, "data");
     assert.equal(await fresh.locator("#backup-switch").count(), 0, "전환 진입이 없다");
     assert.equal(await fresh.locator("#backup-export").count(), 1);
     assert.equal((await fresh.locator("#save-switch").innerText()).trim(), "");
@@ -181,7 +181,7 @@ test("공개 제품: 일반 백업 파일을 고르고 두 번 눌러 가져오�
     fresh.on("pageerror", e => errors.push(e.message));
     await fresh.goto(`${env.origin}/index.html`);
     await fresh.locator("#mode-list .menu-row").first().waitFor();
-    await fresh.locator("#open-records").click();
+    await openSettings(fresh, "data");
     const backup = {
       app: "sudoku",
       version: 2,
@@ -194,15 +194,15 @@ test("공개 제품: 일반 백업 파일을 고르고 두 번 눌러 가져오�
     };
     // 전환 원본 파일 모양과 복구 파일 모양은 일반 백업으로 받지 않는다
     await pick(JSON.stringify({ format: 1, raw: { "sudoku.current": "{}" } }));
-    await fresh.locator("#records .notice-slot", { hasText: "이 게임의 백업 파일이 아니에요" }).waitFor();
+    await fresh.locator("#settings .notice-slot", { hasText: "이 게임의 백업 파일이 아니에요" }).waitFor();
     assert.equal(await fresh.locator("#backup-restore").isDisabled(), true);
     await pick(JSON.stringify({ format: "sudoku-recovery", version: 1 }));
     await fresh.waitForFunction(() =>
-      /이 게임의 백업 파일이 아니에요/.test(document.querySelector("#records .notice-slot").textContent)
+      /이 게임의 백업 파일이 아니에요/.test(document.querySelector("#settings .notice-slot").textContent)
     );
     assert.equal(await fresh.locator("#backup-restore").isDisabled(), true);
     await pick(JSON.stringify(backup));
-    await fresh.locator("#records .notice-slot", { hasText: "에 만든 백업이에요" }).waitFor();
+    await fresh.locator("#settings .notice-slot", { hasText: "에 만든 백업이에요" }).waitFor();
     await fresh.locator("#backup-restore").click();
     assert.equal(await fresh.locator("#backup-restore").getAttribute("data-armed"), "1");
     await Promise.all([fresh.waitForEvent("load"), fresh.locator("#backup-restore").click()]);

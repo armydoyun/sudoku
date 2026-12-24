@@ -17,6 +17,7 @@ import {
   boardDigits,
   cell,
   solveAll,
+  openHomeRow,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("home");
@@ -472,7 +473,7 @@ test("오늘의 퍼즐 달력: 푼 날 표시, 앞으로 올 날은 막고, 지�
   await page.reload();
   await page.locator("#mode-list .menu-row").first().waitFor({ state: "attached" });
   assert.equal(await page.locator("#calendar-meta").textContent(), "이번 달 1일");
-  await page.locator("#open-calendar").click();
+  await openHomeRow(page, "#open-calendar");
   const dialog = page.locator("#calendar");
   await dialog.waitFor();
   assert.equal(await dialog.locator(".calendar-month").textContent(), "2026년 12월");

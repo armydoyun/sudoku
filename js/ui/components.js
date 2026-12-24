@@ -315,9 +315,13 @@ export const choiceCards = ({ id, label, options, value, onChange, compact = fal
   return group;
 };
 
-/** 대화상자 탭 줄: 한 줄 세그먼트 + 화살표 이동 */
-export const tabBar = ({ tabs, active, onSelect }) =>
-  segmented({ id: "dialog-tab", label: "구역", options: tabs, value: active, onChange: onSelect, arrows: true });
+/**
+ * 탭 줄: 한 줄 세그먼트 + 화살표 이동. 대화상자 위쪽(기본 id·이름)과 첫 화면(js/ui/home.js — id·이름을 넘긴다)이 쓴다.
+ * 고른 탭으로 포커스를 옮기는 일은 부른 쪽이 onSelect에서 한다(다시 그린 뒤여야 해서)
+ * @param {{ tabs: ReadonlyArray<readonly [string, string]>, active: string, onSelect: (v: string) => void, id?: string, label?: string }} o
+ */
+export const tabBar = ({ tabs, active, onSelect, id = "dialog-tab", label = "구역" }) =>
+  segmented({ id, label, options: tabs, value: active, onChange: onSelect, arrows: true });
 
 /**
  * 켜기/끄기 스위치(체크박스를 블록 모양으로). 이름은 fieldRow의 label이 붙인다.

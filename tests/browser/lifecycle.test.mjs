@@ -6,7 +6,16 @@ import fs from "node:fs";
 import { createGame, serializeGame } from "../../js/core/game.js";
 import { canPlace } from "../../js/core/sudoku.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { createOpenApp, SEED, openPuzzle, waitBoard, cell, solveAll } from "./helpers/app.mjs";
+import {
+  createOpenApp,
+  SEED,
+  openPuzzle,
+  waitBoard,
+  cell,
+  solveAll,
+  openHomeRow,
+  openSettings,
+} from "./helpers/app.mjs";
 
 const env = singleFileSuite("lifecycle");
 const openApp = createOpenApp(env);
@@ -67,7 +76,7 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   await page.locator("#library-close").click();
 
   // 기록 대화상자: 요약과 난이도별 [최고 | 힌트 없이 | 평균 | 완료]
-  await page.locator("#open-records").click();
+  await openHomeRow(page, "#open-records");
   const level = (d, key) => page.locator(`#records [data-difficulty="${d}"] [data-stat="${key}"]`);
   const stat = key => page.locator(`#records .record-summary [data-stat="${key}"] dd`).textContent();
   assert.equal(await stat("streak"), "0판");
@@ -77,11 +86,18 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
     assert.match((await level("easy", k).locator("dd").textContent()) ?? "", /^\d\d:\d\d$/);
   assert.equal(await level("easy", "wins").textContent(), "완료 2회");
   assert.equal(await level("hard", "average").locator("dd").textContent(), "-");
+  // 기록 창은 읽기만 한다. 지우기는 설정의 데이터 분류에 있고, "데이터 관리"가 그리로 데려간다
+  assert.equal(await page.locator("#records #records-reset, #records #backup-export").count(), 0);
+  await page.locator("#records-data").click();
+  await page.locator("#settings[open]").waitFor();
+  assert.equal(await page.locator("#records[open]").count(), 0);
   // 두 번 눌러 지운다
   await page.locator("#records-reset").click();
   assert.equal(await page.locator("#records-reset").getAttribute("data-armed"), "1");
   await page.locator("#records-reset").click();
-  await page.locator("#records .notice-slot", { hasText: "기록을 지웠어요" }).waitFor();
+  await page.locator("#settings .notice-slot", { hasText: "기록을 지웠어요" }).waitFor();
+  await page.locator("#settings-close").click();
+  await openHomeRow(page, "#open-records");
   assert.equal(await level("easy", "wins").textContent(), "완료 0회");
   assert.equal(await stat("streak-best"), "0판");
   await page.locator("#records-close").click();
@@ -105,7 +121,7 @@ test("백업: 파일로 내보내고, 다른 기록 위에 가져오면 두 번 
     { level, archived: serializeGame(archived) }
   );
   await page.reload();
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
   // 가져올 백업을 고르기 전에는 바꾸기를 누를 수 없다(자리는 그대로)
   assert.equal(await page.locator("#backup-restore").isDisabled(), true);
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-export").click()]);
@@ -113,25 +129,25 @@ test("백업: 파일로 내보내고, 다른 기록 위에 가져오면 두 번 
   const file = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
   assert.equal(file.app, "sudoku");
   assert.deepEqual(Object.keys(file.data).sort(), ["sudoku.library", "sudoku.practice.x-wing", "sudoku.records"]);
-  assert.match((await page.locator("#records .notice-slot").textContent()) ?? "", /내려받았어요/);
+  assert.match((await page.locator("#settings .notice-slot").textContent()) ?? "", /내려받았어요/);
   // 가로 넘침 없음
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
   // 기록을 지운 뒤, 다른 게임의 백업이면 이유를 알리고 바꾸기는 그대로 막힌다
   await page.locator("#records-reset").click();
   await page.locator("#records-reset").click();
-  await page.locator("#records .notice-slot", { hasText: "기록을 지웠어요" }).waitFor();
+  await page.locator("#settings .notice-slot", { hasText: "기록을 지웠어요" }).waitFor();
   await page.evaluate(() => localStorage.removeItem("sudoku.library"));
   const pick = async (name, text) => {
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
     await chooser.setFiles({ name, mimeType: "application/json", buffer: Buffer.from(text) });
   };
   await pick("other.json", JSON.stringify({ app: "tetri-sharp", version: 1, data: {} }));
-  await page.locator("#records .notice-slot", { hasText: "이 게임의 백업 파일이 아니에요" }).waitFor();
+  await page.locator("#settings .notice-slot", { hasText: "이 게임의 백업 파일이 아니에요" }).waitFor();
   assert.equal(await page.locator("#backup-restore").isDisabled(), true);
   // 이 게임의 백업: 무엇이 들었는지 보이고, 두 번 눌러 바꾼다
   await pick("sudoku-backup.json", JSON.stringify(file));
-  await page.locator("#records .notice-slot", { hasText: "완료 3판 · 해법 연습 1개" }).waitFor();
+  await page.locator("#settings .notice-slot", { hasText: "완료 3판 · 해법 연습 1개" }).waitFor();
   assert.equal(await page.locator("#backup-restore").isDisabled(), false);
   await page.locator("#backup-restore").click();
   assert.equal(await page.locator("#backup-restore").getAttribute("data-armed"), "1");
@@ -165,7 +181,7 @@ test("320px: 긴 기록(1시간 넘는 시간)도 기록 대화상자 안에 들
     level
   );
   await page.reload();
-  await page.locator("#open-records").click();
+  await openHomeRow(page, "#open-records");
   await page.locator("#records").waitFor();
   const overflow = await page.evaluate(() => {
     const dialog = document.getElementById("records");
@@ -304,7 +320,7 @@ test("업적: 첫 판을 끝내면 결과 카드에 새 업적, 기록 창에 �
     /^새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판/
   );
   await page.locator("#result-home").click();
-  await page.locator("#open-records").click();
+  await openHomeRow(page, "#open-records");
   const records = page.locator("#records");
   await records.waitFor();
   assert.equal(await records.locator('[data-achievement="first-win"]').getAttribute("class"), "achievement is-done");

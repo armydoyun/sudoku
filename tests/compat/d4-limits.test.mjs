@@ -18,6 +18,7 @@ import { exampleId, normalizeSkills, skillOf } from "../../js/core/skills.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { build } from "../../tools/build.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
+import { openHomeRow } from "../browser/helpers/app.mjs";
 import * as P from "../browser/helpers/d4-product.mjs";
 
 const env = P.d4Suite("d4-limits");
@@ -93,7 +94,7 @@ test("L1 file:// 단일 HTML: 공개본은 localStorage로 저장, D4는 관측�
         .board[CELLS[0]];
       if (name === "d4") {
         await page.locator("#go-home").click();
-        await P.openRecords(page);
+        await P.openData(page);
         switched = await page.locator("#backup-switch").count();
         assert.equal(switched, 0);
         assert.deepEqual(await P.databases(page), []);
@@ -487,7 +488,7 @@ test("L6a 해법 연습 칸 완료 경쟁(같은 시도, 결정적): committed 1
       await b.reload();
       await b.locator("#mode-list .menu-row").first().waitFor();
     }
-    await page.locator("#open-glossary").click();
+    await openHomeRow(page, "#open-glossary");
     await page.locator(`#glossary [data-technique="${technique}"]`).click();
     await page.locator("#technique-practice").click();
     await page.locator(".board-wrap:not(.is-loading) .cell.is-given").first().waitFor();

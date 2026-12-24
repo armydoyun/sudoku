@@ -656,7 +656,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     return result === "ok" && Boolean(value);
   };
 
-  /** 기록을 처음으로(기록 창의 초기화). 쓰지 못하면 이 탭의 기록도 그대로이고 false @returns {Promise<boolean>} */
+  /** 기록을 처음으로(설정 데이터 분류의 "기록 지우기"). 쓰지 못하면 이 탭의 기록도 그대로이고 false @returns {Promise<boolean>} */
   const resetRecords = async () => {
     const empty = normalizeRecords(null, LEVELS);
     const { result } = await transition(

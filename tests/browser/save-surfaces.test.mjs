@@ -12,6 +12,7 @@ import { launchOptions } from "../helpers/browser.mjs";
 import { closeAll, startSourceServer } from "../helpers/source-server.mjs";
 import { useProductStartup } from "./helpers/save-product.mjs";
 import { skipWriterLock } from "./helpers/writer-lock.mjs";
+import { openSettings } from "./helpers/app.mjs";
 
 let browser, server;
 before(async () => {
@@ -232,7 +233,7 @@ for (const size of SIZES) {
 
   test(`${size.name} ${size.viewport.width}px: 저장 방식 전환 창의 안내·원본 파일·결과가 넘치지 않는다`, async t => {
     const { page, lab } = await legacyProduct(t, size);
-    await page.locator("#open-records").click();
+    await openSettings(page, "data");
     await page.locator("#backup-switch").click();
     await page.locator("#save-switch[open]").waitFor();
     let measured = await measure(page, "save-switch", size.touch);
@@ -263,7 +264,7 @@ for (const size of SIZES) {
 test("키보드: 창 안에서만 Tab이 돈다, 초점은 닫기에서 시작하고 Esc·닫기는 눌렀던 자리로 돌아온다", async t => {
   const size = SIZES[2];
   const { page } = await legacyProduct(t, size);
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
   await page.locator("#backup-switch").focus();
   await page.keyboard.press("Enter");
   await page.locator("#save-switch[open]").waitFor();
@@ -293,7 +294,7 @@ test("키보드: 창 안에서만 Tab이 돈다, 초점은 닫기에서 시작�
     );
   }
   assert.ok(seen.has("save-switch-export") && seen.has("save-switch-close"), [...seen].join());
-  // Esc로 취소하면 기록 창 위의 눌렀던 자리로
+  // Esc로 취소하면 설정 창(데이터) 위의 눌렀던 자리로
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#save-switch[open]").count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), "backup-switch");
@@ -334,7 +335,7 @@ test("접근성: 창 이름·알림 영역·설명 연결·버튼 이름이 있�
   assert.equal(info.live, "status");
   // 전환 창
   const legacy = await legacyProduct(t, SIZES[2]);
-  await legacy.page.locator("#open-records").click();
+  await openSettings(legacy.page, "data");
   await legacy.page.locator("#backup-switch").click();
   const switchInfo = await legacy.page.evaluate(() => {
     const dialog = document.getElementById("save-switch");
@@ -414,7 +415,7 @@ test("관리 창의 시계 hold와 판 가림: 저장 상태·전환 창이 열�
 
 test("늦게 끝난 파일 확인은 취소하거나 새로 연 전환 창에 반영되지 않는다", async t => {
   const { page } = await legacyProduct(t, SIZES[2]);
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
   await page.evaluate(() => {
     // 파일 읽기를 사용자가 끝낼 때까지 붙잡는다
     const text = File.prototype.text;

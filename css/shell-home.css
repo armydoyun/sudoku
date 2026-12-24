@@ -189,30 +189,47 @@ body[data-writer] .session-title {
 }
 
 /* ================= 첫 화면 =================
-   넓은 화면: [새 게임·다른 퍼즐 열기 | 배우기·기록과 도구] 두 칸. 좁으면 한 칸. */
+   맨 위 [플레이 | 학습 | 기록] 탭, 아래는 고른 탭의 블록만(js/ui/home.js — 나머지는 inert).
+   플레이: 넓으면 [새 게임 | 다른 퍼즐 열기·학습지·배우기] 두 칸, 좁으면 한 칸. 학습·기록은 블록 하나. */
 
 .home {
   width: min(1120px, 100%);
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(210px, 29%, 320px);
+  /* 왼쪽 칸이 길어도 오른쪽 두 블록 사이가 벌어지지 않게 남는 높이는 마지막 줄이 받는다 */
+  grid-template-rows: auto auto 1fr;
   align-items: start;
-  gap: var(--space-6);
-  padding-top: var(--space-2);
+  gap: var(--space-4) var(--space-6);
 }
 
-@media (max-width: 680px) {
-  .home {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
-  }
-}
-
-.home-main,
-.home-side {
+.home-top {
   display: grid;
-  align-content: start;
-  gap: var(--space-5);
+  gap: var(--space-3);
   min-width: 0;
+}
+
+/* 탭 세 칸은 같은 폭. 넓은 화면에서는 줄 전체로 늘이지 않는다 */
+#home-tabs {
+  width: min(420px, 100%);
+}
+
+/* 블록 순서가 문서 순서와 같아야 Tab 순서가 화면과 맞는다: 왼쪽 칸(새 게임) → 오른쪽 칸 */
+#home-new {
+  grid-row: 2 / span 2;
+}
+
+#home-other,
+#home-more {
+  grid-column: 2;
+}
+
+#home-learn {
+  grid-column: 1 / -1;
+}
+
+/* 알림: 넓으면 탭 옆 */
+#menu-notice {
+  grid-area: 1 / 2;
 }
 
 .home-block {
@@ -221,13 +238,39 @@ body[data-writer] .session-title {
   min-width: 0;
 }
 
-.block-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  min-height: var(--control-h-s);
+/* 고르지 않은 탭의 블록과 받은 퍼즐이 없을 때의 빈 줄은 자리를 차지하지 않는다 */
+.home-block[inert],
+#link-row:empty {
+  display: none;
+}
+
+.home-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 680px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    gap: var(--space-4);
+  }
+
+  #home-tabs {
+    width: 100%;
+  }
+
+  #home-new,
+  #home-other,
+  #home-more,
+  #menu-notice {
+    grid-area: auto;
+  }
+
+  .home-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 #tutorial-quick:empty {

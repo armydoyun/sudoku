@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { SAVE_DB, MAX_INTENTS } from "../../js/app/save-authority.js";
 import { readRecoveryFile } from "../../js/app/save-recovery-format.js";
 import * as P from "./helpers/d4-product.mjs";
+import { openSettings } from "./helpers/app.mjs";
 
 const env = P.d4Suite("save-d4-faults");
 const log = (t, name, data) => t.diagnostic(`D4-FAULT ${JSON.stringify({ name, ...data })}`);
@@ -461,7 +462,7 @@ test(`CP-f 한도 도달(${MAX_INTENTS}): 새 쓰기는 prepare에서 멈추고(
   assert.deepEqual(P.writes(openTrace), [], "판 열기 시도의 쓰기 0");
   // (2) 설정 바꾸기: 실제 저장 시도 → evidence-full
   const nextFrom = await P.mark(next.page);
-  await next.page.locator("#open-settings").click();
+  await openSettings(next.page, "screen");
   await next.page.locator("#settings[open] #set-scheme").waitFor();
   await next.page.locator('#set-scheme button[aria-pressed="false"]').first().click();
   await settle(next.page);

@@ -3,14 +3,14 @@
 - [CI-01 — 브라우저 CI 병렬 분할](CI-01.md) · 별도 작업 기록
 - [CI-02 — 브라우저 시험 수동 진단](CI-02.md) · 별도 작업 기록
 
-## SAVE-FIX · 명시적 보관
+## SAVE-FIX · 명시적 보관 (병합 완료, PR #169)
 
-[설계 4-2·4-3](../UX_IMPLEMENTATION_BLUEPRINT.md)의 "명시적 보관"이 구현되지 않아 손대지 않은 고정·보관·직접 입력 판이 다른 판을 열 때 사라지던 결함을 고친다. 기준은 `js/core/game.js` `worthKeeping`, 판 저장본(v4)에 선택 항목 `kept: true` 하나를 더한다(예전 저장본은 없음으로 읽고, 예전 코드는 무시한다).
+[#169 병합](https://github.com/armydoyun/sudoku/pull/169) `8f0cdc7`. [설계 4-2·4-3](../UX_IMPLEMENTATION_BLUEPRINT.md)의 "명시적 보관"이 구현되지 않아 손대지 않은 고정·보관·직접 입력 판이 다른 판을 열 때 사라지던 결함을 고쳤다. 기준은 `js/core/game.js` `worthKeeping`, 판 저장본(v4)에 선택 항목 `kept: true` 하나를 더했다(예전 저장본은 없음으로 읽고, 예전 코드는 무시한다).
 백업 부분 복원(읽지 못하는 연습 칸·배열이 아닌 보관함)은 보류: 거부를 단언하는 기존 시험(`unit/backup` 2곳, `unit/progress` 1곳)의 기대값 변경 승인이 필요하다.
 
-## SAVE-FIX-2 · 낮은 심각도 저장 결함
+## SAVE-FIX-2 · 낮은 심각도 저장 결함 (병합 완료, PR #171)
 
-읽기 전용 점검의 6건을 먼저 재현한 뒤 고친다. 저장 키·형식·저널·잠금 규약은 그대로다.
+[#171 병합](https://github.com/armydoyun/sudoku/pull/171) `107377a`. 읽기 전용 점검의 6건을 먼저 재현한 뒤 고친다. 저장 키·형식·저널·잠금 규약은 그대로다.
 
 | 항목 | 결과 |
 | --- | --- |
@@ -21,9 +21,12 @@
 | 5 미리 렌더링 오안내 | 고침. 화면에 나온 뒤에 잠금을 요청한다 |
 | 6 조립 중 예외 빈 화면 | 고침. 안내와 "다시 열기"만 보인다. 자동 복구·초기화는 없다 |
 
-## UI 개편 · UI-03B 풀이 도구 창 분리 (현행 UI 작업)
+## UI 개편 · UI-04 홈·설정·데이터 관리 (현행 UI 작업)
 
-UI-03A(게임 화면 배치)는 [#166](https://github.com/armydoyun/sudoku/pull/166)으로 병합 `043adcd`. UI-03B(풀이 도구 창을 "풀이 도구"와 "이 판"으로 분리, 681~752px 가로 넘침 수정)는 [Draft #167](https://github.com/armydoyun/sudoku/pull/167)에서 진행 — Ready 전환·병합은 사용자. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-03B.
+첫 화면을 플레이·학습·기록 탭으로, 설정을 플레이·화면·조작·힌트·데이터로 나누고 백업·기록 지우기를 설정의 데이터로 옮긴다. [Draft #172](https://github.com/armydoyun/sudoku/pull/172) — Ready 전환·병합은 사용자. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-04.
+앞 단계는 모두 병합됐다: UI-03A(게임 화면 배치) [#166](https://github.com/armydoyun/sudoku/pull/166) `043adcd`, UI-03B(풀이 도구 창을 "풀이 도구"와 "이 판"으로 분리) [#167](https://github.com/armydoyun/sudoku/pull/167) `508792b`. 다음은 UI-05(보관함·이력·도감·퀴즈·결과).
+
+연습·힌트 결함 수정(맞는 제거의 오판정, 유니크 렉탱글 2형 요약)은 [#168](https://github.com/armydoyun/sudoku/pull/168) `4782ce8`로, 해법 표시·힌트 근거·퀴즈 보기의 낮은 심각도 결함은 [#170](https://github.com/armydoyun/sudoku/pull/170) `75825a6`으로 병합됐다.
 
 ## SAVE-02 · 한 번에 한 탭만 저장 (현행 SAVE 작업)
 
@@ -42,7 +45,7 @@ UI-03A(게임 화면 배치)는 [#166](https://github.com/armydoyun/sudoku/pull/
 
 ## SAVE-01D4-R3 · 격리 검증
 
-[Draft #160](https://github.com/armydoyun/sudoku/pull/160) · #159 병합 5675580 기준. [R0 §4](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#4-r3--구버전-공존과-배포-철회) 참조. 승인 범위는 격리 검증까지. 공개 선배포·E·D4-5·최종 위험 수용 제외.
+[#160 병합](https://github.com/armydoyun/sudoku/pull/160) `259f7ed` · #159 병합 5675580 기준. [R0 §4](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#4-r3--구버전-공존과-배포-철회) 참조. 승인 범위는 격리 검증까지. 공개 선배포·E·D4-5·최종 위험 수용 제외.
 
 - CP1 ed3017c · file:// 신규 전환 제외, G 단독 보류 판정. CP2 5c5de58 · 임시 origin OFF → ON → 호환 OFF, 실제 worker와 캐시, LS 한도에서 G 전 중지와 marker 실패 분리.
 - CP3 · 기존 cc748223 탭을 격리 ON과 함께 열기, 설치·대기·정리 실패 및 구 controller 검증. 실제 Pages는 LS 유지. 비협력 탭·구 캐시·파일 회수는 보장하지 않는다.
@@ -57,7 +60,7 @@ UI-03A(게임 화면 배치)는 [#166](https://github.com/armydoyun/sudoku/pull/
 - CP R2-1 예약 LS 키 `sudoku.saveTransition`(G, `{format:1, epoch}`). `migrateSave`가 배타 lock·원본 대조 아래 **DB 생성 직전** G 부재 확인 → 기록 → 재독, 원본·marker 재확인. 검증 재개방 뒤·marker 기록 뒤에도 G·원본 대조. 실패 단계 `guard`는 초기화 전으로 분류해 새 시작 관측에 맡긴다(G가 남으면 hold). `inspectSaveStartup`은 marker·G·DB 모두 확정 부재만 legacy 후보, G·marker·head epoch 일치만 IDB 후보. `startSave` 재검증(D′ 복귀 포함)에 G 포함 → `transition-changed`. 구 D4 DB+marker에 G 없음은 hold(소급 기록 0). marker·schema·intent 형식 불변. 공개 산출물에 G 문자열 0 검사.
 - 표적: R10 G 생존 hold(첫 화면 프레임 0·쓰기 0·DB 재생성 0) / 대조군 DB·marker·G 모두 삭제 시 legacy 조용히 시작(탐지 한계 유지).
 - CP R2-2 복구 파일 version 2에 `transition`(G 원문·두 LS 표본 재확인·`transition-denied/partial/changed/absent/format`·epoch 대조) 추가. version 1 파일은 그대로 판독하되 R1 정리·재개는 G가 read인 파일만(새로 발급한 v2와 바이트 동일해야 하므로 v1로 우회 불가). R1 `localMatches`·`disk`·새 탭 fingerprint에 G 원문 포함, G 거부는 불일치. D′는 `startSave` 재검증의 `transition-changed`가 `AUTHORITY_CHANGED`로 새 쓰기 차단(접수된 head 트랜잭션은 기존 계약대로 완료될 수 있음). 전환 화면은 G 기록 단계에서 멈춘 경우 "다른 저장 자료"라 하지 않는다.
-- CP R2-3 실제 D4 진입 행렬(부분·쌍별 삭제, 다른 epoch, 손상, 읽기 거부, 원본 변경, G 기록/재독 실패 4종, R1 승인 뒤·정리 중·재개 digest 중 G 변경)과 대조군(모든 전환 증거·origin 전체 소실). 변이 4종(G 검사 생략·marker 뒤 G 기록·거부를 부재로·R1 G 대조 제거) 모두 검출, 원복 후 통과. 공개 산출물 G·IDB 문자열 0, main 대비 차이는 공용 안내 문구 한 항목. [결과](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#r2-격리-구현-결과-save-01d4-r2-draft-pr-159) · [변이·해시](../evidence/save-01d4/r2-mutations.txt). 전체 CI는 Draft PR #159 본문.
+- CP R2-3 실제 D4 진입 행렬(부분·쌍별 삭제, 다른 epoch, 손상, 읽기 거부, 원본 변경, G 기록/재독 실패 4종, R1 승인 뒤·정리 중·재개 digest 중 G 변경)과 대조군(모든 전환 증거·origin 전체 소실). 변이 4종(G 검사 생략·marker 뒤 G 기록·거부를 부재로·R1 G 대조 제거) 모두 검출, 원복 후 통과. 공개 산출물 G·IDB 문자열 0, main 대비 차이는 공용 안내 문구 한 항목. [결과](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#r2-격리-구현-결과-save-01d4-r2-draft-pr-159) · [변이·해시](../evidence/save-01d4/r2-mutations.txt). 전체 CI는 PR #159 본문.
 - 기존 시험 기대 변경(완화 아님): 초기화 중단(M1~M4·취소·탭 종료·초기화 중 quota)의 다음 시작 legacy → **hold**(G가 남아 R10과 구분 불가, 승인된 계약). 전환 뒤 LS 비교는 marker와 같은 epoch의 G 한 키 추가를 명시 단언. `recovery-d1.seed`는 완료 전환을 모델링하므로 G 포함(구 D4는 `guard:false`).
 
 ## SAVE-01D4-R1 · [증거 한도와 재개](../SAVE_01D4_RESIDUAL_RISK_PLAN.md#2-r1--증거-한도에서-진행-보존과-재개)
@@ -69,9 +72,9 @@ UI-03A(게임 화면 배치)는 [#166](https://github.com/armydoyun/sudoku/pull/
 - CP3 D4 시작 인계에서만 정리 화면 연결, 새 문서 시작 시 비교 실패는 hold. 이어서 하기·설정 한도 문구와 공개 모듈 차단 시험 강화. 디자인·모듈·저장 문구 표적 unit 69 통과(차단 목록 확장 전).
 - CP4 기존 save-d4-faults 그룹에 제품 실패 행렬 추가. Chromium 표적에서 255→256 및 양쪽 선행 순서, 한 건 삭제→255, 미저장 7/저장 0, 다른 키·head·source 변조 거절 확인. 원문 대조는 별도 연결의 getAllKeys/getAll과 전체 LS로 한다.
 - CP5 메모리 캡처 3종·marker 공백·commit 후 legacy 변경·새 문서 재포화 주입 통과. D4에서만 버튼을 만들고 공개 산출물 금지 문자열을 검사한다. 원문이 같은 길이인 다른 파일도 거절. 확인 영역 360px 가로 넘침 없음. 재개는 opener 없는 새 탭에서 저장본만 사용하며 Web Crypto 미지원·팝업 차단 시 원 탭 유지. fragment의 비교값은 인증·일회용 권한이 아니며 시작 대조 후 제거한다.
-- CP6 [변이 4종·실패 기록·빌드 해시](../evidence/save-01d4/r1-mutations.txt). 파일 대조 제거 변이 첫 미검출 후 생성 시각 단독 변경 단언으로 검출. 취소 응답 전달 전 실제 탭 종료 뒤 새 문서가 취소 기록을 재조회했고 자동 쓰기 0. 표적 시험과 전체 CI는 구분하며 최종 결과는 [Draft #158](https://github.com/armydoyun/sudoku/pull/158)에서 확인한다. test:compat·D4-5·비 Chromium 검증은 이번 범위 밖이다.
+- CP6 [변이 4종·실패 기록·빌드 해시](../evidence/save-01d4/r1-mutations.txt). 파일 대조 제거 변이 첫 미검출 후 생성 시각 단독 변경 단언으로 검출. 취소 응답 전달 전 실제 탭 종료 뒤 새 문서가 취소 기록을 재조회했고 자동 쓰기 0. 표적 시험과 전체 CI는 구분하며 최종 결과는 [#158](https://github.com/armydoyun/sudoku/pull/158)에서 확인한다. test:compat·D4-5·비 Chromium 검증은 이번 범위 밖이다.
 - 독립 검토 보완 1 · 새 탭에서 첫 IDB 관측 후 Web Crypto 결과 전달을 시험 코드로 보류한다. 별도 연결의 head 변경·증거 교체·재포화 및 주소 변경·수명 취소 각각의 첫 화면과 쓰기를 검사한다. b27b164 제품 재현 전.
-- 독립 검토 보완 2 · afe2628 전체 CI에서 head·증거 교체·재포화가 menu로 진입(앞 둘은 IDB 쓰기)한 결함 재현. 원인은 시작 대조가 IDB 관측 뒤 digest 대기만 하고 다시 읽지 않은 것. digest 뒤 마지막 await로 IDB·marker·legacy를 다시 읽어 해시한 관측과 정확히 같고 한도 미만이며 store.display·주소·LS와 일치할 때만 조립하고, 아니면 조립 전 hold(쓰기·생성·fallback 0). 판정 전 pagehide는 재관측이 거절돼도 기존 계약대로 cancelled. 재관측 뒤 조립까지의 간격과 IDB·LS·화면 비원자성은 남고 기존 쓰기 guard가 막는다. 결과는 Draft #158 본문.
+- 독립 검토 보완 2 · afe2628 전체 CI에서 head·증거 교체·재포화가 menu로 진입(앞 둘은 IDB 쓰기)한 결함 재현. 원인은 시작 대조가 IDB 관측 뒤 digest 대기만 하고 다시 읽지 않은 것. digest 뒤 마지막 await로 IDB·marker·legacy를 다시 읽어 해시한 관측과 정확히 같고 한도 미만이며 store.display·주소·LS와 일치할 때만 조립하고, 아니면 조립 전 hold(쓰기·생성·fallback 0). 판정 전 pagehide는 재관측이 거절돼도 기존 계약대로 cancelled. 재관측 뒤 조립까지의 간격과 IDB·LS·화면 비원자성은 남고 기존 쓰기 guard가 막는다. 결과는 #158 본문.
 
 ## 직전 SAVE 작업 · D4-4B
 

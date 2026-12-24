@@ -19,6 +19,7 @@ import {
   chooseTechnique,
   hintText,
   overlayCount,
+  openSettings,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("hint-scene");
@@ -619,7 +620,7 @@ test("힌트 설명 설정: 요약은 핵심 규칙과 결론을, 자세히는 �
   assert.equal(await dots.textContent(), "1/4");
   await close.click();
 
-  await page.locator("#open-settings").click();
+  await openSettings(page, "hint");
   await page.locator('#set-hint-detail button[data-value="brief"]').click();
   await page.locator("#settings-close").click();
   await trigger.click();
@@ -668,7 +669,7 @@ test("수드콕 자세히: 좁은 화면에서 자리 부족 가정을 보이고
     assert.ok(await overlayCount(page, ".mark-off"));
     await card.getByRole("button", { name: "힌트 닫기" }).click();
 
-    await page.locator("#open-settings").click();
+    await openSettings(page, "hint");
     await page.locator('#set-hint-detail button[data-value="brief"]').click();
     await page.locator("#settings-close").click();
     await trigger.click();

@@ -302,7 +302,12 @@ test("B4 공개 단일 HTML·Pages 산출물: 기존 LS 권위, IDB open 0, 전�
     const a = await open(ctx, name.endsWith("pages") ? "/" : "/index.html");
     await enter(a.page, CELLS[0], 5);
     const list = await P.events(a.page);
-    await P.openRecords(a.page);
+    // 구버전은 기록 창 아래에, 지금은 설정의 데이터 분류에 백업이 있다
+    if (name.startsWith("old")) {
+      if (await a.page.locator('body[data-screen="play"]').count()) await a.page.locator("#go-home").click();
+      await a.page.locator("#open-records").click();
+    } else await P.openData(a.page);
+    await a.page.locator("#backup-export").waitFor();
     const switchButton = await a.page.locator("#backup-switch").count();
     out[name] = {
       version: a.version,

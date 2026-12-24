@@ -7,7 +7,7 @@ import { chromium, firefox } from "playwright";
 import { readRecoveryFile } from "../js/app/save-recovery-format.js";
 import { createGame, fillNotes, place, serializeGame, toggleNote } from "../js/core/game.js";
 import { newSession } from "../js/core/quiz-session.js";
-import { chooseTechnique } from "../tests/browser/helpers/app.mjs";
+import { chooseTechnique, homeTab, openHomeRow, openSettings } from "../tests/browser/helpers/app.mjs";
 import { launchOptions } from "../tests/helpers/browser.mjs";
 import { startSourceServer } from "../tests/helpers/source-server.mjs";
 import { installD2, routeD2 } from "./save-d2-trace.mjs";
@@ -202,12 +202,12 @@ const basic = async (page, rows) => {
 
 const peerWork = async (context, page, rows) => {
   await click(page, "#go-home");
-  await click(page, "#open-settings");
+  await openSettings(page, "screen");
   const peer = await newPage(context);
   try {
     await peer.goto(server.origin);
     await ready(peer);
-    await click(peer, "#open-settings");
+    await openSettings(peer, "screen");
     for (let i = 0; i < (quick ? 1 : 10); i++) {
       const tone = i % 2 ? "dark" : "light";
       const opposite = i % 2 ? "light" : "dark";
@@ -260,7 +260,7 @@ const download = async (page, name, action, rows) => {
 };
 
 async function lifecycle(page, idb, rows) {
-  await click(page, "#open-records");
+  await openSettings(page, "data");
   const backup = await download(page, "export", () => click(page, "#backup-export"), rows);
   await page.keyboard.press("Escape");
   await click(page, "#continue-game");
@@ -278,7 +278,7 @@ async function lifecycle(page, idb, rows) {
     () => window.d2.store.read("sudoku.attempts").value?.done?.includes("product-bench") ?? false
   );
   await click(page, "#go-home");
-  await click(page, "#open-records");
+  await openSettings(page, "data");
   await importBackup(page, rows, backup);
 }
 
@@ -358,13 +358,13 @@ async function actionMatrix(page, idb, rows) {
     await page.locator("body[data-screen='play']").waitFor();
   });
   await pick("menu-return", "#go-home");
-  await click(page, "#open-tutorial");
+  await openHomeRow(page, "#open-tutorial");
   await run("tutorial-switch", async () => {
     await page.locator("#tutorial [data-lesson]").first().click();
     await page.locator("body[data-screen='play']").waitFor();
   });
   await pick("menu-return", "#go-home");
-  await click(page, "#open-course");
+  await openHomeRow(page, "#open-course");
   await run("course-switch", async () => {
     await page.locator("#course [data-stage='1']").click();
     await page.locator("body[data-screen='play']").waitFor();
@@ -382,6 +382,7 @@ async function actionMatrix(page, idb, rows) {
     await keyboard(i === 2 ? "failure" : "mistake", wrongDigit);
   }
   await pick("menu-return", "#go-home");
+  await homeTab(page, "learn");
   await run("quiz-open", async () => {
     await click(page, "#open-quiz");
     await page.locator("#quiz .quiz-option").first().waitFor();
@@ -394,7 +395,7 @@ async function actionMatrix(page, idb, rows) {
   const same = () => page.evaluate(() => window.d2.session.saveSettings(window.d2.session.settings()));
   await run("copy-settings-session", same);
   await run("same-settings-session", same);
-  await click(page, "#open-records");
+  await openSettings(page, "data");
   const backup = await download(page, "export-mixed", () => click(page, "#backup-export"), rows);
   await importBackup(page, rows, backup);
 }
@@ -425,11 +426,11 @@ async function boundaryMatrix(page, rows) {
   await click(page, "#color-mode");
   rows.push(await measure(page, "practice-color", () => page.keyboard.press("1")));
   await click(page, "#go-home");
-  await click(page, "#open-records");
+  await openSettings(page, "data");
   const backup = await download(page, "export-for-import", () => click(page, "#backup-export"), rows);
   assert.ok(backup);
   await page.keyboard.press("Escape");
-  await click(page, "#open-settings");
+  await openSettings(page, "screen");
   await measure(page, "change-for-restore", () => settings(page, "dark"));
   await page.keyboard.press("Escape");
   rows.push(

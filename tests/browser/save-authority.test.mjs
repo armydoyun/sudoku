@@ -6,6 +6,7 @@ import { chromium, firefox, webkit } from "playwright";
 import { startSourceServer, closeAll } from "../helpers/source-server.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
 import { createGame, serializeGame } from "../../js/core/game.js";
+import { openSettings } from "./helpers/app.mjs";
 
 let browser, server;
 const engine = process.env.SAVE_BROWSER ?? "chromium";
@@ -1745,8 +1746,8 @@ test("제품 내보내기: 다운로드와 내용 완전성을 실제 기록 화
   const { initial } = await import("./helpers/save-authority.mjs");
   await useProductIdb(page, initial());
   await page.goto(server.origin);
-  await page.locator("#open-records").click();
-  const notice = page.locator("#records .notice-slot");
+  await openSettings(page, "data");
+  const notice = page.locator("#settings .notice-slot");
   const download = async () => {
     const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-export").click()]);
     assert.equal(await file.failure(), null);
@@ -1776,7 +1777,7 @@ test("제품 가져오기: main은 정상 완료 때 새 세션을 열고 영수
     const page = await context.newPage();
     await useProductIdb(page, raw, lost ? 800 : 15_000);
     await page.goto(server.origin);
-    await page.locator("#open-records").click();
+    await openSettings(page, "data");
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
     const { makeBackup } = await import("../../js/core/backup.js");
     await chooser.setFiles({
@@ -1797,7 +1798,7 @@ test("제품 가져오기: main은 정상 완료 때 새 세션을 열고 영수
       await page.evaluate(async () => {
         await window.importComplete;
       });
-      await page.locator("#records .notice-slot", { hasText: "백업을 저장하지 못했어요" }).waitFor();
+      await page.locator("#settings .notice-slot", { hasText: "백업을 저장하지 못했어요" }).waitFor();
       assert.deepEqual(
         await page.evaluate(async () => {
           const retry = await window.testStore.retry();

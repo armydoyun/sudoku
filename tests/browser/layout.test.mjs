@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { createOpenApp, SEED, openPuzzle, waitBoard, cell, solveAll, waitHint } from "./helpers/app.mjs";
+import { createOpenApp, SEED, openPuzzle, waitBoard, cell, solveAll, waitHint, openHomeRow } from "./helpers/app.mjs";
 
 const env = singleFileSuite("layout");
 const openApp = createOpenApp(env);
@@ -449,7 +449,7 @@ test("UI 다듬기: 퀴즈 바닥 버튼은 320px에서도 한 줄로 창 안에
     [390, 844],
   ]) {
     const { ctx, page } = await openApp({ viewport: { width, height }, mobile: true });
-    await page.locator("#quiz-row .menu-row").first().click();
+    await openHomeRow(page, "#open-quiz");
     await page.locator("#quiz[open] #quiz-next").waitFor();
     const foot = await page.evaluate(() => {
       const box = document.querySelector("#quiz").getBoundingClientRect();
@@ -462,7 +462,7 @@ test("UI 다듬기: 퀴즈 바닥 버튼은 320px에서도 한 줄로 창 안에
     assert.deepEqual(foot, { inside: true, rows: 1 }, `${width}`);
     assert.equal(await page.locator("#quiz-close").isVisible(), true);
     await page.locator("#quiz-close").click();
-    await page.locator("#open-history").click();
+    await openHomeRow(page, "#open-history");
     await page.locator("#history[open]").waitFor();
     const gap = await page.evaluate(() => {
       const body = document.querySelector("#history .library-body").getBoundingClientRect();
