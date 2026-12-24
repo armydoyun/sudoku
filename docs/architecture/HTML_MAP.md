@@ -31,17 +31,17 @@
 
 | 영역 | id · class | 소유(JS) | CSS | 검증 |
 | --- | --- | --- | --- | --- |
-| 자리 | `.stage` = `.stage-side` + `.board-column` | `ui/game.js` | `play:1-55`, `@16` | `browser/layout`(문서 좌표 불변)·`play` |
-| 판 | `.board-wrap` > `#board`(`role=grid`) | `ui/play-board.js` `projectBoard`·`drawCell`, `ui/board-lines.js`(SVG 선·칸 바탕), `ui/play-gesture.js`(포인터), `ui/static-board.js`(읽기 전용 판) | `play:56-242` | `browser/play`·`play-render`·`hint-scene`, `unit/play-board` |
-| 계기판 | `.hud`(`#hud-*`) | `ui/play-board.js` `projectHud`(값), `ui/game.js`(쓰기), `ui/play-clock.js` `createPlayClock`(`#hud-time`) | `play:244-321`, `@288` | `browser/progress`·`play-render` |
+| 자리 | `.stage` = `.hud` · `.board-column` · `.stage-side`(문서 순서 = 화면 순서: 계기판 → 판·숫자 현황 → 입력 → 힌트·도구 → 키 안내. 짧은 가로 화면은 `ui/play-hint-card.js` `place`가 계기판·힌트 칸·좁은 도크를 옮긴다) | `ui/game.js`, `ui/play-hint-card.js` | `play:1-61`, `@21` | `browser/layout`(문서 좌표 불변)·`play` |
+| 판 | `.board-wrap` > `#board`(`role=grid`) | `ui/play-board.js` `projectBoard`·`drawCell`, `ui/board-lines.js`(SVG 선·칸 바탕), `ui/play-gesture.js`(포인터), `ui/static-board.js`(읽기 전용 판) | `play:62-243` | `browser/play`·`play-render`·`hint-scene`, `unit/play-board` |
+| 계기판 | `.hud`(`#hud-*`) | `ui/play-board.js` `projectHud`(값), `ui/game.js`(쓰기), `ui/play-clock.js` `createPlayClock`(`#hud-time`) | `play:244-301`, `@296` | `browser/progress`·`play-render` |
 | 힌트 도구·설명 카드 | `#hint-panel`>`.hint-buttons`(`#hint`·`#hint-step`·`#fill-notes`·`#color-mode`·`#strip-mode`·`#open-play-tools`), `#hint-card`(`#hint-head`·`#hint-text`·`#hint-nav`), `#hint-feedback` | 카드 `ui/play-hint-card.js` `createHintCard`, 세션 `ui/play-hint.js` `createHintSession`, 장면 `ui/play-hint-frames.js` `planHint`·`ui/hint-timeline.js`·`hint-overlay.js`·`hint-peek.js`, 버튼 연결 `ui/game.js` `showHint` | `play-hint:1-220` | `browser/hint`·`hint-scene`·`convenience`, `unit/play-hint-*` |
-| **두 hint dock** | `#hint-dock.hint-dock-side`(넓은 화면, 키 안내 위), `#hint-dock-pad.hint-dock-pad`(좁은 화면·짧은 가로, 숫자 패드 위) | `ui/play-hint-card.js` `place`·`layout`(카드를 둘 중 한 곳에 옮김, ResizeObserver) | `play-hint:533-581`, 조건 `@555`·`@569`(반대 조건), 터치 배치 `play-overrides:201-373` | `browser/hint-scene`·`hint`·`layout` |
-| 숫자 현황·색 견본·후보 도구 | `.strip-slot`>`#digit-strip`·`#color-strip`·`#candidate-tools`(겹쳐 두고 `.is-invisible`) | `ui/play-controls.js` `controlsView`·`drawControls`, `ui/game.js` | `play-overrides:1-31`, `113-169` | `browser/play`·`play-render` |
-| 직접 입력(편집) | `#edit-bar` | `ui/game.js`(`edit`·편집 버튼), `js/main.js` | `play-overrides:170-200`, `.stage.is-editing` | `browser/home`("직접 입력") |
-| 숫자 패드·상시 조작 | `#input-controls`>`#pad`·`#play-controls` | `ui/play-controls.js` `controlsView`·`drawControls`·`drawActions`, 키 반응 `ui/game.js` `onKey`·`enterDigit` | `play:322-401`, `@382` | `browser/play`·`layout`, `unit/play-controls` |
-| 키보드 안내 | `#key-guide.keys`(`#key-guide-mode`·`#key-guide-rows`) | `ui/play-controls.js` `createKeyGuide`(keymap이 바뀔 때만) | `play:499-601` + 공유 `.keys`·`.keys-label`(`dialog-features:75-93`, 조작법 창과 같은 클래스) | `browser/play`·`layout`·`hint-scene` |
-| 가림·만드는 중·결과 | `#pause-card`(`hidden`)·`#loading-card`·`#result-card`(`role=dialog`)·`#result-*`·`#result-extra` | 결과 `ui/play-result.js` `createResultCard`(`#result-extra` 보조 행동 포함), 가림·일시정지 `ui/game.js`, 만드는 중 `ui/game.js`·`js/main.js` | `play:402-498`, `602-635` | `browser/cycle`·`lifecycle`·`progress`·`home`("전문가") |
-| 칸 옆 숫자판 | (HTML에 없음 — 런타임) | `ui/cell-picker.js` `createCellPicker` | `play-overrides:374-428` | `browser/play` |
+| **두 hint dock** | `#hint-dock.hint-dock-side`(넓은 화면, 키 안내 위), `#hint-dock-pad.hint-dock-pad`(좁은 화면은 `.strip-slot` 안 — 숫자 현황과 패드 위, 짧은 가로는 `#input-controls` 앞) | `ui/play-hint-card.js` `place`·`layout`(카드를 둘 중 한 곳에 옮김, ResizeObserver) | `play-hint:533-591`, 조건 `@565`·`@579`(반대 조건), 터치 배치 `play-overrides:205-320` | `browser/hint-scene`·`hint`·`layout` |
+| 숫자 현황·색 견본·후보 도구 | `.strip-slot`>`#digit-strip`·`#color-strip`·`#candidate-tools`(겹쳐 두고 `.is-invisible`) | `ui/play-controls.js` `controlsView`·`drawControls`, `ui/game.js` | `play-overrides:1-31`, `113-170` | `browser/play`·`play-render` |
+| 직접 입력(편집) | `#edit-bar` | `ui/game.js`(`edit`·편집 버튼), `js/main.js` | `play-overrides:171-204`, `.stage.is-editing` | `browser/home`("직접 입력") |
+| 숫자 패드·상시 조작 | `#input-controls`>`#pad`·`#play-controls` | `ui/play-controls.js` `controlsView`·`drawControls`·`drawActions`, 키 반응 `ui/game.js` `onKey`·`enterDigit` | `play:302-417`, `@362` | `browser/play`·`layout`, `unit/play-controls` |
+| 키보드 안내 | `#key-guide.keys`(`#key-guide-mode`·`#key-guide-rows`) | `ui/play-controls.js` `createKeyGuide`(keymap이 바뀔 때만) | `play:515-617` + 공유 `.keys`·`.keys-label`(`dialog-features:75-93`, 조작법 창과 같은 클래스) | `browser/play`·`layout`·`hint-scene` |
+| 가림·만드는 중·결과 | `#pause-card`(`hidden`)·`#loading-card`·`#result-card`(`role=dialog`)·`#result-*`·`#result-extra` | 결과 `ui/play-result.js` `createResultCard`(`#result-extra` 보조 행동 포함), 가림·일시정지 `ui/game.js`, 만드는 중 `ui/game.js`·`js/main.js` | `play:418-514`, `618-651` | `browser/cycle`·`lifecycle`·`progress`·`home`("전문가") |
+| 칸 옆 숫자판 | (HTML에 없음 — 런타임) | `ui/cell-picker.js` `createCellPicker` | `play-overrides:321-375` | `browser/play` |
 | 스크린 리더 안내 | `#sr-status`(`aria-live`) | `js/main.js`(`announce`) | `base` `.sr-only` | `browser/play`·`hint` |
 
 ## 4. 대화상자 15개와 인쇄 출력
