@@ -73,7 +73,9 @@ golden: 86개 키 동일, 14개 변경(풀이 도구·관리·복사·연습 창
 ### 검사 결과 및 CI HEAD
 
 - 로컬(e9ba97d): `eslint --max-warnings=0` · `tsc` · `prettier --check` 0건, 단위 681/681, 브라우저 590/590, `npm run build` 성공(488.4 KB).
-- CI(e9ba97d): lint · unit 681/681 · browser 4개 작업 141+131+139+179 = 590/590 · browser coverage · build · `all checks pass` 모두 성공. 이후 커밋은 이 기록뿐이다.
+- CI(e9ba97d): lint · unit 681/681 · browser 4개 작업 141+131+139+179 = 590/590 · browser coverage · build · `all checks pass` 모두 성공. 
+- 병합 전 수정: 지우기 설명의 마지막 문장을 원래 뜻("자동 후보로 돌아가려면 … 쓰세요")으로 돌렸다(57182f0). 그 HEAD의 CI에서 390×844 풀이 도구 창이 8px 스크롤됐다 — CI 글꼴에서 설명이 네 줄이 됐다(`DejaVu Sans`로 재현, 로컬 기본 글꼴로는 안 드러남). 앞 문장을 줄여(5baf1fe) 글꼴 9가지에서 세 줄·스크롤 0을 확인했다. golden은 도구 창 5개만 다시 갱신했다(14개 안, 원문 차이는 설명 글뿐).
+- CI(5baf1fe): lint · unit 681/681 · browser 590/590 · browser coverage · build · `all checks pass` 모두 성공. 이 HEAD의 로컬 전체 브라우저 실행은 컨테이너 재시작으로 끊겼다.
 
 ### 미검증
 
