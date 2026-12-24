@@ -30,7 +30,7 @@
     "synthetic/variant/forcing-net/same-unit-contradiction": "forcing-net synthetic 61,61,2,61 9968f91f5f8cd11f 9968f91f5f8cd11f 52dbe0b470d5e413 9968f91f5f8cd11f 898844eb94173429 8a3155c82f74e3da afdd326a472586c7",
     "synthetic/variant/forcing-net/split-unit-zero": "forcing-net synthetic 68,68,2,68 0b2f9e8c4a2b389e 0b2f9e8c4a2b389e 6798d99adcbedb83 0b2f9e8c4a2b389e d03f573b0136d4d5 98ca0281a50ea525 24dcb185a523dea5",
     "synthetic/variant/forcing-net/no-split": "forcing-net synthetic x,x,x,x d7a45ae65e024617 d7a45ae65e024617 d7a45ae65e024617 d7a45ae65e024617 df0141cf74d37efb df0141cf74d37efb df0141cf74d37efb",
-    "synthetic/variant/forcing-net/split-without-evidence": "forcing-net synthetic 51,51,2,51 7e4dbdd617407971 7e4dbdd617407971 979bf94291df2906 7e4dbdd617407971 b20c35f561f143d9 c5efe38e953b10cb 0b0034bba3495f46",
+    "synthetic/variant/forcing-net/split-without-evidence": "forcing-net synthetic 51,51,2,51 7e4dbdd617407971 7e4dbdd617407971 979bf94291df2906 7e4dbdd617407971 b20c35f561f143d9 62a1026f1dd785ea 0b0034bba3495f46",
     "synthetic/variant/sk-loop/no-example": "sk-loop synthetic 12,12,2,12 f45b1450d7dbb32d f45b1450d7dbb32d 1213512179eb50f8 f45b1450d7dbb32d b52539606f06d747 a1edd22b264d9317 926e1de59b31a607"
   }
 }

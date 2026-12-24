@@ -17,6 +17,7 @@ import {
 import { samplePuzzle } from "../../js/core/generator.js";
 import { nextHintStep } from "../../js/core/logic/extended.js";
 import { findHint, findNextStep, hintGrid } from "../../js/core/hint.js";
+import { createPractice, practiceScene } from "../../js/core/practice.js";
 import { runTask } from "../../js/workers/tasks.js";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
 import { TECHNIQUE_BY_ID, applyStep, solveLogically } from "../../js/core/logic/index.js";
@@ -367,6 +368,52 @@ test("힌트 설명 레퍼런스: 그룹(A·B·C), 중심·날개, 링크, 지�
   });
   const found = acronymParts.filter(p => p.group).map(p => p.text);
   assert.deepEqual(found, ["A 그룹", "B 그룹"]);
+});
+
+test("힌트 설명 지시어: 바로 앞에서 부른 칸이 그림의 칸과 다르면 글을 따른다(유니크 렉탱글 바닥, 강제 네트의 갈림 칸)", async () => {
+  const { explainStepForDetail, parseHintRefs } = await import("../../js/core/hint-explanation.js");
+  const cellsOf = part => (part?.cell === undefined ? (part?.cells ?? []) : [part.cell]);
+  /** @param {string} id @param {number} n @param {"full" | "brief"} detail */
+  const firstFrame = (id, n, detail) => {
+    const game = createPractice(id, n);
+    const scene = practiceScene(game);
+    const [{ text, visual }] = explainStepForDetail(scene, game.board, detail);
+    return { scene, parts: parseHintRefs(text, visual) };
+  };
+  // "7행 2열, 7행 4열, 8행 4열은 3·8 두 후보만 남아 있어요. 이 칸들을 바닥": 네 칸이 아니라 두 후보뿐인 칸만
+  for (const id of [1, 2, 3, 4, 5, 6].map(n => `unique-rectangle-${n}`).concat("hidden-rectangle"))
+    for (const n of [0, 1, 2, 3]) {
+      const { scene, parts } = firstFrame(id, n, "full");
+      const at = parts.findIndex(p => p.text === "이 칸들");
+      assert.ok(at > 0, `${id}#${n}`);
+      const corners = new Set(parts.slice(0, at).flatMap(p => (p.cell === undefined ? [] : [p.cell])));
+      assert.equal(corners.size, 4, `${id}#${n}`);
+      const floor = [...corners].filter(cell => popcount(scene.cands[cell]) === 2);
+      assert.deepEqual(new Set(cellsOf(parts[at])), new Set(floor), `${id}#${n}`);
+      assert.ok(floor.length < 4);
+    }
+  // "2행 6열의 1 후보를 넣는다고 두면 … 5행 8열에 남은 후보는 2·6뿐이에요. 이 칸에는": 가정한 칸이 아니라 후보가 둘 남은 칸
+  let splits = 0;
+  for (const n of [0, 1, 2, 3]) {
+    const { scene, parts } = firstFrame("forcing-net", n, "brief");
+    const at = parts.findIndex(p => p.text === "이 칸");
+    if (at < 0) continue;
+    const { split } = scene.step.forcingNet;
+    assert.equal(split.unit, null);
+    assert.deepEqual(cellsOf(parts[at]), [split.branches[0].placements[0][0]], `forcing-net#${n}`);
+    splits++;
+  }
+  assert.ok(splits >= 2);
+});
+
+test("힌트 설명 지시어: 앞 문장보다 멀거나 칸 수가 다르면 그림의 칸을 그대로 쓴다", async () => {
+  const { parseHintRefs } = await import("../../js/core/hint-explanation.js");
+  const visual = { units: [], cells: [{ cell: 40, role: "pivot" }], cands: [], links: [] };
+  const target = text => parseHintRefs(text, visual).find(p => p.text === "이 칸");
+  assert.equal(target("1행 1열에는 2가 남아요. 이 칸에 넣어요.")?.cell, 0);
+  assert.equal(target("1행 1열에는 2가 남아요. 가운데를 보세요. 이 칸에 넣어요.")?.cell, 40);
+  assert.equal(target("1행 1열, 1행 2열에는 2가 남아요. 이 칸에 넣어요.")?.cell, 40);
+  assert.equal(target("이 칸에 넣어요. 1행 1열은 비워 둬요.")?.cell, 40);
 });
 
 test("Worker 힌트 작업: runTask('hint' | 'nextStep')는 findHint · findNextStep과 같고 구조화 복제 후에도 같다", () => {
