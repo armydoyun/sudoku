@@ -154,17 +154,23 @@
               <h2 id="result-title" class="result-title">완성</h2>
               <p id="result-summary" class="result-summary num"></p>
               <p id="result-note" class="result-note"></p>
-              <p id="result-rating" class="result-rating"></p>
-              <!-- 이 판에 쓴 중급 이상 해법과 횟수, 이번에 새로 얻은 업적 -->
-              <div id="result-techniques" class="result-rating result-techniques"></div>
+              <!-- 이번에 새로 얻은 업적 -->
               <p id="result-achievements" class="result-note"></p>
+              <!-- 다음 행동 하나 → 목록·공유 → 흐름마다 다른 보조 행동(js/ui/play-result.js가 채운다) -->
+              <div class="actions-row">
+                <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
+              </div>
               <div class="actions-row">
                 <button id="result-home" class="btn" type="button"><span class="btn-label">목록으로</span></button>
                 <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
-                <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
               </div>
-              <!-- 일반·일일·직접 입력 결과의 보조 행동(난이도 바꾸기 · 같은 판 다시 · 즐겨찾기 · 달력): js/ui/play-result.js가 채운다 -->
               <div id="result-extra" class="actions-row result-extra"></div>
+              <!-- 퍼즐 분석(가장 어려운 해법 · 풀이기가 쓴 중급 이상 해법과 횟수): 볼 것이 있을 때만 여는 버튼이 생기고, 누르면 펼친다 -->
+              <div id="result-more-slot" class="result-extra"></div>
+              <div id="result-detail" class="result-detail" inert>
+                <p id="result-rating" class="result-rating"></p>
+                <div id="result-techniques" class="result-rating result-techniques"></div>
+              </div>
               <p id="result-status" class="result-status" role="status"></p>
             </div>
           </div>
@@ -219,15 +225,16 @@
 
     <dialog id="puzzle-confirm" class="dialog"></dialog>
     <dialog id="settings" class="dialog"></dialog>
-    <dialog id="library" class="dialog"></dialog>
-    <dialog id="history" class="dialog"></dialog>
-    <dialog id="records" class="dialog"></dialog>
+    <dialog id="library" class="dialog dialog-screen"></dialog>
+    <dialog id="history" class="dialog dialog-screen"></dialog>
+    <dialog id="records" class="dialog dialog-screen"></dialog>
     <dialog id="calendar" class="dialog"></dialog>
     <dialog id="tutorial" class="dialog"></dialog>
-    <dialog id="course" class="dialog"></dialog>
-    <dialog id="glossary" class="dialog"></dialog>
+    <dialog id="course" class="dialog dialog-screen"></dialog>
+    <dialog id="glossary" class="dialog dialog-screen"></dialog>
+    <dialog id="quiz" class="dialog dialog-screen"></dialog>
+    <!-- 해법 상세는 도감·퀴즈·코스 위에 열린다. 뒤로가기는 문서 순서에서 마지막 창부터 닫으므로 그 뒤에 둔다 -->
     <dialog id="technique" class="dialog dialog-wide"></dialog>
-    <dialog id="quiz" class="dialog dialog-wide"></dialog>
     <dialog id="help" class="dialog"></dialog>
     <dialog id="play-tools" class="dialog"></dialog>
     <dialog id="game-menu" class="dialog"></dialog>

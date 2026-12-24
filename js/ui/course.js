@@ -67,6 +67,7 @@ export const openCourse = (dialog, { progress, onPick }) => {
             meta: progress.done[i] ? "완료" : i === progress.open ? "다음" : i > progress.open ? "자유 연습" : "",
             "data-stage": String(i + 1),
             ...(i > progress.open && !progress.done[i] ? { "data-locked": "true" } : {}),
+            ...(i === progress.open && !progress.done[i] ? { "aria-current": "step" } : {}),
             onClick: () => {
               const free = i > progress.open && !progress.done[i];
               if (!free || s.kind !== "practice") dialog.close();
@@ -89,7 +90,7 @@ export const openCourse = (dialog, { progress, onPick }) => {
         class: "field-help",
         text: "장마다 그 난이도에서 새로 쓰는 해법을 연습 판에서 익힌 뒤, 정해진 번호의 퍼즐을 풀어요. 앞 단계를 끝내야 다음 단계가 열리고, 한 단계를 마치면 결과 카드의 ‘다음 퍼즐’로 다음 단계가 열려요. 코스 퍼즐도 기록에 들어가요. 아직 열리지 않은 단계는 ‘자유 연습’으로 미리 해 볼 수 있어요. 끝내면 그 단계는 완료로 적히지만 앞 단계는 그대로예요.",
       }),
-      ...chapters
+      el("div", { class: "course-chapters" }, ...chapters)
     )
   );
   const status = el("p", { class: "notice-slot", role: "status" });

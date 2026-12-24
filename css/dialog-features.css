@@ -47,6 +47,23 @@
   font-weight: 700;
 }
 
+/* [난이도별 기록 | 업적]: 넓은 화면은 나란히, 좁으면 위아래 */
+.record-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 760px) {
+  .record-summary {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .record-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+}
+
 .record-levels {
   display: grid;
 }
@@ -97,6 +114,20 @@
   color: var(--text-dim);
   font-size: var(--text-s);
   font-weight: 600;
+}
+
+/* 넓은 화면은 장을 두 개씩 나란히(1장 | 2장, 3장 | 4장 …) */
+.course-chapters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 760px) {
+  .course-chapters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-5);
+    align-items: start;
+  }
 }
 
 /* ---- 기록: 백업 [내보내기][가져오기][바꾸기] · 저장 상태 [다시 저장][백업]… — 좁으면 줄을 바꾼다 ---- */
@@ -219,7 +250,7 @@
   border-color: var(--accent);
 }
 
-/* ---- 해법 퀴즈: [범위 | 진행] / 판 / 질문 / 보기 2×2 / 해설. 답하면 정답 보기는 강조색, 고른 오답은 오류색 ---- */
+/* ---- 해법 퀴즈: [범위 | 진행] / [판 | 질문(답하면 판정) · 보기 2×2 · 해설](좁으면 위아래). 답하면 정답 보기는 강조색, 고른 오답은 오류색 ---- */
 .quiz-head {
   display: flex;
   flex-wrap: wrap;
@@ -236,7 +267,8 @@
 }
 
 .quiz-stage,
-.technique-example {
+.technique-example,
+.detail-board {
   --cell-size: min(34px, calc((100vw - 24px - 2 * var(--space-4) - 4px) / 9));
   --quiz-board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
   display: grid;
@@ -245,10 +277,26 @@
 }
 
 .quiz-stage > :is(.quiz-loading, .board-wrap),
-.technique-example > .board-wrap {
+:is(.technique-example, .detail-board) > .board-wrap {
   justify-self: center;
   width: var(--quiz-board-size);
   height: var(--quiz-board-size);
+}
+
+.quiz-answer {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+/* 넓은 화면: 판과 답안을 나란히. 판은 남는 높이에 맞춰 키운다(작아도 후보를 읽을 수 있는 34px부터) */
+@media (min-width: 760px) {
+  .quiz-stage:has(> .quiz-answer) {
+    --cell-size: clamp(34px, min(calc((100dvh - 240px) / 9), calc((50vw - 44px) / 9)), 48px);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--space-5);
+  }
 }
 
 /* 문제를 만드는 동안: 보드 크기와 3×3 격자 윤곽을 유지한 스켈레톤 */
@@ -278,10 +326,19 @@
   display: contents;
 }
 
-.quiz-stage .cell:focus-visible,
-.technique-example .cell:focus-visible {
+:is(.quiz-stage, .technique-example, .detail-board) .cell:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -3px;
+}
+
+/* 질문과 판정은 한 자리에 겹쳐 두고 하나만 보인다(.is-invisible) → 답해도 보기·판이 움직이지 않는다 */
+.quiz-ask {
+  display: grid;
+  min-block-size: 2lh;
+}
+
+.quiz-ask > * {
+  grid-area: 1 / 1;
 }
 
 .quiz-question {
@@ -322,12 +379,12 @@
 /* 해설 자리는 답하기 전에도 비워 둔다 → 답해도 보기와 판이 움직이지 않는다 */
 .quiz-feedback {
   display: grid;
+  justify-items: start;
   gap: var(--space-1);
   min-height: 7.5em;
 }
 
 .quiz-verdict {
-  min-block-size: 2lh;
   margin: 0;
   font-weight: 700;
 }

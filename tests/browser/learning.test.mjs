@@ -690,6 +690,7 @@ test("결과→해법 상세(7-6): 풀이기가 사용한 해법을 눌러 상�
     const attempts = await raw(page, "sudoku.attempts");
     const buttons = summary.locator("button[data-technique]");
     if (await buttons.count()) {
+      await page.locator("#result-more").click(); // 퍼즐 분석은 접혀 있다
       const id = await buttons.first().getAttribute("data-technique");
       await buttons.first().click();
       await page.locator("#technique .technique-detail").waitFor();

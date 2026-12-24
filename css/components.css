@@ -94,15 +94,15 @@
   align-self: start;
 }
 
+/* 보관함·완료한 퍼즐의 한 줄: [바로 열기 | 상세] */
 .library-entry {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
 }
 
-/* 보관함·완료한 퍼즐: 위에 검색·필터, 아래에 목록. 몸통이 목록보다 길어도 줄을 늘이지 않고 위부터 쌓는다
-   (탭 대화상자의 몸통은 높이가 정해진 grid라, 늘이면 설명과 목록 사이가 크게 벌어진다) */
+/* 보관함·완료한 퍼즐의 목록 칸: 위에 검색·필터, 아래에 목록. 칸이 목록보다 길어도 줄을 늘이지 않고 위부터 쌓는다 */
 .library-body {
   display: grid;
   grid-auto-rows: max-content;
@@ -150,6 +150,8 @@
 
 /* ---- 대화상자 ---- */
 .dialog {
+  --dialog-bg: var(--surface);
+  --dialog-gutter: var(--space-5);
   width: min(600px, calc(100vw - 24px));
   max-height: calc(100vh - 48px);
   padding: 0;
@@ -157,7 +159,7 @@
   border: var(--border-w) solid var(--border-strong);
   border-top: 4px solid var(--accent);
   border-radius: var(--radius-l);
-  background: var(--surface);
+  background: var(--dialog-bg);
   color: var(--text);
   box-shadow: var(--shadow);
 }
@@ -169,6 +171,42 @@
 /* 탭이 있는 대화상자는 높이를 고정 → 탭을 바꿔도 창 크기가 그대로(원칙 2) */
 .dialog-tabbed[open] {
   height: min(640px, calc(100dvh - 32px));
+}
+
+/* 전용 화면: 오래 머물며 훑는 일(보관함·이력·기록·도감·코스·퀴즈)은 창이 아니라 화면 전체를 쓴다.
+   <dialog>는 그대로라 Esc·뒤로가기·시계 멈춤·포커스 규칙은 다른 창과 같다. 내용 폭은 첫 화면(.app)과 같은 1120px */
+.dialog-screen {
+  --dialog-bg: var(--bg);
+  --dialog-gutter: max(var(--space-4), calc((100% - 1120px) / 2));
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dialog-screen[open] {
+  height: 100dvh;
+}
+
+/* 해법 상세: 넓은 화면은 연 화면이 뒤에 보이는 창, 좁거나 낮은 화면은 전용 화면과 같은 한 칸(조건은 아래 목록·상세와 같다) */
+@media not ((min-width: 760px) and (min-height: 521px)) {
+  .dialog-wide {
+    --dialog-bg: var(--bg);
+    --dialog-gutter: var(--space-4);
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .dialog-wide[open] {
+    height: 100dvh;
+  }
 }
 
 .dialog[open] {
@@ -186,7 +224,28 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-3) var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-3) var(--space-3) var(--dialog-gutter);
+}
+
+/* 전용 화면의 머리글: 첫 화면 머리글처럼 아래에 선을 긋고, 닫기 버튼도 내용 폭 끝에 맞춘다 */
+.dialog-screen > .dialog-head {
+  padding: var(--space-3) var(--dialog-gutter);
+  border-bottom: 2px solid var(--border);
+}
+
+/* 낮은 화면(가로로 든 휴대폰): 머리글·발의 위아래 여백을 줄여 내용에 자리를 준다 */
+@media (max-height: 520px) {
+  .dialog-screen > :is(.dialog-head, .dialog-foot) {
+    padding-block: var(--space-2);
+  }
+}
+
+.dialog-screen > .dialog-tabs {
+  padding-top: var(--space-3);
+}
+
+.dialog-screen > .dialog-body {
+  padding-top: var(--space-3);
 }
 
 .dialog-title {
@@ -198,7 +257,7 @@
 
 .dialog-tabs {
   flex: none;
-  padding: 0 var(--space-5) var(--space-3);
+  padding: 0 var(--dialog-gutter) var(--space-3);
   /* 고정된 탭과 스크롤되는 몸통의 경계: 내용이 탭 밑으로 들어가는 자리를 선으로 보인다 */
   border-bottom: var(--border-w) solid var(--border);
 }
@@ -210,6 +269,15 @@
 .technique-filters {
   display: grid;
   gap: var(--space-2);
+}
+
+/* 넓은 화면: [검색 | 등급]을 한 줄에 */
+@media (min-width: 760px) {
+  .technique-filters {
+    grid-template-columns: auto minmax(0, 6fr) minmax(0, 7fr);
+    align-items: center;
+    gap: var(--space-3);
+  }
 }
 
 .technique-filters > .text-input {
@@ -270,7 +338,7 @@
   min-height: 0;
   overflow: auto;
   /* 아래 여백: 끝까지 내려도 마지막 줄·버튼이 발(구분선)에 붙지 않게 */
-  padding: 0 var(--space-5) var(--space-4);
+  padding: 0 var(--dialog-gutter) var(--space-4);
   /* 스크롤바가 생기고 없어질 때 내용 폭이 바뀌지 않게 */
   scrollbar-gutter: stable;
 }
@@ -281,9 +349,9 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-5) var(--space-4);
+  padding: var(--space-3) var(--dialog-gutter) var(--space-4);
   border-top: var(--border-w) solid var(--border);
-  background: var(--surface);
+  background: var(--dialog-bg);
 }
 
 /* 좁은 화면: 알림을 버튼 줄에 두면 좁은 칸에서 두 줄을 넘겨 잘린다. 그렇다고 늘 두 줄 자리를 비워 두면 빈 띠가
@@ -305,8 +373,8 @@
     -webkit-line-clamp: 3;
     padding: var(--space-2) var(--space-4) 0;
     border-top: var(--border-w) solid var(--border);
-    border-bottom: var(--space-2) solid var(--surface);
-    background: var(--surface);
+    border-bottom: var(--space-2) solid var(--dialog-bg);
+    background: var(--dialog-bg);
     box-sizing: border-box;
   }
 
@@ -323,6 +391,126 @@
   .dialog-foot > :not(.notice-slot):first-of-type {
     grid-column: 2;
   }
+}
+
+/* ---- 목록·상세(js/ui/list-detail.js, P05): 넓으면 [목록 | 상세], 좁거나 낮으면(가로로 든 휴대폰) 한 번에 한 칸.
+   칸마다 따로 스크롤한다. 좁은 화면의 두 칸은 같은 자리에 겹치고 하나만 보인다 → 돌아와도 목록의 스크롤이 그대로다 ---- */
+.dialog-body.list-detail {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  padding-block: 0;
+}
+
+.list-detail > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  /* 가장자리에 닿는 버튼의 포커스 테두리가 스크롤 칸에 잘리지 않게 */
+  margin-inline: calc(-1 * var(--space-1));
+  padding: var(--space-3) var(--space-1) var(--space-4);
+}
+
+@media not ((min-width: 760px) and (min-height: 521px)) {
+  .list-detail[data-view="detail"] > .list-pane,
+  .list-detail:not([data-view="detail"]) > .detail-pane {
+    visibility: hidden;
+  }
+}
+
+.detail-nav {
+  margin-bottom: var(--space-3);
+}
+
+.detail-content {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 760px) and (min-height: 521px) {
+  /* 상세 칸의 최소 폭: 34px 칸의 판(310px) + 안쪽 여백 + 스크롤바. 경계(760px)에서도 판이 잘리지 않는다 */
+  .dialog-body.list-detail {
+    grid-template-columns: minmax(0, 6fr) minmax(360px, 5fr);
+    column-gap: var(--space-5);
+  }
+
+  .list-detail > .detail-pane {
+    grid-area: 1 / 2;
+    padding-inline-start: var(--space-5);
+    border-inline-start: var(--border-w) solid var(--border);
+  }
+
+  .detail-nav {
+    display: none;
+  }
+}
+
+/* 도감의 상세 칸에 연 해법 상세(js/ui/technique.js pane): 창의 틀을 벗고 칸을 채운다. 스크롤은 상세의 몸통이 맡는다 */
+.detail-content > .dialog[open] {
+  --dialog-bg: transparent;
+  --dialog-gutter: var(--space-1);
+  position: static;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.detail-pane:has(> .detail-content > .dialog[open]) {
+  overflow: hidden;
+  padding-block: 0;
+  scrollbar-gutter: auto;
+}
+
+.detail-content:has(> .dialog[open]) {
+  height: 100%;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.detail-title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* 상세의 수치: 폭이 모자라면 줄을 바꾼다 */
+.detail-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+
+.detail-stats dt {
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.detail-stats dd {
+  margin: 0;
+  font-family: var(--font-num);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 되돌릴 수 없는 일은 주 버튼과 떨어뜨려 맨 끝에 */
+.detail-danger {
+  padding-top: var(--space-3);
+  border-top: var(--border-w) solid var(--border);
 }
 
 /* ---- 설정 줄: [이름·설명 | 조작] — 설명 줄은 항상 한 줄 자리를 차지한다 ---- */

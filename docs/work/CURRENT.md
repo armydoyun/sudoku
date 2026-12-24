@@ -21,10 +21,10 @@
 | 5 미리 렌더링 오안내 | 고침. 화면에 나온 뒤에 잠금을 요청한다 |
 | 6 조립 중 예외 빈 화면 | 고침. 안내와 "다시 열기"만 보인다. 자동 복구·초기화는 없다 |
 
-## UI 개편 · UI-04 홈·설정·데이터 관리 (현행 UI 작업)
+## UI 개편 · UI-05 복합 화면과 결과 (현행 UI 작업)
 
-첫 화면을 플레이·학습·기록 탭으로, 설정을 플레이·화면·조작·힌트·데이터로 나누고 백업·기록 지우기를 설정의 데이터로 옮긴다. [Draft #172](https://github.com/armydoyun/sudoku/pull/172) — Ready 전환·병합은 사용자. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-04.
-앞 단계는 모두 병합됐다: UI-03A(게임 화면 배치) [#166](https://github.com/armydoyun/sudoku/pull/166) `043adcd`, UI-03B(풀이 도구 창을 "풀이 도구"와 "이 판"으로 분리) [#167](https://github.com/armydoyun/sudoku/pull/167) `508792b`. 다음은 UI-05(보관함·이력·도감·퀴즈·결과).
+보관함·완료한 퍼즐·기록·도감·퀴즈·코스를 전용 화면으로, 보관함·이력은 줄(바로 열기)과 상세(미리보기·고정·즐겨찾기·삭제)로 나누고, 결과 카드의 겹침(F1)을 고쳤다. [Draft #174](https://github.com/armydoyun/sudoku/pull/174) — Ready 전환·병합은 사용자. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-05.
+앞 단계는 모두 병합됐다: UI-03A [#166](https://github.com/armydoyun/sudoku/pull/166) `043adcd`, UI-03B [#167](https://github.com/armydoyun/sudoku/pull/167) `508792b`, UI-04(첫 화면 탭·설정 분류·데이터 관리) [#172](https://github.com/armydoyun/sudoku/pull/172) `0946eb5`. 다음은 UI-06.
 
 연습·힌트 결함 수정(맞는 제거의 오판정, 유니크 렉탱글 2형 요약)은 [#168](https://github.com/armydoyun/sudoku/pull/168) `4782ce8`로, 해법 표시·힌트 근거·퀴즈 보기의 낮은 심각도 결함은 [#170](https://github.com/armydoyun/sudoku/pull/170) `75825a6`으로 병합됐다.
 

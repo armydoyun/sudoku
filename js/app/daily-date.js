@@ -5,3 +5,6 @@ export const todayKey = (date = new Date()) => {
   const p = (/** @type {number} */ n) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 };
+
+/** 저장해 둔 시각의 날짜(이 기기 시간대). 시각을 모르는 예전 기록이면 빈 글 @param {number | null | undefined} ms */
+export const dayOf = ms => (ms && ms > 0 ? todayKey(new Date(ms)) : "");

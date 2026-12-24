@@ -66,11 +66,12 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   await page.keyboard.press("Escape");
   assert.match(await page.locator("#records-meta").textContent(), /연속 2판/);
   await page.locator("#open-library").click();
-  const discard = page
+  await page
     .locator(".library-entry")
     .filter({ hasText: `No. ${SEED + 2}` })
-    .getByRole("button", { name: "삭제" });
-  await discard.click();
+    .getByRole("button", { name: "상세" })
+    .click();
+  await page.locator("#library-detail").getByRole("button", { name: "삭제" }).click();
   await page.getByRole("button", { name: "정말 삭제" }).click();
   await page.locator("#library .notice-slot", { hasText: "판을 삭제했어요" }).waitFor();
   await page.locator("#library-close").click();

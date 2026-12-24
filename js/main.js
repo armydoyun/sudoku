@@ -260,14 +260,13 @@ const game = mountGame({
     isFavorite: g => isFavorite(collections.favorites(), g.puzzle.join("")),
     favorite: (g, on) => collections.setFavorite(originalOf(g, linkHash(g)), on),
     calendar: () => showCalendar(),
-    // 퀴즈·도감에서 연 연습을 끝낸 뒤 그곳으로(완료 기록은 이미 셌고 다시 세지 않는다)
+    // 학습 화면에서 연 판을 끝낸 뒤 그곳으로(완료 기록은 이미 셌고 다시 세지 않는다)
     back: (from, technique) => {
       showMenu();
-      if (from.kind === "quiz") showQuiz();
-      else if (technique) {
-        showGlossary();
-        showTechnique(technique, { kind: "glossary" }, "도감으로");
-      }
+      if (from === "quiz") showQuiz();
+      else if (from === "course") showCourse();
+      else if (from === "tutorial") showTutorial();
+      else if (technique) showGlossary(technique);
     },
     technique: id => showTechnique(id, { kind: "glossary" }, "결과로"),
   },
@@ -316,7 +315,7 @@ const refreshHome = () => {
   $("tutorial-row").replaceChildren(tutorialRow(lessons, showTutorial));
   $("learn-tutorial-row").replaceChildren(tutorialRow(lessons, showTutorial, "learn-tutorial"));
   $("course-row").replaceChildren(courseRow(courseNow(), showCourse));
-  $("glossary-row").replaceChildren(glossaryRow(practiceDone(), showGlossary));
+  $("glossary-row").replaceChildren(glossaryRow(practiceDone(), () => showGlossary()));
   $("quiz-row").replaceChildren(quizRow(showQuiz));
   home.update({
     records,
@@ -934,13 +933,15 @@ const closeLearningDialogs = () => {
 /**
  * 해법 상세(읽기 전용)를 연다. "연습하기"를 눌러야 연습이 시작되고, 닫으면 열었던 곳으로 돌아온다(설계 §7-1)
  * @param {string} id @param {LearningOrigin} origin @param {string} [returnLabel]
+ * @param {Parameters<typeof openTechnique>[1]["pane"]} [pane] 도감의 상세 칸(넓은 화면)
  */
-const showTechnique = (id, origin, returnLabel) =>
+const showTechnique = (id, origin, returnLabel, pane) =>
   openTechnique(/** @type {HTMLDialogElement} */ ($("technique")), {
     id,
     practiced: practiced(id),
     progress: skillOf(session.skills(), id),
     returnLabel,
+    pane,
     onPractice: technique => {
       closeLearningDialogs();
       if (origin.kind === "course") startCourse(origin.stage);
@@ -952,11 +953,13 @@ const openPractice = (id, origin) => {
   courseStep = null;
   startPractice(id, { origin });
 };
-const showGlossary = () =>
+/** @param {string | null} [back] 연습하고 돌아온 해법(보던 목록과 그 상세를 되살린다) */
+const showGlossary = (back = null) =>
   openGlossary(/** @type {HTMLDialogElement} */ ($("glossary")), {
     practiced,
     level: id => skillLevel(practiced(id), skillOf(session.skills(), id)),
-    onOpen: id => showTechnique(id, { kind: "glossary" }, "도감으로"),
+    onOpen: (id, pane) => showTechnique(id, { kind: "glossary" }, "도감으로", pane),
+    back,
   });
 const showQuiz = () =>
   openQuiz(/** @type {HTMLDialogElement} */ ($("quiz")), {
