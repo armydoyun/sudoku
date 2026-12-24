@@ -274,7 +274,7 @@ export const mountGame = ({
     cell.addEventListener("click", e => {
       // 누르기 전의 탐색 상태(읽기)
       const { activeDigit, multi, head } = nav;
-      const { tap, suppressed } = gesture.click();
+      const { tap, suppressed } = gesture.click(e, i);
       // 숫자 우선: 고른 빈칸을 숫자가 골라진 채 다시 누르면 넣는다(마우스 더블클릭의 두 번째 click은 아니다)
       if (
         tap?.released &&

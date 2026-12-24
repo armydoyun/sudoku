@@ -987,6 +987,71 @@ test("다중 선택(터치): 다중 선택 모드로 여러 칸을 고르고 메
   await ctx.close();
 });
 
+test("다중 선택(터치): click이 손을 뗀 뒤 늦게 와도 방금 누른 칸을 다시 뒤집지 않는다", async t => {
+  const { ctx, page, errors } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  t.after(() => ctx.close());
+  await openPuzzle(page);
+  const selected = () =>
+    page.locator(".cell.is-selected").evaluateAll(cs => cs.map(c => Number(c.getAttribute("data-index"))));
+  // 판에 닿기 전에 실제 click을 붙잡았다가 release()에서 같은 내용으로 보낸다: 시간이 아니라 순서로 늦춘다
+  await page.evaluate(() => {
+    /** @type {Array<() => void>} */
+    const held = [];
+    window.addEventListener(
+      "click",
+      e => {
+        const at = /** @type {Element} */ (e.target).closest(".cell");
+        if (!e.isTrusted || !at) return;
+        e.stopImmediatePropagation();
+        const { detail, pointerId, pointerType, isPrimary } = /** @type {PointerEvent} */ (e);
+        const init = { bubbles: true, cancelable: true, detail, pointerId, pointerType, isPrimary };
+        held.push(() => at.dispatchEvent(new PointerEvent("click", init)));
+      },
+      true
+    );
+    Object.assign(window, {
+      heldClicks: () => held.length,
+      releaseClicks: () => held.splice(0).forEach(send => send()),
+    });
+  });
+  /** 붙잡은 click이 n개 모이고 예약된 0ms 타이머가 모두 돈 뒤에 보낸다 */
+  const release = async (/** @type {number} */ n) => {
+    await page.waitForFunction(count => /** @type {any} */ (window).heldClicks() === count, n);
+    await page.evaluate(
+      () =>
+        new Promise(done =>
+          setTimeout(() => {
+            /** @type {any} */ (window).releaseClicks();
+            done(undefined);
+          }, 0)
+        )
+    );
+  };
+  await cell(page, 0).tap();
+  await release(1);
+  await page.locator("#multi-select").tap();
+  await cell(page, 1).tap();
+  assert.deepEqual(await selected(), [0, 1], "누르는 순간 고른다");
+  await release(1);
+  assert.deepEqual(await selected(), [0, 1], "늦은 click이 방금 고른 칸을 빼지 않는다");
+  // 이미 고른 칸을 눌러 뺀 것도 늦은 click이 되살리지 않는다
+  await cell(page, 0).tap();
+  assert.deepEqual(await selected(), [1]);
+  await release(1);
+  assert.deepEqual(await selected(), [1]);
+  // 빠른 연속 탭: 두 칸을 누른 뒤에 두 click이 온다
+  await cell(page, 10).tap();
+  await cell(page, 11).tap();
+  await release(2);
+  assert.deepEqual(await selected(), [1, 10, 11]);
+  // 포인터 없이 온 click(보조 기술)은 그대로 넣고 뺀다 — 방금 누른 칸이라도
+  await cell(page, 11).evaluate(c => /** @type {HTMLElement} */ (c).click());
+  assert.deepEqual(await selected(), [1, 10]);
+  await cell(page, 12).evaluate(c => /** @type {HTMLElement} */ (c).click());
+  assert.deepEqual(await selected(), [1, 10, 12]);
+  assert.deepEqual(errors, []);
+});
+
 test("실수 제한: 정한 만큼 틀리면 판이 끝나고, 다시 풀기는 같은 판을 처음부터", async () => {
   const { ctx, page, errors } = await openApp();
   await page.locator("#open-settings").click();
