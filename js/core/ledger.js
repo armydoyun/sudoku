@@ -192,9 +192,11 @@ export const removeHistory = (history, attemptId) => ({ items: history.items.fil
 
 // ---- 즐겨찾기 ----
 
-/** @typedef {{ items: Favorite[] }} Favorites 오래된 것부터 */
+/** @typedef {{ items: Favorite[], keep?: unknown[] }} Favorites items: 오래된 것부터 · keep: 읽지 못한 항목의 원문(다시 쓸 때 그대로 남긴다) */
 
 /**
+ * 저장된 즐겨찾기를 읽는다. 읽지 못한 항목(손상·더 새로운 버전)은 목록에 보이지 않지만 버리지 않는다(보관함의 keep과 같다).
+ * 모양이 통째로 다르면 그 값 하나를 읽지 못한 항목으로 남긴다
  * @param {unknown} raw
  * @returns {Favorites}
  */
@@ -202,19 +204,24 @@ export const normalizeFavorites = raw => {
   const list =
     raw && typeof raw === "object" && Array.isArray(/** @type {any} */ (raw).items)
       ? /** @type {any} */ (raw).items
-      : [];
+      : [raw];
   /** @type {Map<string, Favorite>} */
   const byPuzzle = new Map();
+  /** @type {unknown[]} */
+  const keep = [];
   for (const item of list) {
     const base = readOriginal(item);
-    if (base && !byPuzzle.has(base.puzzle))
-      byPuzzle.set(base.puzzle, { ...base, savedAt: posInt(/** @type {any} */ (item).savedAt) });
+    if (base) {
+      if (!byPuzzle.has(base.puzzle))
+        byPuzzle.set(base.puzzle, { ...base, savedAt: posInt(/** @type {any} */ (item).savedAt) });
+    } else if (item !== null && item !== undefined) keep.push(item);
   }
-  return { items: [...byPuzzle.values()].slice(0, FAVORITES_KEEP) };
+  return { items: [...byPuzzle.values()].slice(0, FAVORITES_KEEP), ...(keep.length ? { keep } : {}) };
 };
 
 /** @param {Favorites} favorites */
-export const favoritesValue = favorites => (favorites.items.length ? { v: 1, items: favorites.items } : null);
+export const favoritesValue = ({ items, keep = [] }) =>
+  items.length || keep.length ? { v: 1, items: [...keep, ...items] } : null;
 
 /** 같은 원본(격자)이 즐겨찾기에 있는가. 같은 번호의 다른 원본은 다른 퍼즐이다 @param {Favorites} favorites @param {string} puzzle */
 export const isFavorite = (favorites, puzzle) => favorites.items.some(f => f.puzzle === puzzle);
@@ -228,11 +235,14 @@ export const addFavorite = (favorites, original, savedAt) => {
   if (isFavorite(favorites, original.puzzle)) return favorites;
   if (favorites.items.length >= FAVORITES_KEEP) return null;
   const base = readOriginal(original);
-  return base ? { items: [...favorites.items, { ...base, savedAt: Math.round(savedAt) }] } : favorites;
+  return base ? { ...favorites, items: [...favorites.items, { ...base, savedAt: Math.round(savedAt) }] } : favorites;
 };
 
 /** @param {Favorites} favorites @param {string} puzzle */
-export const removeFavorite = (favorites, puzzle) => ({ items: favorites.items.filter(f => f.puzzle !== puzzle) });
+export const removeFavorite = (favorites, puzzle) => ({
+  ...favorites,
+  items: favorites.items.filter(f => f.puzzle !== puzzle),
+});
 
 // ---- 완료·포기·실패 정책(설계 §6-3 이벤트 표) ----
 
