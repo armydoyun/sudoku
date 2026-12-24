@@ -569,6 +569,41 @@ test("미리 렌더링(합성): 화면에 나온 뒤에 잠금을 얻어, 다른
   await ctx.close();
 });
 
+test("조립 중 예외: 빈 화면 대신 안내와 다시 열기가 보이고, 저장된 값은 그대로다", async () => {
+  const { ctx, tab, raw, errors } = await profile({ viewport: { width: 320, height: 640 } });
+  const first = await tab();
+  const made = await openPuzzle(first);
+  const at = await placeAnswer(first, made);
+  await settled(first);
+  await first.locator("#go-home").click();
+  await settled(first);
+  const before = await storageOf(first);
+  await first.close();
+  const page = await raw({
+    init: () => {
+      const real = window.matchMedia;
+      window.matchMedia = query => {
+        // main.js가 최상위에서 읽는 폭. 한 번 다시 열면 정상으로 돌아온다
+        if (query === "(max-width: 680px)" && !sessionStorage.getItem("fixed")) throw new Error("assembly");
+        return real.call(window, query);
+      };
+    },
+  });
+  await guide(page);
+  assert.equal(await title(page), "게임을 여는 중에 멈췄어요");
+  assert.equal(await page.locator("#writer-continue").innerText(), "다시 열기");
+  assert.equal(await page.locator("#menu").isVisible(), false);
+  assert.deepEqual(await audit(page), []);
+  assert.deepEqual(await storageOf(page), before);
+  assert.deepEqual(errors, ["assembly"], "오류는 숨기지 않는다");
+  await page.evaluate(() => sessionStorage.setItem("fixed", "1"));
+  await Promise.all([page.waitForEvent("load"), page.locator("#writer-continue").click()]);
+  await ready(page);
+  await continueGame(page);
+  assert.equal(await cell(page, at).textContent(), String(made.solution[at]));
+  await ctx.close();
+});
+
 /** 보이는 버튼의 내용이 아래 턱(3px)을 뺀 면의 가운데에 있고, 가로로 넘치지 않는다 */
 const audit = page =>
   page.evaluate(() => {
