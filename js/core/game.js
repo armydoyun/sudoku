@@ -456,12 +456,13 @@ export const fillNotes = (game, cells = game.board.keys()) => {
  * 힌트의 "메모 고치기"도 같은 조작이다
  * @param {Game} game
  * @param {Iterable<number>} cells
+ * @param {number[]} [keep] 칸마다 지운 채로 둘 후보(연습의 메모 고치기 — js/core/practice.js `repairPracticeNotes`)
  * @returns {boolean} 바뀌었는가
  */
-export const resetNotes = (game, cells) => {
+export const resetNotes = (game, cells, keep) => {
   const legal = legalCandidates(game);
   const { changes, write } = recorder(game);
-  for (const c of new Set(cells)) if (blankCell(game, c)) write(c, legal[c]);
+  for (const c of new Set(cells)) if (blankCell(game, c)) write(c, legal[c] & ~(keep?.[c] ?? 0));
   if (!changes.length) return false;
   commit(game, changes);
   return true;

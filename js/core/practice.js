@@ -1,5 +1,5 @@
 import { ALL_TECHNIQUES, ALL_TECHNIQUE_BY_ID, nextHintStep } from "./logic/extended.js";
-import { createGame, practiceScene, practiceStartNotes } from "./game.js";
+import { createGame, practiceScene, practiceStartNotes, resetNotes } from "./game.js";
 import { samplePuzzle } from "./generator.js";
 import { ALL, bit, createGrid, popcount } from "./logic/grid.js";
 import { applyStep, nextStep } from "./logic/index.js";
@@ -181,8 +181,63 @@ export const generatePractice = (id, seed) => {
 };
 
 /**
+ * 지운 후보를 목표 해법의 한 수들과 맞춰 본다(시작 판에서 한 번 훑는다).
+ * 서로 다른 한 수의 후보를 섞어 지워도, 후보마다 그것을 지우는 한 수가 있으면 모두 근거가 있다.
+ * @param {Game} game
+ * @param {Scene} scene
+ */
+const reviewRemovals = (game, { step, cands }) => {
+  // 메모 의도: 메모 해제로 아직 정하지 않은 칸은 시작 후보 그대로로 본다(보이는 설정과 무관하다)
+  const notes = cands.map((mask, cell) => (game.noteDefined[cell] ? game.notes[cell] : mask));
+  const removed = cands.map((mask, cell) => mask & ~notes[cell]);
+  const count = removed.reduce((total, mask) => total + popcount(mask), 0);
+  /** 목표 해법의 한 수가 지우는 후보(지운 것 중에서) */
+  const grounded = cands.map(() => 0);
+  let left = count;
+  /** 한 수를 끝까지 지웠다 */
+  let finished = false;
+  /** 모두 근거가 있지만 끝낸 한 수가 없을 때: 지운 후보와 가장 많이 겹치는 한 수(같으면 먼저 찾은 것) @type {import("./logic/step.js").Step | null} */
+  let closest = null;
+  let overlap = 0;
+  /** 더 볼 것이 없으면 true @type {import("./logic/step.js").StepFilter} */
+  const visit = effect => {
+    const hits = effect.eliminations.filter(([cell, digit]) => removed[cell] & bit(digit));
+    for (const [cell, digit] of hits) {
+      if (grounded[cell] & bit(digit)) continue;
+      grounded[cell] |= bit(digit);
+      left -= 1;
+    }
+    if (hits.length && hits.length === effect.eliminations.length) finished = true;
+    if (hits.length > overlap) overlap = hits.length;
+    return finished && !left;
+  };
+  const technique = ALL_TECHNIQUE_BY_ID[step.technique];
+  const grid = { values: game.puzzle, cands };
+  if (count && !visit(step)) technique.find(grid, visit);
+  if (count && !left && !finished) {
+    /** @type {import("./logic/step.js").StepFilter} */
+    const most = ({ eliminations }) =>
+      eliminations.filter(([cell, digit]) => removed[cell] & bit(digit)).length === overlap;
+    closest = most(step) ? step : technique.find(grid, most);
+  }
+  return { notes, removed, count, grounded, allGrounded: !left, finished, closest, single: overlap === count };
+};
+
+/**
+ * 연습의 "메모 고치기": 고른 칸을 시작 후보로 되돌리되, 목표 해법의 한 수로 지울 수 있는 후보는 지운 채로 둔다(되돌리기 한 번).
+ * @param {Game} game
+ * @param {Iterable<number>} cells
+ * @returns {boolean} 바뀌었는가
+ */
+export const repairPracticeNotes = (game, cells) => {
+  const scene = practiceScene(game);
+  return resetNotes(game, cells, scene ? reviewRemovals(game, scene).grounded : undefined);
+};
+
+/**
  * 시작 판에서 선택한 해법으로 가능한 한 수와 비교한다.
- * 일부 후보만 지웠으면 그 제거를 포함하는 한 수로 힌트를 이어 간다.
+ * 지운 후보마다 그것을 지우는 한 수가 있으면 오류가 아니다. 한 수라도 다 지웠으면 완료이고, 아니면 가장 많이 겹치는 한 수로 힌트를 이어 간다.
+ * 근거 없는 제거가 섞이면 그 칸만 안내한다(고치기는 repairPracticeNotes).
  * allowOtherTechnique가 true(따라 하며 배우기)이면 다른 유효한 해법으로 찾은 수도 완료로 인정한다(그때 otherTechnique를 함께 돌려
  * 목표 해법을 쓴 성공과 구분한다 — 학습 요약의 독립 성공에 세지 않는다).
  * @param {Game} game
@@ -214,31 +269,28 @@ export const practiceProgress = (game, { step, cands }, { allowOtherTechnique = 
   }
   if (step.placements.length) return { complete: false, correction: null };
 
-  // 메모 의도: 메모 해제로 아직 정하지 않은 칸은 시작 후보 그대로로 본다(보이는 설정과 무관하다)
-  const notes = cands.map((mask, cell) => (game.noteDefined[cell] ? game.notes[cell] : mask));
-  const removed = cands.map((mask, cell) => mask & ~notes[cell]);
-  const count = removed.reduce((total, mask) => total + popcount(mask), 0);
+  const { notes, removed, count, grounded, allGrounded, finished, closest, single } = reviewRemovals(game, {
+    step,
+    cands,
+  });
   const added = notes.some((mask, cell) => mask & ~cands[cell]);
   if (!added && count) {
-    /** @type {import("./logic/step.js").StepFilter} */
-    const includesRemoved = ({ eliminations }) =>
-      eliminations.filter(([cell, digit]) => removed[cell] & bit(digit)).length === count;
-    /** @type {import("./logic/step.js").StepFilter} */
-    const exactRemoved = effect => effect.eliminations.length === count && includesRemoved(effect);
-    if (find(exactRemoved)) return { complete: true, correction: null };
-    const partial = find(includesRemoved);
-    if (partial) return { complete: false, correction: null, alternative: { step: partial, cands } };
-    if (allowOtherTechnique) {
+    if (allGrounded && finished) return { complete: true, correction: null };
+    const partial = allGrounded && closest ? { step: closest, cands } : null;
+    // 한 수 안의 일부가 아니면 따라 하며 배우기에서는 다른 해법의 한 수인지 먼저 본다
+    if (allowOtherTechnique && !(partial && single)) {
       const removedSolution = removed.some((mask, cell) => mask & bit(game.solution[cell]));
       if (!removedSolution) {
+        /** @type {import("./logic/step.js").StepFilter} */
+        const exactRemoved = ({ eliminations }) =>
+          eliminations.length === count && eliminations.every(([cell, digit]) => removed[cell] & bit(digit));
         const other = ALL_TECHNIQUES.find(t => t.id !== step.technique && t.find(grid, exactRemoved));
         if (other) return { complete: true, correction: null, otherTechnique: other.id };
       }
     }
+    if (partial) return { complete: false, correction: null, alternative: partial };
   }
 
-  const expected = cands.slice();
-  for (const [cell, digit] of step.eliminations) expected[cell] &= ~bit(digit);
-  const changed = notes.flatMap((mask, cell) => (mask & ~cands[cell] || expected[cell] & ~mask ? [cell] : []));
+  const changed = notes.flatMap((mask, cell) => (mask & ~cands[cell] || removed[cell] & ~grounded[cell] ? [cell] : []));
   return { complete: false, correction: changed.length ? { kind: "notes", cells: changed } : null };
 };
