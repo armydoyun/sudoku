@@ -292,7 +292,8 @@ export const explainBug = ({ step, cands }) => {
 /** @param {Scene} scene */
 export const briefRectangle = ({ step, cands }) => {
   const corners = step.cells.slice(0, 4);
-  const [p, q] = step.digits;
+  // 두 숫자는 네 칸 모두의 후보다: 2형의 digits에는 지붕의 추가 후보도 숫자 순서로 섞여 있다
+  const [p, q] = step.digits.filter(digit => corners.every(cell => cands[cell] & bit(digit)));
   const pair = join([p, q]);
   const pairMask = bit(p) | bit(q);
   const roof = corners.filter(cell => cands[cell] !== pairMask);
