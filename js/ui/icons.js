@@ -12,6 +12,8 @@ export const ICONS = Object.freeze({
     ["circle", { cx: 17, cy: 18, r: 2 }],
   ],
   play: [["path", { d: "M8 5.5v13L18.5 12z" }]],
+  // 이 판: 3×3 상자 판
+  board: [["path", { d: "M4 4h16v16H4zM9.5 4v16M14.5 4v16M4 9.5h16M4 14.5h16" }]],
   pause: [["path", { d: "M9 5.5v13M15 5.5v13" }]],
   restart: [["path", { d: "M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4" }]],
   close: [["path", { d: "M6 6l12 12M18 6 6 18" }]],

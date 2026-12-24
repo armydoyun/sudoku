@@ -67,6 +67,7 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
  *   onHintDetail?: (detail: "full" | "brief") => void,
  *   onWin: (game: Game, outcome: { direct: boolean } | null) => Promise<import("./play-result.js").WinResult | null>,
  *   onHome: () => void,
+ *   onPrint: () => void,
  *   onNext: (game: Game) => void | boolean | Promise<boolean | void>,
  *   source: (game: Game) => import("../core/ledger.js").CompletionSource,
  *   onFail: (game: Game) => void,
@@ -96,6 +97,7 @@ export const mountGame = ({
   onHintDetail,
   onWin,
   onHome,
+  onPrint,
   onNext,
   source,
   onFail,
@@ -189,7 +191,7 @@ export const mountGame = ({
   const hintText = $("hint-text");
   const hintFeedback = $("hint-feedback");
   const headerShare = /** @type {HTMLButtonElement} */ ($("share-game"));
-  const headerPrint = /** @type {HTMLButtonElement} */ ($("print-game"));
+  const headerMenu = /** @type {HTMLButtonElement} */ ($("open-game-menu"));
   const resultNext = $("result-next");
   /** 결과 카드의 글·보조 행동·새 판 요청 잠금(js/ui/play-result.js). 완료·실패 Game 변경과 호출 순서는 아래 finish·fail이 쥔다 */
   const resultUi = createResultCard({ announce, hasGame: () => game !== null, result });
@@ -421,6 +423,7 @@ export const mountGame = ({
   $("candidate-tools").append(candidateMultiBtn, candidateSelectBtn);
   stripMode.addEventListener("click", () => toggleStripMode());
   toolsBtn.addEventListener("click", () => openTools());
+  headerMenu.addEventListener("click", () => openGameMenu());
   const stripModeLabel = /** @type {HTMLElement} */ (stripMode.querySelector(".btn-label"));
   const colorChips = Array.from({ length: COLORS }, (_, k) =>
     button({
@@ -1232,14 +1235,13 @@ export const mountGame = ({
     refocus();
   };
 
-  const openTools = () => {
-    if (!game || editing || paused || finished || hintSession.shown) return;
-    const g = game;
-    const dialog = /** @type {HTMLDialogElement} */ ($("play-tools"));
-    /**
-     * 도구 명령(js/ui/play-tools.js): 창을 연 이 판(g)에 대한 "창 닫기 → 변경 → 저장 → 안내 → render"의 실행. 아래는 창을 짜는 일(버튼·글·구역)이다
-     */
-    const tools = createToolCommands({
+  /**
+   * 창 명령(js/ui/play-tools.js): 창을 연 이 판(g)에 대한 "창 닫기 → 변경 → 저장 → 안내 → render"의 실행.
+   * "풀이 도구"와 "이 판"이 같은 명령을 쓰고, 닫는 창만 다르다
+   * @param {Game} g @param {HTMLDialogElement} dialog
+   */
+  const commandsFor = (g, dialog) =>
+    createToolCommands({
       g,
       close: () => dialog.close(),
       save: saveGame,
@@ -1255,6 +1257,13 @@ export const mountGame = ({
       manage,
       setFavorite: result.favorite,
     });
+
+  /** 풀이 도구 창(후보 메모·체크포인트·한꺼번에 지우기): 풀이의 일부라 시계가 흐른다(js/ui/browser-lifecycle.js SOLVING_DIALOGS) */
+  const openTools = () => {
+    if (!game || editing || paused || finished || hintSession.shown) return;
+    const g = game;
+    const dialog = /** @type {HTMLDialogElement} */ ($("play-tools"));
+    const tools = commandsFor(g, dialog);
     const targets = [...nav.selection].filter(i => !g.board[i] && !g.puzzle[i]);
     const fillSelection = button({
       label: "선택 채우기",
@@ -1309,80 +1318,101 @@ export const mountGame = ({
       disabled: !hasNotes || Boolean(g.practiceCandidates),
       onClick: tools.clearNotes,
     });
-    // 퍼즐 문자열 복사(8-09): 81자리, 0은 빈칸. 후보·색·정답·시간은 담지 않는다.
-    // 결과는 창 아래 알림 칸에. 클립보드가 막히면 설명 글 자리에 직접 복사할 글 칸을 겹쳐 보인다(빈 자리를 따로 두지 않는다)
-    const toolsNotice = el("p", { class: "notice-slot", role: "status" });
-    const copyHelp = el("p", {
-      class: "field-help",
-      text: "81자리 숫자예요(0은 빈칸). ‘지금 숫자’를 직접 입력으로 붙여 넣으면 내가 넣은 숫자도 주어진 숫자가 돼요. 진행을 옮기려면 백업을 쓰세요.",
+    fillDialog(dialog, {
+      title: "풀이 도구",
+      body: el(
+        "div",
+        { class: "dialog-tools" },
+        // 구역마다 제목을 둔다(후보 메모 · 체크포인트 · 한꺼번에 지우기)
+        el("h3", { class: "records-subtitle", text: "후보 메모" }),
+        fieldRow({
+          id: "auto-candidates",
+          label: "자동 후보 보기",
+          hint: "메모 안 한 칸에 후보를 옅게 보여요. 비운 칸은 그대로예요.",
+          control: automatic,
+        }),
+        el("div", { class: "actions-row" }, fillAll, fillSelection, recalculate, release),
+        el("p", {
+          class: "field-help",
+          text: "채우기는 메모 안 한 빈칸만 적고(지운 후보는 그대로), 다시 계산은 선택한 칸을 새로 적어요. 해제는 메모 안 한 상태로 돌려요.",
+        }),
+        el("h3", { class: "records-subtitle", text: "체크포인트" }),
+        el("div", { class: "actions-row" }, savePoint, restorePoint),
+        el("p", { class: "field-help", text: "지금 숫자·메모·색칠을 저장해요." }),
+        el("h3", { class: "records-subtitle", text: "한꺼번에 지우기" }),
+        el("div", { class: "actions-row" }, eraseColors, eraseNotes),
+        el("p", {
+          class: "field-help",
+          text: "메모 지우기는 숫자 칸의 숨은 메모까지 비우고 자동 후보도 비워 둬요. 자동 후보는 칸을 골라 ‘선택한 메모 해제’로 다시 켜요.",
+        })
+      ),
+      notice: el("p", { class: "notice-slot", role: "status" }),
+      actions: [],
+      closeId: "play-tools-close",
     });
-    const copyField = textInput({ id: "copy-fallback", readonly: "", "aria-label": "복사할 81자리 문자열" });
-    copyField.classList.add("is-invisible");
-    const copyAction = (/** @type {string} */ label, /** @type {string} */ id, /** @type {number[]} */ cellsToCopy) =>
-      button({
-        id,
-        label,
-        onClick: async () => {
-          const { text, ok, notice } = await tools.copy(cellsToCopy);
-          copyField.classList.toggle("is-invisible", ok);
-          copyHelp.classList.toggle("is-invisible", !ok);
-          if (!ok) {
-            copyField.value = text;
-            copyField.select();
-          }
-          toolsNotice.textContent = notice;
-        },
-      });
-    const copySection = exercise
-      ? []
-      : [
-          el("h3", { class: "records-subtitle", text: "퍼즐 문자열" }),
-          el(
-            "div",
-            { class: "actions-row" },
-            copyAction("처음 퍼즐 복사", "copy-puzzle", g.puzzle),
-            copyAction("지금 숫자 복사", "copy-board", g.board)
-          ),
-          el("div", { class: "copy-slot" }, copyHelp, copyField),
-        ];
-    /** 이 판 관리(설계 §4-3): 처음부터 · 다른 판 · 보관 · 삭제 · 즐겨찾기. 해법 연습은 처음부터만(다른 연습은 결과 카드의 다음 연습) */
-    const manageSection = () => {
-      const restartAction = tools.restart;
-      const restart = hasProgress(g)
-        ? confirmButton({
-            id: "restart-puzzle",
-            label: "처음부터 다시",
-            confirmLabel: "정말 처음부터",
-            icon: "restart",
-            onConfirm: restartAction,
-          })
-        : button({ id: "restart-puzzle", label: "처음부터 다시", icon: "restart", onClick: restartAction });
-      // 해법 연습·따라 하며 배우기 단계: 그 판(고정 예제)만 처음부터. 다른 칸의 진행·기록은 건드리지 않는다
-      if (exercise)
-        return [
-          el("h3", { class: "records-subtitle", text: "이 연습" }),
-          el("div", { class: "actions-row" }, restart),
-          el("p", {
-            class: "field-help",
-            text: "처음부터 다시는 이 연습 판만 처음 상태로 되돌려요. 같은 해법의 다른 연습이나 기록에는 영향이 없어요.",
-          }),
-        ];
+    dialog.showModal();
+  };
+
+  /**
+   * "이 판" 창(머리글 버튼): 이 판의 관리·인쇄·복사. 관리 창이라 시계가 멈추고 판을 가린다(SOLVING_DIALOGS에 없다).
+   * 일시정지·완료(실수 제한 실패 포함)·힌트를 보는 중에는 인쇄만 할 수 있고, 이유를 창 위에 적는다
+   */
+  const openGameMenu = () => {
+    if (!game || editing) return;
+    const g = game;
+    const dialog = /** @type {HTMLDialogElement} */ ($("game-menu"));
+    const tools = commandsFor(g, dialog);
+    const blocked = finished
+      ? "끝난 판에서는 인쇄만 할 수 있어요."
+      : paused
+        ? "일시정지 중에는 인쇄만 할 수 있어요. ‘계속하기’를 누른 뒤 다시 열어 주세요."
+        : hintSession.shown
+          ? "힌트를 보는 동안은 인쇄만 할 수 있어요. 힌트를 닫고 다시 열어 주세요."
+          : "";
+    const off = Boolean(blocked);
+    const print = button({
+      id: "print-game",
+      label: "인쇄",
+      icon: "print",
+      onClick: () => {
+        dialog.close();
+        onPrint();
+      },
+    });
+    const restart = hasProgress(g)
+      ? confirmButton({
+          id: "restart-puzzle",
+          label: "처음부터 다시",
+          confirmLabel: "정말 처음부터",
+          icon: "restart",
+          disabled: off,
+          onConfirm: tools.restart,
+        })
+      : button({
+          id: "restart-puzzle",
+          label: "처음부터 다시",
+          icon: "restart",
+          disabled: off,
+          onClick: tools.restart,
+        });
+    const toolsNotice = el("p", { class: "notice-slot", role: "status" });
+    /** 해법 연습·따라 하며 배우기 단계: 그 판(고정 예제)만 처음부터. 다른 칸의 진행·기록은 건드리지 않는다 */
+    const practiceParts = () => [
+      el("h3", { class: "records-subtitle", text: "이 연습" }),
+      el("div", { class: "actions-row" }, restart),
+      el("p", { class: "field-help", text: "이 연습 판만 처음으로 되돌려요. 다른 연습과 기록은 그대로예요." }),
+      el("h3", { class: "records-subtitle", text: "인쇄" }),
+      el("div", { class: "actions-row" }, print),
+    ];
+    /** 일반·일일·직접 입력 판(설계 §4-3): 관리 → 인쇄·퍼즐 문자열 → 맨 끝에 삭제 */
+    const puzzleParts = () => {
       const other = button({
         id: "other-puzzle",
         label: g.daily ? "일반 퍼즐로 바꾸기" : "같은 난이도의 다른 판",
+        disabled: off,
         onClick: tools.other,
       });
-      const archive = button({
-        id: "archive-puzzle",
-        label: "보관하고 메뉴로",
-        onClick: tools.archive,
-      });
-      const discard = confirmButton({
-        id: "discard-puzzle",
-        label: "삭제하고 메뉴로",
-        confirmLabel: "정말 삭제",
-        onConfirm: tools.discard,
-      });
+      const archive = button({ id: "archive-puzzle", label: "보관하고 메뉴로", disabled: off, onClick: tools.archive });
       const liked = result.isFavorite(g);
       const favorite = button({
         id: "favorite-puzzle",
@@ -1390,55 +1420,70 @@ export const mountGame = ({
         icon: "star",
         class: "btn-toggle",
         "aria-pressed": String(liked),
+        disabled: off,
         onClick: () => tools.favorite(liked),
       });
+      // 퍼즐 문자열 복사(8-09): 81자리, 0은 빈칸. 후보·색·정답·시간은 담지 않는다.
+      // 결과는 창 아래 알림 칸에. 클립보드가 막히면 설명 글 자리에 직접 복사할 글 칸을 겹쳐 보인다(빈 자리를 따로 두지 않는다)
+      const copyHelp = el("p", {
+        class: "field-help",
+        text: "81자리(0은 빈칸)를 복사해요. ‘지금 숫자’를 직접 입력에 붙이면 넣은 숫자도 주어진 숫자가 돼요. 진행을 옮기려면 백업을 쓰세요.",
+      });
+      const copyField = textInput({ id: "copy-fallback", readonly: "", "aria-label": "복사할 81자리 문자열" });
+      copyField.classList.add("is-invisible");
+      const copyAction = (/** @type {string} */ label, /** @type {string} */ id, /** @type {number[]} */ cellsToCopy) =>
+        button({
+          id,
+          label,
+          disabled: off,
+          onClick: async () => {
+            const { text, ok, notice } = await tools.copy(cellsToCopy);
+            copyField.classList.toggle("is-invisible", ok);
+            copyHelp.classList.toggle("is-invisible", !ok);
+            if (!ok) {
+              copyField.value = text;
+              copyField.select();
+            }
+            toolsNotice.textContent = notice;
+          },
+        });
+      const discard = confirmButton({
+        id: "discard-puzzle",
+        label: "삭제하고 메뉴로",
+        confirmLabel: "정말 삭제",
+        disabled: off,
+        onConfirm: tools.discard,
+      });
       return [
-        el("h3", { class: "records-subtitle", text: "이 판" }),
-        el("div", { class: "actions-row" }, restart, other),
-        el("div", { class: "actions-row" }, archive, discard, favorite),
+        el("h3", { class: "records-subtitle", text: "판 관리" }),
+        el("div", { class: "actions-row" }, restart, other, archive, favorite),
         el("p", {
           class: "field-help",
-          text: "처음부터 다시는 같은 퍼즐을 새 시도로 시작해요(기록에 들어간 완료는 그대로). 값·메모를 손댄 판을 다시 시작하거나 삭제하면 연속 완료 기록이 끊겨요. 보관은 확인 없이 저장해요.",
+          text: "처음부터 다시는 새 시도예요(기록된 완료는 그대로). 손댄 판을 다시 시작하거나 삭제하면 연속 완료 기록이 끊겨요. 보관은 확인 없이 저장해요.",
         }),
+        el("h3", { class: "records-subtitle", text: "인쇄와 복사" }),
+        el(
+          "div",
+          { class: "actions-row" },
+          print,
+          copyAction("처음 퍼즐 복사", "copy-puzzle", g.puzzle),
+          copyAction("지금 숫자 복사", "copy-board", g.board)
+        ),
+        el("div", { class: "copy-slot" }, copyHelp, copyField),
+        el("div", { class: "actions-row" }, discard),
       ];
     };
     fillDialog(dialog, {
-      title: "풀이 도구",
+      title: "이 판",
       body: el(
         "div",
         { class: "dialog-tools" },
-        // 구역마다 제목을 둔다(후보 메모 · 체크포인트 · 한꺼번에 지우기 · 퍼즐 문자열 · 이 판)
-        el("h3", { class: "records-subtitle", text: "후보 메모" }),
-        fieldRow({
-          id: "auto-candidates",
-          label: "자동 후보 보기",
-          hint: "아직 메모하지 않은 칸에 가능한 후보를 옅게 표시해요. 메모를 지워 비운 칸은 그대로 비워 둬요.",
-          control: automatic,
-        }),
-        el("div", { class: "actions-row" }, fillAll, fillSelection, recalculate, release),
-        el("p", {
-          class: "field-help",
-          text:
-            "전체 채우기는 아직 메모하지 않은 빈칸에 가능한 후보를 적고(지운 후보는 되살리지 않아요), " +
-            "다시 계산은 선택한 빈칸의 후보를 처음부터 다시 적어요. 메모 해제는 선택한 칸을 메모하지 않은 칸으로 되돌려요.",
-        }),
-        el("h3", { class: "records-subtitle", text: "체크포인트" }),
-        el("div", { class: "actions-row" }, savePoint, restorePoint),
-        el("p", { class: "field-help", text: "체크포인트에는 현재 숫자·메모·색칠을 저장해요." }),
-        el("h3", { class: "records-subtitle", text: "한꺼번에 지우기" }),
-        el("div", { class: "actions-row" }, eraseColors, eraseNotes),
-        el("p", {
-          class: "field-help",
-          text:
-            "색칠 모두 지우기는 색만, 메모 모두 지우기는 숫자를 채운 칸의 숨은 메모까지 비워요(자동 후보도 비워 둬요). " +
-            "자동 후보로 돌아가려면 칸을 골라 ‘선택한 메모 해제’를 쓰세요.",
-        }),
-        ...copySection,
-        ...manageSection()
+        ...(blocked ? [el("p", { id: "game-menu-blocked", class: "field-help", text: blocked })] : []),
+        ...(exercise ? practiceParts() : puzzleParts())
       ),
       notice: toolsNotice,
       actions: [],
-      closeId: "play-tools-close",
+      closeId: "game-menu-close",
     });
     dialog.showModal();
   };
@@ -1715,7 +1760,7 @@ export const mountGame = ({
       game = null;
       viewSave.cancel();
       headerShare.disabled = false;
-      headerPrint.disabled = true;
+      headerMenu.disabled = true;
       nav.selectOnly(-1);
       paused = false;
       playClock.release("pause");
@@ -1836,7 +1881,7 @@ export const mountGame = ({
       viewSave.cancel();
       exercise = practiceScene(next);
       headerShare.disabled = Boolean(exercise);
-      headerPrint.disabled = false;
+      headerMenu.disabled = false;
       paused = false;
       playClock.release("pause");
       finished = false;

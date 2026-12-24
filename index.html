@@ -33,7 +33,7 @@
         <div class="header-actions">
           <!-- 게임 중에만 보인다(자리는 늘 남는다): 이 판의 링크를 공유·복사 -->
           <button id="share-game" class="btn btn-ghost share-game" type="button" aria-label="이 퍼즐 공유"><span data-icon="share"></span><span class="btn-label header-label">공유</span></button>
-          <button id="print-game" class="btn btn-ghost print-game" type="button" aria-label="이 퍼즐 인쇄" title="이 퍼즐 인쇄" disabled><span data-icon="print"></span><span class="btn-label header-label">인쇄</span></button>
+          <button id="open-game-menu" class="btn btn-ghost game-menu" type="button" aria-label="이 판" title="이 판 관리·인쇄" disabled><span data-icon="board"></span><span class="btn-label header-label">이 판</span></button>
           <button id="open-help" class="btn btn-ghost" type="button" aria-label="도움말"><span data-icon="help"></span><span class="btn-label header-label">도움말</span></button>
           <button id="open-settings" class="btn btn-ghost" type="button" aria-label="설정"><span data-icon="sliders"></span><span class="btn-label header-label">설정</span></button>
         </div>
@@ -226,6 +226,7 @@
     <dialog id="quiz" class="dialog dialog-wide"></dialog>
     <dialog id="help" class="dialog"></dialog>
     <dialog id="play-tools" class="dialog"></dialog>
+    <dialog id="game-menu" class="dialog"></dialog>
     <dialog id="print-dialog" class="dialog"></dialog>
     <dialog id="save-status" class="dialog"></dialog>
     <dialog id="save-switch" class="dialog"></dialog>
