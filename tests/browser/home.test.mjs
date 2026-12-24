@@ -534,3 +534,35 @@ test("좁은 화면의 긴 머리글 제목은 로고·오른쪽 버튼을 덮�
     }
   }
 });
+
+test("681px보다 좁은 화면의 긴 머리글 제목은 화면을 가로로 넓히지 않는다", async () => {
+  const titles = {
+    daily: page => page.locator("#daily-puzzle").click(),
+    tutorial: async page => {
+      await openHomeRow(page, "#open-tutorial");
+      await page.locator("#tutorial [data-lesson]").first().click();
+    },
+  };
+  for (const width of [481, 540, 600, 620]) {
+    for (const mobile of [true, false]) {
+      for (const [name, enter] of Object.entries(titles)) {
+        const at = `${width}px ${mobile ? "터치" : "마우스"} ${name}`;
+        const { ctx, page, errors } = await openApp({ viewport: { width, height: 800 }, mobile });
+        await enter(page);
+        await page.locator('body[data-screen="play"] .board-wrap:not(.is-loading)').waitFor();
+        // 터치(isMobile)는 넘친 만큼 innerWidth도 늘어난다 → 정한 화면 폭과 견준다
+        const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
+        assert.ok(scroll <= width, `${at}: 가로 넘침 ${scroll}px`);
+        const title = await page.locator("#session-title").boundingBox();
+        const first = await page.locator(".header-actions > :first-child").boundingBox();
+        const last = await page.locator(".header-actions > :last-child").boundingBox();
+        const header = await page.locator(".app-header").boundingBox();
+        assert.ok(title.x + title.width <= first.x, `${at}: 제목과 버튼이 겹친다`);
+        assert.ok(last.x + last.width <= width, `${at}: 버튼이 화면 밖`);
+        assert.ok(title.y >= header.y && title.y + title.height <= header.y + header.height, `${at}: 머리글 밖`);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+      }
+    }
+  }
+});
