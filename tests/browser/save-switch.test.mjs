@@ -14,6 +14,7 @@ import { useHoldStartup, useProductStartup } from "./helpers/save-product.mjs";
 import { audit } from "./helpers/recovery-d1.mjs";
 import { SAVE_DB } from "../../js/app/save-authority.js";
 import { skipWriterLock } from "./helpers/writer-lock.mjs";
+import { openSettings } from "./helpers/app.mjs";
 
 let browser, server;
 before(async () => {
@@ -76,9 +77,9 @@ const sudokuRaw = page =>
   );
 const databases = page => page.evaluate(async () => (await indexedDB.databases()).map(db => db.name));
 const openSwitch = async page => {
-  if (!(await page.locator("#records[open]").count())) {
+  if (!(await page.locator("#settings[open]").count())) {
     if (await page.locator("#go-home").isVisible()) await page.locator("#go-home").click();
-    await page.locator("#open-records").click();
+    await openSettings(page, "data");
   }
   await page.locator("#backup-switch").click();
   await page.locator("#save-switch[open]").waitFor();
@@ -152,7 +153,7 @@ test("guidance, cancel keeps the memory, the session and the legacy authority, a
   );
   await page.locator("#save-switch-close").click();
   assert.equal(await page.locator("#save-switch[open]").count(), 0);
-  await page.locator("#records .dialog-head button").first().click();
+  await page.locator("#settings .dialog-head button").first().click();
   // 취소 뒤에도 같은 세션이 옛 방식으로 계속 저장한다
   const calls = await page.evaluate(() => window.collect());
   assert.deepEqual(calls.writes, [], "안내를 열고 취소하는 동안 어떤 쓰기도 없다");
@@ -646,8 +647,8 @@ test("repeated presses start exactly one switch and one session close", async t 
 
 test("general backup export, selection, confirmation and restore still work; migration and recovery files are refused", async t => {
   const { page, lab } = await legacy(t);
-  await page.locator("#open-records").click();
-  const notice = () => page.locator("#records .notice-slot");
+  await openSettings(page, "data");
+  const notice = () => page.locator("#settings .notice-slot");
   const pick = async (name, text) => {
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#backup-import").click()]);
     await chooser.setFiles({ name, mimeType: "application/json", buffer: Buffer.from(text) });
@@ -684,7 +685,7 @@ test("general backup export, selection, confirmation and restore still work; mig
   });
   await pick("sudoku-recovery.json", recoveryText);
   await page.waitForFunction(
-    () => !/^백업이에요|에 만든 백업이에요/.test(document.querySelector("#records .notice-slot").textContent)
+    () => !/^백업이에요|에 만든 백업이에요/.test(document.querySelector("#settings .notice-slot").textContent)
   );
   assert.equal(await page.locator("#backup-restore").isDisabled(), true);
   assert.deepEqual(await sudokuRaw(lab), before, "거절된 파일은 아무것도 바꾸지 않는다");
@@ -702,14 +703,14 @@ test("general backup export, selection, confirmation and restore still work; mig
   await page.locator("#backup-restore").click();
   assert.equal(await page.locator("#backup-restore").getAttribute("data-armed"), "1");
   await Promise.all([page.waitForEvent("load"), page.locator("#backup-restore").click()]);
-  await page.locator("#open-records").waitFor();
+  await page.locator("#open-settings").waitFor();
   const stored = await sudokuRaw(lab);
   assert.equal(JSON.parse(stored["sudoku.settings"]).mistakeLimit, 5, "v2 백업을 복원했다");
   assert.equal(stored["sudoku.saveAuthority"], undefined, "일반 백업 복원은 새 저장 권위를 만들지 않는다");
   assert.deepEqual(await databases(lab), []);
 
   // v1 백업도 같은 계약으로 읽는다
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
   const v1 = { app: "sudoku", version: 1, data: { "sudoku.settings": { mistakeLimit: 7 } } };
   await pick("v1.json", JSON.stringify(v1));
   await notice().filter({ hasText: "백업이에요" }).waitFor();
@@ -730,7 +731,7 @@ test("the public product has no switch entry and never opens IndexedDB", async t
     };
   });
   await page.goto(server.origin);
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
   assert.equal(await page.locator("#backup-export").count(), 1);
   assert.equal(await page.locator("#backup-switch").count(), 0, "공개 제품에는 진입이 없다");
   assert.equal((await page.locator("#save-switch").innerText()).trim(), "");

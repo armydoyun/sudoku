@@ -20,6 +20,7 @@ import { transform } from "esbuild";
 import { chromium } from "playwright";
 import { launchOptions } from "../tests/helpers/browser.mjs";
 import { closeAll, startSourceServer } from "../tests/helpers/source-server.mjs";
+import { openHomeRow, openSettings } from "../tests/browser/helpers/app.mjs";
 import { cssHrefs } from "./build.mjs";
 import { generatePuzzle } from "../js/core/generator.js";
 
@@ -262,7 +263,7 @@ if (args.includes("--browser")) {
   const explicitScheme =
     (/** @type {"light" | "dark"} */ value) => async (/** @type {import("playwright").Page} */ page) => {
       await home(page);
-      await page.locator("#open-settings").click();
+      await openSettings(page, "screen");
       await page.locator(`#set-scheme button[data-value="${value}"]`).click();
       await page.keyboard.press("Escape");
       await page.locator("#settings").waitFor({ state: "hidden" });
@@ -367,7 +368,7 @@ if (args.includes("--browser")) {
   };
   const quiz = async (/** @type {import("playwright").Page} */ page) => {
     await home(page);
-    await page.locator("#quiz-row .menu-row").first().click();
+    await openHomeRow(page, "#open-quiz");
     await page.locator("#quiz[open] #quiz-next").waitFor();
   };
 

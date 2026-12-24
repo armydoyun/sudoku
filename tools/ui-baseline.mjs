@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { build } from "./build.mjs";
 import { generatePuzzle } from "../js/core/generator.js";
 import { launchOptions } from "../tests/helpers/browser.mjs";
+import { homeTab, openHomeRow, openSettings } from "../tests/browser/helpers/app.mjs";
 
 const args = process.argv.slice(2);
 const outDir = path.resolve(args.includes("--out") ? args[args.indexOf("--out") + 1] : "docs/ui-baseline");
@@ -102,10 +103,10 @@ const measureControls = (/** @type {import("playwright").Page} */ page, scope) =
                         ? "hint-card"
                         : e.closest("dialog")
                           ? `dialog#${e.closest("dialog").id}`
-                          : e.closest(".home-main")
-                            ? "home-main"
-                            : e.closest(".home-side")
-                              ? "home-side"
+                          : e.closest("#menu > [id]")
+                            ? e.closest("#menu > [id]").id
+                            : e.closest(".home-top")
+                              ? "home-top"
                               : "other";
     const rows = [...document.querySelector(root).querySelectorAll(sel)]
       .filter(e => !e.classList.contains("cell") && shown(e))
@@ -214,15 +215,27 @@ for (const vp of VIEWPORTS) {
     out.homeSectionTops = await page.evaluate(() =>
       Object.fromEntries(
         [
+          ["탭", "#home-tabs"],
           ["새 게임", "#new-game-title"],
           ["난이도 목록", "#mode-list"],
           ["다른 퍼즐 열기", "#open-other-title"],
-          ["배우기", "#practice-title"],
-          ["기록과 도구", "#tools-title"],
         ].map(([name, sel]) => [name, Math.round(document.querySelector(sel).getBoundingClientRect().top + scrollY)])
       )
     );
     await shot(page, `home-${vp.id}`);
+    // 학습·기록 탭(UI-04): 한 번 눌러 바꾼 뒤의 제목 위치와 스크롤 길이
+    for (const [tab, name, title] of [
+      ["learn", "배우기", "#practice-title"],
+      ["records", "기록", "#records-title"],
+    ]) {
+      await homeTab(page, tab);
+      out.homeSectionTops[name] = await page
+        .locator(title)
+        .evaluate(e => Math.round(e.getBoundingClientRect().top + scrollY));
+      out[`home-${tab}`] = { ...(await measureControls(page, "#menu")), ...(await layoutOf(page)) };
+      await shot(page, `home-${tab}-${vp.id}`);
+    }
+    await homeTab(page, "play");
     // 2) 게임 기본 상태
     await openPuzzle(page);
     out.game = { ...(await measureControls(page, "#app")), ...(await layoutOf(page)), board: await boardRect(page) };
@@ -277,11 +290,18 @@ for (const vp of VIEWPORTS) {
     await shot(page, `menu-${vp.id}`);
     await page.keyboard.press("Escape");
     // 5) 설정·기록 (IA-06/07)
-    await page.locator("#open-settings").click();
-    out.settings = await measureControls(page, "#settings");
-    out.settingsFields = await page.locator("#settings .field-row").count();
-    await shot(page, `settings-${vp.id}`);
-    await page.keyboard.press("Escape");
+    out.settings = {};
+    for (const section of ["play", "screen", "keys", "hint", "data"]) {
+      await openSettings(page, section);
+      out.settings[section] = {
+        ...(await measureControls(page, "#settings")),
+        fields: await page.locator("#settings .field-row:not(.key-row)").count(),
+        // 몸통 안쪽 스크롤(보이지 않는 높이)
+        overflow: await page.locator("#settings .dialog-body").evaluate(b => b.scrollHeight - b.clientHeight),
+      };
+      await shot(page, `settings-${section}-${vp.id}`);
+      await page.keyboard.press("Escape");
+    }
     out.errors = errors;
     await ctx.close();
   }
@@ -296,9 +316,7 @@ for (const vp of VIEWPORTS) {
     out.homeContinue = { ...(await measureControls(page, "#menu")), ...(await layoutOf(page)) };
     // 기록·보관함·퀴즈 대화상자
     for (const id of ["open-records", "open-library", "open-history", "open-quiz"]) {
-      const trigger = page.locator(`#${id}`);
-      if (!(await trigger.count())) continue;
-      await trigger.click();
+      await openHomeRow(page, `#${id}`);
       const dialogId = id.replace("open-", "");
       await page
         .locator(`#${dialogId}[open]`)
@@ -373,7 +391,7 @@ for (const [name, enter] of /** @type {const} */ ([
   [
     "practice",
     async page => {
-      await page.locator("#open-glossary").click();
+      await openHomeRow(page, "#open-glossary");
       await page.locator("#glossary [data-technique]").first().click();
       await page.locator("#technique-practice").click();
     },

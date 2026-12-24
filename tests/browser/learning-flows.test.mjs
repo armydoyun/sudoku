@@ -20,6 +20,7 @@ import {
   savePractice,
   chooseTechnique,
   hintText,
+  openHomeRow,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("learning-flows");
@@ -124,7 +125,7 @@ test("해법 도감: 좁은 화면에서 등급과 전체 검색으로 해법을
   const { ctx, page } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
   const trigger = page.locator("#open-glossary");
   assert.equal(await page.locator("#practice-controls").count(), 0);
-  await trigger.click();
+  await openHomeRow(page, "#open-glossary");
   const picker = page.getByRole("dialog", { name: "해법 도감" });
   const rows = picker.locator("[data-technique]");
   assert.equal(await rows.count(), 3);
@@ -140,7 +141,7 @@ test("해법 도감: 좁은 화면에서 등급과 전체 검색으로 해법을
   assert.ok(await trigger.evaluate(node => node === document.activeElement));
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
-  await trigger.click();
+  await openHomeRow(page, "#open-glossary");
   assert.equal(await picker.getByRole("button", { name: "확장", exact: true }).getAttribute("aria-pressed"), "true");
 
   const search = picker.getByRole("searchbox", { name: "전체 등급 검색" });
@@ -272,7 +273,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
     original
   );
   await page.locator("#go-home").click();
-  await page.locator("#continue-game").click();
+  await openHomeRow(page, "#continue-game");
   await waitBoard(page);
   assert.equal(await cell(page, target).textContent(), String(solution[target]));
   await ctx.close();
@@ -282,7 +283,7 @@ test("단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 
   const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
   const row = page.locator("#open-course");
   assert.match((await row.textContent()) ?? "", /단계별 코스.*0\/50/);
-  await row.click();
+  await openHomeRow(page, "#open-course");
   const stages = page.locator("#course [data-stage]");
   assert.equal(await stages.count(), COURSE.length);
   assert.equal(await stages.nth(0).isDisabled(), false);
@@ -308,7 +309,7 @@ test("단계별 코스: 첫 단계만 열려 있고, 퍼즐 단계를 끝내면 
   // 메뉴: 1/50, 지도에서 두 번째 단계가 "다음"으로 열리고 세 번째는 잠겨 있다
   await page.keyboard.press("Escape");
   assert.match((await page.locator("#open-course").textContent()) ?? "", /1\/50/);
-  await page.locator("#open-course").click();
+  await openHomeRow(page, "#open-course");
   assert.match((await stages.nth(0).textContent()) ?? "", /완료/);
   assert.match((await stages.nth(1).textContent()) ?? "", /다음/);
   assert.equal(await stages.nth(2).getAttribute("data-locked"), "true");
@@ -326,7 +327,7 @@ test("단계별 코스: 해법 익히기 단계는 판 아래에 그 해법의 �
     Array.from({ length: stage }, (_, i) => i)
   );
   await page.reload();
-  await page.locator("#open-course").click();
+  await openHomeRow(page, "#open-course");
   await page.locator(`#course [data-stage="${stage + 1}"]`).click();
   await waitBoard(page);
   const feedback = page.locator("#hint-feedback");
@@ -364,7 +365,7 @@ test("해법 퀴즈: 스켈레톤에서 문제로 바뀌어도 창, 보드, 보�
         addEventListener("release-quiz", () => held.splice(0).forEach(send => send()));
       });
       await page.reload();
-      await page.locator("#open-quiz").click();
+      await openHomeRow(page, "#open-quiz");
       const dialog = page.locator("#quiz");
       const geometry = () =>
         dialog.evaluate(node => {
@@ -398,7 +399,7 @@ test("해법 퀴즈: 스켈레톤에서 문제로 바뀌어도 창, 보드, 보�
 
 test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴즈는 답하면 해설이 나오고 보기·판은 제자리", async () => {
   const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 700 }, mobile: true });
-  await page.locator("#open-glossary").click();
+  await openHomeRow(page, "#open-glossary");
   assert.equal(await page.locator("#glossary [data-technique]").count(), 3);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   // 해법마다 이름의 뜻이 한 줄 붙는다
@@ -414,7 +415,7 @@ test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴�
   // 새 판은 번호가 무작위다 — 열기만 하고 끝내지 않은 연습은 "연습함"으로 세지 않는다
   assert.match((await page.locator("#open-glossary").textContent()) ?? "", new RegExp(`0/${ALL_TECHNIQUES.length}`));
 
-  await page.locator("#open-quiz").click();
+  await openHomeRow(page, "#open-quiz");
   const options = page.locator("#quiz .quiz-option");
   // 문제는 Worker에서 새 판으로 만든다: 만드는 동안은 판 자리를 비워 두고, 다 되면 보기 넷
   await options.first().waitFor();
@@ -451,7 +452,7 @@ test("해법 도감과 퀴즈: 도감에서 해법을 누르면 그 연습, 퀴�
 
 test("해법 퀴즈의 읽기 전용 판은 행·열과 숫자·후보를 읽고 이동할 수 있다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
-  await page.locator("#open-quiz").click();
+  await openHomeRow(page, "#open-quiz");
   const grid = page.getByRole("grid", { name: "퀴즈 스도쿠 판" });
   const rows = grid.getByRole("row");
   await rows.first().waitFor();

@@ -8,6 +8,7 @@ import { createGame, serializeGame } from "../../../js/core/game.js";
 import { SAVE_DB } from "../../../js/app/save-authority.js";
 import { ENTRIES } from "../../../tools/build.mjs";
 import { LAB_PATH, singleFileSuite } from "./single-file.mjs";
+import { openSettings } from "./app.mjs";
 
 export const MARKER = "sudoku.saveAuthority";
 /** SAVE-01D4-R2 전환 증거 G(marker와 다른 예약 키) */
@@ -414,16 +415,17 @@ export const download = async (page, click) => {
   assert.equal(await file.failure(), null);
   return fs.readFileSync(/** @type {string} */ (await file.path()), "utf8");
 };
-export const openRecords = async page => {
+/** 데이터 관리(설정의 데이터 분류: 백업·저장 방식 전환 안내) */
+export const openData = async page => {
   if (await page.locator('body[data-screen="play"]').count()) await page.locator("#go-home").click();
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
 };
-export const closeRecords = page => page.locator("#records-close").click();
+export const closeData = page => page.locator("#settings-close").click();
 
 /** 실제 전환 UI의 확정 직전까지(원본 받기·보관 확인). 받은 원본 파일(JSON)을 돌려준다 */
 export async function prepareSwitch(page) {
   await page.locator("#mode-list .menu-row").first().waitFor();
-  await openRecords(page);
+  await openData(page);
   await page.locator("#backup-switch").click();
   await page.locator("#save-switch[open]").waitFor();
   const source = await download(page, () => page.locator("#save-switch-export").click());

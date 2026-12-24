@@ -6,6 +6,7 @@ import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { PEERS } from "../../js/core/sudoku.js";
 import { dailyPuzzle } from "../../js/core/daily.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
+import { openHomeRow } from "./helpers/app.mjs";
 
 const env = singleFileSuite("cycle");
 
@@ -112,7 +113,7 @@ const recordsOf = (wins, streak) => ({
   streak: { current: streak, best: streak },
 });
 const openContinue = async page => {
-  await page.locator("#continue-game").click();
+  await openHomeRow(page, "#continue-game");
   await waitBoard(page);
 };
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
@@ -509,7 +510,7 @@ test("완료 이력(6-1): 완료·기록·시도 ID·진행 삭제가 한 전환
   assert.equal(records.streak.current, 3);
   // 완료한 퍼즐 대화상자: 이력 2건, 하나 삭제해도 집계·시도 ID·즐겨찾기 그대로
   await page.locator("#result-home").click();
-  await page.locator("#open-history").click();
+  await openHomeRow(page, "#open-history");
   const rows = page.locator("#history-list .library-entry");
   assert.equal(await rows.count(), 2);
   const before = { records: await read(page, "sudoku.records"), attempts: await read(page, "sudoku.attempts") };
@@ -756,7 +757,7 @@ test('클래식 결과: 오답 횟수는 "실수 횟수 보기"를 눌러야 보
   assert.equal((await read(page, "sudoku.history")).items[0].mistakes, 2, "내부 오답 집계는 그대로 남는다");
   assert.equal((await read(page, "sudoku.records")).levels.easy.perfectWins, 0);
   await page.locator("#result-home").click();
-  await page.locator("#open-history").click();
+  await openHomeRow(page, "#open-history");
   assert.doesNotMatch(
     (await page.locator("#history-list").innerText()) ?? "",
     /실수/,
@@ -798,7 +799,7 @@ for (const [viewport, mobile] of [
     await page.locator("#library-list .library-entry").first().waitFor();
     assert.deepEqual(await audit(), [], "보관함");
     await page.keyboard.press("Escape");
-    await page.locator("#open-history").click();
+    await openHomeRow(page, "#open-history");
     assert.deepEqual(await audit(), [], "완료한 퍼즐");
     await page.keyboard.press("Escape");
     await openContinue(page);

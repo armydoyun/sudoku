@@ -75,9 +75,9 @@ async function fixture(t, files = on) {
   return { state, page, visit, ctx, url };
 }
 async function command(page, n) {
-  await P.openRecords(page);
+  await P.openData(page);
   assert.equal(await page.locator("#backup-switch").count(), n);
-  await P.closeRecords(page);
+  await P.closeData(page);
 }
 async function update(page) {
   return page.evaluate(async () => {

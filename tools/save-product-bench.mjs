@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 import { createGame, fillNotes, place, serializeGame } from "../js/core/game.js";
 import { launchOptions } from "../tests/helpers/browser.mjs";
 import { startSourceServer } from "../tests/helpers/source-server.mjs";
+import { openSettings } from "../tests/browser/helpers/app.mjs";
 import { useProductStartup } from "../tests/browser/helpers/save-product.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -245,19 +246,19 @@ try {
             assert.equal(await readDigit(page, field), "0");
           }
           await page.locator("#go-home").click();
-          await page.locator("#open-settings").click();
+          await openSettings(page, "screen");
           const scheme = i => `#set-scheme button[data-value="${i % 2 ? "light" : "dark"}"]`;
           for (let i = 0; i < 8; i++) sample.settings.push(await timed(page, scheme(i)));
           const peer = await context.newPage();
           await start(peer, backend);
-          await peer.locator("#open-settings").click();
+          await openSettings(peer, "screen");
           for (let i = 0; i < 8; i++) {
             const [writer, contender] = await Promise.all([timed(page, scheme(i)), timed(peer, scheme(i + 1))]);
             sample.peer.push({ writer, contender });
           }
           await peer.close();
           await page.keyboard.press("Escape");
-          await page.locator("#open-records").click();
+          await openSettings(page, "data");
           const backupStart = performance.now();
           const [exportedFile, backup] = await Promise.all([
             page

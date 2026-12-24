@@ -7,6 +7,7 @@ import { buffer } from "node:stream/consumers";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { startSourceServer } from "../helpers/source-server.mjs";
 import { LAB_PATH, singleFileSuite } from "./helpers/single-file.mjs";
+import { openSettings } from "./helpers/app.mjs";
 
 const env = singleFileSuite("single-tab", { lab: true });
 
@@ -470,11 +471,13 @@ test("첫 화면: 시작 저장이 끝나기 전에는 조작할 수 없다", as
   await page.waitForTimeout(300);
   assert.equal(await page.locator("#mode-list .menu-row").first().isVisible(), false);
   assert.equal(await page.locator("#open-records").isVisible(), false);
+  assert.equal(await page.locator("#daily-puzzle").isVisible(), false);
   assert.equal(await page.locator("#open-settings").isVisible(), false);
   assert.equal(await read(observer, "sudoku.unreadable"), null, "시작 저장은 아직이다");
   await page.evaluate(() => /** @type {any} */ (window).__openWrites());
   await ready(page);
   assert.equal(await page.locator("#open-settings").isVisible(), true);
+  assert.equal(await page.locator("#daily-puzzle").isVisible(), true);
   assert.equal((await read(observer, "sudoku.unreadable"))[0].key, "sudoku.settings", "보일 때는 이미 저장했다");
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -492,11 +495,11 @@ test("첫 화면: 게임을 읽는 동안(load 뒤)에도 머리글과 첫 화�
       await route.continue();
     });
     await page.goto(server.origin); // load까지
-    for (const id of ["#open-records", "#open-settings"])
+    for (const id of ["#open-records", "#daily-puzzle", "#open-settings"])
       assert.equal(await page.locator(id).isVisible(), false, `리스너가 붙기 전의 ${id}`);
     send();
     await ready(page);
-    await page.locator("#open-records").click();
+    await openSettings(page, "data");
     await page.locator("#backup-export").waitFor();
   } finally {
     await ctx.close();

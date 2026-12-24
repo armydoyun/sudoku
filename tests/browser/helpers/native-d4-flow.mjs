@@ -28,7 +28,8 @@ export async function switchToIdb(run, doc) {
     const until = window.__until;
     const click = sel => document.querySelector(sel).click();
     await until(() => document.body.dataset.screen === "menu");
-    click("#open-records");
+    click("#open-settings");
+    click('#dialog-tab [data-value="data"]');
     await until(() => document.querySelector("#backup-switch"));
     click("#backup-switch");
     await until(() => document.querySelector("#save-switch[open]"));
@@ -182,6 +183,7 @@ export const peerSettings = peer =>
     const until = window.__until;
     const before = window.__n.length;
     document.querySelector("#open-settings").click();
+    document.querySelector('#dialog-tab [data-value="screen"]').click();
     await until(() => document.querySelector("#settings[open] #set-scheme"));
     const next = [...document.querySelectorAll("#set-scheme button")].find(
       b => b.getAttribute("aria-pressed") !== "true"

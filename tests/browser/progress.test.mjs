@@ -8,7 +8,7 @@ import { createPractice, generatePractice, practiceScene } from "../../js/core/p
 import { dailyLabel, dailyPuzzle } from "../../js/core/daily.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { waitHint } from "./helpers/app.mjs";
+import { waitHint, openHomeRow } from "./helpers/app.mjs";
 
 const env = singleFileSuite("progress");
 
@@ -333,7 +333,7 @@ test("일일 진행(4-5, U02): 다른 판을 열어 보관함으로 간 오늘 �
     await toMenu(page);
     assert.equal(await page.locator("#daily-puzzle .daily-action").textContent(), "이어서 풀기");
     assert.match((await page.locator("#daily-badges").textContent()) ?? "", /푸는 중/);
-    await page.locator("#open-calendar").click();
+    await openHomeRow(page, "#open-calendar");
     assert.equal(await page.locator(`.cal-day[data-date="${today}"]`).getAttribute("data-playing"), "1");
     await page.locator(`.cal-day[data-date="${today}"]`).click();
     await waitBoard(page);
@@ -350,7 +350,7 @@ test("일일 진행(4-5, U02): 다른 판을 열어 보관함으로 간 오늘 �
     assert.match(badges, /완료 05:00/);
     assert.match(badges, /다시 푸는 중/);
     assert.equal(await page.locator("#daily-puzzle .daily-action").textContent(), "이어서 풀기");
-    await page.locator("#open-calendar").click();
+    await openHomeRow(page, "#open-calendar");
     const day = page.locator(`.cal-day[data-date="${today}"]`);
     assert.deepEqual([await day.getAttribute("data-done"), await day.getAttribute("data-playing")], ["1", "1"]);
     assert.match((await day.getAttribute("aria-label")) ?? "", /완료 05:00 · 다시 푸는 중/);
@@ -364,7 +364,7 @@ test("일일 진행(4-5): 자정이 지나면 홈·열린 달력이 새 날짜�
   const { ctx, page, errors } = await openApp({ clock: "2026-12-07T23:59:40+09:00" });
   try {
     assert.match((await page.locator("#daily-info").textContent()) ?? "", new RegExp(dailyLabel("2026-12-07")));
-    await page.locator("#open-calendar").click();
+    await openHomeRow(page, "#open-calendar");
     assert.equal(await page.locator(".cal-day[data-today]").getAttribute("data-date"), "2026-12-07");
     await page.clock.runFor(25_000);
     assert.equal(await page.locator(".cal-day[data-today]").getAttribute("data-date"), "2026-12-08");
@@ -373,7 +373,7 @@ test("일일 진행(4-5): 자정이 지나면 홈·열린 달력이 새 날짜�
     assert.match((await page.locator("#daily-info").textContent()) ?? "", new RegExp(dailyLabel("2026-12-08")));
 
     // 푸는 중에 자정: 판은 바꾸지 않고, 메뉴로 가면 새 날짜
-    await page.locator("#daily-puzzle").click();
+    await openHomeRow(page, "#daily-puzzle");
     await waitBoard(page);
     const title = await page.locator("#session-title").textContent();
     // 하루 동안의 250ms 풀이 시계 콜백을 모두 실행할 필요 없이 날짜 경계만 넘긴다.
@@ -519,7 +519,7 @@ test("튜토리얼 분리(7-4): 같은 해법의 랜덤 연습을 열지도 덮�
     const board = () =>
       page.locator(".cell").evaluateAll(cells => cells.map(c => c.textContent?.trim() || "0").join(""));
     const openLesson = async () => {
-      await page.locator("#open-tutorial").click();
+      await openHomeRow(page, "#open-tutorial");
       await page.locator("#tutorial [data-lesson]").first().click();
       await waitBoard(page);
     };
@@ -540,7 +540,7 @@ test("튜토리얼 분리(7-4): 같은 해법의 랜덤 연습을 열지도 덮�
     assert.equal(await raw(page, `sudoku.practice.${lesson.technique}`), practiceText, "일반 연습 칸은 그대로");
 
     // 도감에서 같은 해법 연습 → 랜덤 판을 이어서
-    await page.locator("#open-glossary").click();
+    await openHomeRow(page, "#open-glossary");
     await page.locator(`#glossary [data-technique="${lesson.technique}"]`).click();
     await page.locator("#technique-practice").click();
     await waitBoard(page);
@@ -581,7 +581,7 @@ test("튜토리얼 분리(7-4): 예전 저장(연습 칸에 단계 예제가 들
   });
   try {
     const before = await raw(page, `sudoku.practice.${lesson.technique}`);
-    await page.locator("#open-tutorial").click();
+    await openHomeRow(page, "#open-tutorial");
     await page.locator("#tutorial [data-lesson]").nth(1).click();
     await waitBoard(page);
     assert.equal(

@@ -11,6 +11,7 @@ import { serializeGame } from "../../js/core/game.js";
 import { generatePractice } from "../../js/core/practice.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import * as P from "./helpers/d4-product.mjs";
+import { openHomeRow, openSettings } from "./helpers/app.mjs";
 
 const env = P.d4Suite("save-d4-race");
 
@@ -303,7 +304,7 @@ test("CP-a 서로 다른 전환(결정적): 설정 변경 ↔ 완료(기록·이
   const { labPage, a, b, errors } = await twoTabs(t, { "sudoku.current": x.raw });
   await P.continueGame(b);
   await b.locator(`.cell[data-index="${x.last}"]`).click();
-  await a.locator("#open-settings").click();
+  await openSettings(a, "screen");
   await a.locator("#settings[open] #set-scheme").waitFor();
   await settled(a, b);
   const base = await P.readDb(labPage);
@@ -326,7 +327,7 @@ test("CP-a 서로 다른 전환(결정적): 설정 변경 ↔ 완료(기록·이
   assert.equal(P.parse(mid.head.raw["sudoku.history"]).items.length, 1);
   // (2) B가 결과 카드에서 즐겨찾기를 넣는 동안(커밋 전) A가 설정을 한 번 더 바꾼다
   await a.locator("#settings").evaluate(d => /** @type {HTMLDialogElement} */ (d).close());
-  await a.locator("#open-settings").click();
+  await openSettings(a, "screen");
   await interleave(
     b,
     a,
@@ -358,7 +359,7 @@ test("CP-a 서로 다른 전환(결정적): 해법 연습 칸 저장 ↔ 다른 
     "sudoku.current": P.plainGame(9, "mix-p"),
     [key]: JSON.stringify({ ...serializeGame(practice), practiced: false }),
   });
-  await a.locator("#open-glossary").click();
+  await openHomeRow(a, "#open-glossary");
   await a.locator(`#glossary [data-technique="${technique}"]`).click();
   await a.locator("#technique-practice").click();
   await a.locator('body[data-screen="play"]').waitFor();
@@ -403,15 +404,15 @@ for (const first of ["import", "save"])
   test(`CP-a 백업 가져오기 ↔ 다른 탭 저장(결정적, 먼저 커밋 중: ${first}): 보고한 성공은 head에 남고, 오래된 판단으로 가져온 판을 덮지 않는다`, async t => {
     const { labPage, a, b, errors } = await twoTabs(t, { "sudoku.current": P.plainGame(9, "imp-old") });
     // 가져올 백업: 다른 판 하나를 현재 판으로 가진 v2 백업(같은 제품의 백업 형식을 그대로 받는다)
-    await P.openRecords(a);
+    await P.openData(a);
     const exported = JSON.parse(await P.download(a, () => a.locator("#backup-export").click()));
-    await P.closeRecords(a);
+    await P.closeData(a);
     const replacement = JSON.parse(P.plainGame(11, "imp-new"));
     const file = { ...exported, data: { ...exported.data, "sudoku.current": replacement } };
     const [cell] = P.emptyCells(9);
     await P.continueGame(b);
     await b.locator(`.cell[data-index="${cell}"]`).click();
-    await P.openRecords(a);
+    await P.openData(a);
     const [chooser] = await Promise.all([a.waitForEvent("filechooser"), a.locator("#backup-import").click()]);
     await chooser.setFiles({ name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
     await a.waitForFunction(

@@ -16,6 +16,7 @@ import {
   waitHint,
   chip,
   hintFeedback,
+  openSettings,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("play");
@@ -284,7 +285,7 @@ test("겹치는 숫자는 실수로 표시되고, 설정에서 표시 기준을 
 
 test("설정: 화면 색(세그먼트)과 시간 표시(스위치)가 바로 반영되고 저장된다", async () => {
   const { ctx, page } = await openApp();
-  await page.locator("#open-settings").click();
+  await openSettings(page, "screen");
   await page.locator('#set-scheme button[data-value="light"]').click();
   assert.equal(await page.locator("html").getAttribute("data-scheme"), "light");
   assert.equal(await page.locator('#set-scheme button[data-value="light"]').getAttribute("aria-pressed"), "true");
@@ -647,7 +648,7 @@ test("터치 휴대폰: 페이지를 스크롤한 뒤 칸을 골라도 칸 바�
 
 test("설정 '숫자 패드'로 데스크톱에서도 패드를 보이게 할 수 있다", async () => {
   const { ctx, page } = await openApp();
-  await page.locator("#open-settings").click();
+  await openSettings(page, "screen");
   await page.locator('#set-pad button[data-value="show"]').click();
   await page.keyboard.press("Escape");
   await openPuzzle(page);
@@ -1030,6 +1031,7 @@ test("S07 숫자 우선: 세 번 탭으로 메모하고 재탭·다중 선택·�
   const [a, b, c, d] = targets;
   const key = page.locator('#pad [data-value="1"]');
   await page.locator("#open-settings").tap();
+  await page.locator('#dialog-tab button[data-value="keys"]').tap();
   await page.locator("#set-digit-first").tap();
   await page.locator("#settings-close").tap();
   await page.locator("#note-mode").tap();
@@ -1133,7 +1135,7 @@ test("S07 숫자 우선 마우스: 드래그·취소·오른쪽 클릭에는 쓰
   const { puzzle } = await openPuzzle(page);
   const [a, b, c] = puzzle.flatMap((digit, i) => (digit ? [] : [i]));
   const given = puzzle.findIndex(digit => digit);
-  await page.locator("#open-settings").click();
+  await openSettings(page, "keys");
   await page.locator("#set-digit-first").click();
   await page.locator("#settings-close").click();
   await page.keyboard.press("Digit1");
@@ -1196,7 +1198,7 @@ test("S07 숫자 현황: 실수 표시가 꺼졌을 때 중복 9개와 초과 10
 test("입력 경로(AICO-04D): 숫자 키·숫자 패드·칸 옆 숫자판은 같은 입력 명령 — 숫자·메모·지우기의 결과와 되돌리기 한 번이 같다", async t => {
   const { ctx, page, errors } = await openApp();
   t.after(() => ctx.close());
-  await page.locator("#open-settings").click();
+  await openSettings(page, "screen");
   await page.locator('#set-pad button[data-value="show"]').click();
   await page.keyboard.press("Escape");
   const { puzzle, solution } = await openPuzzle(page);

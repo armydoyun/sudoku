@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
+import { openSettings } from "./helpers/app.mjs";
 
 const SEED = 4242;
 const env = singleFileSuite("convenience");
@@ -187,7 +188,7 @@ test("직접 입력 자동 이동(8-10): 숫자를 넣으면 다음 칸으로, �
     assert.equal(await page.locator(".cell.is-selected").getAttribute("data-index"), "80");
     assert.equal(await cell(page, 0).textContent(), "1");
     // 끄면 제자리
-    await page.locator("#open-settings").click();
+    await openSettings(page, "keys");
     await page.locator("#set-edit-advance").click();
     await page.keyboard.press("Escape");
     await cell(page, 10).click();

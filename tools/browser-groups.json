@@ -14,6 +14,7 @@
   ],
   "learning-and-ui": [
     "dialog-layout.test.mjs",
+    "home-settings.test.mjs",
     "hint-scene.test.mjs",
     "hint.test.mjs",
     "layout.test.mjs",

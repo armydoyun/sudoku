@@ -565,7 +565,8 @@ for (const [name, prelude] of [
       const result = await legacy.eval(async () => {
         const until = window.__until;
         const click = sel => document.querySelector(sel).click();
-        click("#open-records");
+        click("#open-settings");
+        click('#dialog-tab [data-value="data"]');
         await until(() => document.querySelector("#backup-switch"));
         click("#backup-switch");
         await until(() => document.querySelector("#save-switch[open]"));
@@ -729,6 +730,7 @@ test(
           const until = window.__until;
           const before = window.__n.length;
           document.querySelector("#open-settings").click();
+          document.querySelector('#dialog-tab [data-value="screen"]').click();
           await until(() => document.querySelector("#settings[open] #set-scheme"));
           [...document.querySelectorAll("#set-scheme button")]
             .find(b => b.getAttribute("aria-pressed") !== "true")

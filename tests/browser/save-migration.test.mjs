@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { startSourceServer, closeAll } from "../helpers/source-server.mjs";
 import { launchOptions } from "../helpers/browser.mjs";
 import { useProductStartup } from "./helpers/save-product.mjs";
+import { openSettings } from "./helpers/app.mjs";
 
 let browser, server;
 before(async () => {
@@ -562,7 +563,7 @@ test("test product startup migrates by explicit call, saves through IDB without 
     "0"
   );
   await page.locator("#go-home").click();
-  await page.locator("#open-records").click();
+  await openSettings(page, "data");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-export").click()]);
   const exported = JSON.parse(await readFile(await download.path(), "utf8"));
   assert.equal(exported.data["sudoku.current"].board[field], value);
