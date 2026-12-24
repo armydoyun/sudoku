@@ -57,11 +57,11 @@ const assumptions = g =>
     .sort((a, b) => a.size - b.size)
     .flatMap(({ cell, mask }) => digitsOf(mask).map(digit => /** @type {Mark} */ ([cell, digit])));
 
-/** @param {Grid} g @param {StepFilter} [accept] */
-export const forcingChain = (g, accept) => {
+/** @param {Grid} g @param {StepFilter} [accept] @param {number} [limit] 가정 뒤 따라갈 싱글 수 */
+export const forcingChain = (g, accept, limit = MAX_SINGLES) => {
   if (contradictionIn(g)) return null;
   for (const [cell, digit] of assumptions(g)) {
-    const { placements, units, contradiction } = trace(g, [cell, digit], MAX_SINGLES);
+    const { placements, units, contradiction } = trace(g, [cell, digit], limit);
     if (!contradiction) continue;
     const step = makeStep("forcing-chain", {
       eliminations: [[cell, digit]],

@@ -45,15 +45,18 @@ const locked = (
   /** @type {number} */ digit
 ) => units.every(unit => cellsWith(g, UNITS[unit], digit).every(cell => cells.includes(cell)));
 
-/** @param {3 | 4 | 5 | 6 | "hidden"} type */
+/**
+ * loose: 유니크 3형의 묶음 크기 제한을 풀고, 히든 렉탱글에서 세 모서리가 두 숫자뿐인 모양(1형으로도 풀린다)까지 본다
+ * @param {3 | 4 | 5 | 6 | "hidden"} type
+ */
 export const uniqueExtended =
   type =>
-  (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined) => {
+  (/** @type {Grid} */ g, /** @type {StepFilter} */ accept = undefined, loose = false) => {
     for (const cells of rectangles(g)) {
       for (const pair of pairs(cells.reduce((mask, cell) => mask & g.cands[cell], ALL))) {
         const roof = cells.filter(cell => g.cands[cell] !== pair);
         const floor = cells.filter(cell => g.cands[cell] === pair);
-        if (roof.length < 2 || roof.length > 3) continue;
+        if (roof.length < (loose && type === "hidden" ? 1 : 2) || roof.length > 3) continue;
         const diagonal = roof.length === 2 && cells.indexOf(roof[0]) + cells.indexOf(roof[1]) === 3;
         const digits = digitsOf(pair);
         const units = CELL_UNITS[roof[0]].filter(unit => roof.every(cell => UNITS[unit].includes(cell)));
@@ -85,7 +88,7 @@ export const uniqueExtended =
           const extras = (g.cands[roof[0]] | g.cands[roof[1]]) & ~pair;
           for (const unit of units) {
             const outside = UNITS[unit].filter(cell => !g.values[cell] && !cells.includes(cell));
-            for (let count = 1; count <= 3; count++) {
+            for (let count = 1; count <= (loose ? outside.length : 3); count++) {
               for (const others of combinations(outside, count)) {
                 const mask = others.reduce((sum, cell) => sum | g.cands[cell], extras);
                 if (popcount(mask) !== count + 1) continue;

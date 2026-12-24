@@ -1,10 +1,17 @@
 // 해법 퀴즈: 문제마다 새로 만든 연습 판(후보까지 적힌 판)을 보이고 "지금 쓸 수 있는 해법"을 네 개 중에서 고른다. 순수 JS.
-// 보기는 정답 하나와, 그 판에서 실제로 아무것도 찾지 못하는 해법 셋 — 그래서 맞는 보기는 늘 하나다. 오답은 고른 범위 안,
+// 보기는 정답 하나와, 그 판에서 실제로 성립하지 않는 해법 셋(stepOn) — 그래서 맞는 보기는 늘 하나다. 오답은 고른 범위 안,
 // 같은 등급, 정답과 닮은 해법부터 고른다(pickDistractors).
 // 난수는 밖에서 시드로 받는다(같은 시드면 같은 문제).
 import { ALL_TECHNIQUES, ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "./logic/extended.js";
+import { simpleColors } from "./logic/coloring.js";
+import { sueDeCoq } from "./logic/extended-sets.js";
+import { frankenSwordfish, twoStringKite } from "./logic/fish.js";
+import { forcingChain } from "./logic/forcing.js";
+import { medusa } from "./logic/grouped-chains.js";
+import { uniqueExtended } from "./logic/unique-extended.js";
 import { generatePractice, practiceScene } from "./practice.js";
 import { createRng, shuffle } from "./rng.js";
+import { CELLS } from "./sudoku.js";
 
 /** 한 판의 문제 수 */
 export const QUIZ_LENGTH = 10;
@@ -145,6 +152,30 @@ const compareKeys = (a, b) => {
 };
 
 /**
+ * 풀이기는 해법마다 탐색 한도를 두거나, 더 쉬운 해법으로 풀리는 모양을 건너뛴다(니시오는 싱글 16수까지, 단순 색칠은 네 칸부터 …).
+ * 그래서 풀이기가 못 찾아도 해법의 정의대로는 성립하는 판이 있다. 오답 보기를 고를 때만 이 넓은 판정도 함께 본다 —
+ * 풀이기·생성기·힌트가 쓰는 find는 그대로다
+ * @type {Readonly<Record<string, (g: import("./logic/grid.js").Grid) => import("./logic/step.js").Step | null>>}
+ */
+const LOOSE_FIND = Object.freeze({
+  "simple-colors": g => simpleColors(g, undefined, 2),
+  "two-string-kite": g => twoStringKite(g, undefined, true),
+  "franken-swordfish": g => frankenSwordfish(g, undefined, true),
+  "unique-rectangle-3": g => uniqueExtended(3)(g, undefined, true),
+  "hidden-rectangle": g => uniqueExtended("hidden")(g, undefined, true),
+  "3d-medusa": g => medusa(g, undefined, true),
+  "sue-de-coq": g => sueDeCoq(g, undefined, true),
+  "forcing-chain": g => forcingChain(g, undefined, CELLS),
+});
+
+/**
+ * 이 판(보이는 후보 그대로)에서 해법이 성립하는 한 수: 풀이기가 찾은 것, 없으면 풀이기의 한도 밖에서 정의대로 성립하는 것
+ * @param {string} id @param {import("./logic/grid.js").Grid} grid
+ */
+export const stepOn = (id, grid) =>
+  ALL_TECHNIQUE_BY_ID[id].find(grid) ?? (Object.hasOwn(LOOSE_FIND, id) ? LOOSE_FIND[id](grid) : null);
+
+/**
  * 오답 보기 셋: 이 판에서 아무것도 찾지 못하는 해법 중 distractorKey 순서로 앞에서부터.
  * @param {string} technique 정답
  * @param {(id: string) => boolean} applies 이 판에서 찾는 것이 있는가
@@ -172,7 +203,7 @@ export const pickDistractors = (technique, applies, rng, level) => {
 
 /**
  * 문제 하나: 새로 만든 판(숫자·후보), 정답 해법의 한 수, 보기 네 개(섞음)
- * 정답이 하나뿐이어야 한다: 오답 보기는 이 판(보이는 후보 그대로)에서 아무것도 찾지 못하는 해법만 쓴다.
+ * 정답이 하나뿐이어야 한다: 오답 보기는 이 판(보이는 후보 그대로)에서 성립하지 않는 해법만 쓴다(stepOn).
  * 고르는 순서는 pickDistractors — 범위 안, 같은 등급, 닮은 해법부터.
  * 끝으로 보기 넷을 모두 이 판에 다시 대어 보아, 찾는 것이 정답 하나뿐일 때만 문제로 낸다.
  * @param {{ technique: string, seed: number }} pick
@@ -185,7 +216,7 @@ export const quizQuestion = ({ technique, seed: boardSeed }, seed, level) => {
   if (!game || !scene) return null;
   const rng = createRng(seed);
   const applies = (/** @type {string} */ id) =>
-    Boolean(ALL_TECHNIQUE_BY_ID[id].find({ values: game.puzzle.slice(), cands: scene.cands.slice() }));
+    Boolean(stepOn(id, { values: game.puzzle.slice(), cands: scene.cands.slice() }));
   const wrong = pickDistractors(technique, applies, rng, level);
   if (wrong.length < QUIZ_OPTIONS - 1) return null;
   const options = shuffle([technique, ...wrong], rng);
