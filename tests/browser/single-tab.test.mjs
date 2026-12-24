@@ -530,6 +530,83 @@ test("A8: 공유 링크로 연 두 번째 탭은 주소를 남기고, 넘겨받�
   await ctx.close();
 });
 
+/** 미리 렌더링한 문서의 합성: 화면에 나올 때(__activate)까지 잠금 요청이 미뤄지고 document.prerendering이 참이다 */
+const prerendered = () => {
+  let active = false;
+  let open;
+  const gate = new Promise(resolve => (open = resolve));
+  Object.defineProperty(Document.prototype, "prerendering", { configurable: true, get: () => !active });
+  const request = LockManager.prototype.request;
+  LockManager.prototype.request = function (name, ...rest) {
+    if (active) return request.call(this, name, ...rest);
+    const signal = rest.length > 1 ? rest[0].signal : undefined;
+    return new Promise((resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason));
+      void gate.then(() => signal?.aborted || request.call(this, name, ...rest).then(resolve, reject));
+    });
+  };
+  /** @type {any} */ (window).__activate = () => {
+    active = true;
+    open();
+    document.dispatchEvent(new Event("prerenderingchange"));
+  };
+};
+
+test("미리 렌더링(합성): 화면에 나온 뒤에 잠금을 얻어, 다른 탭이 없으면 안내가 뜨지 않고 있으면 뜬다", async () => {
+  const { ctx, tab, raw, errors } = await profile();
+  const one = await raw({ init: prerendered });
+  await one.waitForTimeout(1500); // 잠금을 기다리는 시간(1초)보다 길게
+  assert.equal(await one.locator("#writer-panel").count(), 0);
+  assert.equal(await writes(one), 0, "화면에 나오기 전에는 쓰지 않는다");
+  await one.evaluate(() => /** @type {any} */ (window).__activate());
+  await ready(one);
+  assert.equal(await one.locator("#writer-panel").count(), 0);
+  await one.close();
+
+  await tab();
+  const two = await raw({ init: prerendered });
+  await two.evaluate(() => /** @type {any} */ (window).__activate());
+  await guide(two);
+  assert.equal(await title(two), "다른 탭에서 열려 있어요");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("조립 중 예외: 빈 화면 대신 안내와 다시 열기가 보이고, 저장된 값은 그대로다", async () => {
+  const { ctx, tab, raw, errors } = await profile({ viewport: { width: 320, height: 640 } });
+  const first = await tab();
+  const made = await openPuzzle(first);
+  const at = await placeAnswer(first, made);
+  await settled(first);
+  await first.locator("#go-home").click();
+  await settled(first);
+  const before = await storageOf(first);
+  await first.close();
+  const page = await raw({
+    init: () => {
+      const real = window.matchMedia;
+      window.matchMedia = query => {
+        // main.js가 최상위에서 읽는 폭. 한 번 다시 열면 정상으로 돌아온다
+        if (query === "(max-width: 680px)" && !sessionStorage.getItem("fixed")) throw new Error("assembly");
+        return real.call(window, query);
+      };
+    },
+  });
+  await guide(page);
+  assert.equal(await title(page), "게임을 여는 중에 멈췄어요");
+  assert.equal(await page.locator("#writer-continue").innerText(), "다시 열기");
+  assert.equal(await page.locator("#menu").isVisible(), false);
+  assert.deepEqual(await audit(page), []);
+  assert.deepEqual(await storageOf(page), before);
+  assert.deepEqual(errors, ["assembly"], "오류는 숨기지 않는다");
+  await page.evaluate(() => sessionStorage.setItem("fixed", "1"));
+  await Promise.all([page.waitForEvent("load"), page.locator("#writer-continue").click()]);
+  await ready(page);
+  await continueGame(page);
+  assert.equal(await cell(page, at).textContent(), String(made.solution[at]));
+  await ctx.close();
+});
+
 /** 보이는 버튼의 내용이 아래 턱(3px)을 뺀 면의 가운데에 있고, 가로로 넘치지 않는다 */
 const audit = page =>
   page.evaluate(() => {

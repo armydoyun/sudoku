@@ -289,6 +289,58 @@ test("지우기·다시 시작: 지운 판은 다시 저장되지 않고, 다시
   assert.equal(area.data.has(KEYS.current), false, "지운 판은 화면을 떠나며 되살아나지 않는다");
 });
 
+test("용량이 모자랄 때 보관함에서 연 판을 처음부터 다시 하면 보관함의 옛 사본이 남지 않는다(다른 원소는 저장된 값 그대로)", async () => {
+  const strange = { v: 99, future: "다음 버전의 판" };
+  const partial = { ...serializeGame(touched(other("a-partial"))), notes: "손상된 메모" };
+  const kept = Array.from({ length: 20 }, (_, i) => ({ key: KEYS.settings, reason: "json", text: `{${i}` }));
+  const rest = [strange, partial, ...Array.from({ length: 4 }, (_, i) => ({ ...strange, i, pad: "x".repeat(2000) }))];
+  const init = { [KEYS.library]: [...rest, serializeGame(touched(plain("a-old")))] };
+  const area = shared(init);
+  let room = Infinity;
+  const write = area.setItem;
+  area.setItem = (key, value) => {
+    const used = [...area.data].reduce((n, [k, v]) => n + (k === key ? 0 : k.length + v.length), 0);
+    if (used + key.length + value.length > room) throw new Error("quota");
+    write(key, value);
+  };
+  const { store, session } = openTab(area);
+  await flush();
+  // 저널을 쓸 자리가 없다 → 메모리로 열고 현재 칸만 저장한다
+  room = [...area.data].reduce((n, [k, v]) => n + k.length + v.length, 0) + 6000;
+  const g = await session.activate(session.archived()[1], { wanted: always });
+  await flush();
+  assert.ok(g);
+  assert.equal(store.status, "clean");
+  assert.equal(stored(area, KEYS.current).attemptId, "a-old");
+  assert.equal(stored(area, KEYS.library).at(-1).attemptId, "a-old", "같은 시도가 두 곳에 있다");
+
+  area.data.set(KEYS.unreadable, JSON.stringify(kept)); // 여는 전환이 남긴 것과 따로, 다시 시작만 본다
+  assert.equal(await session.restart(g), true);
+  assert.deepEqual(stored(area, KEYS.library), rest, "그만둔 시도의 사본만 빠진다");
+  assert.equal(stored(area, KEYS.current).attemptId, g.attemptId);
+  assert.equal(session.isArchived("#puzzle=easy-5"), false);
+  assert.deepEqual(stored(area, KEYS.unreadable), kept, "앞서 남겨 둔 원문이 밀려나지 않는다");
+  await session.finishGame(g, null, null);
+  await flush();
+  assert.equal(area.data.has(KEYS.current), false);
+  assert.deepEqual(stored(area, KEYS.library), rest);
+});
+
+test("처음부터 다시: 보관함의 같은 퍼즐이라도 다른 시도의 판은 지우지 않고, 사본이 없으면 보관함을 쓰지 않는다", async () => {
+  const mine = serializeGame(touched(plain("a-mine")));
+  const theirs = serializeGame(touched(plain("a-theirs")));
+  const area = shared({ [KEYS.current]: mine, [KEYS.library]: [theirs] });
+  const { session } = openTab(area);
+  await flush();
+  const text = area.data.get(KEYS.library);
+  assert.equal(await session.restart(/** @type {Game} */ (session.saved())), true);
+  assert.equal(area.data.get(KEYS.library), text);
+  assert.deepEqual(
+    session.archived().map(g => g.attemptId),
+    ["a-theirs"]
+  );
+});
+
 test("명시적 보관(4-3): 고정·직접 보관·직접 입력한 판은 진행 흔적이 없어도 다른 판을 열 때 보관함에 남고, 일반 번호 판은 버린다", async () => {
   const custom = () => {
     const g = plain("a-custom");

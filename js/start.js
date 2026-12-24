@@ -9,7 +9,13 @@ export async function start(launch) {
   // 저장 탭은 쓰기마다 소유를 묻기 때문에, 먼저 보이면 그 저장보다 사용자의 조작이 앞설 수 있다
   const open = async () => {
     document.body.dataset.writer = "starting";
-    await launch();
+    try {
+      await launch();
+    } catch (error) {
+      // 조립이 중간에 멈췄다: 빈 화면 대신 안내를 보인다. 저장된 값은 건드리지 않고, 오류는 지금처럼 콘솔에 남긴다
+      showWriterScreen("failed", async () => location.reload());
+      throw error;
+    }
     await settleWrites();
     if (document.body.dataset.writer === "starting") delete document.body.dataset.writer; // 그새 넘겨줬으면 안내를 둔다
   };

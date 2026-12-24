@@ -8,7 +8,7 @@
 ```text
 SESSION: UI-04 (범위 사용자 승인, 조율 세션을 통해 전달)
 STATUS: IMPLEMENTED (Draft. Ready 전환·병합은 사용자)
-BASE_HEAD: 8f0cdc7 (#169 병합), 도중에 75825a6 (#170 병합)을 merge / BRANCH: claude/ui-04-home-settings-data / PR: [#172](https://github.com/armydoyun/sudoku/pull/172) (Draft)
+BASE_HEAD: 8f0cdc7 (#169 병합), 도중에 75825a6(#170)·107377a(#171)을 merge / BRANCH: claude/ui-04-home-settings-data / PR: [#172](https://github.com/armydoyun/sudoku/pull/172) (Draft)
 범위 및 설계 ID: 설계서 §4·§6·§7.1·§10·§12 UI-04, D01·D04·F3, P03·P08
 ```
 
@@ -95,7 +95,8 @@ BASE_HEAD: 8f0cdc7 (#169 병합), 도중에 75825a6 (#170 병합)을 merge / BRA
 
 - 로컬(fe29d3b): `eslint --max-warnings=0` · `tsc` · `prettier --check` 0건, 단위 741/741, 브라우저 601/601, compat 30/30, `npm run build` 성공(491.8 KB).
 - CI(fe29d3b): lint · unit · browser 4개 작업 · browser coverage · build · `all checks pass` 모두 성공.
-- 그 뒤 main(#170)을 merge하고 문서를 더했다. 최종 HEAD의 로컬·CI 결과는 [PR #172](https://github.com/armydoyun/sudoku/pull/172) 본문에 적는다.
+- CI(ba8d050, main #170을 merge한 뒤): `all checks pass` 성공. 같은 HEAD의 로컬 브라우저 실행은 601개 중 하나가 실패했다 — 아래 발견 2.
+- 그 뒤 main(#171)도 merge했다. 최종 HEAD의 로컬·CI 결과는 [PR #172](https://github.com/armydoyun/sudoku/pull/172) 본문에 적는다.
 
 ### 미검증
 
@@ -104,8 +105,9 @@ BASE_HEAD: 8f0cdc7 (#169 병합), 도중에 75825a6 (#170 병합)을 merge / BRA
 ### 발견 결함 / 데이터 계약 위험 / 오너 판단
 
 1. **기존 결함(고치지 않음)**: 390px 이하에서 오늘의 퍼즐을 풀면 긴 제목("오늘의 퍼즐 11월 1일 · 입문 · No. …")이 로고를 덮어 로고를 눌러도 나가지지 않는다(Esc·뒤로가기는 된다). 8f0cdc7에서도 같은 좌표로 재현했다(320·360·390px에서 덮임, 430px은 정상). 게임 머리글 배치라 이번 범위 밖이다. 다음 UI 작업에서 고치기를 권한다.
-2. 데이터 계약 위험: 없음. 게임 중 백업으로 바꾸기에서 풀던 판이 가져온 백업을 덮지 않는 것을 새 시험으로 확인했다.
-3. 오너 판단: 기록 탭에 보관함 링크를 둘지(결정 3), `tablist`로 옮길지(결정 5). 둘 다 급하지 않다.
+2. **기존 시험의 간헐 실패**: `browser/play` "메모: N으로 메모 모드…"가 로컬 전체 실행에서 한 번 실패했다. 메뉴로 나가자마자 새로고침하는 마지막 단언이고, 새로고침 뒤 마지막 메모가 없었다. 저장 잠금을 얻기 전에 새로고침이 앞지른 것으로 **추정**한다: 부하만 준 반복은 전후 모두 0/201·0/202였고, 잠금을 300ms 늦추면 8f0cdc7과 이 브랜치가 같은 증상을 같은 정도로 낸다(25/28 · 27/29). 저장 경로 코드는 바꾸지 않았고 시험도 고치지 않았다. 제품에서도 나가자마자 새로고침하면 마지막 조작을 잃을 수 있다는 뜻이라 SAVE 쪽에서 판단할 일이다.
+3. 데이터 계약 위험: 없음. 게임 중 백업으로 바꾸기에서 풀던 판이 가져온 백업을 덮지 않는 것을 새 시험으로 확인했다.
+4. 오너 판단: 기록 탭에 보관함 링크를 둘지(결정 3), `tablist`로 옮길지(결정 5). 둘 다 급하지 않다.
 
 ### 다음 세션 진입 조건
 
