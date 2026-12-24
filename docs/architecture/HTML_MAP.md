@@ -23,8 +23,8 @@
 | 저장 경고·저장 상태 창 | `#save-alert`(`.is-invisible`로 자리 유지), `#save-status`(dialog) | `ui/save-status.js` `mountSaveStatus` | `shell-home` `.save-alert`, `dialog-features` `.save-actions` | `browser/storage`·`play-render` |
 | 화면 전환 | `body[data-screen]`, `#menu.home`, `#stage.stage` | `js/main.js` `showMenu`·`enterPlay`·`exitToMenu`, `ui/browser-lifecycle.js` | `shell-home:142-147` | `browser/home`·`cycle`·`play` |
 | 첫 화면 탭·받은 퍼즐 | `.home-top`, `#home-tabs-slot`(→ `#home-tabs`), `#link-row`, `#menu-notice`, 블록의 `data-tab`(고르지 않은 탭은 `inert`) | `ui/home.js` `HOME_TABS`·`selectTab`·`focusReturn` | `shell-home:191-278` | `browser/home-settings`·`home` |
-| 플레이 탭(대표 카드·난이도·보관함·번호·직접 입력·학습지) | `#home-new`, `#home-other`(`#open-library`), `#home-more`(`#tutorial-row`·`#open-worksheet`), `#continue-card`·`#continue-*`, `#daily-card`·`#daily-*`, `#mode-list`, `#open-panel-number`·`#open-by-number`, `#open-panel-custom`·`#custom-input`(`inert` 탭) | `ui/home.js` `mountHome`, `#tutorial-quick`은 `js/main.js` | `shell-home:280-499`, 목록 줄 `controls:575-771` | `browser/home`·`convenience`·`cycle`·`storage` |
-| 학습·기록 탭 | `#home-learn`(`#learn-tutorial-row`·`#course-row`·`#glossary-row`·`#quiz-row`), `#home-records` `.tool-list`(`#open-history`·`#open-records`·`#open-calendar`) | 줄 내용 `ui/tutorial.js` `tutorialRow`·`ui/course.js` `courseRow`·`ui/glossary.js` `glossaryRow`·`ui/quiz.js` `quizRow`(`js/main.js`가 채움), 도구 줄 클릭·`*-meta` 글은 `js/main.js` | 도구 줄 `controls:772-833`, `.menu-list` `controls:575-771` | `browser/home`·`home-settings`·`learning-flows`·`layout` |
+| 플레이 탭(대표 카드·난이도·보관함·번호·직접 입력·학습지) | `#home-new`, `#home-other`(`#open-library`), `#home-more`(`#tutorial-row`·`#open-worksheet`), `#continue-card`·`#continue-*`, `#daily-card`·`#daily-*`, `#mode-list`, `#open-panel-number`·`#open-by-number`, `#open-panel-custom`·`#custom-input`(`inert` 탭) | `ui/home.js` `mountHome`, `#tutorial-quick`은 `js/main.js` | `shell-home:280-499`, 목록 줄 `controls:575-787` | `browser/home`·`convenience`·`cycle`·`storage` |
+| 학습·기록 탭 | `#home-learn`(`#learn-tutorial-row`·`#course-row`·`#glossary-row`·`#quiz-row`), `#home-records` `.tool-list`(`#open-history`·`#open-records`·`#open-calendar`) | 줄 내용 `ui/tutorial.js` `tutorialRow`·`ui/course.js` `courseRow`·`ui/glossary.js` `glossaryRow`·`ui/quiz.js` `quizRow`(`js/main.js`가 채움), 도구 줄 클릭·`*-meta` 글은 `js/main.js` | 도구 줄 `controls:788-849`, `.menu-list` `controls:575-787` | `browser/home`·`home-settings`·`learning-flows`·`layout` |
 
 ## 3. 풀이 화면(`#stage`)
 
@@ -40,8 +40,8 @@
 | 숫자 현황·색 견본·후보 도구 | `.strip-slot`>`#digit-strip`·`#color-strip`·`#candidate-tools`(겹쳐 두고 `.is-invisible`. 좁은 세로 터치 화면에서는 `#candidate-tools`가 `#hint-panel` 뒤로 옮겨간다 — `ui/play-hint-card.js` `place`) | `ui/play-controls.js` `controlsView`·`drawControls`, `ui/game.js` | `play-overrides:1-36`, `118-175` | `browser/play`·`play-render` |
 | 직접 입력(편집) | `#edit-bar` | `ui/game.js`(`edit`·편집 버튼), `js/main.js` | `play-overrides:176-219`, `.stage.is-editing` | `browser/home`("직접 입력") |
 | 숫자 패드·상시 조작 | `#input-controls`>`#pad`·`#play-controls` | `ui/play-controls.js` `controlsView`·`drawControls`·`drawActions`, 키 반응 `ui/game.js` `onKey`·`enterDigit` | `play:314-429`, `@374` | `browser/play`·`layout`, `unit/play-controls` |
-| 키보드 안내 | `#key-guide.keys`(`#key-guide-mode`·`#key-guide-rows`) | `ui/play-controls.js` `createKeyGuide`(keymap이 바뀔 때만) | `play:527-629` + 공유 `.keys`·`.keys-label`(`dialog-features:75-93`, 조작법 창과 같은 클래스) | `browser/play`·`layout`·`hint-scene` |
-| 가림·만드는 중·결과 | `#pause-card`(`hidden`)·`#loading-card`·`#result-card`(`role=dialog`)·`#result-*`·`#result-extra` | 결과 `ui/play-result.js` `createResultCard`(`#result-extra` 보조 행동 포함), 가림·일시정지 `ui/game.js`, 만드는 중 `ui/game.js`·`js/main.js` | `play:430-526`, `630-663` | `browser/cycle`·`lifecycle`·`progress`·`home`("전문가") |
+| 키보드 안내 | `#key-guide.keys`(`#key-guide-mode`·`#key-guide-rows`) | `ui/play-controls.js` `createKeyGuide`(keymap이 바뀔 때만) | `play:536-638` + 공유 `.keys`·`.keys-label`(`dialog-features:92-110`, 조작법 창과 같은 클래스) | `browser/play`·`layout`·`hint-scene` |
+| 가림·만드는 중·결과 | `#pause-card`(`hidden`)·`#loading-card`·`#result-card`(`role=dialog`)·`#result-*`·`#result-extra`·`#result-more-slot`·`#result-detail`(`inert`로 접음) | 결과 `ui/play-result.js` `createResultCard`(`#result-extra` 보조 행동·`#result-back` 복귀·`#result-more` 퍼즐 분석 포함), 가림·일시정지 `ui/game.js`, 만드는 중 `ui/game.js`·`js/main.js` | `play:430-535`, `639-687` | `browser/cycle`·`lifecycle`·`progress`·`home`("전문가") |
 | 칸 옆 숫자판 | (HTML에 없음 — 런타임) | `ui/cell-picker.js` `createCellPicker` | `play-overrides:336-390` | `browser/play` |
 | 스크린 리더 안내 | `#sr-status`(`aria-live`) | `js/main.js`(`announce`) | `base` `.sr-only` | `browser/play`·`hint` |
 
@@ -51,22 +51,22 @@
 
 | dialog id | 채우는 모듈 · 심볼 | 기능별 CSS | 검증 |
 | --- | --- | --- | --- |
-| `#settings` | `dialogs.js` `mountSettings`(탭: 플레이·화면·조작·힌트·데이터, 백업·기록 지우기는 데이터 `dataSections`), 키 칸 `ui/keycap.js`·`input/keymap.js` | `components:328-435`(설정 줄·키 설정 표), 컨트롤 `controls:834-890` | `browser/cycle`·`convenience`·`home-settings`·`lifecycle`·`storage`(백업), `unit/keymap` |
-| `#help` | `dialogs.js` `openHelp`(조작 안내) | `dialog-features:74-94`(`.keys`는 풀이 화면 `#key-guide`도 쓴다) | `browser/play`("키 동작") |
-| `#records` | `dialogs.js` `openRecords`(기록·업적, 읽기 전용. `#records-data`가 설정의 데이터를 연다) | `dialog-features:1-73`, `102-167` | `browser/lifecycle`·`storage` |
-| `#library` | `library.js` `openLibrary` | `components:97-118`(`.library-*`) | `browser/cycle`·`lifecycle`·`storage` |
-| `#history` | `history.js` `openHistory` | `components:97-118` | `browser/cycle`·`layout` |
-| `#calendar` | `calendar.js` `openCalendar` | `dialog-features:168-221` | `browser/home`·`cycle` |
-| `#tutorial` | `tutorial.js` `openTutorial` | `controls:575-771`(목록 줄) | `browser/learning`·`learning-flows` |
-| `#course` | `course.js` `openCourse` | `dialog-features:95-101` | `browser/learning`·`learning-flows` |
-| `#glossary` | `glossary.js` `openGlossary`(필터·개수 `.technique-filters`·`.technique-count`) | `components:210-226` | `browser/learning`·`learning-flows` |
-| `#technique`(`.dialog-wide`) | `technique.js` `openTechnique` | `dialog-features:365-395` | `browser/learning`·`learning-flows` |
-| `#quiz`(`.dialog-wide`) | `quiz.js` `openQuiz` | `dialog-features:222-364`, `@298` | `browser/learning`·`learning-flows`·`layout` |
+| `#settings` | `dialogs.js` `mountSettings`(탭: 플레이·화면·조작·힌트·데이터, 백업·기록 지우기는 데이터 `dataSections`), 키 칸 `ui/keycap.js`·`input/keymap.js` | `components:516-623`(설정 줄·키 설정 표), 컨트롤 `controls:850-906` | `browser/cycle`·`convenience`·`home-settings`·`lifecycle`·`storage`(백업), `unit/keymap` |
+| `#help` | `dialogs.js` `openHelp`(조작 안내) | `dialog-features:91-111`(`.keys`는 풀이 화면 `#key-guide`도 쓴다) | `browser/play`("키 동작") |
+| `#records`(`.dialog-screen`) | `dialogs.js` `openRecords`(기록·업적, 읽기 전용. `#records-data`가 설정의 데이터를 연다) | `dialog-features:1-90`, `133-198` | `browser/lifecycle`·`storage` |
+| `#library`(`.dialog-screen`) | `library.js` `openLibrary` + `list-detail.js` `createEntryDetail`(상세 칸 `#library-detail`) | `components:97-118`(`.library-*`)·`396-515`(목록·상세) | `browser/cycle`·`lifecycle`·`storage`·`screens` |
+| `#history`(`.dialog-screen`) | `history.js` `openHistory` + `list-detail.js` `createEntryDetail`(상세 칸 `#history-detail`) | `components:97-118`·`396-515` | `browser/cycle`·`layout`·`screens` |
+| `#calendar` | `calendar.js` `openCalendar` | `dialog-features:199-252` | `browser/home`·`cycle` |
+| `#tutorial` | `tutorial.js` `openTutorial` | `controls:575-787`(목록 줄) | `browser/learning`·`learning-flows` |
+| `#course`(`.dialog-screen`) | `course.js` `openCourse` | `dialog-features:112-132` | `browser/learning`·`learning-flows`·`screens` |
+| `#glossary`(`.dialog-screen`) | `glossary.js` `openGlossary`(필터·개수 `.technique-filters`·`.technique-count`) + `list-detail.js` `createListDetail`(넓은 화면은 상세 칸에 `#technique`을 옮겨 연다) | `components:269-296`·`396-515` | `browser/learning`·`learning-flows`·`screens` |
+| `#technique`(`.dialog-wide`, `#quiz` 뒤 — 뒤로가기는 문서 순서의 마지막 창부터 닫는다) | `technique.js` `openTechnique`(`pane`: 도감 상세 칸) | `dialog-features:422-452`, `components:194-228` | `browser/learning`·`learning-flows`·`screens` |
+| `#quiz`(`.dialog-screen`) | `quiz.js` `openQuiz` | `dialog-features:253-421`, `@293`·`@355` | `browser/learning`·`learning-flows`·`layout`·`screens` |
 | `#play-tools` | `game.js` `openTools` + `play-tools.js` `createToolCommands`(풀이 중에도 시계를 멈추지 않는 유일한 창, `browser-lifecycle` `SOLVING_DIALOGS`) | `components`(`.dialog-tools`) | `browser/play-render`·`play`·`convenience`·`cycle`·`layout` |
 | `#game-menu`("이 판") | `game.js` `openGameMenu` + 같은 `createToolCommands`, 인쇄는 `js/main.js` `onPrint`(안의 `#print-game`). 관리 창이라 시계가 멈춘다 | `components`(`.dialog-tools`·`.copy-slot`) | `browser/play-render`·`progress`·`convenience`·`cycle`·`layout` |
 | `#print-dialog` | `print.js` `openPrint`(학습지·미리보기) | `print:1-51` | `browser/layout`(학습지 인쇄) |
 | `#puzzle-confirm` | `js/main.js`(진행 중인 판이 있을 때 새 판 확인) | `components`(대화상자 틀) | `browser/home`·`cycle` |
-| `#save-status` | `save-status.js` `mountSaveStatus` | `dialog-features:102-110`(`.save-actions`) | `browser/storage`·`play-render` |
+| `#save-status` | `save-status.js` `mountSaveStatus` | `dialog-features:133-141`(`.save-actions`) | `browser/storage`·`play-render` |
 | `#print-output`(`aria-hidden`) | `print.js`가 종이 DOM을 채우고 `window.print()` | `print:52-292`, `html:has(#print-output:not(:empty))` `@258 print` | `browser/layout`(PDF 쪽수·좌표)·`source-pages` |
 
 ## 5. 알려둘 것
