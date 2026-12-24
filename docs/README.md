@@ -19,7 +19,7 @@
 
 ## 저장 안정화 (별도 트랙)
 
-[SAVE_02_SINGLE_TAB_BLUEPRINT.md](SAVE_02_SINGLE_TAB_BLUEPRINT.md) — **현행 방향(설계 승인, 구현 검토 중)**: IndexedDB 전환 경로는 동결하고, 공개 localStorage 저장에서 한 번에 한 탭만 쓰게 한다. 아래 SAVE-01 문서는 이력이다.
+[SAVE_02_SINGLE_TAB_BLUEPRINT.md](SAVE_02_SINGLE_TAB_BLUEPRINT.md) — **현행(구현 병합)**: IndexedDB 전환 경로는 동결하고, 공개 localStorage 저장에서 한 번에 한 탭만 쓰게 한다. 아래 SAVE-01 문서는 이력이다.
 
 [SAVE_01_BLUEPRINT.md](SAVE_01_BLUEPRINT.md) — 08A에서 확인한 다중 탭 저장 경쟁의 재현·프로토콜 선택·구현·검증 gate. AICO-08B 이전에 수행.
 

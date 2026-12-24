@@ -5,7 +5,11 @@
 
 ## SAVE-02 · 한 번에 한 탭만 저장 (현행 SAVE 작업)
 
-[설계](../SAVE_02_SINGLE_TAB_BLUEPRINT.md) 승인(2026-12-23). 구현 검토 중([PR #163](https://github.com/armydoyun/sudoku/pull/163)) — 닫기 직전 흐른 시간 손실은 수용(설계 10절). 공개 localStorage 저장을 유지하며, IndexedDB 전환 경로(SAVE-01D4·01E)는 **동결**한다(코드·시험·CI 유지, 추가 개발·활성화 없음). 아래 SAVE-01 기록은 이력이다.
+[설계](../SAVE_02_SINGLE_TAB_BLUEPRINT.md) 승인(2026-12-23). 구현 [#163 병합](https://github.com/armydoyun/sudoku/pull/163) `6e9192a`, 조율자 검토 PASS, main CI(재실행 1회)·Pages 성공. 닫기 직전 흐른 시간 손실은 수용(설계 10절). 남은 확인: 실제 휴대폰·Safari에서 두 탭 오가기. 남은 한계는 설계 6절.
+
+알려진 간헐 실패: `browser/storage` "같은 마지막 수를 동시에 완료…"에서 "이미 기록한 판" 문구 수 `0 !== 1`(승수·완료 기록 단언은 통과). SAVE-02 이전인 2026-12-09 main(run 48270305723)과 12-10~12-13 브랜치 3곳에서 같은 단언으로 실패했고, 병합 `6e9192a`에서도 1회 났다.
+
+공개 localStorage 저장을 유지하며, IndexedDB 전환 경로(SAVE-01D4·01E)는 **동결**한다(코드·시험·CI 유지, 추가 개발·활성화 없음). 아래 SAVE-01 기록은 이력이다.
 
 ## SAVE-01D4-5 · 독립 검증
 
