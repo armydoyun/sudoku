@@ -48,9 +48,16 @@ export const collectGroups = visual => {
 const INLINE_REF =
   /(?:중심|날개|묶음|그룹)\s*[A-D]|[A-D]\s*(?:그룹|묶음)|두\s*(?:날개|그룹|묶음)|중심|강한\s*링크|약한\s*링크|이\s*(?:칸들|두\s*칸|세\s*칸|네\s*칸|칸|자리)|(?<![A-Za-z0-9-])[A-D](?![A-Za-z0-9-])/g;
 
+/** 지시어가 가리키는 칸 수("이 칸들"은 정하지 않는다) */
+const THIS_CELLS = /** @type {Readonly<Record<string, number>>} */ (
+  Object.freeze({ "이 칸": 1, "이 자리": 1, "이 두 칸": 2, "이 세 칸": 3, "이 네 칸": 4 })
+);
+
 /**
  * 설명 글에서 좌표(행·열·상자)뿐 아니라 그룹(A·B·C·D, 중심, 날개), 링크(강한·약한),
  * 지시어("이 칸"·"이 칸들")까지 현재 장면의 보드 대상으로 연결한다.
+ * 지시어는 그림의 칸에서 찾되, 같은 문장이나 바로 앞 문장에서 부른 칸과 다르면 글을 따른다
+ * (유니크 렉탱글 "…은 두 후보만 남아 있어요. 이 칸들을 바닥": 그림은 네 칸, 글은 바닥 칸).
  * @param {string} text
  * @param {Visual} [visual]
  * @returns {HintTextPart[]}
@@ -111,10 +118,28 @@ export const parseHintRefs = (text, visual) => {
     return null;
   };
 
+  /** 글에서 마지막으로 나란히 부른 칸들과 그 뒤의 글 @type {number[]} */
+  let named = [];
+  let since = "";
+  /** @param {HintTextPart} found @param {string} before 이 조각에서 지시어 앞의 글 @returns {HintTextPart} */
+  const followText = (found, before) => {
+    const targets = found.cell === undefined ? found.cells : [found.cell];
+    const count = THIS_CELLS[found.text];
+    if (!targets || !named.length || (count === undefined ? found.text !== "이 칸들" : named.length !== count))
+      return found;
+    if ((since + before).split(/[.!?]\s/).length > 2) return found;
+    if (named.length === targets.length && named.every(cell => targets.includes(cell))) return found;
+    return named.length === 1 ? { text: found.text, cell: named[0] } : { text: found.text, cells: named };
+  };
+
   /** @type {HintTextPart[]} */
   const out = [];
   for (const part of base) {
     if (part.cell !== undefined || part.unit !== undefined) {
+      if (part.cell !== undefined) {
+        named = /^(?:, |·)$/.test(since) ? [...named, part.cell] : [part.cell];
+        since = "";
+      } else since += part.text;
       out.push(part);
       continue;
     }
@@ -125,10 +150,11 @@ export const parseHintRefs = (text, visual) => {
       const resolved = resolve(whole, part.text.slice(start + whole.length));
       if (!resolved) continue;
       if (start > at) out.push({ text: part.text.slice(at, start) });
-      out.push(resolved);
+      out.push(followText(resolved, part.text.slice(0, start)));
       at = start + whole.length;
     }
     if (at < part.text.length) out.push({ text: part.text.slice(at) });
+    since += part.text;
   }
   return out;
 };

@@ -33,6 +33,7 @@
  *   chain?: Array<[number, number]>,
  *   nodes?: Array<{ cells: number[], digit: number }>,
  *   alsLinks?: number[],
+ *   emptied?: number,
  *   petals?: Array<{ digit: number, cells: number[] }>,
  *   forcing?: import("./forcing.js").ForcingProof,
  *   forcingNet?: import("./forcing.js").NetProof,
@@ -44,6 +45,7 @@
  *   chain: 체인 해법의 노드 순서 [칸, 숫자]
  *   nodes: 묶음 노드가 섞인 체인·고리의 노드 순서(묶음은 그중 한 칸에 숫자가 들어간다) — 링크는 강한 것부터 번갈아
  *   alsLinks: ALS 체인에서 이웃 묶음을 잇는 숫자(사슬 순서)
+ *   emptied: 3D Medusa에서 한 색이 참이면 후보가 모두 막히는 빈칸(근거 칸 cells 밖에 있을 수 있다)
  */
 
 /** @typedef {(effect: Pick<Step, "placements" | "eliminations">) => boolean} StepFilter */
@@ -89,6 +91,7 @@ export const makeStep = (technique, parts) => {
     ...(parts.chain ? { chain: parts.chain } : {}),
     ...(parts.nodes ? { nodes: parts.nodes } : {}),
     ...(parts.alsLinks ? { alsLinks: parts.alsLinks } : {}),
+    ...(parts.emptied !== undefined ? { emptied: parts.emptied } : {}),
     ...(parts.petals ? { petals: parts.petals } : {}),
     ...(parts.forcing ? { forcing: parts.forcing } : {}),
     ...(parts.forcingNet ? { forcingNet: parts.forcingNet } : {}),

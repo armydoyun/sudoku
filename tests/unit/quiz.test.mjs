@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { GLOSSARY_GROUPS, NAME_NOTE, SUMMARY } from "../../js/core/glossary.js";
 import { ALL_TECHNIQUES, ALL_TECHNIQUE_BY_ID, HINT_ONLY_IDS } from "../../js/core/logic/extended.js";
 import { createRng } from "../../js/core/rng.js";
+import { solve } from "../../js/core/sudoku.js";
 import {
   QUIZ_LENGTH,
   QUIZ_LEVELS,
@@ -14,6 +15,7 @@ import {
   quizQuestion,
   quizRound,
   quizVerdict,
+  stepOn,
 } from "../../js/core/quiz.js";
 
 test("도감: 모든 해법에 한 줄 요약이 있고, 묶음마다 한 번씩만 나온다", () => {
@@ -66,6 +68,55 @@ test("퀴즈 문제: 해법마다 새로 만든 판 여러 개에서, 보기 넷
     }
     assert.equal(boards.size, 3, `${id}: 문제마다 다른 판`);
   }
+});
+
+test("퀴즈 문제: 풀이기의 탐색 한도 밖에서 성립하는 해법도 오답 보기로 내지 않는다", () => {
+  /** @type {Array<[string, number, import("../../js/core/quiz.js").QuizLevel, string]>} 정답, 번호, 범위, 예전에 오답으로 나오던 해법 */
+  const cases = [
+    ["forcing-net", 2, "expert", "forcing-chain"], // 싱글 16수를 넘겨야 모순에 닿는다
+    ["forcing-net", 10, "expert", "forcing-chain"],
+    ["two-string-kite", 6, "advanced", "simple-colors"], // 강한 링크 두 개짜리 무리
+    ["two-string-kite", 26, "advanced", "simple-colors"], // 세 칸 무리의 색 겹침
+    ["jellyfish", 26, "advanced", "two-string-kite"], // 반대쪽 끝도 같은 상자
+    ["finned-x-wing", 16, "expert", "franken-swordfish"], // 덮개 셋이 모두 기준 상자를 지난다
+    ["unique-rectangle-4", 13, "expert", "unique-rectangle-3"], // 지붕 밖 네 칸
+    ["unique-rectangle-1", 3, "all", "hidden-rectangle"], // 세 모서리가 두 숫자뿐
+    ["sue-de-coq", 11, "expert", "3d-medusa"], // 단위에서 숫자 자리가 모두 사라진다
+    ["x-chain", 14, "expert", "sue-de-coq"], // 바깥 묶음이 ALS가 아니다
+  ];
+  for (const [technique, n, level, wrong] of cases) {
+    const label = `${technique} #${n}: ${wrong}`;
+    const q = quizQuestion({ technique, seed: n * 7919 + 1 }, n, level);
+    assert.ok(q, label);
+    const grid = () => ({ values: q.board.slice(), cands: q.cands.slice() });
+    assert.equal(ALL_TECHNIQUE_BY_ID[wrong].find(grid()), null, `${label} — 풀이기는 찾지 못하는 판`);
+    // 정의대로 성립하는 한 수가 있고, 정답 숫자를 지우지 않는다
+    const step = stepOn(wrong, grid());
+    assert.ok(step?.eliminations.length, `${label} — 성립하는 한 수`);
+    const { solution } = solve(q.board);
+    for (const [cell, digit] of step.eliminations) {
+      assert.ok(q.cands[cell] & (1 << (digit - 1)), label);
+      assert.notEqual(solution[cell], digit, label);
+    }
+    assert.ok(!q.options.includes(wrong), `${label} — 오답 보기에 있다`);
+  }
+});
+
+test("넓은 판정(stepOn): 여러 판에서 찾은 한 수가 정답 숫자를 지우지 않는다", () => {
+  let found = 0;
+  for (const id of ALL_TECHNIQUES.filter(t => t.tier >= 3).map(t => t.id)) {
+    const q = quizQuestion({ technique: id, seed: 4242 }, 4242, "all");
+    const { solution } = solve(q.board);
+    for (const { id: other, find } of ALL_TECHNIQUES) {
+      const grid = { values: q.board.slice(), cands: q.cands.slice() };
+      if (find(grid)) continue;
+      const step = stepOn(other, grid);
+      if (!step) continue;
+      found++;
+      for (const [cell, digit] of step.eliminations) assert.notEqual(solution[cell], digit, `${id} 판의 ${other}`);
+    }
+  }
+  assert.ok(found >= 20, `${found}`);
 });
 
 test("퀴즈 문제: 기초·중급 범위를 넘기면 오답 보기도 같은 범위 안에서 먼저 고른다", () => {

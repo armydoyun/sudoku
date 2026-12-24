@@ -10,15 +10,28 @@ const maskOf = (/** @type {Grid} */ g, /** @type {number[]} */ cells) =>
 const marksOf = (/** @type {Grid} */ g, /** @type {number[]} */ cells) =>
   cells.flatMap(cell => digitsOf(g.cands[cell]).map(d => /** @type {Mark} */ ([cell, d])));
 
-/** @param {Grid} g @param {StepFilter} [accept] */
-export const sueDeCoq = (g, accept) => {
+/** 단위에서 다른 단위 밖의 빈칸으로 만들 수 있는 묶음 전부 @param {Grid} g @param {number} unit @param {number} other */
+const groupsOutside = (g, unit, other) => {
+  const cells = UNITS[unit].filter(c => !g.values[c] && !UNITS[other].includes(c));
+  return cells.flatMap((_, i) => [...combinations(cells, i + 1)].map(set => ({ cells: set, mask: maskOf(g, set) })));
+};
+
+/**
+ * loose: 바깥 묶음을 ALS(칸보다 후보가 하나 많은 묶음)로 한정하지 않는다 — 세 곳의 칸 수와 후보 종류 수만 같으면 성립한다
+ * @param {Grid} g @param {StepFilter} [accept] @param {boolean} [loose]
+ */
+export const sueDeCoq = (g, accept, loose = false) => {
   const sets = findAls(g);
+  const outside = (/** @type {number} */ unit, /** @type {number} */ other) =>
+    loose
+      ? groupsOutside(g, unit, other)
+      : sets.filter(set => set.cells.every(c => UNITS[unit].includes(c) && !UNITS[other].includes(c)));
   for (let line = 0; line < 18; line++) {
     for (let box = 18; box < 27; box++) {
       const joint = UNITS[line].filter(c => UNITS[box].includes(c) && !g.values[c]);
       if (joint.length < 2) continue;
-      const lineSets = sets.filter(set => set.cells.every(c => UNITS[line].includes(c) && !UNITS[box].includes(c)));
-      const boxSets = sets.filter(set => set.cells.every(c => UNITS[box].includes(c) && !UNITS[line].includes(c)));
+      const lineSets = outside(line, box);
+      const boxSets = outside(box, line);
       for (let size = 2; size <= joint.length; size++)
         for (const center of combinations(joint, size)) {
           const mask = maskOf(g, center);

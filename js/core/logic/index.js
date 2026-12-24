@@ -89,7 +89,7 @@ export const nextStep = (g, { maxTier = 4, rng } = {}) => {
  *   hardCount: number,
  *   grid: Grid,
  * }} LogicResult
- *   tier: 쓴 해법 중 가장 높은 등급(못 풀었으면 그때까지) · score: 단계 점수 합(HoDoKu 방식) · hardest: 가장 높은 등급의 해법 id
+ *   tier: 쓴 해법 중 가장 높은 등급(못 풀었으면 그때까지) · score: 단계 점수 합(HoDoKu 방식) · hardest: 가장 높은 등급에서 처음 쓴 해법 id(점수는 보지 않는다 — 결과 카드는 counts에서 고른다)
  *   hardCount: 가장 높은 등급의 해법을 쓴 횟수(같은 등급 안에서 체감 차이 — 고급 한 번 vs 열 번)
  */
 

@@ -1,4 +1,4 @@
-import { UNITS, cellName, cellsWith, digitsOf, sees } from "./grid.js";
+import { ALL, UNITS, cellName, cellsWith, digitsOf, sees } from "./grid.js";
 import { makeStep, onCands } from "./step.js";
 
 /** @typedef {[number, number]} Mark */
@@ -140,8 +140,11 @@ export const inferencePattern =
     return null;
   };
 
-/** @param {Grid} g @param {StepFilter} [accept] */
-export const medusa = (g, accept) => {
+/**
+ * loose: 한 색이 참이면 어느 단위에서 숫자 자리가 모두 사라지는 모순까지 본다(풀이기는 부딪힘과 빈칸만 본다)
+ * @param {Grid} g @param {StepFilter} [accept] @param {boolean} [loose]
+ */
+export const medusa = (g, accept, loose = false) => {
   const { nodes, strong, weak } = graph(g, false);
   const color = new Map();
   for (let start = 0; start < nodes.length; start++) {
@@ -157,19 +160,29 @@ export const medusa = (g, accept) => {
     if (new Set(cluster.map(i => nodes[i].digit)).size < 2) continue;
     const sides = [cluster.filter(i => color.get(i) === 0), cluster.filter(i => color.get(i) === 1)];
     const blocks = (/** @type {number} */ i, /** @type {number[]} */ side) => side.some(j => weak[i].includes(j));
-    const contradictions = sides.map(
-      (side, k) =>
-        side.some(i => blocks(i, side)) ||
-        g.values.some(
-          (v, cell) =>
-            !v &&
-            !sides[1 - k].some(i => nodes[i].cells[0] === cell) &&
-            nodes.filter(n => n.cells[0] === cell).every(n => side.some(i => conflict(n, nodes[i])))
-        )
+    const starves = (/** @type {number[]} */ side) =>
+      UNITS.some(unit =>
+        digitsOf(ALL).some(digit => {
+          const where = cellsWith(g, unit, digit);
+          return where.length && where.every(cell => side.some(i => conflict({ cells: [cell], digit }, nodes[i])));
+        })
+      );
+    const clashes = sides.map(side => side.some(i => blocks(i, side)) || (loose && starves(side)));
+    // 그 색이 참이면 후보가 모두 막히는 빈칸(같은 색끼리 부딪히면 찾지 않는다)
+    const emptied = sides.map((side, k) =>
+      clashes[k]
+        ? -1
+        : g.values.findIndex(
+            (v, cell) =>
+              !v &&
+              !sides[1 - k].some(i => nodes[i].cells[0] === cell) &&
+              nodes.filter(n => n.cells[0] === cell).every(n => side.some(i => conflict(n, nodes[i])))
+          )
     );
     const trap = nodes.flatMap((_, i) => (!cluster.includes(i) && sides.every(side => blocks(i, side)) ? [i] : []));
-    for (const indices of [...sides.filter((_, i) => contradictions[i]), trap]) {
+    for (const indices of [...sides.filter((_, k) => clashes[k] || emptied[k] >= 0), trap]) {
       if (!indices.length) continue;
+      const empty = emptied[sides.indexOf(indices)] ?? -1;
       const step = makeStep("3d-medusa", {
         eliminations: indices.map(i => [nodes[i].cells[0], nodes[i].digit]),
         cells: cluster.map(i => nodes[i].cells[0]),
@@ -190,6 +203,7 @@ export const medusa = (g, accept) => {
               }))
           ),
         },
+        ...(empty >= 0 ? { emptied: empty } : {}),
       });
       if (!accept || accept(step)) return step;
     }
