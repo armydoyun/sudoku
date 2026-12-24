@@ -1,4 +1,4 @@
-// 대화상자: 설정(일반 · 키 설정) · 기록 · 조작법. 모양은 fillDialog(머리·몸통·발) 하나로 같다.
+// 대화상자: 설정(플레이 · 화면 · 조작 · 힌트 · 데이터) · 기록 · 조작법. 모양은 fillDialog(머리·몸통·발) 하나로 같다.
 import { button, confirmButton, dropdown, fileButton, segmented, setSegmented, tabBar, toggle } from "./components.js";
 import { el, fieldRow, focusKey, restoreFocus } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
@@ -29,21 +29,27 @@ const openModal = dialog => {
 
 const notice = () => el("p", { class: "notice-slot", role: "status" });
 
-/** 설정 대화상자 탭 */
+/** 설정 분류(UI-04 D04). 조작의 값은 "keys"다 — 조작법의 "키 바꾸기"가 이 이름으로 연다 */
 const SETTINGS_TABS = /** @type {const} */ ([
-  ["general", "일반"],
-  ["keys", "키 설정"],
+  ["play", "플레이"],
+  ["screen", "화면"],
+  ["keys", "조작"],
+  ["hint", "힌트"],
+  ["data", "데이터"],
 ]);
 
+/** @typedef {typeof SETTINGS_TABS[number][0]} SettingsTab */
+
 /**
- * 설정 대화상자: [일반 | 키 설정] 탭. 키 설정은 tetri-sharp처럼 칸을 누르고 원하는 키를 누른다.
+ * 설정 대화상자: 분류 탭 다섯. 키 배치(조작)는 tetri-sharp처럼 칸을 누르고 원하는 키를 누른다.
  * 키를 기다리는 동안의 입력은 캡처 단계에서 먼저 받아 게임 키 처리로 넘어가지 않게 한다 → 한 번만 붙인다(mount).
  * @param {HTMLDialogElement} dialog
- * @param {{ getSettings: () => Settings, onChange: (next: Settings) => void }} o
+ * @param {{ getSettings: () => Settings, onChange: (next: Settings) => void, data: () => DataActions }} o
+ *   data: 데이터 분류의 동작. 그릴 때마다 부른다(저장 방식 전환 안내는 이 창을 붙인 뒤에 정해진다)
  */
-export const mountSettings = (dialog, { getSettings, onChange }) => {
-  /** @type {"general" | "keys"} */
-  let tab = "general";
+export const mountSettings = (dialog, { getSettings, onChange, data }) => {
+  /** @type {SettingsTab} */
+  let tab = "play";
   /** 키를 기다리는 칸 */
   let capture = /** @type {null | { action: ActionId, slot: number }} */ (null);
   const status = notice();
@@ -51,23 +57,21 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
   /** @param {Partial<Settings>} patch */
   const set = patch => onChange({ ...getSettings(), ...patch });
 
-  const generalSection = () => {
+  /**
+   * 켜기/끄기 한 줄
+   * @param {string} id @param {boolean} checked @param {string} label @param {string} hint @param {(on: boolean) => void} change
+   */
+  const switchRow = (id, checked, label, hint, change) =>
+    fieldRow({ id, label, hint, control: toggle({ id, checked, onChange: change }) });
+
+  /** 플레이: 프리셋과 그 프리셋이 한꺼번에 바꾸는 다섯 가지. 하나를 바꾸면 프리셋 표시도 다시 그린다 */
+  const playSection = () => {
     const current = getSettings();
-    const scheme = segmented({
-      id: "set-scheme",
-      label: "화면 색",
-      wrap: true,
-      options: [
-        ["system", "시스템"],
-        ["light", "라이트"],
-        ["dark", "다크"],
-      ],
-      value: current.scheme,
-      onChange: v => {
-        setSegmented(scheme, v);
-        set({ scheme: /** @type {Settings["scheme"]} */ (v) });
-      },
-    });
+    /** @param {Partial<Settings>} patch */
+    const change = patch => {
+      set(patch);
+      render();
+    };
     const mistakes = dropdown({
       id: "set-mistakes",
       label: "실수 표시",
@@ -77,10 +81,7 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
         { value: "off", label: "표시 안 함", hint: "칸을 붉게 표시하지 않아요" },
       ],
       value: current.mistakes,
-      onChange: v => {
-        set({ mistakes: v });
-        render();
-      },
+      onChange: v => change({ mistakes: v }),
     });
     const limit = segmented({
       id: "set-mistake-limit",
@@ -94,16 +95,7 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
       value: String(current.mistakeLimit),
       onChange: v => {
         setSegmented(limit, v);
-        set({ mistakeLimit: /** @type {Settings["mistakeLimit"]} */ (Number(v)) });
-        render();
-      },
-    });
-    const showMistakes = toggle({
-      id: "set-show-mistakes",
-      checked: current.showMistakes,
-      onChange: on => {
-        set({ showMistakes: on });
-        render();
+        change({ mistakeLimit: /** @type {Settings["mistakeLimit"]} */ (Number(v)) });
       },
     });
     const preset = segmented({
@@ -122,68 +114,9 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
     });
     const limitHint = "정답과 다른 숫자를 넣은 횟수로 세요. 제한에 닿으면 같은 판을 처음부터 풀어요(해법 연습 제외).";
     const advice = mistakeAdvice(current);
-    const same = toggle({
-      id: "set-same",
-      checked: current.highlightSame,
-      onChange: on => set({ highlightSame: on }),
-    });
-    const pad = segmented({
-      id: "set-pad",
-      label: "숫자 패드",
-      wrap: true,
-      options: [
-        ["auto", "자동"],
-        ["show", "보이기"],
-        ["hide", "숨기기"],
-      ],
-      value: current.pad,
-      onChange: v => {
-        setSegmented(pad, v);
-        set({ pad: /** @type {Settings["pad"]} */ (v) });
-      },
-    });
-    const digitFirst = toggle({
-      id: "set-digit-first",
-      checked: current.inputOrder === "digit",
-      onChange: on => set({ inputOrder: on ? "digit" : "cell" }),
-    });
-    const autoClear = toggle({
-      id: "set-autoclear",
-      checked: current.autoClearNotes,
-      onChange: on => set({ autoClearNotes: on }),
-    });
-    const hintDetail = segmented({
-      id: "set-hint-detail",
-      label: "힌트 설명",
-      options: [
-        ["full", "자세히"],
-        ["brief", "요약"],
-      ],
-      value: current.hintDetail,
-      onChange: v => {
-        setSegmented(hintDetail, v);
-        set({ hintDetail: /** @type {Settings["hintDetail"]} */ (v) });
-      },
-    });
-    const hintStaged = toggle({
-      id: "set-hint-staged",
-      checked: current.hintStaged,
-      onChange: on => set({ hintStaged: on }),
-    });
-    const editAdvance = toggle({
-      id: "set-edit-advance",
-      checked: current.editAdvance,
-      onChange: on => set({ editAdvance: on }),
-    });
-    const timer = toggle({
-      id: "set-timer",
-      checked: current.showTimer,
-      onChange: on => set({ showTimer: on }),
-    });
     return el(
       "section",
       { class: "field-section" },
-      fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설정을 따른다", control: scheme }),
       fieldRow({
         id: "set-preset",
         label: "플레이 프리셋",
@@ -217,50 +150,136 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
         ],
         control: limit,
       }),
-      fieldRow({
-        id: "set-show-mistakes",
-        label: "오답 횟수 표시",
-        hint: "판 위의 오답 횟수를 보여 줘요. 꺼도 기록을 위해 세요.",
-        control: showMistakes,
-      }),
-      fieldRow({ id: "set-same", label: "같은 숫자 강조", hint: "고른 칸과 같은 숫자를 옅게 칠한다", control: same }),
-      fieldRow({ id: "set-timer", label: "시간 표시", hint: "꺼도 기록은 남는다", control: timer }),
+      switchRow(
+        "set-show-mistakes",
+        current.showMistakes,
+        "오답 횟수 표시",
+        "판 위의 오답 횟수를 보여 줘요. 꺼도 기록을 위해 세요.",
+        on => change({ showMistakes: on })
+      ),
+      switchRow(
+        "set-autoclear",
+        current.autoClearNotes,
+        "메모 자동 정리",
+        "같은 줄·칸·상자에 놓인 숫자는 메모에서 가린다. 지우지 않으므로 숫자를 지우면 다시 보인다",
+        on => change({ autoClearNotes: on })
+      ),
+      // 풀이 도구의 스위치(js/ui/game.js #auto-candidates)와 같은 값·같은 이름이다(F3)
+      switchRow(
+        "set-auto-candidates",
+        current.autoCandidates,
+        "자동 후보 보기",
+        "메모 안 한 칸에 후보를 옅게 보여요. 비운 칸은 그대로예요. 게임 중에는 풀이 도구에서도 바꿔요.",
+        on => change({ autoCandidates: on })
+      )
+    );
+  };
+
+  /** 화면: 보이는 것만 바꾼다(풀이·기록과 무관) */
+  const screenSection = () => {
+    const current = getSettings();
+    const scheme = segmented({
+      id: "set-scheme",
+      label: "화면 색",
+      wrap: true,
+      options: [
+        ["system", "시스템"],
+        ["light", "라이트"],
+        ["dark", "다크"],
+      ],
+      value: current.scheme,
+      onChange: v => {
+        setSegmented(scheme, v);
+        set({ scheme: /** @type {Settings["scheme"]} */ (v) });
+      },
+    });
+    const pad = segmented({
+      id: "set-pad",
+      label: "숫자 패드",
+      wrap: true,
+      options: [
+        ["auto", "자동"],
+        ["show", "보이기"],
+        ["hide", "숨기기"],
+      ],
+      value: current.pad,
+      onChange: v => {
+        setSegmented(pad, v);
+        set({ pad: /** @type {Settings["pad"]} */ (v) });
+      },
+    });
+    return el(
+      "section",
+      { class: "field-section" },
+      fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설정을 따른다", control: scheme }),
+      switchRow("set-same", current.highlightSame, "같은 숫자 강조", "고른 칸과 같은 숫자를 옅게 칠한다", on =>
+        set({ highlightSame: on })
+      ),
+      switchRow("set-timer", current.showTimer, "시간 표시", "꺼도 기록은 남는다", on => set({ showTimer: on })),
       fieldRow({
         id: "set-pad",
         label: "숫자 패드",
         hint: "자동은 마우스·키보드 기기에서 숨겨요. 칸을 오른쪽 클릭해 숫자판을 열 수 있어요.",
         control: pad,
-      }),
-      fieldRow({
-        id: "set-digit-first",
-        label: "숫자 우선 입력",
-        hint: "숫자 키나 패드로 고른 뒤 빈칸을 눌러 적용해요. 같은 숫자나 Esc로 해제해요. 채운 칸은 고른 칸에 적용 버튼이나 Enter로 고쳐요.",
-        control: digitFirst,
-      }),
-      fieldRow({
-        id: "set-edit-advance",
-        label: "직접 입력 자동 이동",
-        hint: "직접 입력에서 숫자를 넣으면 다음 칸으로 가요. 마지막 칸에서 멈추고, 지우기·붙여넣기·되돌리기에서는 움직이지 않아요.",
-        control: editAdvance,
-      }),
-      fieldRow({
-        id: "set-autoclear",
-        label: "메모 자동 정리",
-        hint: "같은 줄·칸·상자에 놓인 숫자는 메모에서 가린다. 지우지 않으므로 숫자를 지우면 다시 보인다",
-        control: autoClear,
-      }),
+      })
+    );
+  };
+
+  /** 힌트: 설명을 얼마나, 몇 단계로 보일지 */
+  const hintSection = () => {
+    const current = getSettings();
+    const hintDetail = segmented({
+      id: "set-hint-detail",
+      label: "힌트 설명",
+      options: [
+        ["full", "자세히"],
+        ["brief", "요약"],
+      ],
+      value: current.hintDetail,
+      onChange: v => {
+        setSegmented(hintDetail, v);
+        set({ hintDetail: /** @type {Settings["hintDetail"]} */ (v) });
+      },
+    });
+    return el(
+      "section",
+      { class: "field-section" },
       fieldRow({
         id: "set-hint-detail",
         label: "힌트 설명",
         hint: "자세히는 근거를 단계별로, 요약은 핵심 규칙과 결론을 보여 줘요",
         control: hintDetail,
       }),
-      fieldRow({
-        id: "set-hint-staged",
-        label: "단계별 힌트",
-        hint: "해법 이름, 살펴볼 곳, 근거, 결론 순서로 한 단계씩만 보여 줘요. 결론은 마지막 장면에서만 나와요",
-        control: hintStaged,
-      })
+      switchRow(
+        "set-hint-staged",
+        current.hintStaged,
+        "단계별 힌트",
+        "해법 이름, 살펴볼 곳, 근거, 결론 순서로 한 단계씩만 보여 줘요. 결론은 마지막 장면에서만 나와요",
+        on => set({ hintStaged: on })
+      )
+    );
+  };
+
+  /** 조작: 입력 방식 두 줄 + 키 배치 표 */
+  const inputSection = () => {
+    const current = getSettings();
+    return el(
+      "section",
+      { class: "field-section" },
+      switchRow(
+        "set-digit-first",
+        current.inputOrder === "digit",
+        "숫자 우선 입력",
+        "숫자 키나 패드로 고른 뒤 빈칸을 눌러 적용해요. 같은 숫자나 Esc로 해제해요. 채운 칸은 고른 칸에 적용 버튼이나 Enter로 고쳐요.",
+        on => set({ inputOrder: on ? "digit" : "cell" })
+      ),
+      switchRow(
+        "set-edit-advance",
+        current.editAdvance,
+        "직접 입력 자동 이동",
+        "직접 입력에서 숫자를 넣으면 다음 칸으로 가요. 마지막 칸에서 멈추고, 지우기·붙여넣기·되돌리기에서는 움직이지 않아요.",
+        on => set({ editAdvance: on })
+      )
     );
   };
 
@@ -269,7 +288,8 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
     const { keymap } = getSettings();
     return el(
       "section",
-      { class: "field-section" },
+      { id: "settings-keys", class: "field-section" },
+      el("h3", { class: "records-subtitle", text: "키 배치" }),
       el("p", {
         class: "field-help",
         text: "칸을 누르고 원하는 키를 누르세요. Backspace는 칸 비우기, Esc는 취소. 숫자 1–9 넣기, 0 지우기, Shift+숫자, Esc 메뉴로, Ctrl+Z 되돌리기는 바꿀 수 없어요.",
@@ -312,17 +332,26 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
   const slotSelector = (/** @type {{ action: string, slot: number }} */ c) =>
     `.key-slot[data-action="${c.action}"][data-slot="${c.slot}"]`;
 
-  const render = () => {
-    const scroll = dialog.querySelector(".dialog-body")?.scrollTop ?? 0;
+  /** @type {Record<SettingsTab, () => HTMLElement[]>} */
+  const sections = {
+    play: () => [playSection()],
+    screen: () => [screenSection()],
+    keys: () => [inputSection(), keysSection()],
+    hint: () => [hintSection()],
+    data: () => dataSections(data(), status),
+  };
+
+  /** @param {number} [scroll] 몸통 스크롤. 같은 분류를 다시 그리면 보던 자리, 분류를 바꾸면 맨 위(0) */
+  const render = (scroll = dialog.querySelector(".dialog-body")?.scrollTop ?? 0) => {
     const focused = dialog.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     const tabs = tabBar({
       tabs: SETTINGS_TABS,
       active: tab,
       onSelect: next => {
-        tab = /** @type {"general" | "keys"} */ (next);
+        tab = /** @type {SettingsTab} */ (next);
         capture = null;
         status.textContent = "";
-        render();
+        render(0);
         /** @type {HTMLElement | null} */ (dialog.querySelector(`.dialog-tabs [data-value="${next}"]`))?.focus();
       },
     });
@@ -344,7 +373,7 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
             }),
           ]
         : [];
-    const body = el("div", {}, tab === "keys" ? keysSection() : generalSection());
+    const body = el("div", {}, ...sections[tab]());
     fillDialog(dialog, { title: "설정", body, notice: status, actions, closeId: "settings-close", tabs });
     body.scrollTop = scroll;
     if (dialog.open && !dialog.contains(document.activeElement)) restoreFocus(dialog, focused);
@@ -404,13 +433,15 @@ export const mountSettings = (dialog, { getSettings, onChange }) => {
   });
 
   return {
-    /** @param {"general" | "keys"} [startTab] */
+    /** @param {SettingsTab} [startTab] 정하면 그 분류로(없으면 마지막에 본 분류) */
     open(startTab) {
       capture = null;
       status.textContent = "";
       if (startTab) tab = startTab;
-      render();
+      render(0);
       openModal(dialog);
+      // "키 바꾸기"로 왔으면 키 배치 표부터 보인다(입력 방식 두 줄 아래에 있다)
+      if (startTab === "keys") dialog.querySelector("#settings-keys")?.scrollIntoView({ block: "start" });
     },
   };
 };
@@ -499,15 +530,17 @@ const recordsBody = ctx => {
  *   onExport: () => Promise<import("../app/backup.js").BackupDownload>,
  *   onCheck: (text: string) => import("../core/backup.js").BackupCheck,
  *   onRestore: (data: Record<string, unknown>) => Promise<boolean>,
+ *   onReset: () => Promise<boolean>,
  *   onSwitch?: () => void,
- * }} BackupActions
+ * }} DataActions
  *   onExport: 백업 파일을 내려받는다 · onCheck: 고른 파일을 읽어 본다 · onRestore: 그 백업으로 바꾼다(성공하면 다시 연다) ·
+ *   onReset: 기록을 지운다(저장하지 못하면 false) ·
  *   onSwitch: 저장 방식 전환 안내를 연다(전환 조건을 갖춘 시험 조립에서만 있다. 없으면 명령을 내지 않는다)
  */
 
 /**
  * 백업 칸: 파일로 내보내기 · 파일에서 가져오기 → 무엇이 들었는지 보이고 → 두 번 눌러 바꾸기
- * @param {BackupActions} actions @param {HTMLElement} status
+ * @param {DataActions} actions @param {HTMLElement} status
  */
 const backupSection = (actions, status) => {
   /** @type {Record<string, unknown> | null} */
@@ -542,6 +575,7 @@ const backupSection = (actions, status) => {
     accept: ".json,application/json",
     onFile: async file => {
       const check = actions.onCheck(await file.text().catch(() => ""));
+      if (!restore.isConnected) return; // 읽는 사이에 분류를 바꿨다: 보이지 않는 버튼을 누르라고 알리지 않는다
       if (check.ok === false) {
         picked = null;
         restore.disabled = true;
@@ -559,7 +593,7 @@ const backupSection = (actions, status) => {
     el("h3", { class: "records-subtitle", text: "백업" }),
     el("p", {
       class: "field-help",
-      text: "설정·기록·진행 중인 판·해법 연습 진행을 파일 하나로 내보내요. 브라우저 데이터를 지우거나 기기를 바꿀 때 이 파일로 되살릴 수 있어요. 가져오면 지금 기록은 백업의 것으로 바뀌어요.",
+      text: "기록만이 아니라 설정·진행 중인 판·보관함·해법 연습 진행까지 파일 하나에 담아요. 브라우저 데이터를 지우거나 기기를 바꿀 때 이 파일로 되살릴 수 있어요. 백업으로 바꾸면 지금 것은 모두 백업의 것으로 바뀌어요.",
     }),
     el(
       "div",
@@ -575,36 +609,64 @@ const backupSection = (actions, status) => {
 };
 
 /**
+ * 기록 지우기 칸: 되돌릴 수 없으므로 데이터 분류의 맨 끝에 두고 두 번 눌러 확정한다
+ * @param {DataActions} actions @param {HTMLElement} status
+ */
+const resetSection = (actions, status) =>
+  el(
+    "section",
+    { class: "records-clear", "aria-label": "기록 지우기" },
+    el("h3", { class: "records-subtitle", text: "기록 지우기" }),
+    el("p", {
+      class: "field-help",
+      text: "난이도별 완료 횟수·최고 시간, 연속 완료, 오늘의 퍼즐 기록(달력)과 거기서 얻은 업적을 지워요. 설정·진행 중인 판·보관함·완료한 퍼즐·해법 연습은 그대로예요. 되돌릴 수 없으니 먼저 백업을 내보내 두세요.",
+    }),
+    el(
+      "div",
+      { class: "backup-actions" },
+      confirmButton({
+        id: "records-reset",
+        label: "기록 지우기",
+        confirmLabel: "정말 지우기",
+        onConfirm: async () => {
+          status.textContent = (await actions.onReset())
+            ? "기록을 지웠어요."
+            : "기록을 지우지 못했어요. 저장 공간을 확인해 주세요.";
+        },
+      })
+    )
+  );
+
+/** 설정의 데이터 분류: 백업 → 맨 끝에 기록 지우기 @param {DataActions} actions @param {HTMLElement} status */
+const dataSections = (actions, status) => [backupSection(actions, status), resetSection(actions, status)];
+
+/**
+ * 기록: 읽기만 한다. 백업·지우기는 설정의 데이터 분류에 있고, 발의 "데이터 관리"가 그리로 데려간다
  * @param {HTMLDialogElement} dialog
  * @param {AchievementContext} ctx 기록과 해법 연습 진행
- * @param {() => Promise<AchievementContext | null>} onReset 지운 뒤의 상태를 돌려준다(저장하지 못하면 null)
- * @param {BackupActions} backup
+ * @param {() => void} onData
  */
-export const openRecords = (dialog, ctx, onReset, backup) => {
-  const status = notice();
-  const body = el("div", {}, recordsBody(ctx), backupSection(backup, status));
-  const reset = confirmButton({
-    id: "records-reset",
-    label: "기록 지우기",
-    confirmLabel: "정말 지우기",
-    onConfirm: async () => {
-      const next = await onReset();
-      if (next) body.firstElementChild?.replaceWith(recordsBody(next));
-      status.textContent = next ? "기록을 지웠어요." : "기록을 지우지 못했어요. 저장 공간을 확인해 주세요.";
+export const openRecords = (dialog, ctx, onData) => {
+  const manage = button({
+    id: "records-data",
+    label: "데이터 관리",
+    onClick: () => {
+      dialog.close();
+      onData();
     },
   });
   fillDialog(dialog, {
     title: "기록",
-    body,
-    notice: status,
-    actions: [reset],
+    body: el("div", {}, recordsBody(ctx)),
+    notice: notice(),
+    actions: [manage],
     closeId: "records-close",
   });
   openModal(dialog);
 };
 
 /**
- * 조작법: 지금 키 배치를 그대로 보인다. "키 바꾸기"는 설정의 키 설정 탭으로.
+ * 조작법: 지금 키 배치를 그대로 보인다. "키 바꾸기"는 설정의 조작 분류로.
  * @param {HTMLDialogElement} dialog
  * @param {import("../input/keymap.js").Keymap} keymap
  * @param {() => void} onEditKeys

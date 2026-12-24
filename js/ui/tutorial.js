@@ -9,10 +9,11 @@ import { TUTORIAL } from "../core/tutorial.js";
 /**
  * 첫 화면의 한 줄: "따라 하며 배우기 · 2/4"
  * @param {TutorialProgress} progress @param {() => void} onOpen
+ * @param {string} [id] 첫 화면에 두 번 나온다: 플레이 탭의 바로가기(기본값)와 학습 탭의 줄
  */
-export const tutorialRow = (progress, onOpen) =>
+export const tutorialRow = (progress, onOpen, id = "open-tutorial") =>
   menuRow({
-    id: "open-tutorial",
+    id,
     title: "따라 하며 배우기",
     desc:
       progress.count === TUTORIAL.length

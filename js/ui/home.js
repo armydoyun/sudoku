@@ -1,15 +1,24 @@
-// 첫 화면: 대표 카드(이어서 하기 · 오늘의 퍼즐), 묶음별 난이도 목록(최고 기록), 다른 퍼즐 열기(번호 · 직접 입력)
+// 첫 화면: [플레이 | 학습 | 기록] 탭, 대표 카드(이어서 하기 · 오늘의 퍼즐), 묶음별 난이도 목록(최고 기록), 다른 퍼즐 열기(번호 · 직접 입력)
 import { totalWins } from "../core/records.js";
 import { dailyLabel } from "../core/daily.js";
-import { button, dropdown, menuRow, segmented, setSegmented, textInput } from "./components.js";
+import { button, dropdown, menuRow, segmented, setSegmented, tabBar, textInput } from "./components.js";
 import { icon as iconSvg } from "./icons.js";
-import { byId as $, el } from "./dom.js";
+import { byId as $, el, focusKey } from "./dom.js";
 import { MAX_SEED, isSeed } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { DIFFICULTY_GROUPS, DIFFICULTY_INFO, DIFFICULTY_ORDER, levelName, titleParts } from "./puzzle-names.js";
 
 /** @typedef {import("../core/generator.js").Level} Difficulty */
 /** @typedef {import("../core/records.js").Records} Records */
+
+/** @typedef {"play" | "learn" | "records"} HomeTab */
+
+/** 첫 화면 탭 — index.html 블록의 data-tab과 짝이다 */
+const HOME_TABS = /** @type {const} */ ([
+  ["play", "플레이"],
+  ["learn", "학습"],
+  ["records", "기록"],
+]);
 
 /** @param {import("../core/records.js").RecordEntry | undefined} r */
 const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} */ (r.best))} · 완료 ${r.wins}회` : "");
@@ -25,6 +34,57 @@ const recordMeta = r => (r && r.wins ? `최고 ${formatTime(/** @type {number} *
  * }} handlers
  */
 export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEditor }) => {
+  const menu = $("menu");
+  const blocks = /** @type {NodeListOf<HTMLElement>} */ (menu.querySelectorAll(":scope > [data-tab]"));
+  /** 고른 탭. 이 문서 안에서만 기억한다(저장하지 않는다 — 다시 열면 플레이) @type {HomeTab} */
+  let tab = "play";
+  /** 탭마다 마지막으로 쓴 조작(focusKey) — 연 창·게임에서 돌아올 자리 @type {Partial<Record<HomeTab, string | null>>} */
+  const lastUsed = {};
+
+  /** @param {HomeTab} next */
+  const selectTab = next => {
+    tab = next;
+    setSegmented(homeTabs, next);
+    for (const block of blocks) block.inert = block.dataset.tab !== next;
+  };
+  const homeTabs = tabBar({
+    id: "home-tabs",
+    label: "첫 화면 구역",
+    tabs: HOME_TABS,
+    active: tab,
+    onSelect: next => {
+      selectTab(/** @type {HomeTab} */ (next));
+      focusTab();
+    },
+  });
+  const focusTab = () => /** @type {HTMLElement} */ (homeTabs.querySelector(`[data-value="${tab}"]`)).focus();
+  $("home-tabs-slot").append(homeTabs);
+
+  // 누른 조작을 처리하기 전에 적는다(처리하면서 줄을 다시 그리거나 화면을 바꾼다)
+  for (const type of ["click", "focusin"])
+    menu.addEventListener(
+      type,
+      e => {
+        const control = /** @type {Element} */ (e.target).closest("button, input");
+        if (control?.closest("[data-tab]")) lastUsed[tab] = focusKey(control);
+      },
+      { capture: true }
+    );
+
+  /** 게임에서 돌아왔을 때의 포커스: 플레이는 이어서 하기(없으면 첫 난이도), 학습·기록은 나갈 때 쓴 조작(없으면 탭) */
+  const focusReturn = () => {
+    if (tab === "play") {
+      /** @type {HTMLElement | null} */ (
+        menu.querySelector("#continue-card:not([hidden]) #continue-game, #mode-list .menu-row")
+      )?.focus({ preventScroll: true });
+      return;
+    }
+    const key = lastUsed[tab];
+    const target = /** @type {HTMLElement | null} */ (key ? menu.querySelector(key) : null);
+    if (target) target.focus();
+    else focusTab();
+  };
+
   const dailyInfo = $("daily-info");
   const dailyBadges = $("daily-badges");
   const dailyButton = /** @type {HTMLButtonElement} */ ($("daily-puzzle"));
@@ -80,7 +140,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
       for (const [key, panel] of Object.entries(panels)) panel.inert = key !== v;
     },
   });
-  /** @type {HTMLElement} */ ($("open-other-title").parentElement).append(openTabs);
+  /** @type {HTMLElement} */ (panels.number.parentElement).before(openTabs);
 
   const difficultySelect = dropdown({
     id: "open-difficulty",
@@ -232,5 +292,5 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
     recordsMeta.textContent = wins ? `완료 ${wins}회` + (streak > 1 ? ` · 연속 ${streak}판` : "") : "";
   };
 
-  return { update, setIncoming };
+  return { update, setIncoming, selectTab, focusReturn };
 };

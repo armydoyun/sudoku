@@ -252,11 +252,11 @@
   }
 }
 
-/* 좁은 화면: 탭 다섯 개가 4 + 1로 꺾여 하나만 덩그러니 남지 않게 한 줄에 셋씩(3 + 2).
+/* 좁은 화면: 탭은 폭을 똑같이 나눈다 → 설정의 다섯 분류가 320px에서도 한 줄이고, 두 글자 탭이 손끝보다 좁아지지 않는다.
    선택지 네 개(조작감 등)는 한 줄에 넣으면 칸이 60px 안팎이라 "느긋하/게"처럼 꺾이므로 2 × 2로 */
 @media (max-width: 420px) {
   .dialog-tabs .segmented > button {
-    flex-basis: 30%;
+    flex-basis: 0;
   }
 
   .choice:has(> button:nth-child(4):last-child) {

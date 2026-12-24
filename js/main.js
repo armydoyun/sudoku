@@ -66,7 +66,7 @@ import { showWriterScreen } from "./ui/writer-screen.js";
 let requestRecovery;
 
 /**
- * 저장 방식 전환 안내를 여는 함수. 공개 제품에는 없다(undefined → 기록의 백업 영역에 명령이 나오지 않는다) —
+ * 저장 방식 전환 안내를 여는 함수. 공개 제품에는 없다(undefined → 설정의 데이터 분류에 명령이 나오지 않는다) —
  * 비공개 검증 entry가 옛 방식(localStorage)으로 시작했을 때만 정한다(docs/SAVE_01D3_DESIGN.md §12, SAVE_01D4_DESIGN.md §11 Q2).
  * 저장소 조립 구간 안에 두면 그 구간을 바꾸는 시험 조립이 선언을 잃으므로 구간 밖에 둔다
  * @type {(() => void) | undefined}
@@ -281,11 +281,12 @@ const game = mountGame({
   announce,
 });
 
+// 따라 하며 배우기 바로가기(플레이 탭): 좁으면 난이도 목록 위, 넓으면 오른쪽 칸. 학습 탭에는 제 줄이 따로 있다
 const compactHome = matchMedia("(max-width: 680px)");
 const placeTutorial = () => {
   const row = $("tutorial-row");
   if (compactHome.matches) $("tutorial-quick").append(row);
-  else $("course-row").before(row);
+  else $("home-more").prepend(row);
 };
 compactHome.addEventListener("change", placeTutorial);
 placeTutorial();
@@ -311,7 +312,9 @@ const refreshHome = () => {
   const finishedCount = collections.history().items.length;
   $("history-meta").textContent = finishedCount ? `${finishedCount}판` : "";
   $("calendar-meta").textContent = doneThisMonth ? `이번 달 ${doneThisMonth}일` : "";
-  $("tutorial-row").replaceChildren(tutorialRow(tutorialProgress(practiced), showTutorial));
+  const lessons = tutorialProgress(practiced);
+  $("tutorial-row").replaceChildren(tutorialRow(lessons, showTutorial));
+  $("learn-tutorial-row").replaceChildren(tutorialRow(lessons, showTutorial, "learn-tutorial"));
   $("course-row").replaceChildren(courseRow(courseNow(), showCourse));
   $("glossary-row").replaceChildren(glossaryRow(practiceDone(), showGlossary));
   $("quiz-row").replaceChildren(quizRow(showQuiz));
@@ -637,11 +640,7 @@ const exitToMenu = () => {
   showScreen("menu");
   $("session-title").textContent = "";
   refreshHome();
-  /** @type {HTMLElement | null} */ (
-    document.querySelector("#continue-card:not([hidden]) #continue-game, #mode-list .menu-row")
-  )?.focus({
-    preventScroll: true,
-  });
+  home.focusReturn();
 };
 
 // ---- 공유 링크 ----
@@ -891,27 +890,24 @@ const settingsDialog = mountSettings(/** @type {HTMLDialogElement} */ ($("settin
     applyPad(next.pad);
     game.refresh();
   },
+  data: () => ({
+    onExport: exportBackup,
+    onCheck: text => readBackup(text, DIFFICULTY_ORDER),
+    // 백업으로 바꾼 뒤에는 처음부터 다시 읽는다(설정·기록·진행 중인 판·연습 진행이 모두 바뀐다)
+    onRestore: backup => restoreBackup(store, backup, reloadApp),
+    onReset: async () => {
+      const done = await session.resetRecords();
+      if (done) refreshHome();
+      return done;
+    },
+    onSwitch: requestSwitch,
+  }),
 });
 const showSettings = () => settingsDialog.open();
 const showHelp = () =>
   openHelp(/** @type {HTMLDialogElement} */ ($("help")), session.settings().keymap, () => settingsDialog.open("keys"));
 const showRecords = () =>
-  openRecords(
-    /** @type {HTMLDialogElement} */ ($("records")),
-    achievementContext(),
-    async () => {
-      if (!(await session.resetRecords())) return null;
-      refreshHome();
-      return achievementContext();
-    },
-    {
-      onExport: exportBackup,
-      onCheck: text => readBackup(text, DIFFICULTY_ORDER),
-      // 백업으로 바꾼 뒤에는 처음부터 다시 읽는다(설정·기록·진행 중인 판·연습 진행이 모두 바뀐다)
-      onRestore: data => restoreBackup(store, data, reloadApp),
-      onSwitch: requestSwitch,
-    }
-  );
+  openRecords(/** @type {HTMLDialogElement} */ ($("records")), achievementContext(), () => settingsDialog.open("data"));
 /** 코스 한 단계: 해법 연습 판 또는 정해진 번호의 퍼즐(손댄 그 판이 있으면 이어서) */
 const startCourse = (/** @type {number} */ index) => {
   const stage = COURSE[index];
@@ -1006,7 +1002,10 @@ const checkDay = () => {
   dayTimer = setTimeout(checkDay, Math.min(midnight.getTime() - now.getTime() + 1000, DAY_CHECK_MAX));
 };
 
-$("go-home").addEventListener("click", showMenu);
+$("go-home").addEventListener("click", () => {
+  if (document.body.dataset.screen === "menu") home.selectTab("play"); // 이미 첫 화면이면 첫 탭으로
+  showMenu();
+});
 // 이스터 에그: 로고를 빠르게 일곱 번 누르면 Easter Monster(직접 입력 판으로 열고, 풀던 판이 있으면 이어서)
 watchTaps($("go-home"), async () => {
   await openCustomBoard([...EASTER_MONSTER].map(Number));
