@@ -6,7 +6,7 @@
 // 읽기·보관함 codec(persistence)·학습 칸(practice-slots)·완료 계획(completion)은 앞 단계의 모듈을 그대로 쓴다.
 // 화면(DOM)을 모른다: 화면 상태(game.current)·만드는 판의 표시(generation)·알림·다시 그리기는 호출자(main)가 인자·콜백으로 넘긴다
 import { LEVELS } from "../core/difficulty.js";
-import { hasProgress, practiceScene, restartGame, restoreGame, serializeGame } from "../core/game.js";
+import { hasProgress, practiceScene, restartGame, restoreGame, serializeGame, worthKeeping } from "../core/game.js";
 import { abandonRecords, scoreWin } from "../core/ledger.js";
 import { normalizeCourse } from "../core/course.js";
 import { normalizeRecords } from "../core/records.js";
@@ -250,7 +250,9 @@ export const createSession = ({ store, persistence, slots, completion }) => {
         }
         const live = stored && !isFinished(done, stored) ? stored : null;
         for (const out of [live, unsaved]) {
-          if (!out || isFinished(done, out) || linkHash(out) === key || !hasProgress(out)) continue;
+          if (!out || isFinished(done, out) || linkHash(out) === key || !worthKeeping(out)) continue;
+          // 진행 흔적이 없는 판으로 보관함에 이미 있는 같은 판(진행이 있을 수 있다)을 덮지 않는다
+          if (!hasProgress(out) && lib.games.has(linkHash(out))) continue;
           lib.games.set(linkHash(out), out);
           mustKeep = true;
         }
@@ -496,11 +498,19 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   const discard = g => deleteSaved(g, true);
 
   /**
-   * 보관하고 메뉴로 가기 전: 그 판이 현재 칸의 판이면 지금 쓴다(저장소가 거절하면 false — 판 화면에 남는다)
+   * 보관하고 메뉴로 가기 전: 그 판이 현재 칸의 판이면 직접 보관했다고 적어 지금 쓴다 — 진행 흔적이 없어도 다른 판을 열 때 보관함에 남는다.
+   * 저장소가 거절하면 표시를 되돌리고 false(판 화면에 남는다)
    * @param {Game} g
    * @returns {Promise<boolean>}
    */
-  const keepCurrent = async g => !(saved === g && (await saveSlot(g)) !== "ok");
+  const keepCurrent = async g => {
+    if (saved !== g) return true;
+    const prior = g.kept;
+    g.kept = true;
+    if ((await saveSlot(g)) === "ok") return true;
+    if (!prior) delete g.kept;
+    return false;
+  };
 
   /**
    * 같은 판을 처음부터: 원본 격자로 새 시도를 만든다(시간·실수·힌트·메모·색·되돌리기·체크포인트·탐색 맥락을 처음으로).

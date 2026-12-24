@@ -127,6 +127,19 @@ test("보관 기준(4-2): 힌트·30초 분석·판 차이도 보관하고, 연�
   assert.equal(hasProgress(practice), false);
 });
 
+test("명시적 보관 표시(4-3): 저장본에 kept 하나만 더하고, 표시가 없거나 모양이 틀린 저장본은 그대로 읽는다", () => {
+  const plainSave = serializeGame(fresh());
+  assert.equal("kept" in plainSave, false, "보관하지 않은 판의 저장본은 예전과 같다");
+  const g = fresh();
+  g.kept = true;
+  const { kept, ...rest } = serializeGame(g);
+  assert.equal(kept, true);
+  assert.deepEqual(rest, plainSave, "다른 항목은 그대로, 저장본 버전도 그대로");
+  assert.equal(restoreGame(JSON.parse(JSON.stringify(serializeGame(g))), DIFFS).kept, true);
+  assert.equal(restoreGame(plainSave, DIFFS).kept, undefined);
+  assert.equal(restoreGame({ ...plainSave, kept: "yes" }, DIFFS).kept, undefined);
+});
+
 test("풀이 시계(4-7): 풀이 10초 → 설정 20초 → 닫고 5초 = 15초, 힌트·풀이 도구는 멈추지 않는다", () => {
   let t = 0;
   const clock = createClock(() => t);

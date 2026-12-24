@@ -332,6 +332,59 @@ test("보관하고 메뉴로 · 삭제하고 메뉴로(4-3): 보관은 확인 �
   await ctx.close();
 });
 
+test("명시적 보관(4-3): 직접 입력한 판을 보관하거나 번호 판을 고정하면, 손대지 않았어도 다른 번호를 열 때 보관함에 남는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  const openNumber = async seed => {
+    await page.locator("#open-seed").fill(String(seed));
+    await page.locator("#open-seed-go").click();
+    await waitBoard(page);
+    await until(page, "sudoku.current", (v, n) => v?.seed === n && !v.custom, seed);
+  };
+  const titles = async () => {
+    await page.locator("#open-library").click();
+    const list = page.locator("#library-list .library-entry");
+    await list.first().waitFor();
+    return list.evaluateAll(rows => rows.map(r => r.querySelector("[data-puzzle]").getAttribute("data-puzzle")));
+  };
+  // (a) #grid= 링크로 연 직접 입력 판 → 보관하고 메뉴로 → 다른 번호
+  const grid = createGame(31, "easy").puzzle.join("");
+  await page.goto(`${env.origin}/index.html#grid=${grid}`);
+  await waitBoard(page);
+  await openMenu(page);
+  await page.locator("#archive-puzzle").click();
+  await page.locator('body[data-screen="menu"]').waitFor();
+  assert.equal((await read(page, "sudoku.current")).puzzle, grid);
+  await openNumber(4243);
+  const kept = await read(page, "sudoku.library");
+  assert.deepEqual(
+    kept?.map(g => g.puzzle),
+    [grid],
+    "보관한 직접 입력 판이 보관함에 있다"
+  );
+  // (b) 손대지 않은 번호 판을 보관함에서 고정 → 다른 번호
+  await toMenu(page);
+  assert.ok((await titles()).includes(`#grid=${grid}`));
+  const id = (await read(page, "sudoku.current")).attemptId;
+  await page.locator(`[data-pin="${id}"]`).click();
+  await until(page, "sudoku.current", v => v.pinned === true);
+  await page.locator("#library-close").click();
+  await openNumber(4244);
+  assert.deepEqual((await read(page, "sudoku.library")).map(g => (g.custom ? "grid" : g.seed)).sort(), [4243, "grid"]);
+  // 고정·보관하지 않은 4244는 쌓지 않는다. 지운 판은 되살아나지 않는다
+  await toMenu(page);
+  await titles();
+  await press(page.locator(`[data-delete="${id}"]`));
+  await until(page, "sudoku.library", v => v.length === 1);
+  await page.locator("#library-close").click();
+  await openNumber(4245);
+  assert.deepEqual(
+    (await read(page, "sudoku.library")).map(g => g.puzzle),
+    [grid]
+  );
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("보관함(4-4): 검색·종류·난이도·정렬·고정 — 같은 번호 다른 난이도, 날짜 미상, 고정은 맨 위, 검색 중 저장 없음", async () => {
   const mk = (seed, difficulty, id, extra = {}, patch = {}) => {
     const g = createGame(seed, difficulty, extra);

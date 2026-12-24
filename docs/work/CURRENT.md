@@ -3,6 +3,11 @@
 - [CI-01 — 브라우저 CI 병렬 분할](CI-01.md) · 별도 작업 기록
 - [CI-02 — 브라우저 시험 수동 진단](CI-02.md) · 별도 작업 기록
 
+## SAVE-FIX · 명시적 보관
+
+[설계 4-2·4-3](../UX_IMPLEMENTATION_BLUEPRINT.md)의 "명시적 보관"이 구현되지 않아 손대지 않은 고정·보관·직접 입력 판이 다른 판을 열 때 사라지던 결함을 고친다. 기준은 `js/core/game.js` `worthKeeping`, 판 저장본(v4)에 선택 항목 `kept: true` 하나를 더한다(예전 저장본은 없음으로 읽고, 예전 코드는 무시한다).
+백업 부분 복원(읽지 못하는 연습 칸·배열이 아닌 보관함)은 보류: 거부를 단언하는 기존 시험(`unit/backup` 2곳, `unit/progress` 1곳)의 기대값 변경 승인이 필요하다.
+
 ## UI 개편 · UI-03B 풀이 도구 창 분리 (현행 UI 작업)
 
 UI-03A(게임 화면 배치)는 [#166](https://github.com/armydoyun/sudoku/pull/166)으로 병합 `043adcd`. UI-03B(풀이 도구 창을 "풀이 도구"와 "이 판"으로 분리, 681~752px 가로 넘침 수정)는 [Draft #167](https://github.com/armydoyun/sudoku/pull/167)에서 진행 — Ready 전환·병합은 사용자. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-03B.
