@@ -249,6 +249,12 @@ node tools/hint-explanation-baseline.mjs diff --base /tmp/base/js/core/hint-expl
 05F에서 더했다: `git status`·`rev-parse HEAD`가 실패하면 거부하고(상태를 모르면 깨끗하다고 보지 않는다), `--impl`이 정적 import로 닿는 파일이 모두 그 폴더 안의 추적 파일인지 본다. `check`·`diff`의 `--only` 비교는 그 접두로 시작하는 기준 사례·민감도 사례·참조 사례의 누락도 잡고(`check`는 `compareToBaseline`, `diff`는 `lostIds` — 05F 검토 보완에서 `diff`에도 적용), 기준 지문에 없는 접두는 코퍼스를 만들기 전에 실패한다. 실제 사례가 닿지 않는 갈래를 지키는 **민감도 사례 24개**(`tests/helpers/hint-explanation-variants.mjs`, 기대값 `tests/fixtures/hint-explanation.variants.json` — `write --variants`로 기준 워크트리 코드에서만 만든다)를 `check`·`diff`·`dump`와 `unit/hint-explanation-equivalence`가 함께 본다 — [AICO_05_RESULT](AICO_05_RESULT.md) §7·§8.
 05A에서는 코드 변경 전에, 코퍼스에 드문 분기 사례(Medusa@5, 참조 3사례)를 더할 때 세 번 `fee5c03` 워크트리 코드로 다시 만들었다 — 기준 코드가 아닌 HEAD로 만든 적은 없다.
 
+**의도한 문장 수정으로 바꾼 지문**: 기준 문장이 사실과 달라 고칠 때만, `diff`로 다른 사례가 그 문장뿐인지 확인하고 해당 사례의 줄만 손으로 바꾼다(`write`로 전체를 다시 만들지 않는다). 이 사례는 `fee5c03`과의 `diff`에서 계속 다르게 나온다.
+
+| 사례 | 바뀐 부분 | 이유 |
+| --- | --- | --- |
+| `practice/unique-rectangle-2#0` · `generated/unique-rectangle-2@1` | `brief`·`refs` | 2형 요약이 추가 후보가 없는 바닥 두 칸까지 "추가 후보가 들어가야" 하는 칸으로 말했다. 지붕 두 칸만 말하게 고쳤다 |
+
 ### 변이 시험(검출력) — 05A CP2, 기준 코드에 한 가지씩 바꾸고 `check` 뒤 되돌림
 
 | 변이 | 결과 |

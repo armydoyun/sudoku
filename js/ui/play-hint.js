@@ -8,6 +8,7 @@
 // 힌트를 판에 적용하는 일(applyHint, C3)도 여기 있다: core의 판 조작을 부르고 실제로 바뀐 개수로 안내 글을 만든다.
 import { isAbort, requestHint } from "../app/generate-client.js";
 import { applyHintStep, clearCells, logicalCandidates, resetNotes, unsetNotes } from "../core/game.js";
+import { repairPracticeNotes } from "../core/practice.js";
 import { cellName } from "../core/logic/grid.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
@@ -180,7 +181,7 @@ export const createHintSession = ({ request = requestHint } = {}) => {
  * 넣기·적용·지우기·고치기: 힌트를 판에 적용하고 안내 글을 돌려준다. 모든 적용은 되돌리기 한 번으로 통째로 되돌린다.
  * 안내의 개수는 실제로 바뀐 칸·후보만 센다(이미 지운 후보는 세지 않고, 메모하지 않았던 칸은 지금 후보를 먼저 적었다고 알린다).
  * 판이 힌트를 찾은 뒤 바뀌었는지(revision)·마지막 장면인지는 부르는 쪽이 먼저 본다
- * @param {Game} g @param {Hint} h @param {{ practice: boolean }} o practice: 해법 연습 판(틀린 숫자 대신 "입력한" 숫자)
+ * @param {Game} g @param {Hint} h @param {{ practice: boolean }} o practice: 해법 연습 판(틀린 숫자 대신 "입력한" 숫자, 근거 있는 제거는 두고 메모를 고친다)
  * @returns {string}
  */
 export const applyHint = (g, h, { practice }) => {
@@ -195,7 +196,9 @@ export const applyHint = (g, h, { practice }) => {
     return "빈칸의 메모를 해제했어요. 힌트를 다시 누르면 이어서 알려 줘요.";
   }
   if (h.kind === "notes") {
-    resetNotes(g, h.cells);
+    // 연습은 목표 해법으로 지울 수 있는 후보를 되돌리지 않는다
+    if (practice) repairPracticeNotes(g, h.cells);
+    else resetNotes(g, h.cells);
     return `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
   }
   // 다음 숫자: 확정과 앞 단계의 후보 제거 · 다음 한 수: 그 단계 · 답 보기: 확정만
