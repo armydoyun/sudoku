@@ -366,6 +366,7 @@ test("명시적 보관(4-3): 직접 입력한 판을 보관하거나 번호 판�
   await toMenu(page);
   assert.ok((await titles()).includes(`#grid=${grid}`));
   const id = (await read(page, "sudoku.current")).attemptId;
+  await page.locator(`[data-detail="${id}"]`).click();
   await page.locator(`[data-pin="${id}"]`).click();
   await until(page, "sudoku.current", v => v.pinned === true);
   await page.locator("#library-close").click();
@@ -374,6 +375,7 @@ test("명시적 보관(4-3): 직접 입력한 판을 보관하거나 번호 판�
   // 고정·보관하지 않은 4244는 쌓지 않는다. 지운 판은 되살아나지 않는다
   await toMenu(page);
   await titles();
+  await page.locator(`[data-detail="${id}"]`).click();
   await press(page.locator(`[data-delete="${id}"]`));
   await until(page, "sudoku.library", v => v.length === 1);
   await page.locator("#library-close").click();
@@ -440,7 +442,8 @@ test("보관함(4-4): 검색·종류·난이도·정렬·고정 — 같은 번�
   assert.deepEqual(await titles(), ["쉬움 No. 7", "쉬움 No. 55", "쉬움 No. 101", "보통 No. 101"]);
   await page.locator("#library-sort").click();
   await page.locator('#library-sort-list [data-value="recent"]').click();
-  // 고정: 날짜 미상의 쉬움 No. 101을 고정 → 맨 위, 새로 고쳐도 유지
+  // 고정: 날짜 미상의 쉬움 No. 101을 고정 → 맨 위, 새로 고쳐도 유지(고정·삭제는 그 판의 상세에 있다)
+  await page.locator('[data-detail="l-old"]').click();
   await page.locator('[data-pin="l-old"]').click();
   await page.waitForFunction(
     () => document.querySelector('[data-pin="l-old"]')?.getAttribute("aria-pressed") === "true"
@@ -458,10 +461,12 @@ test("보관함(4-4): 검색·종류·난이도·정렬·고정 — 같은 번�
   );
   assert.notEqual((await titles())[0], "쉬움 No. 101", "고정을 풀면 제자리");
   // 진행 중인 마지막 판 고정
+  await page.locator('[data-detail="cur"]').click();
   await page.locator('[data-pin="cur"]').click();
   await until(page, "sudoku.current", v => v.pinned === true);
   // 필터 상태에서 삭제는 고른 행에만
   await page.locator("#library-search").fill("55");
+  await page.locator('[data-detail="l-new"]').click();
   await press(page.locator('[data-delete="l-new"]'));
   await until(page, "sudoku.library", v => v.length === 2 && !v.some(x => x.attemptId === "l-new"));
   assert.equal((await read(page, "sudoku.current")).attemptId, "cur");
@@ -514,7 +519,8 @@ test("완료 이력(6-1): 완료·기록·시도 ID·진행 삭제가 한 전환
   const rows = page.locator("#history-list .library-entry");
   assert.equal(await rows.count(), 2);
   const before = { records: await read(page, "sudoku.records"), attempts: await read(page, "sudoku.attempts") };
-  await press(rows.first().locator("[data-delete]"));
+  await rows.first().locator("[data-detail]").click();
+  await press(page.locator("#history-detail [data-delete]"));
   await until(page, "sudoku.history", v => v?.items?.length === 1);
   assert.deepEqual(await read(page, "sudoku.records"), before.records, "이력 삭제는 집계를 되돌리지 않는다");
   assert.deepEqual(await read(page, "sudoku.attempts"), before.attempts);

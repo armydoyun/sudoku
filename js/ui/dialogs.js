@@ -515,13 +515,26 @@ const recordsBody = ctx => {
     "section",
     { class: "field-section records" },
     summary,
-    el("div", { class: "record-levels" }, ...levels),
-    el("p", {
-      class: "field-help",
-      text: "같은 퍼즐을 다시 풀어 끝내도 완료 횟수와 연속 완료에 들어가요. 오늘의 퍼즐은 그날 한 번만 연속 일수에 더하고 더 빠른 시간만 남겨요. 직접 입력과 해법 연습은 집계에 넣지 않아요. 값·메모를 손댄 판을 지우거나 처음부터 다시 풀거나 실수 제한에 걸리면 연속 완료가 끊겨요. 완료한 퍼즐 이력을 지워도 기록과 업적은 그대로예요.",
-    }),
-    el("h3", { class: "records-subtitle", text: "업적" }),
-    achievementList(ctx)
+    el(
+      "div",
+      { class: "record-columns" },
+      el(
+        "section",
+        { "aria-labelledby": "records-levels-title" },
+        el("h3", { id: "records-levels-title", class: "records-subtitle", text: "난이도별 기록" }),
+        el("div", { class: "record-levels" }, ...levels),
+        el("p", {
+          class: "field-help",
+          text: "같은 퍼즐을 다시 풀어 끝내도 완료 횟수와 연속 완료에 들어가요. 오늘의 퍼즐은 그날 한 번만 연속 일수에 더하고 더 빠른 시간만 남겨요. 직접 입력과 해법 연습은 집계에 넣지 않아요. 값·메모를 손댄 판을 지우거나 처음부터 다시 풀거나 실수 제한에 걸리면 연속 완료가 끊겨요. 완료한 퍼즐 이력을 지워도 기록과 업적은 그대로예요.",
+        })
+      ),
+      el(
+        "section",
+        { "aria-labelledby": "records-achievements-title" },
+        el("h3", { id: "records-achievements-title", class: "records-subtitle", text: "업적" }),
+        achievementList(ctx)
+      )
+    )
   );
 };
 

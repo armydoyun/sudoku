@@ -47,6 +47,23 @@
   font-weight: 700;
 }
 
+/* [난이도별 기록 | 업적]: 넓은 화면은 나란히, 좁으면 위아래 */
+.record-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 760px) {
+  .record-summary {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .record-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+}
+
 .record-levels {
   display: grid;
 }
@@ -236,7 +253,8 @@
 }
 
 .quiz-stage,
-.technique-example {
+.technique-example,
+.detail-board {
   --cell-size: min(34px, calc((100vw - 24px - 2 * var(--space-4) - 4px) / 9));
   --quiz-board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
   display: grid;
@@ -245,7 +263,7 @@
 }
 
 .quiz-stage > :is(.quiz-loading, .board-wrap),
-.technique-example > .board-wrap {
+:is(.technique-example, .detail-board) > .board-wrap {
   justify-self: center;
   width: var(--quiz-board-size);
   height: var(--quiz-board-size);
@@ -278,8 +296,7 @@
   display: contents;
 }
 
-.quiz-stage .cell:focus-visible,
-.technique-example .cell:focus-visible {
+:is(.quiz-stage, .technique-example, .detail-board) .cell:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -3px;
 }

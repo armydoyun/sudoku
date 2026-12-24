@@ -13,14 +13,15 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 /**
  * 판 하나와 그 위 힌트 그림
  * @param {number[]} values @param {number[]} notes
- * @param {{ label?: string }} [options] 이름을 주면 읽기 전용 탐색을 제공한다.
+ * @param {{ label?: string, given?: ReadonlyArray<number> }} [options] label: 이름을 주면 읽기 전용 탐색을 제공한다.
+ *   given: 원본 격자(0 = 빈칸). 주면 원본에 없는 숫자는 푸는 사람이 넣은 숫자로 그린다. 없으면 보이는 숫자를 모두 주어진 숫자로 본다
  * @returns {{ wrap: HTMLElement, board: HTMLElement, lines: ReturnType<typeof createBoardLines>, firstCell: HTMLElement, draw: (visual: Visual, cands: number[]) => void, clear: () => void }}
  */
-export const staticBoard = (values, notes, { label } = {}) => {
+export const staticBoard = (values, notes, { label, given = values } = {}) => {
   const cells = values.map((v, i) =>
     el(
       "div",
-      { class: `cell${v ? " is-given" : ""}`, "data-index": String(i) },
+      { class: `cell${given[i] ? " is-given" : ""}`, "data-index": String(i) },
       v
         ? String(v)
         : el(
@@ -38,7 +39,11 @@ export const staticBoard = (values, notes, { label } = {}) => {
     board.setAttribute("aria-readonly", "true");
     cells.forEach((cell, i) => {
       const candidates = noteDigits(notes[i]).join(" ");
-      const value = values[i] ? `주어진 숫자 ${values[i]}` : candidates ? `빈칸, 후보 ${candidates}` : "빈칸";
+      const value = values[i]
+        ? `${given[i] ? "주어진" : "넣은"} 숫자 ${values[i]}`
+        : candidates
+          ? `빈칸, 후보 ${candidates}`
+          : "빈칸";
       cell.setAttribute("role", "gridcell");
       cell.setAttribute("aria-label", `${cellName(i)}, ${value}`);
       cell.tabIndex = i === 0 ? 0 : -1;
