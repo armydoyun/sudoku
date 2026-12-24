@@ -149,7 +149,7 @@ export const findNextStep = game => {
  * 확정에 필요한 단계만 남긴다. 풀이기는 쉬운 해법부터 판 어디서든 찾으므로, 확정과 상관없는 제거도 끼어 있다.
  * 단계의 근거는 두 가지 후보에만 기댄다:
  *   - 근거 숫자(step.digits)가 근거 칸들이 속한 단위(행·열·상자)의 어디에 남아 있는가("이 단위에서 d는 여기에만")
- *   - 근거 칸 자체의 후보 전부("이 칸의 후보는 정확히 이것")
+ *   - 근거 칸 자체의 후보 전부("이 칸의 후보는 정확히 이것"). 3D Medusa가 막는 빈칸(step.emptied)도 그렇다
  * 뒤에서부터, 남긴 단계들의 근거 후보를 지운 단계만 남긴다 → 남긴 단계끼리 순서대로 다시 따라가도 성립한다.
  * @param {Step[]} steps 마지막이 확정 단계
  */
@@ -161,6 +161,7 @@ export const relevantSteps = steps => {
   let keepEarlier = false;
   const addSupport = (/** @type {Step} */ st) => {
     if (st.forcing || st.forcingNet || st.skLoop) keepEarlier = true;
+    if (st.emptied !== undefined) wholeCells.add(st.emptied);
     for (const c of st.cells) {
       wholeCells.add(c);
       for (const u of CELL_UNITS[c]) for (const x of UNITS[u]) for (const d of st.digits) pairs.add(x * 10 + d);

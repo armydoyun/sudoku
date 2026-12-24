@@ -15,12 +15,12 @@ import {
   unsetNotes,
 } from "../../js/core/game.js";
 import { samplePuzzle } from "../../js/core/generator.js";
-import { nextHintStep } from "../../js/core/logic/extended.js";
-import { findHint, findNextStep, hintGrid } from "../../js/core/hint.js";
+import { ALL_TECHNIQUE_BY_ID, nextHintStep } from "../../js/core/logic/extended.js";
+import { buildScenes, findHint, findNextStep, hintGrid, relevantSteps } from "../../js/core/hint.js";
 import { createPractice, practiceScene } from "../../js/core/practice.js";
 import { runTask } from "../../js/workers/tasks.js";
 import { parseBoard, solve } from "../../js/core/sudoku.js";
-import { TECHNIQUE_BY_ID, applyStep, solveLogically } from "../../js/core/logic/index.js";
+import { TECHNIQUE_BY_ID, applyStep, nextStep, solveLogically } from "../../js/core/logic/index.js";
 import {
   UNITS,
   bit,
@@ -234,6 +234,46 @@ test("후보 채우기: 메모하지 않은 빈칸마다 후보를 적고, 내�
   undo(g);
   assert.equal(g.notes.filter(Boolean).length, 1);
   assert.equal(g.noteDefined.filter(Boolean).length, 1);
+});
+
+test("근거 단계: 3D Medusa가 막는 빈칸의 후보를 앞에서 지운 단계도 남긴다", () => {
+  const medusa = ALL_TECHNIQUE_BY_ID["3d-medusa"];
+  // [판 번호, 기본 풀이를 진행한 수, 빈칸, 아직 지우지 않은 후보]: 그 후보는 Medusa의 숫자가 아니라 근거 숫자만 보면 놓친다
+  for (const [seed, moves, cell, digit] of [
+    [1168, 36, 53, 4],
+    [234, 34, 7, 9],
+    [118, 26, 56, 6],
+    [1231, 23, 28, 3],
+  ]) {
+    const { puzzle, solution } = samplePuzzle(seed, 22);
+    const g = createGrid(puzzle);
+    for (let i = 0; i < moves; i++) applyStep(g, nextStep(g).step);
+    g.cands[cell] |= bit(digit);
+    const start = cloneGrid(g);
+    const steps = [];
+    /** @param {import("../../js/core/logic/step.js").Step} step */
+    const push = step => {
+      steps.push(step);
+      for (const [c, d] of step.eliminations) assert.notEqual(solution[c], d);
+      applyStep(g, step);
+    };
+    while (g.cands[cell] & bit(digit)) push(nextStep(g).step);
+    const removal = steps.at(-1);
+    const step = medusa.find(g, e => e.eliminations.length > 1);
+    assert.equal(step.emptied, cell, `${seed}번: 막히는 빈칸`);
+    assert.ok(!step.cells.includes(cell) && !step.digits.includes(digit));
+    push(step);
+    while (!steps.at(-1).placements.length) push(nextStep(g).step);
+    const kept = relevantSteps(steps);
+    assert.ok(kept.includes(step), `${seed}번: Medusa가 근거`);
+    assert.ok(kept.includes(removal), `${seed}번: ${removal.technique}이 빠졌다`);
+    // 남긴 단계만 따라가도 그 장면의 후보에서 같은 Medusa가 성립한다
+    const scene = buildScenes(start, kept).find(s => s.step === step);
+    const again = medusa.find({ values: start.values, cands: scene.cands }, e =>
+      step.eliminations.every(([c, d]) => e.eliminations.some(([a, b]) => a === c && b === d))
+    );
+    assert.ok(again, `${seed}번: 남긴 근거로 성립`);
+  }
 });
 
 test("다 채운 판에는 힌트가 없다", () => {
