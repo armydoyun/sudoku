@@ -278,7 +278,7 @@ const layoutOf = (/** @type {import("playwright").Page} */ page) =>
 const measureCard = (/** @type {import("playwright").Page} */ page) =>
   page.evaluate(() => {
     const card = document.querySelector("#result-card");
-    const items = [...card.querySelectorAll("p, button, .result-techniques > *")]
+    const items = [...card.querySelectorAll("p, button, .result-techniques > :not(.sr-only)")]
       .filter(e => getComputedStyle(e).visibility !== "hidden")
       .map(e => e.getBoundingClientRect())
       .filter(r => r.width && r.height);
@@ -515,7 +515,7 @@ const measureBase = async (vp, out) => {
     // 카드 안 스크롤(보이지 않는 높이)과 겹친 글·버튼 쌍
     out.resultCard = await page.evaluate(() => {
       const card = document.querySelector("#result-card");
-      const items = [...card.querySelectorAll("p, button, .result-techniques > *")]
+      const items = [...card.querySelectorAll("p, button, .result-techniques > :not(.sr-only)")]
         .map(e => e.getBoundingClientRect())
         .filter(r => r.width && r.height);
       let overlaps = 0;

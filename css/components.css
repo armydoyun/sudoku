@@ -430,8 +430,9 @@
 }
 
 @media (min-width: 760px) and (min-height: 521px) {
+  /* 상세 칸의 최소 폭: 34px 칸의 판(310px) + 안쪽 여백 + 스크롤바. 경계(760px)에서도 판이 잘리지 않는다 */
   .dialog-body.list-detail {
-    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    grid-template-columns: minmax(0, 6fr) minmax(360px, 5fr);
     column-gap: var(--space-5);
   }
 

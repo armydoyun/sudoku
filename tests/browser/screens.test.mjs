@@ -215,6 +215,44 @@ test("도감(넓은 화면): 목록 옆에서 해법을 바꿔 보고, Esc·뒤�
   await ctx.close();
 });
 
+test("목록·상세의 두 칸은 경계 폭(760px)부터 가로로 넘치지 않는다 — 보관함·완료한 퍼즐·도감", async () => {
+  const { g, last } = almostDone(4242, "easy");
+  const { ctx, page, errors } = await openApp({
+    storage: { "sudoku.current": serializeGame(g), "sudoku.library": [serializeGame(started(201, "medium", "a", 5))] },
+  });
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  await finishLast(page, g, last);
+  await page.locator("#result-home").click();
+  const overflow = root =>
+    page
+      .locator(root)
+      .evaluate(dialog =>
+        [dialog, ...dialog.querySelectorAll("*")]
+          .filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollWidth > e.clientWidth + 1)
+          .map(e => `${e.id || e.className} ${e.scrollWidth}>${e.clientWidth}`)
+      );
+  for (const [root, open, example] of [
+    ["#library", "#open-library", "#library-detail .board"],
+    ["#history", "#open-history", "#history-detail .board"],
+    ["#glossary", "#open-glossary", "#technique .technique-example .board"],
+  ]) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openHomeRow(page, open);
+    if (root === "#glossary") await page.locator('#glossary .menu-row[data-technique="naked-single"]').click();
+    await page.locator(example).waitFor();
+    for (const width of [760, 800, 860, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      assert.deepEqual(await overflow(root), [], `${root} ${width}px`);
+    }
+    await page.keyboard.press("Escape");
+    if (root === "#glossary") await page.keyboard.press("Escape");
+    await page.locator(root).waitFor({ state: "hidden" });
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 for (const [name, options] of /** @type {const} */ ([
   ["넓은 화면", {}],
   ["좁은 화면", PHONE],
