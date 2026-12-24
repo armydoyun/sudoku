@@ -71,21 +71,35 @@ body:not([data-screen="play"]) :is(.share-game, .game-menu) {
   white-space: nowrap;
 }
 
-/* 좁은 화면: 가운데 제목(난이도 · 번호)이 남은 폭만 쓰고 두 줄까지 꺾인다 → 머리글이 화면 밖으로 넓어지지 않게 */
+/* 좁은 화면: 가운데 제목이 남은 폭만 쓰고 꺾인다. 세 줄(44px 머리글에 들어가는 만큼)을 넘거나
+   번호가 칸보다 넓으면 줄임 표시 → 로고·오른쪽 버튼을 덮지 않는다. 전체 이름은 첫 화면 "이어서 하기" 카드에 있다 */
 @media (max-width: 480px) {
   .app-header {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
   .session-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    min-width: 0;
+    max-width: 100%;
+    text-overflow: ellipsis;
     font-size: var(--text-s);
     letter-spacing: normal;
     line-height: 1.15;
     white-space: normal;
+    word-break: keep-all;
+  }
+
+  /* 번호를 뺀 조각은 공백에서 꺾인다 */
+  .session-title > span:not(.num) {
+    white-space: normal;
   }
 }
 
-/* 머리글 제목은 [난이도] [No. 번호] 덩어리로만 꺾인다 */
+/* 넓은 화면의 제목 조각과 좁은 화면의 [No. 번호]는 안에서 꺾이지 않는다 */
 .session-title > span {
   white-space: nowrap;
 }
