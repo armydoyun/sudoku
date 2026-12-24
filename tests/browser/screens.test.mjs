@@ -188,7 +188,22 @@ test("도감(넓은 화면): 목록 옆에서 해법을 바꿔 보고, Esc·뒤�
   await openHomeRow(page, "#open-glossary");
   const row = id => page.locator(`#glossary [data-technique="${id}"]`).first();
   const shown = () => page.locator("#technique .technique-detail").getAttribute("data-technique");
-  for (const leave of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
+  /** 버튼으로 닫고, 다른 일이 끼기 전의 상태(닫힌 상세가 도감에 남지 않는다) */
+  const closeBy = selector => async () =>
+    assert.deepEqual(
+      await page.evaluate(async s => {
+        /** @type {HTMLElement} */ (document.querySelector(s)).click();
+        await Promise.resolve();
+        return [document.querySelectorAll("#glossary .technique-detail").length, document.activeElement?.className];
+      }, selector),
+      [0, "menu-row menu-row-stacked"]
+    );
+  for (const leave of [
+    () => page.keyboard.press("Escape"),
+    () => page.goBack(),
+    closeBy("#technique-close"),
+    closeBy("#technique .dialog-head button"),
+  ]) {
     await page.locator('#glossary .menu-row[data-technique="full-house"]').click();
     await page.locator("#glossary #technique .technique-example .board").waitFor();
     // 상세를 연 채 목록에서 다른 해법으로

@@ -126,20 +126,7 @@ export const openTechnique = (dialog, { id, practiced, progress, onPractice, ret
   watching.abort();
   watching = new AbortController();
   const { signal } = watching;
-  // 도감의 상세 칸에서 닫을 때: 닫자마자 정리해, 도감에 닫힌 상세(같은 해법의 표시)가 잠깐이라도 남지 않게 한다
-  if (pane)
-    dialog.addEventListener(
-      "cancel",
-      e => {
-        if (e.target !== dialog) return;
-        e.preventDefault();
-        dialog.close();
-        cleanUp();
-      },
-      { signal }
-    );
   const cleanUp = () => {
-    if (signal.aborted) return;
     watching.abort();
     // 예제 판(.cell)을 남기지 않는다: 같은 화면의 다른 판과 칸 선택자가 겹치지 않게
     dialog.replaceChildren();
@@ -149,7 +136,11 @@ export const openTechnique = (dialog, { id, practiced, progress, onPractice, ret
     pane?.onClose();
     if (opener?.isConnected) opener.focus({ preventScroll: true });
   };
-  dialog.addEventListener("close", cleanUp, { signal });
+  // close 이벤트는 닫힌 뒤 따로 온다 → 그 사이 도감에 닫힌 상세(같은 해법의 표시)가 남는다.
+  // 어떻게 닫든(버튼·Esc·뒤로가기·도감 닫기) open이 빠지자마자 정리한다
+  const closing = new MutationObserver(() => !dialog.open && cleanUp());
+  closing.observe(dialog, { attributeFilter: ["open"] });
+  signal.addEventListener("abort", () => closing.disconnect(), { once: true });
   const heading = /** @type {HTMLElement} */ (dialog.querySelector(".dialog-title"));
   heading.tabIndex = -1;
   heading.setAttribute("autofocus", "");
