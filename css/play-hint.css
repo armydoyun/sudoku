@@ -530,7 +530,7 @@
   margin: 0;
 }
 
-/* 설명 카드 자리: 입력 영역 위에 겹쳐 둔다 — 넓은 화면은 오른쪽 칸의 키보드 안내 자리, 좁은 화면은 숫자 패드 자리.
+/* 설명 카드 자리: 입력 영역 위에 겹쳐 둔다 — 넓은 화면은 오른쪽 칸의 키보드 안내 자리, 좁은 화면은 판 바로 아래.
    자리 자체는 높이 0(앞뒤 간격도 지운다)이라 카드가 없을 때 배치가 그대로다. 설명 칸 높이는 js가 맞춘다(layoutHint) */
 .hint-dock {
   position: relative;
@@ -541,8 +541,18 @@
   margin-block-end: calc(-1 * var(--space-4));
 }
 
+/* 좁은 화면 자리: 흐름에서 빼 위에 겹친다(격자 칸도 간격도 차지하지 않는다) */
 .hint-dock-pad {
-  margin-block-end: calc(-1 * var(--space-3));
+  position: absolute;
+  inset-inline: 0;
+}
+
+/* 좁은 화면 카드는 판 아래 입력 영역 높이 안에 들도록 안쪽 여백을 한 단계 줄인다(힌트 칸이 그 아래에 있다) */
+@media (max-width: 680px) {
+  .hint-dock-pad > .hint-card {
+    gap: var(--space-1);
+    padding: var(--space-2);
+  }
 }
 
 .hint-dock > .hint-card {
