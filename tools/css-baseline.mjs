@@ -279,6 +279,7 @@ if (args.includes("--browser")) {
     await page.keyboard.press("N");
     await page.keyboard.press(String(solution[second]));
     await page.keyboard.press("N");
+    await page.locator("#open-game-menu").click();
     await page.locator("#print-game").click();
     const dialog = page.getByRole("dialog", { name: "퍼즐 인쇄" });
     await dialog.getByRole("button", { name: "풀던 상태" }).click();

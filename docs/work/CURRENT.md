@@ -3,6 +3,10 @@
 - [CI-01 — 브라우저 CI 병렬 분할](CI-01.md) · 별도 작업 기록
 - [CI-02 — 브라우저 시험 수동 진단](CI-02.md) · 별도 작업 기록
 
+## UI 개편 · UI-03B 풀이 도구 창 분리 (현행 UI 작업)
+
+UI-03A(게임 화면 배치)는 [#166](https://github.com/armydoyun/sudoku/pull/166)으로 병합 `043adcd`. UI-03B(풀이 도구 창을 "풀이 도구"와 "이 판"으로 분리, 681~752px 가로 넘침 수정)는 [Draft #167](https://github.com/armydoyun/sudoku/pull/167)에서 진행 — Ready 전환·병합은 사용자. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-03B.
+
 ## SAVE-02 · 한 번에 한 탭만 저장 (현행 SAVE 작업)
 
 [설계](../SAVE_02_SINGLE_TAB_BLUEPRINT.md) 승인(2026-12-23). 구현 [#163 병합](https://github.com/armydoyun/sudoku/pull/163) `6e9192a`, 조율자 검토 PASS, main CI(재실행 1회)·Pages 성공. 닫기 직전 흐른 시간 손실은 수용(설계 10절). 남은 확인: 실제 휴대폰·Safari에서 두 탭 오가기. 남은 한계는 설계 6절.
