@@ -1,7 +1,7 @@
-// 풀이 도구 창의 명령 실행(AICO-04E E3): 창을 연 그 판(g)에 대해 "창 닫기 → Game 변경 → 저장 → 안내 → render" 같은 순서를 한 곳에 둔다.
-// 창을 짜는 일(구역·제목·글·버튼 배치)은 js/ui/game.js `openTools`가 그대로 하고 — UI-03 Workbench가 도구를 다시 분류할 자리 — 버튼은 아래 명령 하나만 부른다.
+// "풀이 도구"·"이 판" 창의 명령 실행(AICO-04E E3, UI-03B): 창을 연 그 판(g)에 대해 "창 닫기 → Game 변경 → 저장 → 안내 → render" 같은 순서를 한 곳에 둔다.
+// 창을 짜는 일(구역·제목·글·버튼 배치)은 js/ui/game.js `openTools`·`openGameMenu`가 하고, 버튼은 아래 명령 하나만 부른다(창마다 닫기만 다르다).
 // 이 모듈은 화면 상태를 갖지 않는다. 판 변경은 core 함수, 저장·안내·render·새 판 명령은 부르는 쪽이 넘긴 좁은 콜백이다.
-// 풀이 도구는 시계를 멈추지 않는다(js/ui/browser-lifecycle.js SOLVING_DIALOGS) — 여기서는 시계를 건드리지 않는다.
+// 시계는 여기서 건드리지 않는다: 풀이 도구는 흐르고 "이 판"은 관리 창이라 멈춘다(js/ui/browser-lifecycle.js SOLVING_DIALOGS).
 import {
   clearAllColors,
   clearAllNotes,

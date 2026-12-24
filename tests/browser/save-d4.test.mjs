@@ -285,7 +285,7 @@ test("legacy: 공유 링크로 바로 판 생성(Worker), Worker 안에서는 �
 async function assertHoldScreen(page) {
   await page.locator('body[data-screen="hold"]').waitFor();
   assert.equal(await page.locator("#mode-list .menu-row").count(), 0, "main.js를 조립하지 않았다(첫 화면 목록 없음)");
-  for (const id of ["menu", "stage", "open-settings", "open-help", "share-game", "print-game"])
+  for (const id of ["menu", "stage", "open-settings", "open-help", "share-game", "open-game-menu"])
     assert.equal(await page.locator(`#${id}`).isVisible(), false, id);
   assert.equal(await page.locator("#go-home").evaluate(b => /** @type {HTMLElement} */ (b).inert), true);
   assert.equal(await page.locator("#start-panel").isVisible(), true);
@@ -896,7 +896,7 @@ async function assertHalted(page, where) {
   assert.equal(await page.locator("#start-panel").getAttribute("data-hold-reason"), `assembly-${where}`);
   assert.equal(await page.evaluate(() => document.body.dataset.halted), where);
   assert.match(await page.locator("#start-panel").innerText(), ASSEMBLY_TITLE);
-  for (const id of ["menu", "stage", "open-settings", "open-help", "share-game", "print-game", "open-records"])
+  for (const id of ["menu", "stage", "open-settings", "open-help", "share-game", "open-game-menu", "open-records"])
     assert.equal(await page.locator(`#${id}`).isVisible(), false, id);
   assert.equal(await page.locator("#go-home").evaluate(b => /** @type {HTMLElement} */ (b).inert), true);
   // 저장 상태 창은 한 벌: 요소 하나, 열면 조립 실패 안내와 복구·다시 열기뿐(옛 창의 다시 저장·인수·백업·재확인 없음)

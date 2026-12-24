@@ -18,6 +18,18 @@
   width: min(1120px, 100%);
 }
 
+/* 두 열은 판(472) + 간격(24) + 오른쪽 열(240) = 736px이 있어야 다 들어간다. 그보다 좁은 681px 이상에서는
+   모자라는 만큼 칸을 줄인다(752 = 736 + 세로 스크롤바 16). 753px부터와 한 열(680px 이하)의 판 크기는 그대로다 */
+@media (min-width: 681px) and (max-width: 752px) {
+  .stage:not(.is-editing) {
+    --cell-size: min(
+      52px,
+      calc((100vw - 2 * var(--space-4) - var(--side-width) - var(--space-5) - 2 * var(--board-border)) / 9)
+    );
+    --board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+  }
+}
+
 @media (max-width: 680px) {
   .stage {
     grid-template-columns: var(--board-size);

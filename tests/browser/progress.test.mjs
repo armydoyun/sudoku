@@ -67,6 +67,111 @@ const head = page => page.locator(".cell.is-head").getAttribute("data-index").th
 const pressed = (page, id) => page.locator(`#${id}`).getAttribute("aria-pressed");
 const hud = page => page.locator("#hud-time").textContent();
 
+test("이 판 창(UI-03B): 관리 창이라 시계가 멈추고 판을 가리며, 닫으면 연 버튼으로 돌아온다. 일시정지·힌트 중에는 인쇄만", async () => {
+  const { ctx, page, errors } = await openApp({ clock: "2026-12-07T10:00:00+09:00" });
+  try {
+    await openPuzzle(page, 4242, "medium");
+    const opener = page.locator("#open-game-menu");
+    const menu = page.locator("#game-menu");
+    const ACTIONS = [
+      "restart-puzzle",
+      "other-puzzle",
+      "archive-puzzle",
+      "favorite-puzzle",
+      "copy-puzzle",
+      "copy-board",
+    ];
+    const enabled = () =>
+      menu.evaluate((d, ids) => [...ids, "discard-puzzle"].filter(id => !d.querySelector(`#${id}`).disabled), ACTIONS);
+    const openMenu = async () => {
+      await opener.click();
+      await page.locator("#game-menu[open]").waitFor();
+    };
+    const closed = () => page.locator("#game-menu[open]").waitFor({ state: "detached" });
+    const focused = () => page.evaluate(() => document.activeElement?.id);
+
+    await page.clock.runFor(5_000);
+    await openMenu();
+    assert.equal((await enabled()).length, ACTIONS.length + 1, "푸는 중에는 모두 누를 수 있다");
+    assert.equal(await page.locator("#game-menu-blocked").count(), 0);
+    assert.equal(await page.locator("#board").getAttribute("aria-hidden"), "true", "관리 창 동안 판을 가린다");
+    await page.clock.runFor(20_000);
+    await page.keyboard.press("Escape");
+    await closed();
+    assert.equal(await focused(), "open-game-menu", "Esc 뒤 연 버튼으로");
+    assert.equal(await page.locator("#board").getAttribute("aria-hidden"), null);
+    await page.clock.runFor(1_000);
+    assert.equal(await hud(page), "00:06", "창이 열린 시간은 풀이 시간에 들지 않는다");
+
+    // 뒤로가기로도 닫히고 포커스가 돌아온다
+    await openMenu();
+    await page.goBack();
+    await closed();
+    assert.equal(await focused(), "open-game-menu", "뒤로가기 뒤 연 버튼으로");
+    assert.equal(await page.locator("body").getAttribute("data-screen"), "play");
+
+    // 인쇄: 이 판 창을 닫고 인쇄 창을 연다. 닫으면 머리글 버튼으로
+    await openMenu();
+    await page.locator("#print-game").click();
+    await page.locator("#print-dialog[open]").waitFor();
+    assert.equal(await page.locator("#game-menu").evaluate(d => d.open), false);
+    await page.keyboard.press("Escape");
+    await page.locator("#print-dialog[open]").waitFor({ state: "detached" });
+    assert.equal(await focused(), "open-game-menu", "인쇄 창을 닫으면 연 버튼으로");
+
+    // 일시정지·힌트 중에는 관리 명령이 새로 실행 가능해지지 않는다(이유 표시), 인쇄는 그대로
+    for (const [key, reason, restore] of [
+      ["p", /일시정지 중에는 인쇄만/, "p"],
+      ["h", /힌트를 보는 동안은 인쇄만/, "Escape"],
+    ]) {
+      await page.keyboard.press(key);
+      if (key === "h") await waitHint(page);
+      await openMenu();
+      assert.deepEqual(await enabled(), [], `${key}: 관리 명령은 모두 꺼짐`);
+      assert.match((await page.locator("#game-menu-blocked").textContent()) ?? "", reason);
+      assert.equal(await page.locator("#print-game").isEnabled(), true, `${key}: 인쇄는 남는다`);
+      await page.keyboard.press("Escape");
+      await closed();
+      await page.keyboard.press(restore);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("이 판 창(UI-03B): 다 푼 판에서는 인쇄만, 직접 입력 중에는 머리글 버튼이 숨는다", async () => {
+  const made = createGame(4242, "easy");
+  const last = made.puzzle.flatMap((d, i) => (d ? [] : [i])).at(-1);
+  made.board = made.solution.slice();
+  made.board[last] = 0;
+  const { ctx, page, errors } = await openApp({ storage: { "sudoku.current": serializeGame(made) } });
+  try {
+    await page.locator("#continue-game").click();
+    await waitBoard(page);
+    await cell(page, last).click();
+    await page.keyboard.press(String(made.solution[last]));
+    await page.locator("#result-card:not([hidden])").waitFor();
+    await page.locator("#open-game-menu").click();
+    await page.locator("#game-menu[open]").waitFor();
+    assert.equal(
+      await page.locator("#game-menu button:not(:disabled) .btn-label").allTextContents().then(String),
+      "인쇄,닫기"
+    );
+    assert.match((await page.locator("#game-menu-blocked").textContent()) ?? "", /끝난 판에서는 인쇄만/);
+    await page.keyboard.press("Escape");
+
+    await toMenu(page);
+    await page.locator('#open-tabs button[data-value="custom"]').click();
+    await page.locator("#open-editor").click();
+    await page.locator("#edit-check").waitFor();
+    assert.equal(await page.locator("#open-game-menu").isVisible(), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("탐색 맥락(4-1, U06): 판마다 선택·모드·강조를 기억해 새로고침·보관함 왕복 뒤에도 그대로 — 손상된 맥락은 첫 빈칸", async () => {
   const { ctx, page, errors } = await openApp();
   try {

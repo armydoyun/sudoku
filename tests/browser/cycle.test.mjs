@@ -65,6 +65,11 @@ const openTools = async page => {
   await page.locator("#open-play-tools").click();
   await page.locator("#play-tools[open]").waitFor();
 };
+/** "이 판" 창: 처음부터·다른 판·보관·삭제 */
+const openMenu = async page => {
+  await page.locator("#open-game-menu").click();
+  await page.locator("#game-menu[open]").waitFor();
+};
 const solveAll = async (page, made) => {
   for (let i = 0; i < 81; i++) {
     if (made.puzzle[i] || (await cell(page, i).textContent()) === String(made.solution[i])) continue;
@@ -126,7 +131,7 @@ test("같은 판 처음부터(4-3): 확인 후 새 시도·원본 그대로·연
   });
   await openContinue(page);
   assert.equal(await cell(page, at).textContent(), String(g.solution[at]));
-  await openTools(page);
+  await openMenu(page);
   const restart = page.locator("#restart-puzzle");
   await restart.click();
   assert.equal(await restart.getAttribute("data-armed"), "1", "진행이 있으면 한 번 더 눌러야 한다");
@@ -155,7 +160,7 @@ test("분석만 한 판을 다시 시작하거나 지워도 연속 완료는 그
     storage: { "sudoku.current": serializeGame(analysed), "sudoku.records": recordsOf(1, 2) },
   });
   await openContinue(page);
-  await openTools(page);
+  await openMenu(page);
   await press(page.locator("#restart-puzzle"));
   await until(page, "sudoku.current", v => v.attemptId !== "analysed");
   assert.equal((await read(page, "sudoku.records")).streak.current, 2, "분석만 한 판은 연속을 끊지 않는다");
@@ -166,7 +171,7 @@ test("분석만 한 판을 다시 시작하거나 지워도 연속 완료는 그
     storage: { "sudoku.current": serializeGame(custom), "sudoku.records": recordsOf(1, 2) },
   });
   await openContinue(second.page);
-  await openTools(second.page);
+  await openMenu(second.page);
   await press(second.page.locator("#discard-puzzle"));
   await second.page.locator('body[data-screen="menu"]').waitFor();
   await until(second.page, "sudoku.current", v => v === null);
@@ -188,7 +193,7 @@ test("U02: 일일 퍼즐 → 다른 판(일반) → 메뉴 → 일일 재개: �
   await page.keyboard.press(String(made.solution[at]));
   await until(page, "sudoku.current", v => v.board.replace(/0/g, "").length > 0 && v.history.length === 1);
   const dailyAttempt = (await read(page, "sudoku.current")).attemptId;
-  await openTools(page);
+  await openMenu(page);
   assert.equal(
     await page.locator("#other-puzzle .btn-label").textContent(),
     "일반 퍼즐로 바꾸기",
@@ -228,7 +233,7 @@ test("새 판을 못 만들면 풀던 판이 그대로이고 알림이 뜬다(4-
   const { g, at } = touched(4242, "easy", "keep-1");
   const { ctx, page } = await openApp({ storage: { "sudoku.current": serializeGame(g) }, init: failingWorker });
   await openContinue(page);
-  await openTools(page);
+  await openMenu(page);
   await page.locator("#other-puzzle").click();
   await page.locator("#hint-feedback", { hasText: "새 퍼즐을 만들지 못했어요" }).waitFor();
   assert.equal(await page.locator("body").getAttribute("data-screen"), "play");
@@ -306,7 +311,7 @@ test("보관하고 메뉴로 · 삭제하고 메뉴로(4-3): 보관은 확인 �
     storage: { "sudoku.current": serializeGame(g), "sudoku.records": recordsOf(1, 3) },
   });
   await openContinue(page);
-  await openTools(page);
+  await openMenu(page);
   await page.locator("#archive-puzzle").click();
   await page.locator('body[data-screen="menu"]').waitFor();
   const kept = await read(page, "sudoku.current");
@@ -314,7 +319,7 @@ test("보관하고 메뉴로 · 삭제하고 메뉴로(4-3): 보관은 확인 �
   assert.ok(kept.lastPlayedAt > 0, "보관하면 마지막 플레이 시각이 적힌다");
   assert.equal((await read(page, "sudoku.records")).streak.current, 3, "보관은 연속 완료를 끊지 않는다");
   await openContinue(page);
-  await openTools(page);
+  await openMenu(page);
   await page.locator("#discard-puzzle").click();
   assert.notEqual(await read(page, "sudoku.current"), null, "한 번 누르는 것만으로는 지우지 않는다");
   await page.locator("#discard-puzzle").click();
@@ -746,6 +751,9 @@ for (const [viewport, mobile] of [
     await openContinue(page);
     await openTools(page);
     assert.deepEqual(await audit(), [], "풀이 도구");
+    await page.keyboard.press("Escape");
+    await openMenu(page);
+    assert.deepEqual(await audit(), [], "이 판");
     await page.keyboard.press("Escape");
     await cell(page, last).click();
     await page.keyboard.press(String(g.solution[last]));

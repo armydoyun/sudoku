@@ -224,6 +224,7 @@ const game = mountGame({
     };
   },
   onHome: () => showMenu(),
+  onPrint: () => printCurrent(),
   onNext: g => {
     // 단계별 코스: 다음 단계로, 마지막 단계 다음은 메뉴
     if (courseStep !== null && isCourseGame(courseStep, g)) {
@@ -663,7 +664,8 @@ $("share-game").addEventListener("click", () => {
   if (g) shareGame(g, `Sudoku ${puzzleName(g)} — 같은 판을 풀어 보세요.`);
 });
 const printDialog = /** @type {HTMLDialogElement} */ ($("print-dialog"));
-$("print-game").addEventListener("click", () => {
+/** "이 판" 창의 인쇄: 지금 판(직접 입력 중이면 없음) */
+const printCurrent = () => {
   const g = game.printable;
   if (!g) return;
   openPrint(printDialog, {
@@ -674,7 +676,7 @@ $("print-game").addEventListener("click", () => {
       view: { autoClear: session.settings().autoClearNotes, autoCandidates: session.settings().autoCandidates },
     },
   });
-});
+};
 $("open-worksheet").addEventListener("click", () => openPrint(printDialog, { nextSeed: randomSeed }));
 // 결과 카드 공유: 기록과 링크
 game.onShareResult(() => {

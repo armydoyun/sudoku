@@ -209,7 +209,7 @@ body.is-editing .stage.is-editing > .stage-side > :is(.key-guide, .hint-dock-sid
 }
 
 /* 편집 중에는 공유할 판이 아직 없다 */
-body.is-editing :is(.share-game, .print-game) {
+body.is-editing :is(.share-game, .game-menu) {
   visibility: hidden;
 }
 

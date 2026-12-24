@@ -345,10 +345,10 @@ async function actionMatrix(page, idb, rows) {
     await page.locator("#library-list [data-puzzle]").first().click();
     await page.locator("body[data-screen='play']").waitFor();
   });
-  await pick("open-tools", "#open-play-tools");
+  await pick("open-game-menu", "#open-game-menu");
   await pick("favorite", "#favorite-puzzle");
-  if (await page.locator("#play-tools[open]").count()) await page.keyboard.press("Escape");
-  await pick("open-tools", "#open-play-tools");
+  if (await page.locator("#game-menu[open]").count()) await page.keyboard.press("Escape");
+  await pick("open-game-menu", "#open-game-menu");
   await run("archive", async () => {
     await click(page, "#archive-puzzle");
     await page.locator("body[data-screen='menu']").waitFor();

@@ -266,6 +266,16 @@ for (const vp of VIEWPORTS) {
     });
     await shot(page, `tools-${vp.id}`);
     await page.keyboard.press("Escape");
+    // 4-1) "이 판" 대화상자(UI-03B)
+    await page.locator("#open-game-menu").click();
+    await page.locator("#game-menu[open]").waitFor();
+    out.gameMenu = await measureControls(page, "#game-menu");
+    out.gameMenuOverflow = await page.evaluate(() => {
+      const b = document.querySelector("#game-menu .dialog-body");
+      return b ? b.scrollHeight - b.clientHeight : null;
+    });
+    await shot(page, `menu-${vp.id}`);
+    await page.keyboard.press("Escape");
     // 5) 설정·기록 (IA-06/07)
     await page.locator("#open-settings").click();
     out.settings = await measureControls(page, "#settings");
