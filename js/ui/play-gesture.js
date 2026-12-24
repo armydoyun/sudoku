@@ -1,5 +1,5 @@
 // 판 위 포인터 제스처와 키 해석(AICO-04D D2). 한 번 누르고 떼는 동안만 사는 상태의 단일 소유자:
-// 끌어서 여러 칸 고르기(drag), 누른 뒤 따라오는 click 한 번 막기(suppressClick), 숫자 우선 빈칸 두 번째 탭(tap),
+// 끌어서 여러 칸 고르기(drag), 누른 뒤 따라오는 click 한 번 막기(pressed·suppressClick), 숫자 우선 빈칸 두 번째 탭(tap),
 // 마지막으로 판을 누른 포인터 종류(pointer). 선택 변경·render·포커스·입력은 부르는 쪽(js/ui/game.js)이 쥐고,
 // 여기서는 제스처가 언제 시작·이어짐·끝·취소되는지만 정한다. 탐색 상태(js/ui/play-view.js)·힌트 상태는 갖지 않는다.
 // 판 칸(.cell)을 만들고 칸마다 pointerdown·click·contextmenu·dblclick을 다는 일은 game.js에 남는다(설계서 §1의 단일 예외).
@@ -48,11 +48,27 @@ export const createGestures = ({ board, view, cellAt, blocked, extend, release }
   /** @type {null | { pointerId: number, start: number, moved: boolean, toggleOff: boolean }} */
   let drag = null;
   let suppressClick = false;
+  /**
+   * 이미 선택을 바꾼 누름(pointerId → 칸) 가운데 click이 아직 오지 않은 것. 터치의 click은 손을 뗀 뒤 다른 작업(task)으로
+   * 오므로 틱으로는 짝을 맞출 수 없다 — 얼마나 늦든, 그사이 다른 칸을 눌렀든 누른 포인터로 가린다
+   * @type {Map<number, number>}
+   */
+  const pressed = new Map();
+  /**
+   * 이미 처리한 누름의 click인가(찾으면 그 누름을 잊는다). 포인터 없이 온 click(보조 기술·키보드·코드: detail 0이거나
+   * pointerId -1)은 아니다. click에 pointerId가 없는 브라우저(MouseEvent)에서는 누른 칸으로 가린다
+   * @param {MouseEvent} e @param {number} cell
+   */
+  const takePressed = (e, cell) => {
+    if (e.detail === 0) return false;
+    const id = /** @type {Partial<PointerEvent>} */ (e).pointerId ?? [...pressed].find(([, at]) => at === cell)?.[0];
+    return id !== undefined && pressed.delete(id);
+  };
   /** @type {Tap | null} */
   let tap = null;
   /** 마지막으로 판을 누른 포인터 종류(mouse·pen·touch): 칸 옆 숫자판은 마우스에서만 */
   let pointer = "";
-  /** 누름 뒤 따라오는 click(같은 틱 안)까지만 막는다 */
+  /** 포인터를 알 수 없는 click은 누름과 같은 틱 안까지만 막는다(포인터의 click은 pressed로 가린다) */
   const unsuppressSoon = () => {
     setTimeout(() => {
       suppressClick = false;
@@ -93,7 +109,10 @@ export const createGestures = ({ board, view, cellAt, blocked, extend, release }
     if (e.timeStamp - tap.time >= TAP_MS || cellAt(e.clientX, e.clientY) !== tap.cell) tap = null;
     else tap.released = true;
   });
-  view.addEventListener("pointercancel", () => (tap = null));
+  view.addEventListener("pointercancel", ev => {
+    tap = null;
+    pressed.delete(/** @type {PointerEvent} */ (ev).pointerId); // 취소된 누름에는 click이 오지 않는다
+  });
   view.addEventListener("blur", () => (tap = null));
 
   return {
@@ -108,6 +127,7 @@ export const createGestures = ({ board, view, cellAt, blocked, extend, release }
     down(e) {
       pointer = e.pointerType;
       tap = null;
+      pressed.delete(e.pointerId);
     },
     /**
      * 칸을 눌러 선택을 바꾼 뒤: 따라올 click 한 번을 막고, 끌 수 있으면 끌기를 시작하고(못 끌면 다음 틱에 막기를 푼다),
@@ -129,15 +149,18 @@ export const createGestures = ({ board, view, cellAt, blocked, extend, release }
           released: false,
         };
       suppressClick = true;
+      pressed.set(e.pointerId, cell);
       drag = o.drag ? { pointerId: e.pointerId, start: cell, moved: false, toggleOff: o.toggleOff } : null;
       if (!o.drag) unsuppressSoon();
     },
     /**
      * 칸 click: 기억한 탭과 click 막기를 꺼내고 둘 다 비운다(click 뒤에는 늘 비어 있다)
+     * @param {MouseEvent} [e] @param {number} [cell] 누름과 짝을 맞출 click과 그 칸
      * @returns {{ tap: Tap | null, suppressed: boolean }}
      */
-    click() {
-      const out = { tap, suppressed: suppressClick };
+    click(e, cell = -1) {
+      const handled = e ? takePressed(e, cell) : false;
+      const out = { tap, suppressed: handled || suppressClick };
       tap = null;
       suppressClick = false;
       return out;

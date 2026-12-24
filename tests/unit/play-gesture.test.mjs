@@ -164,6 +164,53 @@ test("터치(끌기 없음): 끌지 않고, 같은 틱의 click만 막는다", a
   assert.equal(g.pointer, "pen");
 });
 
+test("늦은 click: 떼고 여러 틱 뒤에 와도 누른 포인터의 click이면 한 번 막는다 — 그사이 다른 칸을 눌러도 각자 짝을 찾는다", async () => {
+  const { view, g, press } = setup();
+  const touch = (/** @type {number} */ pointerId) => ({ pointerId, pointerType: "touch" });
+  const click = (/** @type {number} */ cell, props = {}) =>
+    g.click(ev("click", { detail: 1, ...props }), cell).suppressed;
+  for (const drag of [true, false]) {
+    press(2, { drag }, touch(11));
+    view.dispatchEvent(ev("pointerup", touch(11)));
+    await tick(5);
+    assert.equal(click(2, touch(11)), true, `늦은 click(drag=${drag})`);
+    assert.equal(click(2, touch(11)), false, "한 누름에 한 번만");
+  }
+  // 빠른 연속 탭: 첫 click이 둘째 누름 뒤에 온다. 둘째 click도 늦는다
+  press(2, {}, touch(12));
+  view.dispatchEvent(ev("pointerup", touch(12)));
+  press(3, {}, touch(13));
+  assert.equal(click(2, touch(12)), true);
+  view.dispatchEvent(ev("pointerup", touch(13)));
+  await tick(5);
+  assert.equal(click(3, touch(13)), true);
+  // click에 pointerId가 없는 브라우저(MouseEvent)는 누른 칸으로
+  press(4, {}, touch(14));
+  view.dispatchEvent(ev("pointerup", touch(14)));
+  await tick(5);
+  assert.equal(click(5, { pointerId: undefined }), false, "누르지 않은 칸");
+  assert.equal(click(4, { pointerId: undefined }), true);
+});
+
+test("포인터 없이 온 click(보조 기술·키보드)과 처리하지 않은 누름의 click은 막지 않는다 — click이 오지 않은 누름이 남아 있어도", async () => {
+  const { view, g, press } = setup();
+  const click = (/** @type {Record<string, unknown>} */ props) => g.click(ev("click", props), 2).suppressed;
+  press(2, { drag: false }, { pointerId: 21, pointerType: "touch" }); // 길게 누르기: click이 오지 않는다
+  await tick(5);
+  assert.equal(click({ detail: 0, pointerId: -1, pointerType: "" }), false, "키보드·element.click()");
+  assert.equal(click({ detail: 1, pointerId: -1, pointerType: "" }), false, "detail이 있는 보조 기술 click");
+  assert.equal(click({ detail: 0, pointerId: undefined }), false, "MouseEvent로 만든 click");
+  // 취소된 누름은 잊는다
+  view.dispatchEvent(ev("pointercancel", { pointerId: 21 }));
+  assert.equal(click({ detail: 1, pointerId: 21, pointerType: "touch" }), false);
+  // 같은 포인터(마우스)로 다시 눌렀지만 판이 막혀 처리하지 않았다(down만, press 없음)
+  press(2);
+  view.dispatchEvent(ev("pointerup"));
+  await tick(5);
+  g.down(ev("pointerdown"));
+  assert.equal(click({ detail: 1 }), false);
+});
+
 test("숫자 우선 탭: 같은 칸에서 시간·움직임 안에 떼야 released, 취소·창 떠남·새 누름·오른쪽 클릭은 잊는다", () => {
   const { view, env, g, press } = setup();
   const tapAt = (/** @type {Record<string, unknown>} */ up, before = () => {}) => {
