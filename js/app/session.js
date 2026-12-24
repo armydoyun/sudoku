@@ -513,15 +513,38 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   };
 
   /**
+   * 보관함에 남은, 방금 처음부터 다시 한 시도의 옛 사본을 지운다. 보관함에서 연 판의 전환이 용량 때문에 거절되면 메모리로 열고 현재 칸만
+   * 저장하므로 같은 시도가 두 곳에 남는데, 다시 시작이 새 시도 ID를 붙이면 완료·삭제가 그 사본을 알아보지 못한다.
+   * 키 하나를 줄여 쓰므로(저널 없음) 가득 찬 저장소에서도 된다. 다른 원소는 저장된 값 그대로 두고, 읽을 수 없는 보관함은 건드리지 않는다
+   * @param {string} key @param {string | undefined} attemptId 그만둔 시도
+   */
+  const dropAbandonedCopy = async (key, attemptId) => {
+    const { result, value } = await store.transaction(read => {
+      const stored = read(KEYS.library).value;
+      if (leaving || !Array.isArray(stored)) return null;
+      const rest = stored.filter(raw => {
+        const copy = restoreStored(raw, KEYS.library, false);
+        return !copy || copy.attemptId !== attemptId || linkHash(copy) !== key;
+      });
+      if (rest.length === stored.length) return null;
+      return { writes: { [KEYS.library]: rest.length ? rest : null }, value: true };
+    });
+    if (result === "ok" && value) library = new Map([...library].filter(([, g]) => g.attemptId !== attemptId));
+  };
+
+  /**
    * 같은 판을 처음부터: 원본 격자로 새 시도를 만든다(시간·실수·힌트·메모·색·되돌리기·체크포인트·탐색 맥락을 처음으로).
    * 값·메모를 손댄 일반·일일 판은 연속 완료도 끊긴다(§6-3) — 새 판의 저장과 기록은 같은 전환 하나로 쓴다.
-   * 쓰지 못하면(거절·충돌) 판은 그대로이고 false
+   * 쓰지 못하면(거절·충돌) 판은 그대로이고 false. 보관함에 이 시도의 옛 사본이 있으면 그 뒤에 지운다(못 지워도 다시 시작은 된 것이다)
    * @param {Game} g
    * @returns {Promise<boolean>}
    */
   const restartPuzzle = async g => {
     const next = restoreGame(serializeGame(g), LEVELS);
     if (!next || g.practice || saved !== g) return false;
+    const key = linkHash(g);
+    const abandoned = g.attemptId;
+    const copied = store.kind !== "idb" && library.get(key)?.attemptId === abandoned;
     restartGame(next);
     next.attemptId = newAttemptId();
     stampPlayed(next);
@@ -545,7 +568,9 @@ export const createSession = ({ store, persistence, slots, completion }) => {
         return true;
       }
     );
-    return result === "ok" && Boolean(value);
+    if (result !== "ok" || !value) return false;
+    if (copied) await dropAbandonedCopy(key, abandoned);
+    return true;
   };
 
   /**
