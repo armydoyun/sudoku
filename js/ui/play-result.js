@@ -3,7 +3,7 @@
 // 여기는 그 사이에 끼는 "카드에 무엇을 쓰나"와 "새 판을 요청하는 동안 버튼을 잠그나"만 맡는다 — Game·시계·저장은 모른다.
 import { button, dropdown } from "./components.js";
 import { RESULT_EXTRAS, nextLabelOf } from "../core/ledger.js";
-import { byId as $ } from "./dom.js";
+import { byId as $, el } from "./dom.js";
 import { formatTime } from "../core/time.js";
 import { DIFFICULTY_ORDER, levelName } from "./puzzle-names.js";
 import { TIER_NAMES } from "../core/logic/index.js";
@@ -19,6 +19,27 @@ import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
  *   duplicate?: boolean,
  * }} WinResult
  */
+
+/** @typedef {"quiz" | "glossary" | "course" | "tutorial"} LearningScreen */
+
+/** 돌아갈 학습 화면과 그 버튼 이름 @type {Readonly<Record<LearningScreen, string>>} */
+const BACK_LABEL = Object.freeze({
+  quiz: "퀴즈로 돌아가기",
+  glossary: "해법 상세로",
+  course: "코스 목록으로",
+  tutorial: "배우기 목록으로",
+});
+
+/**
+ * 이 판을 연 학습 화면. 코스의 자유 연습은 주 버튼이 이미 "코스 목록으로"라 따로 두지 않는다. 출처 없는 연습은 null
+ * @param {import("../core/ledger.js").CompletionSource} source
+ * @returns {LearningScreen | null}
+ */
+const learningScreen = ({ kind, origin, free }) => {
+  if (kind === "course") return free ? null : "course";
+  if (kind === "tutorial") return "tutorial";
+  return origin?.kind === "quiz" || origin?.kind === "glossary" ? origin.kind : null;
+};
 
 /**
  * 풀이기가 쓴 해법을 어려운 것부터(등급 → 점수, 둘 다 같으면 먼저 쓴 것부터). 모르는 해법 ID는 뺀다
@@ -71,7 +92,8 @@ export const renderTechniques = (container, counts, onOpen) => {
   }
   container.append("풀이기가 사용한 해법: ");
   hard.slice(0, 5).forEach(({ id, t, n }, k) => {
-    if (k) container.append(" · ");
+    // 버튼 사이는 간격으로 나누고, 이어 읽을 때만 구분 글자를 둔다
+    if (k) container.append(el("span", { class: "sr-only", text: " · " }));
     container.append(
       button({
         label: `${t.name} ${n}번`,
@@ -96,7 +118,7 @@ export const renderTechniques = (container, counts, onOpen) => {
  *     isFavorite: (game: Game) => boolean,
  *     favorite: (game: Game, on: boolean) => Promise<"ok" | "full" | "failed">,
  *     calendar: () => void,
- *     back: (origin: import("../core/learning.js").LearningOrigin, technique: string | null) => void,
+ *     back: (from: LearningScreen, technique: string | null) => void,
  *     technique: (id: string) => void,
  *   },
  * }} o hasGame: 지금 풀 판이 있는가(읽기) · result: mountGame이 받은 결과 행동 그대로
@@ -106,6 +128,8 @@ export const createResultCard = ({ announce, hasGame, result }) => {
   const share = /** @type {HTMLButtonElement} */ ($("result-share"));
   const next = $("result-next");
   const extra = $("result-extra");
+  const more = $("result-more-slot");
+  const detail = $("result-detail");
   const status = $("result-status");
   /** 결과 카드의 새 판 요청이 진행 중이다(연타해도 한 번만 — 설계 §6-2) */
   let busy = false;
@@ -156,7 +180,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
 
   /**
    * 결과 카드의 보조 행동(설계 §6-2): 난이도 바꿔 풀기 · 달력 · 같은 판 다시 · 즐겨찾기 · (오답 횟수를 숨긴 판의) 실수 횟수 보기.
-   * 어떤 행동이 있는지는 흐름(core/ledger.js RESULT_EXTRAS)이 정한다 — 코스·배우기·연습은 기존 다음 행동만 둔다
+   * 어떤 행동이 있는지는 흐름(core/ledger.js RESULT_EXTRAS)이 정한다 — 코스·배우기·연습은 연 곳으로 돌아가는 버튼만 둔다
    * @param {Game} g @param {import("../core/ledger.js").CompletionSource} origin @param {null | (() => void)} reveal
    */
   const renderExtras = (g, origin, reveal) => {
@@ -181,13 +205,13 @@ export const createResultCard = ({ announce, hasGame, result }) => {
       });
       items.push(pick);
     }
-    // 퀴즈·도감에서 연 연습은 그곳으로 돌아간다(기록은 이미 한 번 셌고, 돌아가도 다시 세지 않는다)
-    const from = origin.origin;
-    if (extras.includes("back") && (from?.kind === "quiz" || from?.kind === "glossary"))
+    // 학습 화면에서 연 판은 그곳으로 돌아간다(기록은 이미 한 번 셌고, 돌아가도 다시 세지 않는다)
+    const from = extras.includes("back") ? learningScreen(origin) : null;
+    if (from)
       items.push(
         button({
           id: "result-back",
-          label: from.kind === "quiz" ? "퀴즈로 돌아가기" : "해법 상세로",
+          label: BACK_LABEL[from],
           icon: "arrow-left",
           onClick: () => result.back(from, origin.technique),
         })
@@ -240,6 +264,32 @@ export const createResultCard = ({ announce, hasGame, result }) => {
     extra.replaceChildren(...items);
   };
 
+  /**
+   * 퍼즐 분석(가장 어려운 해법·풀이기가 쓴 해법)은 접어 두고, 볼 것이 있을 때만 여는 버튼을 둔다
+   * @param {Pick<Game, "rating" | "difficulty"> | null} game @param {boolean} [exercise]
+   */
+  const renderDetail = (game, exercise = false) => {
+    $("result-rating").textContent = game ? ratingLine(game) : "";
+    renderTechniques($("result-techniques"), exercise ? null : game?.rating?.counts, result.technique);
+    detail.inert = true;
+    const filled = Boolean($("result-rating").textContent || $("result-techniques").childNodes.length);
+    if (!filled) return more.replaceChildren();
+    const toggle = button({
+      id: "result-more",
+      label: "퍼즐 분석",
+      icon: "chevron-down",
+      variant: "ghost",
+      size: "s",
+      "aria-expanded": "false",
+      "aria-controls": "result-detail",
+      onClick: () => {
+        detail.inert = !detail.inert;
+        toggle.setAttribute("aria-expanded", String(!detail.inert));
+      },
+    });
+    more.replaceChildren(toggle);
+  };
+
   return {
     run,
     /**
@@ -260,8 +310,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
         (game.hints ? ` · 힌트 ${game.hints}` : "");
       $("result-summary").textContent = summary(showMistakes);
       renderExtras(game, origin, showMistakes ? null : () => ($("result-summary").textContent = summary(true)));
-      $("result-rating").textContent = ratingLine(game);
-      renderTechniques($("result-techniques"), exercise ? null : game.rating?.counts, result.technique);
+      renderDetail(game, exercise);
       $("result-achievements").textContent = achievements.length ? `새 업적: ${achievements.join(" · ")}` : "";
       const note = [];
       // 직접 입력한 퍼즐: 기록에는 넣지 않는다
@@ -301,8 +350,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
       status.textContent = "";
       $("result-summary").textContent = shown ? `${formatTime(spent)} · 실수 ${count}` : formatTime(spent);
       $("result-note").textContent = "실수 제한에 걸렸어요 · 같은 판을 처음부터 다시 풀어요";
-      $("result-rating").textContent = "";
-      $("result-techniques").replaceChildren();
+      renderDetail(null);
       $("result-achievements").textContent = "";
     },
   };

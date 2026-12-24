@@ -228,24 +228,36 @@ export const openQuiz = (dialog, { session: saved, save, onPractice, onTechnique
     progress.textContent = `${Math.min(round.index + 1, round.items.length)}/${round.items.length} · 맞힘 ${correct}`;
   };
 
+  const askLine = () =>
+    el("p", { class: "quiz-question", text: "후보까지 적힌 이 판에서 지금 쓸 수 있는 해법은 무엇일까요?" });
+
+  /**
+   * 판 옆(좁으면 아래)의 답안 칸: 질문 → 보기 → 해설. 답하면 판정이 질문 자리를 대신한다(보기도 판도 움직이지 않는다)
+   * @param {HTMLElement} question @param {HTMLElement} verdict @param {...HTMLElement} parts
+   */
+  const answerArea = (question, verdict, ...parts) =>
+    el("div", { class: "quiz-answer" }, el("div", { class: "quiz-ask" }, question, verdict), ...parts);
+
   /** 문제 화면의 뼈대: 판 자리를 지키는 스켈레톤(만드는 동안 창 크기 유지) */
   const skeleton = () =>
     stage.replaceChildren(
       el("div", { class: "quiz-loading", "aria-busy": "true", text: "문제를 만드는 중…" }),
-      el("p", { class: "quiz-question", text: "후보까지 적힌 이 판에서 지금 쓸 수 있는 해법은 무엇일까요?" }),
-      el("p", { class: "quiz-verdict", "aria-hidden": "true" }),
-      el(
-        "div",
-        { class: "quiz-options", "aria-hidden": "true" },
-        ...Array.from({ length: 4 }, () => button({ label: "", class: "quiz-option-skeleton", disabled: true }))
-      ),
-      // 해설 자리도 문제 화면과 같은 부품으로 채운다 → 문제가 와도 창 높이가 그대로다
-      el(
-        "div",
-        { class: "quiz-feedback", "aria-hidden": "true" },
-        el("p", { class: "field-help quiz-summary" }),
-        el("div", { class: "hint-text quiz-explain" }),
-        button({ label: "해법 자세히 보기", size: "s", class: "is-invisible", disabled: true })
+      // 답안·해설 자리도 문제 화면과 같은 부품으로 채운다 → 문제가 와도 자리가 그대로다
+      answerArea(
+        askLine(),
+        el("p", { class: "quiz-verdict", "aria-hidden": "true" }),
+        el(
+          "div",
+          { class: "quiz-options", "aria-hidden": "true" },
+          ...Array.from({ length: 4 }, () => button({ label: "", class: "quiz-option-skeleton", disabled: true }))
+        ),
+        el(
+          "div",
+          { class: "quiz-feedback", "aria-hidden": "true" },
+          el("p", { class: "field-help quiz-summary" }),
+          el("div", { class: "hint-text quiz-explain" }),
+          button({ label: "해법 자세히 보기", size: "s", class: "is-invisible", disabled: true })
+        )
       )
     );
 
@@ -332,6 +344,7 @@ export const openQuiz = (dialog, { session: saved, save, onPractice, onTechnique
     }
     const view = staticBoard(q.board, q.cands, { label: "퀴즈 스도쿠 판" });
     const text = el("div", { class: "hint-text quiz-explain" });
+    const question = askLine();
     const verdict = el("p", { class: "quiz-verdict", role: "status" });
     const summary = el("p", { class: "field-help quiz-summary" });
     const named = el("p", { class: "field-help quiz-name-note" });
@@ -354,6 +367,7 @@ export const openQuiz = (dialog, { session: saved, save, onPractice, onTechnique
     /** 답한 모양으로 그린다: 보기 표시와 해설 @param {string} id */
     const reveal = id => {
       const right = id === q.technique;
+      question.classList.add("is-invisible");
       for (const b of options) {
         b.disabled = true;
         const t = b.dataset.technique;
@@ -387,10 +401,12 @@ export const openQuiz = (dialog, { session: saved, save, onPractice, onTechnique
     /** @type {HTMLElement} */ (next.querySelector(".btn-label")).textContent = "다음 문제";
     stage.replaceChildren(
       view.wrap,
-      el("p", { class: "quiz-question", text: "후보까지 적힌 이 판에서 지금 쓸 수 있는 해법은 무엇일까요?" }),
-      verdict,
-      el("div", { class: "quiz-options", role: "group", "aria-label": "보기" }, ...options),
-      el("div", { class: "quiz-feedback" }, summary, named, text, detail)
+      answerArea(
+        question,
+        verdict,
+        el("div", { class: "quiz-options", role: "group", "aria-label": "보기" }, ...options),
+        el("div", { class: "quiz-feedback" }, summary, named, text, detail)
+      )
     );
     if (item.status === "answered" && item.chosen) {
       reveal(item.chosen);

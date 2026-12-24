@@ -191,6 +191,24 @@
   height: 100dvh;
 }
 
+/* 해법 상세: 넓은 화면은 연 화면이 뒤에 보이는 창, 좁거나 낮은 화면은 전용 화면과 같은 한 칸(조건은 아래 목록·상세와 같다) */
+@media not ((min-width: 760px) and (min-height: 521px)) {
+  .dialog-wide {
+    --dialog-bg: var(--bg);
+    --dialog-gutter: var(--space-4);
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .dialog-wide[open] {
+    height: 100dvh;
+  }
+}
+
 .dialog[open] {
   display: flex;
   flex-direction: column;
@@ -251,6 +269,15 @@
 .technique-filters {
   display: grid;
   gap: var(--space-2);
+}
+
+/* 넓은 화면: [검색 | 등급]을 한 줄에 */
+@media (min-width: 760px) {
+  .technique-filters {
+    grid-template-columns: auto minmax(0, 6fr) minmax(0, 7fr);
+    align-items: center;
+    gap: var(--space-3);
+  }
 }
 
 .technique-filters > .text-input {
@@ -366,7 +393,7 @@
   }
 }
 
-/* ---- 목록·상세(js/ui/list-detail.js, P05): 넓으면 [목록 | 상세], 좁으면 한 번에 한 칸.
+/* ---- 목록·상세(js/ui/list-detail.js, P05): 넓으면 [목록 | 상세], 좁거나 낮으면(가로로 든 휴대폰) 한 번에 한 칸.
    칸마다 따로 스크롤한다. 좁은 화면의 두 칸은 같은 자리에 겹치고 하나만 보인다 → 돌아와도 목록의 스크롤이 그대로다 ---- */
 .dialog-body.list-detail {
   display: grid;
@@ -386,7 +413,7 @@
   padding: var(--space-3) var(--space-1) var(--space-4);
 }
 
-@media not (min-width: 760px) {
+@media not ((min-width: 760px) and (min-height: 521px)) {
   .list-detail[data-view="detail"] > .list-pane,
   .list-detail:not([data-view="detail"]) > .detail-pane {
     visibility: hidden;
@@ -402,7 +429,7 @@
   gap: var(--space-3);
 }
 
-@media (min-width: 760px) {
+@media (min-width: 760px) and (min-height: 521px) {
   .dialog-body.list-detail {
     grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
     column-gap: var(--space-5);
@@ -417,6 +444,31 @@
   .detail-nav {
     display: none;
   }
+}
+
+/* 도감의 상세 칸에 연 해법 상세(js/ui/technique.js pane): 창의 틀을 벗고 칸을 채운다. 스크롤은 상세의 몸통이 맡는다 */
+.detail-content > .dialog[open] {
+  --dialog-bg: transparent;
+  --dialog-gutter: var(--space-1);
+  position: static;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.detail-pane:has(> .detail-content > .dialog[open]) {
+  overflow: hidden;
+  padding-block: 0;
+  scrollbar-gutter: auto;
+}
+
+.detail-content:has(> .dialog[open]) {
+  height: 100%;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 .detail-title {

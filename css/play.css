@@ -427,23 +427,33 @@
   }
 }
 
-/* 결과 카드: 판 위에 뜬다(위쪽 강조 띠) */
+/* 결과 카드: 판 자리를 덮는다(위쪽 강조 띠). 판 숫자가 비쳐 글과 섞이지 않게 불투명하고,
+   내용이 판보다 길면 카드 안에서 스크롤하지 않고 아래로 자라 이미 잠긴 입력 칸을 덮는다(페이지가 스크롤한다) */
 .result-card {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  z-index: 2;
+  min-height: 100%;
   display: grid;
-  /* 줄이 많아 판보다 길어지면 위가 잘리지 않게(safe) 위부터 쌓고 카드 안에서 스크롤한다 */
-  place-content: safe center;
-  overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: center;
   justify-items: center;
   gap: var(--space-3);
   padding: var(--space-4);
-  background: var(--scrim);
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface);
   text-align: center;
 }
 
 .result-card[hidden] {
   display: none;
+}
+
+/* 접어 둔 퍼즐 분석이 있으면 위에서부터 놓는다 → 펼쳐도 위 버튼이 제자리다(가운데 맞춤이면 위로 밀린다) */
+.result-card:has(#result-more) {
+  align-content: start;
 }
 
 /* 결과 카드 보조 행동 줄과 상태 줄: 줄이 비어도 자리는 한 줄 남겨 글이 생겨도 버튼이 움직이지 않는다 */
@@ -477,7 +487,6 @@
 
 .result-note {
   margin: 0;
-  min-height: 1.45em;
   color: var(--accent);
   font-size: var(--text-m);
   font-weight: 800;
@@ -641,16 +650,30 @@ body[data-pad="hide"] .key-guide {
   font-size: var(--text-s);
 }
 
-/* 결과 카드: 이 판에 꼭 필요했던 가장 어려운 해법과 난이도 점수 */
+/* 결과 카드의 퍼즐 분석: 펼친 때만 자리를 차지한다 */
+.result-detail {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+.result-detail[inert] {
+  display: none;
+}
+
+#result-more[aria-expanded="true"] > .icon {
+  rotate: 180deg;
+}
+
+/* 이 판에 꼭 필요했던 가장 어려운 해법과 난이도 점수 */
 .result-rating {
   margin: 0;
-  min-height: 1.45em;
   color: var(--text-dim);
   font-size: var(--text-s);
 }
 
-/* 풀이 요약·새 업적은 없으면 자리를 차지하지 않는다(완성 카드에서 한 번 쓰고 끝나는 글) */
-.result-card > :is(p, div):empty:is(#result-techniques, #result-achievements) {
+/* 없는 글은 자리를 차지하지 않는다(카드를 보이기 전에 한 번 쓰고 끝나는 글). 상태 줄(.result-status)만 빈 줄을 남긴다 */
+:is(.result-note, .result-rating):empty {
   display: none;
 }
 
@@ -659,5 +682,6 @@ body[data-pad="hide"] .key-guide {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: var(--space-1);
 }

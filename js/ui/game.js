@@ -77,7 +77,7 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
  *     isFavorite: (game: Game) => boolean,
  *     favorite: (game: Game, on: boolean) => Promise<"ok" | "full" | "failed">,
  *     calendar: () => void,
- *     back: (origin: import("../core/learning.js").LearningOrigin, technique: string | null) => void,
+ *     back: (from: import("./play-result.js").LearningScreen, technique: string | null) => void,
  *     technique: (id: string) => void,
  *   },
  *   manage: {

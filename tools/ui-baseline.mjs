@@ -1,7 +1,7 @@
 // UI 기준선 측정(docs/UI_ARCHITECTURE_BLUEPRINT.md §11.1). 제품 코드를 바꾸지 않고 배포본을 실제 Chromium으로 열어
 // 같은 퍼즐(보통 4242)·같은 설정·같은 viewport에서 노출 수·보드 좌표·넘침을 잰다. UI-03~06이 같은 조건으로 다시 돌려 비교한다.
-//   node tools/ui-baseline.mjs [--out docs/ui-baseline] [--shots | --shots-all] [--only 390x844t,1280x800]
-//   --shots: 대표 화면 PNG · --shots-all: 잰 화면 모두 · --only: 고른 viewport만(고치는 동안 빠르게 볼 때)
+//   node tools/ui-baseline.mjs [--out docs/ui-baseline] [--shots | --shots-all] [--only 390x844t,1280x800] [--part base,results,screens]
+//   --shots: 대표 화면 PNG · --shots-all: 잰 화면 모두 · --only·--part: 고른 viewport·구간만(고치는 동안 빠르게 볼 때)
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -21,6 +21,7 @@ const outDir = path.resolve(args.includes("--out") ? args[args.indexOf("--out") 
 const shotsAll = args.includes("--shots-all");
 const shots = shotsAll || args.includes("--shots");
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null;
+const onlyParts = args.includes("--part") ? args[args.indexOf("--part") + 1].split(",") : null;
 const SEED = 4242;
 
 const VIEWPORTS = [
@@ -375,9 +376,8 @@ const result = /** @type {Record<string, any>} */ ({
   viewports: {},
 });
 
-/** @param {typeof VIEWPORTS[number]} vp */
-const measureViewport = async vp => {
-  const out = /** @type {Record<string, any>} */ ({});
+/** 홈·게임·설정·완성까지(UI-01부터 같은 항목) @param {typeof VIEWPORTS[number]} vp @param {Record<string, any>} out */
+const measureBase = async (vp, out) => {
   // 1) 홈 — 빈 프로필
   {
     const { ctx, page, errors } = await openApp(vp);
@@ -533,7 +533,10 @@ const measureViewport = async vp => {
     await shot(page, `result-${vp.id}`);
     await ctx.close();
   }
-  // 7-1) 결과 카드 — 출처별(UI-05). 마지막 한 칸을 남긴 판을 이어서 끝낸다
+};
+
+/** 7-1) 결과 카드 — 출처별(UI-05). 마지막 한 칸을 남긴 판을 이어서 끝낸다 @type {typeof measureBase} */
+const measureResults = async (vp, out) => {
   out.results = {};
   for (const [name, storage, last] of RESULT_CASES) {
     const { ctx, page } = await openApp({ ...vp, storage });
@@ -568,7 +571,10 @@ const measureViewport = async vp => {
     }
     await ctx.close();
   }
-  // 7-2) 목록·학습·기록 화면(UI-05) — 채워 둔 저장값으로
+};
+
+/** 7-2) 목록·학습·기록 화면(UI-05) — 채워 둔 저장값으로 @type {typeof measureBase} */
+const measureScreens = async (vp, out) => {
   {
     const { ctx, page, errors } = await openApp({ ...vp, storage: SCREEN_STORAGE });
     out.screens = {};
@@ -610,85 +616,97 @@ const measureViewport = async vp => {
     out.screenErrors = errors;
     await ctx.close();
   }
-  // 이름 목록은 기준 화면(1280×800)에서만 남긴다 — 나머지는 개수만으로 비교한다
-  if (vp.id !== VIEWPORTS[0].id)
-    for (const v of [out, out.results, out.screens].flatMap(group => Object.values(group)))
-      if (v && typeof v === "object" && "names" in v) delete v.names;
-  return out;
 };
 
-// 화면 크기끼리는 서로 기대지 않는다 → 코어 수만큼 함께 잰다(결과는 VIEWPORTS 순서로 적는다)
+/** 기준 화면(1280×800)에서만 보는 것 */
+const measureExtras = async () => {
+  // 8) 마우스 화면에서 숫자 패드 강제 표시(1280×800, 설정 "보이기")와 다크 테마
+  {
+    const { ctx, page } = await openApp({ ...VIEWPORTS[0], settings: { pad: "show" } });
+    await openPuzzle(page);
+    result.padShow1280 = {
+      ...(await measureControls(page, "#app")),
+      ...(await layoutOf(page)),
+      board: await boardRect(page),
+    };
+    await shot(page, "game-1280x800-pad-show");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await openApp({ ...VIEWPORTS[0], scheme: "dark" });
+    await openPuzzle(page);
+    await shot(page, "game-1280x800-dark");
+    await ctx.close();
+  }
+  // 8-1) 오늘의 퍼즐과 해법 연습(도감 → 첫 해법 → 연습) 판 — 게임 화면의 출처별 차이
+  for (const [name, enter] of /** @type {const} */ ([
+    ["daily", page => page.locator("#daily-puzzle").click()],
+    [
+      "practice",
+      async page => {
+        await openHomeRow(page, "#open-glossary");
+        await page.locator("#glossary [data-technique]").first().click();
+        await page.locator("#technique-practice").click();
+      },
+    ],
+  ])) {
+    const { ctx, page } = await openApp(VIEWPORTS[0]);
+    await enter(page);
+    await page.locator('body[data-screen="play"]').waitFor();
+    await page.locator(".board-wrap:not(.is-loading) .cell").first().waitFor();
+    await page.waitForTimeout(300);
+    result[`${name}1280`] = {
+      ...(await measureControls(page, "#app")),
+      ...(await layoutOf(page)),
+      board: await boardRect(page),
+    };
+    await shot(page, `game-${name}-1280x800`);
+    await ctx.close();
+  }
+  // 9) 저장 실패(IA-05 상태 표시줄 가설): setItem이 막힌 상태
+  {
+    const { ctx, page } = await openApp(VIEWPORTS[0]);
+    await openPuzzle(page);
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError");
+      };
+    });
+    await page.locator('.cell[data-index="1"]').click();
+    await page.keyboard.press("3");
+    await page.waitForTimeout(400);
+    result.saveFailure = await page.evaluate(() => {
+      const b = document.getElementById("save-alert");
+      return { visible: Boolean(b && !b.classList.contains("is-invisible")), text: b?.textContent?.trim() ?? "" };
+    });
+    await shot(page, "save-failure-1280x800");
+    await ctx.close();
+  }
+};
+
+const PARTS = { base: measureBase, results: measureResults, screens: measureScreens };
+
+// 화면 크기와 구간끼리는 서로 기대지 않는다 → 코어 수만큼 함께 잰다(결과는 VIEWPORTS 순서로 적는다)
 {
-  const queue = VIEWPORTS.map((vp, i) => ({ vp, i }));
-  const done = /** @type {Record<string, any>[]} */ ([]);
+  const done = VIEWPORTS.map(() => /** @type {Record<string, any>} */ ({}));
+  const queue = VIEWPORTS.flatMap((vp, i) =>
+    Object.entries(PARTS).flatMap(([name, measure]) =>
+      !onlyParts || onlyParts.includes(name) ? [{ vp, i, measure }] : []
+    )
+  );
+  if (!onlyParts || onlyParts.includes("base")) queue.unshift({ vp: VIEWPORTS[0], i: 0, measure: measureExtras });
   const worker = async () => {
-    for (let job = queue.shift(); job; job = queue.shift()) done[job.i] = await measureViewport(job.vp);
+    for (let job = queue.shift(); job; job = queue.shift()) await job.measure(job.vp, done[job.i]);
   };
   await Promise.all(Array.from({ length: Math.min(4, os.availableParallelism()) }, worker));
-  VIEWPORTS.forEach((vp, i) => (result.viewports[vp.id] = done[i]));
-}
-
-// 8) 마우스 화면에서 숫자 패드 강제 표시(1280×800, 설정 "보이기")와 다크 테마
-{
-  const { ctx, page } = await openApp({ ...VIEWPORTS[0], settings: { pad: "show" } });
-  await openPuzzle(page);
-  result.padShow1280 = {
-    ...(await measureControls(page, "#app")),
-    ...(await layoutOf(page)),
-    board: await boardRect(page),
-  };
-  await shot(page, "game-1280x800-pad-show");
-  await ctx.close();
-}
-{
-  const { ctx, page } = await openApp({ ...VIEWPORTS[0], scheme: "dark" });
-  await openPuzzle(page);
-  await shot(page, "game-1280x800-dark");
-  await ctx.close();
-}
-// 8-1) 오늘의 퍼즐과 해법 연습(도감 → 첫 해법 → 연습) 판 — 게임 화면의 출처별 차이
-for (const [name, enter] of /** @type {const} */ ([
-  ["daily", page => page.locator("#daily-puzzle").click()],
-  [
-    "practice",
-    async page => {
-      await openHomeRow(page, "#open-glossary");
-      await page.locator("#glossary [data-technique]").first().click();
-      await page.locator("#technique-practice").click();
-    },
-  ],
-])) {
-  const { ctx, page } = await openApp(VIEWPORTS[0]);
-  await enter(page);
-  await page.locator('body[data-screen="play"]').waitFor();
-  await page.locator(".board-wrap:not(.is-loading) .cell").first().waitFor();
-  await page.waitForTimeout(300);
-  result[`${name}1280`] = {
-    ...(await measureControls(page, "#app")),
-    ...(await layoutOf(page)),
-    board: await boardRect(page),
-  };
-  await shot(page, `game-${name}-1280x800`);
-  await ctx.close();
-}
-// 9) 저장 실패(IA-05 상태 표시줄 가설): setItem이 막힌 상태
-{
-  const { ctx, page } = await openApp(VIEWPORTS[0]);
-  await openPuzzle(page);
-  await page.evaluate(() => {
-    Storage.prototype.setItem = () => {
-      throw new DOMException("full", "QuotaExceededError");
-    };
+  VIEWPORTS.forEach((vp, i) => {
+    const out = done[i];
+    // 이름 목록은 기준 화면(1280×800)에서만 남긴다 — 나머지는 개수만으로 비교한다
+    if (i)
+      for (const v of [out, out.results ?? {}, out.screens ?? {}].flatMap(group => Object.values(group)))
+        if (v && typeof v === "object" && "names" in v) delete v.names;
+    result.viewports[vp.id] = out;
   });
-  await page.locator('.cell[data-index="1"]').click();
-  await page.keyboard.press("3");
-  await page.waitForTimeout(400);
-  result.saveFailure = await page.evaluate(() => {
-    const b = document.getElementById("save-alert");
-    return { visible: Boolean(b && !b.classList.contains("is-invisible")), text: b?.textContent?.trim() ?? "" };
-  });
-  await shot(page, "save-failure-1280x800");
-  await ctx.close();
 }
 
 fs.mkdirSync(outDir, { recursive: true });

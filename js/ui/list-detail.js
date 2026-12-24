@@ -1,4 +1,4 @@
-// 목록·상세 배치(docs/DESIGN_SYSTEM.md P05): 넓으면 [목록 | 상세] 두 칸, 좁으면 한 번에 한 칸.
+// 목록·상세 배치(docs/DESIGN_SYSTEM.md P05): 넓으면 [목록 | 상세] 두 칸, 좁거나 낮으면 한 번에 한 칸.
 // 좁은 화면에서 두 칸은 같은 자리에 겹쳐 있고 하나만 보인다 — 상세를 보고 돌아와도 목록의 스크롤이 그대로다.
 // 몇 칸으로 보일지는 CSS(css/components.css .list-detail)만 정한다. 여기서는 "목록으로" 줄이 보이는지로 좁은 화면을 안다.
 import { button } from "./components.js";
@@ -28,7 +28,7 @@ export const createListDetail = (dialog, { list, label, empty, onLeave }) => {
   const nav = el(
     "div",
     { class: "detail-nav" },
-    button({ label: "목록으로", icon: "arrow-left", size: "s", "data-detail-back": "", onClick: () => leave() })
+    button({ label: "목록으로", icon: "arrow-left", size: "s", "data-detail-back": "", onClick: () => back() })
   );
   const content = el("div", { class: "detail-content" });
   const detail = el("section", { class: "detail-pane", id: `${dialog.id}-detail`, "aria-label": label }, nav, content);
@@ -45,7 +45,12 @@ export const createListDetail = (dialog, { list, label, empty, onLeave }) => {
     root.dataset.view = "list";
     content.replaceChildren(el("p", { class: "field-help", text: empty }));
   };
-  const leave = () => {
+  /** 상세 칸에 넣어 연 해법 상세(도감, js/ui/technique.js). 창이라 스스로 닫고 정리한다 */
+  const inner = () => /** @type {HTMLDialogElement | null} */ (content.querySelector(":scope > dialog[open]"));
+  /** 가장 안쪽부터 한 단계: 안에 열린 창을 닫거나 목록으로 */
+  const back = () => {
+    const opened = inner();
+    if (opened) return opened.close();
     root.dataset.view = "list";
     onLeave();
   };
@@ -58,9 +63,9 @@ export const createListDetail = (dialog, { list, label, empty, onLeave }) => {
   dialog.addEventListener(
     "cancel",
     e => {
-      if (e.target !== dialog || !covering()) return;
+      if (e.target !== dialog || !(inner() || covering())) return;
       e.preventDefault();
-      leave();
+      back();
     },
     { signal }
   );
@@ -68,7 +73,10 @@ export const createListDetail = (dialog, { list, label, empty, onLeave }) => {
   dialog.addEventListener(
     "close",
     e => {
-      if (e.target === dialog) clear();
+      if (e.target !== dialog) return;
+      const opened = inner();
+      if (opened) opened.close();
+      else clear();
     },
     { signal }
   );
@@ -76,8 +84,14 @@ export const createListDetail = (dialog, { list, label, empty, onLeave }) => {
 
   return {
     root,
+    content,
     single,
     clear,
+    /** 상세 칸을 앞으로(좁은 화면에서 목록 대신 상세) */
+    enter: () => {
+      root.dataset.view = "detail";
+      detail.scrollTop = 0;
+    },
     /**
      * 상세를 채운다. open이면 좁은 화면에서 상세로 넘어가고 제목에 포커스를 둔다(넓은 화면은 목록에 그대로 있다)
      * @param {HTMLElement} heading @param {HTMLElement[]} parts @param {{ open?: boolean }} [o]

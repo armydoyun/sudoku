@@ -44,6 +44,11 @@ const exampleOf = id => {
   }
 };
 
+/** 지금 연 상세의 닫힘 처리(닫지 않고 다른 해법으로 바꿔 채울 때 앞의 것을 거둔다) */
+let watching = new AbortController();
+/** 도감의 상세 칸에 넣기 전의 자리(닫히면 돌려놓는다) @type {{ parent: ParentNode, next: ChildNode | null } | null} */
+let home = null;
+
 /**
  * @param {HTMLDialogElement} dialog
  * @param {{
@@ -52,11 +57,13 @@ const exampleOf = id => {
  *   progress: import("../core/skills.js").TechniqueProgress,
  *   onPractice: (id: string) => void,
  *   returnLabel?: string,
+ *   pane?: { host: HTMLElement, onClose: () => void } | null,
  * }} o
  *   practiced: 기존 "한 번 이상 끝냄" · progress: 해법 학습 요약 · onPractice: 연습하기(명시적으로 눌렀을 때만) ·
- *   returnLabel: 닫기 버튼 이름(어디로 돌아가는지, 없으면 "닫기")
+ *   returnLabel: 닫기 버튼 이름(어디로 돌아가는지, 없으면 "닫기") ·
+ *   pane: 넓은 화면의 도감은 목록 옆 상세 칸(host) 안에 연다(목록을 계속 쓸 수 있게 모달이 아니다). 닫히면 제자리로 돌려놓고 onClose를 부른다
  */
-export const openTechnique = (dialog, { id, practiced, progress, onPractice, returnLabel }) => {
+export const openTechnique = (dialog, { id, practiced, progress, onPractice, returnLabel, pane = null }) => {
   const technique = ALL_TECHNIQUE_BY_ID[id];
   if (!technique) return false;
   const level = skillLevel(practiced, progress);
@@ -113,23 +120,51 @@ export const openTechnique = (dialog, { id, practiced, progress, onPractice, ret
     notice,
     actions: [practice],
     closeId: "technique-close",
-    closeLabel: returnLabel,
+    closeLabel: pane ? "상세 닫기" : returnLabel,
   });
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  dialog.addEventListener(
-    "close",
-    () => {
-      // 예제 판(.cell)을 남기지 않는다: 같은 화면의 다른 판과 칸 선택자가 겹치지 않게
-      dialog.replaceChildren();
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
-    },
-    { once: true }
-  );
+  watching.abort();
+  watching = new AbortController();
+  const { signal } = watching;
+  // 도감의 상세 칸에서 닫을 때: 닫자마자 정리해, 도감에 닫힌 상세(같은 해법의 표시)가 잠깐이라도 남지 않게 한다
+  if (pane)
+    dialog.addEventListener(
+      "cancel",
+      e => {
+        if (e.target !== dialog) return;
+        e.preventDefault();
+        dialog.close();
+        cleanUp();
+      },
+      { signal }
+    );
+  const cleanUp = () => {
+    if (signal.aborted) return;
+    watching.abort();
+    // 예제 판(.cell)을 남기지 않는다: 같은 화면의 다른 판과 칸 선택자가 겹치지 않게
+    dialog.replaceChildren();
+    if (home) home.parent.insertBefore(dialog, home.next);
+    home = null;
+    dialog.removeAttribute("closedby");
+    pane?.onClose();
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  };
+  dialog.addEventListener("close", cleanUp, { signal });
   const heading = /** @type {HTMLElement} */ (dialog.querySelector(".dialog-title"));
   heading.tabIndex = -1;
   heading.setAttribute("autofocus", "");
   example.replaceChildren(el("p", { class: "field-help", text: "예제를 불러오는 중…", "aria-busy": "true" }));
-  dialog.showModal();
+  if (!pane) dialog.showModal();
+  else {
+    // 다른 해법으로 바꿔 채울 때는 이미 이 칸에 열려 있다
+    if (!home && dialog.parentNode) home = { parent: dialog.parentNode, next: dialog.nextSibling };
+    if (dialog.parentElement !== pane.host) pane.host.replaceChildren(dialog);
+    // 모달이 아닌 창은 기본으로 Esc를 받지 않는데, Chromium에서는 그동안 바깥 도감의 Esc까지 막힌다 → Esc·뒤로가기로 닫는 창이라고 밝힌다.
+    // closedby가 없는 브라우저에서는 도감이 Esc를 받아 이 창부터 닫는다(js/ui/list-detail.js back)
+    dialog.setAttribute("closedby", "closerequest");
+    dialog.show();
+    heading.focus({ preventScroll: true });
+  }
   // 예제 판은 열린 뒤에 만든다(해법에 따라 수백 ms 걸린다)
   setTimeout(() => {
     if (!dialog.open || !dialog.querySelector(`[data-technique="${id}"].technique-detail`)) return;
