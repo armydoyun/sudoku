@@ -86,6 +86,7 @@ export const createHintCard = ({ shown, boardEl, inputControls, on }) => {
   const hintDocks = { wide: $("hint-dock"), narrow: $("hint-dock-pad") };
   const hintPanel = $("hint-panel");
   const playControls = $("play-controls");
+  const candidateTools = $("candidate-tools");
   const narrow = matchMedia("(max-width: 680px)");
   const shortLandscape = matchMedia(
     "(pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape)"
@@ -113,19 +114,26 @@ export const createHintCard = ({ shown, boardEl, inputControls, on }) => {
   };
   /**
    * 화면 순서와 문서(Tab·읽기) 순서를 맞춘다. 짧은 가로 화면은 힌트 칸이 패드와 기본 조작 사이에 오고
-   * 계기판이 숫자 현황 아래에 온다. 그 밖은 계기판이 판 위, 힌트 칸이 입력 영역 뒤(포커스는 따라간다)
+   * 계기판이 숫자 현황 아래에 온다. 그 밖은 계기판이 판 위, 힌트 칸이 입력 영역 뒤(포커스는 따라간다).
+   * 좁은 세로 터치 화면에서는 후보 도구가 숫자 현황 아래 대신 힌트 칸 뒤에 온다(빈 줄 없이 힌트가 올라온다)
    */
   const place = () => {
     const short = shortLandscape.matches;
-    // 옮기는 요소(힌트 칸·카드가 든 좁은 도크) 안의 포커스는 옮긴 뒤에도 그 자리에 둔다
+    const toolsBelow = !short && narrow.matches && touch.matches;
+    // 옮기는 요소(힌트 칸·후보 도구·카드가 든 좁은 도크) 안의 포커스는 옮긴 뒤에도 그 자리에 둔다
     const focused = /** @type {HTMLElement | null} */ (document.activeElement);
-    const moving = focused && (hintPanel.contains(focused) || hintDocks.narrow.contains(focused)) ? focused : null;
+    const moved = [hintPanel, candidateTools, hintDocks.narrow];
+    const moving = focused && moved.some(el => el.contains(focused)) ? focused : null;
     if (short && hintDocks.narrow.nextElementSibling !== inputControls) inputControls.before(hintDocks.narrow);
     if (!short && hintDocks.narrow.parentElement !== stripSlot) stripSlot.prepend(hintDocks.narrow);
     if (short && boardColumn.nextElementSibling !== hud) boardColumn.after(hud);
     if (!short && hud.nextElementSibling !== boardColumn) boardColumn.before(hud);
     const next = short ? playControls : hintDocks.wide;
-    if (hintPanel.nextElementSibling !== next) next.before(hintPanel);
+    // 힌트 칸 뒤의 후보 도구는 건너뛰고 비교한다(그대로인 화면에서 매번 다시 옮기지 않게)
+    const after = hintPanel.nextElementSibling;
+    if ((after === candidateTools ? candidateTools.nextElementSibling : after) !== next) next.before(hintPanel);
+    if (toolsBelow && hintPanel.nextElementSibling !== candidateTools) hintPanel.after(candidateTools);
+    if (!toolsBelow && candidateTools.parentElement !== stripSlot) stripSlot.append(candidateTools);
     if (moving && document.activeElement !== moving) moving.focus({ preventScroll: true });
   };
   /** 카드를 화면에 맞는 도크로 옮기고, 보이는 힌트가 있으면 폭·설명 칸 높이를 맞춘다 */
@@ -175,6 +183,7 @@ export const createHintCard = ({ shown, boardEl, inputControls, on }) => {
   new ResizeObserver(layout).observe(hintCard);
   narrow.addEventListener("change", layout);
   shortLandscape.addEventListener("change", layout);
+  touch.addEventListener("change", layout);
   addEventListener("resize", layout);
   layout();
 

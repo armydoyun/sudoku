@@ -168,7 +168,8 @@
           <!-- 숫자 현황과 색 견본은 같은 자리(색칠 모드일 때만 색 견본) -->
           <div class="strip-slot">
             <!-- 좁은 화면에서 힌트 설명 카드가 머무는 자리: 숫자 현황부터 입력 영역 위에 겹쳐 놓는다(힌트를 보는 동안에는 둘 다 쓰지 않는다).
-                 짧은 가로 화면에서는 js/ui/play-hint-card.js place가 입력 영역 앞으로 옮긴다 -->
+                 짧은 가로 화면에서는 js/ui/play-hint-card.js place가 입력 영역 앞으로 옮긴다.
+                 좁은 세로 터치 화면에서는 같은 place가 #candidate-tools를 힌트 칸 뒤로 옮긴다 -->
             <div id="hint-dock-pad" class="hint-dock hint-dock-pad"></div>
             <div id="digit-strip" class="digit-strip" role="group" aria-label="숫자 현황"></div>
             <div id="color-strip" class="color-strip is-invisible" role="group" aria-label="색 견본"></div>
