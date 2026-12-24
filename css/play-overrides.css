@@ -180,8 +180,18 @@
   display: grid;
 }
 
-.stage.is-editing :is(.hud, .hint-panel, .key-guide) {
+.stage.is-editing :is(.hud, .hint-panel) {
   display: none;
+}
+
+/* 오른쪽 열은 입력 조작과 안내 한 줄 때문에 남기고 나머지는 숨긴다(편집 중에는 힌트가 없어 카드 자리도 쓰지 않는다).
+   키 안내를 보이는 규칙(play.css)보다 앞서야 해서 선택자를 더 좁힌다 */
+body.is-editing .stage.is-editing > .stage-side > :is(.key-guide, .hint-dock-side) {
+  display: none;
+}
+
+.stage.is-editing .stage-side {
+  gap: var(--space-3);
 }
 
 /* 넓은 화면: 오른쪽 칸이 없으니 판을 가운데로, 입력 영역은 그 아래 */
