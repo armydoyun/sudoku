@@ -346,6 +346,37 @@ test("UI-03B: 풀이 도구·이 판 창은 1280×800·1280×720·390×844에서
   }
 });
 
+test("681~760px 두 열: 판·오른쪽 열이 화면 밖으로 잘리지 않고, 753px부터는 판 크기가 그대로다", async () => {
+  for (const [width, mobile] of [
+    [681, false],
+    [700, false],
+    [720, false],
+    [752, false],
+    [681, true],
+    [700, true],
+    [753, false],
+    [820, false],
+  ]) {
+    const { ctx, page, errors } = await openApp({ viewport: { width, height: 900 }, mobile });
+    await openPuzzle(page);
+    const layout = await page.evaluate(() => {
+      const box = s => document.querySelector(s).getBoundingClientRect();
+      return {
+        over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        left: box("#board").left,
+        right: box(".stage-side").right,
+        client: document.documentElement.clientWidth,
+        board: box("#board").width,
+      };
+    });
+    const at = `${width}px${mobile ? " 터치" : ""} ${JSON.stringify(layout)}`;
+    assert.ok(layout.over <= 0 && layout.left >= 0 && layout.right <= layout.client, at);
+    if (width >= 753) assert.equal(layout.board, 472, at);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
 test("UI-03B: 320px에서 저장이 실패해도 '저장 안 됨'과 '이 판'을 모두 누를 수 있고 머리글이 넘치지 않는다", async () => {
   const { ctx, page } = await openApp({ viewport: { width: 320, height: 568 }, mobile: true });
   const { puzzle, solution } = await openPuzzle(page);
