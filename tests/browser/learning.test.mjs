@@ -465,7 +465,9 @@ test("퀴즈 복귀(7-5·7-6): 오답에서 연습하고 퀴즈로 돌아오면 
     await cell(page, at).click();
     await page.keyboard.press(String(digit));
     await page.locator("#result-card:not([hidden])").waitFor();
-    const attempts = (await read(page, "sudoku.attempts")).length;
+    await waitSaved(page, "sudoku.attempts", attempts => attempts.done.length > 0);
+    const { done } = await read(page, "sudoku.attempts");
+    assert.equal(done.length, 1, "연습 완료를 한 번 적었다");
     assert.equal(await page.locator("#result-back .btn-label").textContent(), "퀴즈로 돌아가기");
     await page.locator("#result-back").click();
     await page.locator('body[data-screen="menu"]').waitFor();
@@ -475,7 +477,7 @@ test("퀴즈 복귀(7-5·7-6): 오답에서 연습하고 퀴즈로 돌아오면 
     await waitSaved(page, `sudoku.practice.${technique}`, game => game.practiced === true);
     await savesDone(page);
     assert.equal(await quizCore(page), before, "돌아와도 라운드·점수는 그대로");
-    assert.equal((await read(page, "sudoku.attempts")).length, attempts, "완료를 다시 세지 않는다");
+    assert.deepEqual((await read(page, "sudoku.attempts")).done, done, "완료를 다시 세지 않는다");
     assert.equal((await read(page, `sudoku.practice.${technique}`)).practiced, true);
     assert.deepEqual(errors, []);
   } finally {
