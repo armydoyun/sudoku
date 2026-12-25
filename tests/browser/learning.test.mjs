@@ -626,6 +626,7 @@ test("퀴즈 백업(7-5): 풀던 라운드와 학습 요약이 백업에 담기�
         JSON.stringify({ v: 1, items: { "x-wing": { independentWins: 2, independentExamples: ["a"] } } })
       )
     );
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.items[0].status === "answered");
     const quiz = await quizCore(page);
     await openSettings(page, "data");
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-export").click()]);

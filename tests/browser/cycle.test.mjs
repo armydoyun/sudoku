@@ -6,7 +6,7 @@ import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { PEERS } from "../../js/core/sudoku.js";
 import { dailyPuzzle } from "../../js/core/daily.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { openHomeRow } from "./helpers/app.mjs";
+import { openHomeRow, waitSaved } from "./helpers/app.mjs";
 
 const env = singleFileSuite("cycle");
 
@@ -664,7 +664,7 @@ test("U08: 클래식 프리셋은 정답 기반 표시·오답 횟수·제한·�
     "기본값은 편안함"
   );
   await page.locator('#set-preset [data-value="classic"]').click();
-  await until(page, "sudoku.settings", v => v.showMistakes === false);
+  await waitSaved(page, "sudoku.settings", v => v.showMistakes === false);
   const settings = await read(page, "sudoku.settings");
   assert.deepEqual(
     [settings.mistakes, settings.showMistakes, settings.mistakeLimit, settings.autoCandidates, settings.autoClearNotes],

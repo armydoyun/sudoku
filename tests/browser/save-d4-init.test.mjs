@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { createGame, serializeGame } from "../../js/core/game.js";
 import { SAVE_DB } from "../../js/app/save-authority.js";
 import * as P from "./helpers/d4-product.mjs";
+import { savesDone } from "./helpers/app.mjs";
 
 const env = P.d4Suite("save-d4-init");
 
@@ -414,6 +415,9 @@ test("CP-c 두 문서가 동시에 전환을 확정: epoch 하나 · 초기화 �
     const b = await P.openD4(env, ctx);
     await a.locator("#mode-list .menu-row").first().waitFor();
     await b.locator("#mode-list .menu-row").first().waitFor();
+    // 두 문서의 시작 저장(읽지 못한 원문을 sudoku.unreadable에 따로 남기기)까지 끝난 원문이 기준이다
+    await savesDone(a);
+    await savesDone(b);
     const before = await P.allLs(labPage);
     await P.prepareSwitch(a);
     await P.prepareSwitch(b);

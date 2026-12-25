@@ -18,6 +18,7 @@ import {
   hintFeedback,
   openSettings,
   waitSaved,
+  savesDone,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("play");
@@ -45,6 +46,8 @@ test("숫자 현황: 배치 수를 보이고, 누르면 그 숫자 칸을 강조
   const e = 2;
   const placed = where(puzzle, e);
   const head = await indices(".cell.is-selected");
+  await waitSaved(page, "sudoku.current", (game, board) => game.board === board, (await boardDigits(page)).join(""));
+  await savesDone(page);
   const saved = await page.evaluate(() => localStorage.getItem("sudoku.current"));
   const undoable = await page.locator("#undo").isDisabled();
   await chip(e).click();
@@ -52,6 +55,7 @@ test("숫자 현황: 배치 수를 보이고, 누르면 그 숫자 칸을 강조
   assert.deepEqual(await indices(".cell.is-selected"), head, "숫자 보기는 선택을 바꾸지 않는다");
   assert.equal(await chip(e).getAttribute("aria-pressed"), "true");
   assert.equal(await chip(d).getAttribute("aria-pressed"), "false");
+  await savesDone(page);
   assert.equal(await page.evaluate(() => localStorage.getItem("sudoku.current")), saved, "강조는 저장본에 남지 않는다");
   assert.equal(await page.locator("#undo").isDisabled(), undoable, "강조는 되돌리기 기록에 남지 않는다");
 

@@ -11,7 +11,7 @@ import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
 import { skipWriterLock } from "./helpers/writer-lock.mjs";
-import { openHomeRow, openSettings } from "./helpers/app.mjs";
+import { openHomeRow, openSettings, waitSaved, savesDone } from "./helpers/app.mjs";
 
 const env = singleFileSuite("storage");
 
@@ -411,9 +411,11 @@ test("저장 실패: 거절되면 표시와 대화상자로 알리고, 판은 �
   // 다른 판으로 옮기기(보관 전환)가 거절되면 열지 않고, 저장소는 그대로(현재 칸·보관함)
   await page.locator("#go-home").click();
   await page.locator('body[data-screen="menu"]').waitFor();
+  await savesDone(page); // 메뉴로 나가며 적는 저장까지
   const before = await page.evaluate(() => ({ ...localStorage }));
   await faults(page, { keys: ["sudoku.library"] });
   await openPuzzleExpectFail(page);
+  await savesDone(page);
   const afterFail = await page.evaluate(() => ({ ...localStorage }));
   for (const key of ["sudoku.current", "sudoku.library", "sudoku.journal"])
     assert.equal(afterFail[key], before[key], `${key} 그대로`);
@@ -636,6 +638,7 @@ test("손상된 저장값(DC-08): 기본값으로 덮기 전에 원문을 따로
   await page.locator("#open-settings").click();
   await page.locator('#set-mistake-limit button[data-value="3"]').click();
   await page.locator("#settings-close").click();
+  await waitSaved(page, "sudoku.settings", settings => settings.mistakeLimit === 3);
   assert.equal((await read(page, "sudoku.settings")).mistakeLimit, 3);
   // 해법 연습 칸의 더 새로운 판: 새 연습 판이 덮기 전에 따로 남긴다
   await openHomeRow(page, "#open-glossary");
