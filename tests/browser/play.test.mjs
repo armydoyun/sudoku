@@ -213,7 +213,8 @@ test("풀이 도구: 후보 다시 계산·자동 후보·체크포인트는 각
 
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => history.state?.sudokuBack !== true);
-    // 체크포인트 저장 뒤에 넣은 숫자까지
+    // 자동 후보 설정과, 체크포인트 저장 뒤에 넣은 숫자까지. 판 저장은 차례가 왔을 때의 최신 판을 써서 설정보다 먼저 끝날 수 있다
+    await waitSaved(page, "sudoku.settings", settings => settings.autoCandidates);
     await waitSaved(page, "sudoku.current", (game, [at, digit]) => game.checkpoint && game.board[at] === digit, [
       a,
       String(solution[a]),
