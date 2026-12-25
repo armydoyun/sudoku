@@ -18,6 +18,7 @@ import {
   cell,
   solveAll,
   openHomeRow,
+  waitSaved,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("home");
@@ -634,5 +635,50 @@ test("이어서 하기 카드(U6-2): 100시간까지도 수치가 버튼에 가�
     if (width === wide[0])
       assert.equal(new Set(heights).size, 1, "넓은 화면에서는 시간 길이가 카드 높이를 바꾸지 않는다");
     assert.deepEqual(errors, []);
+  }
+});
+
+test("공유 링크(U6-7): 나가며 부른 history.back()이 늦게 와도 받은 퍼즐로 연 판에 남고, 뒤로가기는 그대로 한 단계씩이다", async () => {
+  for (const delay of [20, 60, 150]) {
+    const { ctx, page, errors } = await openApp();
+    await page.evaluate(ms => {
+      const native = History.prototype.back;
+      History.prototype.back = function () {
+        setTimeout(() => native.call(this), ms);
+      };
+      // 앱이 칸을 치우려고 부른 back()이 실제로 도착했는지(해시를 바꿀 때의 popstate는 기록이 늘어난 뒤에 온다)
+      window.addEventListener("popstate", () => {
+        document.body.dataset.pops = String(Number(document.body.dataset.pops ?? 0) + 1);
+      });
+    }, delay);
+    await openPuzzle(page, SEED, "easy");
+    await page.keyboard.press("5");
+    await waitSaved(page, "sudoku.current", game => game.board !== game.puzzle);
+    // 나가기 → 링크 → "받은 퍼즐"을 늦은 back()보다 먼저 끝낸다
+    await page.evaluate(async () => {
+      const until = async ready => {
+        while (!ready()) await new Promise(done => setTimeout(done, 1));
+      };
+      document.querySelector("#go-home").click();
+      await new Promise(done => setTimeout(done, 1));
+      location.hash = "#puzzle=hard-777";
+      await until(() => document.querySelector("#incoming-puzzle"));
+      document.querySelector("#incoming-puzzle").click();
+    });
+    await page.waitForFunction(() => Number(document.body.dataset.pops) >= 2);
+    await waitBoard(page);
+    assert.equal(await page.locator("body").getAttribute("data-screen"), "play", `${delay}ms`);
+    assert.match(await page.locator("#session-title").textContent(), /No\. 777$/);
+    assert.equal(await page.locator("#pause-card").isVisible(), false, `${delay}ms: 뒤로가기로 세지 않는다`);
+    // 그 뒤의 뒤로가기: 일시정지 → 메뉴, 첫 화면에서는 칸이 남지 않는다
+    await page.waitForFunction(() => history.state?.sudokuBack === true);
+    await page.goBack();
+    await page.locator("#pause-card").waitFor({ state: "visible" });
+    await page.waitForFunction(() => history.state?.sudokuBack === true);
+    await page.goBack();
+    await page.locator('body[data-screen="menu"]').waitFor();
+    await page.waitForFunction(() => history.state?.sudokuBack !== true);
+    assert.deepEqual(errors, []);
+    await ctx.close();
   }
 });
