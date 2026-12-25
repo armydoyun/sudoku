@@ -6,6 +6,7 @@ import { createGame, serializeGame } from "../../js/core/game.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
 import {
   SEED,
+  closeByEscape,
   cell,
   createOpenApp,
   homeTab,
@@ -144,8 +145,7 @@ test("키보드만으로 탭과 분류를 오간다: 화살표·Home·End, 이�
   assert.equal(await focused(page), "learn-tutorial");
   await page.keyboard.press("Enter");
   await page.locator("#tutorial[open]").waitFor();
-  await page.keyboard.press("Escape");
-  await page.locator("#tutorial").waitFor({ state: "hidden" });
+  await closeByEscape(page, "#tutorial");
 
   await page.locator("#open-settings").focus();
   await page.keyboard.press("Enter");
