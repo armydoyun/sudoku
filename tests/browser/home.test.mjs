@@ -148,6 +148,7 @@ test("같은 번호로 이어서 풀고 색칠만 한 판도 보관했다가 다
   await waitBoard(page);
   assert.match(await page.locator("#session-title").textContent(), /No\. 17/);
   await page.keyboard.press("Escape");
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await page.locator("#open-library").click();
   await page.locator(`#library [data-puzzle="#puzzle=intro-${SEED}"]`).click();
@@ -243,6 +244,7 @@ test("오늘의 퍼즐: 날짜로 정한 판, 완료 기록과 다음 날 연속
 
   // 다음 날: 새 판, 어제 풀었으니 연속 1일(오늘 풀면 2일)
   await page.clock.setFixedTime(new Date("2026-12-07T12:00:00"));
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await page.locator("#daily-puzzle").waitFor();
   assert.match(await row.innerText(), /12월 7일 · 쉬움/);
@@ -287,6 +289,7 @@ test("공유 링크: 링크로 열면 그 판, 손댄 판이 있으면 받은 �
   assert.equal(await page.evaluate(() => document.body.dataset.screen), "menu");
   assert.match(await incoming.innerText(), /오늘의 퍼즐 12월 3일/);
   assert.ok(await page.locator("#continue-game").isVisible(), "진행 중인 판은 그대로");
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await incoming.click();
   await waitBoard(page);
@@ -453,6 +456,7 @@ test("전문가 난이도: 만드는 동안 판 위에 안내가 뜨고, 다 만
   assert.deepEqual(await boardDigits(page), generate(31, "expert").puzzle);
   // 이어서 하기로 돌아와도 같은 퍼즐(저장본에 퍼즐이 있다)
   await page.keyboard.press("Escape");
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await page.locator("#continue-game").click();
   await waitBoard(page);

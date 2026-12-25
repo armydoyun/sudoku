@@ -28,6 +28,16 @@
 
 연습·힌트 결함 수정(맞는 제거의 오판정, 유니크 렉탱글 2형 요약)은 [#168](https://github.com/armydoyun/sudoku/pull/168) `4782ce8`로, 해법 표시·힌트 근거·퀴즈 보기의 낮은 심각도 결함은 [#170](https://github.com/armydoyun/sudoku/pull/170) `75825a6`으로 병합됐다.
 
+## SAVE-03 · 조작 직후 이탈의 저장 유실 (결정 A)
+
+[조사](../SAVE_03_UNLOAD_LOSS.md) 결정: **A(제품은 그대로 둔다)**, 2026-12-25. 조작 직후 새로고침하던 시험은 저장을 확인하고 떠나게 고쳤다 — [#177](https://github.com/armydoyun/sudoku/pull/177), 시험과 문서만 바꿨다.
+
+- 새로고침 유실: 저장 잠금을 늦춰 찾은 7개(`learning` 퀴즈 재개, `learning-flows` X-Wing 연습, `lifecycle` 메뉴로 나가면, `play` 풀이 도구·화면 설정·메모·S07 숫자 우선)가 `waitSaved`(`tests/browser/helpers/app.mjs`)로 단언이 기대는 값을 기다린다. 새로고침하는 시험을 새로 쓸 때도 이것을 쓴다.
+- 새로고침의 `net::ERR_ABORTED`: 메뉴로 나갈 때의 `history.back()`이 바로 뒤 새로고침과 겹친 것으로 확인했다(지연 주입으로 재현). `play` 2개·`hint-scene` 1개·`home` 4개·`cycle` 1개가 기록 칸이 빠진 것을 기다린다.
+- 조작 직후 저장소·문구를 바로 읽던 시험 32개(D4 초기화 17개는 준비 함수와 기준 읽기 두 곳)도 저장된 값이나 문구를 기다린다. "저장되지 않는다"를 단언하기 전에는 `savesDone`(같은 파일)으로 앞서 줄 선 저장이 끝난 것을 확인한다.
+- D4 시험 2건(BFCache 5b, CP-a)도 시험 쪽 원인을 확인해 고쳤다.
+- **남음(제품, 고치지 않음)**: 공유 링크로 받은 판을 열 때 앞선 `history.back()`이 60ms쯤 늦으면, 기록에 남은 해시로 같은 링크를 다시 받아 메뉴로 돌아간다(지연 주입에서만 관찰). 이탈 순간을 검증하는 `save-migration` real main pagehide는 그대로 두었다. 자세한 표는 #177 본문.
+
 ## SAVE-02 · 한 번에 한 탭만 저장 (현행 SAVE 작업)
 
 [설계](../SAVE_02_SINGLE_TAB_BLUEPRINT.md) 승인(2026-12-23). 구현 [#163 병합](https://github.com/armydoyun/sudoku/pull/163) `6e9192a`, 조율자 검토 PASS, main CI(재실행 1회)·Pages 성공. 닫기 직전 흐른 시간 손실은 수용(설계 10절). 남은 확인: 실제 휴대폰·Safari에서 두 탭 오가기. 남은 한계는 설계 6절.

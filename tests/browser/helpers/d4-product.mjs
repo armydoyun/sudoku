@@ -473,7 +473,8 @@ export async function continueGame(page) {
 }
 /** 칸 index에 숫자를 넣는다(키 입력) */
 export async function enterAt(page, index, digit) {
-  await page.locator(`.cell[data-index="${index}"]`).click();
+  // 도감 상세의 예제 판에도 같은 번호의 칸이 있다 → 게임 판으로 좁힌다
+  await page.locator(`#board .cell[data-index="${index}"]`).click();
   await page.keyboard.press(String(digit));
 }
 /** 그 문서가 표시한 자리 뒤에 head 트랜잭션이 완료(또는 중단)될 때까지 */

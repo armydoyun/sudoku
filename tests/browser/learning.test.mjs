@@ -11,7 +11,7 @@ import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { newSession } from "../../js/core/quiz-session.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { openHomeRow, openSettings } from "./helpers/app.mjs";
+import { openHomeRow, openSettings, waitSaved, savesDone } from "./helpers/app.mjs";
 
 const env = singleFileSuite("learning");
 
@@ -407,9 +407,10 @@ test("퀴즈 재개(7-5): 4번째 문제에서 닫았다 열면 이어서 풀고
     await openHomeRow(page, "#open-quiz");
     await quizOptions(page).first().waitFor();
     assert.equal(await quizProgress(page), "4/10 · 맞힘 2");
-    // 4번째에 답한 직후 새로고침 → 다시 열면 답한 모양(고른 보기·해설)이 그대로이고 맞힘은 3
+    // 4번째에 답하고(저장된 뒤) 새로고침 → 다시 열면 답한 모양(고른 보기·해설)이 그대로이고 맞힘은 3
     await answerRight(page, "hidden-single");
     assert.equal(await quizProgress(page), "4/10 · 맞힘 3");
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.items[3].status === "answered");
     await page.reload();
     await openHomeRow(page, "#open-quiz");
     await page.locator("#quiz .quiz-option.is-correct").waitFor();
@@ -452,25 +453,31 @@ test("퀴즈 복귀(7-5·7-6): 오답에서 연습하고 퀴즈로 돌아오면 
     assert.ok(await page.locator("#quiz").isVisible());
     await page.keyboard.press("Escape");
     assert.match((await page.locator("#quiz .quiz-verdict").textContent()) ?? "", /아쉬워요/);
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.items[0].status === "answered");
     const before = await quizCore(page);
     // 연습: 퀴즈 창이 닫히고 저장된 연습 판을 이어서 푼다
     await page.locator("#quiz-practice").click();
     await waitBoard(page);
     assert.equal(await page.locator("#session-title").textContent(), "해법 연습 · 히든 싱글");
+    await savesDone(page);
     assert.equal(await quizCore(page), before, "연습 중에도 퀴즈 라운드는 그대로");
     const [at, digit] = practiceScene(createPractice(technique, 0)).step.placements[0];
     await cell(page, at).click();
     await page.keyboard.press(String(digit));
     await page.locator("#result-card:not([hidden])").waitFor();
-    const attempts = (await read(page, "sudoku.attempts")).length;
+    await waitSaved(page, "sudoku.attempts", attempts => attempts.done.length > 0);
+    const { done } = await read(page, "sudoku.attempts");
+    assert.equal(done.length, 1, "연습 완료를 한 번 적었다");
     assert.equal(await page.locator("#result-back .btn-label").textContent(), "퀴즈로 돌아가기");
     await page.locator("#result-back").click();
     await page.locator('body[data-screen="menu"]').waitFor();
     await page.locator("#quiz .quiz-option.is-wrong").waitFor();
     assert.equal(await quizProgress(page), "1/10 · 맞힘 0");
     assert.equal(await page.locator("#quiz-next").isDisabled(), false, "다음 문제로 자동으로 넘어가지 않는다");
+    await waitSaved(page, `sudoku.practice.${technique}`, game => game.practiced === true);
+    await savesDone(page);
     assert.equal(await quizCore(page), before, "돌아와도 라운드·점수는 그대로");
-    assert.equal((await read(page, "sudoku.attempts")).length, attempts, "완료를 다시 세지 않는다");
+    assert.deepEqual((await read(page, "sudoku.attempts")).done, done, "완료를 다시 세지 않는다");
     assert.equal((await read(page, `sudoku.practice.${technique}`)).practiced, true);
     assert.deepEqual(errors, []);
   } finally {
@@ -486,6 +493,7 @@ test("퀴즈 범위 변경(7-5): 진행이 있으면 새 라운드를 확인하�
     await quizOptions(page).first().waitFor();
     await page.locator('#quiz-level [data-value="advanced"]').click();
     await quizOptions(page).first().waitFor();
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.level === "advanced");
     const fresh = await read(page, "sudoku.quiz");
     assert.equal(fresh.level, "advanced");
     assert.notEqual(fresh.roundId, "keep1");
@@ -498,9 +506,11 @@ test("퀴즈 범위 변경(7-5): 진행이 있으면 새 라운드를 확인하�
     const kept = await quizCore(page);
     await page.locator('#quiz-level [data-value="expert"]').click();
     await page.locator("#quiz-switch-confirm").waitFor();
+    await savesDone(page);
     assert.equal(await quizCore(page), kept, "묻는 동안 저장은 그대로");
     await page.locator("#quiz-switch-cancel").click();
     await page.locator("#quiz .quiz-option.is-correct").waitFor();
+    await savesDone(page);
     assert.equal(await quizCore(page), kept);
     // 다시 바꾸려고 두 번 눌러 확정 → 새 라운드(1번 문제, 맞힘 0)
     await page.locator('#quiz-level [data-value="expert"]').click();
@@ -509,6 +519,7 @@ test("퀴즈 범위 변경(7-5): 진행이 있으면 새 라운드를 확인하�
     await confirm.click();
     await quizOptions(page).first().waitFor();
     assert.equal(await quizProgress(page), "1/10 · 맞힘 0");
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.level === "expert");
     const next = await read(page, "sudoku.quiz");
     assert.equal(next.level, "expert");
     assert.notEqual(next.roundId, fresh.roundId);
@@ -542,6 +553,7 @@ test("퀴즈 생성 실패(7-5): 2문제를 만들지 못해도 오답이 아니
       await page.locator("#quiz .quiz-score-line").textContent(),
       "10개 중 8개 답변 · 8/8 정답 · 2개 생성 불가"
     );
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.finished);
     const saved = await read(page, "sudoku.quiz");
     assert.deepEqual(saved.items.map(i => i.status).filter(s => s === "unavailable").length, 2);
     // 결과를 연 채 새로고침해도 같은 결과
@@ -576,6 +588,7 @@ test("퀴즈 전 문제 생성 실패(7-5): '채점할 문제 없음'으로 끝�
     assert.equal(await page.locator("#quiz .quiz-score").textContent(), "–");
     assert.equal(await page.locator("#quiz .quiz-score-line").textContent(), "채점할 문제 없음 · 10개 생성 불가");
     assert.equal(await page.locator("#quiz .quiz-verdict").count(), 0, "0%라는 말은 없다");
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.finished);
     assert.equal(
       (await read(page, "sudoku.quiz")).items.every(i => i.status === "unavailable"),
       true
@@ -596,6 +609,7 @@ test("퀴즈 취소(7-5, §4-6): 문제를 만드는 중에 닫으면 계산을 
     await page.locator("#quiz .quiz-loading").waitFor();
     await page.keyboard.press("Escape");
     await page.locator("#quiz").waitFor({ state: "hidden" });
+    await savesDone(page);
     const saved = await read(page, "sudoku.quiz");
     assert.equal(
       saved.items.every(i => i.status === "pending"),
@@ -625,6 +639,7 @@ test("퀴즈 백업(7-5): 풀던 라운드와 학습 요약이 백업에 담기�
         JSON.stringify({ v: 1, items: { "x-wing": { independentWins: 2, independentExamples: ["a"] } } })
       )
     );
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.items[0].status === "answered");
     const quiz = await quizCore(page);
     await openSettings(page, "data");
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#backup-export").click()]);

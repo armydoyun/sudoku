@@ -404,6 +404,8 @@ test("풀이 도구: 이 판 관리(처음부터·즐겨찾기·보관·삭제)�
   assert.equal(await page.locator("#game-menu").evaluate(d => d.open), true);
   await page.locator("#restart-puzzle").click();
   await menuClosed(page);
+  // 창은 바로 닫히고, 판은 새 시도가 저장된 뒤에 바뀐다
+  await page.locator("#sr-status", { hasText: "같은 판을 처음부터 다시 풀어요" }).waitFor({ state: "attached" });
   await check("관리: 처음부터 다시", page);
   assert.equal(await cell(page, a).textContent(), "", "숫자가 지워졌다");
   // 즐겨찾기 켜기·끄기

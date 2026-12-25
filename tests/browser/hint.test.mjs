@@ -18,6 +18,8 @@ import {
   hintText,
   hintFeedback,
   overlayCount,
+  waitSaved,
+  savesDone,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("hint");
@@ -346,6 +348,8 @@ test("힌트(S03·S05): 찾는 동안 숫자나 메모를 바꾸면 요청을 �
   await feedback.filter({ hasText: "찾는 중" }).waitFor();
   await page.keyboard.press(String(solution[a]));
   await releaseCancelled(1, 0);
+  await waitSaved(page, "sudoku.current", (game, [at, digit]) => game.board[at] === digit, [a, String(solution[a])]);
+  await savesDone(page);
   assert.equal(await page.locator("#hint-card").isHidden(), true, "늦은 힌트를 띄우지 않는다");
   assert.doesNotMatch((await feedback.textContent()) ?? "", /찾는 중/);
   assert.deepEqual([(await saved()).hints, (await saved()).board[a]], [0, String(solution[a])]);
@@ -360,6 +364,8 @@ test("힌트(S03·S05): 찾는 동안 숫자나 메모를 바꾸면 요청을 �
   await page.keyboard.press("n");
   await releaseCancelled(2, 0);
   assert.equal(await page.locator("#hint-card").isHidden(), true);
+  await waitSaved(page, "sudoku.current", (game, at) => game.noteDefined[at] === "1", b);
+  await savesDone(page);
   assert.equal((await saved()).hints, 0);
   assert.equal((await saved()).noteDefined[b], "1", "메모는 그대로 남는다");
 
@@ -370,6 +376,7 @@ test("힌트(S03·S05): 찾는 동안 숫자나 메모를 바꾸면 요청을 �
   await page.waitForFunction(() => (window.__hintAnswers ?? 0) >= 1);
   await waitHint(page);
   assert.deepEqual(await counts(), [2, 1]);
+  await waitSaved(page, "sudoku.current", game => game.hints > 0);
   assert.equal((await saved()).hints, 1);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -391,10 +398,8 @@ test("힌트(S03, 5-5): 틀린 숫자 여러 개를 힌트로 지우면 되돌�
   while (!(await next.isDisabled())) await next.click();
   await page.locator("#hint-apply").click();
   assert.match((await page.locator("#hint-feedback").textContent()) ?? "", /틀린 숫자를 지웠어요/);
-  await page.waitForFunction(
-    cells => cells.every(i => JSON.parse(localStorage.getItem("sudoku.current")).board[i] === "0"),
-    wrong
-  );
+  // 숫자 둘과 힌트 적용까지 세 조작이 적힐 때까지(칸은 처음에도 비어 있다)
+  await waitSaved(page, "sudoku.current", game => game.history.length === 3);
   const cleared = await saved();
   assert.deepEqual(
     wrong.map(i => cleared.board[i]),
@@ -409,6 +414,7 @@ test("힌트(S03, 5-5): 틀린 숫자 여러 개를 힌트로 지우면 되돌�
     wrong.map(digitOf),
     "되돌리기 한 번에 둘 다 돌아온다"
   );
+  await waitSaved(page, "sudoku.current", game => game.future.length === 1);
   assert.deepEqual([(await saved()).mistakes, (await saved()).hints], [2, 1], "실수·힌트 횟수는 그대로");
   await page.keyboard.press("y");
   const redone = await boardDigits(page);
@@ -469,10 +475,12 @@ test("힌트 요청 경쟁(AICO-04C): 찾는 중에 다른 종류를 누르면 �
   assert.equal(await card.isHidden(), true, "버린 응답은 힌트를 띄우지 않는다");
   assert.match(await hintFeedback(page), /찾는 중/);
   assert.equal(await page.locator("#hint-step").isDisabled(), true);
+  await savesDone(page);
   assert.equal((await saved()).hints, 0);
   await release("nextStep");
   await waitHint(page);
   assert.equal(await page.locator("#hint-step").isDisabled(), false);
+  await waitSaved(page, "sudoku.current", game => game.hints > 0);
   assert.equal((await saved()).hints, 1);
 
   // 같은 판 상태에서 닫고 다른 종류를 다시 열어도 힌트 횟수는 한 번
@@ -481,6 +489,7 @@ test("힌트 요청 경쟁(AICO-04C): 찾는 중에 다른 종류를 누르면 �
   await page.keyboard.press("h");
   await release("hint");
   await waitHint(page);
+  await savesDone(page);
   assert.equal((await saved()).hints, 1, "같은 판 상태는 한 번만 센다");
 
   // 찾는 중에 다른 판으로 옮겼다: 늦은 응답이 새 판에 힌트를 띄우거나 횟수를 바꾸지 않는다
@@ -496,6 +505,7 @@ test("힌트 요청 경쟁(AICO-04C): 찾는 중에 다른 종류를 누르면 �
   await page.waitForTimeout(400);
   assert.equal(await card.isHidden(), true, "새 판에 늦은 힌트가 뜨지 않는다");
   assert.deepEqual(await boardDigits(page), next.puzzle, "새 판은 그대로");
+  await savesDone(page);
   assert.equal((await saved())?.hints ?? 0, 0, "새 판의 힌트 횟수는 0");
   assert.deepEqual(errors, []);
   await ctx.close();

@@ -11,7 +11,7 @@ import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
 import { skipWriterLock } from "./helpers/writer-lock.mjs";
-import { openHomeRow, openSettings } from "./helpers/app.mjs";
+import { openHomeRow, openSettings, waitSaved, savesDone } from "./helpers/app.mjs";
 
 const env = singleFileSuite("storage");
 
@@ -95,12 +95,14 @@ test("두 탭: 다른 탭이 현재 칸을 바꾸면 덮어쓰지 않고 충돌 
   const one = await tab();
   const medium = await openPuzzle(one, 4242, "medium");
   const first = await placeAnswer(one, medium, 0);
+  await waitSaved(one, "sudoku.current", (game, at) => game.board[at] !== "0", first);
   assert.equal((await read(one, "sudoku.current")).seed, 4242);
 
   // 둘째 탭이 다른 판을 연다 → 첫째 탭의 판(수 하나)은 보관함으로, 현재 칸은 둘째 탭의 판
   const two = await tab(skipWriterLock);
   const easy = await openPuzzle(two, 777, "easy");
   const theirs = await placeAnswer(two, easy, 0);
+  await waitSaved(two, "sudoku.current", (game, at) => game.seed === 777 && game.board[at] !== "0", theirs);
   assert.equal((await read(two, "sudoku.current")).seed, 777);
   const archived = (await read(two, "sudoku.library")).find(g => g.seed === 4242);
   assert.equal(archived.board[first], String(medium.solution[first]), "첫째 탭의 수가 보관함에 남는다");
@@ -114,6 +116,7 @@ test("두 탭: 다른 탭이 현재 칸을 바꾸면 덮어쓰지 않고 충돌 
   // 대화상자를 닫고 수를 더 두어도 둘째 탭의 현재 칸을 덮지 않는다(S04 이전: 여기서 덮어썼다)
   await one.locator("#save-status-close").click();
   const second = await placeAnswer(one, medium, 1);
+  await savesDone(one);
   const stored = await read(one, "sudoku.current");
   assert.equal(stored.seed, 777);
   assert.equal(stored.board[theirs], String(easy.solution[theirs]));
@@ -411,9 +414,11 @@ test("저장 실패: 거절되면 표시와 대화상자로 알리고, 판은 �
   // 다른 판으로 옮기기(보관 전환)가 거절되면 열지 않고, 저장소는 그대로(현재 칸·보관함)
   await page.locator("#go-home").click();
   await page.locator('body[data-screen="menu"]').waitFor();
+  await savesDone(page); // 메뉴로 나가며 적는 저장까지
   const before = await page.evaluate(() => ({ ...localStorage }));
   await faults(page, { keys: ["sudoku.library"] });
   await openPuzzleExpectFail(page);
+  await savesDone(page);
   const afterFail = await page.evaluate(() => ({ ...localStorage }));
   for (const key of ["sudoku.current", "sudoku.library", "sudoku.journal"])
     assert.equal(afterFail[key], before[key], `${key} 그대로`);
@@ -636,6 +641,7 @@ test("손상된 저장값(DC-08): 기본값으로 덮기 전에 원문을 따로
   await page.locator("#open-settings").click();
   await page.locator('#set-mistake-limit button[data-value="3"]').click();
   await page.locator("#settings-close").click();
+  await waitSaved(page, "sudoku.settings", settings => settings.mistakeLimit === 3);
   assert.equal((await read(page, "sudoku.settings")).mistakeLimit, 3);
   // 해법 연습 칸의 더 새로운 판: 새 연습 판이 덮기 전에 따로 남긴다
   await openHomeRow(page, "#open-glossary");

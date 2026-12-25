@@ -81,6 +81,31 @@ export const savePractice = (page, id, sequence = 0) =>
     [`sudoku.practice.${id}`, JSON.stringify(serializeGame(createPractice(id, sequence)))]
   );
 
+/**
+ * 저장은 비동기라 조작 직후 새로고침·이탈하면 버려진다(docs/SAVE_03_UNLOAD_LOSS.md — 제품은 그대로 둔다).
+ * 떠나기 전에, 마지막 조작의 결과가 저장소의 그 칸에 적힐 때까지 기다린다. 저장하지 못하면 시간 초과로 실패한다.
+ * test(값, arg)는 문서 안에서 돈다(바깥 변수를 쓰지 않는다). 조작 전에는 거짓인 조건을 준다
+ */
+export const waitSaved = (page, key, test, arg) =>
+  page.waitForFunction(
+    ([key, source, arg]) => {
+      let value = null;
+      try {
+        value = JSON.parse(localStorage.getItem(key) ?? "null");
+      } catch {
+        /* 손상된 예전 값은 아직 저장되지 않은 것이다 */
+      }
+      return value !== null && new Function(`return (${source})`)()(value, arg);
+    },
+    [key, test.toString(), arg]
+  );
+
+/**
+ * 앞서 줄 선 저장 시도가 모두 끝날 때까지(성공이든 거절이든). "저장되지 않는다·바뀌지 않는다"를 단언하기 전에 쓴다 —
+ * 저장됐는지는 보지 않으므로 저장을 기대하는 단언에는 waitSaved를 쓴다
+ */
+export const savesDone = page => page.evaluate(() => navigator.locks.request("sudoku.storage", () => {}));
+
 export const boardDigits = page =>
   page.locator(".cell").evaluateAll(cells => cells.map(c => Number(c.textContent || 0)));
 

@@ -421,7 +421,16 @@ test("IDB 네이티브 BFCache 5b: 재검증 결과 전달 지연 — 그동안 
   assert.equal(await cellText(a, typed), "6", "입력은 메모리에 있다");
   const releaseAt = await mark(a);
   await a.eval(() => window.__release("revalidate"));
-  await playAndSave(a, "4", 5);
+  // 붙잡힌 동안 넣은 "6"의 저장은 전달하자마자 나가, 다음 명령이 닿기 전에 끝날 수 있다 → 전달한 자리부터 센다
+  await a.eval(
+    from =>
+      window.__until(() => window.__n.slice(from).some(e => e.kind === "idb:tx-complete" && e.detail.kind === "head")),
+    releaseAt
+  );
+  // 다른 탭을 연 동안 가려져 게임이 일시정지됐다(그동안의 키는 버린다) → 이어 한 뒤의 새 입력도 저장된다
+  await a.eval(() => document.querySelector("#resume").click());
+  const next = await playAndSave(a, "4", 5);
+  assert.equal(await cellText(a, next), "4", "전달 뒤의 새 입력이 들어갔다");
   const after = await since(a, releaseAt);
   assert.ok(
     idbWrites(after).some(w => w.detail.key === "head"),
