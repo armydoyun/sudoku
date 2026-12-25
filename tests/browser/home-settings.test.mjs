@@ -14,6 +14,7 @@ import {
   openPuzzle,
   openSettings,
   waitBoard,
+  waitHint,
 } from "./helpers/app.mjs";
 
 const env = await singleFileSuite("sudoku-home-settings-");
@@ -420,5 +421,74 @@ test("늦게 끝난 백업 파일 확인은 다른 분류로 옮긴 뒤에는 �
   assert.equal(await page.locator("#settings .notice-slot").textContent(), "");
   await page.locator('#dialog-tab [data-value="data"]').click();
   assert.equal(await page.locator("#backup-restore").isDisabled(), true);
+  await ctx.close();
+});
+
+test("창을 차례로 모두 열어도 문서에 같은 id가 둘이 되지 않는다(U6-8)", async () => {
+  const { ctx, page, errors } = await openApp();
+  const repeated = () =>
+    page.evaluate(() => {
+      const ids = [...document.querySelectorAll("[id]")].map(e => e.id);
+      return [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+    });
+  assert.deepEqual(await repeated(), []);
+  for (const [row, dialog] of [
+    ...[
+      ["#open-library", "#library"],
+      ["#open-worksheet", "#print-dialog"],
+      ["#learn-tutorial", "#tutorial"],
+      ["#open-course", "#course"],
+      ["#open-glossary", "#glossary"],
+      ["#open-quiz", "#quiz"],
+    ],
+    ...[
+      ["#open-history", "#history"],
+      ["#open-records", "#records"],
+      ["#open-calendar", "#calendar"],
+    ],
+  ]) {
+    await openHomeRow(page, row);
+    await page.locator(`${dialog}[open]`).waitFor();
+    assert.deepEqual(await repeated(), [], row);
+    await closeByEscape(page, dialog);
+  }
+  for (const section of SECTIONS) {
+    await openSettings(page, section);
+    assert.deepEqual(await repeated(), [], `설정 ${section}`);
+    await closeByEscape(page, "#settings");
+  }
+  await page.locator("#open-help").click();
+  assert.deepEqual(await repeated(), [], "조작법");
+  await closeByEscape(page, "#help");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("동작 줄이기(U6-8): 색 전환까지 어떤 전환·애니메이션도 돌지 않고, 화면 색을 바꾸면 바탕이 바로 바뀐다", async () => {
+  const { ctx, page } = await openApp();
+  const moving = () =>
+    page.evaluate(() => {
+      const slow = value => value.split(",").some(v => parseFloat(v) > 0);
+      return [...document.querySelectorAll("*")]
+        .filter(e => {
+          const style = getComputedStyle(e);
+          return slow(style.transitionDuration) || (style.animationName !== "none" && slow(style.animationDuration));
+        })
+        .map(e => `${e.tagName}#${e.id}.${e.className}`);
+    });
+  assert.ok((await moving()).length > 0, "평소에는 전환이 있다");
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  assert.deepEqual(await moving(), []);
+  const ground = scheme =>
+    page.evaluate(value => {
+      document.documentElement.dataset.scheme = value;
+      return getComputedStyle(document.body).backgroundColor;
+    }, scheme);
+  assert.equal(await ground("dark"), "rgb(20, 22, 20)");
+  assert.equal(await ground("light"), "rgb(236, 238, 230)");
+  await openPuzzle(page);
+  await page.keyboard.press("g");
+  await waitHint(page);
+  assert.deepEqual(await moving(), [], "힌트");
   await ctx.close();
 });

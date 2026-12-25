@@ -59,7 +59,7 @@ AICO-07B의 대화상자 틀 `fillDialog`는 `js/ui/dialog-layout.js`에 있다.
 | 두 번 눌러 확정 | `confirmButton({ label, confirmLabel, onConfirm })` | `.btn.btn-confirm` | 되돌릴 수 없는 일(지우기·초기화). 처음 누르면 짧은 확인 이름("정말 지우기")과 강조 테두리, 4초 안에 한 번 더 누르면 실행. 두 이름을 겹쳐 폭이 바뀌지 않는다. 브라우저 `window.confirm` 대신 |
 | 파일 고르기 | `fileButton({ label, icon, accept, onFile })` | `.btn` | 생김새는 `button()`과 같고, 누르면 파일 선택 창을 연다(파일 입력은 `.file-pick.sr-only`로 보이지 않게 잠깐 둔다). 고른 파일 하나를 `onFile`로 넘긴다. 백업 가져오기 |
 | 세그먼트 | `segmented({ label, options, value, onChange, wrap?, arrows? })` | `.segmented` / `.choice` | 움푹 들어간 홈 안의 칸. 고른 칸만 강조색 블록으로 솟는다 |
-| 탭 줄 | `tabBar({ tabs, active, onSelect, id?, label? })` | `.segmented` | 세그먼트 + ←→ Home End로 이동. `id`·`label`은 한 화면에 탭 줄이 둘일 때(첫 화면 `#home-tabs` + 대화상자 `#dialog-tab`) 구분하는 값이고, 안 주면 대화상자 탭이다 |
+| 탭 줄 | `tabBar({ tabs, active, onSelect, id?, label? })` | `.segmented` | 세그먼트 + ←→ Home End로 이동. `id`·`label`은 한 화면에 탭 줄이 둘일 때(첫 화면 `#home-tabs` + 설정 `#dialog-tab`, 완료한 퍼즐 `#history-tab` — 닫힌 창도 문서에 남는다) 구분하는 값이고, 안 주면 대화상자 탭이다 |
 | 세그먼트 칸만 | `segmentButtons(options, value, onChange)` | — | HTML에 이미 있는 `.segmented` 틀을 채울 때 |
 | 카드 선택 | `choiceCards({ options: [{ value, title, desc?, preview? }], compact? })` | `.choice-cards` `.choice-card` | 이름 + 긴 설명. 설명은 잘리지 않고 줄바꿈. `compact`는 견본 + 이름만 있는 3열 칩(설명은 다른 곳에, 예: 테마 미리보기) |
 | 드롭다운 | `dropdown({ id, label, options, value, onChange })` | `.select` | 턱 있는 버튼 + 목록. ↑↓ Home End Enter Space Esc Tab, 바깥 클릭으로 닫힘 |

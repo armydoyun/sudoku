@@ -215,6 +215,7 @@ export const openHistory = (
       actions: [],
       closeId: "history-close",
       tabs: tabBar({
+        id: "history-tab",
         tabs: TABS,
         active: tab,
         onSelect: next => {
