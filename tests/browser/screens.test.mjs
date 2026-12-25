@@ -7,7 +7,7 @@ import { generatePuzzle } from "../../js/core/generator.js";
 import { createPractice, practiceScene } from "../../js/core/practice.js";
 import { newSession } from "../../js/core/quiz-session.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { cell, openHomeRow, waitBoard } from "./helpers/app.mjs";
+import { cell, openHomeRow, waitBoard, waitSaved, savesDone } from "./helpers/app.mjs";
 
 const env = singleFileSuite("screens");
 
@@ -407,13 +407,16 @@ test("학습 결과의 복귀: 코스와 배우기는 연 목록으로 돌아가
     await page.keyboard.press(String(solution[i]));
   }
   await page.locator("#result-card:not([hidden])").waitFor();
-  const attempts = (await read(page, "sudoku.attempts")).length;
+  await waitSaved(page, "sudoku.attempts", attempts => attempts.done.length > 0);
+  const { done } = await read(page, "sudoku.attempts");
+  assert.equal(done.length, 1, "완료를 한 번 적었다");
   assert.equal(await page.locator("#result-back .btn-label").textContent(), "코스 목록으로");
   await page.locator("#result-back").click();
   await page.locator("#course[open]").waitFor();
   assert.match((await page.locator('#course [data-stage="1"]').textContent()) ?? "", /완료/);
   assert.equal(await page.locator('#course [data-stage="2"]').getAttribute("aria-current"), "step");
-  assert.equal((await read(page, "sudoku.attempts")).length, attempts);
+  await savesDone(page);
+  assert.deepEqual((await read(page, "sudoku.attempts")).done, done, "완료를 다시 세지 않는다");
   await page.keyboard.press("Escape");
   assert.deepEqual(await openDialogs(page), []);
   assert.deepEqual(errors, []);
