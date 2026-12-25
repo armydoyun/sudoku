@@ -510,3 +510,135 @@ test("브라우저 배율이 바뀌어 판 테두리가 얇아져도 칸이 판 
   }
   await ctx.close();
 });
+
+/** 판의 문서 좌표와 그 칸이 보이는 정도(창 안에 온전히 들어오고, 가운데와 네 귀퉁이가 다른 요소에 가리지 않는가) */
+const cellView = (page, i) =>
+  page.evaluate(i => {
+    const board = document.querySelector("#board").getBoundingClientRect();
+    const el = document.querySelector(`.cell[data-index="${i}"]`);
+    const r = el.getBoundingClientRect();
+    const inside = r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+    const points = [0.5, 0.1, 0.9].flatMap(x => [0.5, 0.1, 0.9].map(y => [r.left + r.width * x, r.top + r.height * y]));
+    return {
+      visible: inside && points.every(([x, y]) => document.elementFromPoint(x, y)?.closest(".cell") === el),
+      scroll: [Math.round(scrollX), Math.round(scrollY)],
+      board: [board.left + scrollX, board.top + scrollY, board.width, board.height],
+      active: document.activeElement === el,
+    };
+  }, i);
+
+for (const [name, viewport, mobile] of [
+  ["960×540(1920×1080의 200%)", { width: 960, height: 540 }, false],
+  ["853×533", { width: 853, height: 533 }, false],
+  ["640×400", { width: 640, height: 400 }, false],
+  ["844×390 터치+키보드", { width: 844, height: 390 }, true],
+  ["1280×800", { width: 1280, height: 800 }, false],
+])
+  test(`키보드 이동(U6-1): ${name}에서 키로 옮긴 칸은 온전히 보이고, 판의 문서 좌표와 마우스·터치 선택의 스크롤은 그대로다`, async t => {
+    const { ctx, page, errors } = await openApp({ viewport, mobile });
+    t.after(() => ctx.close());
+    const { puzzle } = await openPuzzle(page);
+    const fits = viewport.height >= 800;
+    const { board } = await cellView(page, 0);
+    let head = await page.evaluate(() => Number(document.activeElement.dataset.index));
+    const seen = async (at, step) => {
+      const view = await cellView(page, at);
+      assert.ok(view.active, `${step}: 칸 ${at}에 초점`);
+      assert.ok(view.visible, `${step}: 칸 ${at}이 온전히 보인다 ${JSON.stringify(view.scroll)}`);
+      assert.deepEqual(view.board, board, `${step}: 판의 문서 좌표`);
+      if (fits) assert.deepEqual(view.scroll, [0, 0], `${step}: 스크롤 없음`);
+    };
+    const turn = {
+      ArrowDown: i => (i + 9) % 81,
+      ArrowUp: i => (i + 72) % 81,
+      ArrowLeft: i => i - (i % 9) + ((i + 8) % 9),
+      ArrowRight: i => i - (i % 9) + ((i + 1) % 9),
+    };
+    const same = { KeyS: "ArrowDown", KeyW: "ArrowUp", KeyA: "ArrowLeft", KeyD: "ArrowRight" };
+    // 첫 열 → 아래로 한 바퀴 → 위로 한 바퀴, 오른쪽 끝까지, 같은 길을 글자 키와 범위 선택(Shift)으로
+    while (head % 9) {
+      await page.keyboard.press("ArrowLeft");
+      head = turn.ArrowLeft(head);
+    }
+    for (const keys of [
+      [...Array(9).fill("ArrowDown"), ...Array(9).fill("ArrowUp"), ...Array(9).fill("ArrowRight")],
+      [...Array(9).fill("KeyS"), "KeyD", ...Array(9).fill("KeyW"), "KeyA"],
+      [...Array(8).fill("Shift+ArrowDown"), ...Array(8).fill("Shift+ArrowUp")],
+    ])
+      for (const key of keys) {
+        await page.keyboard.press(key);
+        const name = key.replace("Shift+", "");
+        head = turn[same[name] ?? name](head);
+        await seen(head, key);
+      }
+    await page.keyboard.press("Escape");
+
+    // 고른 칸이 화면 밖인 채 키로 넣으면 그 칸이 보인다(초점은 이미 그 칸에 있다)
+    const hide = () => page.evaluate(() => scrollTo(0, 0));
+    const last = [...puzzle.keys()].findLast(i => !puzzle[i]);
+    const focusLast = async () => {
+      await page.evaluate(i => {
+        const el = document.querySelector(`.cell[data-index="${i}"]`);
+        el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", button: 0 }));
+        el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "mouse", button: 0 }));
+        el.focus({ preventScroll: true });
+      }, last);
+      await hide();
+    };
+    for (const key of ["5", "Backspace", "Shift+4", "Backspace", "z", "Shift+f"]) {
+      await focusLast();
+      await page.keyboard.press(key);
+      await seen(last, `${key} 입력`);
+    }
+    // 창을 닫아 초점이 돌아올 때, 힌트를 닫을 때, 일시정지를 풀 때, 행·전체 선택
+    await focusLast();
+    await page.keyboard.press("t");
+    await page.locator("dialog[open]").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("dialog[open]").waitFor({ state: "detached" });
+    await page.waitForFunction(i => document.activeElement?.dataset.index === String(i), last);
+    await seen(last, "풀이 도구를 닫음");
+    await focusLast();
+    await page.keyboard.press("h");
+    await waitHint(page);
+    await hide();
+    await page.keyboard.press("Escape");
+    await seen(last, "힌트를 닫음");
+    await focusLast();
+    await page.keyboard.press("p");
+    await hide();
+    await page.keyboard.press("p");
+    await seen(last, "일시정지를 풂");
+    for (const key of ["r", "Control+a", "Control+z"]) {
+      await focusLast();
+      await page.keyboard.press(key);
+      await seen(await page.evaluate(() => Number(document.activeElement.dataset.index)), key);
+    }
+
+    // 마우스·터치로 고르면 일부만 보이는 칸이어도 스크롤은 그대로다
+    for (const top of [0, 60, 9999]) {
+      await page.evaluate(top => scrollTo(0, top), top);
+      const edge = await page.evaluate(() => {
+        // 아래·위 가장자리에 걸친 칸(없으면 첫 칸)의 보이는 자리
+        for (const el of document.querySelectorAll(".cell")) {
+          const r = el.getBoundingClientRect();
+          const y =
+            r.top < 0 && r.bottom > 2
+              ? r.bottom - 2
+              : r.top < innerHeight - 2 && r.bottom > innerHeight
+                ? r.top + 2
+                : 0;
+          if (y > 0 && document.elementFromPoint(r.left + 5, y) === el) return [r.left + 5, y];
+        }
+        const r = document.querySelector(".cell").getBoundingClientRect();
+        return r.top >= 0 ? [r.left + 5, r.top + 5] : null;
+      });
+      if (!edge) continue;
+      const before = await page.evaluate(() => scrollY);
+      if (mobile) await page.touchscreen.tap(...edge);
+      else await page.mouse.click(...edge);
+      assert.equal(await page.evaluate(() => scrollY), before, `스크롤 ${top}에서 누름`);
+      assert.deepEqual((await cellView(page, 0)).board, board);
+    }
+    assert.deepEqual(errors, []);
+  });
