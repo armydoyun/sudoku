@@ -1035,6 +1035,8 @@ test("히든 싱글: 좁은 화면에서 보드 밑 설명으로 제외 근거�
   assert.equal(await page.locator(".cell.is-selected").getAttribute("data-index"), selectedBefore);
   assert.ok(await page.locator(".cell.is-peer").count());
   await page.keyboard.press("Escape");
+  // 메뉴로 나가며 부른 history.back()이 끝난 뒤에 새로고침한다(겹치면 새로고침이 끊긴다)
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await openHintFixture(page, 104742, "hidden-single");
   await page.locator("#hint-step").click();
   await waitHint(page);
