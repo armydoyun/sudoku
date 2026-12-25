@@ -193,6 +193,50 @@ test("첫 화면의 모든 줄은 제 창을 열고, 닫으면 같은 탭의 그
   }
 });
 
+test("학습 창을 연 채 다른 앱에 다녀와도, 닫으면 연 줄로 포커스가 돌아온다(U6-4)", async () => {
+  const { ctx, page, errors } = await openApp();
+  for (const [tab, row, dialog] of [
+    ["learn", "open-glossary", "glossary"],
+    ["learn", "open-course", "course"],
+    ["learn", "learn-tutorial", "tutorial"],
+    ["learn", "open-quiz", "quiz"],
+    ["play", "open-tutorial", "tutorial"],
+  ]) {
+    await homeTab(page, tab);
+    // 다녀온 뒤 첫 화면이 실제로 다시 그려질 때까지 기다린다(그때 연 줄이 사라졌다)
+    const away = () =>
+      page.evaluate(
+        () =>
+          new Promise(done => {
+            const seen = new MutationObserver(() => {
+              seen.disconnect();
+              setTimeout(done, 0);
+            });
+            seen.observe(document.querySelector("#home-learn"), { childList: true, subtree: true });
+            window.dispatchEvent(new Event("blur"));
+            window.dispatchEvent(new Event("focus"));
+          })
+      );
+    await page.locator(`#${row}`).focus();
+    await page.keyboard.press("Enter");
+    await page.locator(`#${dialog}[open]`).waitFor();
+    await away();
+    await page.keyboard.press("Escape");
+    await page.locator(`#${dialog}`).waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement !== null && !document.querySelector("dialog[open]"));
+    assert.equal(await focused(page), row, `${dialog}: 연 줄로`);
+    // 창을 닫은 뒤 그 줄에 있을 때 다녀와도 자리를 지키고, 다시 열린다
+    await away();
+    assert.equal(await focused(page), row, `${row}: 줄에 있을 때 다녀옴`);
+    await page.keyboard.press("Enter");
+    await page.locator(`#${dialog}[open]`).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(`#${dialog}`).waitFor({ state: "hidden" });
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("게임에서 돌아오면 나갈 때의 탭과 조작으로 돌아오고, 탭은 저장하지 않는다", async () => {
   const { ctx, page, errors } = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
   // 학습 → 해법 연습 → 첫 화면
