@@ -23,7 +23,9 @@
 
 ## UI 개편 · UI-06 독립 통합 검증 (현행 UI 작업, CONDITIONAL)
 
-`d7e994e`를 UI-01~05를 구현하지 않은 세션이 검증했다. [Draft #178](https://github.com/armydoyun/sudoku/pull/178) — Ready 전환·병합은 사용자. P0·P1 0건, P2 1건(U6-1: 확대·낮은 창에서 키보드로 고른 칸이 화면 밖으로 나감), P3 7건. 남은 조건은 U6-1 처리와 미검증 범위(실기기·Safari·Firefox·스크린 리더) 수용이다. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-06.
+`d7e994e`를 UI-01~05를 구현하지 않은 세션이 검증했다([#178](https://github.com/armydoyun/sudoku/pull/178)). P0·P1 0건, P2 1건(U6-1), P3 7건. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-06.
+
+결함 처리는 [#179](https://github.com/armydoyun/sudoku/pull/179)다. U6-1~U6-7과 시험의 빈틈을 처리했고(U6-6은 시험만), U6-8 가운데 판의 `row`는 render golden 86개가 바뀌어 소유자 승인이 있어야 한다. 판정은 #179를 독립 재검증하고 미검증 범위(실기기·Safari·Firefox·스크린 리더)를 받아들일 때까지 CONDITIONAL이다.
 
 ## UI 개편 · UI-05 복합 화면과 결과 (병합 완료, PR #174)
 

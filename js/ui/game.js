@@ -314,9 +314,23 @@ export const mountGame = ({
 
   // ---- 칸 옆 숫자판(js/ui/cell-picker.js) ----
   // 숫자 패드를 숨긴 데스크톱에서도 마우스만으로 넣을 수 있게. 평소에는 보이지 않는다
-  const refocus = () => nav.head >= 0 && cells[nav.head].focus({ preventScroll: true });
+  // 칸으로 옮긴 포커스는 판을 굴리지 않는다. 다만 키보드로 하는 중이면 그 칸이 온전히 보일 만큼만 굴린다(U6-1:
+  // 확대·낮은 창에서 화면 밖의 칸을 고르거나 그 칸에 넣지 않게). 마우스·터치로 고른 칸은 이미 손 밑에 있으므로 그대로 둔다
+  let byKey = false;
+  window.addEventListener("keydown", () => (byKey = true), true);
+  window.addEventListener("pointerdown", () => (byKey = false), true);
+  /** @param {Element | undefined} cell */
+  const reveal = cell => byKey && cell?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  /** @param {number} i */
+  const focusCell = i => {
+    cells[i].focus({ preventScroll: true });
+    reveal(cells[i]);
+  };
+  // 창을 닫아 칸으로 포커스가 돌아올 때(창마다 연 요소로 되돌린다)도 같다
+  boardEl.addEventListener("focusin", e => e.target instanceof Element && reveal(e.target));
+  const refocus = () => nav.head >= 0 && focusCell(nav.head);
   /** 기준 셀, 없으면 첫 칸에 포커스 */
-  const focusCursor = () => cells[nav.cursor].focus({ preventScroll: true });
+  const focusCursor = () => focusCell(nav.cursor);
   const picker = createCellPicker(boardWrap, {
     colors: COLORS,
     onDigit: n => {
@@ -823,7 +837,7 @@ export const mountGame = ({
     // 기준 셀을 맨 끝으로 두어 마지막 조작 칸 순서를 유지한다
     nav.selectGroup(group, head, additive);
     render();
-    cells[head].focus({ preventScroll: true });
+    focusCell(head);
     announce(kind === "row" ? `${r + 1}행 선택` : kind === "col" ? `${c + 1}열 선택` : "상자 선택");
   };
 
@@ -841,7 +855,7 @@ export const mountGame = ({
     const head = where.includes(at) ? at : where[0];
     nav.selectGroup(where, head);
     render();
-    cells[head].focus({ preventScroll: true });
+    focusCell(head);
   };
 
   /** @param {number} color */
@@ -887,7 +901,7 @@ export const mountGame = ({
       head
     );
     render();
-    cells[head].focus({ preventScroll: true });
+    focusCell(head);
     announce("전체 칸 선택");
   };
 
@@ -1060,7 +1074,8 @@ export const mountGame = ({
     const trigger = (hintSession.shown?.type ?? hintSession.finding) === "digit" ? hintBtn : stepBtn;
     clearHint();
     render();
-    (cells[nav.head] ?? trigger).focus({ preventScroll: true });
+    if (nav.head >= 0) refocus();
+    else trigger.focus({ preventScroll: true });
   };
 
   const atLastHintFrame = () => hintSession.shown !== null && atLastFrame(hintSession.shown);
@@ -1563,7 +1578,7 @@ export const mountGame = ({
     } else {
       select(i);
     }
-    cells[i].focus({ preventScroll: true });
+    focusCell(i);
   };
 
   $("resume").addEventListener("click", resume);
@@ -1699,6 +1714,8 @@ export const mountGame = ({
     else if (moving && !hintSession.shown) move(action, e.shiftKey);
     else return;
     e.preventDefault();
+    // 고른 칸에 넣는 키(숫자·Enter·지우기·선택 채우기)는 초점이 옮겨 가지 않으므로, 넣은 칸(자동 이동이면 다음 칸)을 여기서 보인다
+    if (digit || e.key === "Enter" || action === "ERASE" || (action === "FILL" && e.shiftKey)) reveal(cells[nav.head]);
   };
   document.addEventListener("keydown", onKey);
 

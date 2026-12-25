@@ -18,6 +18,7 @@ import {
   cell,
   solveAll,
   openHomeRow,
+  waitSaved,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("home");
@@ -568,5 +569,116 @@ test("681px보다 좁은 화면의 긴 머리글 제목은 화면을 가로로 �
         await ctx.close();
       }
     }
+  }
+});
+
+test("이어서 하기 카드(U6-2): 100시간까지도 수치가 버튼에 가리지 않고, 넓은 화면의 카드 높이는 그대로다", async t => {
+  const wide = [1280, 800];
+  for (const [width, height, mobile] of [
+    [844, 390, true],
+    [320, 568, true],
+    [320, 568, false],
+    [390, 844, true],
+    wide,
+  ]) {
+    const { ctx, page, errors } = await openApp({ viewport: { width, height }, mobile });
+    t.after(() => ctx.close());
+    const { puzzle, solution } = generate(SEED, "medium");
+    const game = serializeGame(createGame(SEED, "medium", { puzzle, solution }));
+    const heights = [];
+    for (const [ms, text] of [
+      [59 * 60_000, "59:00"],
+      [3600_000, "1:00:00"],
+      [12 * 3600_000, "12:00:00"],
+      [100 * 3600_000, "100:00:00"],
+    ]) {
+      await page.evaluate(saved => localStorage.setItem("sudoku.current", JSON.stringify(saved)), {
+        ...game,
+        elapsed: ms,
+      });
+      await page.reload();
+      await page.locator("#continue-card").waitFor();
+      assert.equal(await page.locator("#continue-time").textContent(), text);
+      const card = await page.locator("#continue-card").evaluate(card => {
+        const text = e => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return range.getBoundingClientRect();
+        };
+        const box = card.getBoundingClientRect();
+        const button = card.querySelector("#continue-game").getBoundingClientRect();
+        const values = [...card.querySelectorAll("dt, dd")].map(text);
+        return {
+          height: box.height,
+          covered: values.some(
+            v => v.right > button.left && v.left < button.right && v.bottom > button.top && v.top < button.bottom
+          ),
+          outside: [...values, button].some(v => v.right > box.right || v.left < box.left || v.bottom > box.bottom),
+          clash: values.some((v, i) =>
+            values.some(
+              (o, j) => i < j && v.right > o.left && v.left < o.right && v.bottom > o.top + 1 && v.top + 1 < o.bottom
+            )
+          ),
+        };
+      });
+      assert.deepEqual(
+        { covered: card.covered, outside: card.outside, clash: card.clash },
+        { covered: false, outside: false, clash: false },
+        `${width}×${height} ${text}`
+      );
+      heights.push(card.height);
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        `${width} ${text} 가로 넘침`
+      );
+    }
+    if (width === wide[0])
+      assert.equal(new Set(heights).size, 1, "넓은 화면에서는 시간 길이가 카드 높이를 바꾸지 않는다");
+    assert.deepEqual(errors, []);
+  }
+});
+
+test("공유 링크(U6-7): 나가며 부른 history.back()이 늦게 와도 받은 퍼즐로 연 판에 남고, 뒤로가기는 그대로 한 단계씩이다", async () => {
+  for (const delay of [20, 60, 150]) {
+    const { ctx, page, errors } = await openApp();
+    await page.evaluate(ms => {
+      const native = History.prototype.back;
+      History.prototype.back = function () {
+        setTimeout(() => native.call(this), ms);
+      };
+      // 앱이 칸을 치우려고 부른 back()이 실제로 도착했는지(해시를 바꿀 때의 popstate는 기록이 늘어난 뒤에 온다)
+      window.addEventListener("popstate", () => {
+        document.body.dataset.pops = String(Number(document.body.dataset.pops ?? 0) + 1);
+      });
+    }, delay);
+    await openPuzzle(page, SEED, "easy");
+    await page.keyboard.press("5");
+    await waitSaved(page, "sudoku.current", game => game.board !== game.puzzle);
+    // 나가기 → 링크 → "받은 퍼즐"을 늦은 back()보다 먼저 끝낸다
+    await page.evaluate(async () => {
+      const until = async ready => {
+        while (!ready()) await new Promise(done => setTimeout(done, 1));
+      };
+      document.querySelector("#go-home").click();
+      await new Promise(done => setTimeout(done, 1));
+      location.hash = "#puzzle=hard-777";
+      await until(() => document.querySelector("#incoming-puzzle"));
+      document.querySelector("#incoming-puzzle").click();
+    });
+    await page.waitForFunction(() => Number(document.body.dataset.pops) >= 2);
+    await waitBoard(page);
+    assert.equal(await page.locator("body").getAttribute("data-screen"), "play", `${delay}ms`);
+    assert.match(await page.locator("#session-title").textContent(), /No\. 777$/);
+    assert.equal(await page.locator("#pause-card").isVisible(), false, `${delay}ms: 뒤로가기로 세지 않는다`);
+    // 그 뒤의 뒤로가기: 일시정지 → 메뉴, 첫 화면에서는 칸이 남지 않는다
+    await page.waitForFunction(() => history.state?.sudokuBack === true);
+    await page.goBack();
+    await page.locator("#pause-card").waitFor({ state: "visible" });
+    await page.waitForFunction(() => history.state?.sudokuBack === true);
+    await page.goBack();
+    await page.locator('body[data-screen="menu"]').waitFor();
+    await page.waitForFunction(() => history.state?.sudokuBack !== true);
+    assert.deepEqual(errors, []);
+    await ctx.close();
   }
 });

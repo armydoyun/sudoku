@@ -289,6 +289,15 @@ body.is-editing :is(.share-game, .game-menu) {
   .stage-side {
     gap: var(--space-1);
   }
+
+  /* 판이 작아 도구 칸도 좁다: "전체 채우기"가 칸 안에 들어가게 */
+  .pad-tools {
+    column-gap: var(--space-1);
+  }
+
+  .pad-tools > .btn {
+    --btn-font: var(--text-s);
+  }
 }
 
 /* 짧은 가로: [판 / 숫자 현황 / 계기판 | 패드 / 힌트·도구 / 기본 조작]. 문서 순서는 js/ui/play-hint-card.js place가 맞춘다 */

@@ -299,6 +299,17 @@ const dailyPlaying = () => new Set([session.saved(), ...session.archived()].flat
 /** 홈·달력이 마지막으로 그린 오늘 날짜(자정·시계 변경을 알아보려고) */
 let shownDay = todayKey();
 
+/**
+ * 학습 줄 하나를 다시 그린다. 줄(버튼) 자체는 그대로 두고 글만 바꾼다 — 창을 연 채 다른 앱에 다녀와 홈이 다시 그려져도
+ * 창을 닫을 때 포커스가 돌아갈 버튼이 남아 있게(U6-4)
+ * @param {string} slot @param {HTMLButtonElement} row 같은 자리의 줄은 늘 id와 동작이 같다
+ */
+const putRow = (slot, row) => {
+  const old = $(slot).firstElementChild;
+  if (old) old.replaceChildren(...row.childNodes);
+  else $(slot).append(row);
+};
+
 const refreshHome = () => {
   const key = todayKey();
   shownDay = key;
@@ -312,11 +323,14 @@ const refreshHome = () => {
   $("history-meta").textContent = finishedCount ? `${finishedCount}판` : "";
   $("calendar-meta").textContent = doneThisMonth ? `이번 달 ${doneThisMonth}일` : "";
   const lessons = tutorialProgress(practiced);
-  $("tutorial-row").replaceChildren(tutorialRow(lessons, showTutorial));
-  $("learn-tutorial-row").replaceChildren(tutorialRow(lessons, showTutorial, "learn-tutorial"));
-  $("course-row").replaceChildren(courseRow(courseNow(), showCourse));
-  $("glossary-row").replaceChildren(glossaryRow(practiceDone(), () => showGlossary()));
-  $("quiz-row").replaceChildren(quizRow(showQuiz));
+  putRow("tutorial-row", tutorialRow(lessons, showTutorial));
+  putRow("learn-tutorial-row", tutorialRow(lessons, showTutorial, "learn-tutorial"));
+  putRow("course-row", courseRow(courseNow(), showCourse));
+  putRow(
+    "glossary-row",
+    glossaryRow(practiceDone(), () => showGlossary())
+  );
+  putRow("quiz-row", quizRow(showQuiz));
   home.update({
     records,
     saved: saved && {

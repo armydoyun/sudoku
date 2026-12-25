@@ -296,13 +296,12 @@ body[data-writer] .session-title {
 
 .hero-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   grid-template-areas:
-    "head head"
-    "bar bar"
-    "info action";
-  column-gap: var(--space-3);
+    "head"
+    "bar"
+    "foot";
   min-width: 0;
   padding: var(--space-3) var(--space-4) var(--space-4);
   border: var(--border-w) solid var(--border);
@@ -364,10 +363,19 @@ body[data-writer] .session-title {
   background: var(--accent);
 }
 
+/* [수치·배지 | 버튼]. 긴 시간(1:00:00부터)이 좁은 카드에서 버튼 자리까지 오면 버튼이 다음 줄로 내려간다 */
+.hero-foot {
+  grid-area: foot;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 /* 수치(남은 칸 · 시간): 계기판처럼 이름은 작게 위, 값은 고정폭 아래 */
 .hero-stats {
-  grid-area: info;
-  align-self: end;
+  flex: 1 1 auto;
   display: flex;
   gap: var(--space-4);
   margin: 0;
@@ -396,8 +404,7 @@ body[data-writer] .session-title {
 }
 
 .hero-badges {
-  grid-area: info;
-  align-self: end;
+  flex: 1 1 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
@@ -406,8 +413,8 @@ body[data-writer] .session-title {
 }
 
 .hero-action {
-  grid-area: action;
-  align-self: end;
+  flex: none;
+  margin-inline-start: auto;
 }
 
 /* ---- 난이도 목록: 기초 · 중급 · 고급 · 전문가 묶음. 묶음 이름 옆 얇은 선, 넓으면 2열 ---- */

@@ -117,6 +117,8 @@
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
+  /* 키보드로 옮겨 굴릴 때(js/ui/game.js reveal) 고른 칸의 테두리까지 보이게 */
+  scroll-margin: var(--space-1);
   transition:
     background-color var(--dur) var(--ease),
     color var(--dur) var(--ease);

@@ -6,6 +6,7 @@ import { createGame, serializeGame } from "../../js/core/game.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
 import {
   SEED,
+  closeByEscape,
   cell,
   createOpenApp,
   homeTab,
@@ -13,6 +14,7 @@ import {
   openPuzzle,
   openSettings,
   waitBoard,
+  waitHint,
 } from "./helpers/app.mjs";
 
 const env = await singleFileSuite("sudoku-home-settings-");
@@ -144,8 +146,7 @@ test("키보드만으로 탭과 분류를 오간다: 화살표·Home·End, 이�
   assert.equal(await focused(page), "learn-tutorial");
   await page.keyboard.press("Enter");
   await page.locator("#tutorial[open]").waitFor();
-  await page.keyboard.press("Escape");
-  await page.locator("#tutorial").waitFor({ state: "hidden" });
+  await closeByEscape(page, "#tutorial");
 
   await page.locator("#open-settings").focus();
   await page.keyboard.press("Enter");
@@ -191,6 +192,50 @@ test("첫 화면의 모든 줄은 제 창을 열고, 닫으면 같은 탭의 그
     assert.deepEqual(errors, []);
     await ctx.close();
   }
+});
+
+test("학습 창을 연 채 다른 앱에 다녀와도, 닫으면 연 줄로 포커스가 돌아온다(U6-4)", async () => {
+  const { ctx, page, errors } = await openApp();
+  for (const [tab, row, dialog] of [
+    ["learn", "open-glossary", "glossary"],
+    ["learn", "open-course", "course"],
+    ["learn", "learn-tutorial", "tutorial"],
+    ["learn", "open-quiz", "quiz"],
+    ["play", "open-tutorial", "tutorial"],
+  ]) {
+    await homeTab(page, tab);
+    // 다녀온 뒤 첫 화면이 실제로 다시 그려질 때까지 기다린다(그때 연 줄이 사라졌다)
+    const away = () =>
+      page.evaluate(
+        () =>
+          new Promise(done => {
+            const seen = new MutationObserver(() => {
+              seen.disconnect();
+              setTimeout(done, 0);
+            });
+            seen.observe(document.querySelector("#home-learn"), { childList: true, subtree: true });
+            window.dispatchEvent(new Event("blur"));
+            window.dispatchEvent(new Event("focus"));
+          })
+      );
+    await page.locator(`#${row}`).focus();
+    await page.keyboard.press("Enter");
+    await page.locator(`#${dialog}[open]`).waitFor();
+    await away();
+    await page.keyboard.press("Escape");
+    await page.locator(`#${dialog}`).waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement !== null && !document.querySelector("dialog[open]"));
+    assert.equal(await focused(page), row, `${dialog}: 연 줄로`);
+    // 창을 닫은 뒤 그 줄에 있을 때 다녀와도 자리를 지키고, 다시 열린다
+    await away();
+    assert.equal(await focused(page), row, `${row}: 줄에 있을 때 다녀옴`);
+    await page.keyboard.press("Enter");
+    await page.locator(`#${dialog}[open]`).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(`#${dialog}`).waitFor({ state: "hidden" });
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });
 
 test("게임에서 돌아오면 나갈 때의 탭과 조작으로 돌아오고, 탭은 저장하지 않는다", async () => {
@@ -376,5 +421,74 @@ test("늦게 끝난 백업 파일 확인은 다른 분류로 옮긴 뒤에는 �
   assert.equal(await page.locator("#settings .notice-slot").textContent(), "");
   await page.locator('#dialog-tab [data-value="data"]').click();
   assert.equal(await page.locator("#backup-restore").isDisabled(), true);
+  await ctx.close();
+});
+
+test("창을 차례로 모두 열어도 문서에 같은 id가 둘이 되지 않는다(U6-8)", async () => {
+  const { ctx, page, errors } = await openApp();
+  const repeated = () =>
+    page.evaluate(() => {
+      const ids = [...document.querySelectorAll("[id]")].map(e => e.id);
+      return [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+    });
+  assert.deepEqual(await repeated(), []);
+  for (const [row, dialog] of [
+    ...[
+      ["#open-library", "#library"],
+      ["#open-worksheet", "#print-dialog"],
+      ["#learn-tutorial", "#tutorial"],
+      ["#open-course", "#course"],
+      ["#open-glossary", "#glossary"],
+      ["#open-quiz", "#quiz"],
+    ],
+    ...[
+      ["#open-history", "#history"],
+      ["#open-records", "#records"],
+      ["#open-calendar", "#calendar"],
+    ],
+  ]) {
+    await openHomeRow(page, row);
+    await page.locator(`${dialog}[open]`).waitFor();
+    assert.deepEqual(await repeated(), [], row);
+    await closeByEscape(page, dialog);
+  }
+  for (const section of SECTIONS) {
+    await openSettings(page, section);
+    assert.deepEqual(await repeated(), [], `설정 ${section}`);
+    await closeByEscape(page, "#settings");
+  }
+  await page.locator("#open-help").click();
+  assert.deepEqual(await repeated(), [], "조작법");
+  await closeByEscape(page, "#help");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("동작 줄이기(U6-8): 색 전환까지 어떤 전환·애니메이션도 돌지 않고, 화면 색을 바꾸면 바탕이 바로 바뀐다", async () => {
+  const { ctx, page } = await openApp();
+  const moving = () =>
+    page.evaluate(() => {
+      const slow = value => value.split(",").some(v => parseFloat(v) > 0);
+      return [...document.querySelectorAll("*")]
+        .filter(e => {
+          const style = getComputedStyle(e);
+          return slow(style.transitionDuration) || (style.animationName !== "none" && slow(style.animationDuration));
+        })
+        .map(e => `${e.tagName}#${e.id}.${e.className}`);
+    });
+  assert.ok((await moving()).length > 0, "평소에는 전환이 있다");
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  assert.deepEqual(await moving(), []);
+  const ground = scheme =>
+    page.evaluate(value => {
+      document.documentElement.dataset.scheme = value;
+      return getComputedStyle(document.body).backgroundColor;
+    }, scheme);
+  assert.equal(await ground("dark"), "rgb(20, 22, 20)");
+  assert.equal(await ground("light"), "rgb(236, 238, 230)");
+  await openPuzzle(page);
+  await page.keyboard.press("g");
+  await waitHint(page);
+  assert.deepEqual(await moving(), [], "힌트");
   await ctx.close();
 });

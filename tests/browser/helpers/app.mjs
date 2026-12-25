@@ -42,6 +42,20 @@ export const openSettings = async (page, section) => {
   await page.locator(`#dialog-tab button[data-value="${section}"]`).click();
 };
 
+/**
+ * 열린 창을 Esc로 닫고, 창의 close 처리까지 끝나기를 기다린다. 창이 사라지면 브라우저가 초점을 먼저 돌려놓고, 뒤에 오는 close 이벤트에서
+ * 제품이 한 번 더 돌려놓는다 — 그 사이에 다른 버튼으로 초점을 옮겨 누르면 앞 버튼이 눌린다(U6-6). 닫자마자 키보드로 이어 갈 때 쓴다
+ */
+export const closeByEscape = async (page, selector) => {
+  // 창을 열 때 단 제품의 close 처리보다 늦게 달리므로 그다음에 불린다
+  const closed = await page.locator(`${selector}[open]`).evaluateHandle(dialog => ({
+    done: new Promise(done => dialog.addEventListener("close", () => done(true), { once: true })),
+  }));
+  await page.keyboard.press("Escape");
+  await closed.evaluate(handle => handle.done);
+  await page.locator(selector).waitFor({ state: "hidden" });
+};
+
 /** 번호로 열기: 난이도 선택, 번호 입력, 열기 */
 export const chooseDifficulty = async (page, difficulty) => {
   await page.locator("#open-difficulty").click();

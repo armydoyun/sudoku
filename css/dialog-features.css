@@ -109,6 +109,15 @@
   margin-right: auto;
 }
 
+/* 320px: 키캡 여덟 개(이동)도 한 줄에. 사용자가 긴 키로 바꿔 모자라면 다음 줄로 꺾는다 */
+@media (max-width: 420px) {
+  .keys > div {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+}
+
 /* ---- 단계별 코스: 장 제목 옆 진행(n/m) ---- */
 .course-chapter-meta {
   color: var(--text-dim);
@@ -257,6 +266,18 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+/* 320px: 범위 네 칸은 대화상자 탭처럼 글자 길이에 맞춰 나눈다("전문가·확장"이 칸을 넘지 않게) */
+@media (max-width: 420px) {
+  .quiz-head > .segmented {
+    flex: 1 1 auto;
+    grid-auto-columns: auto;
+  }
+
+  .quiz-head > .segmented > button {
+    --seg-px: var(--space-1);
+  }
 }
 
 .quiz-progress {

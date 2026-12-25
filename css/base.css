@@ -31,6 +31,12 @@ body {
   transition: background-color 180ms var(--ease);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition: none;
+  }
+}
+
 button,
 input,
 select {

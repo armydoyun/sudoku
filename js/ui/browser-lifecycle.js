@@ -1,5 +1,5 @@
 // 브라우저 탐색·생명주기: 뒤로가기 기록 칸(history guard), 관리 창과 인쇄에 맞춘 풀이 시계 hold/release.
-// 상태(ignoredPops)는 이 모듈만 소유한다. 게임·메뉴는 main이 좁은 콜백으로 넘긴다(이 모듈은 main·game을 import하지 않는다).
+// 상태(ignoredPops·lengthAtBack)는 이 모듈만 소유한다. 게임·메뉴는 main이 좁은 콜백으로 넘긴다(이 모듈은 main·game을 import하지 않는다).
 
 // ---- 브라우저·휴대폰 뒤로가기(tetri-sharp와 같은 방식) ----
 // 게임 화면이거나 대화상자가 열려 있으면 기록에 칸 하나(BACK_KEY)를 넣어 둔다. 뒤로가기는 그 칸을 빼면서
@@ -21,6 +21,8 @@ const SOLVING_DIALOGS = new Set(["play-tools"]);
 export const installBrowserLifecycle = ({ back, showMenu, hold, release }) => {
   /** 앱이 칸을 치우려고 부른 history.back()의 popstate 수(사용자의 뒤로가기와 구분) */
   let ignoredPops = 0;
+  /** 그 back()을 부를 때의 기록 수. 기다리는 동안 새 칸이 더해졌는지 본다 */
+  let lengthAtBack = 0;
   const backGuarded = () => history.state?.[BACK_KEY] === true;
   const needsBackGuard = () =>
     document.body.dataset.screen !== "menu" || document.querySelector("dialog[open]") !== null;
@@ -30,6 +32,7 @@ export const installBrowserLifecycle = ({ back, showMenu, hold, release }) => {
       if (needsBackGuard() && !backGuarded()) history.pushState({ ...(history.state ?? {}), [BACK_KEY]: true }, "");
       else if (!needsBackGuard() && backGuarded()) {
         ignoredPops++;
+        lengthAtBack = history.length;
         history.back();
       }
     } catch {
@@ -70,6 +73,12 @@ export const installBrowserLifecycle = ({ back, showMenu, hold, release }) => {
 
   window.addEventListener("popstate", () => {
     if (ignoredPops) {
+      // 칸을 치우는 중에 공유 링크를 열면 해시가 바뀌며 기록이 늘고 popstate가 먼저 온다. 기다리던 back()이 아니므로 세지 않는다
+      // (세면 뒤늦은 back()을 사용자의 뒤로가기로 여겨 방금 연 판에서 메뉴로 돌아간다 — U6-7)
+      if (history.length > lengthAtBack) {
+        lengthAtBack = history.length;
+        return;
+      }
       ignoredPops--;
       syncBackGuard();
       return;

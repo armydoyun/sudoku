@@ -59,7 +59,7 @@ AICO-07B의 대화상자 틀 `fillDialog`는 `js/ui/dialog-layout.js`에 있다.
 | 두 번 눌러 확정 | `confirmButton({ label, confirmLabel, onConfirm })` | `.btn.btn-confirm` | 되돌릴 수 없는 일(지우기·초기화). 처음 누르면 짧은 확인 이름("정말 지우기")과 강조 테두리, 4초 안에 한 번 더 누르면 실행. 두 이름을 겹쳐 폭이 바뀌지 않는다. 브라우저 `window.confirm` 대신 |
 | 파일 고르기 | `fileButton({ label, icon, accept, onFile })` | `.btn` | 생김새는 `button()`과 같고, 누르면 파일 선택 창을 연다(파일 입력은 `.file-pick.sr-only`로 보이지 않게 잠깐 둔다). 고른 파일 하나를 `onFile`로 넘긴다. 백업 가져오기 |
 | 세그먼트 | `segmented({ label, options, value, onChange, wrap?, arrows? })` | `.segmented` / `.choice` | 움푹 들어간 홈 안의 칸. 고른 칸만 강조색 블록으로 솟는다 |
-| 탭 줄 | `tabBar({ tabs, active, onSelect, id?, label? })` | `.segmented` | 세그먼트 + ←→ Home End로 이동. `id`·`label`은 한 화면에 탭 줄이 둘일 때(첫 화면 `#home-tabs` + 대화상자 `#dialog-tab`) 구분하는 값이고, 안 주면 대화상자 탭이다 |
+| 탭 줄 | `tabBar({ tabs, active, onSelect, id?, label? })` | `.segmented` | 세그먼트 + ←→ Home End로 이동. `id`·`label`은 한 화면에 탭 줄이 둘일 때(첫 화면 `#home-tabs` + 설정 `#dialog-tab`, 완료한 퍼즐 `#history-tab` — 닫힌 창도 문서에 남는다) 구분하는 값이고, 안 주면 대화상자 탭이다 |
 | 세그먼트 칸만 | `segmentButtons(options, value, onChange)` | — | HTML에 이미 있는 `.segmented` 틀을 채울 때 |
 | 카드 선택 | `choiceCards({ options: [{ value, title, desc?, preview? }], compact? })` | `.choice-cards` `.choice-card` | 이름 + 긴 설명. 설명은 잘리지 않고 줄바꿈. `compact`는 견본 + 이름만 있는 3열 칩(설명은 다른 곳에, 예: 테마 미리보기) |
 | 드롭다운 | `dropdown({ id, label, options, value, onChange })` | `.select` | 턱 있는 버튼 + 목록. ↑↓ Home End Enter Space Esc Tab, 바깥 클릭으로 닫힘 |
@@ -176,6 +176,7 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
 | 세그먼트 칸 | `--seg-size` `--seg-min` `--seg-px` `--seg-py` `--seg-font` |
 | 드롭다운 | `--select-size` |
 | 글자 입력 | `--input-size` |
+| 키 칸 | `--key-px` |
 | 모든 컨트롤 | `--touch-min`(터치 화면에서 controls.css가 44px로 정한다) |
 
 ### 특수 버튼
@@ -192,7 +193,7 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
 
 | 컴포넌트 | 모양 | 코드 |
 | --- | --- | --- |
-| 대표 카드 | 첫 화면 맨 위 [이어서 하기 \| 오늘의 퍼즐]. 위쪽 4px 띠(진행 중인 판은 강조색), [제목 · 어떤 판] / [진행 막대] / [수치·배지 \| 버튼]. 수치는 계기판처럼 이름 작게 위·값 고정폭 아래. 두 카드의 버튼은 카드 아래 같은 높이. 주 버튼은 늘 하나 — 진행 중인 판이 있으면 "이어서 하기", 없으면 오늘의 퍼즐 | `.hero-card` |
+| 대표 카드 | 첫 화면 맨 위 [이어서 하기 \| 오늘의 퍼즐]. 위쪽 4px 띠(진행 중인 판은 강조색), [제목 · 어떤 판] / [진행 막대] / [수치·배지 \| 버튼]. 좁은 카드에서 수치(1시간을 넘긴 시간 등)가 버튼 자리까지 오면 버튼이 다음 줄로 내려간다(가리지 않는다). 수치는 계기판처럼 이름 작게 위·값 고정폭 아래. 두 카드의 버튼은 카드 아래 같은 높이. 주 버튼은 늘 하나 — 진행 중인 판이 있으면 "이어서 하기", 없으면 오늘의 퍼즐 | `.hero-card` |
 | 배지 | 높이 24px의 작은 상태 꼬리표. 강조(완료) `.badge`, 옅음(푸는 중 · 연속 n일) `.badge.is-soft` — 크기는 같고 색만 다르다. 누를 수 없다 | `.badge` |
 | 계기판(HUD) | 카드 없이 이름(작게) 위 · 값(크게, 고정폭) 아래, 칸 사이 가는 선. 시간은 강조색 | `.hud` |
 | 스도쿠 판 | 9×9 칸, 3×3 상자 경계는 굵은 선(`--grid-box`). 주어진 숫자는 본문색 굵게, 넣은 숫자는 강조색. 같은 줄/상자·같은 숫자·실수는 배경색으로만 구분(크기·위치 그대로). 판 바탕과 칸 바탕(같은 줄·같은 숫자·고른 칸·실수·힌트 단서·색칠)은 판 안 맨 아래 SVG(`.board-fills`)에 판의 선과 같은 기기 픽셀 좌표로 칠한다 — 바탕 조각이 칸의 상태 class를 그대로 달고 색은 CSS(`.cell-fill.is-peer` 등)가 정한다. 칸(`.cell`) 자신은 늘 투명. 고른 칸은 배경색 + 2px 강조색 테두리를 칸 안쪽 면에서 1px 띄워 그린다 — 판의 선과 같은 SVG(`.board-lines .selection-line`, js/ui/board-lines.js)에 같은 기기 픽셀 좌표로 그려 어느 배율에서도 번지지 않고 네 변의 간격이 같다. 마우스·터치·키보드 모두 같고, 칸 선·상자 경계·판 테두리를 덮지 않는다. 여러 칸을 고르면 나머지 칸은 옅은 강조 배경(`--cell-multi`)·1px 테두리로, 마지막으로 조작한 기준 셀(`.is-head`)은 진한 배경·2px 테두리와 오른쪽 위 모서리 삼각형 표식(테두리 안쪽 `1px`에 밀착)으로 구분한다. 포커스 윤곽선은 따로 그리지 않는다(포커스는 늘 기준 셀) | `.board` `.cell` |
@@ -286,7 +287,7 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
 
 - 대화상자는 열면 안쪽으로 포커스가 가고, 닫으면 **연 버튼으로 돌아온다**.
 - 누를 수 있는 것과 입력은 모두 이름이 있다(글자, `aria-label`, 연결된 `label`). 아이콘은 `aria-hidden`.
-- 판 칸은 `aria-label`로 행·열·값·주어진 숫자·실수를 읽는다. 방향키로 칸을 옮기면 포커스도 따라간다.
+- 판 칸은 `aria-label`로 행·열·값·주어진 숫자·실수를 읽는다. 방향키로 칸을 옮기면 포커스도 따라가고, 화면 밖의 칸이면 온전히 보일 만큼만 스크롤한다. 마우스·터치로 고를 때는 스크롤하지 않는다.
 - 알림 칸(`.notice-slot`, `#sr-status`)은 `role="status"`. 두 번 눌러 확정하는 버튼은 숨은 `aria-live`로 알린다.
 
 ### 검사
@@ -297,7 +298,7 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
   - `index.html`의 `.btn` 안에 정해진 구조 밖의 내용(맨 글자 등)이 있으면 실패
   - `js/`에서 버튼·입력을 직접 만들면 실패(위 "특수 버튼"만 허용)
   - 정합성: `components.js`가 내보내는 컴포넌트는 이 문서에 모두 적혀 있고, `AGENTS.md`가 예로 든 import는 실제로 있으며, "화면 조합 패턴" P01~P08은 모두 결정이 적혀 있다
-- `tests/browser/layout.test.mjs`: 작업 중 상태 변화(숫자·메모·색칠·후보 위치·다중 선택·힌트)에도 판의 문서 좌표·크기가 그대로인지 1280×800·390×844·844×390에서 잰다. 또한 1280·390·320px에서 가로 넘침이 없고, 보이는 모든 버튼의 내용이 **턱을 뺀 면의 세로 가운데 1px 안**인지 잰다.
+- `tests/browser/layout.test.mjs`: 작업 중 상태 변화(숫자·메모·색칠·후보 위치·다중 선택·힌트)에도 판의 문서 좌표·크기가 그대로인지 1280×800·390×844·844×390에서 잰다. 또한 1280·390·320px(320×568은 터치·마우스 모두)에서 페이지와 창 안의 가로 넘침이 없고, 버튼·세그먼트·목록 줄·드롭다운·키 칸의 글이 칸을 넘지 않으며, 버튼과 세그먼트의 내용이 **턱을 뺀 면의 세로 가운데 1px 안**인지 잰다.
 
 ## 화면
 

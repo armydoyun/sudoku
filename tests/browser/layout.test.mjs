@@ -4,7 +4,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { createOpenApp, SEED, openPuzzle, waitBoard, cell, solveAll, waitHint, openHomeRow } from "./helpers/app.mjs";
+import {
+  createOpenApp,
+  SEED,
+  openPuzzle,
+  waitBoard,
+  cell,
+  solveAll,
+  waitHint,
+  openHomeRow,
+  homeTab,
+  openSettings,
+} from "./helpers/app.mjs";
 
 const env = singleFileSuite("layout");
 const openApp = createOpenApp(env);
@@ -169,46 +180,81 @@ test("학습지 인쇄: 난이도와 문제 수로 다른 퍼즐을 만들고 �
   }
 });
 
+/**
+ * 화면(열린 창이 있으면 그 창)에서 넘치거나 가운데가 어긋난 것. 버튼·세그먼트 칸·목록 줄·도구 줄·드롭다운·키 칸을 모두 본다:
+ * 페이지·창 안의 가로 넘침, 화면 밖 컨트롤, 테두리 안쪽을 넘는 글, 턱을 뺀 면의 가운데(버튼·세그먼트 칸)
+ */
+const audit = page =>
+  page.evaluate(() => {
+    const problems = [];
+    if (document.documentElement.scrollWidth > window.innerWidth)
+      problems.push(`가로 넘침 ${document.documentElement.scrollWidth} > ${window.innerWidth}`);
+    const root = document.querySelector("dialog[open]") ?? document.body;
+    const shown = e => {
+      const box = e.getBoundingClientRect();
+      return box.width > 0 && getComputedStyle(e).visibility !== "hidden";
+    };
+    for (const e of [root, ...root.querySelectorAll("*")])
+      if (/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth)
+        problems.push(`안쪽 가로 넘침 ${e.id || e.className}: ${e.scrollWidth} > ${e.clientWidth}`);
+    for (const b of root.querySelectorAll(
+      ".btn, .segmented > button, .choice > button, .menu-row, .tool-row, .select, .key-slot"
+    )) {
+      if (!shown(b)) continue;
+      const box = b.getBoundingClientRect();
+      const style = getComputedStyle(b);
+      const name = b.id || b.textContent;
+      if (box.right > window.innerWidth + 0.5 || box.left < -0.5) problems.push(`화면 밖 버튼 ${name}`);
+      // 이름이 버튼 폭을 넘치지 않는다(좁은 칸에 아이콘·이름·키캡이 다 들어가는가)
+      if (b.scrollWidth > b.clientWidth + 1) problems.push(`내용이 넘침 ${name}: ${b.scrollWidth} > ${b.clientWidth}`);
+      // 가운데 맞춘 글은 양쪽으로 넘쳐 scrollWidth에 반만 잡힌다 → 글의 자리를 테두리 안쪽과 직접 견준다
+      const left = box.left + parseFloat(style.borderLeftWidth);
+      const right = box.right - parseFloat(style.borderRightWidth);
+      const texts = [];
+      const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        if (!walker.currentNode.textContent.trim() || !shown(walker.currentNode.parentElement)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(walker.currentNode);
+        texts.push(range.getBoundingClientRect());
+      }
+      for (const text of texts)
+        if (text.left < left - 0.5 || text.right > right + 0.5)
+          problems.push(`글이 칸을 넘음 ${name}: ${Math.max(left - text.left, text.right - right).toFixed(1)}px`);
+      const segment = !b.classList.length && b.parentElement.matches(".segmented, .choice");
+      if (!segment && !b.classList.contains("btn")) continue;
+      const kids = segment
+        ? texts
+        : [...b.children].filter(k => getComputedStyle(k).display !== "none").map(k => k.getBoundingClientRect());
+      if (!kids.length) continue;
+      const top = Math.min(...kids.map(k => k.top));
+      const bottom = Math.max(...kids.map(k => k.bottom));
+      const ledge = b.classList.contains("btn-ghost") ? 0 : 3;
+      const face = (box.top + box.bottom - ledge) / 2;
+      // 내용은 테두리 안, 아래 턱 위에 여유(2px)를 두고 들어가야 한다(줄이 바뀌면 버튼이 그만큼 높아진다)
+      const room = parseFloat(style.borderTopWidth) + 2;
+      if (top < box.top + room - 0.5 || bottom > box.bottom - ledge - room + 0.5)
+        problems.push(
+          `내용이 면에 붙음 ${name}: 위 ${(top - box.top).toFixed(1)}px · 아래 ${(box.bottom - bottom).toFixed(1)}px`
+        );
+      if (Math.abs((top + bottom) / 2 - face) > 1)
+        problems.push(`가운데 어긋남 ${name}: ${((top + bottom) / 2 - face).toFixed(2)}px`);
+    }
+    return problems;
+  });
+
 for (const [viewport, mobile] of [
   [{ width: 1280, height: 800 }, false],
   [{ width: 390, height: 844 }, true],
   [{ width: 320, height: 640 }, true],
+  [{ width: 320, height: 568 }, true],
+  [{ width: 320, height: 568 }, false],
 ]) {
-  test(`${viewport.width}px${mobile ? " 터치" : ""}: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다`, async () => {
+  test(`${viewport.width}×${viewport.height}${mobile ? " 터치" : ""}: 메뉴와 게임 화면이 가로로 넘치지 않고, 버튼 내용은 턱을 뺀 면의 가운데에 있다`, async () => {
     const { ctx, page } = await openApp({ viewport, mobile });
-    const audit = () =>
-      page.evaluate(() => {
-        const problems = [];
-        if (document.documentElement.scrollWidth > window.innerWidth)
-          problems.push(`가로 넘침 ${document.documentElement.scrollWidth} > ${window.innerWidth}`);
-        for (const b of document.querySelectorAll(".btn")) {
-          const box = b.getBoundingClientRect();
-          if (!box.width || getComputedStyle(b).visibility === "hidden") continue;
-          if (box.right > window.innerWidth + 0.5 || box.left < -0.5)
-            problems.push(`화면 밖 버튼 ${b.id || b.textContent}`);
-          // 이름이 버튼 폭을 넘치지 않는다(좁은 칸에 아이콘·이름·키캡이 다 들어가는가)
-          if (b.scrollWidth > b.clientWidth + 1)
-            problems.push(`내용이 넘침 ${b.id || b.textContent}: ${b.scrollWidth} > ${b.clientWidth}`);
-          const kids = [...b.children].filter(k => getComputedStyle(k).display !== "none");
-          if (!kids.length) continue;
-          const top = Math.min(...kids.map(k => k.getBoundingClientRect().top));
-          const bottom = Math.max(...kids.map(k => k.getBoundingClientRect().bottom));
-          const ledge = b.classList.contains("btn-ghost") ? 0 : 3;
-          const face = (box.top + box.bottom - ledge) / 2;
-          // 내용은 테두리 안, 아래 턱 위에 여유(2px)를 두고 들어가야 한다(줄이 바뀌면 버튼이 그만큼 높아진다)
-          const room = parseFloat(getComputedStyle(b).borderTopWidth) + 2;
-          if (top < box.top + room - 0.5 || bottom > box.bottom - ledge - room + 0.5)
-            problems.push(
-              `내용이 면에 붙음 ${b.id || b.textContent}: 위 ${(top - box.top).toFixed(1)}px · 아래 ${(box.bottom - bottom).toFixed(1)}px`
-            );
-          if (Math.abs((top + bottom) / 2 - face) > 1)
-            problems.push(`가운데 어긋남 ${b.id || b.textContent}: ${((top + bottom) / 2 - face).toFixed(2)}px`);
-        }
-        return problems;
-      });
-    assert.deepEqual(await audit(), []);
+    assert.deepEqual(await audit(page), []);
     const { puzzle } = await openPuzzle(page, 2241910108, "easy");
-    assert.deepEqual(await audit(), []);
+    assert.deepEqual(await audit(page), []);
     assert.equal(await page.locator("#pad").isVisible(), mobile, "패드는 터치 기기에서만");
     assert.equal(await page.locator("#key-guide").isVisible(), !mobile, "키보드 안내는 패드 대신");
     const board = await page.locator("#board").boundingBox();
@@ -218,16 +264,86 @@ for (const [viewport, mobile] of [
     await page.keyboard.press("1");
     await page.keyboard.press("Escape");
     await page.locator("#continue-game").waitFor();
-    assert.deepEqual(await audit(), []);
+    assert.deepEqual(await audit(page), []);
     // 결과 카드: [목록으로 | 공유 | 다음 퍼즐]이 넘치지 않는다(좁으면 다음 퍼즐이 아랫줄로)
     await page.locator("#continue-game").click();
     await waitBoard(page);
     await page.keyboard.press("z");
     await solveAll(page, generate(2241910108, "easy"));
-    assert.deepEqual(await audit(), []);
+    assert.deepEqual(await audit(page), []);
     await ctx.close();
   });
 }
+
+for (const [viewport, mobile] of [
+  [{ width: 390, height: 844 }, true],
+  [{ width: 320, height: 568 }, true],
+  [{ width: 320, height: 568 }, false],
+])
+  test(`${viewport.width}×${viewport.height}${mobile ? " 터치" : ""}: 창과 작업 상태마다 글이 칸을 넘지 않고, 창 안이 가로로 넘치지 않는다(U6-3)`, async t => {
+    const { ctx, page, errors } = await openApp({ viewport, mobile });
+    t.after(() => ctx.close());
+    const problems = [];
+    const look = async name => problems.push(...(await audit(page)).map(p => `${name}: ${p}`));
+    const close = async () => {
+      await page.keyboard.press("Escape");
+      await page.locator("dialog[open]").waitFor({ state: "detached" });
+    };
+    for (const row of [
+      ...["#open-library", "#open-worksheet", "#learn-tutorial", "#open-course", "#open-glossary", "#open-quiz"],
+      ...["#open-history", "#open-records", "#open-calendar"],
+    ]) {
+      await openHomeRow(page, row);
+      await page.locator("dialog[open]").waitFor();
+      if (row === "#open-quiz") await page.locator(".quiz-option:enabled").first().waitFor();
+      await look(row);
+      if (row === "#open-glossary") {
+        await page.locator("#glossary [data-technique]").first().click();
+        await page.locator("#technique-practice").waitFor();
+        await look("해법 상세");
+        await page.keyboard.press("Escape");
+        await page.locator("#technique-practice").waitFor({ state: "hidden" });
+      }
+      await close();
+    }
+    for (const section of ["play", "screen", "keys", "hint", "data"]) {
+      await openSettings(page, section);
+      await look(`설정 ${section}`);
+      await close();
+    }
+    await page.locator("#open-help").click();
+    await look("조작법");
+    await close();
+    await homeTab(page, "play");
+    await openPuzzle(page);
+    await look("게임");
+    for (const [key, name] of [
+      ["n", "메모"],
+      ["k", "색칠"],
+      ["v", "후보 위치"],
+      ["p", "일시정지"],
+    ]) {
+      await page.keyboard.press(key);
+      await look(name);
+      await page.keyboard.press(key);
+    }
+    for (const key of ["h", "g"]) {
+      await page.keyboard.press(key);
+      await waitHint(page);
+      await look(`힌트 ${key}`);
+      await page.keyboard.press("End");
+      await look(`힌트 ${key} 끝`);
+      await page.keyboard.press("Escape");
+    }
+    await page.keyboard.press("t");
+    await page.locator("dialog[open]").waitFor();
+    await look("풀이 도구");
+    await close();
+    await page.locator("#open-game-menu").click();
+    await look("이 판");
+    assert.deepEqual(problems, []);
+    assert.deepEqual(errors, []);
+  });
 
 // 작업 중 상태 변화는 판의 위치·크기를 바꾸지 않는다 — UI 기준선(docs/UI_ARCHITECTURE_HANDOFF.md)에서 7개 화면 크기 모두 0px였다
 for (const [viewport, mobile] of [
@@ -509,4 +625,212 @@ test("브라우저 배율이 바뀌어 판 테두리가 얇아져도 칸이 판 
     assert.ok(Math.abs(gap) < 0.75, `배율 ${zoom}: 오른쪽 빈틈 ${gap}px`);
   }
   await ctx.close();
+});
+
+/** 판의 문서 좌표와 그 칸이 보이는 정도(창 안에 온전히 들어오고, 가운데와 네 귀퉁이가 다른 요소에 가리지 않는가) */
+const cellView = (page, i) =>
+  page.evaluate(i => {
+    const board = document.querySelector("#board").getBoundingClientRect();
+    const el = document.querySelector(`.cell[data-index="${i}"]`);
+    const r = el.getBoundingClientRect();
+    const inside = r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+    const points = [0.5, 0.1, 0.9].flatMap(x => [0.5, 0.1, 0.9].map(y => [r.left + r.width * x, r.top + r.height * y]));
+    return {
+      visible: inside && points.every(([x, y]) => document.elementFromPoint(x, y)?.closest(".cell") === el),
+      scroll: [Math.round(scrollX), Math.round(scrollY)],
+      board: [board.left + scrollX, board.top + scrollY, board.width, board.height],
+      active: document.activeElement === el,
+    };
+  }, i);
+
+for (const [name, viewport, mobile] of [
+  ["960×540(1920×1080의 200%)", { width: 960, height: 540 }, false],
+  ["853×533", { width: 853, height: 533 }, false],
+  ["640×400", { width: 640, height: 400 }, false],
+  ["844×390 터치+키보드", { width: 844, height: 390 }, true],
+  ["1280×800", { width: 1280, height: 800 }, false],
+])
+  test(`키보드 이동(U6-1): ${name}에서 키로 옮긴 칸은 온전히 보이고, 판의 문서 좌표와 마우스·터치 선택의 스크롤은 그대로다`, async t => {
+    const { ctx, page, errors } = await openApp({ viewport, mobile });
+    t.after(() => ctx.close());
+    const { puzzle } = await openPuzzle(page);
+    const fits = viewport.height >= 800;
+    const { board } = await cellView(page, 0);
+    let head = await page.evaluate(() => Number(document.activeElement.dataset.index));
+    const seen = async (at, step) => {
+      const view = await cellView(page, at);
+      assert.ok(view.active, `${step}: 칸 ${at}에 초점`);
+      assert.ok(view.visible, `${step}: 칸 ${at}이 온전히 보인다 ${JSON.stringify(view.scroll)}`);
+      assert.deepEqual(view.board, board, `${step}: 판의 문서 좌표`);
+      if (fits) assert.deepEqual(view.scroll, [0, 0], `${step}: 스크롤 없음`);
+    };
+    const turn = {
+      ArrowDown: i => (i + 9) % 81,
+      ArrowUp: i => (i + 72) % 81,
+      ArrowLeft: i => i - (i % 9) + ((i + 8) % 9),
+      ArrowRight: i => i - (i % 9) + ((i + 1) % 9),
+    };
+    const same = { KeyS: "ArrowDown", KeyW: "ArrowUp", KeyA: "ArrowLeft", KeyD: "ArrowRight" };
+    // 첫 열 → 아래로 한 바퀴 → 위로 한 바퀴, 오른쪽 끝까지, 같은 길을 글자 키와 범위 선택(Shift)으로
+    while (head % 9) {
+      await page.keyboard.press("ArrowLeft");
+      head = turn.ArrowLeft(head);
+    }
+    for (const keys of [
+      [...Array(9).fill("ArrowDown"), ...Array(9).fill("ArrowUp"), ...Array(9).fill("ArrowRight")],
+      [...Array(9).fill("KeyS"), "KeyD", ...Array(9).fill("KeyW"), "KeyA"],
+      [...Array(8).fill("Shift+ArrowDown"), ...Array(8).fill("Shift+ArrowUp")],
+    ])
+      for (const key of keys) {
+        await page.keyboard.press(key);
+        const name = key.replace("Shift+", "");
+        head = turn[same[name] ?? name](head);
+        await seen(head, key);
+      }
+    await page.keyboard.press("Escape");
+
+    // 고른 칸이 화면 밖인 채 키로 넣으면 그 칸이 보인다(초점은 이미 그 칸에 있다)
+    const hide = () => page.evaluate(() => scrollTo(0, 0));
+    const last = [...puzzle.keys()].findLast(i => !puzzle[i]);
+    const focusLast = async () => {
+      await page.evaluate(i => {
+        const el = document.querySelector(`.cell[data-index="${i}"]`);
+        el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", button: 0 }));
+        el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "mouse", button: 0 }));
+        el.focus({ preventScroll: true });
+      }, last);
+      await hide();
+    };
+    for (const key of ["5", "Backspace", "Shift+4", "Backspace", "z", "Shift+f"]) {
+      await focusLast();
+      await page.keyboard.press(key);
+      await seen(last, `${key} 입력`);
+    }
+    // 창을 닫아 초점이 돌아올 때, 힌트를 닫을 때, 일시정지를 풀 때, 행·전체 선택
+    await focusLast();
+    await page.keyboard.press("t");
+    await page.locator("dialog[open]").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("dialog[open]").waitFor({ state: "detached" });
+    await page.waitForFunction(i => document.activeElement?.dataset.index === String(i), last);
+    await seen(last, "풀이 도구를 닫음");
+    await focusLast();
+    await page.keyboard.press("h");
+    await waitHint(page);
+    await hide();
+    await page.keyboard.press("Escape");
+    await seen(last, "힌트를 닫음");
+    await focusLast();
+    await page.keyboard.press("p");
+    await hide();
+    await page.keyboard.press("p");
+    await seen(last, "일시정지를 풂");
+    for (const key of ["r", "Control+a", "Control+z"]) {
+      await focusLast();
+      await page.keyboard.press(key);
+      await seen(await page.evaluate(() => Number(document.activeElement.dataset.index)), key);
+    }
+
+    // 마우스·터치로 고르면 일부만 보이는 칸이어도 스크롤은 그대로다
+    for (const top of [0, 60, 9999]) {
+      await page.evaluate(top => scrollTo(0, top), top);
+      const edge = await page.evaluate(() => {
+        // 아래·위 가장자리에 걸친 칸(없으면 첫 칸)의 보이는 자리
+        for (const el of document.querySelectorAll(".cell")) {
+          const r = el.getBoundingClientRect();
+          const y =
+            r.top < 0 && r.bottom > 2
+              ? r.bottom - 2
+              : r.top < innerHeight - 2 && r.bottom > innerHeight
+                ? r.top + 2
+                : 0;
+          if (y > 0 && document.elementFromPoint(r.left + 5, y) === el) return [r.left + 5, y];
+        }
+        const r = document.querySelector(".cell").getBoundingClientRect();
+        return r.top >= 0 ? [r.left + 5, r.top + 5] : null;
+      });
+      if (!edge) continue;
+      const before = await page.evaluate(() => scrollY);
+      if (mobile) await page.touchscreen.tap(...edge);
+      else await page.mouse.click(...edge);
+      assert.equal(await page.evaluate(() => scrollY), before, `스크롤 ${top}에서 누름`);
+      assert.deepEqual((await cellView(page, 0)).board, board);
+    }
+    assert.deepEqual(errors, []);
+  });
+
+test("버튼의 단축키 글자(U6-5): 라이트·다크, 켜짐·꺼짐·올려놓음에서 대비가 4.5:1 이상이다", async t => {
+  const { ctx, page, errors } = await openApp();
+  t.after(() => ctx.close());
+  /** 보이는 켤 수 있는 버튼마다 [모양, 대비]. 색은 겹친 바탕과 투명도까지 합쳐 계산한다(WCAG 2) */
+  const measure = () =>
+    page.evaluate(() => {
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const rgba = color => {
+        const parts = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(color);
+        if (parts) return [+parts[1], +parts[2], +parts[3], parts[4] === undefined ? 1 : +parts[4]];
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, a / 255];
+      };
+      const over = (top, base) => base.map((v, i) => top[i] * top[3] + v * (1 - top[3]));
+      const light = rgb => {
+        const [r, g, b] = rgb.map(v => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      return [...document.querySelectorAll("#stage .btn:enabled kbd")].flatMap(kbd => {
+        const button = kbd.closest(".btn");
+        if (!kbd.textContent || !kbd.getBoundingClientRect().width) return [];
+        if (getComputedStyle(button).visibility === "hidden") return [];
+        let base = [255, 255, 255];
+        const path = [];
+        for (let e = button; e; e = e.parentElement) path.unshift(e);
+        for (const e of path) base = over(rgba(getComputedStyle(e).backgroundColor), base);
+        const text = rgba(getComputedStyle(kbd).color);
+        text[3] *= Number(getComputedStyle(kbd).opacity);
+        const [hi, lo] = [light(over(text, base)), light(base)].sort((a, b) => b - a);
+        const state = `${button.getAttribute("aria-pressed") === "true" ? " 켜짐" : ""}${button.matches(":hover") ? " 올려놓음" : ""}`;
+        return [[`${button.id || button.textContent}${state}`, Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100]];
+      });
+    });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await openPuzzle(page);
+  const low = [];
+  let on = 0;
+  for (const [scheme, forced] of [
+    ["light", undefined],
+    ["dark", undefined],
+    ["dark", "light"],
+    ["light", "dark"],
+  ]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.evaluate(value => {
+      if (value) document.documentElement.dataset.scheme = value;
+      else delete document.documentElement.dataset.scheme;
+    }, forced);
+    const look = async () => {
+      // 색이 바뀌는 중이 아니라 바뀐 뒤를 잰다
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
+      for (const [name, ratio] of await measure()) {
+        if (name.includes("켜짐")) on += 1;
+        if (ratio < 4.5) low.push(`${forced ?? scheme} ${name} ${ratio}`);
+      }
+    };
+    for (const key of ["n", "k", "v"]) {
+      await page.keyboard.press(key);
+      await look();
+      await page.locator('#stage .btn[aria-pressed="true"]:has(kbd):visible').first().hover();
+      await look();
+      await page.mouse.move(0, 0);
+      await page.keyboard.press(key);
+    }
+    await page.locator("#fill-all").hover();
+    await look();
+    await page.mouse.move(0, 0);
+  }
+  assert.ok(on >= 12, `켜진 버튼을 ${on}번 쟀다`);
+  assert.deepEqual(low, []);
+  assert.deepEqual(errors, []);
 });

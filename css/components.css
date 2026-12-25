@@ -606,6 +606,18 @@
   }
 }
 
+/* 320px: 가장 긴 키 이름(Backspace)이 칸 안에 들어가는 폭 */
+@media (max-width: 420px) {
+  .key-row {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 68px);
+    column-gap: var(--space-2);
+  }
+
+  .key-slot {
+    --key-px: 2px;
+  }
+}
+
 .key-head {
   min-height: 0;
   color: var(--text-dim);
