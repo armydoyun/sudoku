@@ -224,7 +224,7 @@
   font-family: var(--font-num);
   font-size: var(--text-xs);
   font-weight: 500;
-  opacity: 0.75;
+  opacity: var(--kbd-opacity);
 }
 
 .btn kbd:empty {

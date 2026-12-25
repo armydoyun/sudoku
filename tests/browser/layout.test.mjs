@@ -758,3 +758,79 @@ for (const [name, viewport, mobile] of [
     }
     assert.deepEqual(errors, []);
   });
+
+test("버튼의 단축키 글자(U6-5): 라이트·다크, 켜짐·꺼짐·올려놓음에서 대비가 4.5:1 이상이다", async t => {
+  const { ctx, page, errors } = await openApp();
+  t.after(() => ctx.close());
+  /** 보이는 켤 수 있는 버튼마다 [모양, 대비]. 색은 겹친 바탕과 투명도까지 합쳐 계산한다(WCAG 2) */
+  const measure = () =>
+    page.evaluate(() => {
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const rgba = color => {
+        const parts = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(color);
+        if (parts) return [+parts[1], +parts[2], +parts[3], parts[4] === undefined ? 1 : +parts[4]];
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, a / 255];
+      };
+      const over = (top, base) => base.map((v, i) => top[i] * top[3] + v * (1 - top[3]));
+      const light = rgb => {
+        const [r, g, b] = rgb.map(v => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      return [...document.querySelectorAll("#stage .btn:enabled kbd")].flatMap(kbd => {
+        const button = kbd.closest(".btn");
+        if (!kbd.textContent || !kbd.getBoundingClientRect().width) return [];
+        if (getComputedStyle(button).visibility === "hidden") return [];
+        let base = [255, 255, 255];
+        const path = [];
+        for (let e = button; e; e = e.parentElement) path.unshift(e);
+        for (const e of path) base = over(rgba(getComputedStyle(e).backgroundColor), base);
+        const text = rgba(getComputedStyle(kbd).color);
+        text[3] *= Number(getComputedStyle(kbd).opacity);
+        const [hi, lo] = [light(over(text, base)), light(base)].sort((a, b) => b - a);
+        const state = `${button.getAttribute("aria-pressed") === "true" ? " 켜짐" : ""}${button.matches(":hover") ? " 올려놓음" : ""}`;
+        return [[`${button.id || button.textContent}${state}`, Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100]];
+      });
+    });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await openPuzzle(page);
+  const low = [];
+  let on = 0;
+  for (const [scheme, forced] of [
+    ["light", undefined],
+    ["dark", undefined],
+    ["dark", "light"],
+    ["light", "dark"],
+  ]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.evaluate(value => {
+      if (value) document.documentElement.dataset.scheme = value;
+      else delete document.documentElement.dataset.scheme;
+    }, forced);
+    const look = async () => {
+      // 색이 바뀌는 중이 아니라 바뀐 뒤를 잰다
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
+      for (const [name, ratio] of await measure()) {
+        if (name.includes("켜짐")) on += 1;
+        if (ratio < 4.5) low.push(`${forced ?? scheme} ${name} ${ratio}`);
+      }
+    };
+    for (const key of ["n", "k", "v"]) {
+      await page.keyboard.press(key);
+      await look();
+      await page.locator('#stage .btn[aria-pressed="true"]:has(kbd):visible').first().hover();
+      await look();
+      await page.mouse.move(0, 0);
+      await page.keyboard.press(key);
+    }
+    await page.locator("#fill-all").hover();
+    await look();
+    await page.mouse.move(0, 0);
+  }
+  assert.ok(on >= 12, `켜진 버튼을 ${on}번 쟀다`);
+  assert.deepEqual(low, []);
+  assert.deepEqual(errors, []);
+});
