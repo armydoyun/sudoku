@@ -40,7 +40,7 @@ async function legacyDoc(t, raw = K5) {
   const errors = [];
   const a = await P.openD4(env, ctx, errors);
   await a.locator("#mode-list .menu-row").first().waitFor();
-  await a.waitForTimeout(300);
+  await savesDone(a); // 시작 저장(sudoku.unreadable)까지 끝난 원문이 기준이다
   const before = await P.allLs(labPage);
   // 옛 방식 시작은 원문을 바꾸지 않는다. 읽지 못한 원문(잘못된 JSON)은 기존 보호대로 sudoku.unreadable에 따로 남길 수 있다(원래 키는 그대로).
   // 아래 시험의 기준(before)은 전환 직전의 전체 원문이다

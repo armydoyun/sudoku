@@ -95,12 +95,14 @@ test("두 탭: 다른 탭이 현재 칸을 바꾸면 덮어쓰지 않고 충돌 
   const one = await tab();
   const medium = await openPuzzle(one, 4242, "medium");
   const first = await placeAnswer(one, medium, 0);
+  await waitSaved(one, "sudoku.current", (game, at) => game.board[at] !== "0", first);
   assert.equal((await read(one, "sudoku.current")).seed, 4242);
 
   // 둘째 탭이 다른 판을 연다 → 첫째 탭의 판(수 하나)은 보관함으로, 현재 칸은 둘째 탭의 판
   const two = await tab(skipWriterLock);
   const easy = await openPuzzle(two, 777, "easy");
   const theirs = await placeAnswer(two, easy, 0);
+  await waitSaved(two, "sudoku.current", (game, at) => game.seed === 777 && game.board[at] !== "0", theirs);
   assert.equal((await read(two, "sudoku.current")).seed, 777);
   const archived = (await read(two, "sudoku.library")).find(g => g.seed === 4242);
   assert.equal(archived.board[first], String(medium.solution[first]), "첫째 탭의 수가 보관함에 남는다");
@@ -114,6 +116,7 @@ test("두 탭: 다른 탭이 현재 칸을 바꾸면 덮어쓰지 않고 충돌 
   // 대화상자를 닫고 수를 더 두어도 둘째 탭의 현재 칸을 덮지 않는다(S04 이전: 여기서 덮어썼다)
   await one.locator("#save-status-close").click();
   const second = await placeAnswer(one, medium, 1);
+  await savesDone(one);
   const stored = await read(one, "sudoku.current");
   assert.equal(stored.seed, 777);
   assert.equal(stored.board[theirs], String(easy.solution[theirs]));

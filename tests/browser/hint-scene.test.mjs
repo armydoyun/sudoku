@@ -20,6 +20,8 @@ import {
   hintText,
   overlayCount,
   openSettings,
+  waitSaved,
+  savesDone,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("hint-scene");
@@ -460,6 +462,14 @@ test("다음 숫자의 중간 단계: 취소선으로 미리 보고 마지막에
   await page.keyboard.press("ArrowDown");
   const left = await goneList();
   assert.ok(left.length > 0);
+  // 채운 후보가 저장된 뒤에, 미리 보기가 그것을 지우지 않는지 본다
+  await waitSaved(
+    page,
+    "sudoku.current",
+    (game, pairs) => pairs.every(([c, d]) => game.notes[c] & (1 << (d - 1))),
+    left
+  );
+  await savesDone(page);
   for (const at of left) assert.equal(await savedNote(at), true, `${at} 저장된 메모는 그대로`);
   assert.equal(await page.locator("#hint-text .hint-tag-carried").textContent(), "앞 단계에서 지워진 후보");
   assert.equal(await apply.innerText(), label, "따로 누를 버튼은 없다");
@@ -468,8 +478,10 @@ test("다음 숫자의 중간 단계: 취소선으로 미리 보고 마지막에
   await page.keyboard.press("Home");
   assert.equal(await gone.count(), 0, "앞 장면으로 돌아가면 취소선이 사라진다");
   await page.keyboard.press("End");
+  await savesDone(page);
   for (const at of left) assert.equal(await savedNote(at), true, `${at} 결론까지 건너뛰어도 저장된 메모는 그대로`);
   await page.keyboard.press("Escape");
+  await savesDone(page);
   for (const at of left) assert.equal(await savedNote(at), true, `${at} 닫은 뒤 메모는 그대로`);
   const before = await boardDigits(page);
 
