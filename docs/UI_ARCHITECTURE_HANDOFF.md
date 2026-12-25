@@ -3,6 +3,17 @@
 [UI Architecture 설계서](./UI_ARCHITECTURE_BLUEPRINT.md) §13.4 형식의 세션별 기록. 최신을 위에 둔다. 기존 UX 기록([UX_SESSION_HANDOFF.md](./UX_SESSION_HANDOFF.md))과 [로드맵](./UX_ROADMAP.md)은 덮어쓰지 않는다.
 기준선 자료는 [`docs/ui-baseline/`](./ui-baseline/)(대표 화면 PNG + `baseline.json`)이고, 같은 조건으로 `node tools/ui-baseline.mjs --shots`를 다시 돌려 만든다.
 
+## UI-06 — 독립 통합 UI 검증
+
+```text
+SESSION: UI-06 (UI-01~05를 구현하지 않은 검증 세션)
+STATUS: 검증 전
+BASE_HEAD: d7e994e (#177 병합) / BRANCH: claude/ui-06-verification
+범위 및 설계 ID: 설계서 §10.2·§10.3·§11·§12 UI-06, UI-R01~R15
+```
+
+검증 전이다. 판정·매트릭스·기준선 비교·결함·미검증·오너 판단은 검증을 마친 뒤 여기에 적는다.
+
 ## UI-05 — 복합 화면과 결과
 
 ```text
