@@ -570,3 +570,69 @@ test("681px보다 좁은 화면의 긴 머리글 제목은 화면을 가로로 �
     }
   }
 });
+
+test("이어서 하기 카드(U6-2): 100시간까지도 수치가 버튼에 가리지 않고, 넓은 화면의 카드 높이는 그대로다", async t => {
+  const wide = [1280, 800];
+  for (const [width, height, mobile] of [
+    [844, 390, true],
+    [320, 568, true],
+    [320, 568, false],
+    [390, 844, true],
+    wide,
+  ]) {
+    const { ctx, page, errors } = await openApp({ viewport: { width, height }, mobile });
+    t.after(() => ctx.close());
+    const { puzzle, solution } = generate(SEED, "medium");
+    const game = serializeGame(createGame(SEED, "medium", { puzzle, solution }));
+    const heights = [];
+    for (const [ms, text] of [
+      [59 * 60_000, "59:00"],
+      [3600_000, "1:00:00"],
+      [12 * 3600_000, "12:00:00"],
+      [100 * 3600_000, "100:00:00"],
+    ]) {
+      await page.evaluate(saved => localStorage.setItem("sudoku.current", JSON.stringify(saved)), {
+        ...game,
+        elapsed: ms,
+      });
+      await page.reload();
+      await page.locator("#continue-card").waitFor();
+      assert.equal(await page.locator("#continue-time").textContent(), text);
+      const card = await page.locator("#continue-card").evaluate(card => {
+        const text = e => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return range.getBoundingClientRect();
+        };
+        const box = card.getBoundingClientRect();
+        const button = card.querySelector("#continue-game").getBoundingClientRect();
+        const values = [...card.querySelectorAll("dt, dd")].map(text);
+        return {
+          height: box.height,
+          covered: values.some(
+            v => v.right > button.left && v.left < button.right && v.bottom > button.top && v.top < button.bottom
+          ),
+          outside: [...values, button].some(v => v.right > box.right || v.left < box.left || v.bottom > box.bottom),
+          clash: values.some((v, i) =>
+            values.some(
+              (o, j) => i < j && v.right > o.left && v.left < o.right && v.bottom > o.top + 1 && v.top + 1 < o.bottom
+            )
+          ),
+        };
+      });
+      assert.deepEqual(
+        { covered: card.covered, outside: card.outside, clash: card.clash },
+        { covered: false, outside: false, clash: false },
+        `${width}×${height} ${text}`
+      );
+      heights.push(card.height);
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        `${width} ${text} 가로 넘침`
+      );
+    }
+    if (width === wide[0])
+      assert.equal(new Set(heights).size, 1, "넓은 화면에서는 시간 길이가 카드 높이를 바꾸지 않는다");
+    assert.deepEqual(errors, []);
+  }
+});
