@@ -28,9 +28,9 @@
 
 연습·힌트 결함 수정(맞는 제거의 오판정, 유니크 렉탱글 2형 요약)은 [#168](https://github.com/armydoyun/sudoku/pull/168) `4782ce8`로, 해법 표시·힌트 근거·퀴즈 보기의 낮은 심각도 결함은 [#170](https://github.com/armydoyun/sudoku/pull/170) `75825a6`으로 병합됐다.
 
-## SAVE-03 · 조작 직후 이탈의 저장 유실 (결정 A, 시험 수정 중)
+## SAVE-03 · 조작 직후 이탈의 저장 유실 (결정 A)
 
-[조사](../SAVE_03_UNLOAD_LOSS.md) 결정: **A(제품은 그대로 둔다)**, 2026-12-25. 조작 직후 새로고침하던 시험은 저장을 확인하고 떠나게 고친다 — [Draft #177](https://github.com/armydoyun/sudoku/pull/177), 시험과 문서만 바꾼다. Ready 전환·병합은 소유자.
+[조사](../SAVE_03_UNLOAD_LOSS.md) 결정: **A(제품은 그대로 둔다)**, 2026-12-25. 조작 직후 새로고침하던 시험은 저장을 확인하고 떠나게 고쳤다 — [#177](https://github.com/armydoyun/sudoku/pull/177), 시험과 문서만 바꿨다.
 
 - 새로고침 유실: 저장 잠금을 늦춰 찾은 7개(`learning` 퀴즈 재개, `learning-flows` X-Wing 연습, `lifecycle` 메뉴로 나가면, `play` 풀이 도구·화면 설정·메모·S07 숫자 우선)가 `waitSaved`(`tests/browser/helpers/app.mjs`)로 단언이 기대는 값을 기다린다. 새로고침하는 시험을 새로 쓸 때도 이것을 쓴다.
 - 새로고침의 `net::ERR_ABORTED`: 메뉴로 나갈 때의 `history.back()`이 바로 뒤 새로고침과 겹친 것으로 확인했다(지연 주입으로 재현). `play` 2개·`hint-scene` 1개·`home` 4개·`cycle` 1개가 기록 칸이 빠진 것을 기다린다.
