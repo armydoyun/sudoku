@@ -21,6 +21,7 @@ import {
   chooseTechnique,
   hintText,
   openHomeRow,
+  waitSaved,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("learning-flows");
@@ -250,6 +251,7 @@ test("X-Wing 연습은 후보를 모두 지워야 끝나고 일반 게임의 저
   assert.equal(await page.locator("#result-card").isVisible(), false);
   await page.locator("#go-home").click();
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
+  await waitSaved(page, "sudoku.practice.x-wing", game => !(game.notes[32] & (1 << 6))); // 32번 칸의 메모 7을 지웠다
   await page.reload();
   await chooseTechnique(page, "x-wing");
   await waitBoard(page);

@@ -15,6 +15,7 @@ import {
   solveAll,
   openHomeRow,
   openSettings,
+  waitSaved,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("lifecycle");
@@ -225,6 +226,10 @@ test("메뉴로 나가면 이어서 하기로 같은 판에 돌아오고, 새로
     `1/${puzzle.filter(d => d === 0).length}칸`
   );
 
+  await waitSaved(page, "sudoku.current", (game, [at, digit]) => game.board[at] === digit, [
+    empty,
+    String(solution[empty]),
+  ]);
   await page.reload();
   await page.locator("#continue-game").click();
   await waitBoard(page);

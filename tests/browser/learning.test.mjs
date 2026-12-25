@@ -11,7 +11,7 @@ import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { newSession } from "../../js/core/quiz-session.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { openHomeRow, openSettings } from "./helpers/app.mjs";
+import { openHomeRow, openSettings, waitSaved } from "./helpers/app.mjs";
 
 const env = singleFileSuite("learning");
 
@@ -407,9 +407,10 @@ test("퀴즈 재개(7-5): 4번째 문제에서 닫았다 열면 이어서 풀고
     await openHomeRow(page, "#open-quiz");
     await quizOptions(page).first().waitFor();
     assert.equal(await quizProgress(page), "4/10 · 맞힘 2");
-    // 4번째에 답한 직후 새로고침 → 다시 열면 답한 모양(고른 보기·해설)이 그대로이고 맞힘은 3
+    // 4번째에 답하고(저장된 뒤) 새로고침 → 다시 열면 답한 모양(고른 보기·해설)이 그대로이고 맞힘은 3
     await answerRight(page, "hidden-single");
     assert.equal(await quizProgress(page), "4/10 · 맞힘 3");
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.items[3].status === "answered");
     await page.reload();
     await openHomeRow(page, "#open-quiz");
     await page.locator("#quiz .quiz-option.is-correct").waitFor();

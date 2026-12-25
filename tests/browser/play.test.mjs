@@ -17,6 +17,7 @@ import {
   chip,
   hintFeedback,
   openSettings,
+  waitSaved,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("play");
@@ -211,6 +212,11 @@ test("풀이 도구: 후보 다시 계산·자동 후보·체크포인트는 각
     assert.equal(await cell(page, a).textContent(), String(solution[a]));
 
     await page.keyboard.press("Escape");
+    // 체크포인트 저장 뒤에 넣은 숫자까지
+    await waitSaved(page, "sudoku.current", (game, [at, digit]) => game.checkpoint && game.board[at] === digit, [
+      a,
+      String(solution[a]),
+    ]);
     await page.reload();
     await page.locator("#continue-game").click();
     await waitBoard(page);
@@ -293,6 +299,7 @@ test("설정: 화면 색(세그먼트)과 시간 표시(스위치)가 바로 반
   await page.keyboard.press("Escape");
 
   await page.waitForFunction(() => history.state?.sudokuBack !== true);
+  await waitSaved(page, "sudoku.settings", settings => settings.scheme === "light" && !settings.showTimer);
   await page.reload();
   await page.locator("#mode-list .menu-row").first().waitFor();
   assert.equal(await page.locator("html").getAttribute("data-scheme"), "light");
@@ -588,6 +595,13 @@ test("메모: N으로 메모 모드, Shift+숫자는 이번만 반대 모드, �
   // 메모는 메뉴로 나갔다 와도 남는다(Esc → 메뉴)
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("body").getAttribute("data-screen"), "menu");
+  // 마지막 조작은 되돌리기다: 다시 할 수가 하나 남고 메모가 돌아온 판
+  await waitSaved(
+    page,
+    "sudoku.current",
+    (game, [at, bit]) => game.future.length === 1 && (game.notes[at] & bit) !== 0,
+    [b, 1 << (v - 1)]
+  );
   await page.reload();
   await page.locator("#continue-game").click();
   await waitBoard(page);
