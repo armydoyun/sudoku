@@ -1135,6 +1135,8 @@ test("S07 숫자 우선: 세 번 탭으로 메모하고 재탭·다중 선택·�
   assert.equal(await page.locator("#board").getAttribute("aria-hidden"), "true");
   await page.locator("#resume").tap();
   assert.equal(await key.getAttribute("aria-pressed"), "true");
+  // 숫자 우선이 저장돼야 새로 열었을 때 숫자 키에 "고르지 않음"(false)이 보인다
+  await waitSaved(page, "sudoku.settings", settings => settings.inputOrder === "digit");
   await page.reload();
   await page.locator("#continue-game").tap();
   await waitBoard(page);
