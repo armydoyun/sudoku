@@ -579,6 +579,7 @@ test("이력 500개 한도: 넘쳐도 즐겨찾기·집계·끝낸 시도 ID는 
   function serializeGameForReplay() {
     return serializeGame(g);
   }
+  await page.waitForFunction(() => history.state?.sudokuBack !== true);
   await page.reload();
   await page.locator("#mode-list .menu-row").first().waitFor();
   assert.equal(await page.locator("#continue-card").isVisible(), false, "끝낸 시도의 판은 다시 이어지지 않는다");
