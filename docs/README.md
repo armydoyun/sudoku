@@ -15,7 +15,7 @@
 
 ## 진행 중인 별도 트랙: UI 개편 (UI-01~06)
 
-[UI_ARCHITECTURE_BLUEPRINT.md](UI_ARCHITECTURE_BLUEPRINT.md)(설계) · [UI_ARCHITECTURE_HANDOFF.md](UI_ARCHITECTURE_HANDOFF.md)(진행·기준선, UI-03 대기) · [ui-baseline/](ui-baseline/). UI 작업은 이 문서들이 우선한다.
+[UI_ARCHITECTURE_BLUEPRINT.md](UI_ARCHITECTURE_BLUEPRINT.md)(설계) · [UI_ARCHITECTURE_HANDOFF.md](UI_ARCHITECTURE_HANDOFF.md)(진행·기준선, UI-06 검증 CONDITIONAL) · [ui-baseline/](ui-baseline/). UI 작업은 이 문서들이 우선한다.
 
 ## 저장 안정화 (별도 트랙)
 

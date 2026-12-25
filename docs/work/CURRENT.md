@@ -21,10 +21,14 @@
 | 5 미리 렌더링 오안내 | 고침. 화면에 나온 뒤에 잠금을 요청한다 |
 | 6 조립 중 예외 빈 화면 | 고침. 안내와 "다시 열기"만 보인다. 자동 복구·초기화는 없다 |
 
-## UI 개편 · UI-05 복합 화면과 결과 (현행 UI 작업)
+## UI 개편 · UI-06 독립 통합 검증 (현행 UI 작업, CONDITIONAL)
 
-보관함·완료한 퍼즐·기록·도감·퀴즈·코스를 전용 화면으로, 보관함·이력은 줄(바로 열기)과 상세(미리보기·고정·즐겨찾기·삭제)로 나누고, 결과 카드의 겹침(F1)을 고쳤다. [Draft #174](https://github.com/armydoyun/sudoku/pull/174) — Ready 전환·병합은 사용자. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-05.
-앞 단계는 모두 병합됐다: UI-03A [#166](https://github.com/armydoyun/sudoku/pull/166) `043adcd`, UI-03B [#167](https://github.com/armydoyun/sudoku/pull/167) `508792b`, UI-04(첫 화면 탭·설정 분류·데이터 관리) [#172](https://github.com/armydoyun/sudoku/pull/172) `0946eb5`. 다음은 UI-06.
+`d7e994e`를 UI-01~05를 구현하지 않은 세션이 검증했다. [Draft #178](https://github.com/armydoyun/sudoku/pull/178) — Ready 전환·병합은 사용자. P0·P1 0건, P2 1건(U6-1: 확대·낮은 창에서 키보드로 고른 칸이 화면 밖으로 나감), P3 7건. 남은 조건은 U6-1 처리와 미검증 범위(실기기·Safari·Firefox·스크린 리더) 수용이다. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-06.
+
+## UI 개편 · UI-05 복합 화면과 결과 (병합 완료, PR #174)
+
+보관함·완료한 퍼즐·기록·도감·퀴즈·코스를 전용 화면으로, 보관함·이력은 줄(바로 열기)과 상세(미리보기·고정·즐겨찾기·삭제)로 나누고, 결과 카드의 겹침(F1)을 고쳤다. [#174 병합](https://github.com/armydoyun/sudoku/pull/174). 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-05.
+앞 단계는 모두 병합됐다: UI-03A [#166](https://github.com/armydoyun/sudoku/pull/166) `043adcd`, UI-03B [#167](https://github.com/armydoyun/sudoku/pull/167) `508792b`, UI-04(첫 화면 탭·설정 분류·데이터 관리) [#172](https://github.com/armydoyun/sudoku/pull/172) `0946eb5`.
 
 연습·힌트 결함 수정(맞는 제거의 오판정, 유니크 렉탱글 2형 요약)은 [#168](https://github.com/armydoyun/sudoku/pull/168) `4782ce8`로, 해법 표시·힌트 근거·퀴즈 보기의 낮은 심각도 결함은 [#170](https://github.com/armydoyun/sudoku/pull/170) `75825a6`으로 병합됐다.
 
