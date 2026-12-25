@@ -176,6 +176,7 @@ fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설
 | 세그먼트 칸 | `--seg-size` `--seg-min` `--seg-px` `--seg-py` `--seg-font` |
 | 드롭다운 | `--select-size` |
 | 글자 입력 | `--input-size` |
+| 키 칸 | `--key-px` |
 | 모든 컨트롤 | `--touch-min`(터치 화면에서 controls.css가 44px로 정한다) |
 
 ### 특수 버튼
