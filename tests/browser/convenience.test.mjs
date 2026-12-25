@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generatePuzzle as generate } from "../../js/core/generator.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { openSettings } from "./helpers/app.mjs";
+import { openSettings, savesDone, waitSaved } from "./helpers/app.mjs";
 
 const SEED = 4242;
 const env = singleFileSuite("convenience");
@@ -89,8 +89,7 @@ test("메모 모두 지우기 직후 힌트(S13-F1): 비워 둔 메모로 따로
   try {
     const made = await openPuzzle(page);
     const blanks = made.puzzle.flatMap((d, i) => (d ? [] : [i]));
-    const savedHints = () =>
-      page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current") ?? "{}").hints ?? null);
+    const savedHints = () => page.evaluate(() => JSON.parse(localStorage.getItem("sudoku.current")).hints);
     // 메모 한 칸 → 메모 모두 지우기
     await cell(page, blanks[0]).click();
     await page.keyboard.press("n");
@@ -98,11 +97,15 @@ test("메모 모두 지우기 직후 힌트(S13-F1): 비워 둔 메모로 따로
     await page.keyboard.press("n");
     await openTools(page);
     await page.locator("#clear-all-notes").click();
-    await page
-      .locator("#play-tools[open]")
-      .waitFor({ state: "detached" })
-      .catch(() => {});
-    await page.waitForFunction(() => /"noteDefined":"[01]*"/.test(localStorage.getItem("sudoku.current") ?? ""));
+    await page.locator("#play-tools[open]").waitFor({ state: "detached" });
+    // 빈칸 전부가 "비워 둔 메모"로 저장될 때까지(메모 한 칸만 넣은 앞 저장본에서는 거짓이다)
+    const blanked = made.puzzle.map(d => (d ? "0" : "1")).join("");
+    await waitSaved(
+      page,
+      "sudoku.current",
+      (g, want) => g.noteDefined === want && g.notes.every(m => m === 0),
+      blanked
+    );
 
     await page.keyboard.press("h");
     const card = page.locator("#hint-card");
@@ -114,12 +117,15 @@ test("메모 모두 지우기 직후 힌트(S13-F1): 비워 둔 메모로 따로
     assert.doesNotMatch(text, /정답이 빠져/, "메모 오류로 알리지 않는다");
     assert.doesNotMatch(text, /\d행 \d열/, "칸 목록을 늘어놓지 않는다");
     assert.equal(await page.locator("#hint-apply .btn-label").textContent(), "메모 해제");
+    // 힌트를 열며 부른 저장까지 끝난 뒤의 값이다
+    await savesDone(page);
     assert.equal(await savedHints(), 0, "힌트 횟수에 세지 않는다");
 
     await page.locator("#hint-apply").click();
     await card.waitFor({ state: "hidden" });
     assert.equal(await page.locator(".cell.has-notes").count(), 0, "자동 후보가 꺼져 있으면 판은 그대로 보인다");
-    await page.waitForFunction(() => !/"noteDefined":"[01]*1/.test(localStorage.getItem("sudoku.current") ?? ""));
+    await waitSaved(page, "sudoku.current", g => !g.noteDefined?.includes("1"));
+    assert.equal(await savedHints(), 0, "메모 해제도 세지 않는다");
 
     // 다시 누르면 보통 힌트가 나오고 이때 한 번 센다
     await page.keyboard.press("h");
@@ -133,7 +139,7 @@ test("메모 모두 지우기 직후 힌트(S13-F1): 비워 둔 메모로 따로
 
     // 메모 해제는 되돌리기 한 번 — 다시 비워 둔 상태로 돌아간다
     await page.keyboard.press("z");
-    await page.waitForFunction(() => /"noteDefined":"[01]*1/.test(localStorage.getItem("sudoku.current") ?? ""));
+    await waitSaved(page, "sudoku.current", (g, want) => g.noteDefined === want, blanked);
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();

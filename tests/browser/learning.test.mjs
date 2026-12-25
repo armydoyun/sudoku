@@ -418,14 +418,17 @@ test("퀴즈 재개(7-5): 4번째 문제에서 닫았다 열면 이어서 풀고
     assert.equal(await quizOptions(page).evaluateAll(list => list.every(b => b.disabled)), true);
     assert.equal(await page.locator("#quiz-next").isDisabled(), false);
     assert.ok(((await page.locator("#quiz .quiz-summary").textContent()) ?? "").length > 10);
+    // 답한 것은 네 문제뿐이다: 5번째는 미리 만들어 두기만 하고(ready) 그 뒤는 아직 만들지 않았다
+    await waitSaved(page, "sudoku.quiz", quiz => quiz.items[4].status !== "pending");
     const after = await read(page, "sudoku.quiz");
-    assert.equal(after.items[3].verdict, "right");
+    assert.equal(after.index, 3);
     assert.deepEqual(
-      after.items
-        .map(i => i.status)
-        .slice(0, 5)
-        .join(),
-      "answered,answered,answered,answered,pending".replace("pending", after.items[4].status)
+      after.items.map(i => i.status),
+      [...Array(4).fill("answered"), "ready", ...Array(5).fill("pending")]
+    );
+    assert.deepEqual(
+      after.items.map(i => i.verdict),
+      ["right", "wrong", "right", "right", ...Array(6).fill(undefined)]
     );
     // 같은 문제를 다시 눌러도(비활성) 판정은 그대로, 다음 문제로 넘어가면 5번째
     await page.locator("#quiz-next").click();
