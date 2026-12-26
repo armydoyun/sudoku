@@ -21,11 +21,11 @@
 | 5 미리 렌더링 오안내 | 고침. 화면에 나온 뒤에 잠금을 요청한다 |
 | 6 조립 중 예외 빈 화면 | 고침. 안내와 "다시 열기"만 보인다. 자동 복구·초기화는 없다 |
 
-## UI 개편 · UI-06 독립 통합 검증 (현행 UI 작업, CONDITIONAL)
+## UI 개편 · UI-06 독립 통합 검증 (마무리, PASS · 제한 수용)
 
 `d7e994e`를 UI-01~05를 구현하지 않은 세션이 검증했다([#178](https://github.com/armydoyun/sudoku/pull/178)). P0·P1 0건, P2 1건(U6-1), P3 7건. 기록은 [UI 인수인계](../UI_ARCHITECTURE_HANDOFF.md)의 UI-06.
 
-결함 처리는 [#179](https://github.com/armydoyun/sudoku/pull/179)다. U6-1~U6-7과 시험의 빈틈을 처리했고(U6-6은 시험만), U6-8 가운데 판의 `row`는 render golden 86개가 바뀌어 소유자 승인이 있어야 한다. 판정은 #179를 독립 재검증하고 미검증 범위(실기기·Safari·Firefox·스크린 리더)를 받아들일 때까지 CONDITIONAL이다.
+결함은 [#179](https://github.com/armydoyun/sudoku/pull/179) `68221fb`에서 처리하고 다시 검증했다. 2026-12-26 소유자가 휴대폰 화면 확인 결과와 남는 제한(Safari·Firefox·스크린 리더, 판의 `row` 등)을 받아들여 UI 개편(UI-01~06)을 마무리했다. 제한과 열린 오너 판단은 인수인계의 UI-06 "마무리"·"오너 판단"에 있다.
 
 ## UI 개편 · UI-05 복합 화면과 결과 (병합 완료, PR #174)
 
