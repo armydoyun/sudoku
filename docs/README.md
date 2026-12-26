@@ -62,6 +62,7 @@
 [AICO_08_BASELINE.md](AICO_08_BASELINE.md) — 08A 기준선: `core/game.js` 직접·전이 의존과 후보 투영 소비처 실측, 임시 이동판 실험(순수 소비처 3곳 전이 감소·진입점 +1파일·배포본 +31 B), 동작 보존 기준(K1~K8·K11 시험 지도·`tools/candidate-compare.mjs`·검출력), 저장 codec 분리 대안, 테스트 helper 조사, 08B/C 권장 범위·미검증.
 [AICO_08_RESULT.md](AICO_08_RESULT.md) — 08A~C 최종 결과: `d7c0f99`↔`a7b6982` 그래프·전이 의존·배포본·동작 비교, 선택·기각, 시험 검출력, 문맥 추정의 한계, AICO-09 인계.
 [AICO_09_BLUEPRINT.md](AICO_09_BLUEPRINT.md) — 실제 AI 토큰 측정 설계(지도 문서 유무 비교, 단계·비용 상한·판정 규칙). 승인은 1단계까지.
+[AICO_09_RESULT.md](AICO_09_RESULT.md) — 1단계 중간 결과: 토큰 사용처, 실행 간 흔들림, 2단계 검출 한계와 예상 비용.
 [architecture/CSS_MAP.md](architecture/CSS_MAP.md) — 기능별 CSS 탐색 지도(기능→구간→selector→소비 JS→시험, 후행 규칙).
 [architecture/HTML_MAP.md](architecture/HTML_MAP.md) — 정적 `index.html` 탐색 지도(영역→id·class→소유 JS→CSS 구간→시험, dialog 15개·두 hint dock).
 
