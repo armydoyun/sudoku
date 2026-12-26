@@ -23,7 +23,8 @@
 | `core/game-candidates.js` | — | 68 · 2,730 | 새 파일 |
 | 한 파일 배포본 B(한도 819,200) | 518,577 | 518,608 | +31 (해시 `a39cbfb7…`→`c7779506…`) |
 | Pages `index.html` · sw | 518,633 · `f984affe8c34` | 518,664 · `0b858175dc84` | +31 · 버전 변경 |
-| unit 시험 수 | UNIT_BASE | UNIT_HEAD | +3(`unit/game-candidates`). 기존 시험 파일 변경 0 |
+| unit 시험(통과/전체) | 757/757 | 760/760 | +3(`unit/game-candidates`). 기존 시험 파일 변경 0 |
+| unit 벽시계(각 1회) | 139초 | 138초 | 반복 측정이 아니라 차이를 말하지 않는다 |
 
 [인용] 08A의 기준 `6fd8298` 값(JS 116개 · 1,027,819 B, 배포본 469,390 B)은 SAVE·UI 작업 전의 역사 값이라 위 표와 빼지 않는다.
 
@@ -67,16 +68,16 @@
 
 ## 4. 시험과 검출력
 
-- 검사 [직접]: CHECKS_LINE. 최종 HEAD의 필수 CI 결과는 #182의 검사가 권위다.
-- **연습 후보 마스크 무시 변이**(`return game.practiceCandidates && false`) [직접]: MUTATION_MASK
-- `unit/game-candidates`를 단독으로 돌려 확인한 변이 8개 [직접]: MUTATION_EIGHT
+- 검사 [직접, 제품·시험 트리가 `a7b6982`와 같은 `5b21c11`]: `eslint . --max-warnings=0` · `tsc` · `prettier --check js tools tests css` 통과, unit 760/760, browser 638/638(실패·취소·skip 0, `^not ok` 0, 716초 1회), `build`·`build:pages` 성공(518,608 B · sw `0b858175dc84`). 최종 HEAD의 필수 CI 결과는 #182의 검사가 권위다.
+- **연습 후보 마스크 무시 변이**(`return game.practiceCandidates && false`) [직접]: unit 760개 중 32개 실패 — 기존 `unit/practice-pairs` 31개(그 파일 48개 중, 원본 0)와 새 시험 1개. **새 시험을 뺀 757개에서 이 변이를 잡는 파일은 `practice-pairs`뿐이다**(`candidates`·`game`·`practice`·`practice-gen` 등은 통과). 새 시험의 몫은 검출 추가가 아니라 투영 함수 수준에서 직접 가리는 것이다. 08A 시점의 "기존 시험이 못 잡는다"(§5.2)는 `6fd8298`의 결과이고, `practice-pairs`가 있는 지금 트리에는 맞지 않는다.
+- `unit/game-candidates`를 단독으로 돌려 확인한 변이 8개 [직접]: 마스크 무시 · `board` 별칭 반환 · 마스크 배열 별칭 반환 · 명시 `legal` 변경 · 메모 제자리 수정 · 반환 배열 공유 · 결과 캐싱 · `game.js`의 감싼 재노출 — 원본 3/3 통과, 변이마다 1개씩 실패.
 - `unit/module-contracts`·`design-rules`·기존 기대값·golden·timeout·skip은 바꾸지 않았다.
 
 ## 5. 실제 문맥 추정과 한계
 
 - **가장 낙관적인 경우**: 후보 투영만 고치는 작업이 파일 전체를 읽는다면 `game.js` 42,212 B 대신 `game-candidates.js` 2,730 B다. 그러나 AGENTS는 큰 파일을 심볼로 찾아 구간만 읽게 하므로 실제 차이는 이보다 작다. 재지 않았다.
 - 전이 의존의 감소는 "의존을 끝까지 따라 읽는 경우"의 상한이다. 에이전트가 실제로 그렇게 읽는지는 확인하지 않았다. 바이트를 토큰으로 환산하지 않는다(한국어 주석 비율에 따라 달라지고 재지 않았다).
-- 고정 문서가 이득보다 훨씬 크다 [직접, 08C 착수 시점]: `work/CURRENT.md` 45,121 B · `FEATURE_MAP.md` 27,331 B · `contracts/README.md` 11,626 B · `AGENTS.md` 6,876 B. 모두 읽는 것은 아니지만(해당 행·절만), 코드 이동보다 문서 읽기 범위가 더 큰 변수일 수 있다.
+- 고정 문서가 코드 감소분보다 훨씬 크다 [직접, 08C 작업 중]: `work/CURRENT.md` 45,121 B · `FEATURE_MAP.md` 27,331 B · `contracts/README.md` 11,626 B · `AGENTS.md` 6,876 B. 모두 읽는 것은 아니지만(해당 행·절만), 코드 이동보다 문서 읽기 범위가 더 큰 변수일 수 있다.
 - 비용: 새 파일 1개, 48개 파일의 전이 +1, 배포본 +31 B, 타입 전용 순환 +1, 지도·계약 문서의 경로 유지.
 
 ## 6. 파일별 변경(08 전체, 제품·시험)
