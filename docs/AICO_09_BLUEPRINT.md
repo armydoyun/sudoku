@@ -1,6 +1,6 @@
 # AICO-09 — 실제 AI 비용 측정 설계
 
-상태: 승인(2026-12-26 소유자, 0·1단계까지). 2단계는 1단계 결과를 보고 따로 승인받는다. 기준 main `787c147`(AICO-08 종료). 정답 열쇠와 실행 방식은 [`tools/aico-measure.mjs`](../tools/aico-measure.mjs)에 실행 전에 고정했다.
+상태: 완료(2026-12-26, 2단계까지 소유자 승인·실행 — [결과](AICO_09_RESULT.md)). 기준 main `787c147`(AICO-08 종료). 정답 열쇠와 실행 방식은 [`tools/aico-measure.mjs`](../tools/aico-measure.mjs)에 실행 전에 고정했다.
 
 ## 1. 답할 질문
 
