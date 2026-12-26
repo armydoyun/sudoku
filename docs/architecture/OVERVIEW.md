@@ -31,7 +31,7 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ app/generate-cli
 
 ## 진입점
 
-- 게임: `index.html` → `js/main.js`(약 1060줄). **조립·연결 지점**이다: 모듈을 만들고 순서대로 잇고(저장 세션 → 화면 → 이벤트 → 첫 링크), 화면 전환과 UI 콜백을 저장·생성 모듈에 연결한다. 저장 상태·생성 취소 상태는 소유하지 않는다([AICO_03_RESULT.md](../AICO_03_RESULT.md)).
+- 게임: `index.html` → `js/main.js`(약 1190줄). **조립·연결 지점**이다: 모듈을 만들고 순서대로 잇고(저장 세션 → 화면 → 이벤트 → 첫 링크), 화면 전환과 UI 콜백을 저장·생성 모듈에 연결한다. 저장 상태·생성 취소 상태는 소유하지 않는다([AICO_03_RESULT.md](../AICO_03_RESULT.md)).
 - 저장 권위: 일반 제품 진입은 `store.js`의 localStorage/저널을 사용한다. 테스트용 시작 합성만 IDB 권위와 D 보류를 연결한다. P1 복귀 순서 결함과 활성화 판정은 [SAVE-01C 결과](../SAVE_01_RESULT.md)에 있다.
 - 개발용 힌트 견본: `hint-preview.html` → `js/hint-preview/main.js`.
 - 배포: `npm run build` → `tools/build.mjs`가 `js/bundle.js`를 esbuild로 묶어 `deploy/index.html` 한 파일을 만든다. `npm run build:pages`는 PWA 파일을 더한다.
@@ -62,4 +62,4 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ app/generate-cli
 
 ## 탐색 규칙
 
-기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/core/hint-explanation.js`는 AICO-05 뒤 약 15KB·363줄로 공개 API와 조립만 남았고 해법 계열별 설명은 `js/core/explanation/`의 300줄 안팎 모듈 — [AICO_05_RESULT](../AICO_05_RESULT.md) §5, `js/ui/game.js` 약 76KB·1,900줄, `js/main.js` 약 43KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.
+기본 순서는 [AGENTS.md](../../AGENTS.md) "문맥 탐색". 이 저장소의 큰 파일(`js/core/hint-explanation.js`는 AICO-05 뒤 약 15KB·363줄로 공개 API와 조립만 남았고 해법 계열별 설명은 `js/core/explanation/`의 300줄 안팎 모듈 — [AICO_05_RESULT](../AICO_05_RESULT.md) §5, `js/ui/game.js` 약 76KB·1,900줄, `js/main.js` 약 51KB, `docs/UX_SESSION_HANDOFF.md` 1100줄 이상)은 통째로 읽지 말고 심볼·절 제목으로 찾아 해당 구간만 읽는다.
