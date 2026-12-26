@@ -1,7 +1,7 @@
 // 보기만 하는 판: 실제 게임과 같은 칸 구조(.cell, 메모는 .cell-notes)에 힌트 그림을 올린다.
 // 해법 퀴즈와 힌트 견본이 그리기 구조를 공유한다. 퀴즈에서는 읽기 전용으로 칸을 탐색할 수 있다.
 import { el } from "./dom.js";
-import { noteDigits } from "../core/game.js";
+import { noteDigits } from "../core/game-candidates.js";
 import { cellName } from "../core/logic/grid.js";
 import { createOverlay } from "./hint-overlay.js";
 import { createBoardLines } from "./board-lines.js";

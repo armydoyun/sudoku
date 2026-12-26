@@ -3,6 +3,17 @@
 - [CI-01 — 브라우저 CI 병렬 분할](CI-01.md) · 별도 작업 기록
 - [CI-02 — 브라우저 시험 수동 진단](CI-02.md) · 별도 작업 기록
 
+## AICO-08B · 후보 투영 경계 이동 (PR #181, 병합 대기)
+
+[설계 §3 08B](../AICO_08_BLUEPRINT.md), [08A 기준선](../AICO_08_BASELINE.md) §11.3의 승인 범위. 기준 main `d7c0f99`. 08A의 수치는 `6fd8298` 것이라 이동 전에 다시 쟀다.
+
+- `noteDigits`·`legalCandidates`·`displayedNotes`·`logicalCandidates`·`noteRevision`과 JSDoc을 `core/game-candidates.js`로 글자 그대로 옮겼다(`bit`는 `logic/grid`의 것). `core/game.js`는 내부 import와 다섯 공개 이름의 재노출만 남는다(같은 함수 객체, 공개 export 44개 이름·종류·인자 수 같음).
+- 새 경로로 읽는 곳은 `core/hint.js`·`ui/play-board.js`·`ui/static-board.js` 셋뿐이다. 혼합 소비처와 기존 시험은 `game.js` 경로 그대로다.
+- 전이 의존(자기 제외, 정적): `hint.js` 25→22파일(4,009→2,834줄 · 170,522→120,027 B), `play-board.js` 29→28(4,374→3,333 · 186,827→140,867), `static-board.js` 28→7(4,875→1,248 · 211,194→53,691). 비용: `game.js` 24→25, 혼합 소비처·진입점 +1파일(`main.js` 119→120, +8줄·+706 B), 타입 전용 순환 +1(실행 순환 0). esbuild 대조 차이 0.
+- 동등성: `tools/candidate-compare.mjs` 322줄 중 안내 1줄만 다름(FAIL 0), 설명 지문 1,418+7+24 같고 원문 1,449개 `diff -r` 0, 화면 지문과 덤프 86개 차이 0. 배포본 518,577→518,608 B(+31 B, 해시 변경 — 새 모듈 래퍼·초기화 호출·`bit2→bit` 이름), 800 KiB 안.
+- 시험 `unit/game-candidates`(3개): 연습 후보 마스크 무시 변이(`return game.practiceCandidates && false`)는 기존 `unit/practice-pairs`도 잡는다(48개 중 31개 실패, 원본 0). 새 시험을 뺀 unit 757개에서 실패한 파일은 이것뿐이고 `candidates`·`game`·`practice`·`practice-gen` 등은 통과한다. 새 시험은 같은 변이를 투영 함수 수준에서 직접 가린다. 마스크 무시·`board`/마스크 배열 별칭·명시 `legal` 변경·메모 제자리 수정·반환 배열 공유·결과 캐싱·감싼 재노출 변이 8개가 각각 실패함을 확인했다. 기존 시험·기대값·golden은 바꾸지 않았다(`module-contracts`도 갱신 없음).
+- 이득은 구조 지표(전이 의존)다. 실제 AI 토큰·작업 시간 절감은 재지 않았다(AICO-09). 08C는 착수하지 않았다.
+
 ## SAVE-FIX · 명시적 보관 (병합 완료, PR #169)
 
 [#169 병합](https://github.com/armydoyun/sudoku/pull/169) `8f0cdc7`. [설계 4-2·4-3](../UX_IMPLEMENTATION_BLUEPRINT.md)의 "명시적 보관"이 구현되지 않아 손대지 않은 고정·보관·직접 입력 판이 다른 판을 열 때 사라지던 결함을 고쳤다. 기준은 `js/core/game.js` `worthKeeping`, 판 저장본(v4)에 선택 항목 `kept: true` 하나를 더했다(예전 저장본은 없음으로 읽고, 예전 코드는 무시한다).

@@ -10,7 +10,7 @@
 import { CELL_UNITS, UNITS, bit, cloneGrid, createGrid, popcount } from "./logic/grid.js";
 import { applyStep } from "./logic/index.js";
 import { ALL_TECHNIQUE_BY_ID, nextTeachingStep } from "./logic/extended.js";
-import { logicalCandidates } from "./game.js";
+import { logicalCandidates } from "./game-candidates.js";
 
 /** @typedef {import("./game.js").Game} Game */
 /** @typedef {import("./logic/step.js").Step} Step */

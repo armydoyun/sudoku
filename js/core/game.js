@@ -9,6 +9,8 @@ import { generatePuzzle } from "./generator.js";
 import { isDailyKey } from "./daily.js";
 import { ALL_TECHNIQUE_BY_ID } from "./logic/extended.js";
 import { createGrid } from "./logic/grid.js";
+import { displayedNotes, legalCandidates, logicalCandidates } from "./game-candidates.js";
+export { displayedNotes, legalCandidates, logicalCandidates, noteDigits, noteRevision } from "./game-candidates.js";
 
 /** @typedef {import("./generator.js").Level} Difficulty */
 /**
@@ -105,13 +107,6 @@ const ALL_NOTES = 0b111111111;
 const bit = d => 1 << (d - 1);
 
 /**
- * 메모 비트를 숫자 목록으로
- * @param {number} mask
- * @returns {number[]}
- */
-export const noteDigits = mask => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => mask & bit(d));
-
-/**
  * 새 판. puzzle을 주면(Worker가 미리 만든 퍼즐) 그대로 쓰고, 없으면 여기서 만든다.
  * @param {number} seed
  * @param {Difficulty} difficulty
@@ -189,61 +184,6 @@ const validCell = index => Number.isInteger(index) && index >= 0 && index < CELL
 const editable = (game, index) => validCell(index) && game.puzzle[index] === 0;
 /** @param {Game} game @param {number} index 숫자가 없는 편집 가능한 칸(메모를 다룰 수 있는 칸) */
 const blankCell = (game, index) => editable(game, index) && game.board[index] === 0;
-
-/**
- * 지금 판에서 칸마다 가능한 후보: 같은 행·열·상자에 놓인 숫자를 뺀다(채운 칸은 0).
- * 해법 연습은 시작 후보와도 겹치는 것만 — 연습 기준보다 넓어지지 않는다. 정답은 보지 않는다.
- * @param {Game} game
- * @returns {number[]}
- */
-export const legalCandidates = game => {
-  const { cands } = createGrid(game.board);
-  return game.practiceCandidates
-    ? cands.map((mask, c) => mask & /** @type {number[]} */ (game.practiceCandidates)[c])
-    : cands;
-};
-
-/**
- * 화면에 보일 메모: 직접 정한 칸은 메모 의도(자동 정리가 켜져 있으면 불가능한 것은 가린다),
- * 아직 정하지 않은 칸은 자동 후보 보기가 켜져 있을 때만 가능한 후보
- * @param {Game} game
- * @param {NoteView} [view]
- * @param {number[]} [legal]
- * @returns {number[]}
- */
-export const displayedNotes = (
-  game,
-  { autoClear = true, autoCandidates = false } = {},
-  legal = legalCandidates(game)
-) =>
-  game.board.map((value, c) =>
-    value
-      ? 0
-      : game.noteDefined[c]
-        ? autoClear
-          ? game.notes[c] & legal[c]
-          : game.notes[c]
-        : autoCandidates
-          ? legal[c]
-          : 0
-  );
-
-/**
- * 힌트가 풀이 가정으로 쓰는 후보: 직접 정한 칸은 가능한 후보 ∩ 메모 의도(비운 칸은 빈 집합), 정하지 않은 칸은 가능한 후보.
- * 보이는 설정(자동 정리·자동 후보)과 무관하다
- * @param {Game} game
- * @param {number[]} [legal]
- * @returns {number[]}
- */
-export const logicalCandidates = (game, legal = legalCandidates(game)) =>
-  game.board.map((value, c) => (value ? 0 : game.noteDefined[c] ? legal[c] & game.notes[c] : legal[c]));
-
-/**
- * 판의 논리 상태(숫자·메모 의도) 열쇠: 힌트를 찾은 뒤 판이 바뀌었는지, 같은 판에서 힌트를 다시 봤는지 가린다.
- * 선택·색칠·보이는 설정은 넣지 않는다
- * @param {Game} game
- */
-export const noteRevision = game => `${game.board.join("")}|${game.notes.join(",")}|${game.noteDefined.join("")}`;
 
 /** 바꾸기 전 상태를 담는다(같은 칸은 한 번만) */
 const recorder = (/** @type {Game} */ game) => {
