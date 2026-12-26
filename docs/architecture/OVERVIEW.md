@@ -27,7 +27,7 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ app/generate-cli
 1. `js/app/generate-client.js`는 `js/workers/tasks.js`의 `runTask`를 **정적 import**한다. Worker를 만들 수 없거나 Worker가 오류를 내면 같은 작업을 메인 스레드에서 직접 실행하는 fallback이다(K6). Worker 주소 `new URL("./js/workers/generate.js", document.baseURI)`(개발)와 배포본의 Blob Worker(`new Worker(sourceUrl)`)는 ESM 간선이 아니라 새 실행 맥락의 진입 주소다. `app→workers`는 이 한 쌍뿐이다.
 2. `ui → app`은 서비스 관계로 허용한다(9쌍): `play-hint`·`print`·`quiz → generate-client`(Worker 작업 요청·취소), `play-clock → clock`, `dialogs → settings`, `game`·`library → links`, `history → daily-date`, `glossary → storage`(도감 단계 UI 선호값 — 판·진행 저장은 session이 단일 소유, K5). `app → ui`는 없다.
 3. 단일 HTML 배포본은 `js/bundle.js` 한 진입점이 같은 스크립트를 페이지와 Worker 양쪽에서 돌린다: `generate-client`의 `WORKER_SOURCE_GLOBAL`만 정적으로 가져오고, `typeof document === "undefined"`면 `workers/generate.js`, 아니면 `main.js`를 리터럴 동적 import한다. 제품의 동적 import는 이 둘뿐이다.
-4. 타입 전용 JSDoc 순환 2개(`core/logic/index↔advanced`, `step↔forcing·sk-loop·basic`)는 실행 순환이 아니다. 정적·실행 순환은 0이다(AICO-07B에서 `components·dom·select` 순환 해소).
+4. 타입 전용 JSDoc 순환 3개(`core/logic/index↔advanced`, `step↔forcing·sk-loop·basic`, `core/game↔game-candidates`)는 실행 순환이 아니다. 정적·실행 순환은 0이다(AICO-07B에서 `components·dom·select` 순환 해소).
 
 ## 진입점
 
@@ -41,7 +41,7 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ app/generate-cli
 
 | 상태 | 소유 | 비고 |
 | --- | --- | --- |
-| 판(숫자·메모 의도·색·되돌리기·체크포인트) | `js/core/game.js`의 `Game` 객체 | 화면에 보이는 메모는 `displayedNotes`가 투영한다(설정은 판 기록이 아니다) |
+| 판(숫자·메모 의도·색·되돌리기·체크포인트) | `js/core/game.js`의 `Game` 객체 | 화면에 보이는 메모는 `core/game-candidates.js` `displayedNotes`가 투영한다(설정은 판 기록이 아니다) |
 | 저장 세션(clean·dirty·failed·conflict, 칸 덮어쓰기 막기, 저널) | `js/app/store.js` `createStore`, `js/main.js`가 한 개 생성(저널 복구 순서의 권위) | 쓰기는 모두 이 경로 |
 | 현재 칸·보관함·대기 판·완료 대기·winEpoch·leaving, 설정·기록·코스·skills·퀴즈 projection | `js/app/session.js` `createSession` | 읽기는 이름 있는 메서드(`saved`·`archived`·`settings`…), 쓰기는 작업 단위 메서드. 판(`Game`)은 복제·freeze하지 않는다 |
 | 생성 표시(token)·Worker 요청 취소 | `js/app/generation.js` `createGeneration` | 화면 흐름(`generateAndPlay`·`switchToNew`)은 main이 정한다 |
