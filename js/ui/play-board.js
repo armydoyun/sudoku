@@ -1,7 +1,7 @@
 // 풀이 화면의 판 표현(AICO-04E E1): 읽기 값 → 칸마다의 모양(순수) → 칸 DOM.
 // 상태를 바꾸지 않는다. 어떤 메모를 보이는가(displayedNotes)는 부르는 쪽이 넘기고, 이 모듈은 그 값을 칸의 글·클래스·ARIA로 풀어 쓴다.
 // render의 실행 순서(picker → 상태 정리 → 배치 → 판·HUD → 컨트롤 → 힌트 nav → 저장 예약)와 상태 정리·저장 예약은 js/ui/game.js가 쥔다.
-import { noteDigits } from "../core/game.js";
+import { noteDigits } from "../core/game-candidates.js";
 import { PEERS } from "../core/sudoku.js";
 import { levelName } from "./puzzle-names.js";
 import { el } from "./dom.js";
