@@ -7,12 +7,22 @@ import { levelName } from "./puzzle-names.js";
 import { el } from "./dom.js";
 
 /**
+ * 후보 개수 필터: 보이는 후보가 정확히 count개인 칸만 남긴다(0은 필터 없음). 안 보이는 칸(0개)은 대상이 아니다
+ * @param {number[]} shown @param {number} count
+ */
+export const countFiltered = (shown, count) =>
+  count ? shown.map(mask => (noteDigits(mask).length === count ? mask : 0)) : shown;
+
+/** 실제로 강조할 숫자 비트: 개수 필터만 켜고 숫자를 고르지 않았으면 대상 칸의 후보 전부 @param {number} mask @param {number} count */
+export const litBits = (mask, count) => (count && !mask ? 511 : mask);
+
+/**
  * 판 강조에 쓰는 읽기 값. 힌트·색칠·일시정지·결과 중에는 숫자 보기·후보 위치 보기 강조를 쉬었다가 돌아오면 다시 보인다
- * @param {{ quiet: boolean, candidateMask: number | null, digitFocus: number }} o quiet: 색칠·힌트·결과·일시정지 중이 아니다
+ * @param {{ quiet: boolean, candidateMask: number | null, candidateCount?: number, digitFocus: number }} o quiet: 색칠·힌트·결과·일시정지 중이 아니다
  * @returns {{ inspected: number, focused: number, viewingCandidates: boolean }}
  */
-export const boardHighlights = ({ quiet, candidateMask, digitFocus }) => ({
-  inspected: quiet ? (candidateMask ?? 0) : 0,
+export const boardHighlights = ({ quiet, candidateMask, candidateCount = 0, digitFocus }) => ({
+  inspected: quiet && candidateMask !== null ? litBits(candidateMask, candidateCount) : 0,
   focused: quiet && candidateMask === null ? digitFocus : 0,
   viewingCandidates: quiet && candidateMask !== null,
 });
@@ -29,6 +39,7 @@ export const candidateCells = (shown, bits) => shown.flatMap((mask, i) => (mask 
  *   shown: number[],
  *   carried: ReadonlyMap<number, number>,
  *   inspected: number,
+ *   inspectedCount?: number,
  *   focused: number,
  *   highlightSame: boolean,
  *   editing: boolean,
@@ -36,7 +47,7 @@ export const candidateCells = (shown, bits) => shown.flatMap((mask, i) => (mask 
  *   isGhosted: (cell: number) => boolean,
  * }} BoardFrame
  * shown: 지금 화면에 보이는 메모(칸마다 비트, core displayedNotes) · carried: 힌트 앞 단계가 지운 후보(칸 → 비트)
- * · inspected: 후보 위치 보기로 강조한 숫자 비트 · focused: 숫자 보기로 강조한 숫자 · hinting: 힌트를 보는 중(판의 tabindex를 거둔다)
+ * · inspected: 후보 위치 보기로 강조한 숫자 비트 · inspectedCount: 후보 개수 필터(보이는 후보가 그 수인 칸만 강조) · focused: 숫자 보기로 강조한 숫자 · hinting: 힌트를 보는 중(판의 tabindex를 거둔다)
  */
 
 /**
@@ -81,20 +92,21 @@ export const projectBoard = (g, f) => {
     const notes = noteDigits(manual || automatic);
     const mark = g.colors[i];
     const sameDigit = f.highlightSame ? selValue : 0;
+    const lit = f.inspectedCount && noteDigits(shown[i]).length !== f.inspectedCount ? 0 : inspected;
     return {
       digit: d,
       mark,
       gridMask: manual || automatic,
       gone,
       sameDigit,
-      inspected,
+      inspected: lit,
       notes,
       automatic: Boolean(automatic),
       manual: Boolean(manual),
       label:
         `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
         `${notes.length ? `, ${automatic ? "자동 후보" : "메모"} ${notes.join(" ")}` : defined && !g.notes[i] ? ", 메모 비움" : ""}` +
-        `${inspected & shown[i] ? `, 강조 후보 ${noteDigits(inspected & shown[i]).join(" ")}` : ""}` +
+        `${lit & shown[i] ? `, 강조 후보 ${noteDigits(lit & shown[i]).join(" ")}` : ""}` +
         `${errors.has(i) ? ", 실수" : ""}` +
         `${mark ? `, 색 ${mark}` : ""}${focused && d === focused ? ", 강조" : ""}${multi && isHead ? ", 기준 셀" : ""}`,
       selected,
