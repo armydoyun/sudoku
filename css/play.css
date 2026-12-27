@@ -235,6 +235,37 @@
   background: var(--cell-error);
 }
 
+/* 줄·상자 완성(js/ui/play-unit-flash.js): 칸 바탕 위·숫자 아래에 한 번 깔았다가 사라진다. 크기·위치는 바꾸지 않는다.
+   숫자 보기 조각(::before)보다 아래. 움직임 줄이기에서는 같은 시간 동안 그대로 보인다 */
+.cell.is-unit-done {
+  isolation: isolate;
+}
+
+.cell.is-unit-done::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--cell-unit-done);
+  animation: unit-done 600ms var(--ease) forwards;
+}
+
+@keyframes unit-done {
+  50% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell.is-unit-done::after {
+    animation: none;
+  }
+}
+
 /* 고른 칸 테두리: 마우스·터치·키보드 어느 쪽으로 골라도 같다. 판의 선과 같은 SVG(.board-lines)에 같은 기기 픽셀
    좌표로 그린다(js/ui/board-lines.js paintSelection) — 칸 안쪽 면에서 1px 띄운 2px 띠라 어느 배율에서도 선·판 테두리를
    덮지 않고 네 변의 간격이 같다. 포커스는 늘 고른 칸에 있으므로 따로 윤곽선을 그리지 않는다. */

@@ -174,6 +174,8 @@
   --hint-assume: var(--hint-five);
   --cell-error: #ff8f7a;
   --cell-error-bg: rgb(255 143 122 / 0.14);
+  /* 줄·상자 완성의 잠깐 강조: 색이 없는 글자색 막 — 선택·같은 숫자(초록)·실수(빨강)·힌트·색칠의 색과 겹치지 않는다 */
+  --cell-unit-done: color-mix(in srgb, var(--text) 22%, transparent);
   /* 칸 색칠(색칠 모드 1~6): 판의 다른 표시와 겹치지 않는 색만 — 초록(선택·같은 숫자)·회색(같은 줄)·빨강(실수)은 쓰지 않는다.
      파랑 · 주황 · 보라 · 청록 · 분홍 · 노랑. 진하기는 화면 색마다(--mark-strength) */
   --mark-hue-1: #5b9bea;

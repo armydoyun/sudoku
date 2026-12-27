@@ -9,6 +9,9 @@ import { checkCustom, customProblem } from "../core/custom.js";
 import { byId as $, el, fieldRow } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
 import { CELLS } from "../core/sudoku.js";
+import { UNITS, josa, unitName } from "../core/logic/grid.js";
+import { completedUnits } from "../core/units.js";
+import { createUnitFlash } from "./play-unit-flash.js";
 import {
   COLORS,
   clearCells,
@@ -32,7 +35,6 @@ import {
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
 import { levelName } from "./puzzle-names.js";
-import { josa } from "../core/logic/grid.js";
 import { copyText } from "../app/links.js";
 import { createPlayClock } from "./play-clock.js";
 import { createResultCard } from "./play-result.js";
@@ -320,6 +322,18 @@ export const mountGame = ({
     return cell;
   });
   const boardLines = createBoardLines(boardEl, boardWrap);
+  const unitFlash = createUnitFlash(cells);
+  /**
+   * 숫자 입력·힌트 적용으로 새로 완성된 행·열·상자를 잠깐 강조한다(그 밖의 판 변경은 부르지 않는다)
+   * @param {Game} g @param {number[]} before 바꾸기 전의 숫자
+   * @returns {string} 알릴 말(없으면 빈 글)
+   */
+  const celebrate = (g, before) => {
+    const done = completedUnits(before, g.board, { mode: getSettings().mistakes, solution: g.solution });
+    if (!done.length) return "";
+    unitFlash.show(done.flatMap(u => UNITS[u]));
+    return `${done.map(unitName).join(", ")} 완성`;
+  };
 
   // ---- 칸 옆 숫자판(js/ui/cell-picker.js) ----
   // 숫자 패드를 숨긴 데스크톱에서도 마우스만으로 넣을 수 있게. 평소에는 보이지 않는다
@@ -1030,6 +1044,8 @@ export const mountGame = ({
     // 고른 칸(읽기). 이 조작에서 선택이 바뀌는 것은 맨 끝의 직접 입력 자동 이동뿐이다
     const { head, selection } = nav;
     if (!game || paused || finished || hintSession.shown || head < 0) return;
+    if (value === 0) unitFlash.clear();
+    const before = game.board.slice();
     const entry = enterValue(game, value, invert, {
       head,
       selection,
@@ -1067,6 +1083,8 @@ export const mountGame = ({
     }
     saveGame(game);
     render();
+    const completed = editing ? "" : celebrate(game, before);
+    if (completed) announce([feedback, completed].filter(Boolean).join(" "));
   };
 
   /** 진행 중인 힌트 탐색 요청을 무효로 만들고 찾는 중 표시를 지운다 */
@@ -1077,6 +1095,7 @@ export const mountGame = ({
 
   /** @param {string} [text] 힌트 칸에 남길 글(없으면 안내 문구) */
   const clearHint = text => {
+    unitFlash.clear();
     cancelHintRequest();
     resetPeek();
     // 힌트 직전 맥락의 기준 셀·선택으로 되돌린다(모드·강조는 힌트가 바꾸지 않는다). 흐린 칸도 비운다
@@ -1161,6 +1180,7 @@ export const mountGame = ({
    */
   const applyFoundHint = (type, hint) => {
     if (!game || !hint) return;
+    unitFlash.clear();
     const plan = planFor(hint, game.board);
     const revision = noteRevision(game);
     // view: 이미 다른 종류 힌트를 보는 중이면 그 힌트를 열기 직전의 맥락이 이어진다(captureView)
@@ -1192,6 +1212,7 @@ export const mountGame = ({
    * @param {number} [cell] 고른 칸 힌트가 볼 칸
    */
   const seekHint = async (targetGame, type, cell) => {
+    unitFlash.clear();
     const revision = noteRevision(targetGame);
     // 번호를 새로 받고 찾는 중으로 → "찾는 중" 표시 → Worker에 맡긴다(js/ui/play-hint.js)
     const ask = hintSession.begin(type, cell);
@@ -1298,6 +1319,7 @@ export const mountGame = ({
       return;
     }
     // 모든 적용은 되돌리기 한 번으로 통째로 되돌린다. 안내의 개수는 실제로 바뀐 칸·후보만 센다(js/ui/play-hint.js)
+    const before = g.board.slice();
     const done = applyHint(g, h, { practice: Boolean(exercise) });
     const focusWasInCard = card.contains(document.activeElement);
     clearHint(done);
@@ -1310,6 +1332,8 @@ export const mountGame = ({
     saveGame(g);
     render();
     refocus();
+    const completed = celebrate(g, before);
+    if (completed) announce(`${done} ${completed}`);
   };
 
   /**
@@ -1621,6 +1645,7 @@ export const mountGame = ({
   const pause = () => {
     gesture.forgetTap();
     if (!game || paused || finished || editing) return;
+    unitFlash.clear();
     cancelHintRequest();
     playClock.hold("pause");
     paused = true;
@@ -1997,6 +2022,7 @@ export const mountGame = ({
     },
     /** 화면을 떠날 때: 시간을 모으고 멈춘다 */
     leave() {
+      unitFlash.clear();
       cancelHintRequest();
       if (editing) {
         editing = false;
