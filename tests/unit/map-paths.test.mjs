@@ -27,3 +27,24 @@ test("지도 문서의 파일 경로와 `unit/`·`browser/` 시험 이름은 실
   }
   assert.ok(checked > 100, `확인한 경로가 ${checked}개뿐이다 — 문서 형식이 바뀌었는지 본다`);
 });
+
+// `·`로 이어 쓴 파일 이름(`js/app/writer.js`·`store.js`)은 두 지도 머리말의 규칙대로 같은 줄의 바로 앞 경로 폴더에서 찾는다.
+const SHORT_NAME_MAPS = ["docs/architecture/FEATURE_MAP.md", "docs/contracts/README.md"];
+
+test("지도에서 `·`로 이어 쓴 파일 이름은 바로 앞 경로의 폴더에 있다", () => {
+  let checked = 0;
+  for (const map of SHORT_NAME_MAPS) {
+    for (const line of readFileSync(new URL(map, root), "utf8").split("\n")) {
+      let folder = "";
+      for (const [, joined, name] of line.matchAll(/(·?)`([^`]+)`/g)) {
+        if (/^(?:js|css|tests|tools|docs)\//.test(name)) folder = name.slice(0, name.lastIndexOf("/") + 1);
+        else if (joined && /^[\w.-]+\.(?:js|mjs|css|md|json|html)$/.test(name)) {
+          assert.ok(folder, `${map}: ${name} 앞에 경로가 없음`);
+          assert.ok(existsSync(new URL(folder + name, root)), `${map}: ${folder}${name} 없음`);
+          checked++;
+        }
+      }
+    }
+  }
+  assert.ok(checked > 60, `확인한 줄인 이름이 ${checked}개뿐이다 — 문서 형식이 바뀌었는지 본다`);
+});
