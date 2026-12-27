@@ -14,7 +14,7 @@ import { cellName } from "../core/logic/grid.js";
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
 /** @typedef {import("../core/hint.js").Hint} Hint */
-/** @typedef {"digit" | "step"} HintType */
+/** @typedef {"digit" | "step" | "cell"} HintType */
 /**
  * @typedef {Readonly<import("./play-hint-frames.js").HintPlan & {
  *   type: HintType, hint: Hint, revision: string, scenes: Array<import("../core/hint.js").Scene>,
@@ -47,7 +47,7 @@ const ownPlan = ({ frames, groups, staged }) => ({
 });
 
 /**
- * @param {{ request?: (type: HintType, g: Game, signal: AbortSignal) => Promise<Hint | null> }} [o]
+ * @param {{ request?: (type: HintType, g: Game, signal: AbortSignal, cell?: number) => Promise<Hint | null> }} [o]
  *   request: 힌트 계산(기본 Worker 요청 js/app/generate-client.js requestHint — 시험은 가짜)
  */
 export const createHintSession = ({ request = requestHint } = {}) => {
@@ -87,15 +87,16 @@ export const createHintSession = ({ request = requestHint } = {}) => {
      * 끼어들 수 없다(돌려준 Promise를 기다린 뒤에 반영하면 안 된다). settle이 던진 예외는 번호가 그대로면 실패(failed)로 다시
      * settle한다(기존 hintForward의 try 범위: 계산·적용·적용 뒤 그리기). failed를 반영하다 던진 예외는 그대로 올라간다
      * @param {HintType} type
+     * @param {number} [cell] "cell"(고른 칸 힌트)이 볼 칸: 요청을 연 순간의 칸이 그대로 간다
      * @returns {(g: Game, fresh: () => boolean, settle: (outcome: HintOutcome) => void) => Promise<void>}
      */
-    begin: type => {
+    begin: (type, cell) => {
       const mine = ++ticket;
       finding = type;
       return async (g, fresh, settle) => {
         abort = new AbortController();
         try {
-          const hint = await request(type, g, abort.signal);
+          const hint = await request(type, g, abort.signal, cell);
           if (mine !== ticket) return;
           finding = null;
           settle(fresh() && hint ? { status: "found", hint } : { status: "none" });
@@ -201,6 +202,8 @@ export const applyHint = (g, h, { practice }) => {
     else resetNotes(g, h.cells);
     return `메모를 다시 채웠어요: ${h.cells.map(cellName).join(", ")}`;
   }
+  // 고른 칸의 "아직" 안내에는 적용할 것이 없다(카드 버튼은 다음 숫자를 찾는다)
+  if (h.kind === "wait") return "";
   // 다음 숫자: 확정과 앞 단계의 후보 제거 · 다음 한 수: 그 단계 · 답 보기: 확정만
   const step =
     h.kind === "next"

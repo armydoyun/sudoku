@@ -1,6 +1,7 @@
-// 힌트 두 가지. DOM 없는 순수 JS.
+// 힌트 세 가지. DOM 없는 순수 JS.
 //   다음 숫자(findHint): 다음에 확정되는 숫자와, 그 확정에 필요한 근거 단계들(장면으로 하나씩 그려 보인다)
 //   다음 한 수(findNextStep): 지금 판에서 바로 쓸 수 있는 해법 하나(확정이든 후보 제거든)
+//   고른 칸(findCellHint): 고른 칸이 지금 바로 네이키드·히든 싱글이면 그 칸의 근거, 아니면 "아직"(숫자·다른 칸은 담지 않는다)
 // 공통:
 //   1) 내가 넣은 숫자 중 정답과 다른 것이 있으면 그것부터 알린다
 //   2) 직접 정한 메모에서 정답 숫자를 지운 칸이 있으면 그것부터 알린다(일부러 비운 칸 포함 — 잘못된 메모 위에서는 해법이 엉뚱한 결론을 낸다)
@@ -8,6 +9,7 @@
 //      → 내가 이미 지운 후보는 다시 알려 주지 않는다. 화면의 자동 정리·자동 후보 설정과는 무관하다
 //   4) 논리로 막히면(이 게임의 퍼즐에서는 생기지 않아야 한다) 후보가 가장 적은 칸의 답을 알려 준다
 import { CELL_UNITS, UNITS, bit, cloneGrid, createGrid, popcount } from "./logic/grid.js";
+import { hiddenSingle, nakedSingle } from "./logic/basic.js";
 import { applyStep } from "./logic/index.js";
 import { ALL_TECHNIQUE_BY_ID, nextTeachingStep } from "./logic/extended.js";
 import { logicalCandidates } from "./game-candidates.js";
@@ -20,12 +22,15 @@ import { logicalCandidates } from "./game-candidates.js";
 /**
  * @typedef {{ kind: "mistake", cells: number[] }
  *   | { kind: "notes", cells: number[], cleared?: boolean }
- *   | { kind: "step", cell: number, digit: number, scenes: Scene[], techniques: string[] }
+ *   | { kind: "step", cell: number, digit: number, scenes: Scene[], techniques: string[], picked?: boolean }
+ *   | { kind: "wait", cell: number }
  *   | { kind: "next", scene: Scene }
  *   | { kind: "reveal", cell: number, digit: number }
  * } Hint
  *   mistake: 틀린 숫자 · notes: 정답이 빠진 메모(cleared: 빈칸 전부를 일부러 비워 둔 판 — 메모 모두 지우기 직후처럼 힌트가 쓸 후보가 없다)
- *   step(다음 숫자): scenes의 마지막이 cell에 digit을 확정하는 단계, 앞의 것은 그에 필요한 후보 제거. techniques는 쓴 해법 id(순서대로, 겹치지 않게)
+ *   step(다음 숫자): scenes의 마지막이 cell에 digit을 확정하는 단계, 앞의 것은 그에 필요한 후보 제거. techniques는 쓴 해법 id(순서대로, 겹치지 않게).
+ *     picked: 고른 칸 힌트(cell은 고른 칸, 장면은 그 칸의 싱글 하나)
+ *   wait(고른 칸): cell은 아직 바로 정해지지 않는다 — 숫자·후보·다른 칸을 담지 않는다
  *   next(다음 한 수): 바로 쓸 수 있는 한 단계
  */
 
@@ -143,6 +148,31 @@ export const findNextStep = game => {
   const found = nextTeachingStep(g);
   if (!found) return reveal(game, g);
   return { kind: "next", scene: { step: found.step, cands: g.cands.slice() } };
+};
+
+/**
+ * 고른 칸 힌트: 지금 후보(logicalCandidates)에서 그 칸이 바로 네이키드 싱글이거나 히든 싱글일 때만 그 칸의 근거를 돌려준다.
+ * 다른 칸을 먼저 채우거나 후보를 먼저 지우는 연쇄 근거는 찾지 않는다. 틀린 숫자·잘못된 메모는 다른 힌트와 같이 먼저 알린다
+ * @param {Game} game
+ * @param {number} cell
+ * @returns {Hint | null} 주어진 칸이나 숫자가 있는 칸이면 null
+ */
+export const findCellHint = (game, cell) => {
+  const problem = problems(game);
+  if (problem) return problem;
+  if (game.puzzle[cell] || game.board[cell]) return null;
+  const g = hintGrid(game);
+  const ofCell = (/** @type {Pick<Step, "placements">} */ effect) => effect.placements[0]?.[0] === cell;
+  const step = nakedSingle(g, ofCell) ?? hiddenSingle(g, ofCell);
+  if (!step) return { kind: "wait", cell };
+  return {
+    kind: "step",
+    cell,
+    digit: step.placements[0][1],
+    scenes: buildScenes(g, [step]),
+    techniques: [step.technique],
+    picked: true,
+  };
 };
 
 /**

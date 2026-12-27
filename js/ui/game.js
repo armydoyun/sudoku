@@ -1109,7 +1109,8 @@ export const mountGame = ({
 
   const closeHint = () => {
     if (!hintSession.shown && hintSession.finding === null) return;
-    const trigger = (hintSession.shown?.type ?? hintSession.finding) === "digit" ? hintBtn : stepBtn;
+    const type = hintSession.shown?.type ?? hintSession.finding;
+    const trigger = type === "digit" ? hintBtn : type === "cell" ? toolsBtn : stepBtn;
     clearHint();
     render();
     if (nav.head >= 0) refocus();
@@ -1155,7 +1156,7 @@ export const mountGame = ({
 
   /**
    * 찾은 힌트를 힌트 세션(보이는 힌트)과 판에 반영한다(연습 판 동기 경로·Worker 비동기 경로 공용)
-   * @param {"digit" | "step"} type
+   * @param {import("./play-hint.js").HintType} type
    * @param {import("../core/hint.js").Hint | null} hint
    */
   const applyFoundHint = (type, hint) => {
@@ -1175,13 +1176,52 @@ export const mountGame = ({
     gesture.stopDrag();
     gesture.forgetTap();
     nav.selectOnly(-1);
-    // 비워 둔 메모 안내(cleared)는 풀이 도움이 아니라 세지 않는다(S13-F1)
-    const counts = !(hint.kind === "notes" && hint.cleared);
+    // 비워 둔 메모 안내(cleared)와 고른 칸의 "아직"(wait) 안내는 풀이 도움이 아니라 세지 않는다(S13-F1)
+    const counts = hint.kind !== "wait" && !(hint.kind === "notes" && hint.cleared);
     if (counts && hintSession.tally(revision)) game.hints += 1;
     saveGame(game);
     showHint();
     card.layout();
     card.reveal();
+  };
+
+  /**
+   * 새 힌트를 찾는다(다음 숫자·다음 한 수·고른 칸 공용)
+   * @param {Game} targetGame 지금 판
+   * @param {import("./play-hint.js").HintType} type
+   * @param {number} [cell] 고른 칸 힌트가 볼 칸
+   */
+  const seekHint = async (targetGame, type, cell) => {
+    const revision = noteRevision(targetGame);
+    // 번호를 새로 받고 찾는 중으로 → "찾는 중" 표시 → Worker에 맡긴다(js/ui/play-hint.js)
+    const ask = hintSession.begin(type, cell);
+    hintFeedback.textContent = "힌트를 찾는 중…";
+    render();
+    // 늦은 결과는 번호가 같고, 같은 판·같은 숫자·메모 의도이며 일시정지·완료·편집 중이 아닐 때만 쓴다(이 순서로 본다).
+    // 결과 반영은 세션이 검사한 바로 그 동기 구간에서 settle로 받는다 — await 뒤에 반영하면 그 틈의 취소·새 요청·판 전환을 놓친다.
+    // 취소됐거나 더 새 요청이 있으면 settle이 불리지 않는다(표시는 취소한 쪽·새 요청이 쥔다)
+    await ask(
+      targetGame,
+      () => game === targetGame && noteRevision(game) === revision && !paused && !finished && !editing,
+      outcome => {
+        if (outcome.status === "found") {
+          applyFoundHint(type, outcome.hint);
+          return;
+        }
+        if (outcome.status === "failed") hintFeedback.textContent = "힌트를 찾지 못했어요. 다시 시도해 주세요.";
+        else if (hintFeedback.textContent === "힌트를 찾는 중…") hintFeedback.textContent = "";
+        render();
+      }
+    );
+  };
+
+  /**
+   * 풀이 도구의 "고른 칸 힌트": 창을 연 판의 그 칸을 본다. 직접 입력 편집·해법 연습에서는 쓰지 않는다
+   * @param {Game} g @param {number} cell
+   */
+  const hintCell = (g, cell) => {
+    if (game !== g || paused || finished || editing || exercise || hintSession.shown) return;
+    void seekHint(g, "cell", cell);
   };
 
   /**
@@ -1200,28 +1240,7 @@ export const mountGame = ({
         applyFoundHint(type, hint);
         return;
       }
-      const targetGame = game;
-      const revision = noteRevision(targetGame);
-      // 번호를 새로 받고 찾는 중으로 → "찾는 중" 표시 → Worker에 맡긴다(js/ui/play-hint.js)
-      const ask = hintSession.begin(type);
-      hintFeedback.textContent = "힌트를 찾는 중…";
-      render();
-      // 늦은 결과는 번호가 같고, 같은 판·같은 숫자·메모 의도이며 일시정지·완료·편집 중이 아닐 때만 쓴다(이 순서로 본다).
-      // 결과 반영은 세션이 검사한 바로 그 동기 구간에서 settle로 받는다 — await 뒤에 반영하면 그 틈의 취소·새 요청·판 전환을 놓친다.
-      // 취소됐거나 더 새 요청이 있으면 settle이 불리지 않는다(표시는 취소한 쪽·새 요청이 쥔다)
-      await ask(
-        targetGame,
-        () => game === targetGame && noteRevision(game) === revision && !paused && !finished && !editing,
-        outcome => {
-          if (outcome.status === "found") {
-            applyFoundHint(type, outcome.hint);
-            return;
-          }
-          if (outcome.status === "failed") hintFeedback.textContent = "힌트를 찾지 못했어요. 다시 시도해 주세요.";
-          else if (hintFeedback.textContent === "힌트를 찾는 중…") hintFeedback.textContent = "";
-          render();
-        }
-      );
+      await seekHint(game, type);
       return;
     }
     if (hintSession.finding !== null || !hintSession.shown) return;
@@ -1267,6 +1286,11 @@ export const mountGame = ({
     if (!atLastHintFrame()) return;
     const g = game;
     const h = hintSession.shown.hint;
+    // 고른 칸의 "아직" 안내: 카드의 버튼은 적용이 아니라 다음 숫자 찾기다
+    if (h.kind === "wait") {
+      void hintForward("digit");
+      return;
+    }
     // 힌트를 찾은 뒤 숫자나 메모가 바뀌었으면 근거가 달라졌을 수 있다 — 적용하지 않고 다시 찾게 한다
     if (noteRevision(g) !== hintSession.shown.revision) {
       clearHint("힌트를 찾은 뒤 판이 바뀌었어요. 힌트를 다시 눌러 주세요.");
@@ -1302,6 +1326,7 @@ export const mountGame = ({
       render,
       announce,
       fill: doFill,
+      hintCell,
       autoCandidates: () => getSettings().autoCandidates,
       setAutoCandidates: onAutoCandidates,
       copy: copyText,
@@ -1340,6 +1365,15 @@ export const mountGame = ({
       label: "선택한 메모 해제",
       disabled: !targets.some(i => g.noteDefined[i]) || eliminates(),
       onClick: () => tools.release(targets),
+    });
+    // 고른 칸 힌트: 편집할 수 있는 빈칸 하나를 골랐을 때만(해법 연습에는 목표 해법이 따로 있다)
+    const picked = nav.selection.size === 1 && targets.length === 1 && !exercise ? targets[0] : -1;
+    const cellHint = button({
+      id: "cell-hint",
+      label: "고른 칸 힌트",
+      icon: "bulb",
+      disabled: picked < 0,
+      onClick: () => tools.hintCell(picked),
     });
     const automatic = toggle({
       id: "auto-candidates",
@@ -1400,7 +1434,8 @@ export const mountGame = ({
         })
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),
-      actions: [],
+      // 고른 칸 힌트는 창 바닥에 둔다: 구역을 늘리지 않아 낮은 창에서도 몸통이 스크롤 없이 다 보인다
+      actions: [cellHint],
       closeId: "play-tools-close",
     });
     dialog.showModal();
