@@ -26,7 +26,7 @@ UI·UX 검수 후속 작업의 순서와 완료 기준은 [개선 로드맵](doc
 - `index.html`에 버튼을 적을 때는 구조를 그대로 지킨다: `[<span data-icon>] [<span class="btn-label">] [<small class="btn-meta">] [<kbd>]`.
   맨 글자(`<button class="btn">편집</button>`)는 안 된다.
 - 버튼 안 내용은 **아래 턱(3px)을 뺀 면**의 가운데에 놓인다. 다른 CSS에서는 컨트롤의 `padding` `height` `line-height` `display` `align-items` `gap` `font-size` `box-shadow` 등을
-  덮어쓰지 않고 변수만 바꾼다: `--btn-size` `--btn-min` `--btn-px` `--btn-py` `--btn-gap` `--btn-font` `--btn-icon`, 세그먼트 `--seg-*`, 드롭다운 `--select-size`, 글자 입력 `--input-size`.
+  덮어쓰지 않고 변수만 바꾼다: `--btn-size` `--btn-min` `--btn-px` `--btn-py` `--btn-gap` `--btn-font` `--btn-icon` `--btn-flow`, 세그먼트 `--seg-*`, 드롭다운 `--select-size`, 글자 입력 `--input-size`.
 - 컨트롤·작업 중 상태(눌림·선택·비활성, 숫자·메모·모드·선택·힌트)가 바뀌어도 판과 컨트롤의 크기·위치가 그대로여야 한다(판 좌표 변화 0px). 흐름 안의 요소를 `hidden`으로 빼지 말고 `disabled`나 `.is-invisible`로 자리를 남긴다.
   사용자가 탭·접이식·상세를 직접 고르는 전환과 창 크기·방향 변화에서만 배치가 바뀔 수 있다 — `docs/DESIGN_SYSTEM.md` "화면 조합 패턴". 여러 컨트롤을 묶는 화면 구조는 그 표의 조합을 우선한다. 기존 표현으로 부족한 Sudoku 전용 요구는 근거·접근성·상태 계약을 제시하고 디자인 시스템과 관련 검사를 같은 UI 작업에서 갱신할 수 있다. 승인 없이 기존 규칙을 우회하지 않는다.
 - 되돌릴 수 없는 일은 `window.confirm` 대신 `confirmButton()`(두 번 눌러 확정)으로. `window.confirm·alert·prompt`는 테스트가 막는다.

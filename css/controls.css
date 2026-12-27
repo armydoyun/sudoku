@@ -14,7 +14,8 @@
    --btn-px/py    좌우·위아래 여백. 아래 여백에는 턱 몫(--btn-face-pad)이 늘 더해진다
    --btn-gap      아이콘·이름·단축키 사이
    --btn-font     글자 크기
-   --btn-icon     아이콘 크기 */
+   --btn-icon     아이콘 크기
+   --btn-flow     아이콘과 이름의 방향(기본 row 옆으로, 좁은 칸은 column — 아이콘 위·이름 아래) */
 .btn {
   --btn-base: var(--control-h);
   --btn-px: var(--space-4);
@@ -24,6 +25,7 @@
   --btn-face-pad: var(--face-pad);
   appearance: none;
   display: inline-flex;
+  flex-direction: var(--btn-flow, row);
   align-items: center;
   justify-content: center;
   gap: var(--btn-gap);

@@ -2,9 +2,11 @@
 // 컨트롤을 만드는 것과 누르면 무엇을 하는가(명령 연결)는 js/ui/game.js에 그대로 있다 — 여기는 지금 상태에서 어떻게 보이는가(눌림·꺼짐·이름·글)만 다룬다.
 // 입력 정책(어느 키가 무엇을 바꾸는가)은 js/ui/play-input.js·core, 상태 정리·저장 예약은 game.js render가 쥔다. 상태·콜백을 갖지 않는다.
 import { COLORS, digitCells } from "../core/game.js";
-import { keyGuideRows, keycap, textcap } from "./keycap.js";
+import { keyGuideRows, keycap } from "./keycap.js";
 import { candidateCells, countFiltered } from "./play-board.js";
+import { setSegmented } from "./components.js";
 import { el } from "./dom.js";
+import { icon } from "./icons.js";
 
 /**
  * 한 번 그릴 때의 읽기 값(컨트롤 상태를 정하는 데 필요한 만큼만 — 상태·getter·명령이 아니다)
@@ -21,6 +23,7 @@ import { el } from "./dom.js";
  *   multiCandidate: boolean,
  *   candidateCount?: number,
  *   viewingCandidates: boolean,
+ *   viewing: boolean,
  *   removeNotes: boolean,
  *   activeDigit: number,
  *   digitFocus: number,
@@ -33,15 +36,33 @@ import { el } from "./dom.js";
  *   finding: import("./play-hint.js").HintType | null,
  *   noteKey: (digit: number) => { pressed: string, label: string },
  * }} ControlInput
- * shown: 지금 화면에 보이는 메모 · viewingCandidates: 후보 위치 보기를 지금 보이는가(boardHighlights) · locked: 일시정지 또는 결과
+ * shown: 지금 화면에 보이는 메모 · viewingCandidates: 후보 위치 보기를 지금 보이는가(boardHighlights) · viewing: 보기 모드(버튼 "보기")
+ * · locked: 일시정지 또는 결과
  * · hinting: 힌트를 보는 중 · eliminates: 후보 제거 연습 판 · finding: 힌트를 찾는 중인 종류
  * · noteKey: 메모 모드 숫자 키의 눌림·이름(메모를 어느 칸에 어떻게 넣는가는 core noteTargets가 정한다 — 메모 모드일 때만 부른다)
  */
 
 /**
- * @typedef {{ disabled: boolean, label: string, pressed: string | null, title: string | null }} PadKeyView
+ * @typedef {{ disabled: boolean, label: string, pressed: string | null, title: string | null, meta: string, done: boolean }} PadKeyView
  * @typedef {{ meta: string, label: string, pressed: string, disabled: boolean }} DigitChipView
  */
+
+/** @typedef {"view" | "multi" | "color" | null} AuxMode 보조 줄에 보일 내용(없으면 자리만) */
+
+/**
+ * 보조 줄(#mode-tools)의 내용: 자리는 늘 한 줄이고, 모드가 겹치면 위에서부터 먼저 맞는 하나만 보인다.
+ * 1) 힌트·일시정지·결과: 비운다  2) 보기(색칠 중에는 보기가 쉰다)  3) 다중 선택 모드(색칠 중 범위 칠하기에도 쓴다)
+ * 4) 색칠  5) 모드 없이 여러 칸을 고른 상태(Shift·드래그·R·C·B)  6) 그 밖에는 비운다
+ * @param {Pick<ControlInput, "locked" | "hinting" | "viewing" | "colorMode" | "multiMode" | "selection">} i
+ * @returns {AuxMode}
+ */
+export const auxMode = i => {
+  if (i.locked || i.hinting) return null;
+  if (i.viewing && !i.colorMode) return "view";
+  if (i.multiMode) return "multi";
+  if (i.colorMode) return "color";
+  return i.selection.size > 1 ? "multi" : null;
+};
 
 /**
  * 컨트롤 전체의 상태. 같은 판단(잠금·힌트·색칠·고르기 중)을 여러 컨트롤이 따르므로 한 곳에서 한 번 정한다
@@ -60,7 +81,23 @@ export const controlsView = i => {
   const pool = countFiltered(shown, candidateCount);
   // 색 견본·되돌리기 쪽 꺼짐의 바탕: 잠금·힌트·편집이면 모두 끈다
   const idle = locked || hinting;
-  const fillAllOff = locked || editing || i.eliminates || hinting;
+  /** 보기 모드: 숫자 패드의 숫자가 입력이 아니라 강조가 된다(색칠 중에는 색이 먼저) */
+  const viewing = i.viewing && !colorMode;
+  /**
+   * 숫자 현황 칸과 보기 모드의 패드 키가 같은 말을 쓴다: 배치 수와 위치 강조, 후보 위치 보기는 실제 보이는 칸 수
+   * @type {DigitChipView[]}
+   */
+  const digits = placed.slice(1).map((cells, k) => {
+    const d = k + 1;
+    const bit = 1 << k;
+    const count = viewingNotes ? candidateCells(pool, bit).length : cells.length;
+    return {
+      meta: viewingNotes ? `${count}칸` : `${count}/9`,
+      label: viewingNotes ? `후보 ${d}, ${count}칸` : `${d}, ${count}개 배치, 위치 강조`,
+      pressed: String(viewingNotes ? Boolean((candidateMask ?? 0) & bit) : i.digitFocus === d),
+      disabled: idle,
+    };
+  });
   return {
     /** 키 안내의 입력 모드 줄 */
     guideMode: multi
@@ -71,10 +108,12 @@ export const controlsView = i => {
     notePressed: String(noteMode),
     multiPressed: String(i.multiMode),
     colorPressed: String(colorMode),
-    /** 색칠 모드: 숫자 현황 자리에 색 견본(자리는 그대로) */
-    stripLabel: colorMode ? "같은 색 선택" : "후보 위치 보기",
-    stripPressed: String(colorMode ? pickingColor : viewingNotes),
-    stripDisabled: locked || hinting || editing,
+    aux: auxMode(i),
+    pickPressed: String(pickingColor),
+    viewPressed: String(viewing),
+    viewKind: viewingNotes ? "candidate" : "placed",
+    /** 보기·풀이 도구 */
+    toolsDisabled: locked || hinting || editing,
     candidateToolsInvisible: !i.viewingCandidates,
     candidateToolsDisabled: !i.viewingCandidates,
     multiCandidatePressed: String(i.multiCandidate),
@@ -85,48 +124,46 @@ export const controlsView = i => {
     removeDisabled: !canRemove || locked || hinting,
     removePressed: String(i.removeNotes),
     padDigitFirst: i.digitFirst,
+    padColor: colorMode,
+    padCandidate: viewing && viewingNotes,
     activeDigitText: i.activeDigit && arming && !hinting && !locked ? `입력 숫자 ${i.activeDigit}` : "입력 숫자 고르기",
     applyDisabled: !arming || hinting || locked || !i.activeDigit || i.head < 0,
-    /**
-     * 숫자 현황은 배치 수만, 후보 위치 보기는 실제 보이는 칸 수만 센다
-     * @type {DigitChipView[]}
-     */
-    digits: placed.slice(1).map((cells, k) => {
-      const d = k + 1;
-      const bit = 1 << k;
-      const count = viewingNotes ? candidateCells(pool, bit).length : cells.length;
-      return {
-        meta: viewingNotes ? `${count}칸` : `${count}/9`,
-        label: viewingNotes ? `후보 ${d}, ${count}칸` : `${d}, ${count}개 배치, 위치 강조`,
-        pressed: String(viewingNotes ? Boolean((candidateMask ?? 0) & bit) : i.digitFocus === d),
-        disabled: idle,
-      };
-    }),
+    digits,
     undoDisabled: i.finished || g.history.length === 0,
     redoDisabled: i.finished || g.future.length === 0,
     eraseLabel: colorMode ? "색 지우기" : noteMode ? "후보 메모 지우기" : "지우기",
     eraseDisabled: idle || pickingColor,
     /** @type {PadKeyView[]} */
-    pad: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => {
+    pad: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n, k) => {
+      // 키 아래 줄: 남은 개수(다 놓았으면 체크). 후보 보기는 칸 수, 색칠은 숫자 개수와 무관하므로 비운다
+      const left = Math.max(0, 9 - placed[n].length);
+      const done = !colorMode && !(viewing && viewingNotes) && left === 0;
+      const meta = colorMode || done ? "" : viewing && viewingNotes ? digits[k].meta : `${left}개`;
+      if (viewing) {
+        const { label, pressed } = digits[k];
+        return { disabled: idle, label, pressed, title: null, meta, done };
+      }
       const disabled = idle || (colorMode ? n > COLORS || (pickingColor && !g.colors.includes(n)) : multi && !noteMode);
       const noteState = noteMode && !arming ? i.noteKey(n) : null;
-      if (noteState) return { disabled, label: noteState.label, pressed: noteState.pressed, title: noteState.label };
+      if (noteState)
+        return { disabled, label: noteState.label, pressed: noteState.pressed, title: noteState.label, meta, done };
+      const count = left ? `${left}개 남음` : "다 놓음";
       return {
         disabled,
         label: colorMode
           ? `색 ${n} ${pickingColor ? "칸 선택" : "칠하기"}`
           : arming
-            ? `입력 숫자 ${n} 선택`
-            : `${n} ${noteMode ? "메모" : "넣기"}`,
+            ? `입력 숫자 ${n} 선택, ${count}`
+            : `${n} ${noteMode ? "메모" : "넣기"}, ${count}`,
         pressed: arming ? String(n === i.activeDigit) : null,
         title: null,
+        meta,
+        done,
       };
     }),
     pauseDisabled: locked || editing,
     hintDisabled: locked || editing || i.eliminates || i.finding === "digit",
     stepDisabled: locked || editing || i.finding === "step",
-    fillAllDisabled: fillAllOff,
-    fillDisabled: locked || editing || fillAllOff || ![...selection].some(c => !g.board[c] && !g.noteDefined[c]),
     colorDisabled: idle || editing,
     colorChips: Array.from({ length: COLORS }, (_, k) => ({
       label: `색 ${k + 1} ${pickingColor ? "칸 선택" : "칠하기"}`,
@@ -142,7 +179,8 @@ export const controlsView = i => {
  * 컨트롤 DOM 묶음(game.js가 만든 요소를 그대로 넘긴다 — 새 요소를 만들지 않는다)
  * @typedef {{
  *   noteBtn: HTMLButtonElement, multiBtn: HTMLButtonElement, colorBtn: HTMLButtonElement,
- *   stripMode: HTMLButtonElement, stripModeLabel: HTMLElement, toolsBtn: HTMLButtonElement,
+ *   viewBtn: HTMLButtonElement, viewKind: HTMLElement, pickBtn: HTMLButtonElement, toolsBtn: HTMLButtonElement,
+ *   auxRows: Record<Exclude<AuxMode, null>, HTMLElement>,
  *   guideMode: HTMLElement, candidateTools: HTMLElement, candidateMultiBtn: HTMLButtonElement, candidateSelectBtn: HTMLButtonElement,
  *   candidateCountBtns: HTMLButtonElement[],
  *   digitStrip: HTMLElement, colorStrip: HTMLElement, digitChips: HTMLButtonElement[],
@@ -150,11 +188,27 @@ export const controlsView = i => {
  *   padEl: HTMLElement, activeDigitEl: HTMLElement, applyDigitBtn: HTMLButtonElement, removeBtn: HTMLButtonElement,
  *   padKeys: HTMLButtonElement[], eraseKey: HTMLButtonElement,
  *   undoBtn: HTMLButtonElement, redoBtn: HTMLButtonElement, pauseBtn: HTMLButtonElement, hintBtn: HTMLButtonElement,
- *   stepBtn: HTMLButtonElement, fillBtn: HTMLButtonElement, fillAllBtn: HTMLButtonElement,
+ *   stepBtn: HTMLButtonElement,
  *   unitBtns: HTMLButtonElement[],
  * }} ControlRefs
- * unitBtns: 행·열·상자·전체
+ * unitBtns: 행·열·상자·전체 · auxRows: 보조 줄의 모드별 내용(한 칸에 겹쳐 둔다)
  */
+
+/**
+ * 보조 줄에서 지금 모드의 내용만 보인다. 나머지는 자리에 겹친 채 감추고 탭 순서·읽기에서 뺀다
+ * (그 안에 있던 포커스는 줄을 연 버튼으로 돌려준다)
+ * @param {Pick<ControlRefs, "auxRows" | "viewBtn" | "multiBtn" | "colorBtn">} r @param {AuxMode} mode
+ */
+export const showAux = (r, mode) => {
+  const owners = { view: r.viewBtn, multi: r.multiBtn, color: r.colorBtn };
+  for (const name of /** @type {const} */ (["view", "multi", "color"])) {
+    const row = r.auxRows[name];
+    const off = name !== mode;
+    if (off && row.contains(document.activeElement)) owners[name].focus({ preventScroll: true });
+    row.classList.toggle("is-invisible", off);
+    row.inert = off;
+  }
+};
 
 /**
  * 컨트롤 DOM 위쪽 절반(모드·후보 위치·색 견본 자리·패드 머리)을 상태대로 갱신한다. 요소마다 쓰는 순서(속성이 생기는 순서)는 이전 render와 같다.
@@ -166,8 +220,10 @@ export const drawControls = (r, v, keys) => {
   r.multiBtn.setAttribute("aria-pressed", v.multiPressed);
   r.guideMode.textContent = v.guideMode;
   r.colorBtn.setAttribute("aria-pressed", v.colorPressed);
-  r.stripModeLabel.textContent = v.stripLabel;
-  r.stripMode.setAttribute("aria-pressed", v.stripPressed);
+  r.viewBtn.setAttribute("aria-pressed", v.viewPressed);
+  r.pickBtn.setAttribute("aria-pressed", v.pickPressed);
+  showAux(r, v.aux);
+  setSegmented(r.viewKind, v.viewKind);
   r.candidateTools.classList.toggle("is-invisible", v.candidateToolsInvisible);
   r.candidateMultiBtn.disabled = r.candidateSelectBtn.disabled = v.candidateToolsDisabled;
   r.candidateMultiBtn.setAttribute("aria-pressed", v.multiCandidatePressed);
@@ -181,13 +237,14 @@ export const drawControls = (r, v, keys) => {
   r.colorStrip.classList.toggle("is-invisible", v.colorStripInvisible);
   r.colorStrip.inert = v.colorStripInvisible;
   keys();
-  // 자리를 늘 보인다(꺼진 채) — 감추면 [되돌리기 · 다시 하기 · 전체 채우기] 줄의 오른쪽이 비어 줄이 기울어 보인다
   r.removeBtn.disabled = v.removeDisabled;
   r.removeBtn.setAttribute("aria-pressed", v.removePressed);
   r.padEl.classList.toggle("is-digit-first", v.padDigitFirst);
+  r.padEl.classList.toggle("is-color", v.padColor);
+  r.padEl.classList.toggle("is-candidate-mode", v.padCandidate);
   r.activeDigitEl.textContent = v.activeDigitText;
   r.applyDigitBtn.disabled = v.applyDisabled;
-  r.toolsBtn.disabled = r.stripMode.disabled = v.stripDisabled;
+  r.toolsBtn.disabled = r.viewBtn.disabled = v.toolsDisabled;
 };
 
 /**
@@ -211,6 +268,10 @@ export const drawActions = (r, v) => {
     const p = v.pad[k];
     b.setAttribute("aria-label", p.label);
     b.disabled = p.disabled;
+    const meta = /** @type {HTMLElement} */ (b.querySelector(".btn-meta"));
+    b.classList.toggle("is-done", p.done);
+    if (!p.done) meta.textContent = p.meta;
+    else if (!meta.querySelector(".icon")) meta.replaceChildren(icon("check"));
     if (p.pressed === null) b.removeAttribute("aria-pressed");
     else b.setAttribute("aria-pressed", p.pressed);
     if (p.title === null) b.removeAttribute("title");
@@ -219,9 +280,7 @@ export const drawActions = (r, v) => {
   r.pauseBtn.disabled = v.pauseDisabled;
   r.hintBtn.disabled = v.hintDisabled;
   r.stepBtn.disabled = v.stepDisabled;
-  r.fillBtn.disabled = v.fillDisabled;
-  r.fillAllBtn.disabled = v.fillAllDisabled;
-  r.colorBtn.disabled = v.colorDisabled;
+  r.colorBtn.disabled = r.pickBtn.disabled = v.colorDisabled;
   r.colorChips.forEach((chip, k) => {
     chip.disabled = v.colorChips[k].disabled;
     chip.setAttribute("aria-label", v.colorChips[k].label);
@@ -237,11 +296,9 @@ export const drawActions = (r, v) => {
  * @param {{
  *   rows: HTMLElement,
  *   keyed: Array<[HTMLButtonElement, import("../input/keymap.js").ActionId]>,
- *   fillAll: HTMLButtonElement,
- *   fillSelected: HTMLButtonElement,
- * }} o rows: 안내 줄 칸 · keyed: 버튼과 그 버튼의 동작(첫 번째 키를 키캡으로) · fillAll·fillSelected: 후보 채우기(F) 버튼 둘
+ * }} o rows: 안내 줄 칸 · keyed: 버튼과 그 버튼의 동작(첫 번째 키를 키캡으로)
  */
-export const createKeyGuide = ({ rows, keyed, fillAll, fillSelected }) => {
+export const createKeyGuide = ({ rows, keyed }) => {
   let keysFor = /** @type {unknown} */ (null);
   return {
     /** @param {import("../input/keymap.js").Keymap} keymap */
@@ -258,11 +315,6 @@ export const createKeyGuide = ({ rows, keyed, fillAll, fillSelected }) => {
         const code = keymap[id][0];
         btn.querySelector("kbd")?.replaceChildren(...(code ? [keycap(code)] : []));
       }
-      const fillCode = keymap.FILL[0];
-      fillAll.querySelector("kbd")?.replaceChildren(...(fillCode ? [keycap(fillCode)] : []));
-      fillSelected
-        .querySelector("kbd")
-        ?.replaceChildren(...(fillCode ? [textcap("Shift"), el("span", { text: "+" }), keycap(fillCode)] : []));
     },
   };
 };

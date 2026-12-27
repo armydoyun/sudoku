@@ -210,8 +210,8 @@ const measureControls = (/** @type {import("playwright").Page} */ page, scope) =
               ? "pad"
               : e.closest("#play-controls")
                 ? "play-controls"
-                : e.closest("#candidate-tools")
-                  ? "candidate-tools"
+                : e.closest("#mode-tools")
+                  ? "mode-tools"
                   : e.closest("#color-strip")
                     ? "color-strip"
                     : e.closest("#edit-bar")

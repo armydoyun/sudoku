@@ -228,7 +228,6 @@ for (const [width, height, mobile] of /** @type {Array<[number, number, boolean]
           [
             "#board",
             ".hud",
-            "#digit-strip",
             "#pad",
             "#play-controls",
             "#input-controls",

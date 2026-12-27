@@ -30,6 +30,11 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
    * 강조할 칸은 그릴 때마다 판에서 다시 찾는다(넣거나 지우면 바로 따라간다)
    */
   let digitFocus = 0;
+  /**
+   * 보기 모드(버튼 "보기"): 켜면 숫자 패드의 숫자가 입력이 아니라 강조가 된다. 후보 위치 보기(candidateMask)가 켜져 있으면 늘 켜진 것으로 본다.
+   * 저장하지 않는다 — 놓인 숫자 보기는 digitFocus, 후보 보기는 candidateMask가 저장된다
+   */
+  let viewing = false;
   /** @type {number | null} null이면 숫자 현황, 그 외에는 강조할 후보 비트(0은 켜 두었지만 고른 숫자가 없음) */
   let candidateMask = null;
   /** 후보 위치 보기에서 숫자를 누를 때마다 더하고 뺀다(Shift 없이도) */
@@ -116,6 +121,10 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
     },
     get digitFocus() {
       return digitFocus;
+    },
+    /** 보기 모드(놓인 숫자 또는 후보)가 켜져 있는가 */
+    get viewing() {
+      return viewing || candidateMask !== null;
     },
     get candidateMask() {
       return candidateMask;
@@ -209,6 +218,18 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
       digitFocus = 0;
       return d;
     },
+    /** 보기 모드를 켠다(후보 보기가 켜져 있지 않으면 놓인 숫자 보기) */
+    openView: () => {
+      viewing = true;
+    },
+    /** 보기 모드를 끈다: 놓인 숫자·후보 강조를 모두 푼다 */
+    closeView: () => {
+      viewing = false;
+      digitFocus = 0;
+      candidateMask = null;
+      multiCandidate = false;
+      candidateCount = 0;
+    },
     /** 색칠 모드의 견본 줄: 칠하기 ↔ 그 색 칸 고르기 */
     togglePicking: () => {
       pickingColor = !pickingColor;
@@ -224,7 +245,15 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
       candidateMask = candidateMask === null ? (1 << initialDigit()) >>> 1 : null;
       multiCandidate = false;
       candidateCount = 0;
-      return candidateMask !== null;
+      viewing = candidateMask !== null;
+      return viewing;
+    },
+    /** 보기 모드에서 후보 → 놓인 숫자로 옮긴다(보기는 켜진 채) */
+    viewPlaced: () => {
+      viewing = true;
+      candidateMask = null;
+      multiCandidate = false;
+      candidateCount = 0;
     },
     toggleMultiCandidate: () => {
       multiCandidate = !multiCandidate;
@@ -262,6 +291,7 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
       multiCandidate = false;
       candidateCount = 0;
       digitFocus = 0;
+      viewing = false;
       multi = false;
     },
     /**
@@ -292,6 +322,7 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
       activeDigit = 0;
       multi = view.multi;
       digitFocus = view.digitFocus;
+      viewing = false;
       pickingColor = colorMode() && view.strip;
       // 후보 위치 보기: 0은 "켜 두었지만 고른 숫자 없음"이라 null(꺼짐)과 다르다
       candidateMask =

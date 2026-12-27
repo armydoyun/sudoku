@@ -16,22 +16,10 @@
   color: var(--text-dim);
 }
 
-/* 후보 위치 보기 모드: 숫자 현황과 구분되도록 강조색 테두리·바탕으로 전환 */
-.digit-strip.is-candidate-mode .digit-chip:not([aria-pressed="true"]) {
+/* 후보 위치 보기 모드: 배치 수와 구분되도록 강조색 테두리·바탕으로 전환 */
+:is(.digit-strip.is-candidate-mode .digit-chip, .pad.is-candidate-mode .pad-key.btn-toggle):not([aria-pressed="true"]) {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
   background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
-}
-
-.candidate-tools {
-  grid-area: 2 / 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* 좁은 세로 터치 화면: 힌트 칸 뒤로 옮겨 놓는다(js/ui/play-hint-card.js place) */
-.stage-side > .candidate-tools {
-  grid-area: auto;
 }
 
 /* ---- 힌트 글의 위치 이름(칸·행·열·상자): 점선 밑줄, 올리거나 누르면 판에서 그 자리를 보인다 ---- */
@@ -119,9 +107,7 @@
 /* 숫자 현황과 색 견본은 한 자리에 겹쳐 두고 하나만 보인다(.is-invisible) → 판 아래 자리가 흔들리지 않는다 */
 .strip-slot {
   position: relative;
-  display: grid;
   align-content: start;
-  gap: var(--space-2);
 }
 
 .strip-slot > :is(.digit-strip, .color-strip) {
@@ -148,22 +134,22 @@
   background-image: linear-gradient(var(--chip-mark), var(--chip-mark));
 }
 
-.color-chip[data-color="1"] {
+:is(.color-chip[data-color="1"], .pad-key[data-value="1"]) {
   --chip-mark: var(--mark-1);
 }
-.color-chip[data-color="2"] {
+:is(.color-chip[data-color="2"], .pad-key[data-value="2"]) {
   --chip-mark: var(--mark-2);
 }
-.color-chip[data-color="3"] {
+:is(.color-chip[data-color="3"], .pad-key[data-value="3"]) {
   --chip-mark: var(--mark-3);
 }
-.color-chip[data-color="4"] {
+:is(.color-chip[data-color="4"], .pad-key[data-value="4"]) {
   --chip-mark: var(--mark-4);
 }
-.color-chip[data-color="5"] {
+:is(.color-chip[data-color="5"], .pad-key[data-value="5"]) {
   --chip-mark: var(--mark-5);
 }
-.color-chip[data-color="6"] {
+:is(.color-chip[data-color="6"], .pad-key[data-value="6"]) {
   --chip-mark: var(--mark-6);
 }
 
@@ -229,51 +215,25 @@ body.is-editing :is(.share-game, .game-menu) {
     height: var(--control-h-touch);
   }
 
-  .board-column {
-    gap: var(--space-2);
-  }
-
-  .pad {
-    gap: var(--space-1) var(--space-2);
-  }
-
-  .pad .pad-key {
-    --btn-size: var(--control-h-touch);
-  }
-
-  .hint-dock-pad :is(.hint-card, .timeline-tip) {
-    box-shadow: none;
-  }
-}
-
-@media (pointer: coarse) and (max-width: 680px) {
   .stage {
-    gap: var(--space-2);
+    --column-gap: var(--space-2);
   }
 
   .stage-side {
     gap: var(--space-2);
   }
 
-  .hint-buttons {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.9fr);
-  }
-
   .pad {
-    column-gap: var(--space-1);
+    gap: var(--space-1);
   }
 
-  .hint-buttons > .btn {
-    --btn-px: var(--space-1);
-    --btn-font: var(--text-s);
-  }
-
-  .hint-buttons .btn > :is(.icon, .btn-icon) {
-    display: none;
+  .hint-dock-pad .timeline-tip {
+    box-shadow: none;
   }
 }
 
-@media (pointer: coarse) and (max-width: 680px) and (max-height: 590px) {
+@media (pointer: coarse) and (max-width: 559px) and (max-height: 590px),
+  (pointer: coarse) and (max-width: 680px) and (max-height: 590px) and (orientation: portrait) {
   body[data-screen="play"] .app {
     gap: var(--space-1);
     padding-block: var(--space-1);
@@ -282,25 +242,52 @@ body.is-editing :is(.share-game, .game-menu) {
   .stage {
     --cell-size: min(calc((100vw - 2 * var(--space-4) - 4px) / 9), 26.5px);
     --board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
+    /* 판은 낮은 화면에 맞춰 작지만 계기판·입력 영역은 화면 폭을 쓴다 → 버튼을 누를 자리와 이름이 넉넉하다 */
+    --column-gap: var(--space-1);
+    --input-size: calc(100vw - 2 * var(--space-4));
     gap: var(--space-1);
   }
 
-  .board-column,
-  .stage-side {
+  .stage:not(.is-editing) > :is(.hud, .stage-side),
+  .stage.is-editing > .stage-side {
+    justify-self: center;
+    width: var(--input-size);
+  }
+
+  .hint-dock-pad {
+    inset-inline: calc((var(--board-size) - var(--input-size)) / 2);
+  }
+
+  .edit-bar {
+    width: var(--input-size);
+    margin-inline: calc((var(--board-size) - var(--input-size)) / 2);
+  }
+
+  /* 한 시간을 넘긴 시간("1:23:45")과 일시정지, "오답 횟수"가 한 줄에 들어가게 */
+  .hud > div {
+    padding-inline-start: var(--space-1);
+  }
+
+  .stage-side,
+  .input-controls {
     gap: var(--space-1);
   }
 
-  /* 판이 작아 도구 칸도 좁다: "전체 채우기"가 칸 안에 들어가게 */
-  .pad-tools {
-    column-gap: var(--space-1);
+  .pad .pad-key {
+    --btn-size: var(--control-h-touch);
+    --btn-font: var(--text-xl);
   }
 
-  .pad-tools > .btn {
-    --btn-font: var(--text-s);
+  :is(.play-controls, .hint-buttons) > .btn {
+    --btn-size: var(--control-h-touch);
+  }
+
+  .play-controls > .btn {
+    --btn-font: var(--text-xs);
   }
 }
 
-/* 짧은 가로: [판 / 숫자 현황 / 계기판 | 패드 / 힌트·도구 / 기본 조작]. 문서 순서는 js/ui/play-hint-card.js place가 맞춘다 */
+/* 짧은 가로: [판 | 계기판 / 패드 / 도구 / 힌트 / 보조 줄]. 문서 순서는 js/ui/play-hint-card.js place가 맞춘다 */
 @media (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
   .stage:not(.is-editing) {
     --side-width: clamp(calc(5 * var(--control-h-touch) + 4 * var(--space-2)), 38vw, 20rem);
@@ -308,37 +295,77 @@ body.is-editing :is(.share-game, .game-menu) {
     --landscape-cell-width: calc((100vw - 3 * var(--space-4) - var(--side-width) - 2 * var(--board-border)) / 9);
     --cell-size: clamp(var(--space-5), min(var(--landscape-cell-height), var(--landscape-cell-width)), 52px);
     --board-size: calc(var(--cell-size) * 9 + var(--board-border) * 2);
-    grid-template-columns: var(--board-size) var(--side-width);
+    /* 판 크기는 --side-width로 정하고, 남는 폭은 오른쪽 열이 쓴다(도구 여섯 개가 한 줄에, 힌트 설명이 넓게) */
+    grid-template-columns: var(--board-size) minmax(var(--side-width), 26rem);
     grid-template-rows: auto 1fr;
     grid-template-areas:
-      "board side"
-      "hud side";
-    gap: var(--space-2) var(--space-4);
-  }
-
-  .stage:not(.is-editing) .stage-side {
-    gap: var(--space-2);
-  }
-
-  /* 판 아래에 오는 계기판은 윗선을 두지 않는다(세로 1px도 첫 화면·스크롤에 든다) */
-  .stage:not(.is-editing) .hud {
-    border-top: 0;
+      "board hud"
+      "board side";
+    gap: var(--space-1) var(--space-4);
   }
 
   .stage:not(.is-editing) .hud > div {
-    padding: var(--space-1);
+    padding-block: 0;
   }
 
-  .stage:not(.is-editing) .hint-buttons {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .stage:not(.is-editing) .hud .hud-action {
+    margin-block: 0;
   }
 
-  .stage:not(.is-editing) .hint-buttons > :is(.hint-fill, #color-mode, #strip-mode, #open-play-tools) {
+  .stage:not(.is-editing) :is(.stage-side, .input-controls) {
+    gap: var(--space-1);
+  }
+
+  .play-controls,
+  .stage.is-editing .play-controls {
+    grid-template-columns: repeat(2, minmax(0, 1.4fr)) minmax(0, 1fr) minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-1);
+  }
+
+  .hint-buttons {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hint-buttons > #open-play-tools {
     grid-column: auto;
   }
 
-  .stage:not(.is-editing) .pad {
-    width: 100%;
+  .pad .pad-key,
+  :is(.play-controls, .hint-buttons) > .btn {
+    --btn-size: var(--control-h-touch);
+  }
+
+  .pad .pad-key {
+    --btn-font: var(--text-xl);
+  }
+
+  :is(.play-controls, .hint-buttons) > .btn {
+    --btn-flow: column;
+    --btn-gap: 2px;
+    --btn-px: 0px;
+    --btn-font: var(--text-s);
+    --btn-icon: 16px;
+  }
+}
+
+/* 오른쪽 열이 좁은 짧은 가로(568×320 · 667×375 등): 한글 글꼴이 넓은 기기에서도 네 글자 이름이 칸 안에 들어가게 */
+@media (pointer: coarse) and (min-width: 560px) and (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  .play-controls,
+  .stage.is-editing .play-controls {
+    grid-template-columns: repeat(2, minmax(0, 1.5fr)) minmax(0, 1fr) minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+    column-gap: 2px;
+  }
+
+  .play-controls > .btn {
+    --btn-font: var(--text-xs);
+  }
+
+  .hud > div {
+    padding-inline-start: var(--space-1);
+  }
+
+  .hud dt {
+    letter-spacing: 0;
   }
 }
 

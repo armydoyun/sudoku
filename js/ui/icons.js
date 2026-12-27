@@ -70,6 +70,50 @@ export const ICONS = Object.freeze({
   // 지우기: 45° 기운 지우개(아래 1/3이 고무)와 바닥선 — 편집(연필)과 같은 기울기·굵기
   erase: [["path", { d: "M13 4l7 7-9 9-7-7zM8.5 8.5l7 7M14 20h6" }]],
   hash: [["path", { d: "M9.5 4 8 20M16 4l-1.5 16M4.5 9h16M3.5 15h16" }]],
+  // 보기: 눈
+  eye: [
+    ["path", { d: "M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" }],
+    ["circle", { cx: 12, cy: 12, r: 2.5 }],
+  ],
+  // 다음 한 수: 지금 자리에서 한 걸음
+  "next-step": [
+    ["circle", { cx: 5, cy: 12, r: 2.5 }],
+    ["path", { d: "M11 12h9M14.5 6 20.5 12l-6 6" }],
+  ],
+  // 범위 선택: 한 줄의 세 칸(행·열), 상자, 판 전체
+  "select-row": [
+    ["rect", { x: 3.5, y: 8.5, width: 17, height: 7 }],
+    ["path", { d: "M9 8.5v7M15 8.5v7" }],
+  ],
+  "select-col": [
+    ["rect", { x: 8.5, y: 3.5, width: 7, height: 17 }],
+    ["path", { d: "M8.5 9h7M8.5 15h7" }],
+  ],
+  "select-box": [
+    ["rect", { x: 5.5, y: 5.5, width: 13, height: 13 }],
+    ["path", { d: "M12 5.5v13M5.5 12h13" }],
+  ],
+  "select-all": [
+    ["path", { d: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" }],
+    ["rect", { x: 8.5, y: 8.5, width: 7, height: 7 }],
+  ],
+  // 조건에 맞는 칸 고르기: 모서리 틀과 체크
+  "select-match": [["path", { d: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12.5l3 3 5.5-6.5" }]],
+  // 메모 빼기: 연필과 빼기(−)
+  "note-remove": [["path", { d: "M4 18h3.5L17.5 8 14 4.5 4 14.5V18zM14.5 18H20" }]],
+  // 후보 강조: 여러 숫자 함께, 후보가 2개·3개인 칸
+  "notes-multi": [
+    ["rect", { x: 4, y: 4, width: 11, height: 11 }],
+    ["path", { d: "M19.5 9v10.5H9" }],
+  ],
+  "notes-2": [
+    ["rect", { x: 4, y: 4, width: 16, height: 16 }],
+    ["path", { d: "M9 12h.01M15 12h.01" }],
+  ],
+  "notes-3": [
+    ["rect", { x: 4, y: 4, width: 16, height: 16 }],
+    ["path", { d: "M8.5 15h.01M12 9h.01M15.5 15h.01" }],
+  ],
   // 다중 선택: 칸 셋과 더하기(+)
   "multi-select": [
     ["rect", { x: 4, y: 4, width: 6.5, height: 6.5 }],

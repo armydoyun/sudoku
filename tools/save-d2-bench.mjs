@@ -319,7 +319,8 @@ async function actionMatrix(page, idb, rows) {
   await pick("open-tools", "#open-play-tools");
   await pick("automatic-candidates", "#auto-candidates");
   if (await page.locator("#play-tools[open]").count()) await page.keyboard.press("Escape");
-  await pick("fill-notes", "#fill-all");
+  await pick("open-tools", "#open-play-tools");
+  await pick("fill-notes", "#fill-all-notes");
   await run("hud-ticks", () => page.waitForTimeout(1050));
   await pick("pause", "#pause");
   await pick("resume", "#resume");

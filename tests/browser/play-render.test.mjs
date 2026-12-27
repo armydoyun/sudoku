@@ -150,9 +150,9 @@ test("판·메모·후보·색·후보 위치·다중 선택: 시나리오마다
   await cell(page, c).click();
   await key(page, "2");
   await check("색 칠하기", page);
-  await page.locator("#strip-mode").click();
+  await page.locator("#color-pick").click();
   await check("같은 색 선택 모드", page);
-  await page.locator("#strip-mode").click();
+  await page.locator("#color-pick").click();
   await key(page, "k");
   await key(page, "v");
   await check("후보 위치 보기", page);
@@ -204,7 +204,11 @@ test("자동 후보·숫자 우선·오답 설정: 설정마다 같은 화면", 
       await key(page, String(((g.solution[b] + 3) % 9) + 1));
       await check(`${name}: 숫자 입력`, page);
     }
-    await page.locator("#digit-strip .digit-chip").nth(2).click();
+    // 패드가 보이는 화면에서는 보기 모드의 패드 키가 숫자 현황을 겸한다
+    if (await page.locator("#pad").isVisible()) {
+      await page.locator("#view-mode").click();
+      await page.locator('#pad .pad-key[data-value="3"]').click();
+    } else await page.locator("#digit-strip .digit-chip").nth(2).click();
     await check(`${name}: 숫자 현황 강조`, page);
     assert.deepEqual(errors, []);
     await ctx.close();

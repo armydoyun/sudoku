@@ -8,7 +8,7 @@ import { createPractice, generatePractice, practiceScene } from "../../js/core/p
 import { dailyLabel, dailyPuzzle } from "../../js/core/daily.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { waitHint, openHomeRow } from "./helpers/app.mjs";
+import { waitHint, openHomeRow, viewCandidates } from "./helpers/app.mjs";
 
 const env = singleFileSuite("progress");
 
@@ -183,7 +183,7 @@ test("탐색 맥락(4-1, U06): 판마다 선택·모드·강조를 기억해 새
     await page.keyboard.press(String(a.solution[a1]));
     await cell(page, a2).click();
     await cell(page, a3).click({ modifiers: ["Shift"] });
-    await page.locator("#strip-mode").click();
+    await viewCandidates(page);
     await page.waitForFunction(k => JSON.parse(localStorage.getItem("sudoku.current"))?.view?.head === k, a3);
     const saved = (await read(page, "sudoku.current")).view;
     assert.deepEqual([saved.selection, saved.mode, saved.strip], [[a2, a3], "note", true]);
@@ -217,7 +217,8 @@ test("탐색 맥락(4-1, U06): 판마다 선택·모드·강조를 기억해 새
     assert.equal(await head(page), a3);
     assert.equal(await page.locator(".cell.is-selected").count(), 2);
     assert.equal(await pressed(page, "note-mode"), "true");
-    assert.equal(await pressed(page, "strip-mode"), "true");
+    assert.equal(await pressed(page, "view-mode"), "true");
+    assert.equal(await page.locator('#view-kind button[data-value="candidate"]').getAttribute("aria-pressed"), "true");
     assert.equal(await pressed(page, "color-mode"), "false");
 
     // 손상된 맥락: 판은 그대로 열리고 첫 빈칸
