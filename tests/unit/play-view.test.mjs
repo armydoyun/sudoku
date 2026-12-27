@@ -294,3 +294,34 @@ test("reset은 모드·강조를 처음으로 돌리고 선택은 건드리지 �
   nav.reset();
   assert.equal(nav.mode, "note");
 });
+
+test("후보 개수 필터: 보기 중에만 켜고, 배타적이며 다시 누르면 끄고, 켤 때 강조 숫자를 푼다", () => {
+  const { nav } = setup();
+  assert.equal(nav.toggleCandidateCount(2), 0, "보기가 꺼져 있으면 그대로");
+  nav.toggleCandidateView(() => 4);
+  assert.equal(nav.toggleCandidateCount(2), 2);
+  assert.equal(nav.candidateMask, 0, "켜는 순간 고른 숫자를 푼다");
+  nav.inspect(7, false);
+  assert.equal(nav.toggleCandidateCount(3), 3, "2개와 3개는 배타적");
+  assert.equal(nav.candidateMask, 0, "바꿔 켤 때도 고른 숫자를 푼다");
+  nav.inspect(7, false);
+  assert.equal(nav.toggleCandidateCount(3), 0, "다시 누르면 꺼진다");
+  assert.equal(nav.candidateMask, 1 << 6, "끌 때는 고른 숫자를 남긴다");
+});
+
+test("후보 개수 필터: 보기 끄기·reset에서 풀리고, capture·apply에는 담기지 않는다", () => {
+  const { nav } = setup();
+  nav.toggleCandidateView(() => 0);
+  const plain = nav.capture();
+  nav.toggleCandidateCount(2);
+  assert.deepEqual(nav.capture(), plain);
+  nav.setColorMode(true);
+  nav.setColorMode(false);
+  assert.equal(nav.candidateCount, 2, "색칠을 다녀와도 남는다");
+  nav.toggleCandidateView(() => 0);
+  assert.equal(nav.candidateCount, 0);
+  nav.toggleCandidateView(() => 0);
+  nav.toggleCandidateCount(3);
+  nav.reset();
+  assert.equal(nav.candidateCount, 0);
+});

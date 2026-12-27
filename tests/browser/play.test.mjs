@@ -1405,3 +1405,103 @@ test("키 동작(AICO-04D): 기본 키 배치의 모든 동작이 판에서 처�
   assert.equal(await page.locator(".cell.is-selected").count(), 1);
   assert.deepEqual(errors, []);
 });
+
+test("후보 개수 필터: 자동·수동 후보에서 강조·칸 수·칸 선택이 일치하고 판은 움직이지 않는다", async t => {
+  for (const [width, height, mobile] of /** @type {Array<[number, number, boolean]>} */ ([
+    [320, 568, true],
+    [390, 844, true],
+    [1280, 800, false],
+  ])) {
+    const { ctx, page, errors } = await openApp({ viewport: { width, height }, mobile });
+    t.after(() => ctx.close());
+    const { puzzle, solution } = await openPuzzle(page);
+    const tools = page.locator("#candidate-tools");
+    const chips = page.locator("#digit-strip .digit-chip");
+    /** 문서 좌표(스크롤 무관)의 판·컨트롤 */
+    const layout = () =>
+      page.evaluate(() =>
+        ["#board", "#digit-strip", "#play-controls", "#pad", "#candidate-tools"].map(s => {
+          const r = document.querySelector(s).getBoundingClientRect();
+          return [r.x + scrollX, r.y + scrollY, r.width, r.height].map(n => Math.round(n * 100) / 100);
+        })
+      );
+    /** 판에 보이는 후보 */
+    const shown = () =>
+      page
+        .locator(".cell")
+        .evaluateAll(cs => cs.map(c => [...c.querySelectorAll(".note")].map(n => n.textContent).join("")));
+    const lit = () =>
+      page
+        .locator(".cell:has(.note.is-inspected)")
+        .evaluateAll(cs => cs.map(c => Number(c.getAttribute("data-index"))));
+    const selected = () =>
+      page.locator(".cell.is-selected").evaluateAll(cs => cs.map(c => Number(c.getAttribute("data-index"))));
+    const cellsWith = async (n, digit) =>
+      (await shown()).flatMap((s, i) => (s.length === n && (!digit || s.includes(digit)) ? [i] : []));
+    const agrees = async (n, digit) => {
+      assert.deepEqual(await lit(), await cellsWith(n, digit), `${width}: 강조 ${n}개 ${digit}`);
+      const meta = await chips.locator(".btn-meta").allTextContents();
+      for (let d = 1; d <= 9; d++) assert.equal(meta[d - 1], `${(await cellsWith(n, String(d))).length}칸`);
+    };
+
+    // 수동 후보: 메모한 칸만 대상(메모하지 않은 칸은 0개)
+    const legal = puzzle.map((d, i) => (d ? [] : [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(n => canPlace(puzzle, i, n))));
+    const a = legal.findIndex(c => c.length >= 2);
+    const b = legal.findIndex((c, i) => i !== a && c.length >= 3);
+    await page.locator("#note-mode").click();
+    await cell(page, a).click();
+    for (const n of legal[a].slice(0, 2)) await page.keyboard.press(String(n));
+    await cell(page, b).click();
+    for (const n of legal[b].slice(0, 3)) await page.keyboard.press(String(n));
+    await page.locator("#note-mode").click();
+    const start = await layout();
+    await page.locator("#strip-mode").click();
+    await page.locator("#candidate-count-2").click();
+    await agrees(2);
+    assert.deepEqual(await lit(), [a]);
+    await page.locator("#candidate-count-3").click();
+    assert.equal(await page.locator("#candidate-count-2").getAttribute("aria-pressed"), "false");
+    await agrees(3);
+    assert.deepEqual(await lit(), [b]);
+    assert.deepEqual(await layout(), start, `${width}: 판·컨트롤 좌표`);
+
+    // 자동 후보
+    await page.locator("#strip-mode").click();
+    await page.locator("#open-play-tools").click();
+    await page.locator("#auto-candidates").click();
+    await page.keyboard.press("Escape");
+    await page.locator("#play-tools").waitFor({ state: "hidden" });
+    await page.locator("#strip-mode").click();
+    assert.equal(await page.locator("#candidate-count-3").getAttribute("aria-pressed"), "false", "보기를 끄면 풀린다");
+    await page.locator("#candidate-count-2").click();
+    await agrees(2);
+    const digit = (await shown()).find(s => s.length === 2)[0];
+    await chips.nth(Number(digit) - 1).click();
+    await agrees(2, digit);
+    await page.locator("#candidate-select").click();
+    assert.deepEqual(
+      (await selected()).sort((x, y) => x - y),
+      await cellsWith(2, digit)
+    );
+    await chips.nth(Number(digit) - 1).click();
+    await agrees(2);
+    await page.locator("#candidate-select").click();
+    assert.deepEqual(
+      (await selected()).sort((x, y) => x - y),
+      await cellsWith(2)
+    );
+
+    // 숫자를 넣으면 대상이 바로 갱신
+    const target = (await cellsWith(2))[0];
+    await cell(page, target).click();
+    await page.keyboard.press(String(solution[target]));
+    assert.equal((await lit()).includes(target), false);
+    await agrees(2);
+
+    assert.deepEqual(await layout(), start, `${width}: 판·컨트롤 좌표`);
+    const tops = await tools.locator("button").evaluateAll(bs => bs.map(x => x.getBoundingClientRect().top));
+    assert.equal(new Set(tops).size, 1, `${width}: 도구 줄 한 줄`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: 가로 넘침`);
+    assert.deepEqual(errors, []);
+  }
+});

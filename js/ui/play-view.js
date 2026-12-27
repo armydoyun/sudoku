@@ -34,6 +34,8 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
   let candidateMask = null;
   /** 후보 위치 보기에서 숫자를 누를 때마다 더하고 뺀다(Shift 없이도) */
   let multiCandidate = false;
+  /** @type {0 | 2 | 3} 후보 위치 보기의 후보 개수 필터(0은 없음). 저장하지 않는다 */
+  let candidateCount = 0;
   /** 색칠 모드의 색 견본 줄이 "그 색으로 칠한 칸 고르기"로 쓰인다 */
   let pickingColor = false;
 
@@ -120,6 +122,9 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
     },
     get multiCandidate() {
       return multiCandidate;
+    },
+    get candidateCount() {
+      return candidateCount;
     },
     get pickingColor() {
       return pickingColor;
@@ -218,10 +223,21 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
     toggleCandidateView: initialDigit => {
       candidateMask = candidateMask === null ? (1 << initialDigit()) >>> 1 : null;
       multiCandidate = false;
+      candidateCount = 0;
       return candidateMask !== null;
     },
     toggleMultiCandidate: () => {
       multiCandidate = !multiCandidate;
+    },
+    /**
+     * 후보 개수 필터(2개·3개, 서로 배타적, 다시 누르면 끔). 켜는 순간 강조 숫자를 푼다. 보기가 꺼져 있으면 그대로
+     * @param {2 | 3} count @returns {0 | 2 | 3} 지금 필터
+     */
+    toggleCandidateCount: count => {
+      if (candidateMask === null) return candidateCount;
+      candidateCount = candidateCount === count ? 0 : count;
+      if (candidateCount) candidateMask = 0;
+      return candidateCount;
     },
     /**
      * 후보 위치 보기에서 숫자를 누른다: 더하기(extend·다중 강조)거나, 그 숫자만(다시 누르면 아무것도). 보기가 꺼져 있으면 그대로
@@ -244,6 +260,7 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
       pickingColor = false;
       candidateMask = null;
       multiCandidate = false;
+      candidateCount = 0;
       digitFocus = 0;
       multi = false;
     },
@@ -265,7 +282,7 @@ export const createPlayView = ({ eliminates, digitFirst }) => {
     }),
     /**
      * 저장한 탐색 맥락을 되돌린다(이어서 풀 때). 이 판에서 쓸 수 없는 모드는 빼고 되돌린다 — 후보 제거 연습은 늘 메모 모드.
-     * 메모 빼기·다중 강조는 저장하지 않으므로 건드리지 않는다(부르기 전에 reset한다)
+     * 메모 빼기·다중 강조·후보 개수 필터는 저장하지 않으므로 건드리지 않는다(부르기 전에 reset한다)
      * @param {PlayView} view normalizeView를 거친 값
      */
     apply: view => {

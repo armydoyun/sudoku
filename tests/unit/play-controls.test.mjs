@@ -255,3 +255,21 @@ test("컨트롤 상태 계산은 판·읽기 값을 바꾸지 않는다", () => 
   assert.deepEqual([...selection], [at, at + 1]);
   assert.deepEqual(shown, copy);
 });
+
+test("후보 개수 필터: 숫자 버튼의 칸 수가 필터를 따르고 토글 눌림은 배타적이다", () => {
+  const g = createGame(4242, "medium");
+  const shown = Array(81).fill(0);
+  shown[0] = 0b11;
+  shown[1] = 0b111;
+  shown[2] = 0b1;
+  const view = (/** @type {number} */ candidateCount) =>
+    controlsView(input(g, { shown, candidateMask: 0, candidateCount, viewingCandidates: true }));
+  assert.deepEqual(view(0).candidateCountPressed, ["false", "false"]);
+  assert.equal(view(0).digits[0].meta, "3칸");
+  assert.deepEqual(view(2).candidateCountPressed, ["true", "false"]);
+  assert.equal(view(2).digits[0].meta, "1칸");
+  assert.equal(view(2).digits[0].label, "후보 1, 1칸");
+  assert.deepEqual(view(3).candidateCountPressed, ["false", "true"]);
+  assert.equal(view(3).digits[2].meta, "1칸");
+  assert.equal(view(3).digits[0].pressed, "false", "고르지 않은 숫자는 눌림이 아니다");
+});

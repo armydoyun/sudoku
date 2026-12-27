@@ -49,7 +49,16 @@ import { atLastFrame, carriedEliminations as carriedOf, planHint, sameStepScene 
 import { createCellPicker } from "./cell-picker.js";
 import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
 import { cellIndexAt, createGestures, keyActions, stepCell } from "./play-gesture.js";
-import { boardClasses, boardHighlights, candidateCells, drawCell, projectBoard, projectHud } from "./play-board.js";
+import {
+  boardClasses,
+  boardHighlights,
+  candidateCells,
+  countFiltered,
+  drawCell,
+  litBits,
+  projectBoard,
+  projectHud,
+} from "./play-board.js";
 import { controlsView, createKeyGuide, drawActions, drawControls } from "./play-controls.js";
 import { createToolCommands } from "./play-tools.js";
 
@@ -413,7 +422,8 @@ export const mountGame = ({
   };
   const candidateMultiBtn = button({
     id: "candidate-multi",
-    label: "다중 강조",
+    label: "다중",
+    "aria-label": "다중 강조",
     class: "btn-toggle",
     size: "s",
     "aria-pressed": "false",
@@ -422,19 +432,43 @@ export const mountGame = ({
       render();
     },
   });
+  /** 지금 강조 대상 칸(후보 개수 필터와 고른 숫자를 함께 따른다) @param {Game} g @param {number} mask */
+  const litCells = (g, mask) => {
+    const count = nav.candidateCount;
+    return candidateCells(countFiltered(shownNotes(g), count), litBits(mask, count));
+  };
+  const candidateCountBtns = /** @type {const} */ ([2, 3]).map(n =>
+    button({
+      id: `candidate-count-${n}`,
+      label: `${n}개`,
+      class: "btn-toggle",
+      size: "s",
+      "aria-label": `후보 ${n}개인 칸만`,
+      "aria-pressed": "false",
+      onClick: () => {
+        const mask = nav.candidateMask;
+        if (!game || mask === null || colorMode() || paused || finished || hintSession.shown) return;
+        const count = nav.toggleCandidateCount(n);
+        render();
+        const found = litCells(game, nav.candidateMask ?? 0).length;
+        announce(count ? `후보가 ${count}개인 칸 ${found}개` : `후보 개수 필터를 껐어요. 강조한 칸 ${found}개`);
+      },
+    })
+  );
   const candidateSelectBtn = button({
     id: "candidate-select",
-    label: "후보 칸 선택",
+    label: "칸 선택",
+    "aria-label": "후보 칸 선택",
     size: "s",
     onClick: () => {
       const mask = nav.candidateMask;
       if (!game || mask === null || colorMode() || paused || finished || hintSession.shown) return;
-      const where = candidateCells(shownNotes(game), mask);
+      const where = litCells(game, mask);
       if (where.length) selectMatchingCells(where);
       announce(where.length ? `후보가 보이는 ${where.length}칸을 선택했어요` : "강조한 후보가 보이는 칸이 없어요");
     },
   });
-  $("candidate-tools").append(candidateMultiBtn, candidateSelectBtn);
+  $("candidate-tools").append(candidateMultiBtn, ...candidateCountBtns, candidateSelectBtn);
   stripMode.addEventListener("click", () => toggleStripMode());
   toolsBtn.addEventListener("click", () => openTools());
   headerMenu.addEventListener("click", () => openGameMenu());
@@ -607,6 +641,7 @@ export const mountGame = ({
     candidateTools: $("candidate-tools"),
     candidateMultiBtn,
     candidateSelectBtn,
+    candidateCountBtns,
     digitStrip,
     colorStrip,
     digitChips,
@@ -700,6 +735,7 @@ export const mountGame = ({
     const { inspected, focused, viewingCandidates } = boardHighlights({
       quiet: !colorMode() && !hintSession.shown && !finished && !paused,
       candidateMask,
+      candidateCount: nav.candidateCount,
       digitFocus,
     });
     const shown = shownNotes(g);
@@ -712,6 +748,7 @@ export const mountGame = ({
       shown,
       carried: carriedEliminations(),
       inspected,
+      inspectedCount: viewingCandidates ? nav.candidateCount : 0,
       focused,
       highlightSame: settings.highlightSame,
       editing,
@@ -756,6 +793,7 @@ export const mountGame = ({
       pickingColor,
       candidateMask,
       multiCandidate: nav.multiCandidate,
+      candidateCount: nav.candidateCount,
       viewingCandidates,
       removeNotes: nav.removeNotes,
       activeDigit,
@@ -846,7 +884,7 @@ export const mountGame = ({
     if (!game || paused || finished || hintSession.shown || nav.candidateMask === null) return;
     const mask = nav.inspect(digit, extend);
     render();
-    announce(`강조한 후보가 보이는 칸 ${candidateCells(shownNotes(game), mask).length}개`);
+    announce(`강조한 후보가 보이는 칸 ${litCells(game, mask ?? 0).length}개`);
   };
 
   /** @param {number[]} where */
@@ -1828,6 +1866,7 @@ export const mountGame = ({
         fillAllBtn,
         removeBtn,
         candidateMultiBtn,
+        ...candidateCountBtns,
         candidateSelectBtn,
         stripMode,
         toolsBtn,

@@ -3,7 +3,7 @@
 // 입력 정책(어느 키가 무엇을 바꾸는가)은 js/ui/play-input.js·core, 상태 정리·저장 예약은 game.js render가 쥔다. 상태·콜백을 갖지 않는다.
 import { COLORS, digitCells } from "../core/game.js";
 import { keyGuideRows, keycap, textcap } from "./keycap.js";
-import { candidateCells } from "./play-board.js";
+import { candidateCells, countFiltered } from "./play-board.js";
 import { el } from "./dom.js";
 
 /**
@@ -19,6 +19,7 @@ import { el } from "./dom.js";
  *   pickingColor: boolean,
  *   candidateMask: number | null,
  *   multiCandidate: boolean,
+ *   candidateCount?: number,
  *   viewingCandidates: boolean,
  *   removeNotes: boolean,
  *   activeDigit: number,
@@ -54,6 +55,9 @@ export const controlsView = i => {
   const mode = colorMode ? "색칠" : noteMode ? "메모" : "숫자";
   const placed = digitCells(g);
   const viewingNotes = candidateMask !== null;
+  const candidateCount = i.candidateCount ?? 0;
+  // 숫자 버튼의 칸 수는 후보 개수 필터를 따른다
+  const pool = countFiltered(shown, candidateCount);
   // 색 견본·되돌리기 쪽 꺼짐의 바탕: 잠금·힌트·편집이면 모두 끈다
   const idle = locked || hinting;
   const fillAllOff = locked || editing || i.eliminates || hinting;
@@ -74,6 +78,7 @@ export const controlsView = i => {
     candidateToolsInvisible: !i.viewingCandidates,
     candidateToolsDisabled: !i.viewingCandidates,
     multiCandidatePressed: String(i.multiCandidate),
+    candidateCountPressed: [2, 3].map(n => String(candidateCount === n)),
     digitStripCandidateMode: i.viewingCandidates,
     digitStripInvisible: colorMode,
     colorStripInvisible: !colorMode,
@@ -89,7 +94,7 @@ export const controlsView = i => {
     digits: placed.slice(1).map((cells, k) => {
       const d = k + 1;
       const bit = 1 << k;
-      const count = viewingNotes ? candidateCells(shown, bit).length : cells.length;
+      const count = viewingNotes ? candidateCells(pool, bit).length : cells.length;
       return {
         meta: viewingNotes ? `${count}칸` : `${count}/9`,
         label: viewingNotes ? `후보 ${d}, ${count}칸` : `${d}, ${count}개 배치, 위치 강조`,
@@ -139,6 +144,7 @@ export const controlsView = i => {
  *   noteBtn: HTMLButtonElement, multiBtn: HTMLButtonElement, colorBtn: HTMLButtonElement,
  *   stripMode: HTMLButtonElement, stripModeLabel: HTMLElement, toolsBtn: HTMLButtonElement,
  *   guideMode: HTMLElement, candidateTools: HTMLElement, candidateMultiBtn: HTMLButtonElement, candidateSelectBtn: HTMLButtonElement,
+ *   candidateCountBtns: HTMLButtonElement[],
  *   digitStrip: HTMLElement, colorStrip: HTMLElement, digitChips: HTMLButtonElement[],
  *   colorChips: HTMLButtonElement[], colorErase: HTMLButtonElement,
  *   padEl: HTMLElement, activeDigitEl: HTMLElement, applyDigitBtn: HTMLButtonElement, removeBtn: HTMLButtonElement,
@@ -165,6 +171,10 @@ export const drawControls = (r, v, keys) => {
   r.candidateTools.classList.toggle("is-invisible", v.candidateToolsInvisible);
   r.candidateMultiBtn.disabled = r.candidateSelectBtn.disabled = v.candidateToolsDisabled;
   r.candidateMultiBtn.setAttribute("aria-pressed", v.multiCandidatePressed);
+  r.candidateCountBtns.forEach((b, k) => {
+    b.disabled = v.candidateToolsDisabled;
+    b.setAttribute("aria-pressed", v.candidateCountPressed[k]);
+  });
   r.digitStrip.classList.toggle("is-candidate-mode", v.digitStripCandidateMode);
   r.digitStrip.classList.toggle("is-invisible", v.digitStripInvisible);
   r.digitStrip.inert = v.digitStripInvisible;

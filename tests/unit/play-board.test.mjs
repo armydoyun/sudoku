@@ -4,7 +4,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createGame, displayedNotes, serializeGame } from "../../js/core/game.js";
 import { PEERS } from "../../js/core/sudoku.js";
-import { boardClasses, boardHighlights, candidateCells, projectBoard, projectHud } from "../../js/ui/play-board.js";
+import {
+  boardClasses,
+  boardHighlights,
+  candidateCells,
+  countFiltered,
+  litBits,
+  projectBoard,
+  projectHud,
+} from "../../js/ui/play-board.js";
 
 /** @typedef {import("../../js/ui/play-board.js").BoardFrame} BoardFrame */
 
@@ -248,4 +256,35 @@ test("강조 값·HUD·판 클래스·후보가 보이는 칸", () => {
     }
   );
   assert.deepEqual(candidateCells([0b1, 0, 0b110, 0b10], 0b10), [2, 3]);
+});
+
+test("후보 개수 필터: 보이는 후보가 정확히 n개인 칸만 남고, 숫자를 고르지 않으면 그 칸의 후보 전부를 강조한다", () => {
+  const shown = [0, 0b1, 0b11, 0b101, 0b111, 0b11010];
+  assert.deepEqual(countFiltered(shown, 2), [0, 0, 0b11, 0b101, 0, 0]);
+  assert.deepEqual(countFiltered(shown, 3), [0, 0, 0, 0, 0b111, 0b11010]);
+  assert.equal(countFiltered(shown, 0), shown);
+  const cells = (/** @type {number} */ mask, /** @type {number} */ count) =>
+    candidateCells(countFiltered(shown, count), litBits(mask, count));
+  assert.deepEqual(cells(0, 2), [2, 3], "0개·다른 개수 칸은 대상이 아니다");
+  assert.deepEqual(cells(0b10, 2), [2], "숫자 교차");
+  assert.deepEqual(cells(0b110, 2), [2, 3], "다중 강조는 하나 이상");
+  assert.deepEqual(cells(0b10, 3), [4, 5]);
+  assert.deepEqual(cells(0, 0), [], "필터 없이 숫자도 없으면 강조 없음");
+});
+
+test("후보 개수 필터: 판은 대상 칸만 강조하고 ARIA도 같고, 쉬는 동안에는 강조하지 않는다", () => {
+  const g = createGame(4242, "medium");
+  const [two, three] = empties(g);
+  const shown = Array(81).fill(0);
+  shown[two] = 0b11;
+  shown[three] = 0b111;
+  const lit = boardHighlights({ quiet: true, candidateMask: 0, candidateCount: 2, digitFocus: 0 });
+  assert.equal(lit.inspected, 511);
+  assert.equal(boardHighlights({ quiet: false, candidateMask: 0, candidateCount: 2, digitFocus: 0 }).inspected, 0);
+  assert.equal(boardHighlights({ quiet: true, candidateMask: null, candidateCount: 2, digitFocus: 0 }).inspected, 0);
+  const views = projectBoard(g, frame(g, { shown, inspected: lit.inspected, inspectedCount: 2 }));
+  assert.equal(views[two].inspected, 511);
+  assert.match(views[two].label, /강조 후보 1 2/);
+  assert.equal(views[three].inspected, 0);
+  assert.doesNotMatch(views[three].label, /강조 후보/);
 });
