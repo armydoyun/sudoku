@@ -524,6 +524,32 @@
   }
 }
 
+/* 폭 360px 미만: 여섯 도구가 한 줄이라 한글 글꼴이 넓은 기기에서도 네 글자 이름이 칸 안에 들어가게 */
+@media (max-width: 359px) {
+  .play-controls,
+  .stage.is-editing .play-controls {
+    grid-template-columns: repeat(2, minmax(0, 1.5fr)) minmax(0, 1fr) minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+    column-gap: 2px;
+  }
+
+  .play-controls > .btn {
+    --btn-font: var(--text-xs);
+  }
+}
+
+/* 두 열이 겨우 들어가는 폭: 오른쪽 열이 240px 안팎이라 보조 줄의 여섯 칸을 더 작게 */
+@media (min-width: 681px) and (max-width: 799px) {
+  .mode-tools .btn {
+    --btn-px: 0px;
+    --btn-font: var(--text-xs);
+  }
+
+  .mode-row > .segmented > button {
+    --seg-px: 2px;
+    --seg-font: var(--text-xs);
+  }
+}
+
 /* 결과 카드: 판 자리를 덮는다(위쪽 강조 띠). 판 숫자가 비쳐 글과 섞이지 않게 불투명하고,
    내용이 판보다 길면 카드 안에서 스크롤하지 않고 아래로 자라 이미 잠긴 입력 칸을 덮는다(페이지가 스크롤한다) */
 .result-card {

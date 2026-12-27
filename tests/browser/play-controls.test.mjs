@@ -84,6 +84,40 @@ test("화면 크기마다 1~9 줄은 하나이고, 동작 버튼은 모두 아�
   }
 });
 
+test("한글 글꼴이 넓은 기기: 글자 폭이 5% 넓어도 도구·보조 줄의 이름이 칸 안에 든다", async () => {
+  // 시스템 산세리프라 기기마다 한글 폭이 다르다. 여유가 가장 적은 크기에서 글자 사이를 벌려 흉내 낸다
+  for (const [width, height, mobile] of /** @type {Array<[number, number, boolean]>} */ ([
+    [320, 568, false],
+    [320, 640, true],
+    [390, 844, true],
+    [667, 375, true],
+    [681, 900, false],
+  ])) {
+    const { ctx, page } = await openApp({ viewport: { width, height }, mobile });
+    try {
+      await openPuzzle(page);
+      await page.addStyleTag({ content: "#stage .btn, #stage .segmented > button { letter-spacing: 0.05em }" });
+      const cut = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll("#play-controls .btn, #hint-panel .btn, #mode-tools button")].flatMap(b => {
+            if (!b.checkVisibility({ visibilityProperty: true })) return [];
+            const box = b.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(b.querySelector(".btn-label") ?? b);
+            const text = range.getBoundingClientRect();
+            return text.left < box.left + 1 || text.right > box.right - 1 ? [b.textContent] : [];
+          })
+        );
+      await page.locator("#multi-select").click();
+      assert.deepEqual(await cut(), [], `${width}×${height}: 다중 선택`);
+      await viewCandidates(page);
+      assert.deepEqual(await cut(), [], `${width}×${height}: 후보 보기`);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("직접 입력 편집: 좁고 낮은 화면에서도 버튼마다 아이콘이 있고 이름이 칸 안에 든다", async () => {
   const { ctx, page, errors } = await openApp({ viewport: { width: 320, height: 568 }, mobile: true });
   try {
