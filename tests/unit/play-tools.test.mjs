@@ -34,6 +34,7 @@ const setup = (over = {}) => {
     render: () => log.push("render"),
     announce: text => log.push(`announce:${text}`),
     fill: only => log.push(`fill:${only}`),
+    hintCell: (_game, cell) => log.push(`hintCell:${cell}`),
     autoCandidates: () => world.auto,
     setAutoCandidates: on => log.push(`auto:${on}`),
     copy: async text => {
@@ -313,4 +314,18 @@ test("즐겨찾기: 결과를 기다린 뒤 닫고 결과에 맞는 안내를 �
     await tools.favorite(liked);
     assert.deepEqual(log, [`favorite:${!liked}`, "close", `say:${text}`, `announce:${text}`]);
   }
+});
+
+test("고른 칸 힌트: 창을 먼저 닫고, 창을 연 판과 그 칸을 넘긴다(판·저장·안내는 건드리지 않는다)", () => {
+  /** @type {unknown[][]} */
+  const asked = [];
+  const { g, log, tools } = setup({
+    hintCell: (game, cell) => {
+      log.push("hint");
+      asked.push([game === g, cell]);
+    },
+  });
+  tools.hintCell(7);
+  assert.deepEqual(log, ["close", "hint"]);
+  assert.deepEqual(asked, [[true, 7]]);
 });

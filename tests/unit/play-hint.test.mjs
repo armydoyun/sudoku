@@ -561,3 +561,34 @@ test('적용(틀린 숫자·메모 확인·비운 메모): 연습이면 "입력�
     `메모를 다시 채웠어요: ${cellName(cell)}`
   );
 });
+
+test("고른 칸 요청: 요청을 연 순간의 칸이 계산에 그대로 가고, 더 새 요청이 있으면 앞 결과는 버린다", async () => {
+  /** @type {Array<{ type: string, cell?: number, resolve: (h: Hint) => void }>} */
+  const calls = [];
+  const s = createHintSession({
+    request: (type, _game, _signal, cell) => new Promise(resolve => calls.push({ type, cell, resolve })),
+  });
+  const game = /** @type {any} */ ({ id: "a" });
+  const first = run(s.begin("cell", 5), game, always);
+  const second = run(s.begin("cell", 9), game, always);
+  assert.deepEqual(
+    calls.map(c => [c.type, c.cell]),
+    [
+      ["cell", 5],
+      ["cell", 9],
+    ]
+  );
+  calls[0].resolve({ kind: "wait", cell: 5 });
+  assert.equal((await first).status, "dropped");
+  assert.equal(s.finding, "cell");
+  calls[1].resolve({ kind: "wait", cell: 9 });
+  assert.deepEqual(await second, { status: "found", hint: { kind: "wait", cell: 9 } });
+  assert.equal(s.finding, null);
+});
+
+test("고른 칸의 '아직' 안내는 적용해도 판을 바꾸지 않는다", () => {
+  const g = createGame(4242, "medium");
+  const before = structuredClone(g);
+  assert.equal(applyHint(g, { kind: "wait", cell: g.board.indexOf(0) }, { practice: false }), "");
+  assert.deepEqual(g, before);
+});
