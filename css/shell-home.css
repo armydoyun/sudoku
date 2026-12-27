@@ -457,12 +457,6 @@ body[data-writer] .session-title {
   grid-column: 1 / -1;
 }
 
-@media (max-width: 600px) {
-  .level-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* ---- 다른 퍼즐 열기: [번호로 열기 | 직접 입력] 탭. 두 칸을 같은 자리에 겹쳐 높이가 늘 큰 쪽에 맞는다 ---- */
 .open-panels {
   display: grid;
