@@ -548,9 +548,22 @@ test("UI 다듬기: 게임 화면은 맨 위에서 열리고, 좁은 마우스 �
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await openPuzzle(page);
     assert.equal(await page.evaluate(() => scrollY), 0, `${width}: 홈에서 내린 스크롤을 이어받지 않는다`);
+    // 메모 빼기는 여러 칸을 다룰 때 보조 줄에 나온다: 줄 높이는 늘 있어 나와도 판·힌트 도구가 움직이지 않는다
     const remove = page.locator("#note-remove");
+    const spots = () =>
+      page.evaluate(() =>
+        ["#board", "#hint-step", "#mode-tools"].map(s => {
+          const r = document.querySelector(s).getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height];
+        })
+      );
+    const before = await spots();
+    assert.equal(await remove.isVisible(), false);
+    await page.locator("#multi-select").click();
     assert.equal(await remove.isVisible(), true);
     assert.equal(await remove.isDisabled(), true);
+    assert.deepEqual(await spots(), before, `${width}: 보조 줄이 바뀌어도 그대로`);
+    await page.locator("#multi-select").click();
     await page.locator("#hint-step").click();
     await waitHint(page);
     const nav = await page.locator("#hint-nav").boundingBox();
@@ -826,7 +839,7 @@ test("버튼의 단축키 글자(U6-5): 라이트·다크, 켜짐·꺼짐·올�
       await page.mouse.move(0, 0);
       await page.keyboard.press(key);
     }
-    await page.locator("#fill-all").hover();
+    await page.locator("#open-play-tools").hover();
     await look();
     await page.mouse.move(0, 0);
   }

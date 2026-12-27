@@ -4,7 +4,7 @@
 // 힌트 두 가지(설명은 판 위 그림 — js/ui/hint-overlay.js):
 //   다음 숫자(H): 1) 확정할 수 있는 칸과 필요한 해법 2) 근거를 장면으로 하나씩(H 다음, Shift+H 이전) 3) 넣기
 //   다음 한 수(G): 1) 지금 쓸 수 있는 해법과 살펴볼 곳 2) 근거 그림 3) 적용(후보 제거는 메모에, 확정은 판에)
-import { button, confirmButton, iconButton, textInput, toggle } from "./components.js";
+import { button, confirmButton, iconButton, segmented, textInput, toggle } from "./components.js";
 import { checkCustom, customProblem } from "../core/custom.js";
 import { byId as $, el, fieldRow } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
@@ -61,7 +61,7 @@ import {
   projectBoard,
   projectHud,
 } from "./play-board.js";
-import { controlsView, createKeyGuide, drawActions, drawControls } from "./play-controls.js";
+import { controlsView, createKeyGuide, drawActions, drawControls, showAux } from "./play-controls.js";
 import { createToolCommands } from "./play-tools.js";
 
 /** @typedef {import("../core/game.js").Game} Game */
@@ -198,7 +198,6 @@ export const mountGame = ({
   const hintSession = createHintSession();
   const hintBtn = /** @type {HTMLButtonElement} */ ($("hint"));
   const stepBtn = /** @type {HTMLButtonElement} */ ($("hint-step"));
-  const fillBtn = /** @type {HTMLButtonElement} */ ($("fill-notes"));
   const hintText = $("hint-text");
   const hintFeedback = $("hint-feedback");
   const headerShare = /** @type {HTMLButtonElement} */ ($("share-game"));
@@ -399,7 +398,7 @@ export const mountGame = ({
       class: "digit-chip btn-toggle",
       "data-digit": String(n),
       "aria-pressed": "false",
-      onClick: e => (nav.candidateMask === null ? focusDigit(n) : inspectCandidate(n, e.shiftKey)),
+      onClick: e => viewDigit(n, e.shiftKey),
     })
   );
   $("digit-strip").append(...digitChips);
@@ -407,8 +406,6 @@ export const mountGame = ({
   // ---- 칸 색칠 ----
   // 색칠 모드(K, "색칠" 버튼)에서는 숫자 현황 자리에 색 견본 줄이 오고, 숫자 1–6은 고른 칸(여러 칸 가능)에 그 색을,
   // 0·지우기는 색을 지운다. 주어진 칸도 칠할 수 있고, 여러 칸의 색도 한 번에 되돌린다.
-  const colorBtn = /** @type {HTMLButtonElement} */ ($("color-mode"));
-  const stripMode = /** @type {HTMLButtonElement} */ ($("strip-mode"));
   const toolsBtn = /** @type {HTMLButtonElement} */ ($("open-play-tools"));
   const digitStrip = $("digit-strip");
   const colorStrip = $("color-strip");
@@ -424,19 +421,48 @@ export const mountGame = ({
     for (const d of DIGITS) if (shown.some(mask => mask & (1 << (d - 1)))) return d;
     return 0;
   };
-  const toggleStripMode = () => {
+  /** V 키: 후보 위치 보기를 바로 켜고 끈다. 색칠 모드에서는 같은 색 선택 */
+  const toggleCandidateView = () => {
     if (!game || editing || paused || finished || hintSession.shown) return;
     if (colorMode()) nav.togglePicking();
     else {
       const g = game;
       const on = nav.toggleCandidateView(() => initialCandidateDigit(g));
-      announce(on ? "후보 위치 보기: 아래 숫자로 후보를 강조해요" : "후보 위치 보기를 껐어요");
+      announce(on ? "후보 위치 보기: 숫자로 후보를 강조해요" : "후보 위치 보기를 껐어요");
     }
     render();
   };
+  /**
+   * "보기" 버튼: 켜면 숫자 패드(또는 숫자 현황)의 숫자가 입력이 아니라 강조가 된다. 처음에는 놓인 숫자, 후보는 보조 줄에서 고른다.
+   * 끄면 강조도 함께 푼다. 색칠 중에 누르면 색칠을 끄고 보기로 옮긴다
+   */
+  const toggleView = () => {
+    if (!game || editing || paused || finished || hintSession.shown) return;
+    const on = colorMode() || !nav.viewing;
+    if (colorMode()) nav.setColorMode(false);
+    if (on) nav.openView();
+    else nav.closeView();
+    render();
+    const what = nav.candidateMask === null ? "놓인 자리를" : "후보를";
+    announce(on ? `보기: 숫자를 누르면 ${what} 강조해요` : "보기를 껐어요");
+  };
+  /** 보조 줄의 [놓인 숫자 | 후보] @param {string} kind */
+  const setViewKind = kind => {
+    if (!game || !nav.viewing || colorMode() || paused || finished || hintSession.shown) return;
+    if ((kind === "candidate") === (nav.candidateMask !== null)) return;
+    if (kind === "candidate") toggleCandidateView();
+    else {
+      nav.viewPlaced();
+      render();
+      announce("놓인 숫자 보기");
+    }
+  };
+  /** 숫자 현황 칸·보기 모드의 패드 키: 놓인 숫자 또는 후보를 강조한다 @param {number} d @param {boolean} extend */
+  const viewDigit = (d, extend) => (nav.candidateMask === null ? focusDigit(d) : inspectCandidate(d, extend));
   const candidateMultiBtn = button({
     id: "candidate-multi",
     label: "다중",
+    icon: "notes-multi",
     "aria-label": "다중 강조",
     class: "btn-toggle",
     size: "s",
@@ -455,6 +481,7 @@ export const mountGame = ({
     button({
       id: `candidate-count-${n}`,
       label: `${n}개`,
+      icon: n === 2 ? "notes-2" : "notes-3",
       class: "btn-toggle",
       size: "s",
       "aria-label": `후보 ${n}개인 칸만`,
@@ -472,6 +499,7 @@ export const mountGame = ({
   const candidateSelectBtn = button({
     id: "candidate-select",
     label: "칸 선택",
+    icon: "select-match",
     "aria-label": "후보 칸 선택",
     size: "s",
     onClick: () => {
@@ -483,10 +511,33 @@ export const mountGame = ({
     },
   });
   $("candidate-tools").append(candidateMultiBtn, ...candidateCountBtns, candidateSelectBtn);
-  stripMode.addEventListener("click", () => toggleStripMode());
+  const viewKind = segmented({
+    id: "view-kind",
+    label: "무엇을 볼까요",
+    options: [
+      ["placed", "놓인 숫자"],
+      ["candidate", "후보"],
+    ],
+    value: "placed",
+    onChange: setViewKind,
+  });
+  $("view-tools").prepend(viewKind);
+  const pickBtn = button({
+    id: "color-pick",
+    label: "같은 색 선택",
+    icon: "select-match",
+    size: "s",
+    class: "btn-toggle",
+    title: "켜고 색을 누르면 그 색으로 칠한 칸을 모두 골라요",
+    "aria-pressed": "false",
+    onClick: () => {
+      if (!colorMode()) return;
+      toggleCandidateView();
+    },
+  });
+  $("color-tools").append(pickBtn);
   toolsBtn.addEventListener("click", () => openTools());
   headerMenu.addEventListener("click", () => openGameMenu());
-  const stripModeLabel = /** @type {HTMLElement} */ (stripMode.querySelector(".btn-label"));
   const colorChips = Array.from({ length: COLORS }, (_, k) =>
     button({
       label: String(k + 1),
@@ -524,14 +575,16 @@ export const mountGame = ({
     render();
     announce(on ? "색칠 모드: 숫자 1–6으로 칠하고 0으로 지워요" : "색칠 모드를 껐어요");
   };
-  colorBtn.addEventListener("click", () => setColorMode(!colorMode()));
 
   const padKeys = DIGITS.map(n =>
     button({
       label: String(n),
+      meta: "",
+      stack: true,
       class: "pad-key btn-toggle",
       "data-value": String(n),
-      onClick: e => enterDigit(n, e.shiftKey),
+      // 보기 모드에서는 입력이 아니라 강조(색칠 중에는 색이 먼저). 숫자 키는 늘 입력이다
+      onClick: e => (nav.viewing && !colorMode() ? viewDigit(n, e.shiftKey) : enterDigit(n, e.shiftKey)),
     })
   );
   const eraseKey = iconButton({
@@ -546,6 +599,8 @@ export const mountGame = ({
   const removeBtn = button({
     id: "note-remove",
     label: "메모 빼기",
+    icon: "note-remove",
+    size: "s",
     class: "btn-toggle",
     title: "메모 모드에서 여러 칸을 고르면 고른 숫자를 메모에서 빼요",
     "aria-pressed": "false",
@@ -571,9 +626,29 @@ export const mountGame = ({
     "aria-pressed": "false",
     onClick: () => setMultiSelectMode(!nav.multi),
   });
+  const colorBtn = button({
+    id: "color-mode",
+    label: "색칠",
+    icon: "paint",
+    kbd: " ",
+    class: "btn-toggle",
+    "aria-pressed": "false",
+    onClick: () => setColorMode(!colorMode()),
+  });
+  const viewBtn = button({
+    id: "view-mode",
+    label: "보기",
+    icon: "eye",
+    kbd: " ",
+    class: "btn-toggle",
+    title: "켜면 숫자를 누를 때 그 숫자를 강조해요",
+    "aria-pressed": "false",
+    onClick: () => toggleView(),
+  });
   const rowBtn = button({
     id: "select-row",
     label: "행",
+    icon: "select-row",
     size: "s",
     kbd: " ",
     onClick: () => selectUnit("row", nav.multi),
@@ -581,6 +656,7 @@ export const mountGame = ({
   const colBtn = button({
     id: "select-col",
     label: "열",
+    icon: "select-col",
     size: "s",
     kbd: " ",
     onClick: () => selectUnit("col", nav.multi),
@@ -588,6 +664,7 @@ export const mountGame = ({
   const boxBtn = button({
     id: "select-box",
     label: "상자",
+    icon: "select-box",
     size: "s",
     kbd: " ",
     onClick: () => selectUnit("box", nav.multi),
@@ -595,35 +672,15 @@ export const mountGame = ({
   const allBtn = button({
     id: "select-all",
     label: "전체",
+    icon: "select-all",
     size: "s",
     onClick: () => selectAll(),
   });
-  // 되돌리기·다시 하기는 나란히 아이콘 버튼(좁은 화면에서도 일시정지와 한 줄). 이름은 툴팁·화면 읽기로
-  const undoBtn = iconButton({
-    id: "undo",
-    icon: "undo",
-    label: "되돌리기",
-    variant: "default",
-    size: "m",
-    class: "pad-history",
-    onClick: () => doUndo(),
-  });
-  const redoBtn = iconButton({
-    id: "redo",
-    icon: "redo",
-    label: "다시 하기",
-    variant: "default",
-    size: "m",
-    class: "pad-history",
-    onClick: () => doRedo(),
-  });
-  const pauseBtn = button({ id: "pause", label: "일시정지", icon: "pause", kbd: " ", onClick: () => pause() });
-  const fillAllBtn = button({
-    id: "fill-all",
-    label: "전체 채우기",
-    kbd: " ",
-    onClick: () => doFill(false),
-  });
+  const undoBtn = button({ id: "undo", icon: "undo", label: "되돌리기", kbd: " ", onClick: () => doUndo() });
+  const redoBtn = button({ id: "redo", icon: "redo", label: "다시 하기", kbd: " ", onClick: () => doRedo() });
+  // 일시정지는 계기판의 시간 칸에 붙는다(시간을 멈추는 일이므로)
+  const pauseBtn = iconButton({ id: "pause", icon: "pause", label: "일시정지", onClick: () => pause() });
+  $("hud-pause").append(pauseBtn);
   const applyDigitBtn = button({
     id: "apply-active-digit",
     label: "고른 칸에 적용",
@@ -635,10 +692,8 @@ export const mountGame = ({
     ...padKeys,
     eraseKey
   );
-  playControls.append(
-    el("div", { class: "pad-tools" }, noteBtn, multiBtn, pauseBtn, undoBtn, redoBtn, fillAllBtn, removeBtn),
-    el("div", { class: "pad-units" }, rowBtn, colBtn, boxBtn, allBtn)
-  );
+  playControls.append(undoBtn, redoBtn, noteBtn, multiBtn, colorBtn, viewBtn);
+  $("multi-tools").append(rowBtn, colBtn, boxBtn, allBtn, removeBtn);
 
   /**
    * 컨트롤 표현(js/ui/play-controls.js): 위 컨트롤을 만들고 명령을 잇는 것은 이 파일이고, 지금 상태에서의 눌림·꺼짐·이름·글은 거기서 정한다.
@@ -648,9 +703,11 @@ export const mountGame = ({
     noteBtn,
     multiBtn,
     colorBtn,
-    stripMode,
-    stripModeLabel,
+    viewBtn,
+    viewKind,
+    pickBtn,
     toolsBtn,
+    auxRows: { view: $("view-tools"), multi: $("multi-tools"), color: $("color-tools") },
     guideMode: $("key-guide-mode"),
     candidateTools: $("candidate-tools"),
     candidateMultiBtn,
@@ -672,26 +729,23 @@ export const mountGame = ({
     pauseBtn,
     hintBtn,
     stepBtn,
-    fillBtn,
-    fillAllBtn,
     unitBtns: [rowBtn, colBtn, boxBtn, allBtn],
   };
   const keyGuide = createKeyGuide({
     rows: $("key-guide-rows"),
     keyed: [
+      [undoBtn, "UNDO"],
+      [redoBtn, "REDO"],
       [noteBtn, "NOTE"],
       [rowBtn, "SELECT_ROW"],
       [colBtn, "SELECT_COL"],
       [boxBtn, "SELECT_BOX"],
-      [pauseBtn, "PAUSE"],
       [hintBtn, "HINT"],
       [stepBtn, "NEXT_STEP"],
       [colorBtn, "COLOR"],
-      [stripMode, "CANDIDATE_MAP"],
+      [viewBtn, "CANDIDATE_MAP"],
       [toolsBtn, "TOOLS"],
     ],
-    fillAll: fillAllBtn,
-    fillSelected: fillBtn,
   });
 
   /** 다음 숫자 힌트에서 지금 장면보다 앞 단계들이 지운 후보(칸 → 숫자 비트, js/ui/play-hint-frames.js) */
@@ -809,6 +863,7 @@ export const mountGame = ({
       multiCandidate: nav.multiCandidate,
       candidateCount: nav.candidateCount,
       viewingCandidates,
+      viewing: nav.viewing,
       removeNotes: nav.removeNotes,
       activeDigit,
       digitFocus,
@@ -1618,7 +1673,6 @@ export const mountGame = ({
 
   hintBtn.addEventListener("click", () => hintForward("digit"));
   stepBtn.addEventListener("click", () => hintForward("step"));
-  fillBtn.addEventListener("click", () => doFill(true));
 
   /** 되돌리기·다시 하기: 바뀐 조작의 중심 칸으로 옮겨 간다(힌트를 보던 중이면 선택은 그대로)
    * @param {(game: Game) => number} step */
@@ -1791,7 +1845,8 @@ export const mountGame = ({
         nav.dropActiveDigit();
         render();
         announce("입력할 숫자 선택을 해제했어요");
-      } else if (candidateMask !== null) toggleStripMode();
+      } else if (candidateMask !== null) toggleCandidateView();
+      else if (nav.viewing) toggleView();
       else if (selection.size > 1 || multi) clearMultiSelect();
       else if (digitFocus) clearDigitFocus();
       else onHome();
@@ -1807,7 +1862,7 @@ export const mountGame = ({
     else if (action === "NEXT_STEP") e.shiftKey ? hintBack() : hintForward("step");
     else if (action === "FILL") doFill(e.shiftKey);
     else if (action === "COLOR") setColorMode(!colorMode());
-    else if (action === "CANDIDATE_MAP") toggleStripMode();
+    else if (action === "CANDIDATE_MAP") toggleCandidateView();
     else if (action === "TOOLS") openTools();
     else if (moving && !hintSession.shown) move(action, e.shiftKey);
     else return;
@@ -1823,6 +1878,7 @@ export const mountGame = ({
   const editClear = confirmButton({
     id: "edit-clear",
     label: "비우기",
+    icon: "erase",
     confirmLabel: "정말 비우기",
     onConfirm: () => {
       if (!game || !editing) return;
@@ -1904,9 +1960,13 @@ export const mountGame = ({
       for (const chip of digitChips) {
         chip.disabled = true;
         chip.setAttribute("aria-pressed", "false");
-        chip.classList.remove("is-done");
         /** @type {HTMLElement} */ (chip.querySelector(".btn-meta")).textContent = "";
       }
+      for (const key of padKeys) {
+        key.classList.remove("is-done");
+        /** @type {HTMLElement} */ (key.querySelector(".btn-meta")).textContent = "";
+      }
+      showAux(controlRefs, null);
       for (const b of [
         ...padKeys,
         eraseKey,
@@ -1922,13 +1982,12 @@ export const mountGame = ({
         pauseBtn,
         hintBtn,
         stepBtn,
-        fillBtn,
-        fillAllBtn,
         removeBtn,
         candidateMultiBtn,
         ...candidateCountBtns,
         candidateSelectBtn,
-        stripMode,
+        viewBtn,
+        pickBtn,
         toolsBtn,
         colorBtn,
         ...colorChips,
@@ -2011,8 +2070,11 @@ export const mountGame = ({
       if (exercise && goalReached(game)) return finish();
       playClock.release("idle");
       // 이어서 푸는 판은 마지막 탐색 맥락(선택·모드·강조)으로, 처음 여는 판은 첫 빈칸을 골라 둔다 → 키보드로 바로 숫자를 넣을 수 있다
-      if (next.view) nav.apply(next.view);
-      else {
+      if (next.view) {
+        nav.apply(next.view);
+        // 숫자 패드가 보이는 화면에서 놓인 숫자 강조는 보기 모드에서만 켠다 → 강조가 남은 판은 보기 모드로 돌아온다(끄는 버튼이 켜져 보이게)
+        if (nav.digitFocus && getComputedStyle(padEl).display !== "none") nav.openView();
+      } else {
         const first = game.board.indexOf(0);
         nav.selectOnly(first < 0 ? 0 : first);
       }
@@ -2062,7 +2124,7 @@ export const mountGame = ({
       render();
     },
     /**
-     * 브라우저·휴대폰 뒤로가기 한 번: Esc처럼 한 단계 물러난다. 힌트 닫기 → 다중 선택 해제 → 숫자 강조 끄기 → 일시정지.
+     * 브라우저·휴대폰 뒤로가기 한 번: Esc처럼 한 단계 물러난다. 힌트 닫기 → 다중 선택 해제 → 보기·숫자 강조 끄기 → 일시정지.
      * 더 물러날 것이 없으면(일시정지 중·완성·만드는 중) false → 메뉴로 간다(진행 중인 판은 저장돼 있다)
      * @returns {boolean} 게임 화면 안에서 처리했는가
      */
@@ -2070,6 +2132,7 @@ export const mountGame = ({
       if (!game || finished || paused || editing) return false;
       if (hintSession.shown || hintSession.finding !== null) closeHint();
       else if (nav.selection.size > 1 || nav.multi) clearMultiSelect();
+      else if (nav.viewing && !colorMode()) toggleView();
       else if (nav.digitFocus) clearDigitFocus();
       else pause();
       return true;

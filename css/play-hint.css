@@ -11,17 +11,22 @@
   gap: var(--space-1);
 }
 
-/* 오른쪽 칸에서는 보조 도구의 이름과 키캡에 한 줄씩 쓴다. */
-.hint-buttons > :is(.hint-fill, #color-mode, #strip-mode, #open-play-tools) {
+/* 오른쪽 열에서는 두 칸씩이라 풀이 도구가 한 줄을 쓴다. 좁은 화면은 세 버튼이 한 줄 */
+.hint-buttons > #open-play-tools {
   grid-column: 1 / -1;
 }
 
 @media (max-width: 680px) {
-  .hint-buttons > :is(.hint-fill, #color-mode, #strip-mode, #open-play-tools) {
+  .hint-buttons {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hint-buttons > #open-play-tools {
     grid-column: auto;
   }
 }
 
+/* 판 바로 옆·아래에 놓이므로 그림자를 두지 않는다(판 테두리가 흐려진다) */
 .hint-card {
   position: relative;
   z-index: 1;
@@ -34,7 +39,6 @@
   border-block-start: var(--space-1) solid var(--accent);
   border-radius: var(--radius-l);
   background: var(--surface);
-  box-shadow: var(--shadow);
 }
 
 .hint-card[hidden] {
@@ -210,12 +214,6 @@
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr);
   gap: var(--space-1);
-}
-
-@media (max-width: 680px) {
-  .hint-panel {
-    width: calc(var(--cell-size) * 9 + 4px);
-  }
 }
 
 /* 래퍼는 박스가 없으므로 항목은 실제 보드의 그리드 선에 맞춰진다. */
@@ -541,19 +539,22 @@
   margin-block-end: calc(-1 * var(--space-4));
 }
 
-/* 좁은 화면 자리: 흐름에서 빼 위에 겹친다(격자 칸도 간격도 차지하지 않는다) */
+/* 좁은 화면 자리: 판 바로 아래에 겹친다(흐름에서 빠져 격자 칸도 간격도 차지하지 않는다). 짧은 가로는 오른쪽 열의 입력 영역 위 */
 .hint-dock-pad {
   position: absolute;
-  inset-inline: 0;
+  inset: calc(100% + var(--column-gap)) 0 auto;
 }
 
-/* 좁은 화면 카드는 판 아래 입력 영역 높이 안에 들도록 안쪽 여백을 한 단계 줄인다(힌트 칸이 그 아래에 있다).
-   판 바로 아래에 놓이므로 그림자가 판의 아래 선을 흐리지 않게 뺀다 */
-@media (max-width: 680px) {
+.stage-side > .hint-dock-pad {
+  inset-block-start: 0;
+}
+
+/* 좁은 화면 카드는 판 아래 입력 영역 높이 안에 들도록 안쪽 여백을 한 단계 줄인다(짧은 가로도 같다 — 계기판 아래 남는 높이가 설명 칸으로 간다). */
+@media (max-width: 680px),
+  (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
   .hint-dock-pad > .hint-card {
     gap: var(--space-1);
     padding: var(--space-2);
-    box-shadow: none;
   }
 }
 

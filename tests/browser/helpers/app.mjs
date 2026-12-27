@@ -125,6 +125,19 @@ export const boardDigits = page =>
 
 export const cell = (page, i) => page.locator(`.cell[data-index="${i}"]`);
 
+/** 보기 모드를 켜고 보조 줄에서 "후보"를 고른다(끄기는 #view-mode를 한 번 더) */
+export const viewCandidates = async page => {
+  await page.locator("#view-mode").click();
+  await page.locator('#view-kind button[data-value="candidate"]').click();
+};
+
+/** 풀이 도구 창의 "선택 채우기"·"전체 후보 채우기": 창을 열어 누르면 창은 닫힌다 */
+export const fillFromTools = async (page, name) => {
+  await page.locator("#open-play-tools").click();
+  await page.locator("#play-tools[open]").getByRole("button", { name, exact: true }).click();
+  await page.locator("#play-tools:not([open])").waitFor({ state: "attached" });
+};
+
 export const chooseTechnique = async (page, id) => {
   await openHomeRow(page, "#open-glossary");
   await page.locator("#technique-search").fill(id);

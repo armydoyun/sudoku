@@ -19,6 +19,8 @@ import {
   openSettings,
   waitSaved,
   savesDone,
+  viewCandidates,
+  fillFromTools,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("play");
@@ -127,7 +129,7 @@ test("선택 채우기와 후보 위치 보기: Shift+F는 한 칸만 채우고 
     const { puzzle, solution } = await openPuzzle(page);
     const [first, other] = puzzle.flatMap((digit, i) => (digit ? [] : [i]));
     await cell(page, first).click();
-    await page.locator("#fill-notes").click();
+    await fillFromTools(page, "선택 채우기");
     assert.ok((await cell(page, first).locator(".note").allTextContents()).includes(String(solution[first])));
     assert.equal(await cell(page, other).locator(".note").count(), 0);
 
@@ -161,7 +163,7 @@ test("터치 편의 도구: 고른 칸만 채우고 같은 색을 골라 한꺼�
     await cell(page, a).tap();
     await page.locator("#multi-select").tap();
     await cell(page, b).tap();
-    await page.getByRole("button", { name: "선택 채우기" }).tap();
+    await fillFromTools(page, "선택 채우기");
     for (const i of [a, b]) assert.ok(await cell(page, i).locator(".note").count());
     assert.equal(await cell(page, c).locator(".note").count(), 0);
     await page.locator("#undo").tap();
@@ -169,7 +171,9 @@ test("터치 편의 도구: 고른 칸만 채우고 같은 색을 골라 한꺼�
 
     await page.locator("#multi-select").tap();
     await page.locator("#color-mode").tap();
-    const color = d => page.locator(`#color-strip [data-color="${d}"]`);
+    // 패드가 보이는 화면에서는 패드의 1–6 키가 색 견본이다(견본 줄은 숫자 현황 자리와 함께 없다)
+    assert.equal(await page.locator("#color-strip").isVisible(), false);
+    const color = d => page.locator(`#pad [data-value="${d}"]`);
     await cell(page, a).tap();
     await color(2).tap();
     await cell(page, given).tap();
@@ -339,7 +343,10 @@ test("뒤로가기: 게임·대화상자에서는 페이지를 떠나지 않고 
       .first()
       .click({ modifiers: ["Shift"] });
     assert.ok((await page.locator(".cell.is-selected").count()) > 1);
-    await page.locator('#digit-strip .digit-chip:not(.is-done)[data-digit="1"]').click();
+    if (mobile) {
+      await page.locator("#view-mode").click();
+      await page.locator('#pad [data-value="1"]').click();
+    } else await page.locator('#digit-strip .digit-chip[data-digit="1"]').click();
     assert.ok((await page.locator(".cell.is-digit-focus").count()) > 0);
     await back();
     await page.waitForFunction(() => document.querySelectorAll(".cell.is-selected").length === 1, null, {
@@ -1152,26 +1159,29 @@ test("S07 후보 합집합과 혼합 메모: 힌트에서 돌아와도 강조와
   t.after(() => ctx.close());
   const { puzzle } = await openPuzzle(page);
   const [a, b] = puzzle.flatMap((d, i) => (!d && canPlace(puzzle, i, 1) && canPlace(puzzle, i, 3) ? [i] : []));
-  const chip = n => page.locator(`#digit-strip [data-digit="${n}"]`);
+  const chip = n => page.locator(`#pad [data-value="${n}"]`);
   const key = page.locator('#pad [data-value="1"]');
   await page.locator("#note-mode").tap();
   await cell(page, a).tap();
   await key.tap();
   await cell(page, b).tap();
   await page.locator('#pad [data-value="3"]').tap();
-  await page.locator("#strip-mode").tap();
+  await viewCandidates(page);
   await page.locator("#candidate-multi").tap();
   for (const n of [1, 3]) if ((await chip(n).getAttribute("aria-pressed")) !== "true") await chip(n).tap();
   assert.deepEqual((await page.locator(".note.is-inspected").allTextContents()).sort(), ["1", "3"]);
   await page.locator("#candidate-select").tap();
   assert.equal(await page.locator(".cell.is-selected").count(), 2);
-  assert.equal(await key.getAttribute("aria-pressed"), "mixed");
   await page.locator("#hint-step").tap();
   await waitHint(page);
   await page.getByRole("button", { name: "힌트 닫기" }).tap();
   assert.equal(await page.locator(".cell.is-selected").count(), 2);
   assert.equal(await chip(1).getAttribute("aria-pressed"), "true");
   assert.equal(await chip(3).getAttribute("aria-pressed"), "true");
+  assert.deepEqual((await page.locator(".note.is-inspected").allTextContents()).sort(), ["1", "3"]);
+  // 보기를 끄면 패드는 다시 메모를 넣는다(고른 두 칸은 그대로)
+  await page.locator("#view-mode").tap();
+  assert.equal(await page.locator(".cell.is-selected").count(), 2);
   assert.equal(await key.getAttribute("aria-pressed"), "mixed");
   await key.tap();
   assert.equal(await key.getAttribute("aria-pressed"), "true");
@@ -1431,12 +1441,14 @@ test("후보 개수 필터: 자동·수동 후보에서 강조·칸 수·칸 선
     t.after(() => ctx.close());
     const { puzzle, solution } = await openPuzzle(page);
     const tools = page.locator("#candidate-tools");
-    const chips = page.locator("#digit-strip .digit-chip");
+    // 1~9 줄은 하나뿐이다: 패드가 보이면 패드 키, 아니면 숫자 현황
+    const chips = page.locator(mobile ? "#pad .pad-key:not([data-value='0'])" : "#digit-strip .digit-chip");
     /** 문서 좌표(스크롤 무관)의 판·컨트롤 */
     const layout = () =>
       page.evaluate(() =>
-        ["#board", "#digit-strip", "#play-controls", "#pad", "#candidate-tools"].map(s => {
+        ["#board", ".digit-strip:not(.is-invisible)", "#play-controls", "#pad", "#mode-tools"].map(s => {
           const r = document.querySelector(s).getBoundingClientRect();
+          if (!r.width) return s;
           return [r.x + scrollX, r.y + scrollY, r.width, r.height].map(n => Math.round(n * 100) / 100);
         })
       );
@@ -1461,7 +1473,7 @@ test("후보 개수 필터: 자동·수동 후보에서 강조·칸 수·칸 선
     for (const n of legal[b].slice(0, 3)) await page.keyboard.press(String(n));
     await page.locator("#note-mode").click();
     const start = await layout();
-    await page.locator("#strip-mode").click();
+    await viewCandidates(page);
     await page.locator("#candidate-count-2").click();
     await agrees(2);
     assert.deepEqual(await lit(), [a]);
@@ -1472,12 +1484,12 @@ test("후보 개수 필터: 자동·수동 후보에서 강조·칸 수·칸 선
     assert.deepEqual(await layout(), start, `${width}: 판·컨트롤 좌표`);
 
     // 자동 후보
-    await page.locator("#strip-mode").click();
+    await page.locator("#view-mode").click();
     await page.locator("#open-play-tools").click();
     await page.locator("#auto-candidates").click();
     await page.keyboard.press("Escape");
     await page.locator("#play-tools").waitFor({ state: "hidden" });
-    await page.locator("#strip-mode").click();
+    await viewCandidates(page);
     assert.equal(await page.locator("#candidate-count-3").getAttribute("aria-pressed"), "false", "보기를 끄면 풀린다");
     await page.locator("#candidate-count-2").click();
     await agrees(2);
@@ -1520,7 +1532,7 @@ test("후보 개수 필터: 안내 개수가 필터를 따르고, 일시정지·
   await page.locator("#auto-candidates").click();
   await page.keyboard.press("Escape");
   await page.locator("#play-tools").waitFor({ state: "hidden" });
-  await page.locator("#strip-mode").click();
+  await viewCandidates(page);
   const said = () => page.locator("#sr-status").textContent();
   const count2 = page.locator("#candidate-count-2");
   const chips = page.locator("#digit-strip .digit-chip");

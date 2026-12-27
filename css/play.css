@@ -1,10 +1,11 @@
 /* ================= 게임 화면 =================
-   문서 순서(계기판 → 판 → 숫자 현황 → 입력 → 힌트·도구 → 키 안내)가 화면 순서다. order로 뒤바꾸지 않는다.
-   넓은 화면: 왼쪽 [계기판 한 줄 / 판 / 숫자 현황], 오른쪽 열 [입력 / 힌트·도구 / 키 안내]. 좁으면 같은 순서의 한 열.
+   문서 순서(계기판 → 판 → 숫자 현황 → 패드 → 도구 → 힌트 → 보조 줄 → 키 안내)가 화면 순서다. order로 뒤바꾸지 않는다.
+   넓은 화면: 왼쪽 [계기판 한 줄 / 판 / 숫자 현황], 오른쪽 열 [패드 / 도구 / 힌트 / 보조 줄 / 키 안내]. 좁으면 같은 순서의 한 열.
    숫자 패드는 설정 "숫자 패드"(body[data-pad])를 따른다. 자동이면 마우스·키보드 기기(hover + 가는 포인터)에서 숨기고
-   그 자리에 키보드 조작 안내(.key-guide)를 보인다 → 키보드만으로 플레이. */
+   숫자 현황(.strip-slot)과 키보드 조작 안내(.key-guide)를 보인다 → 1~9 줄은 늘 하나, 키보드만으로 플레이. */
 
 .stage {
+  --column-gap: var(--space-3); /* 판과 그 아래(숫자 현황·힌트 카드) 사이 */
   display: grid;
   grid-template-columns: var(--board-size) minmax(var(--side-width), var(--side-max));
   /* 오른쪽 열이 길어도 늘어나는 것은 판 줄뿐이라 계기판 높이와 판 위치는 그대로다 */
@@ -46,7 +47,7 @@
   grid-area: board;
   position: relative;
   display: grid;
-  gap: var(--space-3);
+  gap: var(--column-gap);
   min-width: 0;
 }
 
@@ -299,8 +300,8 @@
 .hud {
   grid-area: hud;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: calc(var(--cell-size) * 9 + 4px);
+  /* 시간 칸은 "1:23:45"와 일시정지 버튼이 함께 들어가게 넓다 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.15fr);
   margin: 0;
   min-width: 0;
   border-top: var(--border-w) solid var(--border);
@@ -332,10 +333,29 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .hud .hud-time dd {
   color: var(--accent);
+}
+
+/* 시간 칸: [이름 / 시간 | 일시정지]. 버튼은 칸 안쪽 여백까지 써서 계기판 높이를 늘리지 않는다 */
+.hud > .hud-time {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-inline-end: 0;
+}
+
+.hud .hud-action {
+  grid-area: 1 / 2 / 3 / 3;
+  display: grid;
+  align-content: center;
+  margin-block: calc(-1 * var(--space-1));
+}
+
+/* 시간을 숨기는 설정: 이름과 시간만 감추고 일시정지는 남긴다 */
+.hud-time.is-invisible > .hud-action {
+  visibility: visible;
 }
 
 @media (max-width: 680px) {
@@ -345,8 +365,7 @@
 }
 
 /* 숫자 패드와 상시 조작은 한 입력 영역에 놓되 숫자 패드만 설정으로 숨긴다. */
-.input-controls,
-.play-controls {
+.input-controls {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
@@ -367,17 +386,17 @@
   font-weight: 800;
 }
 
-/* 숫자 패드: [1~5] [6~9 지우기] 두 줄 */
+/* 숫자 패드: [1~5] [6~9 지우기] 두 줄. 숫자 아래에 남은 개수(다 놓으면 체크) — 숫자 현황 줄을 대신한다 */
 .pad {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-2);
-  width: calc(var(--cell-size) * 9 + 4px);
 }
 
 .pad .pad-key {
-  --btn-size: 48px;
+  --btn-size: 52px;
   --btn-px: 0px;
+  --btn-py: 0px;
   --btn-font: var(--text-2xl);
   font-family: var(--font-num);
 }
@@ -387,76 +406,121 @@
   aspect-ratio: auto;
 }
 
-.pad-tools {
+.pad-key > .btn-meta {
+  color: var(--text-dim);
+}
+
+/* 다 놓은 숫자는 눌러 고칠 수 있게 켜 둔 채 면만 가라앉힌다 */
+.pad-key.is-done:not([aria-pressed="true"]) {
+  background: var(--surface-3);
+  color: var(--text-dim);
+}
+
+/* 색칠 모드: 1–6 키가 그대로 색 견본이 된다(색은 play-overrides.css --chip-mark) */
+.pad.is-color
+  .pad-key:is(
+    [data-value="1"],
+    [data-value="2"],
+    [data-value="3"],
+    [data-value="4"],
+    [data-value="5"],
+    [data-value="6"]
+  ) {
+  background-image: linear-gradient(var(--chip-mark), var(--chip-mark));
+}
+
+/* 도구 [되돌리기 · 다시 하기 / 메모 · 다중 선택 / 색칠 · 보기]와 힌트 [다음 숫자 · 다음 한 수 / 풀이 도구].
+   오른쪽 열에서는 [아이콘 이름 키캡] 두 칸씩, 좁은 화면에서는 아이콘 위·이름 아래로 쌓아 한 줄(아래 "쌓은 버튼") */
+.play-controls {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-1);
+  min-width: 0;
 }
 
-/* 메모·다중 선택·정지 / 되돌리기·다시 하기·메모 빼기 */
-.pad-tools > .btn {
+:is(.play-controls, .hint-buttons) > .btn {
   --btn-px: var(--space-1);
-  grid-column: span 2;
+  --btn-gap: var(--space-1);
 }
 
-.pad-tools > .pad-history {
-  grid-column: span 1;
-  aspect-ratio: auto;
+/* 직접 입력: 열이 없고 판 폭을 쓴다 */
+.stage.is-editing .play-controls {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-@media (max-width: 680px), (pointer: coarse) {
-  .pad-tools > .btn > :is(.icon, kbd) {
-    display: none;
-  }
-
-  .pad-tools > .pad-history > .icon {
-    display: block;
-  }
+/* ---- 쌓은 버튼: 아이콘 위, 짧은 이름 아래. 크기는 변수로만 바꾼다 ---- */
+.mode-tools .btn {
+  --btn-flow: column;
+  --btn-gap: 2px;
+  --btn-px: 2px;
+  --btn-size: 100%;
+  --btn-min: var(--control-h-touch);
+  --btn-font: var(--text-s);
+  --btn-icon: 16px;
 }
 
-.pad-units {
+/* 보조 줄: 모드마다 다른 내용을 한 칸에 겹쳐 둔다 → 바뀌어도 줄 높이와 아래 자리가 그대로다 */
+.mode-tools {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
+  min-width: 0;
+  min-height: 52px;
 }
 
-.pad-units .btn {
-  --btn-px: var(--space-1);
+.mode-row {
+  grid-area: 1 / 1;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
-/* 넓은 화면: 입력 영역이 오른쪽 열에 온다. 패드는 열 폭을 쓰고 기본 조작은 두 칸씩 놓는다.
-   직접 입력은 열이 없으니 판 폭 한 줄 세 칸 그대로, 짧은 가로 터치 화면은 play-overrides.css의 배치를 쓴다 */
-@media (min-width: 681px) and (pointer: fine), (min-width: 681px) and (min-height: 501px) {
-  .stage:not(.is-editing) .pad {
-    width: auto;
+/* [놓인 숫자 | 후보] [다중 · 2개 · 3개 · 칸 선택] */
+#view-tools {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.mode-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr);
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mode-row > .segmented {
+  grid-auto-columns: auto;
+  align-content: center;
+}
+
+.mode-row > .segmented > button {
+  --seg-size: 44px;
+  --seg-px: var(--space-1);
+  --seg-font: var(--text-s);
+}
+
+#multi-tools {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr);
+}
+
+/* 같은 색 선택 하나뿐이라 줄 전체를 쓰고 이름을 옆에 둔다 */
+#color-tools .btn {
+  --btn-flow: row;
+  --btn-gap: var(--space-2);
+}
+
+@media (max-width: 680px) {
+  .play-controls,
+  .stage.is-editing .play-controls {
+    /* 네 글자 이름(되돌리기 · 다시 하기 · 다중 선택)과 두 글자 이름의 폭 차이만큼 나눈다 */
+    grid-template-columns: repeat(2, minmax(0, 1.4fr)) minmax(0, 1fr) minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
     column-gap: var(--space-1);
   }
 
-  /* [메모 · 다중 선택] / [일시정지 · 되돌리기 · 다시 하기] / [전체 채우기 · 메모 빼기] */
-  .stage:not(.is-editing) .pad-tools > .btn {
-    grid-column: span 3;
-  }
-
-  .stage:not(.is-editing) .pad-tools > .btn[id="pause"] {
-    grid-column: span 4;
-  }
-
-  .stage:not(.is-editing) .pad-tools > .btn.pad-history {
-    grid-column: span 1;
-  }
-}
-
-/* 터치에서는 되돌리기·다시 하기가 44px 이상이어야 한다 */
-@media (min-width: 681px) and (min-height: 501px) and (pointer: coarse) {
-  .stage:not(.is-editing) .pad-tools > .btn:is([id="pause"], .pad-history) {
-    grid-column: span 2;
-  }
-}
-
-/* 오른쪽 열이 좁은 구간: 범위 선택은 두 칸씩(이름과 키캡이 함께 들어가게) */
-@media (min-width: 681px) and (max-width: 799px) and (pointer: fine) {
-  .stage:not(.is-editing) .pad-units {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  :is(.play-controls, .hint-buttons) > .btn {
+    --btn-flow: column;
+    --btn-gap: 2px;
+    --btn-px: 0px;
+    --btn-size: 48px;
+    --btn-font: var(--text-s);
+    --btn-icon: 18px;
   }
 }
 
@@ -566,8 +630,12 @@
   font-weight: 800;
 }
 
-/* 숫자 패드와 키보드 안내: 둘 중 하나만 */
+/* 숫자 패드와 [숫자 현황 · 키보드 안내]: 둘 중 하나만 */
 .key-guide {
+  display: none;
+}
+
+.strip-slot {
   display: none;
 }
 
@@ -575,7 +643,7 @@ body[data-pad="hide"] .pad {
   display: none;
 }
 
-body[data-pad="hide"] .key-guide {
+body[data-pad="hide"] :is(.key-guide, .strip-slot) {
   display: grid;
 }
 
@@ -584,7 +652,7 @@ body[data-pad="hide"] .key-guide {
     display: none;
   }
 
-  body[data-pad="auto"]:not(:has(.pad.is-digit-first)) .key-guide {
+  body[data-pad="auto"]:not(:has(.pad.is-digit-first)) :is(.key-guide, .strip-slot) {
     display: grid;
   }
 }
@@ -614,17 +682,13 @@ body[data-pad="hide"] .key-guide {
   font-weight: 800;
 }
 
-/* 터치 화면의 패드에서는 키보드 단축키 표시를 뺀다(세 버튼이 좁은 폭에 들어가게) */
-@media (pointer: coarse) {
-  :is(.input-controls, .hint-panel) .btn kbd {
-    display: none;
-  }
+/* 터치 화면과 이름을 쌓아 두는 곳(좁은 창·보조 줄)에서는 키캡을 뺀다. 단축키는 키 안내·도움말·키 설정에 그대로 있다 */
+.mode-tools .btn kbd {
+  display: none;
 }
 
-/* 좁은 창(마우스)에서도 힌트 도구는 두 칸씩이라 이름과 키캡이 함께 들어가지 않는다(선택 채우기 Shift+F가 이름을 가린다).
-   단축키는 도움말·키 설정에 그대로 있다 */
-@media (max-width: 680px) {
-  .hint-panel .btn kbd {
+@media (pointer: coarse), (max-width: 680px) {
+  :is(.input-controls, .hint-panel) .btn kbd {
     display: none;
   }
 }

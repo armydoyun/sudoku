@@ -187,6 +187,34 @@ test("후보 위치 보기: 켤 때만 처음 숫자를 묻고, 0(고른 숫자 
   assert.equal(nav.candidateMask, 1 << 8);
 });
 
+test("보기 모드: 놓인 숫자 ↔ 후보를 오가고, 끄면 강조를 모두 풀며, 저장 모양은 그대로다", () => {
+  const { nav } = setup();
+  const keys = Object.keys(nav.capture()).sort();
+  assert.equal(nav.viewing, false);
+  nav.openView();
+  assert.equal(nav.viewing, true);
+  assert.equal(nav.candidateMask, null, "처음은 놓인 숫자");
+  nav.toggleDigitFocus(4);
+  assert.deepEqual(Object.keys(nav.capture()).sort(), keys, "보기 모드 자체는 저장하지 않는다");
+  nav.toggleCandidateView(() => 4);
+  assert.deepEqual([nav.viewing, nav.candidateMask], [true, 1 << 3]);
+  nav.viewPlaced();
+  assert.deepEqual([nav.viewing, nav.candidateMask], [true, null], "놓인 숫자로 돌아와도 보기는 켜져 있다");
+  nav.toggleDigitFocus(2);
+  nav.closeView();
+  assert.deepEqual([nav.viewing, nav.candidateMask, nav.digitFocus], [false, null, 0]);
+  // V 키: 후보 보기를 바로 켜고, 다시 누르면 보기까지 끈다
+  nav.toggleCandidateView(() => 0);
+  assert.equal(nav.viewing, true);
+  nav.toggleCandidateView(() => 0);
+  assert.equal(nav.viewing, false);
+  // 저장된 후보 보기를 되살리면 보기 모드로 돌아온다
+  nav.apply(/** @type {any} */ (normalizeView({ head: 1, strip: true, candidateMask: 0 })));
+  assert.equal(nav.viewing, true);
+  nav.reset();
+  assert.equal(nav.viewing, false);
+});
+
 test("capture: 입력 숫자는 숫자 우선일 때만, 후보 보기는 strip·candidateMask·candidateMap으로 적는다", () => {
   const { env, nav } = setup();
   nav.selectGroup([4, 2], 2);

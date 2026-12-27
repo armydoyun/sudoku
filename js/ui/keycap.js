@@ -55,6 +55,7 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
       ["범위 선택", [...unitCaps(), textcap("Ctrl+A")]],
       ["이동", moveCaps()],
       ["되돌리기 · 다시", [...caps("UNDO"), ...caps("REDO")]],
+      ["후보 채우기", caps("FILL")],
       ["일시정지", caps("PAUSE")],
     ];
   }

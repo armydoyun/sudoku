@@ -5,6 +5,7 @@
     "home.test.mjs",
     "lifecycle.test.mjs",
     "pages.test.mjs",
+    "play-controls.test.mjs",
     "play-render.test.mjs",
     "play.test.mjs",
     "progress.test.mjs",
