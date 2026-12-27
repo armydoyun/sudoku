@@ -164,7 +164,6 @@
   display: none;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-2);
-  width: calc(var(--cell-size) * 9 + 4px);
 }
 
 .stage.is-editing .edit-bar {
@@ -175,23 +174,51 @@
   display: none;
 }
 
+/* 편집 중에는 늘 꺼져 있는 도구(메모·색칠·보기·메모 빼기)를 빼고, 동작하는 것(되돌리기·다시 하기·다중 선택)만 둔다.
+   화면 전환이라 배치가 달라도 되고, 편집하는 동안에는 바뀌지 않는다. 남은 개수도 문제를 옮겨 적을 때는 뜻이 없다 */
+.stage.is-editing :is(#note-mode, #color-mode, #view-mode, #note-remove, .pad .btn-meta) {
+  display: none;
+}
+
+/* 두 열의 오른쪽 열은 풀이 화면처럼 두 칸씩(키캡이 들어간다), 다중 선택은 한 줄. 좁거나 짧은 가로는 세 칸 한 줄 */
+.stage.is-editing #multi-select {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 680px),
+  (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  .stage.is-editing .play-controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stage.is-editing #multi-select {
+    grid-column: auto;
+  }
+}
+
+.stage.is-editing #multi-tools {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 /* 오른쪽 열은 입력 조작과 안내 한 줄 때문에 남기고 나머지는 숨긴다(편집 중에는 힌트가 없어 카드 자리도 쓰지 않는다).
    키 안내를 보이는 규칙(play.css)보다 앞서야 해서 선택자를 더 좁힌다 */
 body.is-editing .stage.is-editing > .stage-side > :is(.key-guide, .hint-dock-side) {
   display: none;
 }
 
-.stage.is-editing .stage-side {
-  gap: var(--space-3);
+/* 계기판이 없으니 판과 오른쪽 열이 한 줄을 나눠 갖는다. 배치는 풀이 화면과 같다(넓으면 두 열, 좁으면 한 열) */
+.stage.is-editing {
+  grid-template-rows: auto;
+  grid-template-areas: "board side";
 }
 
-/* 넓은 화면: 오른쪽 칸이 없으니 판을 가운데로, 입력 영역은 그 아래 */
-.stage.is-editing {
-  grid-template-columns: var(--board-size);
-  grid-template-rows: none;
-  grid-template-areas:
-    "board"
-    "side";
+@media (max-width: 680px) {
+  .stage.is-editing {
+    grid-template-rows: none;
+    grid-template-areas:
+      "board"
+      "side";
+  }
 }
 
 /* 편집 중에는 공유할 판이 아직 없다 */
@@ -248,19 +275,13 @@ body.is-editing :is(.share-game, .game-menu) {
     gap: var(--space-1);
   }
 
-  .stage:not(.is-editing) > :is(.hud, .stage-side),
-  .stage.is-editing > .stage-side {
+  .stage > :is(.hud, .stage-side) {
     justify-self: center;
     width: var(--input-size);
   }
 
   .hint-dock-pad {
     inset-inline: calc((var(--board-size) - var(--input-size)) / 2);
-  }
-
-  .edit-bar {
-    width: var(--input-size);
-    margin-inline: calc((var(--board-size) - var(--input-size)) / 2);
   }
 
   /* 한 시간을 넘긴 시간("1:23:45")과 일시정지, "오답 횟수"가 한 줄에 들어가게 */
@@ -282,14 +303,19 @@ body.is-editing :is(.share-game, .game-menu) {
     --btn-size: var(--control-h-touch);
   }
 
+  /* 직접 입력은 힌트 줄이 없어 남는 자리가 판 아래 알림 줄뿐이다: 보조 줄 예약도 버튼 높이만큼만 */
+  .stage.is-editing .mode-tools {
+    min-height: var(--control-h-touch);
+  }
+
   .play-controls > .btn {
     --btn-font: var(--text-xs);
   }
 }
 
-/* 짧은 가로: [판 | 계기판 / 패드 / 도구 / 힌트 / 보조 줄]. 문서 순서는 js/ui/play-hint-card.js place가 맞춘다 */
+/* 짧은 가로: [판 | 계기판(직접 입력은 [비우기 | 검사하고 시작]) / 패드 / 도구 / 힌트 / 보조 줄]. 문서 순서는 js/ui/play-hint-card.js place가 맞춘다 */
 @media (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
-  .stage:not(.is-editing) {
+  .stage {
     --side-width: clamp(calc(5 * var(--control-h-touch) + 4 * var(--space-2)), 38vw, 20rem);
     --landscape-cell-height: calc((100dvh - var(--space-5) - var(--control-h-touch) - 2 * var(--board-border)) / 9);
     --landscape-cell-width: calc((100vw - 3 * var(--space-4) - var(--side-width) - 2 * var(--board-border)) / 9);
@@ -304,20 +330,25 @@ body.is-editing :is(.share-game, .game-menu) {
     gap: var(--space-1) var(--space-4);
   }
 
-  .stage:not(.is-editing) .hud > div {
+  /* 직접 입력: 계기판 줄이 없다 */
+  .stage.is-editing {
+    grid-template-rows: auto;
+    grid-template-areas: "board side";
+  }
+
+  .stage .hud > div {
     padding-block: 0;
   }
 
-  .stage:not(.is-editing) .hud .hud-action {
+  .stage .hud .hud-action {
     margin-block: 0;
   }
 
-  .stage:not(.is-editing) :is(.stage-side, .input-controls) {
+  .stage :is(.stage-side, .input-controls) {
     gap: var(--space-1);
   }
 
-  .play-controls,
-  .stage.is-editing .play-controls {
+  .play-controls {
     grid-template-columns: repeat(2, minmax(0, 1.4fr)) minmax(0, 1fr) minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
     column-gap: var(--space-1);
   }
@@ -350,8 +381,7 @@ body.is-editing :is(.share-game, .game-menu) {
 
 /* 오른쪽 열이 좁은 짧은 가로(568×320 · 667×375 등): 한글 글꼴이 넓은 기기에서도 네 글자 이름이 칸 안에 들어가게 */
 @media (pointer: coarse) and (min-width: 560px) and (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
-  .play-controls,
-  .stage.is-editing .play-controls {
+  .play-controls {
     grid-template-columns: repeat(2, minmax(0, 1.5fr)) minmax(0, 1fr) minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
     column-gap: 2px;
   }

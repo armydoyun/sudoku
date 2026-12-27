@@ -101,6 +101,24 @@ export const ICONS = Object.freeze({
   "select-match": [["path", { d: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12.5l3 3 5.5-6.5" }]],
   // 메모 빼기: 연필과 빼기(−)
   "note-remove": [["path", { d: "M4 18h3.5L17.5 8 14 4.5 4 14.5V18zM14.5 18H20" }]],
+  // 풀이 도구·이 판 창: 후보 전체 채우기(아홉 점), 고른 칸 채우기(모서리 틀과 점), 다시 계산, 메모 해제
+  "notes-fill": [
+    ["rect", { x: 4, y: 4, width: 16, height: 16 }],
+    ["path", { d: "M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" }],
+  ],
+  "select-fill": [
+    ["path", { d: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h.01M15 9h.01M9 15h.01M15 15h.01M12 12h.01" }],
+  ],
+  recalculate: [["path", { d: "M4.5 10a8 8 0 0 1 14-3M19 3.5V8h-4.5M19.5 14a8 8 0 0 1-14 3M5 20.5V16h4.5" }]],
+  "note-unset": [["path", { d: "M4 20h4L19 9l-4-4L4 16zM4 4l16 16" }]],
+  // 체크포인트: 깃발(저장) · 지난 시각(그 자리로)
+  flag: [["path", { d: "M6 21V4h12l-3 4.5 3 4.5H6" }]],
+  history: [["path", { d: "M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4M12 8v4.5l3 2" }]],
+  // 다른 판: 엇갈리는 두 화살표 · 보관: 뚜껑 있는 상자 · 복사: 겹친 두 장 · 삭제: 휴지통
+  shuffle: [["path", { d: "M4 7h3.5l9 10H20M4 17h3.5l9-10H20M17 4l3 3-3 3M17 14l3 3-3 3" }]],
+  archive: [["path", { d: "M3.5 4.5h17v4h-17zM5 8.5V20h14V8.5M9.5 12.5h5" }]],
+  copy: [["path", { d: "M9 9h11v11H9zM15 9V4H4v11h5" }]],
+  trash: [["path", { d: "M4.5 7h15M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" }]],
   // 후보 강조: 여러 숫자 함께, 후보가 2개·3개인 칸
   "notes-multi": [
     ["rect", { x: 4, y: 4, width: 11, height: 11 }],
