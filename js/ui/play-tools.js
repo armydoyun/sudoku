@@ -22,6 +22,7 @@ import {
  *   render: () => void,
  *   announce: (text: string) => void,
  *   fill: (selectedOnly: boolean) => void,
+ *   hintCell: (g: Game, cell: number) => void,
  *   autoCandidates: () => boolean,
  *   setAutoCandidates: (on: boolean) => void,
  *   copy: (text: string) => Promise<boolean>,
@@ -36,7 +37,7 @@ import {
  *   setFavorite: (game: Game, on: boolean) => Promise<"ok" | "full" | "failed">,
  * }} o
  * g: 창을 연 판(명령은 늘 이 판에 한다) · close: 창 닫기 · save: 바뀐 판 저장(game.js `saveGame`) · say: 판 아래 안내 글(`clearHint`)
- * · fill: 후보 채우기(조건 검사는 그쪽) · practicing·begin: 해법 연습인가·같은 판을 새 시도로 다시 시작
+ * · fill: 후보 채우기(조건 검사는 그쪽) · hintCell: 고른 칸 힌트 찾기(창을 연 판과 칸) · practicing·begin: 해법 연습인가·같은 판을 새 시도로 다시 시작
  */
 export const createToolCommands = ({
   g,
@@ -46,6 +47,7 @@ export const createToolCommands = ({
   render,
   announce,
   fill,
+  hintCell,
   autoCandidates,
   setAutoCandidates,
   copy,
@@ -72,6 +74,11 @@ export const createToolCommands = ({
     fill(selectedOnly) {
       close();
       fill(selectedOnly);
+    },
+    /** 창을 닫고 버튼을 누른 순간의 칸을 본다 @param {number} cell */
+    hintCell(cell) {
+      close();
+      hintCell(g, cell);
     },
     /** @param {boolean} on */
     automatic(on) {

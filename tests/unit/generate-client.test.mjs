@@ -129,6 +129,17 @@ test("대기 중인 힌트도 요청 당시 숫자와 후보를 Worker에 넘긴
   await hint;
 });
 
+test("고른 칸 힌트는 cellHint 작업에 판과 칸을 넘긴다", async () => {
+  const hint = requestHint("cell", { board: [0], notes: [4], noteDefined: [1] }, undefined, 40);
+  const w = last();
+  const message = w.sent.at(-1);
+  assert.equal(message.task, "cellHint");
+  assert.equal(message.args[1], 40);
+  assert.deepEqual(message.args[0].board, [0]);
+  w.reply(message.id, null);
+  await hint;
+});
+
 test("Worker 오류(실제 실패)는 하던 요청을 이 자리에서 만들고, 그 뒤에도 이 자리에서 — 취소한 요청은 넘기지 않는다", async () => {
   const w = last();
   const failing = requestPuzzle(7, "easy");

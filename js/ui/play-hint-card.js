@@ -92,6 +92,8 @@ export const createHintCard = ({ shown, boardEl, inputControls, on }) => {
     "(pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape)"
   );
   const touch = matchMedia("(pointer: coarse)");
+  /** 직전에 그린 힌트의 종류: "아직" 안내의 "다음 숫자"에서 넘어왔는지 */
+  let drawnKind = "";
   /** 잰 결과: 어느 힌트(장면 목록)를 어느 폭에서 */
   let measured = { frames: /** @type {unknown} */ (null), width: 0, height: 0 };
   /** 이 힌트의 장면마다 설명을 보이지 않는 복제 칸에 그려 가장 높은 것을 잰다 */
@@ -219,19 +221,21 @@ export const createHintCard = ({ shown, boardEl, inputControls, on }) => {
       const placement = h?.kind === "next" ? h.scene.step.placements[0] : undefined;
       const digit = h?.kind === "step" || h?.kind === "reveal" ? h.digit : placement?.[1];
       const label =
-        h?.kind === "mistake"
-          ? "지우기"
-          : h?.kind === "notes"
-            ? h.cleared
-              ? "메모 해제"
-              : "고치기"
-            : h?.kind === "reveal"
-              ? "답 넣기"
-              : !last
-                ? "적용"
-                : digit
-                  ? `${digit} 넣기`
-                  : "후보 지우기";
+        h?.kind === "wait"
+          ? "다음 숫자"
+          : h?.kind === "mistake"
+            ? "지우기"
+            : h?.kind === "notes"
+              ? h.cleared
+                ? "메모 해제"
+                : "고치기"
+              : h?.kind === "reveal"
+                ? "답 넣기"
+                : !last
+                  ? "적용"
+                  : digit
+                    ? `${digit} 넣기`
+                    : "후보 지우기";
       /** @type {HTMLElement} */ (applyBtn.querySelector(".btn-label")).textContent = label;
     },
     /**
@@ -267,6 +271,10 @@ export const createHintCard = ({ shown, boardEl, inputControls, on }) => {
      */
     settle: focused => {
       hintText.scrollTop = 0;
+      const kind = shown()?.hint.kind ?? "";
+      // "아직" 안내의 "다음 숫자"를 누른 뒤에는 같은 버튼이 꺼질 수 있다
+      if (focused === applyBtn && drawnKind === "wait" && applyBtn.disabled) nextBtn.focus({ preventScroll: true });
+      drawnKind = kind;
       if ((focused === nextBtn || focused === skipBtn) && nextBtn.disabled) applyBtn.focus({ preventScroll: true });
       if (focused === prevBtn && prevBtn.disabled) nextBtn.focus({ preventScroll: true });
       if (

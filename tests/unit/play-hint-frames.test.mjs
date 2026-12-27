@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createGame, place, clearAllNotes, isComplete } from "../../js/core/game.js";
-import { findHint, findNextStep } from "../../js/core/hint.js";
+import { findCellHint, findHint, findNextStep } from "../../js/core/hint.js";
 import { cellName } from "../../js/core/logic/grid.js";
 import {
   atLastFrame,
@@ -187,4 +187,31 @@ test("계획은 부를 때마다 독립이다: 다른 힌트를 사이에 계획
   planHint(next, g.board, { practice: false, staged: false, detail: "brief" });
   planHint({ kind: "reveal", cell: 0, digit: 1 }, g.board, { practice: false, staged: true, detail: "full" });
   assert.deepEqual(planHint(h, g.board, { practice: false, staged: true, detail: "full" }), first);
+});
+
+test("고른 칸 힌트: 아직이면 숫자 없는 장면 하나(고른 칸 테두리만), 싱글이면 '고른 칸'으로 시작하고 단계적 공개도 같다", () => {
+  const g = createGame(4242, "medium");
+  const cell = g.board.indexOf(0);
+  for (const staged of [false, true]) {
+    const wait = planHint({ kind: "wait", cell }, g.board, { practice: false, staged, detail: "full" });
+    assert.equal(wait.staged, 0);
+    assert.equal(wait.frames.length, 1);
+    const [frame] = wait.frames;
+    assert.equal(frame.title, "고른 칸");
+    assert.doesNotMatch(frame.title + frame.text, /[0-9]/);
+    assert.deepEqual(frame.visual, { units: [], cells: [{ cell, role: "pivot" }], cands: [], links: [] });
+    assert.equal(frame.cands, undefined);
+  }
+  const target = g.board.findIndex((d, c) => !d && findCellHint(g, c)?.kind === "step");
+  const hint = /** @type {Hint} */ (findCellHint(g, target));
+  const plan = planHint(hint, g.board, { practice: false, staged: false, detail: "full" });
+  assert.equal(plan.frames[0].title, "고른 칸");
+  assert.match(plan.frames[0].text, new RegExp(`^${cellName(target)}의 숫자를 찾을 수 있어요`));
+  assertCovers(plan);
+  const staged = planHint(hint, g.board, { practice: false, staged: true, detail: "full" });
+  assert.equal(staged.frames[0].title, "해법");
+  assert.equal(staged.frames[staged.staged].title, "고른 칸");
+  assert.doesNotMatch(staged.frames[0].text + (staged.staged > 1 ? staged.frames[1].title : ""), /[0-9]행/);
+  assert.equal(staged.frames.length, plan.frames.length + staged.staged);
+  assertCovers(staged);
 });

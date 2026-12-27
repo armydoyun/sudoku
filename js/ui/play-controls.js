@@ -30,7 +30,7 @@ import { el } from "./dom.js";
  *   hinting: boolean,
  *   editing: boolean,
  *   eliminates: boolean,
- *   finding: "digit" | "step" | null,
+ *   finding: import("./play-hint.js").HintType | null,
  *   noteKey: (digit: number) => { pressed: string, label: string },
  * }} ControlInput
  * shown: 지금 화면에 보이는 메모 · viewingCandidates: 후보 위치 보기를 지금 보이는가(boardHighlights) · locked: 일시정지 또는 결과

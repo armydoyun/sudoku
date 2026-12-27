@@ -149,6 +149,15 @@ export const planHint = (hint, board, { practice, staged, detail }) => {
         visual: focusCells(hint.cells),
       },
     ]);
+  // 고른 칸이 바로 정해지지 않을 때: 숫자·후보·다른 칸을 싣지 않는다(그림은 고른 칸 테두리만). 힌트 횟수에 세지 않는다
+  if (hint.kind === "wait")
+    return single([
+      {
+        title: "고른 칸",
+        text: "이 칸은 아직 바로 정해지지 않아요. ‘다음 숫자’를 누르면 지금 찾을 수 있는 숫자를 알려 줘요. 이 안내는 힌트 횟수에 세지 않아요.",
+        visual: focusCells([hint.cell]),
+      },
+    ]);
   if (hint.kind === "reveal")
     return single([
       {
@@ -163,7 +172,7 @@ export const planHint = (hint, board, { practice, staged, detail }) => {
     hint.kind === "step"
       ? [
           {
-            title: "다음 숫자",
+            title: hint.picked ? "고른 칸" : "다음 숫자",
             text: `${cellName(hint.cell)}의 숫자를 찾을 수 있어요. ${hint.techniques.map(techniqueName).join(", ")}의 근거를 차례로 살펴볼게요.`,
             visual: focusCells([hint.cell]),
           },

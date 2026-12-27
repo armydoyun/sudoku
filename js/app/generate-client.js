@@ -183,10 +183,15 @@ const pickHintGame = g => ({
 });
 
 /**
- * 힌트 탐색("digit": 다음 숫자, "step": 다음 한 수)
- * @param {"digit" | "step"} kind
+ * 힌트 탐색("digit": 다음 숫자, "step": 다음 한 수, "cell": 고른 칸)
+ * @param {"digit" | "step" | "cell"} kind
  * @param {Game} g
  * @param {AbortSignal} [signal]
+ * @param {number} [cell] "cell"일 때 볼 칸
  */
-export const requestHint = (kind, g, signal) =>
-  kind === "digit" ? request("hint", [pickHintGame(g)], signal) : request("nextStep", [pickHintGame(g)], signal);
+export const requestHint = (kind, g, signal, cell) =>
+  kind === "digit"
+    ? request("hint", [pickHintGame(g)], signal)
+    : kind === "step"
+      ? request("nextStep", [pickHintGame(g)], signal)
+      : request("cellHint", [pickHintGame(g), /** @type {number} */ (cell)], signal);
