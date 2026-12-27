@@ -1,5 +1,6 @@
 // 브라우저 탐색·생명주기: 뒤로가기 기록 칸(history guard), 관리 창과 인쇄에 맞춘 풀이 시계 hold/release.
 // 상태(ignoredPops·lengthAtBack)는 이 모듈만 소유한다. 게임·메뉴는 main이 좁은 콜백으로 넘긴다(이 모듈은 main·game을 import하지 않는다).
+import { hasLink } from "../app/links.js";
 
 // ---- 브라우저·휴대폰 뒤로가기(tetri-sharp와 같은 방식) ----
 // 게임 화면이거나 대화상자가 열려 있으면 기록에 칸 하나(BACK_KEY)를 넣어 둔다. 뒤로가기는 그 칸을 빼면서
@@ -16,7 +17,7 @@ const SOLVING_DIALOGS = new Set(["play-tools"]);
  * back: 게임 화면에서 한 단계 물러난다(물러날 것이 없으면 false). showMenu: 더 물러날 곳이 없으면 메뉴로.
  * hold·release: 풀이 시계를 멈추고 다시 흐르게 한다(이유 문자열별로 겹쳐 센다).
  * @param {{ back: () => boolean, showMenu: () => void, hold: (reason: "dialog" | "print") => void, release: (reason: "dialog" | "print") => void }} deps
- * @returns {{ syncBackGuard: () => void }} 설치 직후 첫 화면 상태를 맞출 때만 쓴다
+ * @returns {{ syncBackGuard: () => void }} 설치 직후 첫 화면 상태를 맞출 때와 주소의 공유 링크를 꺼낸 뒤에만 쓴다
  */
 export const installBrowserLifecycle = ({ back, showMenu, hold, release }) => {
   /** 앱이 칸을 치우려고 부른 history.back()의 popstate 수(사용자의 뒤로가기와 구분) */
@@ -28,6 +29,9 @@ export const installBrowserLifecycle = ({ back, showMenu, hold, release }) => {
     document.body.dataset.screen !== "menu" || document.querySelector("dialog[open]") !== null;
   const syncBackGuard = () => {
     if (ignoredPops) return;
+    // 공유 링크의 popstate는 hashchange보다 먼저 온다. 링크를 꺼내기 전에 칸을 얹으면 아래 칸에 해시가 남아,
+    // 나중에 칸을 치우는 back()이 그리로 돌아가 같은 링크를 다시 받는다. main이 링크를 꺼낸 뒤 다시 부른다
+    if (hasLink()) return;
     try {
       if (needsBackGuard() && !backGuarded()) history.pushState({ ...(history.state ?? {}), [BACK_KEY]: true }, "");
       else if (!needsBackGuard() && backGuarded()) {

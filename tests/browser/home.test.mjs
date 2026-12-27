@@ -682,3 +682,81 @@ test("공유 링크(U6-7): 나가며 부른 history.back()이 늦게 와도 받�
     await ctx.close();
   }
 });
+
+test("공유 링크: 푸는 중에 받은 링크는 한 번만 받는다 — history.back()이 늦어도 받은 퍼즐로 연 판에 남는다", async t => {
+  for (const delay of [0, 60, 300, 700]) {
+    await t.test(`${delay}ms`, async t => {
+      const { ctx, page, errors } = await openApp();
+      t.after(() => ctx.close());
+      const { puzzle } = await openPuzzle(page, SEED, "easy");
+      await cell(page, puzzle.indexOf(0)).click();
+      await page.keyboard.press("5");
+      await waitSaved(page, "sudoku.current", game => game.board !== game.puzzle);
+      await page.waitForFunction(() => history.state?.sudokuBack === true);
+      // 앱이 칸을 치우려고 부른 back()을 늦추고, 부른 수와 도착한 수를 센다. 링크를 받은 수는 해시가 바뀐 수로 센다
+      await page.evaluate(ms => {
+        const seen = { asked: 0, sent: 0, links: 0 };
+        Object.assign(window, { seen });
+        const native = History.prototype.back;
+        History.prototype.back = function () {
+          seen.asked++;
+          const send = () => {
+            window.addEventListener("popstate", () => seen.sent++, { once: true });
+            native.call(this);
+          };
+          if (ms) setTimeout(send, ms);
+          else send();
+        };
+        window.addEventListener("hashchange", () => seen.links++);
+      }, delay);
+      await page.evaluate(async () => {
+        location.hash = "#puzzle=hard-777";
+        while (!document.querySelector("#incoming-puzzle")) await new Promise(done => setTimeout(done, 1));
+        document.querySelector("#incoming-puzzle").click();
+      });
+      await waitBoard(page);
+      // 늦은 back()이 있으면 모두 도착하고, 그 뒤에 잇따라 부르는 것도 없을 때까지
+      await page.waitForTimeout(delay + 100);
+      await page.waitForFunction(() => window.seen.asked === window.seen.sent);
+      assert.equal(await page.locator("body").getAttribute("data-screen"), "play");
+      assert.match(await page.locator("#session-title").textContent(), /No\. 777$/);
+      assert.equal(await page.locator("#pause-card").isVisible(), false, "뒤로가기로 세지 않는다");
+      assert.equal(await page.evaluate(() => window.seen.links), 1, "같은 링크를 다시 받지 않는다");
+
+      // 그 뒤의 뒤로가기: 일시정지 → 메뉴. 지나온 기록 칸에도 링크가 남지 않아 다시 받지 않는다
+      await page.waitForFunction(() => history.state?.sudokuBack === true);
+      await page.goBack();
+      await page.locator("#pause-card").waitFor({ state: "visible" });
+      await page.waitForFunction(() => history.state?.sudokuBack === true);
+      await page.goBack();
+      await page.locator('body[data-screen="menu"]').waitFor();
+      await page.waitForFunction(() => history.state?.sudokuBack !== true);
+      await page.waitForFunction(() => window.seen.asked === window.seen.sent);
+      assert.equal(await page.evaluate(() => window.seen.links), 1, "메뉴로 돌아와도 다시 받지 않는다");
+      assert.equal(new URL(page.url()).hash, "");
+      assert.deepEqual(errors, []);
+    });
+  }
+});
+
+test("공유 링크: 모양이 틀린 링크를 지운 뒤에도 뒤로가기 칸을 다시 맞추고, 받은 퍼즐은 새로 고침 뒤에도 남는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  const { puzzle } = await openPuzzle(page, SEED, "easy");
+  await cell(page, puzzle.indexOf(0)).click();
+  await page.keyboard.press("5");
+  await waitSaved(page, "sudoku.current", game => game.board !== game.puzzle);
+  // 모양이 틀린 링크: 판에 남고, 주소에서 지우고, 뒤로가기는 여전히 앱 안에서 물러난다
+  await page.evaluate(() => (location.hash = "#puzzle=nope-1"));
+  await page.waitForFunction(() => location.hash === "" && history.state?.sudokuBack === true);
+  assert.equal(await page.locator("body").getAttribute("data-screen"), "play");
+  await page.evaluate(() => (location.hash = "#puzzle=hard-777"));
+  await page.locator("#incoming-puzzle").waitFor();
+  await page.waitForFunction(() => location.hash === "" && history.state?.sudokuBack !== true);
+  await page.reload();
+  await page.locator("#incoming-puzzle").click();
+  await waitBoard(page);
+  assert.match(await page.locator("#session-title").textContent(), /No\. 777$/);
+  await page.waitForFunction(() => history.state?.sudokuBack === true);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

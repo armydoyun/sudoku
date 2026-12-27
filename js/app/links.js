@@ -45,12 +45,15 @@ export const sharedHash = link =>
 /** 이 페이지의 주소(해시 없이) + 해시 */
 export const linkUrl = (/** @type {string} */ hash) => `${location.href.split("#")[0]}${hash}`;
 
+/** 지금 주소에 아직 꺼내지 않은 공유 링크가 있는가 */
+export const hasLink = () => /[#&](puzzle|daily|grid)=/.test(location.hash);
+
 /**
  * 주소에 공유 링크가 있으면 꺼내고 주소에서 지운다
  * @returns {SharedPuzzle | null}
  */
 export const takeLink = () => {
-  if (!/[#&](puzzle|daily|grid)=/.test(location.hash)) return null;
+  if (!hasLink()) return null;
   const link = parseLink(location.hash);
   try {
     history.replaceState(history.state, "", location.pathname + location.search);
