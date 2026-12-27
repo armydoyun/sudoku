@@ -10,7 +10,8 @@
     "progress.test.mjs",
     "single-tab.test.mjs",
     "source-pages.test.mjs",
-    "storage.test.mjs"
+    "storage.test.mjs",
+    "unit-flash.test.mjs"
   ],
   "learning-and-ui": [
     "cell-hint.test.mjs",
