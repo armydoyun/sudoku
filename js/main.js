@@ -1174,7 +1174,9 @@ if (lease?.aborted) handOver();
 else openLink(initialLink);
 // 이미 열려 있는 앱에서 공유 링크를 열면 해시만 바뀐다
 window.addEventListener("hashchange", () => {
-  if (!lease?.aborted) openLink(takeLink()); // 넘겨준 탭은 링크를 남겨 둔다(다시 열면 연다)
+  if (lease?.aborted) return; // 넘겨준 탭은 링크를 남겨 둔다(다시 열면 연다)
+  openLink(takeLink());
+  syncBackGuard(); // 링크가 주소에 있는 동안 미룬 뒤로가기 칸을 맞춘다
 });
 
 // 설치형 앱(GitHub Pages 배포본): 매니페스트가 걸려 있을 때만 서비스 워커를 등록한다 → 한 번 열면 오프라인에서도 열린다.
