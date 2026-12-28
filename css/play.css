@@ -340,44 +340,21 @@
   color: var(--accent);
 }
 
-/* 시간 칸: [이름 / 시간 · 일시정지 아이콘]. 칸 전체를 덮는 일시정지 버튼(controls.css .btn-cell)이 맨 아래에 깔리고
-   글과 아이콘은 그 위에 누름을 통과시키며 놓인다. 계기판 높이와 글 자리는 다른 칸과 같다 */
+/* 시간 칸: 칸 전체를 덮는 일시정지 버튼(controls.css .btn-cell)이 맨 아래에 깔리고, 이름·시간은 그 위에 누름을
+   통과시키며 놓인다. 일시정지 아이콘은 버튼 안 칸 오른쪽이다. 계기판 높이와 글 자리는 다른 칸과 같다 */
 .hud > .hud-time {
   position: relative;
   isolation: isolate;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  column-gap: var(--space-1);
 }
 
-.hud-time > :is(dt, #hud-time),
-.hud-mark {
+.hud-time > :is(dt, #hud-time) {
   position: relative;
   z-index: 1;
   pointer-events: none;
 }
 
-.hud-time > dt {
-  grid-column: 1 / -1;
-}
-
 .hud-action {
   display: contents;
-}
-
-.hud-mark {
-  grid-area: 2 / 2;
-  display: grid;
-  align-content: center;
-  color: var(--text-dim);
-}
-
-.hud-mark > .icon {
-  width: var(--text-l);
-  height: var(--text-l);
-}
-
-.hud-time:has(.btn-cell:disabled) .hud-mark {
-  opacity: 0.4;
 }
 
 /* 시간을 숨기는 설정: 이름과 시간만 감추고 칸(구분선·일시정지)은 남긴다. 아이콘은 칸 가운데에 */
@@ -389,11 +366,8 @@
   visibility: hidden;
 }
 
-.hud-time.is-invisible .hud-mark {
-  position: absolute;
-  grid-area: auto;
-  inset: 0;
-  justify-content: center;
+.hud-time.is-invisible > .hud-action {
+  --btn-justify: center;
 }
 
 @media (max-width: 680px) {

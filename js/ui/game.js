@@ -678,7 +678,7 @@ export const mountGame = ({
   });
   const undoBtn = button({ id: "undo", icon: "undo", label: "되돌리기", kbd: " ", onClick: () => doUndo() });
   const redoBtn = button({ id: "redo", icon: "redo", label: "다시 하기", kbd: " ", onClick: () => doRedo() });
-  // 일시정지는 계기판의 시간 칸 전체다(시간을 멈추는 일이므로). 보이는 아이콘은 값 옆의 .hud-mark
+  // 일시정지는 계기판의 시간 칸 전체다(시간을 멈추는 일이므로)
   const pauseBtn = iconButton({
     id: "pause",
     icon: "pause",
