@@ -104,6 +104,39 @@ test("첫 화면: 난이도는 묶음으로 나뉘고, 다른 퍼즐 열기는 �
   await ctx.close();
 });
 
+test("첫 화면: 좁은 세로 화면에서도 난이도 카드는 두 열이고, 글자 폭이 5% 넓어도 칸 밖으로 나가지 않는다", async () => {
+  for (const width of [320, 390]) {
+    const { ctx, page } = await openApp({ viewport: { width, height: 844 }, mobile: true });
+    try {
+      await page.addStyleTag({ content: "#mode-list .menu-row { letter-spacing: 0.05em }" });
+      const result = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll("#mode-list .menu-row")];
+        const cut = rows.flatMap(row => {
+          const box = row.getBoundingClientRect();
+          return [...row.querySelectorAll("strong, small")]
+            .filter(n => {
+              const range = document.createRange();
+              range.selectNodeContents(n);
+              return [...range.getClientRects()].some(r => r.left < box.left + 1 || r.right > box.right - 1);
+            })
+            .map(n => n.textContent);
+        });
+        return {
+          cut,
+          tops: new Set(rows.map(r => Math.round(r.getBoundingClientRect().top))).size,
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      // 9칸이 [2 · 2 · 2 · 2 + 1] 다섯 줄
+      assert.equal(result.tops, 5, `${width}px: 줄 수`);
+      assert.deepEqual(result.cut, [], `${width}px: 잘린 글`);
+      assert.ok(result.sideways <= 0, `${width}px: 가로 넘침`);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("목록에서 난이도를 고르면 그 난이도의 새 판이 시작된다", async () => {
   const { ctx, page } = await openApp();
   await page.locator('#mode-list .menu-row[data-difficulty="easy"]').click();

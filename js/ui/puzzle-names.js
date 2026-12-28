@@ -9,8 +9,8 @@ import { techniqueName } from "../core/hint.js";
 
 /** 난이도 이름과 설명(목록 줄·세그먼트·계기판이 같이 쓴다). 난이도는 꼭 필요한 해법으로 정한다 — docs/SOLVING_TECHNIQUES.md */
 export const DIFFICULTY_INFO = Object.freeze({
-  intro: { name: "입문", desc: "싱글 · 숫자 42개 이상 제공" },
-  easy: { name: "쉬움", desc: "싱글 · 숫자 34~41개 제공" },
+  intro: { name: "입문", desc: "싱글 · 숫자 42개 이상" },
+  easy: { name: "쉬움", desc: "싱글 · 숫자 34~41개" },
   medium: { name: "보통", desc: "중급 해법 1~2번" },
   "medium-plus": { name: "보통+", desc: "중급 해법 3번 이상" },
   hard: { name: "어려움", desc: "고급 해법 1번" },

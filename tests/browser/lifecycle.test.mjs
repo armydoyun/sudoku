@@ -87,7 +87,9 @@ test("정답을 모두 채우면 결과 카드가 뜨고 기록이 남는다", a
   for (const k of ["best", "clean-best", "average"])
     assert.match((await level("easy", k).locator("dd").textContent()) ?? "", /^\d\d:\d\d$/);
   assert.equal(await level("easy", "wins").textContent(), "완료 2회");
-  assert.equal(await level("hard", "average").locator("dd").textContent(), "-");
+  // 완료한 적 없는 난이도는 이름 · 완료 0회 한 줄만: 빈 통계 칸을 늘어놓지 않는다
+  assert.equal(await level("hard", "wins").textContent(), "완료 0회");
+  assert.equal(await page.locator('#records [data-difficulty="hard"] .record-stats').count(), 0);
   // 기록 창은 읽기만 한다. 지우기는 설정의 데이터 분류에 있고, "데이터 관리"가 그리로 데려간다
   assert.equal(await page.locator("#records #records-reset, #records #backup-export").count(), 0);
   await page.locator("#records-data").click();

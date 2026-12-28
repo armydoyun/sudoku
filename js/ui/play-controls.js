@@ -137,8 +137,9 @@ export const controlsView = i => {
     pad: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n, k) => {
       // 키 아래 줄: 남은 개수(다 놓았으면 체크). 후보 보기는 칸 수, 색칠은 숫자 개수와 무관하므로 비운다
       const left = Math.max(0, 9 - placed[n].length);
-      const done = !colorMode && !(viewing && viewingNotes) && left === 0;
-      const meta = colorMode || done ? "" : viewing && viewingNotes ? digits[k].meta : `${left}개`;
+      // 직접 입력(문제를 옮겨 적는 중)에는 남은 개수가 뜻이 없다: 개수·체크 없이 숫자만
+      const done = !editing && !colorMode && !(viewing && viewingNotes) && left === 0;
+      const meta = editing || colorMode || done ? "" : viewing && viewingNotes ? digits[k].meta : `${left}개`;
       if (viewing) {
         const { label, pressed } = digits[k];
         return { disabled: idle, label, pressed, title: null, meta, done };
@@ -150,11 +151,13 @@ export const controlsView = i => {
       const count = left ? `${left}개 남음` : "다 놓음";
       return {
         disabled,
-        label: colorMode
-          ? `색 ${n} ${pickingColor ? "칸 선택" : "칠하기"}`
-          : arming
-            ? `입력 숫자 ${n} 선택, ${count}`
-            : `${n} ${noteMode ? "메모" : "넣기"}, ${count}`,
+        label: editing
+          ? `${n} 넣기`
+          : colorMode
+            ? `색 ${n} ${pickingColor ? "칸 선택" : "칠하기"}`
+            : arming
+              ? `입력 숫자 ${n} 선택, ${count}`
+              : `${n} ${noteMode ? "메모" : "넣기"}, ${count}`,
         pressed: arming ? String(n === i.activeDigit) : null,
         title: null,
         meta,

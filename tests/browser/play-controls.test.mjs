@@ -143,6 +143,97 @@ test("직접 입력 편집: 좁고 낮은 화면에서도 버튼마다 아이콘
   }
 });
 
+test("직접 입력 편집: 풀이 화면 배치로 한 화면에 들고, 쓸 수 있는 조작만 남으며, 입력해도 판이 움직이지 않는다", async () => {
+  for (const [width, height, mobile] of /** @type {Array<[number, number, boolean]>} */ ([
+    [844, 390, true],
+    [390, 844, true],
+    [1280, 800, false],
+  ])) {
+    const { ctx, page, errors } = await openApp({ viewport: { width, height }, mobile });
+    try {
+      await openCustomTab(page);
+      await page.getByRole("button", { name: "판에 입력하기" }).click();
+      await page.locator(".stage.is-editing").waitFor();
+      const at = `${width}×${height}`;
+      const [x, y] = await scrolls(page);
+      assert.ok(x <= 0 && y <= 0, `${at}: 스크롤 ${x}, ${y}`);
+      const names = (await visibleButtons(page)).map(b => b.name);
+      for (const id of ["edit-clear", "edit-check", "undo", "redo", "multi-select"])
+        assert.ok(names.includes(id), `${at}: ${id}`);
+      for (const id of ["note-mode", "color-mode", "view-mode", "note-remove", "hint", "open-play-tools", "pause"])
+        assert.equal(names.includes(id), false, `${at}: ${id}는 입력 중에 보이지 않는다`);
+      // 숫자 키에는 숫자만: 남은 개수("9개")·완료 표시는 없다. 0은 지우기
+      assert.deepEqual(
+        (await page.locator("#pad [data-value]").allTextContents()).map(t => t.trim()),
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", ""],
+        `${at}: 남은 개수 없음`
+      );
+      const board = () => page.locator("#board").boundingBox();
+      const before = await board();
+      // 데스크톱은 숫자 패드 대신 키보드로 넣는다
+      if (mobile) await page.locator('#pad [data-value="5"]').click();
+      else await page.keyboard.press("5");
+      assert.equal(await cell(page, 0).textContent(), "5");
+      await page.locator("#multi-select").click();
+      assert.deepEqual(await board(), before, `${at}: 판 좌표`);
+      await page.locator("#undo").click();
+      assert.equal(await cell(page, 0).textContent(), "", `${at}: 되돌리기`);
+      assert.deepEqual(await board(), before, `${at}: 판 좌표`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
+test("풀이 도구·이 판 창: 몸통의 버튼마다 아이콘이 있고 이름이 칸 안에 든다(글자 폭 5% 넓게도)", async () => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+  ]) {
+    const { ctx, page, errors } = await openApp({ viewport: { width, height }, mobile: true });
+    try {
+      await openPuzzle(page);
+      await page.addStyleTag({ content: ".dialog .btn { letter-spacing: 0.05em }" });
+      for (const [opener, dialog] of [
+        ["#open-play-tools", "#play-tools"],
+        ["#open-game-menu", "#game-menu"],
+      ]) {
+        await page.locator(opener).click();
+        const bad = await page.evaluate(selector => {
+          const body = document.querySelector(`${selector} .dialog-body`);
+          const buttons = [...body.querySelectorAll(".btn")];
+          return {
+            count: buttons.length,
+            noIcon: buttons.filter(b => !b.querySelector("svg")).map(b => b.textContent),
+            cut: buttons
+              .filter(b => {
+                const box = b.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(b.querySelector(".btn-label"));
+                const text = range.getBoundingClientRect();
+                return text.left < box.left + 1 || text.right > box.right - 1;
+              })
+              .map(b => b.textContent),
+            sideways: body.scrollWidth - body.clientWidth,
+          };
+        }, dialog);
+        const at = `${width}×${height} ${dialog}`;
+        assert.ok(bad.count >= 7, `${at}: 버튼 ${bad.count}개`);
+        assert.deepEqual(bad.noIcon, [], `${at}: 아이콘 없는 버튼`);
+        assert.deepEqual(bad.cut, [], `${at}: 잘린 이름`);
+        assert.ok(bad.sideways <= 0, `${at}: 가로 넘침 ${bad.sideways}px`);
+        await page.keyboard.press("Escape");
+        await page.locator(dialog).waitFor({ state: "hidden" });
+      }
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("패드 키: 남은 개수를 보이고 다 놓으면 체크로 바뀐다", async () => {
   const { ctx, page } = await openApp(PHONE);
   try {

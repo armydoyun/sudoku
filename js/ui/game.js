@@ -679,7 +679,13 @@ export const mountGame = ({
   const undoBtn = button({ id: "undo", icon: "undo", label: "되돌리기", kbd: " ", onClick: () => doUndo() });
   const redoBtn = button({ id: "redo", icon: "redo", label: "다시 하기", kbd: " ", onClick: () => doRedo() });
   // 일시정지는 계기판의 시간 칸에 붙는다(시간을 멈추는 일이므로)
-  const pauseBtn = iconButton({ id: "pause", icon: "pause", label: "일시정지", onClick: () => pause() });
+  const pauseBtn = iconButton({
+    id: "pause",
+    icon: "pause",
+    label: "일시정지",
+    variant: "default",
+    onClick: () => pause(),
+  });
   $("hud-pause").append(pauseBtn);
   const applyDigitBtn = button({
     id: "apply-active-digit",
@@ -1424,24 +1430,32 @@ export const mountGame = ({
     const targets = [...nav.selection].filter(i => !g.board[i] && !g.puzzle[i]);
     const fillSelection = button({
       label: "선택 채우기",
+      icon: "select-fill",
+      wrap: true,
       disabled: !targets.some(i => !g.noteDefined[i]) || eliminates(),
       onClick: () => tools.fill(true),
     });
     const fillAll = button({
       id: "fill-all-notes",
       label: "전체 후보 채우기",
+      icon: "notes-fill",
+      wrap: true,
       disabled: eliminates(),
       onClick: () => tools.fill(false),
     });
     const recalculate = button({
       id: "recalculate-notes",
       label: "선택한 후보 다시 계산",
+      icon: "recalculate",
+      wrap: true,
       disabled: !targets.length || eliminates(),
       onClick: () => tools.recalculate(targets),
     });
     const release = button({
       id: "unset-notes",
       label: "선택한 메모 해제",
+      icon: "note-unset",
+      wrap: true,
       disabled: !targets.some(i => g.noteDefined[i]) || eliminates(),
       onClick: () => tools.release(targets),
     });
@@ -1460,10 +1474,18 @@ export const mountGame = ({
       onChange: on => tools.automatic(on),
     });
     const savePoint = g.checkpoint
-      ? confirmButton({ label: "체크포인트 교체", confirmLabel: "정말 교체", onConfirm: tools.checkpoint })
-      : button({ label: "체크포인트 저장", onClick: tools.checkpoint });
+      ? confirmButton({
+          label: "체크포인트 교체",
+          confirmLabel: "정말 교체",
+          icon: "flag",
+          class: "btn-wrap",
+          onConfirm: tools.checkpoint,
+        })
+      : button({ label: "체크포인트 저장", icon: "flag", wrap: true, onClick: tools.checkpoint });
     const restorePoint = button({
       label: "체크포인트로 돌아가기",
+      icon: "history",
+      wrap: true,
       disabled: !g.checkpoint,
       onClick: tools.restore,
     });
@@ -1475,42 +1497,63 @@ export const mountGame = ({
     const eraseColors = button({
       id: "clear-all-colors",
       label: "색칠 모두 지우기",
+      icon: "erase",
+      wrap: true,
       disabled: !g.colors.some(Boolean),
       onClick: tools.clearColors,
     });
     const eraseNotes = button({
       id: "clear-all-notes",
       label: "메모 모두 지우기",
+      icon: "note-remove",
+      wrap: true,
       disabled: !hasNotes || Boolean(g.practiceCandidates),
       onClick: tools.clearNotes,
     });
+    /** 구역: 제목 · 명령 줄 · 설명 @param {string} title @param {...Node} nodes */
+    const group = (title, ...nodes) =>
+      el("section", { class: "tool-group" }, el("h3", { class: "records-subtitle", text: title }), ...nodes);
     fillDialog(dialog, {
       title: "풀이 도구",
       body: el(
         "div",
         { class: "dialog-tools" },
-        // 구역마다 제목을 둔다(후보 메모 · 체크포인트 · 한꺼번에 지우기)
-        el("h3", { class: "records-subtitle", text: "후보 메모" }),
-        fieldRow({
-          id: "auto-candidates",
-          label: "자동 후보 보기",
-          hint: "메모 안 한 칸에 후보를 옅게 보여요. 비운 칸은 그대로예요.",
-          control: automatic,
-        }),
-        el("div", { class: "actions-row" }, fillAll, fillSelection, recalculate, release),
-        el("p", {
-          class: "field-help",
-          text: "채우기는 메모 안 한 빈칸만 적고(지운 후보는 그대로), 다시 계산은 선택한 칸을 새로 적어요. 해제는 메모 안 한 상태로 돌려요.",
-        }),
-        el("h3", { class: "records-subtitle", text: "체크포인트" }),
-        el("div", { class: "actions-row" }, savePoint, restorePoint),
-        el("p", { class: "field-help", text: "지금 숫자·메모·색칠을 저장해요." }),
-        el("h3", { class: "records-subtitle", text: "한꺼번에 지우기" }),
-        el("div", { class: "actions-row" }, eraseColors, eraseNotes),
-        el("p", {
-          class: "field-help",
-          text: "색칠은 색만, 메모는 숫자 칸의 숨은 메모·자동 후보까지 지워요. 자동 후보로 돌아가려면 칸을 골라 ‘선택한 메모 해제’를 쓰세요.",
-        })
+        // 구역마다 제목을 둔다(후보 메모 · 체크포인트 · 한꺼번에 지우기). 짧은 가로 화면에서는 두 칸이 나란하다
+        el(
+          "div",
+          { class: "tool-column" },
+          group(
+            "후보 메모",
+            fieldRow({
+              id: "auto-candidates",
+              label: "자동 후보 보기",
+              hint: "메모 안 한 칸에만 옅게. 비운 칸은 그대로예요.",
+              control: automatic,
+            }),
+            el("div", { class: "actions-row" }, fillAll, fillSelection, recalculate, release),
+            el("p", {
+              class: "field-help",
+              text: "채우기는 메모 안 한 빈칸만(지운 후보는 그대로), 다시 계산은 선택한 칸을 새로, 해제는 메모 안 한 상태로.",
+            })
+          )
+        ),
+        el(
+          "div",
+          { class: "tool-column" },
+          group(
+            "체크포인트",
+            el("div", { class: "actions-row" }, savePoint, restorePoint),
+            el("p", { class: "field-help", text: "숫자·메모·색칠을 저장해요." })
+          ),
+          group(
+            "한꺼번에 지우기",
+            el("div", { class: "actions-row" }, eraseColors, eraseNotes),
+            el("p", {
+              class: "field-help",
+              text: "색칠은 색만, 메모는 숫자 칸의 숨은 메모·자동 후보까지. 자동 후보는 칸을 골라 ‘선택한 메모 해제’로 되살려요.",
+            })
+          )
+        )
       ),
       notice: el("p", { class: "notice-slot", role: "status" }),
       // 고른 칸 힌트는 창 바닥에 둔다: 구역을 늘리지 않아 낮은 창에서도 몸통이 스크롤 없이 다 보인다
@@ -1541,6 +1584,7 @@ export const mountGame = ({
       id: "print-game",
       label: "인쇄",
       icon: "print",
+      wrap: true,
       onClick: () => {
         dialog.close();
         onPrint();
@@ -1552,6 +1596,7 @@ export const mountGame = ({
           label: "처음부터 다시",
           confirmLabel: "정말 처음부터",
           icon: "restart",
+          class: "btn-wrap",
           disabled: off,
           onConfirm: tools.restart,
         })
@@ -1559,32 +1604,55 @@ export const mountGame = ({
           id: "restart-puzzle",
           label: "처음부터 다시",
           icon: "restart",
+          wrap: true,
           disabled: off,
           onClick: tools.restart,
         });
     const toolsNotice = el("p", { class: "notice-slot", role: "status" });
+    /** 구역: (제목) · 명령 줄 · 설명 @param {string} title 없으면 제목 없이(맨 끝의 삭제) @param {...Node} nodes */
+    const group = (title, ...nodes) =>
+      el(
+        "section",
+        { class: "tool-group" },
+        ...(title ? [el("h3", { class: "records-subtitle", text: title })] : []),
+        ...nodes
+      );
+    const column = (/** @type {Node[]} */ ...groups) => el("div", { class: "tool-column" }, ...groups);
     /** 해법 연습·따라 하며 배우기 단계: 그 판(고정 예제)만 처음부터. 다른 칸의 진행·기록은 건드리지 않는다 */
     const practiceParts = () => [
-      el("h3", { class: "records-subtitle", text: "이 연습" }),
-      el("div", { class: "actions-row" }, restart),
-      el("p", { class: "field-help", text: "이 연습 판만 처음으로 되돌려요. 다른 연습과 기록은 그대로예요." }),
-      el("h3", { class: "records-subtitle", text: "인쇄" }),
-      el("div", { class: "actions-row" }, print),
+      column(
+        group(
+          "이 연습",
+          el("div", { class: "actions-row" }, restart),
+          el("p", { class: "field-help", text: "이 연습 판만 처음으로. 다른 연습과 기록은 그대로예요." })
+        )
+      ),
+      column(group("인쇄", el("div", { class: "actions-row" }, print))),
     ];
     /** 일반·일일·직접 입력 판(설계 §4-3): 관리 → 인쇄·퍼즐 문자열 → 맨 끝에 삭제 */
     const puzzleParts = () => {
       const other = button({
         id: "other-puzzle",
         label: g.daily ? "일반 퍼즐로 바꾸기" : "같은 난이도의 다른 판",
+        icon: "shuffle",
+        wrap: true,
         disabled: off,
         onClick: tools.other,
       });
-      const archive = button({ id: "archive-puzzle", label: "보관하고 메뉴로", disabled: off, onClick: tools.archive });
+      const archive = button({
+        id: "archive-puzzle",
+        label: "보관하고 메뉴로",
+        icon: "archive",
+        wrap: true,
+        disabled: off,
+        onClick: tools.archive,
+      });
       const liked = result.isFavorite(g);
       const favorite = button({
         id: "favorite-puzzle",
         label: "즐겨찾기",
         icon: "star",
+        wrap: true,
         class: "btn-toggle",
         "aria-pressed": String(liked),
         disabled: off,
@@ -1594,7 +1662,7 @@ export const mountGame = ({
       // 결과는 창 아래 알림 칸에. 클립보드가 막히면 설명 글 자리에 직접 복사할 글 칸을 겹쳐 보인다(빈 자리를 따로 두지 않는다)
       const copyHelp = el("p", {
         class: "field-help",
-        text: "81자리(0은 빈칸)를 복사해요. ‘지금 숫자’를 직접 입력에 붙이면 넣은 숫자도 주어진 숫자가 돼요. 진행을 옮기려면 백업을 쓰세요.",
+        text: "81자리(0은 빈칸). ‘지금 숫자’를 직접 입력에 붙이면 넣은 숫자도 주어진 숫자가 돼요. 진행은 백업으로 옮겨요.",
       });
       const copyField = textInput({ id: "copy-fallback", readonly: "", "aria-label": "복사할 81자리 문자열" });
       copyField.classList.add("is-invisible");
@@ -1602,6 +1670,8 @@ export const mountGame = ({
         button({
           id,
           label,
+          icon: "copy",
+          wrap: true,
           disabled: off,
           onClick: async () => {
             const { text, ok, notice } = await tools.copy(cellsToCopy);
@@ -1618,26 +1688,36 @@ export const mountGame = ({
         id: "discard-puzzle",
         label: "삭제하고 메뉴로",
         confirmLabel: "정말 삭제",
+        icon: "trash",
+        class: "btn-wrap",
         disabled: off,
         onConfirm: tools.discard,
       });
       return [
-        el("h3", { class: "records-subtitle", text: "판 관리" }),
-        el("div", { class: "actions-row" }, restart, other, archive, favorite),
-        el("p", {
-          class: "field-help",
-          text: "처음부터 다시는 새 시도예요(기록된 완료는 그대로). 값·메모를 손댄 판을 다시 시작하거나 삭제하면 연속 완료 기록이 끊겨요. 보관은 확인 없이 저장해요.",
-        }),
-        el("h3", { class: "records-subtitle", text: "인쇄와 복사" }),
-        el(
-          "div",
-          { class: "actions-row" },
-          print,
-          copyAction("처음 퍼즐 복사", "copy-puzzle", g.puzzle),
-          copyAction("지금 숫자 복사", "copy-board", g.board)
+        column(
+          group(
+            "판 관리",
+            el("div", { class: "actions-row" }, restart, other, archive, favorite),
+            el("p", {
+              class: "field-help",
+              text: "처음부터 다시는 새 시도(기록된 완료는 그대로). 값·메모를 손댄 판을 다시 시작·삭제하면 연속 완료가 끊겨요. 보관은 확인 없이 저장해요.",
+            })
+          )
         ),
-        el("div", { class: "copy-slot" }, copyHelp, copyField),
-        el("div", { class: "actions-row" }, discard),
+        column(
+          group(
+            "인쇄와 복사",
+            el(
+              "div",
+              { class: "actions-row" },
+              print,
+              copyAction("처음 퍼즐 복사", "copy-puzzle", g.puzzle),
+              copyAction("지금 숫자 복사", "copy-board", g.board)
+            ),
+            el("div", { class: "copy-slot" }, copyHelp, copyField)
+          ),
+          group("", el("div", { class: "actions-row" }, discard))
+        ),
       ];
     };
     fillDialog(dialog, {

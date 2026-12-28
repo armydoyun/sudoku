@@ -785,6 +785,23 @@
   .menu-text strong {
     font-size: var(--text-l);
   }
+
+  /* 첫 화면 난이도는 좁은 화면에서도 2열: 화살표를 빼고(카드 전체가 누르는 자리) 안쪽 여백을 줄여 글 폭을 남긴다 */
+  .level-grid > .menu-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 2px;
+    padding-inline: var(--space-2);
+  }
+
+  .level-grid > .menu-row > .icon {
+    display: none;
+  }
+
+  /* 두 줄이 될 때 "3회"만 혼자 남지 않게 고르게 나눈다 */
+  .level-grid :is(.menu-text small, .mode-best) {
+    text-wrap: balance;
+  }
 }
 
 /* ---- 도구 줄(첫 화면 오른쪽 칸) ---- */

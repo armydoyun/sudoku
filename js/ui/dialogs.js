@@ -466,7 +466,7 @@ const achievementList = ctx =>
   );
 
 /**
- * 기록: 요약(연속 완료·힌트 없이·완벽한 판·오늘의 퍼즐·업적) + 난이도마다 카드 [이름 · 완료 n회 / 최고 | 힌트 없이 | 평균] + 업적 목록.
+ * 기록: 요약(연속 완료·힌트 없이·완벽한 판·오늘의 퍼즐·업적) + 난이도마다 카드 [이름 · 완료 n회 / 최고 | 힌트 없이 | 평균](완료 0회면 이름 줄만) + 업적 목록.
  * 없는 값은 "-". 좁은 화면에서도 넘치지 않게 표 대신 카드(세 칸 격자)로 쌓는다.
  * @param {AchievementContext} ctx
  */
@@ -504,11 +504,16 @@ const recordsBody = ctx => {
         el("strong", { text: levelName(d) }),
         el("span", { "data-stat": "wins", text: `완료 ${r?.wins ?? 0}회` })
       ),
-      statGrid("record-stats", [
-        ["최고", time(r?.best ?? null), "best"],
-        ["힌트 없이", time(r?.cleanBest ?? null), "clean-best"],
-        ["평균", time(averageTime(r)), "average"],
-      ])
+      // 완료한 적 없는 난이도는 "-"만 늘어놓지 않고 이름 · 완료 0회 한 줄로 둔다
+      ...(r?.wins
+        ? [
+            statGrid("record-stats", [
+              ["최고", time(r.best), "best"],
+              ["힌트 없이", time(r.cleanBest), "clean-best"],
+              ["평균", time(averageTime(r)), "average"],
+            ]),
+          ]
+        : [])
     );
   });
   return el(
