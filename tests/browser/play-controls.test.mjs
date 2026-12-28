@@ -363,7 +363,7 @@ test("보조 줄: 모드에 따라 내용만 바뀌고 자리는 그대로, 힌�
   }
 });
 
-test("옮긴 기능: 일시정지는 시간 칸, 채우기는 풀이 도구와 F·Shift+F, 시간을 숨겨도 일시정지는 남는다", async () => {
+test("옮긴 기능: 일시정지는 시간 칸 전체, 채우기는 풀이 도구와 F·Shift+F, 시간을 숨겨도 일시정지는 남는다", async () => {
   const { ctx, page, errors } = await openApp(PHONE);
   try {
     const { puzzle } = await openPuzzle(page);
@@ -383,18 +383,31 @@ test("옮긴 기능: 일시정지는 시간 칸, 채우기는 풀이 도구와 F
 
     const pause = page.locator(".hud-time #pause");
     assert.match((await pause.getAttribute("aria-label")) ?? "", /일시정지/);
+    // 시간 칸 전체가 버튼: 칸 안쪽(구분선 1px 제외)을 꽉 채우고, 시간 글자를 눌러도 일시정지다
     const box = await pause.boundingBox();
-    assert.ok(box.width >= 40 && box.height >= 40, JSON.stringify(box));
-    await pause.tap();
+    const slot = await page.locator(".hud-time").boundingBox();
+    assert.ok(box.width >= 44 && box.height >= 44, JSON.stringify(box));
+    assert.ok(
+      Math.abs(box.width - slot.width) <= 1 && Math.abs(box.height - slot.height) <= 1,
+      JSON.stringify({ box, slot })
+    );
+    const value = await page.locator("#hud-time").boundingBox();
+    await page.touchscreen.tap(value.x + value.width / 2, value.y + value.height / 2);
     await page.locator("#pause-card").waitFor({ state: "visible" });
     await page.locator("#resume").tap();
 
+    const boardBefore = await page.locator("#board").boundingBox();
     await page.locator("#open-settings").tap();
     await page.locator('#dialog-tab button[data-value="screen"]').tap();
     await page.locator("#set-timer").tap();
     await page.locator("#settings-close").tap();
     assert.equal(await page.locator("#hud-time").isVisible(), false);
     assert.equal(await pause.isVisible(), true);
+    // 시간을 숨겨도 계기판 높이와 판 자리는 그대로다
+    assert.deepEqual(await page.locator(".hud-time").boundingBox(), slot);
+    assert.deepEqual(await page.locator("#board").boundingBox(), boardBefore);
+    await pause.tap();
+    await page.locator("#pause-card").waitFor({ state: "visible" });
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();

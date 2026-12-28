@@ -284,7 +284,7 @@ body.is-editing :is(.share-game, .game-menu) {
     inset-inline: calc((var(--board-size) - var(--input-size)) / 2);
   }
 
-  /* 한 시간을 넘긴 시간("1:23:45")과 일시정지, "오답 횟수"가 한 줄에 들어가게 */
+  /* 한 시간을 넘긴 시간("1:23:45")과 일시정지 아이콘, "오답 횟수"가 한 줄에 들어가게 */
   .hud > div {
     padding-inline-start: var(--space-1);
   }
@@ -338,10 +338,8 @@ body.is-editing :is(.share-game, .game-menu) {
 
   .stage .hud > div {
     padding-block: 0;
-  }
-
-  .stage .hud .hud-action {
-    margin-block: 0;
+    /* 시간 칸(일시정지 버튼)의 누르는 높이 */
+    min-height: calc(var(--control-h-touch) + var(--border-w));
   }
 
   .stage :is(.stage-side, .input-controls) {

@@ -434,7 +434,7 @@ test("칸 옆 숫자판: 오른쪽 클릭·더블클릭으로 칸 옆에 뜨고,
   await cell(page, given).click({ button: "right" });
   assert.equal(await isOpen(), false);
   await cell(page, c).click({ button: "right" });
-  await page.locator("#hud-time").click();
+  await page.locator("#hud-difficulty").click(); // 시간 칸은 누르면 일시정지라 바깥 누르기에는 다른 칸
   assert.equal(await isOpen(), false);
 
   // 색칠 모드: 색 견본이 뜨고 고르면 칠한다(주어진 칸도)

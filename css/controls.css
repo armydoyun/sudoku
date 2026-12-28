@@ -201,6 +201,41 @@
   aspect-ratio: 1;
 }
 
+/* 칸 전체가 버튼(계기판 시간 칸의 일시정지): 부모(position: relative)를 꽉 채우는 옅은 면. 테두리·턱 없이 칸 구분선에
+   바로 닿아 상자 안의 상자가 되지 않는다. 글과 아이콘은 부모가 면 위에 그린다(버튼의 아이콘은 감춘다) */
+.btn.btn-cell {
+  --btn-size: 100%;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-2);
+}
+
+.btn.btn-cell > .icon {
+  display: none;
+}
+
+.btn.btn-cell:hover {
+  background: var(--surface-3);
+}
+
+.btn.btn-cell:active:not(:disabled) {
+  background: var(--accent-soft);
+  transform: none;
+}
+
+.btn.btn-cell:focus-visible {
+  outline-offset: -2px;
+}
+
+.btn.btn-cell:disabled,
+.btn.btn-cell:disabled:hover {
+  background: transparent;
+}
+
 .btn:disabled,
 .btn:disabled:hover {
   opacity: 0.4;
