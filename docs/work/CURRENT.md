@@ -3,7 +3,13 @@
 - [CI-01 — 브라우저 CI 병렬 분할](CI-01.md) · 별도 작업 기록
 - [CI-02 — 브라우저 시험 수동 진단](CI-02.md) · 별도 작업 기록
 
-## 나머지 화면 정리 (진행, 브랜치 `claude/other-screens-declutter`)
+## 가설 풀이 (진행, 브랜치 `claude/hypothesis-mode`)
+
+기준 main `154ab12`. S11에서 보류한 8-04를 기준점 하나와 비교하는 작은 계약으로 구현한다. 힌트 줄에 "가설" 토글(I), 보조 줄에 확정·버리기, 저장본 v4에 선택 항목 `hypothesis` 하나(저장 키·버전·저널·다중 탭 규약은 그대로). 원안과 다른 점은 [설계 8-04](../UX_IMPLEMENTATION_BLUEPRINT.md) "구현 결과", 화면 규칙은 [디자인 시스템](../DESIGN_SYSTEM.md) "가설", 바꾼 시험과 미확인 항목은 PR 본문.
+
+앞서 병합: [#193](https://github.com/armydoyun/sudoku/pull/193) 시간 칸 전체를 일시정지 버튼으로, [#194](https://github.com/armydoyun/sudoku/pull/194) 힌트 장면 시험의 CI 간헐 실패 수정.
+
+## 나머지 화면 정리 (병합 완료, [PR #192](https://github.com/armydoyun/sudoku/pull/192))
 
 [#191](https://github.com/armydoyun/sudoku/pull/191) 병합의 후속. 직접 입력 화면을 풀이 화면 배치로(844×390 스크롤 0, 입력 중 쓸 수 없는 도구 감춤), "풀이 도구"·"이 판" 창 버튼 아이콘·짧은 설명, 첫 화면 난이도 2열, 기록 창의 완료 0회 한 줄, 일시정지 버튼 테두리. 저장 형식·core 판정·기능은 바꾸지 않았다. 전·후 수치와 바꾼 시험 목록은 PR 본문.
 
