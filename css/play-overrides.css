@@ -206,6 +206,11 @@
   grid-template-rows: var(--aux-row);
 }
 
+/* 편집 중에 쓰지 않는 모드의 둘째 줄이 자리를 넓히지 않게 뺀다 */
+.stage.is-editing .mode-tools > :not(#multi-tools) {
+  display: none;
+}
+
 .stage.is-editing #multi-tools {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }

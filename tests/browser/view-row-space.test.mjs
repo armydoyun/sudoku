@@ -3,7 +3,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { cell, closeByEscape, createOpenApp, openPuzzle, openSettings, viewCandidates } from "./helpers/app.mjs";
+import {
+  cell,
+  closeByEscape,
+  createOpenApp,
+  openCustomTab,
+  openPuzzle,
+  openSettings,
+  viewCandidates,
+} from "./helpers/app.mjs";
 
 const env = singleFileSuite("view-row-space");
 const openApp = createOpenApp(env);
@@ -94,6 +102,27 @@ test("보기 줄(넓은 화면): 세그먼트 한 줄, 후보 도구 네 개가 
     } finally {
       await ctx.close();
     }
+  }
+});
+
+test("직접 입력: 보조 줄은 범위 선택 한 줄 높이뿐이고 버튼 아래에 빈 자리가 남지 않는다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    await openCustomTab(page);
+    await page.getByRole("button", { name: "판에 입력하기" }).click();
+    await page.locator(".stage.is-editing").waitFor();
+    const start = await frame(page);
+    await page.locator("#multi-select").click();
+    const buttons = await row(page);
+    assert.deepEqual(
+      buttons.map(b => b.name),
+      ["행", "열", "상자", "전체"]
+    );
+    same([start.aux[3], ...buttons.map(b => b.h)], "줄 높이");
+    assert.deepEqual(await frame(page), start);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
   }
 });
 
