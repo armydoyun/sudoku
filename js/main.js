@@ -691,7 +691,12 @@ $("open-worksheet").addEventListener("click", () => openPrint(printDialog, { nex
 game.onShareResult(() => {
   const g = game.onScreen;
   if (!g) return;
-  const parts = [formatTime(g.elapsed), g.hints ? `힌트 ${g.hints}` : "힌트 없이", `실수 ${g.mistakes}`];
+  // 오답 횟수 표시를 끄면 결과처럼 공유 글에도 실수를 적지 않는다
+  const parts = [
+    formatTime(g.elapsed),
+    g.hints ? `힌트 ${g.hints}` : "힌트 없이",
+    ...(session.settings().showMistakes ? [`실수 ${g.mistakes}`] : []),
+  ];
   shareGame(g, `Sudoku ${puzzleName(g)} 완성 · ${parts.join(" · ")}`);
 });
 

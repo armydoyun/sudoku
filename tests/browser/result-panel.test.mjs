@@ -380,3 +380,22 @@ test("머리글 공유: 앞서 완성한 판이 없어도 실수 제한 화면�
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test("결과 공유: 오답 횟수 표시를 끄면 공유 글에도 실수를 적지 않는다", async () => {
+  for (const [settings, shown] of /** @type {Array<[object, boolean]>} */ ([
+    [CLASSIC, false],
+    [{ showMistakes: true }, true],
+  ])) {
+    const { storage, moves } = lastMove(8, "hard-plus", { mistakes: 2 }, settings);
+    const { ctx, page, errors } = await openApp({ storage, init: captureCopies });
+    await end(page, moves);
+    await page.locator("#result-share").click();
+    await page.locator("#result-status", { hasText: "링크를 복사했어요" }).waitFor();
+    const [text] = await copies(page);
+    assert.match(text, /완성 · 08:4\d · 힌트 없이/);
+    assert.equal(/실수/.test(text), shown, text);
+    if (shown) assert.match(text, / · 실수 2\n/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
