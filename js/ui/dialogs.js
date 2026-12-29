@@ -136,7 +136,7 @@ export const mountSettings = (dialog, { getSettings, onChange, data }) => {
       fieldRow({
         id: "set-mistakes",
         label: "실수 표시",
-        hint: "칸을 붉게 표시하는 기준이에요. 오답 횟수는 되돌려도 남아요.",
+        hint: "칸을 붉게 표시하는 기준이에요. ‘정답과 다른 숫자’나 실수 제한이 아니면 오답 횟수는 완료 후에 보여요.",
         control: mistakes,
       }),
       fieldRow({
@@ -145,8 +145,9 @@ export const mountSettings = (dialog, { getSettings, onChange, data }) => {
         hint: advice || limitHint,
         reserveHints: [
           limitHint,
-          mistakeAdvice({ ...current, mistakes: "off", mistakeLimit: 3 }),
+          mistakeAdvice({ ...current, mistakes: "off", showMistakes: false, mistakeLimit: 3 }),
           mistakeAdvice({ ...current, mistakes: "conflicts", showMistakes: false, mistakeLimit: 3 }),
+          mistakeAdvice({ ...current, mistakes: "conflicts", showMistakes: true, mistakeLimit: 3 }),
         ],
         control: limit,
       }),
@@ -154,7 +155,7 @@ export const mountSettings = (dialog, { getSettings, onChange, data }) => {
         "set-show-mistakes",
         current.showMistakes,
         "오답 횟수 표시",
-        "판 위의 오답 횟수를 보여 줘요. 꺼도 기록을 위해 세요.",
+        "숫자는 ‘정답과 다른 숫자’ 표시나 실수 제한일 때 보이고, 그 밖에는 ‘완료 후’예요. 꺼도 기록을 위해 세요.",
         on => change({ showMistakes: on })
       ),
       switchRow(
@@ -698,7 +699,7 @@ export const openHelp = (dialog, keymap, onEditKeys) => {
       { class: "field-section" },
       el("p", {
         class: "field-help",
-        text: "가로줄·세로줄·굵은 선으로 나뉜 상자마다 1부터 9까지 한 번씩 들어가도록 빈칸을 채웁니다. 칸을 고르고 키보드나 숫자 패드로 넣으세요. 후보는 메모 모드로 칸 안에 작게 적어 둘 수 있습니다. 메모 모드에서는 숫자 키가 메모를 켜고 끄고, 지우기는 빈칸의 후보 메모만 지웁니다. Shift+숫자는 이번 한 번만 반대 모드로 넣습니다. 여러 칸에 칠한 색도 한 번에 되돌리거나 다시 할 수 있습니다. Shift+클릭·드래그, 행·열·상자·전체 선택(R·C·B·Ctrl+A), 또는 터치 다중 선택 모드로 여러 칸을 고르면 후보 메모와 지우기를 한 번에 적용합니다. 메모는 추가할 수 있는 칸에 먼저 넣고, 더 넣을 수 없으면 보이는 메모를 뺍니다. 여러 칸을 고르면 도구 아래 줄에 행·열·상자·전체·메모 빼기가 나와요. 메모 빼기나 Shift+숫자로 일부 칸에만 있는 후보를 뺄 수 있어요. 보기를 켜면 숫자를 눌러 그 숫자가 놓인 칸을 강조하고, 후보로 바꾸면 그 후보가 있는 칸을 강조해요. 후보 채우기는 풀이 도구에 있어요. 가설을 켜고 넣은 숫자와 메모는 색이 달라지고, 버리기를 누르면 켠 때로 돌아가요. 다음 숫자는 숫자 확정에 이르는 근거를, 다음 한 수는 지금 쓸 해법 하나를 찾아요. 한 수는 후보를 지우는 것일 수도 있어요. 힌트는 열면 사용 횟수에 들어가고, 적용하면 판이 바뀝니다.",
+        text: "가로줄·세로줄·굵은 선으로 나뉜 상자마다 1부터 9까지 한 번씩 들어가도록 빈칸을 채웁니다. 칸을 고르고 키보드나 숫자 패드로 넣으세요. 후보는 메모 모드로 칸 안에 작게 적어 둘 수 있습니다. 메모 모드에서는 숫자 키가 메모를 켜고 끄고, 지우기는 빈칸의 후보 메모만 지웁니다. Shift+숫자는 이번 한 번만 반대 모드로 넣습니다. 여러 칸에 칠한 색도 한 번에 되돌리거나 다시 할 수 있습니다. Shift+클릭·드래그, 행·열·상자·전체 선택(R·C·B·Ctrl+A), 또는 터치 다중 선택 모드로 여러 칸을 고르면 후보 메모와 지우기를 한 번에 적용합니다. 메모는 추가할 수 있는 칸에 먼저 넣고, 더 넣을 수 없으면 보이는 메모를 뺍니다. 여러 칸을 고르면 도구 아래 줄에 행·열·상자·전체·메모 빼기가 나와요. 메모 빼기나 Shift+숫자로 일부 칸에만 있는 후보를 뺄 수 있어요. 보기를 켜면 숫자를 눌러 그 숫자가 놓인 칸을 강조하고, 후보로 바꾸면 그 후보가 있는 칸을 강조해요. 후보 채우기는 풀이 도구에 있어요. 가설을 켜고 넣은 숫자와 메모는 색이 달라지고, 버리기를 누르면 켠 때로 돌아가요. 다음 숫자는 숫자 확정에 이르는 근거를, 다음 한 수는 지금 쓸 해법 하나를 찾아요. 한 수는 후보를 지우는 것일 수도 있어요. 힌트는 열면 사용 횟수에 들어가고, 적용하면 판이 바뀝니다. 풀이 중 오답 횟수는 실수 표시가 ‘정답과 다른 숫자’이거나 실수 제한이 있을 때만 숫자로 보이고, 그 밖에는 ‘완료 후’로 적혀요.",
       }),
       el(
         "div",

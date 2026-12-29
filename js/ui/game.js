@@ -864,9 +864,11 @@ export const mountGame = ({
     const hud = projectHud(g, {
       exercise: Boolean(exercise),
       empty: emptyCount(g),
+      mistakeMode: settings.mistakes,
       mistakeLimit: settings.mistakeLimit,
       showMistakes: settings.showMistakes,
       showTimer: settings.showTimer,
+      finished,
     });
     $("hud-difficulty").textContent = hud.difficulty;
     $("hud-left-label").textContent = hud.leftLabel;
@@ -2135,7 +2137,7 @@ export const mountGame = ({
       $("hud-difficulty").textContent = levelName(difficulty);
       $("hud-left-label").textContent = "남은 칸";
       $("hud-left").textContent = "–";
-      $("hud-mistakes").textContent = "0";
+      $("hud-mistakes").textContent = "–";
       $("hud-time").textContent = formatTime(0);
       $("key-guide-mode").textContent = "숫자";
       keyGuide.render(getSettings().keymap);
