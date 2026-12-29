@@ -126,6 +126,30 @@ test("직접 입력: 보조 줄은 범위 선택 한 줄 높이뿐이고 버튼 
   }
 });
 
+test("보조 줄 설명: 글꼴이 넓은 기기에서도 줄 높이 안에 들어 세로 스크롤을 늘리지 않는다", async () => {
+  for (const [width, height, mobile] of /** @type {Array<[number, number, boolean]>} */ ([
+    [568, 320, true],
+    [320, 568, true],
+    [720, 800, false],
+  ])) {
+    const { ctx, page } = await openApp({ viewport: { width, height }, mobile });
+    try {
+      await openPuzzle(page);
+      await page.addStyleTag({ content: ".mode-note { letter-spacing: 0.15em }" });
+      const over = await page.evaluate(() => {
+        const slot = document.querySelector("#mode-tools").getBoundingClientRect();
+        return [...document.querySelectorAll(".mode-note")]
+          .filter(n => n.checkVisibility())
+          .filter(n => n.getBoundingClientRect().bottom > slot.bottom || n.getBoundingClientRect().top < slot.top)
+          .map(n => n.textContent);
+      });
+      assert.deepEqual(over, [], `${width}×${height}`);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("보기 줄(좁은 화면): 한 줄에서 후보 개수 버튼 하나가 전체 → 2개 → 3개 → 전체로 돌고 폭이 그대로다", async () => {
   /** [폭, 높이, 세로 스크롤 상한(두 줄로 바꾸기 전 값)] */
   for (const [width, height, scroll] of [

@@ -546,7 +546,7 @@ export const mountGame = ({
     onChange: setViewKind,
   });
   $("view-tools").prepend(viewKind);
-  $("view-tools").append(el("p", { class: "mode-note", text: "숫자를 누르면 그 숫자가 놓인 칸을 강조해요" }));
+  $("view-tools").append(el("p", { class: "mode-note", text: "숫자를 누르면 놓인 칸을 강조해요" }));
   const pickBtn = button({
     id: "color-pick",
     label: "같은 색 선택",
