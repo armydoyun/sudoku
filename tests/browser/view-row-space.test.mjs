@@ -5,12 +5,15 @@ import assert from "node:assert/strict";
 import { singleFileSuite } from "./helpers/single-file.mjs";
 import {
   cell,
+  chooseTechnique,
   closeByEscape,
   createOpenApp,
   openCustomTab,
   openPuzzle,
   openSettings,
   viewCandidates,
+  waitBoard,
+  waitHint,
 } from "./helpers/app.mjs";
 
 const env = singleFileSuite("view-row-space");
@@ -365,6 +368,60 @@ test("Space: 터치로 누른 버튼도 같고, 배정하지 않은 키 배치·
     assert.equal(await pressed(page, "#multi-select"), "false", "배정이 없으면 그대로 버튼을 누른다");
     assert.equal(await pressed(page, "#note-mode"), "false");
     assert.equal(await page.locator("#note-mode").getAttribute("title"), "메모 모드 (N)");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Space: 메모 전환이 막힌 상태(힌트를 보는 중 · 직접 입력 · 메모로 고정된 연습)에서는 마우스로 누른 버튼을 다시 누른다", async () => {
+  const { ctx, page, errors } = await openApp();
+  const scene = () => page.locator("#hint-dots").textContent();
+  try {
+    await openPuzzle(page);
+    // 다음 숫자·다음 한 수: 연 버튼에서 Space로 다음 장면, 카드의 "다음 장면"에서도
+    for (const id of ["#hint", "#hint-step"]) {
+      await page.locator(id).click();
+      await waitHint(page);
+      const first = await scene();
+      await page.keyboard.press("Space");
+      assert.notEqual(await scene(), first, `${id}: 장면이 넘어간다`);
+      assert.equal(await pressed(page, "#note-mode"), "false");
+      await page.keyboard.press("Escape");
+    }
+    await page.locator("#hint-step").click();
+    await waitHint(page);
+    await page.locator('#hint-nav [aria-label="다음 장면"]').click();
+    const second = await scene();
+    await page.keyboard.press("Space");
+    assert.notEqual(await scene(), second, "다음 장면");
+    await page.keyboard.press("Escape");
+    // 힌트를 닫으면 다시 메모 전환
+    await page.locator("#multi-select").click();
+    await page.keyboard.press("Space");
+    assert.equal(await pressed(page, "#multi-select"), "true");
+    assert.equal(await pressed(page, "#note-mode"), "true");
+    await page.locator("#go-home").click();
+
+    // 직접 입력: 비우기를 누르고 Space로 확정
+    await openCustomTab(page);
+    await page.getByRole("button", { name: "판에 입력하기" }).click();
+    await page.locator(".stage.is-editing").waitFor();
+    await cell(page, 0).click();
+    await page.keyboard.press("5");
+    assert.equal(await cell(page, 0).textContent(), "5");
+    await page.locator("#edit-clear").click();
+    await page.keyboard.press("Space");
+    assert.equal(await cell(page, 0).textContent(), "", "Space로 확정");
+    await page.locator("#go-home").click();
+
+    // 후보를 지우는 연습: 입력이 메모로 고정돼 바꿀 모드가 없다
+    await chooseTechnique(page, "pointing");
+    await waitBoard(page);
+    assert.equal(await page.locator("#note-mode").isDisabled(), true);
+    await page.locator("#multi-select").click();
+    await page.keyboard.press("Space");
+    assert.equal(await pressed(page, "#multi-select"), "false", "누른 버튼을 다시 누른다");
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();
