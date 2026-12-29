@@ -133,6 +133,9 @@ export const mistakeAdvice = ({ mistakes, mistakeLimit, showMistakes }) => {
     : "실수 제한을 켜면 ‘겹치는 숫자’·‘표시 안 함’에서도 오답 횟수가 보여, 정답과 다른 숫자를 넣었는지 드러나요. 정답 없이 풀려면 제한을 없음으로 두세요.";
 };
 
+/** 실수 제한 설명 끝에 늘 붙는 글: 풀이 도중에 켠 제한은 이미 그만큼 틀린 판을 끝내지 않는다(core/game.js activeMistakeLimit) */
+export const LIMIT_SCOPE = "이미 제한만큼 틀린 판에는 적용되지 않아요.";
+
 /**
  * 숫자 패드 표시를 body[data-pad]로 건다(css/play.css가 "auto"일 때 기기 종류를 본다)
  * @param {PadMode} pad
