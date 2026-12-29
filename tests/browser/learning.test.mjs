@@ -11,7 +11,7 @@ import { ALL_TECHNIQUES } from "../../js/core/logic/extended.js";
 import { newSession } from "../../js/core/quiz-session.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { openHomeRow, openSettings, waitSaved, savesDone } from "./helpers/app.mjs";
+import { closeByEscape, openHomeRow, openResultMore, openSettings, waitSaved, savesDone } from "./helpers/app.mjs";
 
 const env = singleFileSuite("learning");
 
@@ -708,7 +708,7 @@ test("결과→해법 상세(7-6): 풀이기가 사용한 해법을 눌러 상�
     const attempts = await raw(page, "sudoku.attempts");
     const buttons = summary.locator("button[data-technique]");
     if (await buttons.count()) {
-      await page.locator("#result-more").click(); // 퍼즐 분석은 접혀 있다
+      await openResultMore(page); // 퍼즐 분석은 더 보기 창에 있다
       const id = await buttons.first().getAttribute("data-technique");
       await buttons.first().click();
       await page.locator("#technique .technique-detail").waitFor();
@@ -720,6 +720,7 @@ test("결과→해법 상세(7-6): 풀이기가 사용한 해법을 눌러 상�
         true,
         "닫으면 누른 해법으로 초점이 돌아온다"
       );
+      await closeByEscape(page, "#result-tools");
     }
     assert.equal(await raw(page, "sudoku.records"), records);
     assert.equal(await raw(page, "sudoku.attempts"), attempts);

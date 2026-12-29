@@ -68,7 +68,7 @@ test("아이콘은 24 격자 안의 선 요소만 쓴다(채움 속성 없음)",
   }
 });
 
-test("원칙 2: 흐름 안 요소를 hidden으로 끄지 않는다 — hidden은 겹쳐 뜨는 카드와 이어서 하기에만", () => {
+test("원칙 2: 흐름 안 요소를 hidden으로 끄지 않는다 — hidden은 겹쳐 뜨는 카드·결과 패널과 이어서 하기에만", () => {
   const allowed = new Set(["pauseCard", "resultCard", "cont"]);
   const hits = walk("js")
     .filter(f => f.endsWith(".js"))

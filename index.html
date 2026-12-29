@@ -156,29 +156,6 @@
               <p>일시정지</p>
               <button id="resume" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">계속하기</span></button>
             </div>
-            <div id="result-card" class="result-card" role="dialog" aria-labelledby="result-title" hidden>
-              <h2 id="result-title" class="result-title">완성</h2>
-              <p id="result-summary" class="result-summary num"></p>
-              <p id="result-note" class="result-note"></p>
-              <!-- 이번에 새로 얻은 업적 -->
-              <p id="result-achievements" class="result-note"></p>
-              <!-- 다음 행동 하나 → 목록·공유 → 흐름마다 다른 보조 행동(js/ui/play-result.js가 채운다) -->
-              <div class="actions-row">
-                <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
-              </div>
-              <div class="actions-row">
-                <button id="result-home" class="btn" type="button"><span class="btn-label">목록으로</span></button>
-                <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
-              </div>
-              <div id="result-extra" class="actions-row result-extra"></div>
-              <!-- 퍼즐 분석(가장 어려운 해법 · 풀이기가 쓴 중급 이상 해법과 횟수): 볼 것이 있을 때만 여는 버튼이 생기고, 누르면 펼친다 -->
-              <div id="result-more-slot" class="result-extra"></div>
-              <div id="result-detail" class="result-detail" inert>
-                <p id="result-rating" class="result-rating"></p>
-                <div id="result-techniques" class="result-rating result-techniques"></div>
-              </div>
-              <p id="result-status" class="result-status" role="status"></p>
-            </div>
             <!-- 좁은 화면에서 힌트 설명 카드가 머무는 자리: 판 바로 아래부터 입력 영역 위에 겹쳐 놓는다(힌트를 보는 동안에는 쓰지 않는다).
                  짧은 가로 화면에서는 js/ui/play-hint-card.js place가 입력 영역 앞으로 옮긴다 -->
             <div id="hint-dock-pad" class="hint-dock hint-dock-pad"></div>
@@ -193,6 +170,34 @@
         <div class="stage-side">
           <!-- 직접 입력(편집) 중에만: [비우기 | 검사하고 시작]. 계기판 대신 패드 바로 앞에 온다(두 열이면 오른쪽 열 맨 위) -->
           <div id="edit-bar" class="edit-bar" role="group" aria-label="직접 입력"></div>
+          <!-- 결과 패널: 판을 덮지 않고 입력 영역 자리에 온다. 보이는 동안 이 열의 나머지(패드·도구·힌트·보조 줄·키 안내)와 숫자 현황은
+               css/play.css가 뺀다. 순서는 제목·시간·실수 → 부가 문구 → 새 업적 → 주 버튼(+ 연 학습 화면으로) → 목록·공유·더 보기 → 상태 줄 -->
+          <section id="result-card" class="result-card" aria-labelledby="result-title" hidden>
+            <div class="result-body">
+              <div class="result-head">
+                <h2 id="result-title" class="result-title">완성</h2>
+                <p id="result-summary" class="result-summary num"></p>
+              </div>
+              <!-- 기록 안내와 이번에 새로 얻은 업적(셋부터는 줄여 적고 전체는 더 보기 창에) -->
+              <div class="result-facts">
+                <p id="result-note" class="result-note"></p>
+                <p id="result-achievements" class="result-note"></p>
+              </div>
+              <div class="result-actions">
+                <div class="actions-row">
+                  <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
+                  <div id="result-extra" class="result-slot"></div>
+                </div>
+                <div class="actions-row">
+                  <button id="result-home" class="btn" type="button"><span data-icon="list"></span><span class="btn-label">목록으로</span></button>
+                  <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
+                  <!-- "더 보기"(보조 행동·새 업적 전체·퍼즐 분석 창 #result-tools): 담을 것이 있을 때만 js/ui/play-result.js가 만든다 -->
+                  <div id="result-more-slot" class="result-slot"></div>
+                </div>
+              </div>
+            </div>
+            <p id="result-status" class="result-status" role="status"></p>
+          </section>
           <div id="input-controls" class="input-controls">
             <div id="pad" class="pad" role="group" aria-label="숫자 입력"></div>
             <div id="play-controls" class="play-controls" role="group" aria-label="기본 조작"></div>
@@ -243,7 +248,8 @@
     <dialog id="course" class="dialog dialog-screen"></dialog>
     <dialog id="glossary" class="dialog dialog-screen"></dialog>
     <dialog id="quiz" class="dialog dialog-screen"></dialog>
-    <!-- 해법 상세는 도감·퀴즈·코스 위에 열린다. 뒤로가기는 문서 순서에서 마지막 창부터 닫으므로 그 뒤에 둔다 -->
+    <dialog id="result-tools" class="dialog"></dialog>
+    <!-- 해법 상세는 도감·퀴즈·코스·결과 더 보기 위에 열린다. 뒤로가기는 문서 순서에서 마지막 창부터 닫으므로 그 뒤에 둔다 -->
     <dialog id="technique" class="dialog dialog-wide"></dialog>
     <dialog id="help" class="dialog"></dialog>
     <dialog id="play-tools" class="dialog"></dialog>

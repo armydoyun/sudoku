@@ -11,6 +11,7 @@
     "play-render.test.mjs",
     "play.test.mjs",
     "progress.test.mjs",
+    "result-panel.test.mjs",
     "single-tab.test.mjs",
     "source-pages.test.mjs",
     "storage.test.mjs",

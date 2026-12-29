@@ -562,11 +562,12 @@ const measureResults = async (vp, out) => {
     });
     out.results[name] = await measured();
     await shot(page, `result-${name}-${vp.id}`);
-    // 상세를 접어 두는 화면이면 펼친 모양도 잰다
+    // "더 보기" 창이 있으면 그 창도 잰다
     const more = page.locator("#result-more");
     if (await more.isVisible()) {
       await more.click();
-      out.results[`${name} 상세`] = await measured();
+      await page.locator("#result-tools[open]").waitFor();
+      out.results[`${name} 상세`] = await measureScreen(page, "#result-tools");
       await shot(page, `result-${name}-detail-${vp.id}`);
     }
     await ctx.close();

@@ -1,0 +1,259 @@
+// 결과 패널: 판을 덮지 않고 입력 영역 자리(판 아래, 넓으면 오른쪽 열)에 온다 — 판은 0px, 패드·도구는 탭 순서·읽기에서 빠지고,
+// 한 화면에 들어가며, 모든 행동은 패널이나 "더 보기" 창에서 닿고, 다음 퍼즐을 열면 원래 배치로 돌아온다.
+// 빌드한 한 파일 배포본을 로컬 HTTP로 연다(환경은 helpers/single-file.mjs)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createGame, serializeGame } from "../../js/core/game.js";
+import { singleFileSuite } from "./helpers/single-file.mjs";
+import { cell, closeByEscape, openResultMore, waitBoard } from "./helpers/app.mjs";
+
+const env = singleFileSuite("result-panel");
+
+const openApp = async ({ storage, width = 1280, height = 800, mobile = false, init = undefined }) => {
+  const ctx = await env.browser.newContext({
+    viewport: { width, height },
+    locale: "ko-KR",
+    timezoneId: "Asia/Seoul",
+    ...(mobile ? { hasTouch: true, isMobile: true } : {}),
+  });
+  ctx.setDefaultTimeout(15_000);
+  await ctx.addInitScript(data => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    for (const [k, v] of Object.entries(data)) localStorage.setItem(k, JSON.stringify(v));
+  }, storage);
+  if (init) await ctx.addInitScript(init);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto(`${env.origin}/index.html`);
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  return { ctx, page, errors };
+};
+
+/** 마지막 한 칸만 남긴 판과 그 답 */
+const lastMove = (seed, difficulty, patch = {}, settings = undefined) => {
+  const g = createGame(seed, difficulty);
+  const blanks = g.puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const at = /** @type {number} */ (blanks.pop());
+  for (const i of blanks) g.board[i] = g.solution[i];
+  Object.assign(g, { attemptId: `panel-${seed}`, elapsed: 522_000 }, patch);
+  return {
+    storage: { "sudoku.current": serializeGame(g), ...(settings ? { "sudoku.settings": settings } : {}) },
+    moves: [[at, g.solution[at]]],
+  };
+};
+const CLASSIC = { mistakes: "off", showMistakes: false, mistakeLimit: 0 };
+/** 실수 세 번으로 끝나는 판 */
+const failing = () => {
+  const g = createGame(4242, "medium");
+  g.attemptId = "panel-fail";
+  const wrong = g.puzzle
+    .flatMap((d, i) => (d ? [] : [i]))
+    .slice(0, 3)
+    .map(i => [i, (g.solution[i] % 9) + 1]);
+  return { storage: { "sudoku.current": serializeGame(g), "sudoku.settings": { mistakeLimit: 3 } }, moves: wrong };
+};
+const CASES = {
+  "완료(업적 다섯)": lastMove(8, "expert-plus"),
+  클래식: lastMove(8, "hard-plus", { mistakes: 2 }, CLASSIC),
+  "실수 제한": failing(),
+};
+
+const end = async (page, moves) => {
+  for (const [at, digit] of moves) {
+    await cell(page, at).click();
+    await page.keyboard.press(String(digit));
+  }
+  await page.locator("#result-card:not([hidden])").waitFor();
+};
+
+/** 문서 좌표의 자리(보이지 않으면 null) */
+const boxes = (page, selectors) =>
+  page.evaluate(
+    list =>
+      list.map(selector => {
+        const node = document.querySelector(selector);
+        if (!node?.getClientRects().length) return null;
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [x + scrollX, y + scrollY, width, height];
+      }),
+    selectors
+  );
+const INPUTS = ["#input-controls", "#pad", "#play-controls", "#hint-panel", "#mode-tools", ".strip-slot", "#key-guide"];
+
+const audit = page =>
+  page.evaluate(() => {
+    const card = document.querySelector("#result-card");
+    const panel = card.getBoundingClientRect();
+    const board = document.querySelector("#board").getBoundingClientRect();
+    const spills = [...card.querySelectorAll("h2, p, button")]
+      .filter(e => e.getClientRects().length)
+      .filter(e => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const text = range.getBoundingClientRect();
+        return text.left < panel.left || text.right > panel.right || e.scrollWidth > e.clientWidth + 1;
+      })
+      .map(e => e.id);
+    return {
+      overlap:
+        panel.left < board.right - 0.5 &&
+        board.left < panel.right - 0.5 &&
+        panel.top < board.bottom - 0.5 &&
+        board.top < panel.bottom - 0.5,
+      onScreen: panel.top >= 0 && panel.bottom <= innerHeight,
+      scrollY: Math.max(0, document.documentElement.scrollHeight - innerHeight),
+      overflowX: Math.max(0, document.documentElement.scrollWidth - innerWidth),
+      spills,
+    };
+  });
+
+/** 정렬(1px 안): 좌우 끝(한 열은 계기판과, 버튼 줄끼리)·버튼 열 폭·두 열이면 위 끝(계기판 위나 바로 아래)·빈 면 없음(내용 높이) */
+const alignment = page =>
+  page.evaluate(() => {
+    const box = s => document.querySelector(s).getBoundingClientRect();
+    const near = (...v) => Math.max(...v) - Math.min(...v) <= 1;
+    const [card, hud, board, next, title] = ["#result-card", ".hud", "#board", "#result-next", ".result-head"].map(box);
+    const row = [...document.querySelectorAll("#result-home, #result-share, #result-more")].map(e =>
+      e.getBoundingClientRect()
+    );
+    const beside = card.left >= board.right;
+    return {
+      sides:
+        (beside || (near(card.left, hud.left) && near(card.right, hud.right))) &&
+        near(next.left, row[0].left) &&
+        near(next.right, row.at(-1).right),
+      columns:
+        near(...row.map(r => r.width)) && near(...row.map(r => r.top)) && near(next.height, ...row.map(r => r.height)),
+      top: !beside || near(card.top, hud.top) || (card.top >= hud.bottom && card.top - hud.bottom <= 16),
+      // 패널 안 위아래 빈 면: 첫 줄 위와 마지막 버튼 아래에 묶음 간격(16px)과 테두리까지만
+      snug: title.top - card.top <= 21 && card.bottom - row[0].bottom <= 21,
+    };
+  });
+
+for (const [width, height, mobile] of /** @type {const} */ ([
+  [412, 760, true],
+  [390, 844, true],
+  [360, 660, true],
+  [320, 568, true],
+  [844, 390, true],
+  [1280, 800, false],
+]))
+  test(`${width}×${height}: 결과 패널은 판을 가리지 않고 한 화면에 들어가며, 패드·도구가 빠졌다가 다시 풀면 돌아온다`, async () => {
+    for (const [name, { storage, moves }] of Object.entries(CASES)) {
+      const { ctx, page, errors } = await openApp({ storage, width, height, mobile });
+      const before = await boxes(page, ["#board", ".hud", ...INPUTS]);
+      await end(page, moves);
+      const after = await boxes(page, ["#board", ".hud", ...INPUTS]);
+      assert.deepEqual(after.slice(0, 2), before.slice(0, 2), `${name}: 판과 계기판은 0px`);
+      assert.deepEqual(
+        after.slice(2),
+        INPUTS.map(() => null),
+        `${name}: 입력 영역은 자리도 없다`
+      );
+      assert.deepEqual(
+        await audit(page),
+        { overlap: false, onScreen: true, scrollY: 0, overflowX: 0, spills: [] },
+        name
+      );
+      assert.deepEqual(
+        await alignment(page),
+        { sides: true, columns: true, top: true, snug: true },
+        `${name}: 끝과 열 맞춤`
+      );
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "result-next", name);
+      assert.match((await page.locator("#sr-status").textContent()) ?? "", /^(완성|실수)/, name);
+      // 접근성 트리에도 패드·도구가 없다
+      assert.doesNotMatch(await page.locator("#stage").ariaSnapshot(), /숫자 입력|기본 조작|힌트와 도구|키보드 조작/);
+      // 목록으로 나가지 않고 이어서: 실패는 같은 판을, 완료는 새 판을 연다 → 원래 배치
+      await page.locator("#result-next").click();
+      await page.locator("#result-card").waitFor({ state: "hidden" });
+      await waitBoard(page);
+      assert.deepEqual(await boxes(page, ["#board", ".hud", ...INPUTS]), before, `${name}: 원래 배치로 돌아온다`);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
+
+test("모든 행동에 닿는다: 패널의 넷과 더 보기 창(난이도·같은 판·즐겨찾기·실수 횟수·새 업적·분석)을 Tab으로, Esc·뒤로가기는 창부터 닫는다", async () => {
+  const { storage, moves } = CASES["클래식"];
+  const { ctx, page, errors } = await openApp({ storage, width: 390, height: 844, mobile: true });
+  await end(page, moves);
+  const walk = async count => {
+    const ids = [await page.evaluate(() => document.activeElement?.id)];
+    for (let i = 1; i < count; i++) {
+      await page.keyboard.press("Tab");
+      ids.push(await page.evaluate(() => document.activeElement?.id));
+    }
+    return ids;
+  };
+  assert.deepEqual(await walk(4), ["result-next", "result-home", "result-share", "result-more"]);
+  await page.keyboard.press("Enter");
+  await page.locator("#result-tools[open]").waitFor();
+  for (const id of ["result-level", "result-again", "result-favorite", "result-reveal", "result-rating"])
+    assert.ok(await page.locator(`#result-tools #${id}`).isVisible(), id);
+  // 패널에서 줄인 업적은 창에 모두 있다
+  const short = (await page.locator("#result-achievements").textContent()) ?? "";
+  const all = (await page.locator("#result-achievements-all").innerText()).split(" · ");
+  assert.equal(short, `새 업적 ${all.length}개 · ${all[0]} 외 ${all.length - 1}개`);
+  await page.locator("#result-level").focus();
+  assert.deepEqual(await walk(4), ["result-level", "result-again", "result-favorite", "result-reveal"]);
+  await closeByEscape(page, "#result-tools");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "result-more");
+  await openResultMore(page);
+  await page.goBack();
+  await page.locator("#result-tools").waitFor({ state: "hidden" });
+  assert.ok(await page.locator("#result-card").isVisible(), "뒤로가기 한 번은 창만 닫는다");
+  // 난이도를 고르면 창이 닫히고 그 난이도의 새 판이 열린다
+  await openResultMore(page);
+  await page.locator("#result-level").click();
+  await page.locator('#result-level-list [data-value="easy"]').click();
+  await page.locator("#result-card").waitFor({ state: "hidden" });
+  await waitBoard(page);
+  assert.equal(await page.locator("#hud-difficulty").textContent(), "쉬움");
+  assert.equal(await page.locator("#result-tools").isVisible(), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("상태 줄: 난이도 바꾸기가 실패하면 패널에 알리고 더 보기로 초점이 돌아오며, 공유 결과도 패널에 보인다", async () => {
+  const { storage, moves } = CASES["완료(업적 다섯)"];
+  const { ctx, page } = await openApp({
+    storage,
+    width: 360,
+    height: 660,
+    mobile: true,
+    init: () => {
+      // 새 퍼즐 만들기가 늘 실패하는 Worker
+      window.Worker = /** @type {any} */ (
+        class {
+          onmessage = /** @type {null | ((e: object) => void)} */ (null);
+          postMessage(m) {
+            setTimeout(() => this.onmessage?.({ data: { id: m.id, error: "boom" } }));
+          }
+          terminate() {}
+        }
+      );
+      Object.defineProperty(navigator, "share", { value: undefined });
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} } });
+    },
+  });
+  await end(page, moves);
+  const layout = () => boxes(page, ["#board", "#result-title", "#result-next", "#result-more"]);
+  const before = await layout();
+  await openResultMore(page);
+  await page.locator("#result-level").click();
+  await page.locator('#result-level-list [data-value="easy"]').click();
+  await page.locator("#result-status", { hasText: "새 퍼즐을 만들지 못했어요" }).waitFor();
+  assert.equal(await page.locator("#result-tools").isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "result-more");
+  assert.ok(await page.locator("#result-next").isEnabled());
+  assert.deepEqual(await layout(), before, "글이 생겨도 판과 버튼은 제자리");
+  await page.locator("#result-share").click();
+  await page.locator("#result-status", { hasText: "링크를 복사했어요" }).waitFor();
+  const line = await page.locator("#result-status").boundingBox();
+  assert.ok(line && line.y >= 0 && line.y + line.height <= 660, `상태 줄이 화면 안: ${JSON.stringify(line)}`);
+  await ctx.close();
+});

@@ -6,7 +6,7 @@ import { createGame, place, serializeGame } from "../../js/core/game.js";
 import { PEERS } from "../../js/core/sudoku.js";
 import { dailyPuzzle } from "../../js/core/daily.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { openHomeRow, waitSaved } from "./helpers/app.mjs";
+import { closeByEscape, openHomeRow, openResultMore, waitSaved } from "./helpers/app.mjs";
 
 const env = singleFileSuite("cycle");
 
@@ -498,6 +498,7 @@ test("완료 이력(6-1): 완료·기록·시도 ID·진행 삭제가 한 전환
   assert.deepEqual((await read(page, "sudoku.attempts")).done, ["almost-4242"]);
   assert.equal((await read(page, "sudoku.records")).levels.easy.wins, 2);
   // 즐겨찾기 + 같은 판 다시(새 시도)
+  await openResultMore(page);
   await page.locator("#result-favorite").click();
   await until(page, "sudoku.favorites", v => v?.items?.length === 1);
   assert.equal(await page.locator("#result-favorite").getAttribute("aria-pressed"), "true");
@@ -597,6 +598,7 @@ test("일일 결과(6-2): 주 버튼은 일반 퍼즐, 달력 접근, 더 빠른
   await page.keyboard.press(String(g.solution[last]));
   await page.locator("#result-card:not([hidden])").waitFor();
   assert.equal(await page.locator("#result-next .btn-label").textContent(), "일반 퍼즐 풀기");
+  await openResultMore(page);
   await page.locator("#result-calendar").waitFor();
   assert.match((await page.locator("#result-note").textContent()) ?? "", /오늘의 퍼즐 완료/);
   await until(
@@ -608,7 +610,8 @@ test("일일 결과(6-2): 주 버튼은 일반 퍼즐, 달력 접근, 더 빠른
   assert.equal(first.daily.current, 1);
   await page.locator("#result-calendar").click();
   await page.locator("#calendar[open]").waitFor();
-  await page.keyboard.press("Escape");
+  await closeByEscape(page, "#calendar");
+  await openResultMore(page);
   await page.locator("#result-again").click();
   await page.locator("#result-card").waitFor({ state: "hidden" });
   await waitBoard(page);
@@ -757,9 +760,12 @@ test('클래식 결과: 오답 횟수는 "실수 횟수 보기"를 눌러야 보
   await page.keyboard.press(String(g.solution[last]));
   await page.locator("#result-card:not([hidden])").waitFor();
   assert.doesNotMatch((await page.locator("#result-summary").textContent()) ?? "", /실수/);
+  await openResultMore(page);
   await page.locator("#result-reveal").click();
   assert.match((await page.locator("#result-summary").textContent()) ?? "", /실수 2/);
+  assert.equal(await page.locator("#result-tools-notice").textContent(), "실수 2번", "창 안에서도 바로 보인다");
   assert.equal(await page.locator("#result-reveal").isDisabled(), true);
+  await closeByEscape(page, "#result-tools");
   await until(page, "sudoku.history", v => v?.items?.length === 1);
   assert.equal((await read(page, "sudoku.history")).items[0].mistakes, 2, "내부 오답 집계는 그대로 남는다");
   assert.equal((await read(page, "sudoku.records")).levels.easy.perfectWins, 0);
@@ -820,6 +826,8 @@ for (const [viewport, mobile] of [
     await page.keyboard.press(String(g.solution[last]));
     await page.locator("#result-card:not([hidden])").waitFor();
     assert.deepEqual(await audit(), [], "결과 카드");
+    await openResultMore(page);
+    assert.deepEqual(await audit(), [], "결과 더 보기");
     await ctx.close();
   });
 }

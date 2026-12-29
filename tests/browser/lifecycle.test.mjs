@@ -15,6 +15,8 @@ import {
   solveAll,
   openHomeRow,
   openSettings,
+  openResultMore,
+  closeByEscape,
   waitSaved,
 } from "./helpers/app.mjs";
 
@@ -323,10 +325,11 @@ test("저장 v4 전환: v3 판은 원본을 한 번 따로 남기고 이어서 �
 test("업적: 첫 판을 끝내면 결과 카드에 새 업적, 기록 창에 진행이 보인다", async () => {
   const { ctx, page } = await openApp();
   await solveAll(page, await openPuzzle(page, SEED, "easy"));
-  assert.match(
-    (await page.locator("#result-achievements").textContent()) ?? "",
-    /^새 업적: 첫 완성 · 혼자 힘으로 · 완벽한 판/
-  );
+  assert.match((await page.locator("#result-achievements").textContent()) ?? "", /^새 업적 \d개 · 첫 완성 외 \d개$/);
+  // 셋부터는 줄여 적고 전체 이름은 "더 보기" 창에
+  await openResultMore(page);
+  assert.match(await page.locator("#result-achievements-all").innerText(), /^첫 완성 · 혼자 힘으로 · 완벽한 판/);
+  await closeByEscape(page, "#result-tools");
   await page.locator("#result-home").click();
   await openHomeRow(page, "#open-records");
   const records = page.locator("#records");

@@ -156,6 +156,12 @@ export const solveAll = async (page, { puzzle, solution }) => {
   await page.locator("#result-card").waitFor();
 };
 
+/** 결과 패널의 "더 보기" 창을 연다(난이도·같은 판 다시·즐겨찾기·달력·실수 횟수 · 새 업적 전체 · 퍼즐 분석) */
+export const openResultMore = async page => {
+  await page.locator("#result-more").click();
+  await page.locator("#result-tools[open]").waitFor();
+};
+
 export const chip = page => page.locator("#hint-chip").textContent();
 
 export const hintText = async page => (await page.locator("#hint-text").textContent()) ?? "";

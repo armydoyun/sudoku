@@ -568,21 +568,17 @@
   }
 }
 
-/* 결과 카드: 판 자리를 덮는다(위쪽 강조 띠). 판 숫자가 비쳐 글과 섞이지 않게 불투명하고,
-   내용이 판보다 길면 카드 안에서 스크롤하지 않고 아래로 자라 이미 잠긴 입력 칸을 덮는다(페이지가 스크롤한다) */
+/* 결과 패널: 판을 덮지 않고 입력 영역 자리(판 아래, 넓으면 오른쪽 열)에 온다. 보이는 동안 그 열의 나머지와 숫자 현황을
+   빼서(탭 순서·읽기에서도) 판이 가려지지 않고 화면이 길어지지 않는다. 판은 이 열보다 앞에서 자리가 정해져 그대로다.
+   키 안내·숫자 현황을 보이는 규칙(body[data-pad])보다 앞서야 해서 선택자를 좁힌다 */
 .result-card {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 2;
-  min-height: 100%;
+  /* 묶음(제목·시간 / 기록·업적 / 버튼) 사이. 묶음 안은 --space-1, 버튼끼리는 --space-2라 묶음이 눈에 나뉜다 */
+  --result-gap: var(--space-4);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: max-content;
-  align-content: center;
-  justify-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  padding: var(--result-gap) var(--space-3);
   border: var(--border-w) solid var(--border-strong);
+  border-top: 4px solid var(--accent);
   border-radius: var(--radius-l);
   background: var(--surface);
   text-align: center;
@@ -592,27 +588,72 @@
   display: none;
 }
 
-/* 접어 둔 퍼즐 분석이 있으면 위에서부터 놓는다 → 펼쳐도 위 버튼이 제자리다(가운데 맞춤이면 위로 밀린다) */
-.result-card:has(#result-more) {
-  align-content: start;
-}
-
-/* 결과 카드 보조 행동 줄과 상태 줄: 줄이 비어도 자리는 한 줄 남겨 글이 생겨도 버튼이 움직이지 않는다 */
-.result-extra:empty {
+body .stage > .stage-side:has(> .result-card:not([hidden])) > :not(.result-card),
+body .stage:has(.result-card:not([hidden])) > .board-column > .strip-slot {
   display: none;
 }
 
+.result-body,
+.result-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--result-gap);
+}
+
+.result-actions {
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.result-facts {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* 적을 기록도 업적도 없으면 빈 묶음의 간격도 없다 */
+.result-facts:not(:has(> :not(:empty))) {
+  display: none;
+}
+
+/* 아이콘과 이름을 쌓아도 면에 붙지 않게 마우스 화면에서도 터치 높이.
+   버튼 줄마다 열 폭이 같다. 이름이 들어가지 않을 만큼 좁을 때만 다음 줄로 */
+.result-card .result-actions .btn {
+  --btn-size: var(--control-h-touch);
+  --btn-px: var(--space-2);
+  flex: 1 1 calc((100% - 2 * var(--space-2)) / 3);
+  min-width: max-content;
+}
+
+/* 보조 버튼 셋은 아이콘을 이름 위에 쌓는다(이 판·풀이 도구 창의 명령 줄과 같다) → 320px과 좁은 오른쪽 열에서도 이름이 잘리지 않는다 */
+.result-card .result-actions .btn:is(#result-home, #result-share, #result-more) {
+  --btn-px: var(--space-1);
+  --btn-flow: column;
+  --btn-gap: 2px;
+  --btn-font: var(--text-m);
+}
+
+/* 있을 때만 들어오는 버튼(연 학습 화면으로·더 보기)의 자리: 상자 없이 버튼 줄에 바로 놓인다 */
+.result-slot {
+  display: contents;
+}
+
+/* 상태 줄은 패널 맨 아래라 글이 생겨도 위 버튼이 움직이지 않는다 */
 .result-status {
-  margin: 0;
-  min-height: 1.45em;
+  margin: var(--space-2) 0 0;
   color: var(--text-dim);
   font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.result-head {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
 }
 
 .result-title {
   margin: 0;
-  padding-top: var(--space-2);
-  border-top: 4px solid var(--accent);
   font-size: var(--text-5xl);
   font-weight: 900;
   letter-spacing: -0.03em;
@@ -631,6 +672,48 @@
   color: var(--accent);
   font-size: var(--text-m);
   font-weight: 800;
+  /* 두 줄이 되면 낱말 하나만 떨어지지 않게 고르게 나눈다 */
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
+/* 낮은 한 열·짧은 가로: 제목과 시간·실수를 한 줄에(글 기준선 맞춤) 놓고 묶음 사이를 한 단계 줄여 판과 함께 한 화면에 */
+@media (max-width: 680px) and (max-height: 800px),
+  (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  .result-card {
+    --result-gap: var(--space-3);
+  }
+
+  .result-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0 var(--space-3);
+  }
+
+  .result-title {
+    font-size: var(--text-3xl);
+  }
+}
+
+@media (max-width: 680px) and (max-height: 700px),
+  (pointer: coarse) and (min-width: 560px) and (max-height: 350px) and (orientation: landscape) {
+  .result-card {
+    --result-gap: var(--space-2);
+  }
+
+  .result-title {
+    font-size: var(--text-2xl);
+  }
+
+  .result-summary {
+    font-size: var(--text-l);
+  }
+
+  .result-note {
+    font-size: var(--text-s);
+  }
 }
 
 /* 결과 카드 버튼 줄: 칸을 똑같이 나누지 않고 버튼마다 제 이름 폭을 보장한 뒤 남는 폭을 나눠 갖는다.
@@ -643,7 +726,7 @@
   width: min(360px, 100%);
 }
 
-.actions-row > .btn {
+:is(.actions-row, .result-slot) > .btn {
   flex: 1 0 auto;
 }
 
@@ -800,21 +883,6 @@ body[data-pad="hide"] :is(.key-guide, .strip-slot) {
   font-size: var(--text-s);
 }
 
-/* 결과 카드의 퍼즐 분석: 펼친 때만 자리를 차지한다 */
-.result-detail {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-}
-
-.result-detail[inert] {
-  display: none;
-}
-
-#result-more[aria-expanded="true"] > .icon {
-  rotate: 180deg;
-}
-
 /* 이 판에 꼭 필요했던 가장 어려운 해법과 난이도 점수 */
 .result-rating {
   margin: 0;
@@ -822,8 +890,8 @@ body[data-pad="hide"] :is(.key-guide, .strip-slot) {
   font-size: var(--text-s);
 }
 
-/* 없는 글은 자리를 차지하지 않는다(카드를 보이기 전에 한 번 쓰고 끝나는 글). 상태 줄(.result-status)만 빈 줄을 남긴다 */
-:is(.result-note, .result-rating):empty {
+/* 없는 글은 자리를 차지하지 않는다(패널을 보이기 전에 한 번 쓰고 끝나는 글, 맨 아래 상태 줄) */
+:is(.result-note, .result-rating, .result-status):empty {
   display: none;
 }
 
@@ -832,6 +900,10 @@ body[data-pad="hide"] :is(.key-guide, .strip-slot) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
+}
+
+/* 머리말은 제 줄에 → 해법 버튼이 첫 줄부터 왼쪽 끝에 맞는다 */
+.result-lead {
+  flex: 1 0 100%;
 }

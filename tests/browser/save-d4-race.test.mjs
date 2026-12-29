@@ -11,7 +11,7 @@ import { serializeGame } from "../../js/core/game.js";
 import { generatePractice } from "../../js/core/practice.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 import * as P from "./helpers/d4-product.mjs";
-import { openHomeRow, openSettings } from "./helpers/app.mjs";
+import { openHomeRow, openResultMore, openSettings } from "./helpers/app.mjs";
 
 const env = P.d4Suite("save-d4-race");
 
@@ -328,6 +328,7 @@ test("CP-a 서로 다른 전환(결정적): 설정 변경 ↔ 완료(기록·이
   // (2) B가 결과 카드에서 즐겨찾기를 넣는 동안(커밋 전) A가 설정을 한 번 더 바꾼다
   await a.locator("#settings").evaluate(d => /** @type {HTMLDialogElement} */ (d).close());
   await openSettings(a, "screen");
+  await openResultMore(b);
   await interleave(
     b,
     a,
