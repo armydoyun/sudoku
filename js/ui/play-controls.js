@@ -33,12 +33,13 @@ import { icon } from "./icons.js";
  *   hinting: boolean,
  *   editing: boolean,
  *   eliminates: boolean,
+ *   hypothesis: boolean,
  *   finding: import("./play-hint.js").HintType | null,
  *   noteKey: (digit: number) => { pressed: string, label: string },
  * }} ControlInput
  * shown: 지금 화면에 보이는 메모 · viewingCandidates: 후보 위치 보기를 지금 보이는가(boardHighlights) · viewing: 보기 모드(버튼 "보기")
  * · locked: 일시정지 또는 결과
- * · hinting: 힌트를 보는 중 · eliminates: 후보 제거 연습 판 · finding: 힌트를 찾는 중인 종류
+ * · hinting: 힌트를 보는 중 · eliminates: 후보 제거 연습 판 · hypothesis: 가설 중 · finding: 힌트를 찾는 중인 종류
  * · noteKey: 메모 모드 숫자 키의 눌림·이름(메모를 어느 칸에 어떻게 넣는가는 core noteTargets가 정한다 — 메모 모드일 때만 부른다)
  */
 
@@ -47,13 +48,14 @@ import { icon } from "./icons.js";
  * @typedef {{ meta: string, label: string, pressed: string, disabled: boolean }} DigitChipView
  */
 
-/** @typedef {"view" | "multi" | "color" | null} AuxMode 보조 줄에 보일 내용(없으면 자리만) */
+/** @typedef {"view" | "multi" | "color" | "hypothesis" | null} AuxMode 보조 줄에 보일 내용(없으면 자리만) */
 
 /**
  * 보조 줄(#mode-tools)의 내용: 자리는 늘 한 줄이고, 모드가 겹치면 위에서부터 먼저 맞는 하나만 보인다.
  * 1) 힌트·일시정지·결과: 비운다  2) 보기(색칠 중에는 보기가 쉰다)  3) 다중 선택 모드(색칠 중 범위 칠하기에도 쓴다)
- * 4) 색칠  5) 모드 없이 여러 칸을 고른 상태(Shift·드래그·R·C·B)  6) 그 밖에는 비운다
- * @param {Pick<ControlInput, "locked" | "hinting" | "viewing" | "colorMode" | "multiMode" | "selection">} i
+ * 4) 색칠  5) 가설(위 모드에 가리면 "가설" 버튼의 눌림이 상태를 보이고, 다시 누르면 그 모드를 끄고 이 줄을 연다)
+ * 6) 모드 없이 여러 칸을 고른 상태(Shift·드래그·R·C·B)  7) 그 밖에는 비운다
+ * @param {Pick<ControlInput, "locked" | "hinting" | "viewing" | "colorMode" | "multiMode" | "hypothesis" | "selection">} i
  * @returns {AuxMode}
  */
 export const auxMode = i => {
@@ -61,6 +63,7 @@ export const auxMode = i => {
   if (i.viewing && !i.colorMode) return "view";
   if (i.multiMode) return "multi";
   if (i.colorMode) return "color";
+  if (i.hypothesis) return "hypothesis";
   return i.selection.size > 1 ? "multi" : null;
 };
 
@@ -108,6 +111,7 @@ export const controlsView = i => {
     notePressed: String(noteMode),
     multiPressed: String(i.multiMode),
     colorPressed: String(colorMode),
+    hypothesisPressed: String(i.hypothesis),
     aux: auxMode(i),
     pickPressed: String(pickingColor),
     viewPressed: String(viewing),
@@ -168,6 +172,8 @@ export const controlsView = i => {
     hintDisabled: locked || editing || i.eliminates || i.finding === "digit",
     stepDisabled: locked || editing || i.finding === "step",
     colorDisabled: idle || editing,
+    /** 해법 연습·따라 하며 배우기·직접 입력에서는 쓰지 않는다 */
+    hypothesisDisabled: idle || editing || g.practice !== null,
     colorChips: Array.from({ length: COLORS }, (_, k) => ({
       label: `색 ${k + 1} ${pickingColor ? "칸 선택" : "칠하기"}`,
       disabled: idle || editing || (pickingColor && !g.colors.includes(k + 1)),
@@ -182,7 +188,7 @@ export const controlsView = i => {
  * 컨트롤 DOM 묶음(game.js가 만든 요소를 그대로 넘긴다 — 새 요소를 만들지 않는다)
  * @typedef {{
  *   noteBtn: HTMLButtonElement, multiBtn: HTMLButtonElement, colorBtn: HTMLButtonElement,
- *   viewBtn: HTMLButtonElement, viewKind: HTMLElement, pickBtn: HTMLButtonElement, toolsBtn: HTMLButtonElement,
+ *   viewBtn: HTMLButtonElement, hypothesisBtn: HTMLButtonElement, viewKind: HTMLElement, pickBtn: HTMLButtonElement, toolsBtn: HTMLButtonElement,
  *   auxRows: Record<Exclude<AuxMode, null>, HTMLElement>,
  *   guideMode: HTMLElement, candidateTools: HTMLElement, candidateMultiBtn: HTMLButtonElement, candidateSelectBtn: HTMLButtonElement,
  *   candidateCountBtns: HTMLButtonElement[],
@@ -200,11 +206,11 @@ export const controlsView = i => {
 /**
  * 보조 줄에서 지금 모드의 내용만 보인다. 나머지는 자리에 겹친 채 감추고 탭 순서·읽기에서 뺀다
  * (그 안에 있던 포커스는 줄을 연 버튼으로 돌려준다)
- * @param {Pick<ControlRefs, "auxRows" | "viewBtn" | "multiBtn" | "colorBtn">} r @param {AuxMode} mode
+ * @param {Pick<ControlRefs, "auxRows" | "viewBtn" | "multiBtn" | "colorBtn" | "hypothesisBtn">} r @param {AuxMode} mode
  */
 export const showAux = (r, mode) => {
-  const owners = { view: r.viewBtn, multi: r.multiBtn, color: r.colorBtn };
-  for (const name of /** @type {const} */ (["view", "multi", "color"])) {
+  const owners = { view: r.viewBtn, multi: r.multiBtn, color: r.colorBtn, hypothesis: r.hypothesisBtn };
+  for (const name of /** @type {const} */ (["view", "multi", "color", "hypothesis"])) {
     const row = r.auxRows[name];
     const off = name !== mode;
     if (off && row.contains(document.activeElement)) owners[name].focus({ preventScroll: true });
@@ -224,6 +230,7 @@ export const drawControls = (r, v, keys) => {
   r.guideMode.textContent = v.guideMode;
   r.colorBtn.setAttribute("aria-pressed", v.colorPressed);
   r.viewBtn.setAttribute("aria-pressed", v.viewPressed);
+  r.hypothesisBtn.setAttribute("aria-pressed", v.hypothesisPressed);
   r.pickBtn.setAttribute("aria-pressed", v.pickPressed);
   showAux(r, v.aux);
   setSegmented(r.viewKind, v.viewKind);
@@ -284,6 +291,7 @@ export const drawActions = (r, v) => {
   r.hintBtn.disabled = v.hintDisabled;
   r.stepBtn.disabled = v.stepDisabled;
   r.colorBtn.disabled = r.pickBtn.disabled = v.colorDisabled;
+  r.hypothesisBtn.disabled = v.hypothesisDisabled;
   r.colorChips.forEach((chip, k) => {
     chip.disabled = v.colorChips[k].disabled;
     chip.setAttribute("aria-label", v.colorChips[k].label);

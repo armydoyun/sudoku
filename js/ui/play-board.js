@@ -36,6 +36,7 @@ export const candidateCells = (shown, bits) => shown.flatMap((mask, i) => (mask 
  *   selection: ReadonlySet<number>,
  *   head: number,
  *   errors: ReadonlySet<number>,
+ *   hypothesis?: ReadonlySet<number>,
  *   shown: number[],
  *   carried: ReadonlyMap<number, number>,
  *   inspected: number,
@@ -47,6 +48,7 @@ export const candidateCells = (shown, bits) => shown.flatMap((mask, i) => (mask 
  *   isGhosted: (cell: number) => boolean,
  * }} BoardFrame
  * shown: 지금 화면에 보이는 메모(칸마다 비트, core displayedNotes) · carried: 힌트 앞 단계가 지운 후보(칸 → 비트)
+ * · hypothesis: 가설 기준점과 달라진 칸(core hypothesisCells)
  * · inspected: 후보 위치 보기로 강조한 숫자 비트 · inspectedCount: 후보 개수 필터(보이는 후보가 그 수인 칸만 강조) · focused: 숫자 보기로 강조한 숫자 · hinting: 힌트를 보는 중(판의 tabindex를 거둔다)
  */
 
@@ -65,7 +67,7 @@ export const candidateCells = (shown, bits) => shown.flatMap((mask, i) => (mask 
  *   label: string,
  *   selected: boolean,
  *   tabIndex: 0 | -1,
- *   classes: Record<"is-given" | "has-mark" | "has-notes" | "has-auto-notes" | "is-selected" | "is-head" | "is-peer" | "is-same" | "is-digit-focus" | "is-error" | "is-ghosted", boolean>,
+ *   classes: Record<"is-given" | "has-mark" | "has-notes" | "has-auto-notes" | "is-selected" | "is-head" | "is-peer" | "is-same" | "is-digit-focus" | "is-error" | "is-hypothesis" | "is-ghosted", boolean>,
  * }} CellView
  */
 
@@ -106,6 +108,7 @@ export const projectBoard = (g, f) => {
       label:
         `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열, ${d ? d : "빈칸"}${given ? ", 주어진 숫자" : ""}` +
         `${notes.length ? `, ${automatic ? "자동 후보" : "메모"} ${notes.join(" ")}` : defined && !g.notes[i] ? ", 메모 비움" : ""}` +
+        `${f.hypothesis?.has(i) ? ", 가설" : ""}` +
         `${lit & shown[i] ? `, 강조 후보 ${noteDigits(lit & shown[i]).join(" ")}` : ""}` +
         `${errors.has(i) ? ", 실수" : ""}` +
         `${mark ? `, 색 ${mark}` : ""}${focused && d === focused ? ", 강조" : ""}${multi && isHead ? ", 기준 셀" : ""}`,
@@ -123,6 +126,7 @@ export const projectBoard = (g, f) => {
         "is-same": f.highlightSame && selValue !== 0 && d === selValue && !selected,
         "is-digit-focus": focused !== 0 && d === focused,
         "is-error": errors.has(i),
+        "is-hypothesis": Boolean(f.hypothesis?.has(i)),
         "is-ghosted": f.isGhosted(i),
       },
     };
@@ -173,6 +177,7 @@ export const drawCell = (cell, v) => {
     "is-same",
     "is-digit-focus",
     "is-error",
+    "is-hypothesis",
     "is-ghosted",
   ]))
     cell.classList.toggle(name, v.classes[name]);

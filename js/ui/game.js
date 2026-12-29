@@ -16,12 +16,16 @@ import {
   COLORS,
   clearCells,
   digitCells,
+  discardHypothesis,
   displayedNotes,
   emptyCount,
+  endHypothesis,
   errorCells,
   fillNotes,
   createGame,
   hasProgress,
+  hypothesisCells,
+  hypothesisChanged,
   isComplete,
   noteDigits,
   noteRevision,
@@ -31,6 +35,7 @@ import {
   noteTargets,
   redo,
   serializeGame,
+  startHypothesis,
   undo,
 } from "../core/game.js";
 import { formatTime } from "../core/time.js";
@@ -198,6 +203,7 @@ export const mountGame = ({
   const hintSession = createHintSession();
   const hintBtn = /** @type {HTMLButtonElement} */ ($("hint"));
   const stepBtn = /** @type {HTMLButtonElement} */ ($("hint-step"));
+  const hypothesisBtn = /** @type {HTMLButtonElement} */ ($("hypothesis"));
   const hintText = $("hint-text");
   const hintFeedback = $("hint-feedback");
   const headerShare = /** @type {HTMLButtonElement} */ ($("share-game"));
@@ -700,6 +706,23 @@ export const mountGame = ({
   );
   playControls.append(undoBtn, redoBtn, noteBtn, multiBtn, colorBtn, viewBtn);
   $("multi-tools").append(rowBtn, colBtn, boxBtn, allBtn, removeBtn);
+  const commitBtn = button({
+    id: "hypothesis-commit",
+    label: "확정",
+    icon: "check",
+    size: "s",
+    title: "넣은 것을 그대로 두고 가설을 끝내요",
+    onClick: () => commitHypothesis(),
+  });
+  const discardBtn = button({
+    id: "hypothesis-discard",
+    label: "버리기",
+    icon: "trash",
+    size: "s",
+    title: "가설을 시작한 때로 돌아가요. 되돌리기 한 번이면 돌아와요",
+    onClick: () => dropHypothesis(),
+  });
+  $("hypothesis-tools").append(commitBtn, discardBtn);
 
   /**
    * 컨트롤 표현(js/ui/play-controls.js): 위 컨트롤을 만들고 명령을 잇는 것은 이 파일이고, 지금 상태에서의 눌림·꺼짐·이름·글은 거기서 정한다.
@@ -710,10 +733,16 @@ export const mountGame = ({
     multiBtn,
     colorBtn,
     viewBtn,
+    hypothesisBtn,
     viewKind,
     pickBtn,
     toolsBtn,
-    auxRows: { view: $("view-tools"), multi: $("multi-tools"), color: $("color-tools") },
+    auxRows: {
+      view: $("view-tools"),
+      multi: $("multi-tools"),
+      color: $("color-tools"),
+      hypothesis: $("hypothesis-tools"),
+    },
     guideMode: $("key-guide-mode"),
     candidateTools: $("candidate-tools"),
     candidateMultiBtn,
@@ -750,6 +779,7 @@ export const mountGame = ({
       [stepBtn, "NEXT_STEP"],
       [colorBtn, "COLOR"],
       [viewBtn, "CANDIDATE_MAP"],
+      [hypothesisBtn, "HYPOTHESIS"],
       [toolsBtn, "TOOLS"],
     ],
   });
@@ -819,6 +849,7 @@ export const mountGame = ({
       head,
       // 편집 중에는 늘 겹치는 숫자를 보인다(정답을 모르므로 "정답과 다른 숫자"는 없다)
       errors: errorCells(g, editing ? "conflicts" : settings.mistakes),
+      hypothesis: hypothesisCells(g),
       shown,
       carried: carriedEliminations(),
       inspected,
@@ -879,6 +910,7 @@ export const mountGame = ({
       hinting: Boolean(hintSession.shown),
       editing,
       eliminates: eliminates(),
+      hypothesis: Boolean(g.hypothesis),
       finding: hintSession.finding,
       noteKey: n => noteKeyState(g, n, shown),
     });
@@ -1022,6 +1054,7 @@ export const mountGame = ({
     if (!game) return;
     playClock.stop();
     finished = true;
+    endHypothesis(game);
     nav.clearSelection();
     gesture.stopDrag();
     render();
@@ -1751,6 +1784,74 @@ export const mountGame = ({
     render();
   };
 
+  /** 판 아래 알림 줄과 화면 읽기에 같은 글을 @param {string} text */
+  const notify = text => {
+    hintFeedback.textContent = text;
+    announce(text);
+  };
+
+  /** 낮은 한 열 화면(320×568 등)에서는 보조 줄과 알림 줄이 화면 아래에 걸린다 → 끝까지 보일 만큼만 굴린다 */
+  const revealEnd = () => {
+    if (matchMedia("(max-width: 680px)").matches) hintFeedback.scrollIntoView({ block: "nearest" });
+  };
+
+  /**
+   * "가설" 버튼·키. 꺼져 있으면 지금 판을 기준점으로 시작한다. 켜져 있을 때 다시 누르면:
+   * 기준점과 같으면 그대로 끝내고, 달라졌으면 끝내는 방법을 대신 정하지 않는다 — 보조 줄을 가린 모드(보기·다중 선택·색칠)를 끄고
+   * "확정"에 초점을 두어 고르게 한다
+   */
+  const toggleHypothesis = () => {
+    if (!game || game.practice || editing || paused || finished || hintSession.shown) return;
+    if (startHypothesis(game)) {
+      saveGame(game);
+      render();
+      notify(
+        getSettings().mistakeLimit
+          ? "가설을 시작했어요. 가설 중 오답도 실수로 셉니다."
+          : "가설을 시작했어요. 바꾼 숫자와 메모는 색이 달라요."
+      );
+      revealEnd();
+      return;
+    }
+    if (!hypothesisChanged(game)) {
+      endHypothesis(game);
+      saveGame(game);
+      render();
+      notify("바뀐 것이 없어 가설을 끝냈어요.");
+      return;
+    }
+    if (colorMode()) nav.setColorMode(false);
+    if (nav.viewing) nav.closeView();
+    if (nav.multi) nav.collapse();
+    gesture.stopDrag();
+    render();
+    commitBtn.focus({ preventScroll: true });
+    notify("가설 중이에요. ‘확정’이나 ‘버리기’로 끝내요.");
+    revealEnd();
+  };
+
+  /** 가설 확정: 판은 그대로 두고 끝낸다(되돌리기 기록도 그대로) */
+  const commitHypothesis = () => {
+    if (!game?.hypothesis || paused || finished || hintSession.shown) return;
+    endHypothesis(game);
+    saveGame(game);
+    render();
+    notify("가설을 확정했어요.");
+  };
+
+  /** 가설 버리기: 시작한 때의 숫자·메모·색으로 돌아가고 끝낸다(되돌리기 한 번으로 복구) */
+  const dropHypothesis = () => {
+    if (!game?.hypothesis || paused || finished || hintSession.shown) return;
+    const text = discardHypothesis(game)
+      ? "가설을 버렸어요. 되돌리기 한 번이면 가설에서 넣은 것이 돌아와요."
+      : "가설을 끝냈어요. 바뀐 것은 없어요.";
+    clearHint(text);
+    saveGame(game);
+    render();
+    announce(text);
+  };
+
+  hypothesisBtn.addEventListener("click", toggleHypothesis);
   hintBtn.addEventListener("click", () => hintForward("digit"));
   stepBtn.addEventListener("click", () => hintForward("step"));
 
@@ -1943,6 +2044,7 @@ export const mountGame = ({
     else if (action === "FILL") doFill(e.shiftKey);
     else if (action === "COLOR") setColorMode(!colorMode());
     else if (action === "CANDIDATE_MAP") toggleCandidateView();
+    else if (action === "HYPOTHESIS") toggleHypothesis();
     else if (action === "TOOLS") openTools();
     else if (moving && !hintSession.shown) move(action, e.shiftKey);
     else return;
@@ -2047,6 +2149,7 @@ export const mountGame = ({
         /** @type {HTMLElement} */ (key.querySelector(".btn-meta")).textContent = "";
       }
       showAux(controlRefs, null);
+      hypothesisBtn.setAttribute("aria-pressed", "false");
       for (const b of [
         ...padKeys,
         eraseKey,
@@ -2067,6 +2170,7 @@ export const mountGame = ({
         ...candidateCountBtns,
         candidateSelectBtn,
         viewBtn,
+        hypothesisBtn,
         pickBtn,
         toolsBtn,
         colorBtn,
@@ -2219,10 +2323,7 @@ export const mountGame = ({
     },
     refresh: render,
     /** 판 아래 알림 줄에 짧은 글(공유했어요 등) */
-    notify(/** @type {string} */ text) {
-      hintFeedback.textContent = text;
-      announce(text);
-    },
+    notify,
     /** 결과 카드의 공유 버튼 */
     onShareResult(/** @type {() => void} */ fn) {
       $("result-share").addEventListener("click", fn);

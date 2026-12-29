@@ -24,7 +24,7 @@ export { displayedNotes, legalCandidates, logicalCandidates, noteDigits, noteRev
  *   autoClear: 메모 자동 정리 — 지금 판에서 불가능한 메모를 가린다(지우지 않는다). 기본 켬
  *   autoCandidates: 자동 후보 보기 — 아직 메모하지 않은 빈칸에 가능한 후보를 보인다. 기본 끔
  */
-/** @typedef {{ board: number[], notes: number[], noteDefined: number[], colors: number[] }} Checkpoint */
+/** @typedef {{ board: number[], notes: number[], noteDefined: number[], colors: number[] }} Checkpoint 판 한 벌(체크포인트·가설 기준점이 같은 모양) */
 /** @typedef {"value" | "note" | "color"} ViewMode 입력 모드: 숫자 · 메모 · 색칠 */
 /**
  * 판을 다시 열 때 되돌릴 탐색 맥락(설계 §4-1 PlayViewState). 판 기록이 아니다 — 바꿔도 되돌리기 기록·저장 형식(v4)은 그대로다.
@@ -65,6 +65,7 @@ export { displayedNotes, legalCandidates, logicalCandidates, noteDigits, noteRev
  *   daily: string | null,
  *   colors: number[],
  *   checkpoint?: Checkpoint,
+ *   hypothesis?: Checkpoint,
  *   custom: boolean,
  *   practice: string | null,
  *   practiceCandidates: number[] | null,
@@ -91,6 +92,7 @@ export { displayedNotes, legalCandidates, logicalCandidates, noteDigits, noteRev
  *   pinned: 보관함 맨 위에 고정했는가(S08 4-4). 완료 즐겨찾기와는 별개
  *   kept: 사용자가 "보관하고 메뉴로"로 직접 보관했는가(4-3). 진행 흔적이 없어도 다른 판을 열 때 버리지 않는다
  *   colors: 칸마다 색칠(0 없음, 1~COLORS)
+ *   hypothesis: 가설을 시작한 때의 판(기준점). 있으면 가설 중이다. 체크포인트와 따로 둔다
  */
 
 /** 칸 색칠에 쓸 수 있는 색 수(1~COLORS) */
@@ -495,38 +497,93 @@ const swap = (game, from, to) => {
   return last[0][0];
 };
 
-/** @param {Game} game */
-export const saveCheckpoint = game => {
-  game.checkpoint = {
-    board: [...game.board],
-    notes: [...game.notes],
-    noteDefined: [...game.noteDefined],
-    colors: [...game.colors],
-  };
-};
+/** 판 한 벌의 복사본(Game도 그대로 받는다) @param {Checkpoint} from @returns {Checkpoint} */
+const snapshotOf = from => ({
+  board: [...from.board],
+  notes: [...from.notes],
+  noteDefined: [...from.noteDefined],
+  colors: [...from.colors],
+});
 
-/** 체크포인트 복원은 한 조작이다. 시간·실수·힌트 횟수는 계속 누적한다. @param {Game} game */
-export const restoreCheckpoint = game => {
-  const checkpoint = game.checkpoint;
-  if (!checkpoint) return false;
+/** 담아 둔 판과 지금 판의 차이(되돌리기 기록의 모양) @param {Game} game @param {Checkpoint} from @returns {Change[]} */
+const changesFrom = (game, from) => {
   /** @type {Change[]} */
   const changes = [];
   for (let i = 0; i < CELLS; i++) {
     if (
-      game.board[i] !== checkpoint.board[i] ||
-      game.notes[i] !== checkpoint.notes[i] ||
-      game.noteDefined[i] !== checkpoint.noteDefined[i]
+      game.board[i] !== from.board[i] ||
+      game.notes[i] !== from.notes[i] ||
+      game.noteDefined[i] !== from.noteDefined[i]
     )
       changes.push([i, game.board[i], game.notes[i], game.noteDefined[i]]);
-    if (game.colors[i] !== checkpoint.colors[i]) changes.push([i, game.colors[i]]);
+    if (game.colors[i] !== from.colors[i]) changes.push([i, game.colors[i]]);
   }
+  return changes;
+};
+
+/** 담아 둔 판으로 돌아간다(한 조작) @param {Game} game @param {Checkpoint} to @returns {boolean} 바뀌었는가 */
+const returnTo = (game, to) => {
+  const changes = changesFrom(game, to);
   if (!changes.length) return false;
-  game.board = [...checkpoint.board];
-  game.notes = [...checkpoint.notes];
-  game.noteDefined = [...checkpoint.noteDefined];
-  game.colors = [...checkpoint.colors];
+  Object.assign(game, snapshotOf(to));
   commit(game, changes);
   return true;
+};
+
+/** @param {Game} game */
+export const saveCheckpoint = game => {
+  game.checkpoint = snapshotOf(game);
+};
+
+/** 체크포인트 복원은 한 조작이다. 시간·실수·힌트 횟수는 계속 누적한다. @param {Game} game */
+export const restoreCheckpoint = game => (game.checkpoint ? returnTo(game, game.checkpoint) : false);
+
+// ---- 가설(설계 8-04의 단일 분기) ----
+// 시작할 때의 판만 기준점으로 담아 두고, 무엇이 가설인가는 늘 지금 판과 견주어 구한다 → 되돌리기·다시 하기·체크포인트는 그대로다.
+
+/**
+ * 가설을 시작한다: 지금 숫자·메모·색이 기준점이다. 해법 연습 판이거나 이미 가설 중이면 아무것도 하지 않는다
+ * @param {Game} game @returns {boolean} 시작했는가
+ */
+export const startHypothesis = game => {
+  if (game.practice || game.hypothesis) return false;
+  game.hypothesis = snapshotOf(game);
+  return true;
+};
+
+/** 가설을 끝내고 판은 그대로 둔다(확정·완료) @param {Game} game */
+export const endHypothesis = game => {
+  delete game.hypothesis;
+};
+
+/**
+ * 가설을 버린다: 기준점으로 되돌리고(한 조작 — 되돌리기 한 번이면 가설에서 넣은 것이 돌아온다) 끝낸다. 시간·실수·힌트 횟수는 그대로
+ * @param {Game} game @returns {boolean} 판이 바뀌었는가
+ */
+export const discardHypothesis = game => {
+  const base = game.hypothesis;
+  if (!base) return false;
+  endHypothesis(game);
+  return returnTo(game, base);
+};
+
+/** 가설 중에 기준점과 달라진 것이 있는가(숫자·메모·색) @param {Game} game */
+export const hypothesisChanged = game => Boolean(game.hypothesis && changesFrom(game, game.hypothesis).length);
+
+/**
+ * 가설로 보일 칸: 숫자가 기준점과 다르거나, 빈칸의 메모가 기준점과 다른 칸. 숫자 밑에 숨은 메모와 색칠만 다른 칸은 세지 않는다
+ * @param {Game} game @returns {Set<number>} 가설 중이 아니면 빈 집합
+ */
+export const hypothesisCells = game => {
+  const base = game.hypothesis;
+  if (!base) return new Set();
+  return new Set(
+    game.board.flatMap((d, i) =>
+      d !== base.board[i] || (!d && (game.notes[i] !== base.notes[i] || game.noteDefined[i] !== base.noteDefined[i]))
+        ? [i]
+        : []
+    )
+  );
 };
 
 /** @param {Game} game */
@@ -551,7 +608,7 @@ export const KEEP_ELAPSED_MS = 30_000;
 
 /**
  * 진행 흔적이 있는 판인가: 받은 링크를 바로 열지, 처음부터 다시 하기 전에 확인할지 정한다(설계 §4-2). 보관 여부는 worthKeeping.
- * 되돌리기 기록·색칠·체크포인트, 힌트를 본 판, 30초 이상 들여다본 판, 기록이 없어도 판·메모가 처음과 다른 판(손상·정리된 기록 보호).
+ * 되돌리기 기록·색칠·체크포인트·가설, 힌트를 본 판, 30초 이상 들여다본 판, 기록이 없어도 판·메모가 처음과 다른 판(손상·정리된 기록 보호).
  * 연속 완료를 끊을지는 hasMoves가 따로 정한다(시간·힌트·색칠만으로는 끊지 않는다)
  * @param {Game} game
  */
@@ -560,6 +617,7 @@ export const hasProgress = game =>
   game.future.length > 0 ||
   game.colors.some(Boolean) ||
   Boolean(game.checkpoint) ||
+  Boolean(game.hypothesis) ||
   game.hints > 0 ||
   game.elapsed >= KEEP_ELAPSED_MS ||
   game.board.some((d, i) => d !== game.puzzle[i]) ||
@@ -606,6 +664,9 @@ export const errorCells = (game, mode) => {
   return new Set([...conflicts(game.board)].filter(i => game.puzzle[i] === 0));
 };
 
+/** 판 한 벌의 저장 모양(체크포인트·가설 기준점) @param {Checkpoint} snapshot */
+const serializeSnapshot = snapshot => ({ ...snapshot, noteDefined: snapshot.noteDefined.join("") });
+
 /**
  * 저장용 객체. 퍼즐을 함께 저장한다 → 복원할 때 다시 만들지 않는다(정답은 백트래킹으로 바로 구한다)
  * @param {Game} game
@@ -627,7 +688,8 @@ export const serializeGame = game => ({
   daily: game.daily,
   colors: game.colors.join(""),
   custom: game.custom,
-  ...(game.checkpoint ? { checkpoint: { ...game.checkpoint, noteDefined: game.checkpoint.noteDefined.join("") } } : {}),
+  ...(game.checkpoint ? { checkpoint: serializeSnapshot(game.checkpoint) } : {}),
+  ...(game.hypothesis ? { hypothesis: serializeSnapshot(game.hypothesis) } : {}),
   ...(game.practice ? { practice: game.practice } : {}),
   ...(game.practiceCandidates ? { practiceCandidates: game.practiceCandidates.slice() } : {}),
   ...(game.attemptId ? { attemptId: game.attemptId } : {}),
@@ -733,7 +795,7 @@ export const practiceStartNotes = (game, scene = practiceScene(game)) =>
   scene && (scene.step.eliminations.length || game.practiceCandidates) ? scene.cands : null;
 
 /**
- * 같은 판을 처음부터 다시 푼다: 판·메모·색·되돌리기 기록·탐색 맥락·시간·실수·힌트 수를 처음으로.
+ * 같은 판을 처음부터 다시 푼다: 판·메모·색·되돌리기 기록·체크포인트·가설·탐색 맥락·시간·실수·힌트 수를 처음으로.
  * 일반 판은 모든 칸을 아직 메모하지 않은 칸으로, 해법 연습은 시작 후보 메모로 돌린다
  * @param {Game} game
  */
@@ -746,6 +808,7 @@ export const restartGame = game => {
   game.history = [];
   game.future = [];
   delete game.checkpoint;
+  delete game.hypothesis;
   delete game.view;
   game.elapsed = 0;
   game.mistakes = 0;
@@ -848,22 +911,26 @@ export const restoreGame = (raw, difficulties) => {
   game.hints = Number.isInteger(r.hints) && r.hints > 0 ? r.hints : 0;
   if (typeof r.colors === "string" && new RegExp(`^[0-${COLORS}]{81}$`).test(r.colors))
     game.colors = [...r.colors].map(Number);
-  const snapshot = r.checkpoint;
-  const marks = snapshot && noteSet(snapshot.notes, snapshot.noteDefined);
-  if (
-    marks &&
-    Array.isArray(snapshot.board) &&
-    snapshot.board.length === CELLS &&
-    snapshot.board.every(
-      (/** @type {unknown} */ d, /** @type {number} */ i) => isDigit(d) && (!puzzle[i] || d === puzzle[i])
-    ) &&
-    snapshot.notes.every((/** @type {number} */ mask, /** @type {number} */ i) => !puzzle[i] || mask === 0) &&
-    Array.isArray(snapshot.colors) &&
-    snapshot.colors.length === CELLS &&
-    snapshot.colors.every(isColor)
-  ) {
-    game.checkpoint = { board: [...snapshot.board], ...marks, colors: [...snapshot.colors] };
-  }
+  /** 체크포인트·가설 기준점: 모양이 틀리면 그것만 버린다(판은 그대로 연다) @param {any} raw @returns {Checkpoint | null} */
+  const snapshot = raw => {
+    const marks = raw && noteSet(raw.notes, raw.noteDefined);
+    const valid =
+      marks &&
+      Array.isArray(raw.board) &&
+      raw.board.length === CELLS &&
+      raw.board.every(
+        (/** @type {unknown} */ d, /** @type {number} */ i) => isDigit(d) && (!puzzle[i] || d === puzzle[i])
+      ) &&
+      raw.notes.every((/** @type {number} */ mask, /** @type {number} */ i) => !puzzle[i] || mask === 0) &&
+      Array.isArray(raw.colors) &&
+      raw.colors.length === CELLS &&
+      raw.colors.every(isColor);
+    return valid ? { board: [...raw.board], ...marks, colors: [...raw.colors] } : null;
+  };
+  const checkpoint = snapshot(r.checkpoint);
+  if (checkpoint) game.checkpoint = checkpoint;
+  const hypothesis = practice ? null : snapshot(r.hypothesis);
+  if (hypothesis) game.hypothesis = hypothesis;
   if (typeof r.attemptId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(r.attemptId)) game.attemptId = r.attemptId;
   const view = normalizeView(r.view);
   if (view) game.view = view;
@@ -874,7 +941,7 @@ export const restoreGame = (raw, difficulties) => {
 };
 
 /**
- * restoreGame이 모양이 틀려 버린 부분(메모·작성 여부·되돌리기 기록·체크포인트·색·시도 ID). 다 읽었으면 빈 목록.
+ * restoreGame이 모양이 틀려 버린 부분(메모·작성 여부·되돌리기 기록·체크포인트·가설·색·시도 ID). 다 읽었으면 빈 목록.
  * 판은 읽을 수 있는 부분으로 이어지지만, 저장 계층은 원문을 덮어쓰기 전에 따로 남긴다(DC-08).
  * 탐색 맥락(view)은 세지 않는다 — 진행이 아니라 화면 상태라, 틀린 부분은 기본값으로 이어 간다(S05)
  * @param {unknown} raw restoreGame에 준 값
@@ -891,6 +958,7 @@ export const restoreDropped = (raw, game) => {
   for (const key of /** @type {const} */ (["history", "future"]))
     if (r[key] !== undefined && (!Array.isArray(r[key]) || r[key].length !== game[key].length)) out.push(key);
   if (r.checkpoint != null && !game.checkpoint) out.push("checkpoint");
+  if (r.hypothesis != null && !game.hypothesis) out.push("hypothesis");
   if (r.colors !== undefined && !(typeof r.colors === "string" && game.colors.join("") === r.colors))
     out.push("colors");
   if (r.attemptId !== undefined && r.attemptId !== game.attemptId) out.push("attemptId");

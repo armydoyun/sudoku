@@ -1393,6 +1393,8 @@ test("키 동작(AICO-04D): 기본 키 배치의 모든 동작이 판에서 처�
     },
     COLOR: () => handled("KeyK"),
     CANDIDATE_MAP: () => handled("KeyV"),
+    // 바뀐 것이 없으면 다시 눌러 끝난다
+    HYPOTHESIS: () => handled("KeyI"),
     TOOLS: async () => {
       assert.equal(await page.locator("#play-tools").evaluate(d => d.open), true);
       await page.keyboard.press("Escape");
@@ -1407,7 +1409,7 @@ test("키 동작(AICO-04D): 기본 키 배치의 모든 동작이 판에서 처�
   };
   // 키 설정 창·키 안내가 보여 주는 동작 목록 그대로(js/input/keymap.js ACTIONS)
   const ids = ACTIONS.map(a => a.id);
-  assert.equal(ids.length, 18);
+  assert.equal(ids.length, 19);
   for (const id of ids) {
     await handled(DEFAULT_KEYMAP[id][0]);
     await restore[id]?.();

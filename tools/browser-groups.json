@@ -3,6 +3,7 @@
     "convenience.test.mjs",
     "cycle.test.mjs",
     "home.test.mjs",
+    "hypothesis.test.mjs",
     "lifecycle.test.mjs",
     "pages.test.mjs",
     "play-controls.test.mjs",

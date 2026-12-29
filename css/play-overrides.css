@@ -352,11 +352,7 @@ body.is-editing :is(.share-game, .game-menu) {
   }
 
   .hint-buttons {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .hint-buttons > #open-play-tools {
-    grid-column: auto;
+    grid-template-columns: repeat(2, minmax(0, 1.2fr)) minmax(0, 1fr) minmax(0, 1.2fr);
   }
 
   .pad .pad-key,

@@ -11,18 +11,10 @@
   gap: var(--space-1);
 }
 
-/* 오른쪽 열에서는 두 칸씩이라 풀이 도구가 한 줄을 쓴다. 좁은 화면은 세 버튼이 한 줄 */
-.hint-buttons > #open-play-tools {
-  grid-column: 1 / -1;
-}
-
+/* 오른쪽 열에서는 두 칸씩 두 줄. 좁은 화면은 네 버튼이 한 줄이고 이름이 짧은 "가설"이 폭을 양보한다 */
 @media (max-width: 680px) {
   .hint-buttons {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .hint-buttons > #open-play-tools {
-    grid-column: auto;
+    grid-template-columns: repeat(2, minmax(0, 1.2fr)) minmax(0, 1fr) minmax(0, 1.2fr);
   }
 }
 

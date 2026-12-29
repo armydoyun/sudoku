@@ -152,6 +152,11 @@
   font-weight: 800;
 }
 
+/* 가설에서 바뀐 칸(js/core/game.js hypothesisCells): 숫자·메모를 가설 색으로. 오답은 오답 색이 먼저다 */
+.cell.is-hypothesis {
+  --cell-entry: var(--cell-hypothesis);
+}
+
 /* 후보 위치 보기 모드: 이미 놓인 숫자는 옅게 눌러 후보 메모가 또렷하게 드러나게 한다 */
 .board.is-candidate-view .cell:not(.has-notes):not(.has-auto-notes):not(.is-error) {
   color: color-mix(in srgb, var(--cell-entry) 45%, transparent);
@@ -230,6 +235,10 @@
   z-index: -1;
   border-radius: var(--radius-s);
   background: var(--accent);
+}
+
+.cell.is-digit-focus.is-hypothesis::before {
+  background: var(--cell-hypothesis);
 }
 
 .cell.is-digit-focus.is-error::before {
@@ -441,7 +450,7 @@
   background-image: linear-gradient(var(--chip-mark), var(--chip-mark));
 }
 
-/* 도구 [되돌리기 · 다시 하기 / 메모 · 다중 선택 / 색칠 · 보기]와 힌트 [다음 숫자 · 다음 한 수 / 풀이 도구].
+/* 도구 [되돌리기 · 다시 하기 / 메모 · 다중 선택 / 색칠 · 보기]와 힌트 [다음 숫자 · 다음 한 수 / 가설 · 풀이 도구].
    오른쪽 열에서는 [아이콘 이름 키캡] 두 칸씩, 좁은 화면에서는 아이콘 위·이름 아래로 쌓아 한 줄(아래 "쌓은 버튼") */
 .play-controls {
   display: grid;
@@ -507,8 +516,12 @@
   grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr);
 }
 
-/* 같은 색 선택 하나뿐이라 줄 전체를 쓰고 이름을 옆에 둔다 */
-#color-tools .btn {
+#hypothesis-tools {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* 버튼이 한둘뿐이라 줄 전체를 나눠 쓰고 이름을 옆에 둔다 */
+:is(#color-tools, #hypothesis-tools) .btn {
   --btn-flow: row;
   --btn-gap: var(--space-2);
 }
@@ -762,6 +775,15 @@ body[data-pad="hide"] :is(.key-guide, .strip-slot) {
   border-radius: var(--radius-s);
   font-weight: 800;
   opacity: 1;
+}
+
+/* 가설에서 바뀐 메모. 같은 숫자 강조는 굵기로, 강조 후보는 조각의 색으로 가설임을 함께 보인다 */
+.has-notes.is-hypothesis .note:not(.is-inspected, .is-gone) {
+  color: var(--cell-hypothesis);
+}
+
+.has-notes.is-hypothesis .note.is-inspected {
+  background: var(--cell-hypothesis);
 }
 
 /* 만드는 중 카드: 판 위에 뜬다. .board-wrap.is-loading일 때만 보인다 */

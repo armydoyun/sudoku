@@ -30,6 +30,7 @@ const input = (g, over = {}) => ({
   hinting: false,
   editing: false,
   eliminates: false,
+  hypothesis: false,
   finding: null,
   noteKey: n => ({ pressed: "false", label: `메모키 ${n}` }),
   ...over,
@@ -340,4 +341,29 @@ test("후보 개수 필터: 숫자 버튼의 칸 수가 필터를 따르고 토�
   assert.deepEqual(view(3).candidateCountPressed, ["false", "true"]);
   assert.equal(view(3).digits[2].meta, "1칸");
   assert.equal(view(3).digits[0].pressed, "false", "고르지 않은 숫자는 눌림이 아니다");
+});
+
+test("가설: 눌림은 다른 모드와 무관하게 보이고, 보조 줄은 보기·다중 선택·색칠 다음이며 모드 없는 다중 선택보다 먼저다", () => {
+  const g = createGame(4242, "medium");
+  const on = (/** @type {Partial<Input>} */ over = {}) => controlsView(input(g, { hypothesis: true, ...over }));
+  assert.equal(on().aux, "hypothesis");
+  assert.equal(on({ selection: new Set([1, 2]) }).aux, "hypothesis", "모드 없이 여러 칸");
+  assert.equal(on({ viewing: true }).aux, "view");
+  assert.equal(on({ multiMode: true }).aux, "multi");
+  assert.equal(on({ colorMode: true }).aux, "color");
+  assert.equal(on({ colorMode: true, multiMode: true }).aux, "multi");
+  for (const over of [{ hinting: true }, { locked: true }]) assert.equal(on(over).aux, null);
+  for (const over of [{}, { viewing: true }, { multiMode: true }, { colorMode: true }, { hinting: true }])
+    assert.equal(on(over).hypothesisPressed, "true", JSON.stringify(over));
+  assert.equal(controlsView(input(g)).hypothesisPressed, "false");
+  assert.equal(controlsView(input(g)).aux, null);
+});
+
+test("가설 버튼은 힌트·일시정지·결과·직접 입력·해법 연습에서 꺼진다", () => {
+  const g = createGame(4242, "medium");
+  assert.equal(controlsView(input(g)).hypothesisDisabled, false);
+  for (const over of [{ hinting: true }, { locked: true }, { editing: true }])
+    assert.equal(controlsView(input(g, over)).hypothesisDisabled, true, JSON.stringify(over));
+  const practice = createGame(4242, "medium", { ...g, practice: "naked-single" });
+  assert.equal(controlsView(input(practice)).hypothesisDisabled, true);
 });
