@@ -14,6 +14,7 @@ import { createGame, hasProgress, place, restartGame, restoreGame, serializeGame
 import { createPractice } from "../../js/core/practice.js";
 import { normalizeHistory } from "../../js/core/ledger.js";
 import { normalizeRecords } from "../../js/core/records.js";
+import { newSession } from "../../js/core/quiz-session.js";
 import { LEVELS } from "../../js/core/difficulty.js";
 import { TUTORIAL } from "../../js/core/tutorial.js";
 
@@ -577,6 +578,28 @@ test("미저장 백업: 저장하지 못한 현재 판·연습 판·설정은 �
   );
   assert.equal(/** @type {{ scheme: string }} */ (data[KEYS.settings]).scheme, "dark");
   assert.equal(area.data.size, 0, "저장소에는 쓰지 않는다");
+});
+
+test("미저장 백업: 저장하지 못한 퀴즈 라운드도 메모리 값으로 담고, 저장된 뒤에는 저장소의 값을 그대로 둔다", async () => {
+  const before = newSession("round-1", "basic", 4242);
+  const area = shared({ [KEYS.quiz]: before });
+  const { session, store } = openTab(area);
+  const answered = { ...newSession("round-1", "basic", 4242), index: 1 };
+  area.failing = true;
+  session.saveQuiz(answered);
+  await flush();
+  /** @type {Record<string, unknown>} */
+  const data = { [KEYS.quiz]: stored(area, KEYS.quiz) };
+  session.overlayBackup(data);
+  assert.equal(data[KEYS.quiz], answered, "이 탭의 마지막 답까지");
+  assert.deepEqual(stored(area, KEYS.quiz), before, "저장소에는 쓰지 않는다");
+
+  area.failing = false;
+  assert.equal(await store.retry(), true);
+  const kept = stored(area, KEYS.quiz);
+  const after = { [KEYS.quiz]: kept };
+  session.overlayBackup(after);
+  assert.equal(after[KEYS.quiz], kept);
 });
 
 test("다시 열기 직전(leave): 판·설정을 더 쓰지 않고 다른 탭의 변경도 읽지 않는다", async () => {

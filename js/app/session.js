@@ -751,7 +751,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
   };
 
   /**
-   * 백업 파일에 저장소의 값 대신 담을 것: 읽지 못한 현재 판은 보관함 원소로, 저장하지 못하고 메모리에만 있는 값(설정·현재 칸·연습 칸)은
+   * 백업 파일에 저장소의 값 대신 담을 것: 읽지 못한 현재 판은 보관함 원소로, 저장하지 못하고 메모리에만 있는 값(설정·현재 칸·퀴즈·연습 칸)은
    * 그 값으로, 끝내지 못한 완료는 같은 계획(preserve=false)으로 이 데이터 안에서만 재생한다(탭을 닫기 전에 받아 둘 수 있게)
    * @param {Record<string, unknown>} data 저장소에서 읽은 백업 데이터(이것만 바꾼다)
    */
@@ -766,7 +766,7 @@ export const createSession = ({ store, persistence, slots, completion }) => {
     }
     if (store.pending(KEYS.settings)) data[KEYS.settings] = settings;
     if (store.pending(KEYS.current) && saved) data[KEYS.current] = serializeGame(saved);
-    if (store.kind === "idb" && store.pending(KEYS.quiz)) data[KEYS.quiz] = quiz;
+    if (store.pending(KEYS.quiz)) data[KEYS.quiz] = quiz;
     const overlayRead = (/** @type {string} */ key) => parseStored(JSON.stringify(data[key]) ?? null);
     for (const [key, g] of pendingPractice)
       if (store.pending(key)) data[key] = slotValue(g, store.kind === "idb" ? overlayRead : undefined);
