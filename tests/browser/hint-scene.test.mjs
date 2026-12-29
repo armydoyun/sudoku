@@ -708,6 +708,9 @@ const openHintFixture = async (page, seed, technique) => {
   game.board = grid.values;
   game.notes = grid.cands;
   assert.ok(game.notes.every((notes, c) => game.board[c] || notes & bit(game.solution[c])));
+  // 앞 판을 떠나며 줄 선 저장이 끝난 뒤에 바꾼다. 먼저 바꾸면 그 저장이 다른 탭의 변경으로 보고 충돌 창을 열고,
+  // 창이 얹는 뒤로가기 칸이 새로고침과 겹쳐 앱 밖(about:blank)으로 나간다
+  await savesDone(page);
   await page.evaluate(raw => localStorage.setItem("sudoku.current", JSON.stringify(raw)), serializeGame(game));
   await page.reload();
   await page.locator("#continue-game").click();
