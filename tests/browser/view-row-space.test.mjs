@@ -151,20 +151,25 @@ test("보조 줄 설명: 글꼴이 넓은 기기에서도 줄 높이 안에 들�
 });
 
 test("보기 줄(좁은 화면): 한 줄에서 후보 개수 버튼 하나가 전체 → 2개 → 3개 → 전체로 돌고 폭이 그대로다", async () => {
-  /** [폭, 높이, 세로 스크롤 상한(두 줄로 바꾸기 전 값)] */
-  for (const [width, height, scroll] of [
-    [412, 760, 30],
-    [390, 844, 0],
-    [320, 568, 29],
-    [844, 390, 0],
-    [568, 320, 42],
+  for (const [width, height] of [
+    [412, 760],
+    [390, 844],
+    [320, 568],
+    [844, 390],
+    [568, 320],
   ]) {
     const { ctx, page, errors } = await openApp({ viewport: { width, height }, mobile: true });
     try {
       await openPuzzle(page);
       const at = `${width}×${height}`;
       const start = await frame(page);
-      assert.ok(start.over[1] <= scroll, `${at}: 세로 스크롤 ${start.over[1]}px`);
+      // 두 줄로 나누기 전의 자리는 내용이 넘치지 않는 52px 한 줄이었다. 같은 글꼴에서 그 배치와 스크롤이 똑같아야 한다
+      // (절대값은 기기 글꼴에 따라 달라 상한으로 쓰지 않는다)
+      const blank = await page.addStyleTag({
+        content: "#mode-tools { min-height: 52px } #mode-tools > * { display: none }",
+      });
+      assert.deepEqual(await frame(page), start, `${at}: 보조 줄이 스크롤·자리를 늘리지 않는다`);
+      await blank.evaluate(style => style.remove());
       await page.locator("#view-mode").tap();
       assert.deepEqual(await frame(page), start, `${at}: 놓인 숫자`);
       await page.locator('#view-kind button[data-value="candidate"]').tap();
