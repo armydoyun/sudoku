@@ -616,8 +616,10 @@ body .stage:has(.result-card:not([hidden])) > .board-column > .strip-slot {
   display: none;
 }
 
-/* 버튼 줄마다 열 폭이 같다. 이름이 들어가지 않을 만큼 좁을 때만 다음 줄로 */
+/* 아이콘과 이름을 쌓아도 면에 붙지 않게 마우스 화면에서도 터치 높이.
+   버튼 줄마다 열 폭이 같다. 이름이 들어가지 않을 만큼 좁을 때만 다음 줄로 */
 .result-card .result-actions .btn {
+  --btn-size: var(--control-h-touch);
   --btn-px: var(--space-2);
   flex: 1 1 calc((100% - 2 * var(--space-2)) / 3);
   min-width: max-content;
