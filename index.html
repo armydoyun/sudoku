@@ -173,22 +173,28 @@
           <!-- 결과 패널: 판을 덮지 않고 입력 영역 자리에 온다. 보이는 동안 이 열의 나머지(패드·도구·힌트·보조 줄·키 안내)와 숫자 현황은
                css/play.css가 뺀다. 순서는 제목·시간·실수 → 부가 문구 → 새 업적 → 주 버튼(+ 연 학습 화면으로) → 목록·공유·더 보기 → 상태 줄 -->
           <section id="result-card" class="result-card" aria-labelledby="result-title" hidden>
-            <div class="result-head">
-              <h2 id="result-title" class="result-title">완성</h2>
-              <p id="result-summary" class="result-summary num"></p>
-            </div>
-            <p id="result-note" class="result-note"></p>
-            <!-- 이번에 새로 얻은 업적(셋부터는 줄여 적고 전체는 더 보기 창에) -->
-            <p id="result-achievements" class="result-note"></p>
-            <div class="actions-row">
-              <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
-              <div id="result-extra" class="result-slot"></div>
-            </div>
-            <div class="actions-row">
-              <button id="result-home" class="btn" type="button"><span class="btn-label">목록으로</span></button>
-              <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
-              <!-- "더 보기"(보조 행동·새 업적 전체·퍼즐 분석 창 #result-tools): 담을 것이 있을 때만 js/ui/play-result.js가 만든다 -->
-              <div id="result-more-slot" class="result-slot"></div>
+            <div class="result-body">
+              <div class="result-head">
+                <h2 id="result-title" class="result-title">완성</h2>
+                <p id="result-summary" class="result-summary num"></p>
+              </div>
+              <!-- 기록 안내와 이번에 새로 얻은 업적(셋부터는 줄여 적고 전체는 더 보기 창에) -->
+              <div class="result-facts">
+                <p id="result-note" class="result-note"></p>
+                <p id="result-achievements" class="result-note"></p>
+              </div>
+              <div class="result-actions">
+                <div class="actions-row">
+                  <button id="result-next" class="btn btn-primary" type="button"><span data-icon="play"></span><span class="btn-label">다음 퍼즐</span></button>
+                  <div id="result-extra" class="result-slot"></div>
+                </div>
+                <div class="actions-row">
+                  <button id="result-home" class="btn" type="button"><span class="btn-label">목록으로</span></button>
+                  <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
+                  <!-- "더 보기"(보조 행동·새 업적 전체·퍼즐 분석 창 #result-tools): 담을 것이 있을 때만 js/ui/play-result.js가 만든다 -->
+                  <div id="result-more-slot" class="result-slot"></div>
+                </div>
+              </div>
             </div>
             <p id="result-status" class="result-status" role="status"></p>
           </section>

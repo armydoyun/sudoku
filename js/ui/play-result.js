@@ -92,7 +92,7 @@ export const renderTechniques = (container, counts, onOpen) => {
     container.append("풀이기가 사용한 해법: 기초 해법만");
     return;
   }
-  container.append("풀이기가 사용한 해법: ");
+  container.append(el("span", { class: "result-lead", text: "풀이기가 사용한 해법: " }));
   hard.slice(0, 5).forEach(({ id, t, n }, k) => {
     // 버튼 사이는 간격으로 나누고, 이어 읽을 때만 구분 글자를 둔다
     if (k) container.append(el("span", { class: "sr-only", text: " · " }));

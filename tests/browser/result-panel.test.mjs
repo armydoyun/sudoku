@@ -110,6 +110,27 @@ const audit = page =>
     };
   });
 
+/** 정렬(1px 안): 좌우 끝(한 열은 계기판과, 버튼 줄끼리)·버튼 열 폭·두 열이면 패널 아래 끝과 판 아래 끝 */
+const alignment = page =>
+  page.evaluate(() => {
+    const box = s => document.querySelector(s).getBoundingClientRect();
+    const near = (...v) => Math.max(...v) - Math.min(...v) <= 1;
+    const [card, hud, board, next] = ["#result-card", ".hud", "#board", "#result-next"].map(box);
+    const row = [...document.querySelectorAll("#result-home, #result-share, #result-more")].map(e =>
+      e.getBoundingClientRect()
+    );
+    const beside = card.left >= board.right;
+    return {
+      sides:
+        (beside || (near(card.left, hud.left) && near(card.right, hud.right))) &&
+        near(next.left, row[0].left) &&
+        near(next.right, row.at(-1).right),
+      columns:
+        near(...row.map(r => r.width)) && near(...row.map(r => r.top)) && near(next.height, ...row.map(r => r.height)),
+      bottom: !beside || near(card.bottom, board.bottom),
+    };
+  });
+
 for (const [width, height, mobile] of /** @type {const} */ ([
   [412, 760, true],
   [390, 844, true],
@@ -135,6 +156,7 @@ for (const [width, height, mobile] of /** @type {const} */ ([
         { overlap: false, onScreen: true, scrollY: 0, overflowX: 0, spills: [] },
         name
       );
+      assert.deepEqual(await alignment(page), { sides: true, columns: true, bottom: true }, `${name}: 끝과 열 맞춤`);
       assert.equal(await page.evaluate(() => document.activeElement?.id), "result-next", name);
       assert.match((await page.locator("#sr-status").textContent()) ?? "", /^(완성|실수)/, name);
       // 접근성 트리에도 패드·도구가 없다
