@@ -345,6 +345,11 @@
   white-space: nowrap;
 }
 
+/* 숫자가 아닌 값("완료 후"): 고정폭 글꼴의 넓은 띄어쓰기로 벌어지지 않게 본문 글꼴로 */
+.hud dd.is-text {
+  font-family: var(--font-ui);
+}
+
 .hud .hud-time dd {
   color: var(--accent);
 }
@@ -470,58 +475,96 @@
   --btn-gap: 2px;
   --btn-px: 2px;
   --btn-size: 100%;
-  --btn-min: var(--control-h-touch);
+  --btn-min: var(--aux-row);
   --btn-font: var(--text-s);
   --btn-icon: 16px;
 }
 
-/* 보조 줄: 모드마다 다른 내용을 한 칸에 겹쳐 둔다 → 바뀌어도 줄 높이와 아래 자리가 그대로다 */
+/* 보조 줄: 모드마다 다른 내용을 한 칸에 겹쳐 둔다 → 바뀌어도 줄 높이와 아래 자리가 그대로다.
+   넓은 화면(오른쪽 열)은 늘 같은 높이의 두 줄이고 모드마다 두 줄을 다 쓴다. 좁은 한 열과 짧은 가로는 한 줄(아래 @media) */
 .mode-tools {
+  --aux-row: 40px;
   display: grid;
   min-width: 0;
-  min-height: 52px;
+  min-height: calc(2 * var(--aux-row) + var(--space-1));
+  /* 힌트 줄과 사이의 빈 도크(높이 0)가 만든 간격 하나를 지운다 */
+  margin-block-start: calc(-1 * var(--space-4));
 }
 
 .mode-row {
   grid-area: 1 / 1;
   display: grid;
+  grid-template-rows: repeat(2, var(--aux-row));
   gap: var(--space-1);
   min-width: 0;
 }
 
-/* [놓인 숫자 | 후보] [다중 · 2개 · 3개 · 칸 선택] */
-#view-tools {
-  grid-template-columns: auto minmax(0, 1fr);
+/* 버튼이 없는 자리의 한 줄 설명 */
+.mode-note {
+  align-self: center;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--text-s);
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* [놓인 숫자 | 후보] / [다중 · 2개 · 3개 · 칸 선택]. 놓인 숫자일 때 둘째 줄은 설명이다 */
+#view-tools > :is(.mode-group, .mode-note) {
+  grid-area: 2 / 1;
+}
+
+#view-tools > .mode-group:not(.is-invisible) + .mode-note {
+  visibility: hidden;
 }
 
 .mode-group {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-1);
   min-width: 0;
 }
 
-.mode-row > .segmented {
-  grid-auto-columns: auto;
-  align-content: center;
+/* 후보 개수: 넓은 화면은 토글 둘, 좁은 화면은 순환 버튼 하나 */
+.count-pair {
+  display: contents;
 }
 
+.count-cycle {
+  display: none;
+}
+
+/* 홈의 안쪽 여백·테두리까지 더한 높이가 아래 버튼과 같다 */
 .mode-row > .segmented > button {
-  --seg-size: 44px;
+  --seg-size: calc(var(--aux-row) - 8px);
   --seg-px: var(--space-1);
   --seg-font: var(--text-s);
 }
 
+/* [행 · 열 · 상자 · 전체] / [메모 빼기] */
 #multi-tools {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-#hypothesis-tools {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+#multi-tools > #note-remove {
+  grid-column: 1 / -1;
 }
 
-/* 버튼이 한둘뿐이라 줄 전체를 나눠 쓰고 이름을 옆에 둔다 */
-:is(#color-tools, #hypothesis-tools) .btn {
+/* 터치: 홈 안의 칸이 44px이라 줄이 그만큼 높다 */
+@media (pointer: coarse) {
+  .mode-tools {
+    --aux-row: 52px;
+  }
+}
+
+body.touch-on .mode-tools {
+  --aux-row: 52px;
+}
+
+/* 줄 전체를 쓰는 버튼은 이름을 옆에 둔다 */
+:is(#color-tools, #hypothesis-tools) .btn,
+#note-remove {
   --btn-flow: row;
   --btn-gap: var(--space-2);
 }
@@ -555,16 +598,60 @@
   }
 }
 
-/* 두 열이 겨우 들어가는 폭: 오른쪽 열이 240px 안팎이라 보조 줄의 여섯 칸을 더 작게 */
-@media (min-width: 681px) and (max-width: 799px) {
-  .mode-tools .btn {
-    --btn-px: 0px;
-    --btn-font: var(--text-xs);
+/* 좁은 한 열과 짧은 가로: 보조 줄은 한 줄. [놓인 숫자 | 후보] [다중 · 후보 개수(순환) · 칸 선택] */
+@media (max-width: 680px),
+  (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
+  .mode-tools {
+    --aux-row: 52px;
+    min-height: var(--aux-row);
+    margin-block-start: 0;
   }
 
-  .mode-row > .segmented > button {
-    --seg-px: 2px;
-    --seg-font: var(--text-xs);
+  .mode-row {
+    grid-template-rows: var(--aux-row);
+  }
+
+  #color-tools > .mode-note {
+    display: none;
+  }
+
+  #view-tools {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    column-gap: var(--space-2);
+  }
+
+  #view-tools > :is(.mode-group, .mode-note) {
+    grid-area: 1 / 2;
+  }
+
+  .mode-row > .segmented {
+    grid-auto-columns: auto;
+  }
+
+  .mode-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.2fr);
+  }
+
+  .count-pair {
+    display: none;
+  }
+
+  .count-cycle {
+    display: contents;
+  }
+
+  #multi-tools {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr);
+  }
+
+  #multi-tools > #note-remove {
+    --btn-flow: column;
+    --btn-gap: 2px;
+    grid-column: auto;
+  }
+
+  #hypothesis-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -818,6 +905,19 @@ body[data-pad="hide"] :is(.key-guide, .strip-slot) {
   :is(.input-controls, .hint-panel) .btn kbd {
     display: none;
   }
+}
+
+/* 오른쪽 열이 좁은 두 열: 메모 버튼에는 첫 키만(두 키는 키 안내와 버튼 설명에 있다) */
+@media (max-width: 799px) {
+  #note-mode .keycap + .keycap {
+    display: none;
+  }
+}
+
+/* 직접 배정한 긴 키 이름은 다음 줄로 꺾는다 */
+.key-guide-rows > div {
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 /* 후보 메모: 칸 안 3×3, 숫자 자리는 늘 같다(1은 왼쪽 위) */

@@ -55,8 +55,9 @@ import { bindLocationPeek } from "./hint-peek.js";
 import { atLastFrame, carriedEliminations as carriedOf, planHint, sameStepScene } from "./play-hint-frames.js";
 import { createCellPicker } from "./cell-picker.js";
 import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
-import { cellIndexAt, createGestures, keyActions, stepCell } from "./play-gesture.js";
+import { cellIndexAt, createFocusOrigin, createGestures, keyActions, stepCell } from "./play-gesture.js";
 import {
+  MISTAKES_LATER,
   boardClasses,
   boardHighlights,
   candidateCells,
@@ -483,6 +484,15 @@ export const mountGame = ({
     const count = nav.candidateCount;
     return candidateCells(countFiltered(shownNotes(g), count), litBits(mask, count));
   };
+  /** 후보 개수 필터를 켜고 끄고 알린다(같은 수를 다시 고르면 끔) @param {2 | 3} n */
+  const setCandidateCount = n => {
+    const mask = nav.candidateMask;
+    if (!game || mask === null || colorMode() || paused || finished || hintSession.shown) return;
+    const count = nav.toggleCandidateCount(n);
+    render();
+    const found = litCells(game, nav.candidateMask ?? 0).length;
+    announce(count ? `후보가 ${count}개인 칸 ${found}개` : `후보 개수 필터를 껐어요. 강조한 칸 ${found}개`);
+  };
   const candidateCountBtns = /** @type {const} */ ([2, 3]).map(n =>
     button({
       id: `candidate-count-${n}`,
@@ -492,16 +502,20 @@ export const mountGame = ({
       size: "s",
       "aria-label": `후보 ${n}개인 칸만`,
       "aria-pressed": "false",
-      onClick: () => {
-        const mask = nav.candidateMask;
-        if (!game || mask === null || colorMode() || paused || finished || hintSession.shown) return;
-        const count = nav.toggleCandidateCount(n);
-        render();
-        const found = litCells(game, nav.candidateMask ?? 0).length;
-        announce(count ? `후보가 ${count}개인 칸 ${found}개` : `후보 개수 필터를 껐어요. 강조한 칸 ${found}개`);
-      },
+      onClick: () => setCandidateCount(n),
     })
   );
+  // 좁은 화면에서는 두 토글 대신 이 버튼 하나(전체 → 2개 → 3개 → 전체). 어느 쪽을 보일지는 css/play.css가 정한다
+  const candidateCycleBtn = button({
+    id: "candidate-count-cycle",
+    label: "전체",
+    icon: "notes-all",
+    class: "btn-toggle",
+    size: "s",
+    title: "누를 때마다 전체 · 후보 2개인 칸 · 3개인 칸으로 바꿔요",
+    "aria-pressed": "false",
+    onClick: () => setCandidateCount(nav.candidateCount === 0 ? 2 : 3),
+  });
   const candidateSelectBtn = button({
     id: "candidate-select",
     label: "칸 선택",
@@ -516,7 +530,12 @@ export const mountGame = ({
       announce(where.length ? `후보가 보이는 ${where.length}칸을 선택했어요` : "강조한 후보가 보이는 칸이 없어요");
     },
   });
-  $("candidate-tools").append(candidateMultiBtn, ...candidateCountBtns, candidateSelectBtn);
+  $("candidate-tools").append(
+    candidateMultiBtn,
+    el("div", { class: "count-pair" }, ...candidateCountBtns),
+    el("div", { class: "count-cycle" }, candidateCycleBtn),
+    candidateSelectBtn
+  );
   const viewKind = segmented({
     id: "view-kind",
     label: "무엇을 볼까요",
@@ -528,6 +547,7 @@ export const mountGame = ({
     onChange: setViewKind,
   });
   $("view-tools").prepend(viewKind);
+  $("view-tools").append(el("p", { class: "mode-note", text: "숫자를 누르면 놓인 칸을 강조해요" }));
   const pickBtn = button({
     id: "color-pick",
     label: "같은 색 선택",
@@ -541,7 +561,10 @@ export const mountGame = ({
       toggleCandidateView();
     },
   });
-  $("color-tools").append(pickBtn);
+  $("color-tools").append(
+    pickBtn,
+    el("p", { class: "mode-note", text: "켜고 색을 누르면 그 색으로 칠한 칸을 모두 골라요" })
+  );
   toolsBtn.addEventListener("click", () => openTools());
   headerMenu.addEventListener("click", () => openGameMenu());
   const colorChips = Array.from({ length: COLORS }, (_, k) =>
@@ -748,6 +771,7 @@ export const mountGame = ({
     candidateMultiBtn,
     candidateSelectBtn,
     candidateCountBtns,
+    candidateCycleBtn,
     digitStrip,
     colorStrip,
     digitChips,
@@ -768,10 +792,10 @@ export const mountGame = ({
   };
   const keyGuide = createKeyGuide({
     rows: $("key-guide-rows"),
+    note: noteBtn,
     keyed: [
       [undoBtn, "UNDO"],
       [redoBtn, "REDO"],
-      [noteBtn, "NOTE"],
       [rowBtn, "SELECT_ROW"],
       [colBtn, "SELECT_COL"],
       [boxBtn, "SELECT_BOX"],
@@ -874,6 +898,7 @@ export const mountGame = ({
     $("hud-left-label").textContent = hud.leftLabel;
     $("hud-left").textContent = hud.left;
     $("hud-mistakes").textContent = hud.mistakes;
+    $("hud-mistakes").classList.toggle("is-text", hud.mistakes === MISTAKES_LATER);
     $("hud-mistakes").closest("div")?.classList.toggle("is-invisible", hud.mistakesInvisible);
     $("hud-time").closest("div")?.classList.toggle("is-invisible", hud.timeInvisible);
     playClock.renderTime();
@@ -1944,6 +1969,10 @@ export const mountGame = ({
   /** @param {string} action @param {boolean} [extend] */
   const move = (action, extend = false) => moveTo(stepCell(nav.head, action), extend);
 
+  const focusOrigin = createFocusOrigin(window);
+  /** 버튼에서 누른 Space를 게임 키로 썼다(뗄 때까지) */
+  let spaceTaken = false;
+
   // 키는 e.code(물리 위치)로 본다: 한글 입력 상태에서도 같은 자리에서 동작하도록
   /** @param {KeyboardEvent} e */
   const onKey = e => {
@@ -1952,8 +1981,19 @@ export const mountGame = ({
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
     if (target?.closest("button:not(.cell)") && ["Space", "Enter", "NumpadEnter"].includes(e.code)) {
-      if (e.repeat) e.preventDefault();
-      return;
+      // 마우스·터치로 누른 뒤 남은 포커스에서 Space는 버튼을 다시 누르지 않고 키 배치의 동작을 한다. 배정이 없거나
+      // 게임 키를 듣지 않는 동안(일시정지·결과)에는 버튼을 누른다
+      const gameKey =
+        e.code === "Space" &&
+        !(e.ctrlKey || e.altKey || e.metaKey || paused || finished) &&
+        focusOrigin.byPointer() &&
+        actionFor("Space");
+      if (!gameKey || picker.contains(target)) {
+        if (e.repeat) e.preventDefault();
+        return;
+      }
+      spaceTaken = true;
+      e.preventDefault();
     }
     // 칸 옆 숫자판: 그 안의 키(Tab·Enter)는 판 조작이 아니다. 판에서 키를 누르면 닫고, Esc는 닫기만
     if (picker.isOpen()) {
@@ -2056,6 +2096,12 @@ export const mountGame = ({
     if (digit || e.key === "Enter" || action === "ERASE" || (action === "FILL" && e.shiftKey)) reveal(cells[nav.head]);
   };
   document.addEventListener("keydown", onKey);
+  // 버튼의 click은 Space를 뗄 때 나간다: keydown을 막아도 click을 내는 브라우저가 있어 keyup도 막는다
+  document.addEventListener("keyup", e => {
+    if (e.code !== "Space" || !spaceTaken) return;
+    spaceTaken = false;
+    e.preventDefault();
+  });
 
   const stageEl = $("stage");
 

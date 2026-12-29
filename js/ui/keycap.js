@@ -29,9 +29,9 @@ export const iconcap = (name, label) => el("kbd", { class: "keycap" }, icon(name
  * @returns {Array<[string, Node[]]>}
  */
 export const keyGuideRows = (keymap, { all = false } = {}) => {
-  /** @param {import("../input/keymap.js").ActionId} id */
-  const caps = id => {
-    const codes = all ? keymap[id] : keymap[id].slice(0, 1);
+  /** @param {import("../input/keymap.js").ActionId} id @param {boolean} [every] */
+  const caps = (id, every = all) => {
+    const codes = every ? keymap[id] : keymap[id].slice(0, 1);
     return codes.length ? codes.map(keycap) : [el("span", { class: "key-none", text: "없음" })];
   };
   const plus = () => el("span", { text: "+" });
@@ -48,7 +48,7 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
   if (!all) {
     // 게임 화면 안내: 위 힌트 버튼과 겹치는 키는 빼고 핵심 조작만 짧게
     return [
-      ["숫자 · 메모", [textcap("1–9"), ...caps("NOTE")]],
+      ["숫자 · 메모", [textcap("1–9"), ...caps("NOTE", true)]],
       ["지우기", caps("ERASE")],
       ["숫자판", [iconcap("mouse-right", "마우스 오른쪽 클릭"), textcap("두 번 클릭")]],
       ["다중 선택", [textcap("Shift"), plus(), iconcap("mouse-left", "마우스 왼쪽 클릭")]],

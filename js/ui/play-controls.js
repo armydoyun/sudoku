@@ -3,6 +3,7 @@
 // 입력 정책(어느 키가 무엇을 바꾸는가)은 js/ui/play-input.js·core, 상태 정리·저장 예약은 game.js render가 쥔다. 상태·콜백을 갖지 않는다.
 import { COLORS, digitCells } from "../core/game.js";
 import { keyGuideRows, keycap } from "./keycap.js";
+import { keyLabel } from "../input/keymap.js";
 import { candidateCells, countFiltered } from "./play-board.js";
 import { setSegmented } from "./components.js";
 import { el } from "./dom.js";
@@ -51,7 +52,7 @@ import { icon } from "./icons.js";
 /** @typedef {"view" | "multi" | "color" | "hypothesis" | null} AuxMode 보조 줄에 보일 내용(없으면 자리만) */
 
 /**
- * 보조 줄(#mode-tools)의 내용: 자리는 늘 한 줄이고, 모드가 겹치면 위에서부터 먼저 맞는 하나만 보인다.
+ * 보조 줄(#mode-tools)의 내용: 자리는 늘 같고(넓은 화면 두 줄, 좁은 화면 한 줄), 모드가 겹치면 위에서부터 먼저 맞는 하나만 보인다.
  * 1) 힌트·일시정지·결과: 비운다  2) 보기(색칠 중에는 보기가 쉰다)  3) 다중 선택 모드(색칠 중 범위 칠하기에도 쓴다)
  * 4) 색칠  5) 가설(위 모드에 가리면 "가설" 버튼의 눌림이 상태를 보이고, 다시 누르면 그 모드를 끄고 이 줄을 연다)
  * 6) 모드 없이 여러 칸을 고른 상태(Shift·드래그·R·C·B)  7) 그 밖에는 비운다
@@ -122,6 +123,14 @@ export const controlsView = i => {
     candidateToolsDisabled: !i.viewingCandidates,
     multiCandidatePressed: String(i.multiCandidate),
     candidateCountPressed: [2, 3].map(n => String(candidateCount === n)),
+    /** 좁은 화면의 순환 버튼: 전체 → 2개 → 3개 → 전체 */
+    candidateCycle: {
+      count: String(candidateCount),
+      text: candidateCount ? `${candidateCount}개` : "전체",
+      icon: candidateCount === 2 ? "notes-2" : candidateCount === 3 ? "notes-3" : "notes-all",
+      label: `후보 개수: ${candidateCount ? `${candidateCount}개인 칸만` : "전체"}`,
+      pressed: String(candidateCount > 0),
+    },
     digitStripCandidateMode: i.viewingCandidates,
     digitStripInvisible: colorMode,
     colorStripInvisible: !colorMode,
@@ -191,7 +200,7 @@ export const controlsView = i => {
  *   viewBtn: HTMLButtonElement, hypothesisBtn: HTMLButtonElement, viewKind: HTMLElement, pickBtn: HTMLButtonElement, toolsBtn: HTMLButtonElement,
  *   auxRows: Record<Exclude<AuxMode, null>, HTMLElement>,
  *   guideMode: HTMLElement, candidateTools: HTMLElement, candidateMultiBtn: HTMLButtonElement, candidateSelectBtn: HTMLButtonElement,
- *   candidateCountBtns: HTMLButtonElement[],
+ *   candidateCountBtns: HTMLButtonElement[], candidateCycleBtn: HTMLButtonElement,
  *   digitStrip: HTMLElement, colorStrip: HTMLElement, digitChips: HTMLButtonElement[],
  *   colorChips: HTMLButtonElement[], colorErase: HTMLButtonElement,
  *   padEl: HTMLElement, activeDigitEl: HTMLElement, applyDigitBtn: HTMLButtonElement, removeBtn: HTMLButtonElement,
@@ -220,6 +229,19 @@ export const showAux = (r, mode) => {
 };
 
 /**
+ * 후보 개수 순환 버튼: 지금 상태를 아이콘·글·눌림·이름에 함께 적는다
+ * @param {HTMLButtonElement} b @param {ReturnType<typeof controlsView>["candidateCycle"]} v
+ */
+const drawCycle = (b, v) => {
+  if (b.dataset.count === v.count) return;
+  b.dataset.count = v.count;
+  b.querySelector(".icon")?.replaceWith(icon(/** @type {import("./icons.js").IconName} */ (v.icon)));
+  /** @type {HTMLElement} */ (b.querySelector(".btn-label")).textContent = v.text;
+  b.setAttribute("aria-label", v.label);
+  b.setAttribute("aria-pressed", v.pressed);
+};
+
+/**
  * 컨트롤 DOM 위쪽 절반(모드·후보 위치·색 견본 자리·패드 머리)을 상태대로 갱신한다. 요소마다 쓰는 순서(속성이 생기는 순서)는 이전 render와 같다.
  * 키 안내({@link createKeyGuide})는 원래 그리던 자리(색 견본 다음, 지우기 줄 앞)에서 `keys`로 부른다
  * @param {ControlRefs} r @param {ReturnType<typeof controlsView>} v @param {() => void} keys 키 안내를 그리는 자리
@@ -241,6 +263,8 @@ export const drawControls = (r, v, keys) => {
     b.disabled = v.candidateToolsDisabled;
     b.setAttribute("aria-pressed", v.candidateCountPressed[k]);
   });
+  drawCycle(r.candidateCycleBtn, v.candidateCycle);
+  r.candidateCycleBtn.disabled = v.candidateToolsDisabled;
   r.digitStrip.classList.toggle("is-candidate-mode", v.digitStripCandidateMode);
   r.digitStrip.classList.toggle("is-invisible", v.digitStripInvisible);
   r.digitStrip.inert = v.digitStripInvisible;
@@ -302,14 +326,18 @@ export const drawActions = (r, v) => {
   r.noteBtn.disabled = v.noteDisabled;
 };
 
+/** 메모 버튼에 두 키를 함께 넣을 수 있는 글자 수("N" + "Space") */
+const NOTE_CAPS = 6;
+
 /**
  * 키 안내와 단축키 키캡. 키 배치(keymap)가 바뀌었을 때만 다시 그린다(같은 keymap 객체면 아무것도 안 한다)
  * @param {{
  *   rows: HTMLElement,
  *   keyed: Array<[HTMLButtonElement, import("../input/keymap.js").ActionId]>,
- * }} o rows: 안내 줄 칸 · keyed: 버튼과 그 버튼의 동작(첫 번째 키를 키캡으로)
+ *   note: HTMLButtonElement,
+ * }} o rows: 안내 줄 칸 · keyed: 버튼과 그 버튼의 동작(첫 번째 키를 키캡으로) · note: 메모 버튼(두 키를 모두, 설명에도)
  */
-export const createKeyGuide = ({ rows, keyed }) => {
+export const createKeyGuide = ({ rows, keyed, note }) => {
   let keysFor = /** @type {unknown} */ (null);
   return {
     /** @param {import("../input/keymap.js").Keymap} keymap */
@@ -326,6 +354,12 @@ export const createKeyGuide = ({ rows, keyed }) => {
         const code = keymap[id][0];
         btn.querySelector("kbd")?.replaceChildren(...(code ? [keycap(code)] : []));
       }
+      // 메모는 두 키(N · Space)를 다 보인다. 바꾼 키 이름이 길어 칸에 안 들어가면 첫 키만 남기고 설명에 모두 적는다
+      const names = keymap.NOTE.map(keyLabel);
+      const caps = names.join("").length <= NOTE_CAPS ? keymap.NOTE : keymap.NOTE.slice(0, 1);
+      note.querySelector("kbd")?.replaceChildren(...caps.map(keycap));
+      if (names.length) note.title = `메모 모드 (${names.join(" · ")})`;
+      else note.removeAttribute("title");
     },
   };
 };

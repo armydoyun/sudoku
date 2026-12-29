@@ -45,7 +45,8 @@ const aux = page =>
       .map(b => b.querySelector(".btn-label")?.textContent ?? b.textContent)
   );
 const VIEW_PLACED = ["놓인 숫자", "후보"];
-const VIEW_CANDIDATE = ["놓인 숫자", "후보", "다중", "2개", "3개", "칸 선택"];
+/** 좁은 한 줄에서는 2개·3개가 순환 버튼 하나(처음은 전체)다 */
+const VIEW_CANDIDATE = ["놓인 숫자", "후보", "다중", "전체", "칸 선택"];
 const MULTI = ["행", "열", "상자", "전체", "메모 빼기"];
 
 test("화면 크기마다 1~9 줄은 하나이고, 동작 버튼은 모두 아이콘과 이름이 있으며, 버튼 수·스크롤이 기준 안에 든다", async () => {

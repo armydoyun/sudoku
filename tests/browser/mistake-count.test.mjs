@@ -165,3 +165,49 @@ test("해법 연습에는 실수 제한이 없어, 제한을 켜 두어도 실�
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('"완료 후"는 본문 글꼴로 보이고, 숫자로 바뀌어도 칸 높이와 값의 기준선이 옆 칸과 맞는다', async () => {
+  for (const [width, height, mobile] of /** @type {Array<[number, number, boolean]>} */ ([
+    [1280, 800, false],
+    [390, 844, true],
+    [320, 568, true],
+    [844, 390, true],
+  ])) {
+    const { ctx, page } = await openApp({ viewport: { width, height }, mobile });
+    try {
+      await openPuzzle(page);
+      const at = `${width}×${height}`;
+      /** 칸마다 높이와 값의 기준선(크기 0인 글자 상자의 아래) · 오답 칸의 글꼴 */
+      const measure = () =>
+        page.evaluate(() => ({
+          font: getComputedStyle(document.querySelector("#hud-mistakes")).fontFamily,
+          body: getComputedStyle(document.body).fontFamily,
+          cells: [...document.querySelectorAll(".hud > div")].map(cell => {
+            const mark = document.createElement("span");
+            mark.style.display = "inline-block";
+            cell.querySelector("dd").append(mark);
+            const base = mark.getBoundingClientRect().bottom;
+            mark.remove();
+            return [cell.getBoundingClientRect().height, base];
+          }),
+        }));
+      const near = (cells, what) => {
+        for (const k of [0, 1]) {
+          const values = cells.map(c => c[k]);
+          assert.ok(Math.max(...values) - Math.min(...values) <= 1, `${what}: ${values}`);
+        }
+      };
+      const text = await measure();
+      assert.equal(await hudMistakes(page), "완료 후");
+      assert.equal(text.font, text.body, `${at}: 글은 본문 글꼴`);
+      near(text.cells, `${at}: 글`);
+      await setPlay(page, { limit: 3 });
+      const number = await measure();
+      assert.equal(await hudMistakes(page), "0/3");
+      assert.notEqual(number.font, number.body, `${at}: 숫자는 고정폭 글꼴`);
+      near([...number.cells, ...text.cells], `${at}: 숫자`);
+    } finally {
+      await ctx.close();
+    }
+  }
+});

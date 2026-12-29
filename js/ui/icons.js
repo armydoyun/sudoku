@@ -132,10 +132,19 @@ export const ICONS = Object.freeze({
   archive: [["path", { d: "M3.5 4.5h17v4h-17zM5 8.5V20h14V8.5M9.5 12.5h5" }]],
   copy: [["path", { d: "M9 9h11v11H9zM15 9V4H4v11h5" }]],
   trash: [["path", { d: "M4.5 7h15M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" }]],
-  // 후보 강조: 여러 숫자 함께, 후보가 2개·3개인 칸
+  // 후보 강조: 여러 숫자 함께, 후보 개수를 가리지 않음, 후보가 2개·3개인 칸
   "notes-multi": [
     ["rect", { x: 4, y: 4, width: 11, height: 11 }],
     ["path", { d: "M19.5 9v10.5H9" }],
+  ],
+  "notes-all": [
+    ["rect", { x: 4, y: 4, width: 16, height: 16 }],
+    [
+      "path",
+      {
+        d: "M8.5 8.5h.01M12 8.5h.01M15.5 8.5h.01M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01",
+      },
+    ],
   ],
   "notes-2": [
     ["rect", { x: 4, y: 4, width: 16, height: 16 }],

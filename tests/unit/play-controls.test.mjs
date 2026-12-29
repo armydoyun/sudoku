@@ -341,6 +341,15 @@ test("후보 개수 필터: 숫자 버튼의 칸 수가 필터를 따르고 토�
   assert.deepEqual(view(3).candidateCountPressed, ["false", "true"]);
   assert.equal(view(3).digits[2].meta, "1칸");
   assert.equal(view(3).digits[0].pressed, "false", "고르지 않은 숫자는 눌림이 아니다");
+  // 좁은 화면의 순환 버튼은 같은 값을 글·아이콘·이름·눌림으로 적는다
+  assert.deepEqual(
+    [0, 2, 3].map(n => Object.values(view(n).candidateCycle)),
+    [
+      ["0", "전체", "notes-all", "후보 개수: 전체", "false"],
+      ["2", "2개", "notes-2", "후보 개수: 2개인 칸만", "true"],
+      ["3", "3개", "notes-3", "후보 개수: 3개인 칸만", "true"],
+    ]
+  );
 });
 
 test("가설: 눌림은 다른 모드와 무관하게 보이고, 보조 줄은 보기·다중 선택·색칠 다음이며 모드 없는 다중 선택보다 먼저다", () => {
