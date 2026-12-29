@@ -133,6 +133,55 @@ test("직접 입력: 보조 줄은 범위 선택 한 줄 높이뿐이고 버튼 
   }
 });
 
+test("직접 입력: 600~900px 어느 폭에서도 [비우기 | 검사하고 시작]의 아이콘·이름이 버튼 안에 들고 페이지가 가로로 넘치지 않는다", async () => {
+  for (const mobile of [false, true]) {
+    const { ctx, page, errors } = await openApp({ viewport: { width: 768, height: 1024 }, mobile });
+    try {
+      await openCustomTab(page);
+      await page.getByRole("button", { name: "판에 입력하기" }).click();
+      await page.locator(".stage.is-editing").waitFor();
+      const check = async at => {
+        const bad = await page.evaluate(
+          () =>
+            new Promise(done =>
+              requestAnimationFrame(() => {
+                const out = [];
+                const root = document.documentElement;
+                if (root.scrollWidth > innerWidth) out.push(`페이지 ${root.scrollWidth} > ${innerWidth}`);
+                const bar = document.querySelector("#edit-bar").getBoundingClientRect();
+                for (const button of document.querySelectorAll("#edit-bar > .btn")) {
+                  const box = button.getBoundingClientRect();
+                  if (box.right > bar.right + 0.5) out.push(`${button.id} 줄 밖`);
+                  for (const part of button.querySelectorAll(":scope > .icon, .btn-label")) {
+                    const r = part.getBoundingClientRect();
+                    const range = document.createRange();
+                    range.selectNodeContents(part);
+                    const text = part.matches(".btn-label") ? range.getBoundingClientRect() : r;
+                    if (Math.min(r.left, text.left) < box.left + 3 || Math.max(r.right, text.right) > box.right - 3)
+                      out.push(`${button.id} ${box.width}: ${text.left - box.left}~${text.right - box.left}`);
+                  }
+                }
+                done(out);
+              })
+            )
+        );
+        assert.deepEqual(bad, [], `${mobile ? "터치 " : ""}${at}`);
+      };
+      for (const wide of [false, true]) {
+        // 글자 폭이 5% 넓은 기기(play-controls 시험과 같은 방법)
+        if (wide) await page.addStyleTag({ content: "#stage .btn { letter-spacing: 0.05em }" });
+        for (let width = 600; width <= 900; width += 6) {
+          await page.setViewportSize({ width, height: 1024 });
+          await check(`${width}${wide ? " 넓은 글꼴" : ""}`);
+        }
+      }
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("보조 줄 설명: 글꼴이 넓은 기기에서도 줄 높이 안에 들어 세로 스크롤을 늘리지 않는다", async () => {
   for (const [width, height, mobile] of /** @type {Array<[number, number, boolean]>} */ ([
     [568, 320, true],
