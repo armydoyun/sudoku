@@ -363,6 +363,11 @@ export const createResultCard = ({ announce, hasGame, result }) => {
   return {
     run,
     say,
+    /**
+     * "더 보기" 창은 끝난 판의 것이다: 판을 바꾸거나 게임 화면을 떠나면 닫는다(해법 상세의 "연습하기"처럼 창 위에서 떠나는 길).
+     * 새 판을 놓는 game.start보다 먼저 닫아야 창의 시계 hold가 풀린 판에 포커스가 간다
+     */
+    closeMore: () => dialog.close(),
     /** 패널을 화면에 보일 만큼만 굴리고 주 버튼에 초점을 둔다(카드를 보이고 render한 뒤에 부른다) */
     focus() {
       card.scrollIntoView({ block: "nearest" });
