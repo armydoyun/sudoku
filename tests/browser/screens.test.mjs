@@ -7,7 +7,7 @@ import { generatePuzzle } from "../../js/core/generator.js";
 import { createPractice, practiceScene } from "../../js/core/practice.js";
 import { newSession } from "../../js/core/quiz-session.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { cell, openHomeRow, waitBoard, waitSaved, savesDone } from "./helpers/app.mjs";
+import { cell, closeByEscape, openHomeRow, openResultMore, waitBoard, waitSaved, savesDone } from "./helpers/app.mjs";
 
 const env = singleFileSuite("screens");
 
@@ -321,7 +321,7 @@ for (const [width, height, mobile] of /** @type {const} */ ([
   [320, 568, true],
   [844, 390, true],
 ]))
-  test(`결과 카드 ${width}×${height}: 안쪽 스크롤·겹침·가로 넘침이 없고, 다음 행동이 바로 보이며, 분석을 펼쳐도 위 버튼은 제자리`, async () => {
+  test(`결과 카드 ${width}×${height}: 안쪽 스크롤·겹침·가로 넘침이 없고, 다음 행동이 바로 보이며, 더 보기를 열어도 제자리`, async () => {
     // 풀이기가 쓴 해법이 여럿인 판(F1을 만들던 조건)
     let seed = 8;
     while (Object.keys(generatePuzzle(seed, "expert-plus").rating?.counts ?? {}).length < 4) seed++;
@@ -371,25 +371,23 @@ for (const [width, height, mobile] of /** @type {const} */ ([
     assert.ok((await audit()).overflowX <= 0);
     const next = await page.locator("#result-next").boundingBox();
     assert.ok(next && next.y >= 0 && next.y + next.height <= height, `다음 버튼이 화면 안: ${JSON.stringify(next)}`);
-    // 분석은 접혀 있고 초점도 받지 않는다. 펼치면 해법 이름이 보인다
-    const more = page.locator("#result-more");
-    assert.equal(await more.getAttribute("aria-expanded"), "false");
+    // 분석은 더 보기 창에 있다. 창을 열고 닫아도 판과 패널은 제자리다
     assert.equal(await page.locator("#result-rating").isVisible(), false);
-    const tops = () =>
+    const panel = () =>
       page.locator("#result-card").evaluate(card =>
-        ["#result-title", "#result-next", "#result-home"].map(s => {
-          const top = card.getBoundingClientRect().top;
-          return Math.round(/** @type {Element} */ (card.querySelector(s)).getBoundingClientRect().top - top);
+        [card, ...card.querySelectorAll("h2, button")].map(e => {
+          const { x, y, width: w, height: h } = e.getBoundingClientRect();
+          return [x + scrollX, y + scrollY, w, h];
         })
       );
-    const closed = await tops();
-    await more.click();
-    assert.equal(await more.getAttribute("aria-expanded"), "true");
+    const closed = await panel();
+    await openResultMore(page);
+    assert.ok(await page.locator("#result-rating").isVisible());
     assert.ok(await page.locator("#result-techniques button").first().isVisible());
-    assert.deepEqual({ ...(await audit()), overflowX: 0 }, clean, "펼친 뒤");
-    assert.deepEqual(await board(), before, "펼쳐도 판은 제자리");
-    const opened = await tops();
-    assert.deepEqual(opened, closed, "펼쳐도 위 버튼은 제자리");
+    assert.deepEqual(await board(), before, "열어도 판은 제자리");
+    assert.deepEqual(await panel(), closed, "열어도 패널은 제자리");
+    await closeByEscape(page, "#result-tools");
+    assert.ok(await focused(page, "#result-more"), "닫으면 더 보기로 초점이 돌아온다");
     assert.deepEqual(errors, []);
     await ctx.close();
   });

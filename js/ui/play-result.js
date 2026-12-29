@@ -1,7 +1,9 @@
-// 결과 카드 화면(AICO-04A): 완성·실패 카드의 글, 보조 행동 줄, 풀이 요약, 새 판 요청의 잠금.
+// 결과 패널(AICO-04A): 완성·실패 패널의 글, "더 보기" 창(보조 행동·새 업적·퍼즐 분석), 새 판 요청의 잠금.
+// 패널은 판을 덮지 않고 입력 영역 자리(.stage-side)에 온다 — 자리 바꿈은 css/play.css가 #result-card[hidden]만 보고 한다.
 // 완료·실패의 Game 변경, onWin/onFail 호출, saveGame·render·포커스의 순서는 mountGame(game.js)의 finish·fail이 쥔다.
-// 여기는 그 사이에 끼는 "카드에 무엇을 쓰나"와 "새 판을 요청하는 동안 버튼을 잠그나"만 맡는다 — Game·시계·저장은 모른다.
+// 여기는 그 사이에 끼는 "패널에 무엇을 쓰나"와 "새 판을 요청하는 동안 버튼을 잠그나"만 맡는다 — Game·시계·저장은 모른다.
 import { button, dropdown } from "./components.js";
+import { fillDialog } from "./dialog-layout.js";
 import { RESULT_EXTRAS, nextLabelOf } from "../core/ledger.js";
 import { byId as $, el } from "./dom.js";
 import { formatTime } from "../core/time.js";
@@ -109,6 +111,13 @@ export const renderTechniques = (container, counts, onOpen) => {
 };
 
 /**
+ * 새 업적 한 줄. 셋부터는 개수와 첫 이름만 적고(좁은 화면에서도 한 줄), 전체 이름은 "더 보기" 창에 있다
+ * @param {string[]} names
+ */
+export const achievementLine = names =>
+  names.length > 2 ? `새 업적 ${names.length}개 · ${names[0]}…` : names.length ? `새 업적: ${names.join(" · ")}` : "";
+
+/**
  * @param {{
  *   announce: (text: string) => void,
  *   hasGame: () => boolean,
@@ -129,8 +138,8 @@ export const createResultCard = ({ announce, hasGame, result }) => {
   const next = $("result-next");
   const extra = $("result-extra");
   const more = $("result-more-slot");
-  const detail = $("result-detail");
   const status = $("result-status");
+  const dialog = /** @type {HTMLDialogElement} */ ($("result-tools"));
   /** 결과 카드의 새 판 요청이 진행 중이다(연타해도 한 번만 — 설계 §6-2) */
   let busy = false;
 
@@ -148,6 +157,11 @@ export const createResultCard = ({ announce, hasGame, result }) => {
         delete b.dataset.locked;
       }
     }
+  };
+  /** 패널 맨 아래 상태 줄에 쓴다. 빈 줄은 자리가 없고 맨 아래라 글이 생겨도 판과 버튼은 그대로다. 화면 밖이면 보일 만큼만 굴린다 */
+  const say = (/** @type {string} */ text) => {
+    status.textContent = text;
+    if (text) status.scrollIntoView({ block: "nearest" });
   };
   /**
    * 결과 카드에서 새 판·같은 판을 요청한다. 진행 중에는 버튼이 잠겨 연타해도 한 번만 가고,
@@ -168,9 +182,9 @@ export const createResultCard = ({ announce, hasGame, result }) => {
     busy = false;
     lock(false);
     if (!ok && !card.hidden) {
-      status.textContent = failText;
+      say(failText);
       announce(failText);
-      back.focus();
+      back.focus({ preventScroll: true });
     }
   };
   /** 결과 카드 다음 버튼 이름(다음 퍼즐 · 다음 연습 · 다시 풀기) */
@@ -178,55 +192,74 @@ export const createResultCard = ({ announce, hasGame, result }) => {
     /** @type {HTMLElement} */ (next.querySelector(".btn-label")).textContent = text;
   };
 
+  /** 학습 화면에서 연 판은 그곳으로 돌아간다(기록은 이미 한 번 셌고, 돌아가도 다시 세지 않는다). 패널의 주 버튼 옆에 둔다 */
+  const renderBack = (/** @type {import("../core/ledger.js").CompletionSource} */ origin) => {
+    const from = RESULT_EXTRAS[origin.kind].includes("back") ? learningScreen(origin) : null;
+    extra.replaceChildren(
+      ...(from
+        ? [
+            button({
+              id: "result-back",
+              label: BACK_LABEL[from],
+              icon: "arrow-left",
+              onClick: () => result.back(from, origin.technique),
+            }),
+          ]
+        : [])
+    );
+  };
+
   /**
-   * 결과 카드의 보조 행동(설계 §6-2): 난이도 바꿔 풀기 · 달력 · 같은 판 다시 · 즐겨찾기 · (오답 횟수를 숨긴 판의) 실수 횟수 보기.
-   * 어떤 행동이 있는지는 흐름(core/ledger.js RESULT_EXTRAS)이 정한다 — 코스·배우기·연습은 연 곳으로 돌아가는 버튼만 둔다
-   * @param {Game} g @param {import("../core/ledger.js").CompletionSource} origin @param {null | (() => void)} reveal
+   * "더 보기" 창의 보조 행동(설계 §6-2): 난이도 바꿔 풀기 · 같은 판 다시 · 즐겨찾기 · 달력 · (오답 횟수를 숨긴 판의) 실수 횟수 보기.
+   * 어떤 행동이 있는지는 흐름(core/ledger.js RESULT_EXTRAS)이 정한다. 새 판을 여는 행동은 "이 판" 창처럼 창을 먼저 닫고 요청한다 —
+   * 만드는 동안 패널이 잠기고, 못 열면 패널의 상태 줄에 알리고 "더 보기"로 초점이 돌아온다
+   * @param {Game} g @param {import("../core/ledger.js").CompletionSource} origin @param {null | (() => string)} reveal
+   * @param {HTMLElement} notice 창의 알림 칸 @param {HTMLElement} opener "더 보기" 버튼
    */
-  const renderExtras = (g, origin, reveal) => {
-    busy = false;
-    lock(false);
-    status.textContent = "";
+  const actionsOf = (g, origin, reveal, notice, opener) => {
     /** @type {HTMLElement[]} */
     const items = [];
     const extras = RESULT_EXTRAS[origin.kind];
-    if (extras.includes("level")) {
-      const pick = dropdown({
-        id: "result-level",
-        label: "난이도 바꿔 풀기",
-        options: [
-          { value: "", label: "난이도 바꾸기" },
-          ...DIFFICULTY_ORDER.map(value => ({ value, label: levelName(value) })),
-        ],
-        value: "",
-        onChange: value => {
-          if (value) void run(() => result.level(value), "새 퍼즐을 만들지 못했어요. 다시 골라 주세요.", pick);
-        },
-      });
-      items.push(pick);
-    }
-    // 학습 화면에서 연 판은 그곳으로 돌아간다(기록은 이미 한 번 셌고, 돌아가도 다시 세지 않는다)
-    const from = extras.includes("back") ? learningScreen(origin) : null;
-    if (from)
+    /** @param {() => Promise<boolean>} fn @param {string} failText */
+    const request = (fn, failText) => {
+      dialog.close();
+      void run(fn, failText, opener);
+    };
+    if (extras.includes("level"))
       items.push(
-        button({
-          id: "result-back",
-          label: BACK_LABEL[from],
-          icon: "arrow-left",
-          onClick: () => result.back(from, origin.technique),
+        dropdown({
+          id: "result-level",
+          label: "난이도 바꿔 풀기",
+          options: [
+            { value: "", label: "난이도 바꾸기" },
+            ...DIFFICULTY_ORDER.map(value => ({ value, label: levelName(value) })),
+          ],
+          value: "",
+          onChange: value => {
+            if (value) request(() => result.level(value), "새 퍼즐을 만들지 못했어요. 다시 골라 주세요.");
+          },
         })
       );
     if (extras.includes("calendar"))
-      items.push(button({ id: "result-calendar", label: "달력", onClick: () => result.calendar() }));
-    if (extras.includes("again")) {
-      const again = button({
-        id: "result-again",
-        label: "같은 판 다시",
-        icon: "restart",
-        onClick: () => void run(() => result.again(g), "같은 판을 열지 못했어요.", again),
-      });
-      items.push(again);
-    }
+      items.push(
+        button({
+          id: "result-calendar",
+          label: "달력",
+          onClick: () => {
+            dialog.close();
+            result.calendar();
+          },
+        })
+      );
+    if (extras.includes("again"))
+      items.push(
+        button({
+          id: "result-again",
+          label: "같은 판 다시",
+          icon: "restart",
+          onClick: () => request(() => result.again(g), "같은 판을 열지 못했어요."),
+        })
+      );
     if (extras.includes("favorite")) {
       const star = button({
         id: "result-favorite",
@@ -238,7 +271,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
           const on = star.getAttribute("aria-pressed") !== "true";
           const done = await result.favorite(g, on);
           if (done === "ok") star.setAttribute("aria-pressed", String(on));
-          status.textContent =
+          notice.textContent =
             done === "ok"
               ? on
                 ? "즐겨찾기에 넣었어요. 원본 퍼즐이 보존돼요."
@@ -255,46 +288,84 @@ export const createResultCard = ({ announce, hasGame, result }) => {
         id: "result-reveal",
         label: "실수 횟수 보기",
         onClick: () => {
-          reveal();
+          notice.textContent = reveal();
           show.disabled = true;
         },
       });
       items.push(show);
     }
-    extra.replaceChildren(...items);
+    return items;
   };
 
+  /** 창의 한 구역: 제목 + 내용 @param {string} title @param {...Node} nodes */
+  const group = (title, ...nodes) =>
+    el("section", { class: "tool-group" }, el("h3", { class: "records-subtitle", text: title }), ...nodes);
+
   /**
-   * 퍼즐 분석(가장 어려운 해법·풀이기가 쓴 해법)은 접어 두고, 볼 것이 있을 때만 여는 버튼을 둔다
-   * @param {Pick<Game, "rating" | "difficulty"> | null} game @param {boolean} [exercise]
+   * "더 보기" 버튼과 창을 새로 짓는다: 보조 행동 · 새 업적 전체 · 퍼즐 분석(가장 어려운 해법·풀이기가 쓴 해법).
+   * 담을 것이 하나도 없으면(출처 없는 연습 등) 버튼도 없다
+   * @param {{ game: Game, origin: import("../core/ledger.js").CompletionSource, exercise: boolean, achievements: string[], reveal: null | (() => string) }} o
    */
-  const renderDetail = (game, exercise = false) => {
-    $("result-rating").textContent = game ? ratingLine(game) : "";
-    renderTechniques($("result-techniques"), exercise ? null : game?.rating?.counts, result.technique);
-    detail.inert = true;
-    const filled = Boolean($("result-rating").textContent || $("result-techniques").childNodes.length);
-    if (!filled) return more.replaceChildren();
-    const toggle = button({
+  const renderMore = ({ game, origin, exercise, achievements, reveal }) => {
+    const opener = button({
       id: "result-more",
-      label: "퍼즐 분석",
-      icon: "chevron-down",
-      variant: "ghost",
-      size: "s",
-      "aria-expanded": "false",
-      "aria-controls": "result-detail",
+      label: "더 보기",
+      "aria-haspopup": "dialog",
       onClick: () => {
-        detail.inert = !detail.inert;
-        toggle.setAttribute("aria-expanded", String(!detail.inert));
+        notice.textContent = "";
+        dialog.showModal();
       },
     });
-    more.replaceChildren(toggle);
+    const notice = el("p", { id: "result-tools-notice", class: "notice-slot", role: "status" });
+    const actions = actionsOf(game, origin, reveal, notice, opener);
+    const rating = el("p", { id: "result-rating", class: "result-rating", text: ratingLine(game) });
+    const techniques = el("div", { id: "result-techniques", class: "result-rating result-techniques" });
+    renderTechniques(techniques, exercise ? null : game.rating?.counts, result.technique);
+    const facts = [
+      ...(achievements.length
+        ? [
+            group(
+              "새 업적",
+              el("p", { id: "result-achievements-all", class: "result-note", text: achievements.join(" · ") })
+            ),
+          ]
+        : []),
+      ...(rating.textContent || techniques.childNodes.length ? [group("퍼즐 분석", rating, techniques)] : []),
+    ];
+    const columns = [
+      ...(actions.length ? [[group("다음 행동", el("div", { class: "actions-row" }, ...actions))]] : []),
+      ...(facts.length ? [facts] : []),
+    ];
+    if (!columns.length) return clearMore();
+    fillDialog(dialog, {
+      title: "결과 더 보기",
+      body: el(
+        "div",
+        { class: "dialog-tools" },
+        ...columns.map(groups => el("div", { class: "tool-column" }, ...groups))
+      ),
+      notice,
+      actions: [],
+      closeId: "result-tools-close",
+    });
+    more.replaceChildren(opener);
+  };
+  const clearMore = () => {
+    more.replaceChildren();
+    dialog.replaceChildren();
   };
 
   return {
     run,
+    say,
+    /** 패널을 화면에 보일 만큼만 굴리고 주 버튼에 초점을 둔다(카드를 보이고 render한 뒤에 부른다) */
+    focus() {
+      card.scrollIntoView({ block: "nearest" });
+      next.focus({ preventScroll: true });
+    },
     /**
      * 완성 카드의 글을 채운다(카드를 보이거나 render·포커스를 하는 것은 호출자). 완료 기록(onWin)이 끝나 판이 그대로일 때만 부른다.
-     * 보조 행동 줄을 새로 짓는 일(잠금·요청 중 표시 해제 포함)도 여기서 한다
+     * 보조 행동을 새로 짓는 일(잠금·요청 중 표시 해제 포함)도 여기서 한다
      * @param {{ game: Game, origin: import("../core/ledger.js").CompletionSource, exercise: boolean, showMistakes: boolean, win: WinResult }} o
      * @returns {string} 카드 제목(스크린 리더 안내에 쓴다)
      */
@@ -309,9 +380,16 @@ export const createResultCard = ({ announce, hasGame, result }) => {
         `${formatTime(game.elapsed)}${withMistakes ? ` · 실수 ${game.mistakes}` : ""}` +
         (game.hints ? ` · 힌트 ${game.hints}` : "");
       $("result-summary").textContent = summary(showMistakes);
-      renderExtras(game, origin, showMistakes ? null : () => ($("result-summary").textContent = summary(true)));
-      renderDetail(game, exercise);
-      $("result-achievements").textContent = achievements.length ? `새 업적: ${achievements.join(" · ")}` : "";
+      busy = false;
+      lock(false);
+      status.textContent = "";
+      renderBack(origin);
+      const reveal = () => {
+        $("result-summary").textContent = summary(true);
+        return `실수 ${game.mistakes}번`;
+      };
+      renderMore({ game, origin, exercise, achievements, reveal: showMistakes ? null : reveal });
+      $("result-achievements").textContent = achievementLine(achievements);
       const note = [];
       // 직접 입력한 퍼즐: 기록에는 넣지 않는다
       if (game.custom) note.push("직접 입력한 퍼즐 · 기록에는 넣지 않아요");
@@ -339,7 +417,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
       return title;
     },
     /**
-     * 실수 제한 카드의 글을 채운다(판은 이미 처음으로 되돌려 저장됐다). 보조 행동 줄은 비우고, 요청 중 표시는 건드리지 않는다
+     * 실수 제한 카드의 글을 채운다(판은 이미 처음으로 되돌려 저장됐다). 보조 행동은 비우고, 요청 중 표시는 건드리지 않는다
      * @param {{ spent: number, count: number, shown: boolean }} o spent: 걸린 시간 · count: 실수 수 · shown: 실수 횟수를 보이는 설정
      */
     showFail({ spent, count, shown }) {
@@ -350,7 +428,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
       status.textContent = "";
       $("result-summary").textContent = shown ? `${formatTime(spent)} · 실수 ${count}` : formatTime(spent);
       $("result-note").textContent = "실수 제한에 걸렸어요 · 같은 판을 처음부터 다시 풀어요";
-      renderDetail(null);
+      clearMore();
       $("result-achievements").textContent = "";
     },
   };

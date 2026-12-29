@@ -97,6 +97,12 @@
   grid-column: 1 / -1;
 }
 
+/* 드롭다운(난이도 바꾸기)은 320px 반 칸에서 이름이 잘린다 → 한 줄을 다 쓰고, 그 뒤에 홀로 남는 버튼도 한 줄 */
+.dialog-tools .actions-row > .select,
+.dialog-tools .actions-row > .select ~ .btn:last-child:nth-child(even) {
+  grid-column: 1 / -1;
+}
+
 .dialog-tools .actions-row > .btn {
   --btn-px: var(--space-2);
 }
@@ -115,23 +121,23 @@
     --btn-font: var(--text-m);
   }
 
-  :is(#play-tools, #game-menu) {
+  :is(#play-tools, #game-menu, #result-tools) {
     --dialog-gutter: var(--space-4);
     max-height: calc(100dvh - var(--space-4));
   }
 
-  :is(#play-tools, #game-menu) > .dialog-head {
+  :is(#play-tools, #game-menu, #result-tools) > .dialog-head {
     padding-block: var(--space-2);
   }
 
-  :is(#play-tools, #game-menu) > .dialog-foot {
+  :is(#play-tools, #game-menu, #result-tools) > .dialog-foot {
     padding-block: var(--space-2);
   }
 }
 
 /* 짧은 가로: 구역을 두 칸에 나란히 — 창을 넓혀 스크롤을 줄인다 */
 @media (max-height: 520px) and (min-width: 640px) {
-  :is(#play-tools, #game-menu) {
+  :is(#play-tools, #game-menu, #result-tools) {
     width: min(800px, calc(100vw - 24px));
   }
 
@@ -149,7 +155,7 @@
     gap: 0;
   }
 
-  :is(#play-tools, #game-menu) > .dialog-body {
+  :is(#play-tools, #game-menu, #result-tools) > .dialog-body {
     padding-bottom: var(--space-2);
   }
 

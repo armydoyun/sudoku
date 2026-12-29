@@ -1075,7 +1075,7 @@ export const mountGame = ({
     resultCard.hidden = false;
     render();
     announce(`${title}. ${formatTime(won.elapsed)}`);
-    resultNext.focus();
+    resultUi.focus();
   };
 
   /**
@@ -1103,7 +1103,7 @@ export const mountGame = ({
         ? `실수 ${count}번. 같은 판을 처음부터 다시 풀 수 있어요`
         : "실수 제한. 같은 판을 처음부터 다시 풀 수 있어요"
     );
-    resultNext.focus();
+    resultUi.focus();
   };
 
   /** @param {Game} g */
@@ -1786,9 +1786,10 @@ export const mountGame = ({
     render();
   };
 
-  /** 판 아래 알림 줄과 화면 읽기에 같은 글을 @param {string} text */
+  /** 판 아래 알림 줄(결과 패널이 그 자리에 있으면 패널의 상태 줄)과 화면 읽기에 같은 글을 @param {string} text */
   const notify = text => {
-    hintFeedback.textContent = text;
+    if (resultCard.hidden) hintFeedback.textContent = text;
+    else resultUi.say(text);
     announce(text);
   };
 

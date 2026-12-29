@@ -46,7 +46,7 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ app/generate-cli
 | 현재 칸·보관함·대기 판·완료 대기·winEpoch·leaving, 설정·기록·코스·skills·퀴즈 projection | `js/app/session.js` `createSession` | 읽기는 이름 있는 메서드(`saved`·`archived`·`settings`…), 쓰기는 작업 단위 메서드. 판(`Game`)은 복제·freeze하지 않는다 |
 | 생성 표시(token)·Worker 요청 취소 | `js/app/generation.js` `createGeneration` | 화면 흐름(`generateAndPlay`·`switchToNew`)은 main이 정한다 |
 | 풀이 시계(멈춘 이유·흐른 시간·HUD 갱신) | `js/ui/play-clock.js` `createPlayClock`(이유·시각은 `js/app/clock.js`) | 지금 판·편집 여부는 `mountGame`이 갖고 읽기 조회만 받는다. 판에 시간을 더하는 것이 유일한 쓰기 |
-| 결과 카드(보조 행동·새 판 요청 잠금) | `js/ui/play-result.js` `createResultCard` | 완료·실패의 Game 변경과 `onWin`·`onFail`·save·render 순서는 `mountGame` `finish`·`fail`이 쥔다 |
+| 결과 패널과 "더 보기" 창(보조 행동·새 판 요청 잠금) | `js/ui/play-result.js` `createResultCard` | 완료·실패의 Game 변경과 `onWin`·`onFail`·save·render 순서는 `mountGame` `finish`·`fail`이 쥔다 |
 | 풀이 화면 수명(지금 판 참조·일시정지·완료·실패·편집·연습·배우기 안내) | `js/ui/game.js` `mountGame`(최상위 가변 상태 9개) | 하위 모듈에는 읽기 조회로만 건넨다. Game을 복제하지 않는다(K11) |
 | 탐색 상태(기준 셀·순서 있는 선택·입력 모드·다중 선택·강조) | `js/ui/play-view.js` `createPlayView` | 읽기 속성 + 조작 단위 명령. `selection`은 읽을 때마다 복사본 |
 | 맥락만 바뀐 저장의 600ms 대기 | `js/ui/play-view-save.js` `createViewSave` | 타이머 하나. 돌 때 같은 판이 아니면 버린다 |
