@@ -11,6 +11,7 @@
     "play-controls.test.mjs",
     "play-render.test.mjs",
     "play.test.mjs",
+    "pointer-reach.test.mjs",
     "progress.test.mjs",
     "result-panel.test.mjs",
     "single-tab.test.mjs",
