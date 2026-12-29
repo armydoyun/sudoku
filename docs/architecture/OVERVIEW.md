@@ -56,7 +56,7 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ app/generate-cli
 | 설정 값·키 배치 | `js/app/settings.js` `normalizeSettings`, `js/input/keymap.js` | 최신 값은 `session.settings()`, 화면은 `main.js`가 `ui`에 내려 준다 |
 | 기록·이력·즐겨찾기·보관 | `js/core/records.js`, `ledger.js`, `library.js` | 즐겨찾기·이력 읽기·전환은 `js/app/collections.js` |
 | 학습 진행(코스·튜토리얼·퀴즈 세션·해법 숙련) | `js/core/course.js`, `tutorial.js`, `quiz-session.js`, `skills.js` | |
-| 화면 모드·대화상자·코스 단계·받은 링크 | `js/main.js`(`courseStep`·`incoming`·`lastWin` 등)와 각 `js/ui/*.js` | 판 화면 안 상태는 위 행들(`mountGame`과 `play-*.js`). `game.current`는 현재 칸의 판과 같다고 가정하지 않는다 |
+| 화면 모드·대화상자·코스 단계·받은 링크 | `js/main.js`(`courseStep`·`incoming` 등)와 각 `js/ui/*.js` | 판 화면 안 상태는 위 행들(`mountGame`과 `play-*.js`). `game.current`는 현재 칸의 판과 같다고 가정하지 않는다 |
 
 저장 키는 `js/app/storage.js`의 `KEYS`. 저장본은 퍼즐 원본을 담아 생성기가 바뀌어도 진행 중인 판이 이어진다([AGENTS.md](../../AGENTS.md)).
 

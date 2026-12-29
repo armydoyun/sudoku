@@ -2168,7 +2168,7 @@ export const mountGame = ({
       clearHint();
       game = null;
       viewSave.cancel();
-      headerShare.disabled = false;
+      headerShare.disabled = true;
       headerMenu.disabled = true;
       nav.selectOnly(-1);
       paused = false;
@@ -2388,7 +2388,8 @@ export const mountGame = ({
     get current() {
       return finished ? null : game;
     },
-    get printable() {
+    /** 화면에 있는 판(완료·실수 제한 화면 포함). 만드는 중·직접 입력이면 null */
+    get onScreen() {
       return editing ? null : game;
     },
     elapsed: playClock.elapsed,
