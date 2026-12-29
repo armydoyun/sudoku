@@ -314,3 +314,88 @@ test("더 보기 → 해법 상세 → 연습하기: 상세를 닫으면 창으�
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+/** 공유 창이 없는 기기: 복사한 글을 window.copied에 모은다 */
+const captureCopies = () => {
+  const list = /** @type {string[]} */ ([]);
+  Object.assign(window, { copied: list });
+  Object.defineProperty(navigator, "share", { value: undefined });
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: async text => void list.push(text) } });
+};
+const copies = page => page.evaluate(() => /** @type {any} */ (window).copied);
+
+test("머리글 공유: 완료·실수 제한 화면에서는 화면에 있는 판을 복사하고, 새 판을 만드는 동안에는 누를 수 없다", async () => {
+  const won = lastMove(11, "intro", {}, { mistakeLimit: 3 });
+  const { ctx, page, errors } = await openApp({
+    storage: won.storage,
+    init: `(${captureCopies})();
+      // 이 뒤의 새 퍼즐 요청은 시험이 놓아줄 때까지 Worker에 보내지 않는다
+      window.held = [];
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (...args) {
+        if (window.holding) window.held.push(() => post.apply(this, args));
+        else post.apply(this, args);
+      };`,
+  });
+  const share = page.locator("#share-game");
+  await end(page, won.moves);
+  await share.click();
+  await page.locator("#result-status", { hasText: "링크를 복사했어요" }).waitFor();
+  assert.match((await copies(page)).at(-1), /#puzzle=intro-11$/, "완료 화면");
+
+  // 만드는 중: 화면에 판이 없다
+  await page.locator("#result-home").click();
+  await page.evaluate(() => Object.assign(window, { holding: true }));
+  await page.locator("#open-seed").fill("4242");
+  await page.locator("#open-difficulty").click();
+  await page.locator('#open-difficulty-list [data-value="medium"]').click();
+  await page.locator("#open-seed-go").click();
+  await page.locator(".board-wrap.is-loading").waitFor();
+  assert.equal(await share.isDisabled(), true, "만드는 중");
+  await page.waitForFunction(() => /** @type {any} */ (window).held.length > 0);
+  await page.evaluate(() => {
+    Object.assign(window, { holding: false });
+    for (const send of /** @type {any} */ (window).held.splice(0)) send();
+  });
+  await waitBoard(page);
+  assert.equal(await share.isDisabled(), false);
+
+  await end(page, failing().moves);
+  await share.click();
+  await page.locator("#result-status", { hasText: "링크를 복사했어요" }).waitFor();
+  const all = await copies(page);
+  assert.equal(all.length, 2);
+  assert.match(all[1], /보통 No\. 4242[^]*#puzzle=medium-4242$/, "실수 제한 화면은 앞서 완성한 판이 아니라 이 판");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("머리글 공유: 앞서 완성한 판이 없어도 실수 제한 화면의 판을 복사한다", async () => {
+  const { storage, moves } = CASES["실수 제한"];
+  const { ctx, page, errors } = await openApp({ storage, init: captureCopies });
+  await end(page, moves);
+  await page.locator("#share-game").click();
+  await page.locator("#result-status", { hasText: "링크를 복사했어요" }).waitFor();
+  assert.match((await copies(page))[0], /#puzzle=medium-4242$/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("결과 공유: 오답 횟수 표시를 끄면 공유 글에도 실수를 적지 않는다", async () => {
+  for (const [settings, shown] of /** @type {Array<[object, boolean]>} */ ([
+    [CLASSIC, false],
+    [{ showMistakes: true }, true],
+  ])) {
+    const { storage, moves } = lastMove(8, "hard-plus", { mistakes: 2 }, settings);
+    const { ctx, page, errors } = await openApp({ storage, init: captureCopies });
+    await end(page, moves);
+    await page.locator("#result-share").click();
+    await page.locator("#result-status", { hasText: "링크를 복사했어요" }).waitFor();
+    const [text] = await copies(page);
+    assert.match(text, /완성 · 08:4\d · 힌트 없이/);
+    assert.equal(/실수/.test(text), shown, text);
+    if (shown) assert.match(text, / · 실수 2\n/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});

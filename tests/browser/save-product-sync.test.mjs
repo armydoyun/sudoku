@@ -77,6 +77,20 @@ const adopted = (page, raw) =>
     raw,
     { timeout: 3000 }
   );
+/**
+ * peer 탭에서 저장 표식을 다른 epoch로 바꾸고, page에서도 그 값이 보일 때까지 기다린다. 두 탭은 렌더러가 달라 localStorage 변경이
+ * 늦게 전해질 수 있다 — 기다리지 않으면 바뀌기 전의 표식으로 복원돼 다른 경우를 시험하게 된다
+ */
+const replaceMarker = async (page, peer) => {
+  const marker = '{"format":1,"epoch":"different-epoch"}';
+  const key = await peer.evaluate(async marker => {
+    const { SAVE_MARKER } = await import("/js/app/save-startup.js");
+    localStorage.setItem(SAVE_MARKER, marker);
+    return SAVE_MARKER;
+  }, marker);
+  await page.waitForFunction(([key, marker]) => localStorage.getItem(key) === marker, [key, marker]);
+};
+
 const pageshow = page => page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
 
 test("product focus, visible visibilitychange and storage hints adopt exact idle IDB heads", async t => {
@@ -349,12 +363,7 @@ for (const valid of [false, true]) {
       [["committed", 1]]
     );
     const latest = await peerCommit(peer, "changed-while-away");
-    if (!valid) {
-      await peer.evaluate(async () => {
-        const { SAVE_MARKER } = await import("/js/app/save-startup.js");
-        localStorage.setItem(SAVE_MARKER, '{"format":1,"epoch":"different-epoch"}');
-      });
-    }
+    if (!valid) await replaceMarker(page, peer);
     const beforeShow = await page.evaluate(async () => {
       const { store } = window.testStartup;
       const { first, deliver, direct, kept, plans } = window.restoreRace;
@@ -460,12 +469,7 @@ for (const kept of [false, true]) {
     assert.deepEqual(suspended, { result: "failed", plans: 0, held: true });
     assert.deepEqual(await peer.evaluate(() => window.peer.inspectIntents()), before);
 
-    if (!kept) {
-      await peer.evaluate(async () => {
-        const { SAVE_MARKER } = await import("/js/app/save-startup.js");
-        localStorage.setItem(SAVE_MARKER, '{"format":1,"epoch":"different-epoch"}');
-      });
-    }
+    if (!kept) await replaceMarker(page, peer);
     await pageshow(page);
     await page.waitForFunction(() => {
       const { store } = window.testStartup;

@@ -190,6 +190,26 @@ export const keyActions = keymap => {
   };
 };
 
+/** 힌트를 보는 동안에도 듣는 동작 */
+const HINT_ACTIONS = new Set(["UNDO", "REDO", "HINT", "NEXT_STEP", "PAUSE"]);
+/** 직접 입력(편집)에서 듣는 동작 */
+const EDIT_ACTIONS = new Set("UP DOWN LEFT RIGHT SELECT_ROW SELECT_COL SELECT_BOX ERASE UNDO REDO".split(" "));
+/** 후보를 지우는 연습(입력이 메모로 고정)에서 쉬는 동작 */
+const ELIMINATE_BLOCKED = new Set(["NOTE", "HINT", "FILL"]);
+
+/**
+ * 지금 상태에서 키 배치의 동작이 통째로 막혀 있는가. 막힌 동작의 키는 게임이 가로채지 않는다(포커스가 있는 버튼의 Space).
+ * 되돌릴 것이 없는 것처럼 그때그때 할 일이 없는 경우는 막힌 것이 아니다
+ * @param {string} action
+ * @param {{ hinting: boolean, editing: boolean, eliminates: boolean, practice: boolean }} state
+ *   hinting: 힌트를 보는 중 · editing: 직접 입력 · eliminates: 후보를 지우는 연습 · practice: 해법 연습
+ */
+export const actionBlocked = (action, { hinting, editing, eliminates, practice }) =>
+  (hinting && !HINT_ACTIONS.has(action)) ||
+  (editing && !EDIT_ACTIONS.has(action)) ||
+  (eliminates && ELIMINATE_BLOCKED.has(action)) ||
+  (practice && action === "HYPOTHESIS");
+
 /**
  * 방향 동작으로 옮겨 갈 칸: 판 끝에서는 반대쪽으로 돌아간다. 기준 셀이 없으면(-1) 움직이지 않고 첫 칸
  * @param {number} head @param {string} action UP·DOWN·LEFT·RIGHT

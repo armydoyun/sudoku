@@ -65,6 +65,8 @@ test("숫자 모드: 패드는 '넣기', 되돌리기·다시 하기는 기록�
     true,
     "결과 뒤에는 되돌릴 수 없다"
   );
+  const { undoDisabled, redoDisabled } = controlsView(input({ ...g, future: g.history }, { locked: true }));
+  assert.deepEqual([undoDisabled, redoDisabled], [true, true], "일시정지 중에도 되돌릴 수 없다");
   assert.deepEqual(
     [after.notePressed, after.multiPressed, after.colorPressed, after.viewPressed],
     ["false", "false", "false", "false"]

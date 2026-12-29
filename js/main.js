@@ -199,7 +199,6 @@ const game = mountGame({
   onAutoCandidates: on => session.saveSettings({ ...session.settings(), autoCandidates: on }),
   onHintDetail: detail => session.saveSettings({ ...session.settings(), hintDetail: detail }),
   onWin: async (g, outcome) => {
-    lastWin = g;
     const before = achievementContext();
     // 코스 퍼즐 단계를 끝냈으면 적는다(번호·난이도로 알아본다 — 이어서 하기로 끝내도 된다)
     const stage = g.daily || g.custom || g.practice ? null : coursePuzzleIndex(g);
@@ -367,9 +366,6 @@ const setTitle = p => {
     )
   );
 };
-
-/** 방금 끝낸 판(결과 카드의 공유용) @type {Game | null} */
-let lastWin = null;
 
 /** 생성 취소 상태(token·AbortController): js/app/generation.js. 어느 때 취소하고 무엇을 버릴지는 아래 흐름이 정한다 */
 const gen = createGeneration();
@@ -671,15 +667,15 @@ const shareGame = async (g, text) => {
   if (notes[result]) game.notify(notes[result]);
 };
 
-// 머리글 공유: 지금 푸는 판의 링크
+// 머리글 공유: 화면에 있는 판의 링크(완료·실수 제한 화면이면 그 판. 만드는 중에는 버튼이 꺼져 있다)
 $("share-game").addEventListener("click", () => {
-  const g = game.current ?? lastWin;
+  const g = game.onScreen;
   if (g) shareGame(g, `Sudoku ${puzzleName(g)} — 같은 판을 풀어 보세요.`);
 });
 const printDialog = /** @type {HTMLDialogElement} */ ($("print-dialog"));
 /** "이 판" 창의 인쇄: 지금 판(직접 입력 중이면 없음) */
 const printCurrent = () => {
-  const g = game.printable;
+  const g = game.onScreen;
   if (!g) return;
   openPrint(printDialog, {
     nextSeed: randomSeed,
@@ -693,9 +689,14 @@ const printCurrent = () => {
 $("open-worksheet").addEventListener("click", () => openPrint(printDialog, { nextSeed: randomSeed }));
 // 결과 카드 공유: 기록과 링크
 game.onShareResult(() => {
-  if (!lastWin) return;
-  const g = lastWin;
-  const parts = [formatTime(g.elapsed), g.hints ? `힌트 ${g.hints}` : "힌트 없이", `실수 ${g.mistakes}`];
+  const g = game.onScreen;
+  if (!g) return;
+  // 오답 횟수 표시를 끄면 결과처럼 공유 글에도 실수를 적지 않는다
+  const parts = [
+    formatTime(g.elapsed),
+    g.hints ? `힌트 ${g.hints}` : "힌트 없이",
+    ...(session.settings().showMistakes ? [`실수 ${g.mistakes}`] : []),
+  ];
   shareGame(g, `Sudoku ${puzzleName(g)} 완성 · ${parts.join(" · ")}`);
 });
 

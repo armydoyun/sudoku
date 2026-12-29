@@ -63,7 +63,7 @@
 | `hold`·`release(reason)` | `installBrowserLifecycle`(관리 창·인쇄) | 이유별 중복 검사 뒤 시계 hold/release → render(판 가림) |
 | `back()` | 뒤로가기 guard | 힌트 닫기 → 다중 선택 해제 → 숫자 강조 끄기 → 일시정지, 처리 못 하면 false |
 | `refresh` | 설정 창 적용·다른 탭 동기화(`tabView`) | `render` 그대로 |
-| `current` / `printable` | 다른 탭·링크·공유·세션 `playing` / 인쇄 | 완료 판은 `current`에서, 편집 판은 `printable`에서 숨긴다 |
+| `current` / `onScreen`(옛 이름 `printable`) | 다른 탭·링크·세션 `playing` / 인쇄·공유 | 완료 판은 `current`에서, 편집 판은 `onScreen`에서 숨긴다 |
 | `editing`·`editorChanged`·`notify`·`onShareResult` | 링크 보류·편집 이탈 확인·알림·공유 | 그대로 |
 | `elapsed` | (main·시험 모두 소비처 없음) | `playClock.elapsed`를 그대로 내보낸다. 04 이전에도 소비처가 없던 공개 멤버 — 공개 계약 변경 금지라 그대로 둔다 |
 

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as tick } from "node:timers/promises";
-import { createGestures, keyActions, stepCell, TAP_MS, TAP_SLOP } from "../../js/ui/play-gesture.js";
+import { actionBlocked, createGestures, keyActions, stepCell, TAP_MS, TAP_SLOP } from "../../js/ui/play-gesture.js";
 import { ACTIONS, DEFAULT_KEYMAP } from "../../js/input/keymap.js";
 
 /** 포인터 이벤트 흉내(Node의 Event에 좌표·포인터·시각을 붙인다) */
@@ -288,4 +288,18 @@ test("방향 이동: 판 끝에서 반대쪽으로 돌고, 기준 셀이 없으�
   assert.equal(stepCell(36, "LEFT"), 44);
   assert.equal(stepCell(44, "RIGHT"), 36);
   for (const a of ["UP", "DOWN", "LEFT", "RIGHT"]) assert.equal(stepCell(-1, a), 0, a);
+});
+
+test("actionBlocked: 상태마다 통째로 막힌 동작만 참이다", () => {
+  const state = { hinting: false, editing: false, eliminates: false, practice: false };
+  const blocked = extra => ACTIONS.map(a => a.id).filter(id => actionBlocked(id, { ...state, ...extra }));
+  assert.deepEqual(blocked({}), []);
+  const free = extra => ACTIONS.map(a => a.id).filter(id => !blocked(extra).includes(id));
+  assert.deepEqual(free({ hinting: true }), ["UNDO", "REDO", "HINT", "NEXT_STEP", "PAUSE"]);
+  assert.deepEqual(
+    free({ editing: true }).join(" "),
+    "UP DOWN LEFT RIGHT ERASE SELECT_ROW SELECT_COL SELECT_BOX UNDO REDO"
+  );
+  assert.deepEqual(blocked({ practice: true }), ["HYPOTHESIS"]);
+  assert.deepEqual(blocked({ practice: true, eliminates: true }), ["NOTE", "HINT", "FILL", "HYPOTHESIS"]);
 });

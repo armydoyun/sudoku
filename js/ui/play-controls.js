@@ -142,8 +142,8 @@ export const controlsView = i => {
     activeDigitText: i.activeDigit && arming && !hinting && !locked ? `입력 숫자 ${i.activeDigit}` : "입력 숫자 고르기",
     applyDisabled: !arming || hinting || locked || !i.activeDigit || i.head < 0,
     digits,
-    undoDisabled: i.finished || g.history.length === 0,
-    redoDisabled: i.finished || g.future.length === 0,
+    undoDisabled: locked || g.history.length === 0,
+    redoDisabled: locked || g.future.length === 0,
     eraseLabel: colorMode ? "색 지우기" : noteMode ? "후보 메모 지우기" : "지우기",
     eraseDisabled: idle || pickingColor,
     /** @type {PadKeyView[]} */

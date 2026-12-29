@@ -56,7 +56,7 @@ import { bindLocationPeek } from "./hint-peek.js";
 import { atLastFrame, carriedEliminations as carriedOf, planHint, sameStepScene } from "./play-hint-frames.js";
 import { createCellPicker } from "./cell-picker.js";
 import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
-import { cellIndexAt, createFocusOrigin, createGestures, keyActions, stepCell } from "./play-gesture.js";
+import { actionBlocked, cellIndexAt, createFocusOrigin, createGestures, keyActions, stepCell } from "./play-gesture.js";
 import {
   MISTAKES_LATER,
   boardClasses,
@@ -1923,6 +1923,9 @@ export const mountGame = ({
     playClock.hold("pause");
     paused = true;
     pauseCard.hidden = false;
+    // 풀이 도구는 시계가 흐르는 창이라 다른 탭에 다녀오면 열린 채 일시정지된다. 남겨 두면 멈춘 판을 바꾸므로 닫는다
+    // ("이 판" 같은 관리 창은 시계를 먼저 멈춰 여기 오지 않고, 일시정지 중에 연 것은 인쇄만 된다)
+    /** @type {HTMLDialogElement} */ ($("play-tools")).close();
     saveGame(game);
     $("resume").focus();
     render();
@@ -1991,13 +1994,20 @@ export const mountGame = ({
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
     if (target?.closest("button:not(.cell)") && ["Space", "Enter", "NumpadEnter"].includes(e.code)) {
-      // 마우스·터치로 누른 뒤 남은 포커스에서 Space는 버튼을 다시 누르지 않고 키 배치의 동작을 한다. 배정이 없거나
-      // 게임 키를 듣지 않는 동안(일시정지·결과)에는 버튼을 누른다
+      // 마우스·터치로 누른 뒤 남은 포커스에서 Space는 버튼을 다시 누르지 않고 키 배치의 동작을 한다. 배정이 없거나,
+      // 게임 키를 듣지 않는 동안(만드는 중·일시정지·결과)이거나, 그 동작이 막힌 상태(힌트를 보는 중·직접 입력의 메모 전환 등)면 버튼을 누른다
+      const spaceAction = actionFor("Space");
       const gameKey =
         e.code === "Space" &&
-        !(e.ctrlKey || e.altKey || e.metaKey || paused || finished) &&
+        !(e.ctrlKey || e.altKey || e.metaKey || !game || paused || finished) &&
         focusOrigin.byPointer() &&
-        actionFor("Space");
+        spaceAction !== undefined &&
+        !actionBlocked(spaceAction, {
+          hinting: Boolean(hintSession.shown),
+          editing,
+          eliminates: eliminates(),
+          practice: Boolean(game.practice),
+        });
       if (!gameKey || picker.contains(target)) {
         if (e.repeat) e.preventDefault();
         return;
@@ -2171,7 +2181,7 @@ export const mountGame = ({
       clearHint();
       game = null;
       viewSave.cancel();
-      headerShare.disabled = false;
+      headerShare.disabled = true;
       headerMenu.disabled = true;
       nav.selectOnly(-1);
       paused = false;
@@ -2391,7 +2401,8 @@ export const mountGame = ({
     get current() {
       return finished ? null : game;
     },
-    get printable() {
+    /** 화면에 있는 판(완료·실수 제한 화면 포함). 만드는 중·직접 입력이면 null */
+    get onScreen() {
       return editing ? null : game;
     },
     elapsed: playClock.elapsed,
