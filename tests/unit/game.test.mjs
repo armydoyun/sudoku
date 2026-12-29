@@ -22,6 +22,7 @@ import {
   isSeed,
   legalCandidates,
   isComplete,
+  activeMistakeLimit,
   outOfMistakes,
   place,
   redo,
@@ -626,6 +627,11 @@ test("실수 제한: 정한 횟수에 닿으면 끝나고, 다시 풀면 처음 
   assert.equal(outOfMistakes(g, 0), false, "0은 제한 없음");
   assert.equal(outOfMistakes(g, 5), false);
   assert.equal(outOfMistakes(g, 3), true);
+  // 이미 그만큼 틀린 판에는 걸리지 않고, 아직 남은 제한은 걸린다
+  assert.deepEqual(
+    [0, 3, 5].map(limit => activeMistakeLimit(g, limit)),
+    [0, 0, 5]
+  );
   g.elapsed = 5000;
   g.hints = 2;
   g.colors[empty] = 3;

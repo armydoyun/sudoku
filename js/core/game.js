@@ -822,6 +822,14 @@ export const restartGame = game => {
  */
 export const outOfMistakes = (game, limit) => limit > 0 && game.mistakes >= limit;
 
+/**
+ * 지금 이 판에 걸리는 실수 제한. 이미 그만큼 틀린 판(풀이 도중에 제한을 켰거나 낮췄다)에는 걸리지 않는다(0).
+ * 조작 전에 읽어 두고 조작 뒤 outOfMistakes와 견주면 이번 조작으로 새로 닿았을 때만 끝난다
+ * @param {Game} game
+ * @param {number} limit 설정의 실수 제한
+ */
+export const activeMistakeLimit = (game, limit) => (outOfMistakes(game, limit) ? 0 : limit);
+
 /** @param {unknown} s @returns {number[] | null} 81자 0/1 문자열 → 배열 */
 const definedFlags = s => (typeof s === "string" && /^[01]{81}$/.test(s) ? [...s].map(Number) : null);
 

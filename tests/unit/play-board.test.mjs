@@ -285,6 +285,23 @@ test("계기판 오답 횟수: 풀이 중에는 정답 기준 표시나 실수 �
           }
 });
 
+test("계기판 오답 횟수: 이미 제한만큼 틀린 판은 제한이 없는 판과 같고, 실패 화면은 끝난 순간의 횟수와 제한이다", () => {
+  const g = createGame(4242, "easy");
+  const base = { empty: 40, exercise: false, showMistakes: true, showTimer: true };
+  for (const mistakes of [3, 4])
+    for (const mistakeMode of /** @type {const} */ (["conflicts", "wrong", "off"]))
+      for (const finished of [false, true]) {
+        g.mistakes = mistakes;
+        const o = { ...base, mistakeMode, finished };
+        assert.deepEqual(projectHud(g, { ...o, mistakeLimit: 3 }), projectHud(g, { ...o, mistakeLimit: 0 }));
+        assert.equal(projectHud(g, { ...o, mistakeLimit: 5 }).mistakes, `${mistakes}/5`);
+      }
+  g.mistakes = 0;
+  const failure = { mistakes: 3, limit: 3 };
+  const hud = projectHud(g, { ...base, mistakeMode: "off", mistakeLimit: 5, finished: true, failure });
+  assert.equal(hud.mistakes, "3/3");
+});
+
 test("후보 개수 필터: 보이는 후보가 정확히 n개인 칸만 남고, 숫자를 고르지 않으면 그 칸의 후보 전부를 강조한다", () => {
   const shown = [0, 0b1, 0b11, 0b101, 0b111, 0b11010];
   assert.deepEqual(countFiltered(shown, 2), [0, 0, 0b11, 0b101, 0, 0]);

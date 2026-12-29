@@ -9,7 +9,7 @@ import { averageTime } from "../core/records.js";
 import { achievementProgress } from "../core/achievements.js";
 import { backupProblem } from "../core/backup.js";
 import { icon } from "./icons.js";
-import { applyPreset, mistakeAdvice, presetOf } from "../app/settings.js";
+import { LIMIT_SCOPE, applyPreset, mistakeAdvice, presetOf } from "../app/settings.js";
 import { DIFFICULTY_ORDER, levelName } from "./puzzle-names.js";
 
 /** @typedef {import("../app/settings.js").Settings} Settings */
@@ -142,13 +142,13 @@ export const mountSettings = (dialog, { getSettings, onChange, data }) => {
       fieldRow({
         id: "set-mistake-limit",
         label: "실수 제한",
-        hint: advice || limitHint,
+        hint: `${advice || limitHint} ${LIMIT_SCOPE}`,
         reserveHints: [
           limitHint,
           mistakeAdvice({ ...current, mistakes: "off", showMistakes: false, mistakeLimit: 3 }),
           mistakeAdvice({ ...current, mistakes: "conflicts", showMistakes: false, mistakeLimit: 3 }),
           mistakeAdvice({ ...current, mistakes: "conflicts", showMistakes: true, mistakeLimit: 3 }),
-        ],
+        ].map(text => `${text} ${LIMIT_SCOPE}`),
         control: limit,
       }),
       switchRow(

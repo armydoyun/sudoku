@@ -2,6 +2,7 @@
 // 상태를 바꾸지 않는다. 어떤 메모를 보이는가(displayedNotes)는 부르는 쪽이 넘기고, 이 모듈은 그 값을 칸의 글·클래스·ARIA로 풀어 쓴다.
 // render의 실행 순서(picker → 상태 정리 → 배치 → 판·HUD → 컨트롤 → 힌트 nav → 저장 예약)와 상태 정리·저장 예약은 js/ui/game.js가 쥔다.
 import { noteDigits } from "../core/game-candidates.js";
+import { activeMistakeLimit } from "../core/game.js";
 import { PEERS } from "../core/sudoku.js";
 import { levelName } from "./puzzle-names.js";
 import { el } from "./dom.js";
@@ -190,15 +191,21 @@ export const MISTAKES_LATER = "완료 후";
  * 판 제목줄(HUD)의 글과 보임.
  * 오답 횟수는 정답과 견주어 센 값이라 그대로 보이면 숫자를 넣어 보는 것만으로 정답을 알 수 있다. 그래서 풀이 중에는
  * 실수 표시가 "정답과 다른 숫자"이거나 실수 제한이 있을 때만(해법 연습은 제한이 없다) 숫자를 적고, 그 밖에는 "완료 후"를 적는다.
+ * 이미 제한만큼 틀린 판(풀이 도중에 제한을 켰다)은 제한이 없는 판과 같다. 실수 제한으로 끝난 화면(failure)은 판이 이미
+ * 처음으로 돌아가 있으므로 끝난 순간의 횟수와 제한을 적는다.
  * 끝난 판(finished)은 숫자를 적는다. 오답 횟수 표시를 끄면(클래식) 칸을 남겨 두고 가린다 — 내부 집계와 기록은 그대로다(설계 §6-4)
  * @param {import("../core/game.js").Game} g
  * @param {{ exercise: boolean, empty: number, mistakeMode: import("../core/game.js").MistakeMode, mistakeLimit: number,
- *   showMistakes: boolean, showTimer: boolean, finished: boolean }} o
+ *   showMistakes: boolean, showTimer: boolean, finished: boolean, failure?: { mistakes: number, limit: number } | null }} o
  */
-export const projectHud = (g, { exercise, empty, mistakeMode, mistakeLimit, showMistakes, showTimer, finished }) => {
-  const limit = exercise ? 0 : mistakeLimit;
+export const projectHud = (
+  g,
+  { exercise, empty, mistakeMode, mistakeLimit, showMistakes, showTimer, finished, failure = null }
+) => {
+  const limit = failure ? failure.limit : exercise ? 0 : activeMistakeLimit(g, mistakeLimit);
+  const mistakes = failure ? failure.mistakes : g.mistakes;
   const revealed = finished || limit > 0 || mistakeMode === "wrong";
-  const count = limit ? `${g.mistakes}/${limit}` : String(g.mistakes);
+  const count = limit ? `${mistakes}/${limit}` : String(mistakes);
   return {
     difficulty: levelName(g.difficulty),
     leftLabel: exercise ? "목표" : "남은 칸",
