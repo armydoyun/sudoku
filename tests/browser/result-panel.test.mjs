@@ -257,3 +257,60 @@ test("상태 줄: 난이도 바꾸기가 실패하면 패널에 알리고 더 �
   assert.ok(line && line.y >= 0 && line.y + line.height <= 660, `상태 줄이 화면 안: ${JSON.stringify(line)}`);
   await ctx.close();
 });
+
+test("더 보기 → 해법 상세 → 연습하기: 상세를 닫으면 창으로 돌아오고, 연습 판(새 판·저장해 둔 판)에는 창이 남지 않는다", async () => {
+  const { storage, moves } = CASES["클래식"];
+  const { ctx, page, errors } = await openApp({ storage, width: 412, height: 760, mobile: true });
+  await end(page, moves);
+  const openPointing = async () => {
+    await openResultMore(page);
+    await page.locator('#result-techniques [data-technique="pointing"]').click();
+    await page.locator("#technique[open]").waitFor();
+  };
+  const onPracticeBoard = async () => {
+    await page.locator("#technique").waitFor({ state: "hidden" });
+    await page.locator("#session-title", { hasText: "연습" }).waitFor();
+    await waitBoard(page);
+    assert.equal(await page.locator("#result-tools").isVisible(), false, "더 보기 창이 남지 않는다");
+    assert.equal(await page.locator("dialog[open]").count(), 0);
+    await page.waitForFunction(() => document.activeElement?.classList.contains("cell"));
+  };
+
+  // 상세만 닫으면(버튼·Esc·뒤로가기) "더 보기" 창으로 돌아온다
+  await openPointing();
+  for (const close of [
+    () => page.locator("#technique-close").click(),
+    () => page.keyboard.press("Escape"),
+    () => page.goBack(),
+  ]) {
+    if (!(await page.locator("#technique").isVisible()))
+      await page.locator('#result-techniques [data-technique="pointing"]').click();
+    await close();
+    await page.locator("#technique").waitFor({ state: "hidden" });
+    assert.ok(await page.locator("#result-tools").isVisible());
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-technique") === "pointing");
+  }
+
+  // 새 연습 판
+  await page.locator('#result-techniques [data-technique="pointing"]').click();
+  await page.locator("#technique-practice").click();
+  await onPracticeBoard();
+  // 뒤로가기 한 번은 창 없이 연습 판에서 물러난다(일시정지)
+  await page.goBack();
+  await page.locator("#pause-card").waitFor();
+
+  // 저장해 둔 연습 판을 이어 여는 경로: 메뉴를 거쳐 새 판을 완성하고 같은 해법을 다시 연습한다
+  await page.evaluate(
+    current => localStorage.setItem("sudoku.current", current),
+    JSON.stringify({ ...storage["sudoku.current"], attemptId: "panel-again" })
+  );
+  await page.reload();
+  await page.locator("#continue-game").click();
+  await waitBoard(page);
+  await end(page, moves);
+  await openPointing();
+  await page.locator("#technique-practice").click();
+  await onPracticeBoard();
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
