@@ -1,5 +1,6 @@
 // 백업 파일 내보내기·가져오기(이 브라우저의 저장소 ↔ JSON 파일). 파일 모양과 검사는 js/core/backup.js.
-import { backupFileName, isBackupKey, makeBackup } from "../core/backup.js";
+import { backupFileName, isBackupKey, isGameReadable, makeBackup } from "../core/backup.js";
+import { LEVELS } from "../core/difficulty.js";
 import { requestJsonDownload } from "./json-download.js";
 import { KEYS, parseStored } from "./storage.js";
 import { mergeUnreadable, UNREADABLE_KEEP } from "./store.js";
@@ -21,18 +22,31 @@ const list = value => (Array.isArray(value) ? value : []);
 /**
  * 옛 저장소(localStorage)의 백업 데이터. 즐겨찾기·이력은 시작할 때 읽지 않아(고칠 때만 원문을 따로 남긴다) 손상돼도 sudoku.unreadable에
  * 없다 — 그 원문을 이 파일의 읽지 못한 원문 목록에만 더한다. 저장소에는 쓰지 않으므로 이 기기에 남겨 둔 원문은 밀려나지 않는다.
- * 파일의 목록은 20개로 자르지 않고, 더한 것을 앞에 둔다(가져올 때 한도를 넘으면 앞에서부터 빠진다)
+ * 파일의 목록은 20개로 자르지 않고, 더한 것을 앞에 둔다(가져올 때 한도를 넘으면 앞에서부터 빠진다).
+ * 가져오기가 파일 전체를 거절할 값(읽지 못한 연습·단계 판, 목록이 아닌 보관함)도 원문으로 옮긴다 — 그대로 담으면 이 파일은 어디에도 가져올 수
+ * 없다. 읽지 못한 현재 칸은 세션이 보관함 원소로 옮긴다(overlayBackup)
  * @param {import("./idb-store.js").SessionStore} store
  */
 const legacyData = store => {
   /** @type {Record<string, unknown>} */
   const data = Object.fromEntries(storedKeys().map(key => [key, store.read(key).value]));
   const kept = data[KEYS.unreadable];
+  /** @type {{ key: string, reason: string, text: string | null }[]} */
   const broken = [KEYS.favorites, KEYS.history, KEYS.unreadable].flatMap(key => {
     const { state, text } = store.read(key);
     const lost = state === "corrupt" || (key === KEYS.unreadable && state === "ok" && !Array.isArray(kept));
     return lost && !list(kept).some(e => e?.key === key && e.text === text) ? [{ key, reason: "json", text }] : [];
   });
+  for (const [key, value] of Object.entries(data)) {
+    if (key === KEYS.current || value === null || isGameReadable(key, value, LEVELS)) continue;
+    const { text } = store.read(key);
+    if (!list(kept).some(e => e?.key === key && e.text === text))
+      broken.push({ key, reason: key === KEYS.library ? "library" : "practice", text });
+    // 해법 연습은 "한 번 이상 끝냈다" 표시를 남긴다(칸을 새 판으로 바꿀 때와 같다)
+    const practiced = key.startsWith(`${KEYS.practice}.`) && /** @type {any} */ (value).practiced === true;
+    if (practiced) data[key] = { next: 0, practiced: true };
+    else delete data[key];
+  }
   if (broken.length) data[KEYS.unreadable] = [...broken, ...list(kept)];
   return data;
 };
