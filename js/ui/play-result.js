@@ -111,11 +111,15 @@ export const renderTechniques = (container, counts, onOpen) => {
 };
 
 /**
- * 새 업적 한 줄. 셋부터는 개수와 첫 이름만 적고(좁은 화면에서도 한 줄), 전체 이름은 "더 보기" 창에 있다
+ * 새 업적 한 줄. 셋부터는 개수와 첫 이름, 나머지 개수만 적고(좁은 화면에서도 한 줄), 전체 이름은 "더 보기" 창에 있다
  * @param {string[]} names
  */
 export const achievementLine = names =>
-  names.length > 2 ? `새 업적 ${names.length}개 · ${names[0]}…` : names.length ? `새 업적: ${names.join(" · ")}` : "";
+  names.length > 2
+    ? `새 업적 ${names.length}개 · ${names[0]} 외 ${names.length - 1}개`
+    : names.length
+      ? `새 업적: ${names.join(" · ")}`
+      : "";
 
 /**
  * @param {{
@@ -310,6 +314,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
     const opener = button({
       id: "result-more",
       label: "더 보기",
+      icon: "more",
       "aria-haspopup": "dialog",
       onClick: () => {
         notice.textContent = "";

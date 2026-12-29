@@ -110,12 +110,12 @@ const audit = page =>
     };
   });
 
-/** 정렬(1px 안): 좌우 끝(한 열은 계기판과, 버튼 줄끼리)·버튼 열 폭·두 열이면 패널 아래 끝과 판 아래 끝 */
+/** 정렬(1px 안): 좌우 끝(한 열은 계기판과, 버튼 줄끼리)·버튼 열 폭·두 열이면 위 끝(계기판 위나 바로 아래)·빈 면 없음(내용 높이) */
 const alignment = page =>
   page.evaluate(() => {
     const box = s => document.querySelector(s).getBoundingClientRect();
     const near = (...v) => Math.max(...v) - Math.min(...v) <= 1;
-    const [card, hud, board, next] = ["#result-card", ".hud", "#board", "#result-next"].map(box);
+    const [card, hud, board, next, title] = ["#result-card", ".hud", "#board", "#result-next", ".result-head"].map(box);
     const row = [...document.querySelectorAll("#result-home, #result-share, #result-more")].map(e =>
       e.getBoundingClientRect()
     );
@@ -127,7 +127,9 @@ const alignment = page =>
         near(next.right, row.at(-1).right),
       columns:
         near(...row.map(r => r.width)) && near(...row.map(r => r.top)) && near(next.height, ...row.map(r => r.height)),
-      bottom: !beside || near(card.bottom, board.bottom),
+      top: !beside || near(card.top, hud.top) || (card.top >= hud.bottom && card.top - hud.bottom <= 16),
+      // 패널 안 위아래 빈 면: 첫 줄 위와 마지막 버튼 아래에 묶음 간격(16px)과 테두리까지만
+      snug: title.top - card.top <= 21 && card.bottom - row[0].bottom <= 21,
     };
   });
 
@@ -156,7 +158,11 @@ for (const [width, height, mobile] of /** @type {const} */ ([
         { overlap: false, onScreen: true, scrollY: 0, overflowX: 0, spills: [] },
         name
       );
-      assert.deepEqual(await alignment(page), { sides: true, columns: true, bottom: true }, `${name}: 끝과 열 맞춤`);
+      assert.deepEqual(
+        await alignment(page),
+        { sides: true, columns: true, top: true, snug: true },
+        `${name}: 끝과 열 맞춤`
+      );
       assert.equal(await page.evaluate(() => document.activeElement?.id), "result-next", name);
       assert.match((await page.locator("#sr-status").textContent()) ?? "", /^(완성|실수)/, name);
       // 접근성 트리에도 패드·도구가 없다
@@ -191,7 +197,7 @@ test("모든 행동에 닿는다: 패널의 넷과 더 보기 창(난이도·같
   // 패널에서 줄인 업적은 창에 모두 있다
   const short = (await page.locator("#result-achievements").textContent()) ?? "";
   const all = (await page.locator("#result-achievements-all").innerText()).split(" · ");
-  assert.equal(short, `새 업적 ${all.length}개 · ${all[0]}…`);
+  assert.equal(short, `새 업적 ${all.length}개 · ${all[0]} 외 ${all.length - 1}개`);
   await page.locator("#result-level").focus();
   assert.deepEqual(await walk(4), ["result-level", "result-again", "result-favorite", "result-reveal"]);
   await closeByEscape(page, "#result-tools");

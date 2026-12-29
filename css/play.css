@@ -623,6 +623,14 @@ body .stage:has(.result-card:not([hidden])) > .board-column > .strip-slot {
   min-width: max-content;
 }
 
+/* 보조 버튼 셋은 아이콘을 이름 위에 쌓는다(이 판·풀이 도구 창의 명령 줄과 같다) → 320px과 좁은 오른쪽 열에서도 이름이 잘리지 않는다 */
+.result-card .result-actions .btn:is(#result-home, #result-share, #result-more) {
+  --btn-px: var(--space-1);
+  --btn-flow: column;
+  --btn-gap: 2px;
+  --btn-font: var(--text-m);
+}
+
 /* 있을 때만 들어오는 버튼(연 학습 화면으로·더 보기)의 자리: 상자 없이 버튼 줄에 바로 놓인다 */
 .result-slot {
   display: contents;
@@ -665,27 +673,6 @@ body .stage:has(.result-card:not([hidden])) > .board-column > .strip-slot {
   /* 두 줄이 되면 낱말 하나만 떨어지지 않게 고르게 나눈다 */
   word-break: keep-all;
   text-wrap: balance;
-}
-
-/* 두 열: 패널의 위아래 끝을 왼쪽(계기판 위 · 판 아래)과 맞추고 내용은 세로 가운데. 상태 줄은 아래 여백 안에 놓여 내용을 밀지 않는다 */
-@media (min-width: 681px),
-  (pointer: coarse) and (min-width: 560px) and (max-height: 500px) and (orientation: landscape) {
-  .stage-side:has(> .result-card:not([hidden])) {
-    align-self: stretch;
-    align-content: stretch;
-  }
-
-  .result-card {
-    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
-  }
-
-  .result-body {
-    grid-row: 2;
-  }
-
-  .result-status {
-    grid-row: 3;
-  }
 }
 
 /* 낮은 한 열·짧은 가로: 제목과 시간·실수를 한 줄에(글 기준선 맞춤) 놓고 묶음 사이를 한 단계 줄여 판과 함께 한 화면에 */

@@ -12,6 +12,13 @@ export const ICONS = Object.freeze({
     ["circle", { cx: 17, cy: 18, r: 2 }],
   ],
   play: [["path", { d: "M8 5.5v13L18.5 12z" }]],
+  // 목록으로(첫 화면): 점과 줄 셋. 더 보기: 점 셋
+  list: [["path", { d: "M4 6.5h2M9.5 6.5H20M4 12h2M9.5 12H20M4 17.5h2M9.5 17.5H20" }]],
+  more: [
+    ["circle", { cx: 5.5, cy: 12, r: 1.5 }],
+    ["circle", { cx: 12, cy: 12, r: 1.5 }],
+    ["circle", { cx: 18.5, cy: 12, r: 1.5 }],
+  ],
   // 이 판: 3×3 상자 판
   board: [["path", { d: "M4 4h16v16H4zM9.5 4v16M14.5 4v16M4 9.5h16M4 14.5h16" }]],
   pause: [["path", { d: "M9 5.5v13M15 5.5v13" }]],

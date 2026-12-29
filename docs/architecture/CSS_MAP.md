@@ -17,7 +17,7 @@
 | 4 | `css/components.css` | 716 | 공용 조각(키캡·배지·알림 줄·제목)·대화상자·전용 화면·목록·상세·설정 줄·키 설정 표 | 옛 `components.css` 1~419에 UI-05의 전용 화면·목록·상세를 더했다. 풀이 도구·이 판 창·보관함 줄(`.dialog-tools`·`.copy-slot`·`.library-*`)이 59~193에 섞여 있다(§2.2) |
 | 5 | `css/dialog-features.css` | 473 | 기능별 대화상자 내용 — 기록·조작 안내·코스·백업·업적·달력·해법 퀴즈·해법 상세 | 옛 `components.css` 421~815. 바로 앞 `components.css`의 대화상자·설정 줄 규칙 뒤라는 위치가 우선순위(§3) |
 | 6 | `css/shell-home.css` | 509 | 머리글·로고·저장 경고·화면 전환·첫 화면(탭·카드·난이도·퍼즐 열기) | 옛 `game.css` 1~413 + 뒤에 더한 시작·저장 탭 안내(148~190)와 첫 화면 탭 |
-| 7 | `css/play.css` | 920 | 판 자리·SVG 선·칸·계기판·숫자 패드·도구 묶음·보조 줄·결과·가림·키 안내·메모·만드는 중 | 옛 415~1049 |
+| 7 | `css/play.css` | 907 | 판 자리·SVG 선·칸·계기판·숫자 패드·도구 묶음·보조 줄·결과·가림·키 안내·메모·만드는 중 | 옛 415~1049 |
 | 8 | `css/play-hint.css` | 651 | 힌트 도구·장면 바·보드 근거·범례·가상 배치·도크·링크·가정 | 옛 1051~1696. 도크 두 조건·링크 강조 순서(§3) |
 | 9 | `css/play-overrides.css` | 450 | 숫자 현황·위치 참조·이전 제거·색칠·직접 입력·터치/짧은 가로·cell-picker | 옛 1698~2125. 앞 시트를 덮는 후행 규칙이라 재배열하지 않는다 |
 | 10 | `css/print.css` | 292 | 인쇄 대화상자·미리보기·종이·`@media print` | preview는 읽지 않는다 |
@@ -82,9 +82,9 @@
 | 판 선·칸·바탕·선택 | `play:75-298`(SVG 선 75, 칸 101, 바탕 169, 단서 210, 숫자 강조 223, 가설 숫자 156·240, 줄·상자 완성 248, 선택 279, 다중 선택 290) | `.board-lines` `.cell` `.is-given` `.is-error` `.board-fills` `.is-digit-focus` | `ui/board-lines.js`·`ui/play-board.js`·`ui/static-board.js`·`ui/hint-overlay.js` | `browser/play`·`play-render`·`hint-scene`, `unit/play-board` |
 | 오른쪽 열·계기판(HUD) | `play:299-387`, `@382` | `.stage-side` `.hud` `.hud-time` `.hud-action`(일시정지, 버튼 모양은 `controls.css` `.btn-cell`) | `ui/game.js`·`ui/play-clock.js` | `browser/progress`·`play-render` |
 | 숫자 패드·도구 묶음·보조 줄 | `play:388-570`(패드 410, 도구 453, 쌓은 버튼 467, 보조 줄 478), `@529`·`@547`·`@559` | `.input-controls` `.pad` `.pad-key` `.is-color` `.play-controls` `.mode-tools` `.mode-row` `.mode-group` | `ui/play-controls.js`·`ui/game.js` | `browser/play`·`play-controls`·`layout`, `unit/play-controls` |
-| 결과 패널·일시정지·가림 | `play:571-770`(결과 패널 571 — 입력 영역 자리 바꿈 591, 두 열 `@671`, 낮은 세로 `@692`·`@711`, 버튼 줄 730, 가림 744) | `.result-card` `.result-head` `.result-slot` `.result-status` `.actions-row` `.is-covered` `.pause-card` | `ui/play-result.js`·`ui/game.js` | `browser/result-panel`·`cycle`·`screens`·`lifecycle` |
-| 키 안내·후보 메모(숫자 현황을 보일지도 여기서) | `play:771-882`, `@788`·`@828` | `.key-guide` `.key-none` `.cell-notes` `.note` | `ui/play-board.js`·`ui/game.js` | `browser/play`·`hint-scene`, `unit/play-board` |
-| 만드는 중·결과 요약 | `play:883-920` | `.loading-card` `.is-loading` `.result-rating` `.result-techniques` | `ui/play-result.js`·`ui/game.js` | `browser/learning`·`cycle`·`lifecycle` |
+| 결과 패널·일시정지·가림 | `play:571-757`(결과 패널 571 — 입력 영역 자리 바꿈 591, 낮은 세로·짧은 가로 `@679`·`@698`, 버튼 줄 717, 가림 731) | `.result-card` `.result-head` `.result-slot` `.result-status` `.actions-row` `.is-covered` `.pause-card` | `ui/play-result.js`·`ui/game.js` | `browser/result-panel`·`cycle`·`screens`·`lifecycle` |
+| 키 안내·후보 메모(숫자 현황을 보일지도 여기서) | `play:758-869`, `@775`·`@815` | `.key-guide` `.key-none` `.cell-notes` `.note` | `ui/play-board.js`·`ui/game.js` | `browser/play`·`hint-scene`, `unit/play-board` |
+| 만드는 중·결과 요약 | `play:870-907` | `.loading-card` `.is-loading` `.result-rating` `.result-techniques` | `ui/play-result.js`·`ui/game.js` | `browser/learning`·`cycle`·`lifecycle` |
 
 ### 2.5 힌트(`play-hint.css`)
 
