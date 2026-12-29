@@ -3,6 +3,7 @@
 // 입력 정책(어느 키가 무엇을 바꾸는가)은 js/ui/play-input.js·core, 상태 정리·저장 예약은 game.js render가 쥔다. 상태·콜백을 갖지 않는다.
 import { COLORS, digitCells } from "../core/game.js";
 import { keyGuideRows, keycap } from "./keycap.js";
+import { keyLabel } from "../input/keymap.js";
 import { candidateCells, countFiltered } from "./play-board.js";
 import { setSegmented } from "./components.js";
 import { el } from "./dom.js";
@@ -328,14 +329,18 @@ export const drawActions = (r, v) => {
   r.noteBtn.disabled = v.noteDisabled;
 };
 
+/** 메모 버튼에 두 키를 함께 넣을 수 있는 글자 수("N" + "Space") */
+const NOTE_CAPS = 6;
+
 /**
  * 키 안내와 단축키 키캡. 키 배치(keymap)가 바뀌었을 때만 다시 그린다(같은 keymap 객체면 아무것도 안 한다)
  * @param {{
  *   rows: HTMLElement,
  *   keyed: Array<[HTMLButtonElement, import("../input/keymap.js").ActionId]>,
- * }} o rows: 안내 줄 칸 · keyed: 버튼과 그 버튼의 동작(첫 번째 키를 키캡으로)
+ *   note: HTMLButtonElement,
+ * }} o rows: 안내 줄 칸 · keyed: 버튼과 그 버튼의 동작(첫 번째 키를 키캡으로) · note: 메모 버튼(두 키를 모두, 설명에도)
  */
-export const createKeyGuide = ({ rows, keyed }) => {
+export const createKeyGuide = ({ rows, keyed, note }) => {
   let keysFor = /** @type {unknown} */ (null);
   return {
     /** @param {import("../input/keymap.js").Keymap} keymap */
@@ -352,6 +357,12 @@ export const createKeyGuide = ({ rows, keyed }) => {
         const code = keymap[id][0];
         btn.querySelector("kbd")?.replaceChildren(...(code ? [keycap(code)] : []));
       }
+      // 메모는 두 키(N · Space)를 다 보인다. 바꾼 키 이름이 길어 칸에 안 들어가면 첫 키만 남기고 설명에 모두 적는다
+      const names = keymap.NOTE.map(keyLabel);
+      const caps = names.join("").length <= NOTE_CAPS ? keymap.NOTE : keymap.NOTE.slice(0, 1);
+      note.querySelector("kbd")?.replaceChildren(...caps.map(keycap));
+      if (names.length) note.title = `메모 모드 (${names.join(" · ")})`;
+      else note.removeAttribute("title");
     },
   };
 };

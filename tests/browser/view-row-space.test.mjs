@@ -1,12 +1,13 @@
-// 보기 모드의 보조 줄(넓은 화면 두 줄 · 좁은 화면 한 줄과 후보 개수 순환 버튼).
+// 보기 모드의 보조 줄(넓은 화면 두 줄 · 좁은 화면 한 줄과 후보 개수 순환 버튼)과, 포인터로 누른 버튼에 남은 포커스에서의 Space.
 // 모드별 보조 줄 내용은 play-controls, 후보 개수 필터의 강조·칸 수는 play가 본다
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { createOpenApp, openPuzzle, viewCandidates } from "./helpers/app.mjs";
+import { cell, closeByEscape, createOpenApp, openPuzzle, openSettings, viewCandidates } from "./helpers/app.mjs";
 
 const env = singleFileSuite("view-row-space");
 const openApp = createOpenApp(env);
+const pressed = (page, selector) => page.locator(selector).getAttribute("aria-pressed");
 
 /** 보조 줄에 보이는 버튼의 자리(문서 좌표)와 글이 칸 밖으로 나가는지. 누르는 동안 내려앉은(:active 1px) 버튼이 올라온 뒤에 잰다 */
 const row = async page => {
@@ -152,6 +153,144 @@ test("보기 줄(좁은 화면): 한 줄에서 후보 개수 버튼 하나가 �
       );
       assert.equal(new Set(seen.map(s => s[3])).size, 3, `${at}: 상태마다 다른 아이콘`);
       assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
+test("Space: 마우스로 누른 버튼에 남은 포커스에서는 메모 모드를 바꾸고, 키보드로 옮겨 간 버튼에서는 그 버튼을 누른다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    const { puzzle } = await openPuzzle(page);
+    const focused = () => page.evaluate(() => document.activeElement?.id);
+    await page.locator("#multi-select").click();
+    assert.equal(await focused(), "multi-select");
+    await page.keyboard.press("Space");
+    assert.equal(await pressed(page, "#multi-select"), "true", "누른 버튼을 다시 누르지 않는다(뗄 때의 click도)");
+    assert.equal(await pressed(page, "#note-mode"), "true");
+    // 키를 눌러 :focus-visible이 켜진 뒤에도, 길게 눌러도 같다
+    await page.keyboard.down("Space");
+    await page.keyboard.down("Space");
+    await page.keyboard.up("Space");
+    assert.equal(await pressed(page, "#multi-select"), "true");
+    assert.equal(await pressed(page, "#note-mode"), "false", "길게 눌러도 한 번");
+    // Enter는 그대로 버튼을 누른다
+    await page.keyboard.press("Enter");
+    assert.equal(await pressed(page, "#multi-select"), "false");
+    assert.equal(await pressed(page, "#note-mode"), "false");
+
+    // Tab으로 옮겨 간 버튼
+    await page.keyboard.press("Tab");
+    assert.equal(await focused(), "color-mode");
+    await page.keyboard.press("Space");
+    assert.equal(await pressed(page, "#color-mode"), "true");
+    assert.equal(await pressed(page, "#note-mode"), "false");
+    // 같은 버튼을 마우스로 누르면 그때부터 포인터 포커스
+    await page.locator("#color-mode").click();
+    await page.keyboard.press("Space");
+    assert.equal(await pressed(page, "#color-mode"), "false");
+    assert.equal(await pressed(page, "#note-mode"), "true");
+
+    // 창을 Esc로 닫아 연 버튼으로 돌아온 포커스도 누른 방식(마우스)을 따른다
+    await page.locator("#open-play-tools").click();
+    await closeByEscape(page, "#play-tools");
+    assert.equal(await focused(), "open-play-tools");
+    await page.keyboard.press("Space");
+    assert.equal(await page.locator("#play-tools").evaluate(d => d.open), false);
+    assert.equal(await pressed(page, "#note-mode"), "false");
+    // 창 안에서는 마우스로 누른 스위치도 Space로 누른다
+    await page.locator("#open-play-tools").click();
+    const auto = page.locator("#auto-candidates");
+    await auto.click();
+    const on = await auto.isChecked();
+    await auto.focus();
+    await page.keyboard.press("Space");
+    assert.notEqual(await auto.isChecked(), on, "창 안의 Space");
+    await closeByEscape(page, "#play-tools");
+    assert.equal(await pressed(page, "#note-mode"), "false");
+
+    // 판 칸에서는 지금처럼 메모 전환
+    await cell(page, puzzle.indexOf(0)).click();
+    await page.keyboard.press("Space");
+    assert.equal(await pressed(page, "#note-mode"), "true");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Space: 터치로 누른 버튼도 같고, 배정하지 않은 키 배치·일시정지에서는 버튼을 누른다", async () => {
+  const phone = await openApp({ viewport: { width: 390, height: 844 }, mobile: true });
+  try {
+    await openPuzzle(phone.page);
+    await phone.page.locator("#view-mode").tap();
+    await phone.page.keyboard.press("Space");
+    assert.equal(await pressed(phone.page, "#view-mode"), "true");
+    assert.equal(await pressed(phone.page, "#note-mode"), "true");
+  } finally {
+    await phone.ctx.close();
+  }
+
+  const { ctx, page, errors } = await openApp();
+  try {
+    await openPuzzle(page);
+    // 일시정지: 멈춘 동안 게임 키를 듣지 않으므로 계속하기 버튼이 눌린다
+    await page.locator("#pause").click();
+    await page.locator("#resume").waitFor();
+    await page.keyboard.press("Space");
+    await page.locator("#pause-card").waitFor({ state: "hidden" });
+    assert.equal(await pressed(page, "#note-mode"), "false");
+
+    await openSettings(page, "keys");
+    await page.locator('.key-slot[data-action="NOTE"][data-slot="1"]').click();
+    await page.keyboard.press("Backspace");
+    await page.locator("#settings-close").click();
+    await page.locator("#multi-select").click();
+    await page.keyboard.press("Space");
+    assert.equal(await pressed(page, "#multi-select"), "false", "배정이 없으면 그대로 버튼을 누른다");
+    assert.equal(await pressed(page, "#note-mode"), "false");
+    assert.equal(await page.locator("#note-mode").getAttribute("title"), "메모 모드 (N)");
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("메모 키 안내: 키 안내·메모 버튼이 N과 Space를 함께 보이고, 긴 키로 바꿔도 줄 밖으로 나가지 않는다", async () => {
+  for (const width of [1280, 681]) {
+    const { ctx, page } = await openApp({ viewport: { width, height: 900 } });
+    try {
+      await openPuzzle(page);
+      const guide = page.locator("#key-guide-rows > div").first();
+      const inside = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll("#key-guide-rows > div, #note-mode")].every(box => {
+            const b = box.getBoundingClientRect();
+            return [...box.querySelectorAll(".keycap, .btn-label, .keys-label")].every(k => {
+              const r = k.getBoundingClientRect();
+              return !r.width || (r.left >= b.left - 0.5 && r.right <= b.right + 0.5);
+            });
+          })
+        );
+      const caps = page.locator("#note-mode .keycap");
+      assert.deepEqual(await guide.locator(".keycap").allTextContents(), ["1–9", "N", "Space"]);
+      assert.deepEqual(await caps.allTextContents(), ["N", "Space"]);
+      assert.equal(await caps.last().isVisible(), width > 799, `${width}: 좁은 열의 버튼에는 첫 키만`);
+      assert.equal(await page.locator("#note-mode").getAttribute("title"), "메모 모드 (N · Space)");
+      assert.ok(await inside(), `${width}: 기본 키`);
+      await openSettings(page, "keys");
+      for (const [slot, key] of /** @type {Array<[number, string]>} */ ([
+        [0, "PageDown"],
+        [1, "NumpadSubtract"],
+      ])) {
+        await page.locator(`.key-slot[data-action="NOTE"][data-slot="${slot}"]`).click();
+        await page.keyboard.press(key);
+      }
+      await page.locator("#settings-close").click();
+      assert.deepEqual(await caps.allTextContents(), ["PgDn"]);
+      assert.equal(await page.locator("#note-mode").getAttribute("title"), "메모 모드 (PgDn · Num -)");
+      assert.ok(await inside(), `${width}: 긴 키`);
     } finally {
       await ctx.close();
     }

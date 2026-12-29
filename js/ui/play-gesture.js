@@ -206,3 +206,32 @@ export const stepCell = (head, action) => {
   }
   return r * 9 + c;
 };
+
+/** 키보드로 포커스를 옮기는 키(이 키로 옮겨 간 버튼에서는 Space가 그 버튼을 누른다) */
+const FOCUS_KEYS = new Set(["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]);
+
+/**
+ * 지금 포커스가 포인터(마우스·터치·펜)로 왔는가. `:focus-visible`은 포인터로 누른 뒤에도 아무 키나 누르면 켜질 수 있어 쓰지 않는다.
+ * 코드가 옮긴 포커스(창을 닫고 돌아옴 등)는 직전 출처를 이어받는다. 단, 판 칸에서 키를 눌러 버튼으로 보낸 포커스는 키보드로 친다
+ * @param {Window} view
+ */
+export const createFocusOrigin = view => {
+  let byPointer = false; // 지금 포커스의 출처
+  let next = false; // 다음 focusin의 출처
+  view.addEventListener(
+    "pointerdown",
+    e => {
+      next = true;
+      // 이미 포커스가 있는 버튼을 누르면 focusin이 오지 않는다
+      if (e.target instanceof Node && view.document.activeElement?.contains(e.target)) byPointer = true;
+    },
+    true
+  );
+  view.addEventListener(
+    "keydown",
+    e => (next = byPointer && !FOCUS_KEYS.has(e.code) && !view.document.activeElement?.closest(".cell")),
+    true
+  );
+  view.addEventListener("focusin", () => (byPointer = next), true);
+  return { byPointer: () => byPointer };
+};

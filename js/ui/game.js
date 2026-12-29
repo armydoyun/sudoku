@@ -55,7 +55,7 @@ import { bindLocationPeek } from "./hint-peek.js";
 import { atLastFrame, carriedEliminations as carriedOf, planHint, sameStepScene } from "./play-hint-frames.js";
 import { createCellPicker } from "./cell-picker.js";
 import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
-import { cellIndexAt, createGestures, keyActions, stepCell } from "./play-gesture.js";
+import { cellIndexAt, createFocusOrigin, createGestures, keyActions, stepCell } from "./play-gesture.js";
 import {
   boardClasses,
   boardHighlights,
@@ -792,10 +792,10 @@ export const mountGame = ({
   };
   const keyGuide = createKeyGuide({
     rows: $("key-guide-rows"),
+    note: noteBtn,
     keyed: [
       [undoBtn, "UNDO"],
       [redoBtn, "REDO"],
-      [noteBtn, "NOTE"],
       [rowBtn, "SELECT_ROW"],
       [colBtn, "SELECT_COL"],
       [boxBtn, "SELECT_BOX"],
@@ -1968,6 +1968,10 @@ export const mountGame = ({
   /** @param {string} action @param {boolean} [extend] */
   const move = (action, extend = false) => moveTo(stepCell(nav.head, action), extend);
 
+  const focusOrigin = createFocusOrigin(window);
+  /** 버튼에서 누른 Space를 게임 키로 썼다(뗄 때까지) */
+  let spaceTaken = false;
+
   // 키는 e.code(물리 위치)로 본다: 한글 입력 상태에서도 같은 자리에서 동작하도록
   /** @param {KeyboardEvent} e */
   const onKey = e => {
@@ -1976,8 +1980,19 @@ export const mountGame = ({
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
     if (target?.closest("button:not(.cell)") && ["Space", "Enter", "NumpadEnter"].includes(e.code)) {
-      if (e.repeat) e.preventDefault();
-      return;
+      // 마우스·터치로 누른 뒤 남은 포커스에서 Space는 버튼을 다시 누르지 않고 키 배치의 동작을 한다. 배정이 없거나
+      // 게임 키를 듣지 않는 동안(일시정지·결과)에는 버튼을 누른다
+      const gameKey =
+        e.code === "Space" &&
+        !(e.ctrlKey || e.altKey || e.metaKey || paused || finished) &&
+        focusOrigin.byPointer() &&
+        actionFor("Space");
+      if (!gameKey || picker.contains(target)) {
+        if (e.repeat) e.preventDefault();
+        return;
+      }
+      spaceTaken = true;
+      e.preventDefault();
     }
     // 칸 옆 숫자판: 그 안의 키(Tab·Enter)는 판 조작이 아니다. 판에서 키를 누르면 닫고, Esc는 닫기만
     if (picker.isOpen()) {
@@ -2080,6 +2095,12 @@ export const mountGame = ({
     if (digit || e.key === "Enter" || action === "ERASE" || (action === "FILL" && e.shiftKey)) reveal(cells[nav.head]);
   };
   document.addEventListener("keydown", onKey);
+  // 버튼의 click은 Space를 뗄 때 나간다: keydown을 막아도 click을 내는 브라우저가 있어 keyup도 막는다
+  document.addEventListener("keyup", e => {
+    if (e.code !== "Space" || !spaceTaken) return;
+    spaceTaken = false;
+    e.preventDefault();
+  });
 
   const stageEl = $("stage");
 

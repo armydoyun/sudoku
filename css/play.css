@@ -913,6 +913,19 @@ body[data-pad="hide"] :is(.key-guide, .strip-slot) {
   }
 }
 
+/* 오른쪽 열이 좁은 두 열: 메모 버튼에는 첫 키만(두 키는 키 안내와 버튼 설명에 있다) */
+@media (max-width: 799px) {
+  #note-mode .keycap + .keycap {
+    display: none;
+  }
+}
+
+/* 직접 배정한 긴 키 이름은 다음 줄로 꺾는다 */
+.key-guide-rows > div {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 /* 후보 메모: 칸 안 3×3, 숫자 자리는 늘 같다(1은 왼쪽 위) */
 .cell-notes {
   display: grid;
