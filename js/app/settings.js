@@ -118,15 +118,20 @@ export const presetOf = settings => {
 };
 
 /**
- * 설정 조합의 의미 안내(없으면 빈 글). 실수 표시를 꺼도 실수 제한이 있으면 제한에 닿는 순간 정답과 다른 숫자였다는 사실이 드러난다
+ * 설정 조합의 의미 안내(없으면 빈 글). 실수 제한이 있으면 "정답과 다른 숫자" 표시가 아니어도 정답 여부가 드러난다:
+ * 오답 횟수를 보이면 풀이 중 숫자가 오르고, 숨겨도 제한에 닿는 순간 판이 끝난다
  * @param {Settings} settings
  */
-export const mistakeAdvice = settings =>
-  settings.mistakeLimit > 0 && settings.mistakes === "off"
-    ? "실수 표시를 꺼도 실수 제한에 닿으면 판이 끝나서, 그때 정답과 다른 숫자를 넣었다는 사실이 드러나요. 정답 없이 풀려면 실수 제한을 없음으로 두세요."
-    : settings.mistakeLimit > 0 && !settings.showMistakes
-      ? "오답 횟수를 숨겨도 실수 제한에 닿으면 판이 끝나요."
-      : "";
+export const mistakeAdvice = ({ mistakes, mistakeLimit, showMistakes }) => {
+  if (mistakeLimit <= 0) return "";
+  if (!showMistakes)
+    return mistakes === "off"
+      ? "실수 표시를 꺼도 실수 제한에 닿으면 판이 끝나서, 그때 정답과 다른 숫자를 넣었다는 사실이 드러나요. 정답 없이 풀려면 실수 제한을 없음으로 두세요."
+      : "오답 횟수를 숨겨도 실수 제한에 닿으면 판이 끝나요.";
+  return mistakes === "wrong"
+    ? ""
+    : "실수 제한을 켜면 ‘겹치는 숫자’·‘표시 안 함’에서도 오답 횟수가 보여, 정답과 다른 숫자를 넣었는지 드러나요. 정답 없이 풀려면 제한을 없음으로 두세요.";
+};
 
 /**
  * 숫자 패드 표시를 body[data-pad]로 건다(css/play.css가 "auto"일 때 기기 종류를 본다)

@@ -112,3 +112,13 @@ test("S08 조합 안내: 실수 표시를 끄고 실수 제한을 두면 정답�
   assert.match(mistakeAdvice({ ...DEFAULTS, mistakes: "off", mistakeLimit: 3 }), /정답과 다른 숫자/);
   assert.match(mistakeAdvice({ ...DEFAULTS, showMistakes: false, mistakeLimit: 5 }), /제한/);
 });
+
+test("조합 안내: 제한을 켜면 겹치는 숫자·표시 안 함에서도 횟수가 보여 정답 여부가 드러난다고 알린다", () => {
+  for (const mistakes of /** @type {const} */ (["conflicts", "off"])) {
+    const advice = mistakeAdvice({ ...DEFAULTS, mistakes, mistakeLimit: 3 });
+    assert.match(advice, /횟수가 보여/);
+    assert.match(advice, /정답과 다른 숫자/);
+    assert.equal(mistakeAdvice({ ...DEFAULTS, mistakes, mistakeLimit: 0 }), "", "제한이 없으면 안내가 없다");
+  }
+  assert.equal(mistakeAdvice({ ...DEFAULTS, mistakes: "wrong", mistakeLimit: 3 }), "", "이미 정답 기준 표시다");
+});

@@ -217,7 +217,15 @@ test("강조 값·HUD·판 클래스·후보가 보이는 칸", () => {
   });
   const g = createGame(4242, "easy");
   g.mistakes = 2;
-  const base = { exercise: false, empty: 40, mistakeLimit: 3, showMistakes: true, showTimer: true };
+  const base = {
+    exercise: false,
+    empty: 40,
+    mistakeMode: /** @type {const} */ ("conflicts"),
+    mistakeLimit: 3,
+    showMistakes: true,
+    showTimer: true,
+    finished: false,
+  };
   assert.deepEqual(projectHud(g, base), {
     difficulty: "쉬움",
     leftLabel: "남은 칸",
@@ -231,7 +239,7 @@ test("강조 값·HUD·판 클래스·후보가 보이는 칸", () => {
     difficulty: "쉬움",
     leftLabel: "목표",
     left: "한 수",
-    mistakes: "2",
+    mistakes: "완료 후",
     mistakesInvisible: true,
     timeInvisible: true,
   });
@@ -256,6 +264,25 @@ test("강조 값·HUD·판 클래스·후보가 보이는 칸", () => {
     }
   );
   assert.deepEqual(candidateCells([0b1, 0, 0b110, 0b10], 0b10), [2, 3]);
+});
+
+test("계기판 오답 횟수: 풀이 중에는 정답 기준 표시나 실수 제한일 때만 숫자, 그 밖에는 완료 후", () => {
+  const g = createGame(4242, "easy");
+  g.mistakes = 2;
+  const base = { empty: 40, showTimer: true };
+  for (const mistakeMode of /** @type {const} */ (["conflicts", "wrong", "off"]))
+    for (const mistakeLimit of [0, 3, 5])
+      for (const showMistakes of [true, false])
+        for (const exercise of [false, true])
+          for (const finished of [false, true]) {
+            const o = { ...base, mistakeMode, mistakeLimit, showMistakes, exercise, finished };
+            const hud = projectHud(g, o);
+            const limit = exercise ? 0 : mistakeLimit;
+            const count = limit ? `2/${limit}` : "2";
+            const shown = finished || limit > 0 || mistakeMode === "wrong";
+            assert.equal(hud.mistakes, shown ? count : "완료 후", JSON.stringify(o));
+            assert.equal(hud.mistakesInvisible, !showMistakes, JSON.stringify(o));
+          }
 });
 
 test("후보 개수 필터: 보이는 후보가 정확히 n개인 칸만 남고, 숫자를 고르지 않으면 그 칸의 후보 전부를 강조한다", () => {

@@ -5,6 +5,7 @@
     "home.test.mjs",
     "hypothesis.test.mjs",
     "lifecycle.test.mjs",
+    "mistake-count.test.mjs",
     "pages.test.mjs",
     "play-controls.test.mjs",
     "play-render.test.mjs",
