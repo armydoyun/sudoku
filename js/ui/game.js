@@ -29,6 +29,7 @@ import {
   isComplete,
   noteDigits,
   noteRevision,
+  activeMistakeLimit,
   outOfMistakes,
   paintCells,
   restartGame,
@@ -135,8 +136,12 @@ export const mountGame = ({
   let game = null;
   let paused = false;
   let finished = false;
-  /** 실수 제한에 걸려 끝났다(결과 카드의 다음 버튼이 "다시 풀기"). 판은 이미 처음으로 되돌려 저장해 두었다 */
-  let failed = false;
+  /**
+   * 실수 제한에 걸려 끝났다(결과 카드의 다음 버튼이 "다시 풀기"). 판은 이미 처음으로 되돌려 저장해 두었고,
+   * 끝난 순간의 횟수·제한·시간은 결과 화면 동안 계기판에 보이려고 여기 남긴다
+   * @type {{ mistakes: number, limit: number, elapsed: number } | null}
+   */
+  let failure = null;
   const digitFirst = () => !editing && getSettings().inputOrder === "digit";
   /**
    * 직접 입력(편집): 빈 판에 힌트를 넣는다. 판·패드·되돌리기·겹침 표시는 그대로 쓰고, 힌트·메모·색칠·일시정지는 쓰지 않는다.
@@ -893,6 +898,7 @@ export const mountGame = ({
       showMistakes: settings.showMistakes,
       showTimer: settings.showTimer,
       finished,
+      failure,
     });
     $("hud-difficulty").textContent = hud.difficulty;
     $("hud-left-label").textContent = hud.leftLabel;
@@ -902,6 +908,7 @@ export const mountGame = ({
     $("hud-mistakes").closest("div")?.classList.toggle("is-invisible", hud.mistakesInvisible);
     $("hud-time").closest("div")?.classList.toggle("is-invisible", hud.timeInvisible);
     playClock.renderTime();
+    if (failure) $("hud-time").textContent = formatTime(failure.elapsed);
     for (const [name, on] of Object.entries(
       boardClasses({
         noteMode: noteMode(),
@@ -1105,14 +1112,15 @@ export const mountGame = ({
 
   /**
    * 실수 제한에 걸렸다: 판을 처음으로 되돌려 저장하고(메뉴의 이어서 하기도 처음부터) 결과 카드에 "다시 풀기"
+   * @param {number} limit 이번에 닿은 제한
    */
-  const fail = () => {
+  const fail = limit => {
     if (!game) return;
     playClock.stop();
     const spent = game.elapsed;
     const count = game.mistakes;
     finished = true;
-    failed = true;
+    failure = { mistakes: count, limit, elapsed: spent };
     nav.clearSelection();
     gesture.stopDrag();
     restartGame(game);
@@ -1167,6 +1175,8 @@ export const mountGame = ({
     if (!game || paused || finished || hintSession.shown || head < 0) return;
     if (value === 0) unitFlash.clear();
     const before = game.board.slice();
+    // 실수 제한(해법 연습은 빼고)은 조작 전에 읽는다: 이미 그만큼 틀린 판에는 걸리지 않는다
+    const limit = editing || exercise ? 0 : activeMistakeLimit(game, getSettings().mistakeLimit);
     const entry = enterValue(game, value, invert, {
       head,
       selection,
@@ -1197,9 +1207,9 @@ export const mountGame = ({
       finish();
       return;
     }
-    // 실수 제한(해법 연습은 빼고): 정답과 다른 숫자를 정한 만큼 넣으면 이 판은 끝
-    if (!editing && !exercise && outOfMistakes(game, getSettings().mistakeLimit)) {
-      fail();
+    // 이번 입력으로 정답과 다른 숫자가 제한에 새로 닿으면 이 판은 끝
+    if (outOfMistakes(game, limit)) {
+      fail(limit);
       return;
     }
     saveGame(game);
@@ -1834,7 +1844,7 @@ export const mountGame = ({
       saveGame(game);
       render();
       notify(
-        getSettings().mistakeLimit
+        activeMistakeLimit(game, getSettings().mistakeLimit)
           ? "가설을 시작했어요. 가설 중 오답도 실수로 셉니다."
           : "가설을 시작했어요. 바꾼 숫자와 메모는 색이 달라요."
       );
@@ -1946,7 +1956,7 @@ export const mountGame = ({
   $("result-home").addEventListener("click", () => onHome());
   $("result-next").addEventListener("click", () => {
     if (!game) return;
-    if (failed) api.start(game);
+    if (failure) api.start(game);
     else
       void resultUi.run(
         () => onNext(/** @type {Game} */ (game)),
@@ -2167,7 +2177,7 @@ export const mountGame = ({
       paused = false;
       playClock.release("pause");
       finished = false;
-      failed = false;
+      failure = null;
       // 모드·강조를 처음으로: 바로 위에서 exercise를 비웠으므로 기본 모드는 숫자
       nav.reset();
       gesture.stopDrag();
@@ -2252,7 +2262,7 @@ export const mountGame = ({
       paused = false;
       playClock.release("pause");
       finished = false;
-      failed = false;
+      failure = null;
       // 모드·강조를 처음으로: 바로 위에서 exercise를 비웠으므로 기본 모드는 숫자
       nav.reset();
       gesture.stopDrag();
@@ -2293,7 +2303,7 @@ export const mountGame = ({
       paused = false;
       playClock.release("pause");
       finished = false;
-      failed = false;
+      failure = null;
       // 모드·강조를 처음으로: 기본 모드는 바로 위에서 정한 exercise를 따른다(후보 제거 연습은 메모)
       nav.reset();
       gesture.stopDrag();
