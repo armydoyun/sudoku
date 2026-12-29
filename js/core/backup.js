@@ -96,15 +96,22 @@ export const readBackup = (text, difficulties) => {
  * @param {ReadonlyArray<string>} difficulties
  */
 const gamesReadable = (data, difficulties) =>
-  Object.entries(data).every(([key, value]) => {
-    if (key === "sudoku.current") return restoreGame(value, difficulties) !== null;
-    if (key === "sudoku.library") return Array.isArray(value);
-    if (key.startsWith("sudoku.practice.") && value && typeof value === "object" && "puzzle" in value)
-      return restoreGame(value, difficulties) !== null;
-    // 따라 하며 배우기 단계 판(S05): 늘 판이다
-    if (key.startsWith("sudoku.tutorial.")) return restoreGame(value, difficulties) !== null;
-    return true;
-  });
+  Object.entries(data).every(([key, value]) => isGameReadable(key, value, difficulties));
+
+/**
+ * 가져오기가 받아들이는 값인가. 하나라도 아니면 파일 전체를 거절하므로, 내보낼 때도 같은 기준으로 가려 원문만 따로 담는다(js/app/backup.js)
+ * @param {string} key @param {unknown} value
+ * @param {ReadonlyArray<string>} difficulties
+ */
+export const isGameReadable = (key, value, difficulties) => {
+  if (key === "sudoku.current") return restoreGame(value, difficulties) !== null;
+  if (key === "sudoku.library") return Array.isArray(value);
+  if (key.startsWith("sudoku.practice.") && value && typeof value === "object" && "puzzle" in value)
+    return restoreGame(value, difficulties) !== null;
+  // 따라 하며 배우기 단계 판(S05): 늘 판이다
+  if (key.startsWith("sudoku.tutorial.")) return restoreGame(value, difficulties) !== null;
+  return true;
+};
 
 /** 가져올 수 없는 이유를 사람 말로 */
 export const backupProblem = (/** @type {BackupReason} */ reason) =>

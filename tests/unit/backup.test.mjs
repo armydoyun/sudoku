@@ -180,3 +180,54 @@ test("원문이 더 담긴 백업을 가져와도 이 기기에만 있는 원문
     "자리가 있으면 함께 남긴다"
   );
 });
+
+test("가져오기가 통째로 거절할 연습·단계 칸과 목록이 아닌 보관함은, 파일의 읽지 못한 원문으로 옮겨 나머지를 가져올 수 있게 한다", async t => {
+  t.after(() => delete (/** @type {any} */ (globalThis).localStorage));
+  const game = serializeGame(createGame(7, "easy"));
+  // 더 새로운 버전의 판(읽지 못함)과 읽을 수 있는 값이 섞인 저장소. 원문은 글자 그대로 남아야 한다
+  const newer = `{ "v": 5, "puzzle": "${"1".repeat(81)}", "practiced": true }`;
+  const lesson = '{"v":5}';
+  const library = '{"v":9,"games":[]}';
+  const raw = {
+    [KEYS.current]: JSON.stringify(game),
+    [KEYS.records]: JSON.stringify(records()),
+    [KEYS.library]: library,
+    "sudoku.practice.x-wing": newer,
+    "sudoku.practice.pointing": JSON.stringify({ ...game, practice: "pointing" }),
+    "sudoku.practice.xy-wing": JSON.stringify({ next: 2, practiced: true }),
+    "sudoku.tutorial.full-house": lesson,
+  };
+  const { store, data } = openStore(raw);
+  const before = [...data];
+  const { backup } = await snapshotBackup(store, () => {});
+  assert.deepEqual([...data], before, "저장소에는 쓰지 않는다");
+  const check = readBackup(JSON.stringify(backup), LEVELS);
+  assert.ok(check.ok, "하나 때문에 백업 전체가 거절되지 않는다");
+  assert.equal(check.wins, 2);
+  assert.deepEqual(check.data[KEYS.current], game);
+  assert.deepEqual(check.data["sudoku.practice.pointing"], JSON.parse(raw["sudoku.practice.pointing"]));
+  assert.deepEqual(check.data["sudoku.practice.xy-wing"], { next: 2, practiced: true });
+  assert.deepEqual(check.data["sudoku.practice.x-wing"], { next: 0, practiced: true }, "끝낸 표시는 남는다");
+  assert.equal(Object.hasOwn(check.data, KEYS.library), false);
+  assert.equal(Object.hasOwn(check.data, "sudoku.tutorial.full-house"), false);
+
+  // 다른 기기로 가져오면 읽을 수 있는 값은 그대로, 읽지 못한 것은 원문으로 남는다
+  const target = openStore({});
+  assert.equal(await restoreBackup(target.store, check.data), true);
+  assert.equal(target.data.get(KEYS.current), raw[KEYS.current]);
+  assert.deepEqual(
+    JSON.parse(target.data.get(KEYS.unreadable) ?? "[]").sort((/** @type {any} */ a, /** @type {any} */ b) =>
+      a.key < b.key ? -1 : 1
+    ),
+    [
+      { key: KEYS.library, reason: "library", text: library },
+      { key: "sudoku.practice.x-wing", reason: "practice", text: newer },
+      { key: "sudoku.tutorial.full-house", reason: "practice", text: lesson },
+    ]
+  );
+
+  // 이미 따로 남긴 같은 원문은 두 번 담지 않는다
+  const row = { key: "sudoku.tutorial.full-house", reason: "practice", text: lesson };
+  const again = openStore({ "sudoku.tutorial.full-house": lesson, [KEYS.unreadable]: JSON.stringify([row]) });
+  assert.deepEqual((await snapshotBackup(again.store, () => {})).backup.data, { [KEYS.unreadable]: [row] });
+});
