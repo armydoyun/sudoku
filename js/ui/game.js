@@ -2316,6 +2316,7 @@ export const mountGame = ({
     },
     /** 화면을 떠날 때: 시간을 모으고 멈춘다 */
     leave() {
+      resultUi.closeMore();
       unitFlash.clear();
       cancelHintRequest();
       if (editing) {

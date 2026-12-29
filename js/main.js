@@ -510,7 +510,8 @@ const play = async next => {
     saveStatus.open();
     return false;
   }
-  if (document.body.dataset.screen === "play" && game.current && game.current !== next) game.leave();
+  // 끝난 판(current 없음)도 여기서 떠난다: 결과의 "더 보기" 창을 새 판을 놓기 전에 닫아야 시계 hold가 먼저 풀린다
+  if (document.body.dataset.screen === "play" && game.current !== next) game.leave();
   ensureAttempt(next);
   const g = await session.activate(next, { wanted: () => gen.wanted(token) });
   if (!gen.wanted(token)) return false;
