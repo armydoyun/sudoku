@@ -24,7 +24,37 @@ export const installBrowserLifecycle = ({ back, showMenu, hold, release }) => {
   let ignoredPops = 0;
   /** 그 back()을 부를 때의 기록 수. 기다리는 동안 새 칸이 더해졌는지 본다 */
   let lengthAtBack = 0;
-  const backGuarded = () => history.state?.[BACK_KEY] === true;
+  const marked = () => history.state?.[BACK_KEY] === true;
+  /** Navigation API(없는 브라우저는 undefined — 물려받은 표시를 가릴 수 없어 그대로 믿는다) */
+  const navigation = /** @type {any} */ (window).navigation;
+  /**
+   * 새로고침 전 문서에서 물려받은 표시가 있는 칸. 칸을 얹는 pushState가 새로고침과 겹치면 칸은 더해지지 않고 원래 칸에 표시만 남거나,
+   * 이 문서가 보는 기록과 브라우저의 기록이 어긋난다. 그 표시를 믿고 back()을 부르면 앱 밖으로 나간다
+   */
+  const inheritedKey = marked() ? (navigation?.currentEntry?.key ?? null) : null;
+  const inherited = () => inheritedKey !== null && navigation.currentEntry?.key === inheritedKey;
+  const backGuarded = () => marked() && !inherited();
+  /** 치울 칸이 없다: 표시만 지우고 이 칸에 남는다 */
+  const unmark = () => {
+    if (!marked()) return;
+    const state = { ...history.state };
+    delete state[BACK_KEY];
+    history.replaceState(state, "");
+  };
+  /** 물려받은 표시를 치운다: 아래 칸이 이 앱의 것일 때만, 몇 칸 뒤가 아니라 그 칸을 짚어 간다(없는 칸이면 거절될 뿐 떠나지 않는다) */
+  const dropInherited = () => {
+    const below = navigation.entries()[navigation.currentEntry.index - 1];
+    if (!below?.sameDocument) return unmark();
+    ignoredPops++;
+    lengthAtBack = history.length;
+    const { committed, finished } = navigation.traverseTo(below.key);
+    finished.catch(() => {});
+    committed.catch(() => {
+      ignoredPops--;
+      unmark();
+      syncBackGuard();
+    });
+  };
   const needsBackGuard = () =>
     document.body.dataset.screen !== "menu" || document.querySelector("dialog[open]") !== null;
   const syncBackGuard = () => {
@@ -34,7 +64,8 @@ export const installBrowserLifecycle = ({ back, showMenu, hold, release }) => {
     if (hasLink()) return;
     try {
       if (needsBackGuard() && !backGuarded()) history.pushState({ ...(history.state ?? {}), [BACK_KEY]: true }, "");
-      else if (!needsBackGuard() && backGuarded()) {
+      else if (!needsBackGuard() && marked()) {
+        if (inherited()) return dropInherited();
         ignoredPops++;
         lengthAtBack = history.length;
         history.back();

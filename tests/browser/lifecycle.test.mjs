@@ -336,3 +336,61 @@ test("업적: 첫 판을 끝내면 결과 카드에 새 업적, 기록 창에 �
   assert.equal(await records.locator('[data-stat="perfect"] dd').textContent(), "1회");
   await ctx.close();
 });
+
+// 창이 열리는 순간의 pushState가 새로고침과 겹치면, 칸은 더해지지 않은 채 원래 칸에 표시만 남아 새 문서가 시작한다(실제 경쟁에서 본
+// 모양: state는 sudokuBack, 기록에서 이 앱의 첫 칸). 그 모양을 그대로 만들어 놓고 새로 고친다 — 시간에 기대지 않는다.
+// 기록이 어긋난 문서: 이 문서는 아래에 앱의 칸이 있다고 보지만 브라우저에는 없다(실제 경쟁에서 traverseTo가 InvalidStateError로 거절되고,
+// back()은 앱 밖으로 나갔다). 어긋난 기록은 만들 수 없으므로 그 거절을 넣고, 앱이 거리로 가는 back()을 부르지 않는지 본다
+for (const { name, before, api } of [
+  { name: "다른 사이트에서 온 탭", before: "http://before.test/", api: true },
+  { name: "같은 origin의 다른 페이지에서 온 탭", before: "same-origin", api: true },
+  { name: "기록이 어긋난 문서", before: "http://before.test/", api: true },
+  { name: "표시가 멀쩡한 새로고침", before: "http://before.test/", api: true },
+  { name: "표시가 멀쩡한 새로고침(Navigation API 없음)", before: "http://before.test/", api: false },
+])
+  test(`뒤로가기 칸: 새로고침해도 앱 밖으로 나가지 않고, 뒤로가기는 한 단계씩이다 — ${name}`, async t => {
+    const ctx = await env.browser.newContext({ locale: "ko-KR" });
+    t.after(() => ctx.close());
+    const previous = before === "same-origin" ? `${env.origin}/before.html` : before;
+    await ctx.route(previous, route => route.fulfill({ contentType: "text/html", body: "<title>before</title>" }));
+    if (!api) await ctx.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined }));
+    const stale = name === "기록이 어긋난 문서";
+    if (stale)
+      await ctx.addInitScript(() => {
+        Object.assign(window, { backs: 0 });
+        const back = History.prototype.back;
+        History.prototype.back = function () {
+          window.backs++;
+          back.call(this);
+        };
+        /** @type {any} */ (window).navigation.traverseTo = () => {
+          const gone = Promise.reject(new DOMException("gone", "InvalidStateError"));
+          return { committed: gone, finished: gone };
+        };
+      });
+    const page = await ctx.newPage();
+    const app = `${env.origin}/index.html`;
+    const guarded = on => page.waitForFunction(on => (history.state?.sudokuBack === true) === on, on);
+    await page.goto(previous);
+    await page.goto(app);
+    await page.locator("#mode-list .menu-row").first().waitFor();
+    if (stale || name.startsWith("표시가 멀쩡한")) {
+      await page.locator("#open-settings").click();
+      await guarded(true);
+    } else await page.evaluate(() => history.replaceState({ sudokuBack: true }, ""));
+    await page.reload();
+    await guarded(false);
+    assert.equal(page.url(), app, "새로고침한 뒤에도 앱에 있다");
+    if (stale) assert.equal(await page.evaluate(() => window.backs), 0);
+
+    // 표시를 치운 뒤에도 보호는 그대로다: 창을 열고 뒤로가면 창만 닫히고, 한 번 더 가면 원래 페이지로 떠난다
+    await page.locator("#open-settings").click();
+    await guarded(true);
+    await page.goBack();
+    await page.locator("#settings:not([open])").waitFor({ state: "attached" });
+    await guarded(false);
+    assert.equal(page.url(), app);
+    if (stale) return; // 이 시험의 기록은 실제로는 멀쩡해 아래 칸이 하나 더 있다
+    await page.goBack();
+    assert.equal(page.url(), previous);
+  });
