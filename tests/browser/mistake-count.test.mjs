@@ -140,7 +140,9 @@ test("설정 조합: 정답과 다른 숫자·실수 제한에서만 숫자를 �
       const label = `${name}: ${JSON.stringify(settings)}`;
       const rows = await setPlay(page, settings);
       assert.deepEqual(rows.after, rows.before, `${label} — 설정 줄 높이`);
-      const hidden = await page.locator(".hud .hud-mistakes").evaluate(e => getComputedStyle(e).visibility === "hidden");
+      const hidden = await page
+        .locator(".hud .hud-mistakes")
+        .evaluate(e => getComputedStyle(e).visibility === "hidden");
       assert.equal(hidden, expected === null, label);
       if (expected === null) assert.doesNotMatch(await page.locator(".hud").ariaSnapshot(), /오답 횟수/, label);
       else assert.equal(await hudMistakes(page), expected, label);
