@@ -1913,6 +1913,9 @@ export const mountGame = ({
     playClock.hold("pause");
     paused = true;
     pauseCard.hidden = false;
+    // 풀이 도구는 시계가 흐르는 창이라 다른 탭에 다녀오면 열린 채 일시정지된다. 남겨 두면 멈춘 판을 바꾸므로 닫는다
+    // ("이 판" 같은 관리 창은 시계를 먼저 멈춰 여기 오지 않고, 일시정지 중에 연 것은 인쇄만 된다)
+    /** @type {HTMLDialogElement} */ ($("play-tools")).close();
     saveGame(game);
     $("resume").focus();
     render();

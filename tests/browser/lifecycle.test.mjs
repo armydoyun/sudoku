@@ -12,6 +12,7 @@ import {
   openPuzzle,
   waitBoard,
   cell,
+  boardDigits,
   solveAll,
   openHomeRow,
   openSettings,
@@ -397,3 +398,68 @@ for (const { name, before, api } of [
     await page.goBack();
     assert.equal(page.url(), previous);
   });
+
+/** 다른 탭·앱에 다녀온다: 문서가 가려졌다가 다시 보인다 */
+const visitOtherTab = page =>
+  page.evaluate(() => {
+    let state = "hidden";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => state === "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    state = "visible";
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
+test("일시정지: 판을 바꾸는 창을 닫고 되돌리기까지 모두 끈다 — 풀이 도구를 연 채 다른 탭에 다녀와도 판은 그대로다", async () => {
+  const { ctx, page, errors } = await openApp();
+  try {
+    const { puzzle, solution } = await openPuzzle(page);
+    const [first, second] = puzzle.flatMap((d, i) => (d ? [] : [i]));
+    await cell(page, first).click();
+    await page.keyboard.press(String(solution[first]));
+    await cell(page, second).click();
+    await page.keyboard.press(String(solution[second]));
+    await page.locator("#undo").click();
+    const before = await boardDigits(page);
+
+    await page.locator("#open-play-tools").click();
+    await page.locator("#play-tools[open]").waitFor();
+    await visitOtherTab(page);
+    await page.locator("#pause-card").waitFor();
+    assert.equal(await page.locator("dialog[open]").count(), 0, "일시정지 위에 풀이 도구가 남지 않는다");
+    // 닫힌 창이 돌려놓는 초점까지 지난 뒤에도 "계속하기"에 있다
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done))));
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "resume");
+    // 되돌릴 것과 다시 할 것이 모두 있어도 판을 바꾸는 조작은 하나도 켜져 있지 않다
+    const enabled = await page
+      .locator("#stage button:enabled")
+      .evaluateAll(list =>
+        list.filter(b => !b.closest("[inert]") && b.checkVisibility({ visibilityProperty: true })).map(b => b.id)
+      );
+    assert.deepEqual(enabled, ["resume"]);
+
+    // 일시정지 중의 "이 판" 창은 인쇄만 되고, 다른 탭에 다녀와도 그대로다
+    await page.locator("#open-game-menu").click();
+    await visitOtherTab(page);
+    assert.equal(await page.locator("#game-menu").isVisible(), true);
+    assert.deepEqual(
+      await page.locator("#game-menu .dialog-tools button:enabled").evaluateAll(list => list.map(b => b.id)),
+      ["print-game"]
+    );
+    await closeByEscape(page, "#game-menu");
+    await page.locator("#resume").click();
+    assert.deepEqual(await boardDigits(page), before);
+    assert.equal(await page.locator("#undo").isDisabled(), false);
+    assert.equal(await page.locator("#redo").isDisabled(), false);
+
+    // 풀던 중에 연 "이 판" 창: 시계가 이미 멈춰 있어 일시정지로 바뀌지 않고, 창도 그대로 이어 쓴다
+    await page.locator("#open-game-menu").click();
+    await page.locator("#game-menu[open]").waitFor();
+    await visitOtherTab(page);
+    assert.equal(await page.locator("#game-menu").isVisible(), true);
+    assert.equal(await page.locator("#pause-card").isVisible(), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
