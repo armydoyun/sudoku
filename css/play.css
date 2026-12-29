@@ -345,6 +345,11 @@
   white-space: nowrap;
 }
 
+/* 숫자가 아닌 값("완료 후"): 고정폭 글꼴의 넓은 띄어쓰기로 벌어지지 않게 본문 글꼴로 */
+.hud dd.is-text {
+  font-family: var(--font-ui);
+}
+
 .hud .hud-time dd {
   color: var(--accent);
 }

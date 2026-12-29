@@ -57,6 +57,7 @@ import { createCellPicker } from "./cell-picker.js";
 import { armedEntry, armsDigit, enterValue, practiceFeedback } from "./play-input.js";
 import { cellIndexAt, createFocusOrigin, createGestures, keyActions, stepCell } from "./play-gesture.js";
 import {
+  MISTAKES_LATER,
   boardClasses,
   boardHighlights,
   candidateCells,
@@ -898,6 +899,7 @@ export const mountGame = ({
     $("hud-left-label").textContent = hud.leftLabel;
     $("hud-left").textContent = hud.left;
     $("hud-mistakes").textContent = hud.mistakes;
+    $("hud-mistakes").classList.toggle("is-text", hud.mistakes === MISTAKES_LATER);
     $("hud-mistakes").closest("div")?.classList.toggle("is-invisible", hud.mistakesInvisible);
     $("hud-time").closest("div")?.classList.toggle("is-invisible", hud.timeInvisible);
     playClock.renderTime();
