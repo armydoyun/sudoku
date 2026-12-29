@@ -76,6 +76,17 @@ test("다시 하기가 없던 저장본: 기본 키(Y)를 받되, 다른 동작�
   assert.deepEqual(sanitizeKeymap({ ...old, PAUSE: ["KeyY"] }).REDO, []);
 });
 
+test("가설이 없던 저장본: 기본 키(I)를 받되, 이미 I를 쓰는 사용자 배치는 그대로이고 가설만 비워 둔다", () => {
+  const old = Object.fromEntries(Object.entries(DEFAULT_KEYMAP).filter(([id]) => id !== "HYPOTHESIS"));
+  assert.deepEqual(sanitizeKeymap(old), DEFAULT_KEYMAP);
+  const custom = { ...old, HINT: ["KeyI"], PAUSE: ["KeyP", "KeyL"] };
+  const km = sanitizeKeymap(custom);
+  assert.deepEqual(km.HYPOTHESIS, []);
+  for (const [id, codes] of Object.entries(custom)) assert.deepEqual(km[/** @type {"UP"} */ (id)], codes, id);
+  // 비워 둔 채로 저장했다 다시 읽어도 사용자 키를 가져가지 않는다
+  assert.deepEqual(sanitizeKeymap(JSON.parse(JSON.stringify(km))), km);
+});
+
 test("키 코드 → 동작, 표시 이름", () => {
   const map = compileKeymap(DEFAULT_KEYMAP);
   assert.equal(map.get("KeyW"), "UP");

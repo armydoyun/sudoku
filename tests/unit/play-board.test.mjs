@@ -288,3 +288,15 @@ test("후보 개수 필터: 판은 대상 칸만 강조하고 ARIA도 같고, �
   assert.equal(views[three].inspected, 0);
   assert.doesNotMatch(views[three].label, /강조 후보/);
 });
+
+test("가설 칸: 색 표시와 접근성 이름에 드러나고, 오답이면 둘 다 말한다", () => {
+  const g = createGame(4242, "medium");
+  const [a, b] = empties(g);
+  g.board[a] = 5;
+  const v = projectBoard(g, frame(g, { hypothesis: new Set([a]), errors: new Set([a]) }));
+  assert.ok(v[a].classes["is-hypothesis"]);
+  assert.match(v[a].label, /, 5, 가설, 실수$/);
+  assert.equal(v[b].classes["is-hypothesis"], false);
+  assert.doesNotMatch(v[b].label, /가설/);
+  assert.ok(projectBoard(g, frame(g)).every(c => !c.classes["is-hypothesis"]));
+});

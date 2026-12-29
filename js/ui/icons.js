@@ -80,6 +80,12 @@ export const ICONS = Object.freeze({
     ["circle", { cx: 5, cy: 12, r: 2.5 }],
     ["path", { d: "M11 12h9M14.5 6 20.5 12l-6 6" }],
   ],
+  // 가설: 한 자리에서 갈라지는 두 길
+  hypothesis: [
+    ["circle", { cx: 6.5, cy: 5.5, r: 2 }],
+    ["circle", { cx: 17.5, cy: 5.5, r: 2 }],
+    ["path", { d: "M12 21v-6.5L6.5 9.5v-2M12 14.5l5.5-5v-2" }],
+  ],
   // 범위 선택: 한 줄의 세 칸(행·열), 상자, 판 전체
   "select-row": [
     ["rect", { x: 3.5, y: 8.5, width: 17, height: 7 }],

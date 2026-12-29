@@ -80,6 +80,7 @@ export const keyGuideRows = (keymap, { all = false } = {}) => {
     ["선택한 칸 후보 채우기", [textcap("Shift"), plus(), ...caps("FILL")]],
     ["색칠 모드", caps("COLOR")],
     ["후보 위치 보기", caps("CANDIDATE_MAP")],
+    ["가설 시작 · 끝내기", caps("HYPOTHESIS")],
     ["풀이 도구", caps("TOOLS")],
     ["색칠 모드에서 칠하기 · 지우기", [textcap("1–6"), textcap("0")]],
     ["이전 장면", [textcap("Shift"), plus(), ...caps("HINT")]],
