@@ -772,7 +772,6 @@ export const mountGame = ({
     candidateSelectBtn,
     candidateCountBtns,
     candidateCycleBtn,
-    auxEmpty: $("mode-empty"),
     digitStrip,
     colorStrip,
     digitChips,

@@ -376,20 +376,3 @@ test("가설 버튼은 힌트·일시정지·결과·직접 입력·해법 연�
   const practice = createGame(4242, "medium", { ...g, practice: "naked-single" });
   assert.equal(controlsView(input(practice)).hypothesisDisabled, true);
 });
-
-test("보조 줄 안내 글: 켜진 모드가 없을 때만 보이고 힌트·잠금·편집에는 가린다", () => {
-  const g = createGame(4242, "medium");
-  const off = (/** @type {Partial<Input>} */ over = {}) => controlsView(input(g, over)).auxEmptyInvisible;
-  assert.equal(off(), false);
-  for (const over of [
-    { viewing: true },
-    { multiMode: true },
-    { colorMode: true },
-    { hypothesis: true },
-    { selection: new Set([1, 2]) },
-    { hinting: true },
-    { locked: true },
-    { editing: true },
-  ])
-    assert.equal(off(over), true, JSON.stringify(over));
-});

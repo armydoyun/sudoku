@@ -69,6 +69,13 @@ test("보기 줄(넓은 화면): 세그먼트 한 줄, 후보 도구 네 개가 
       const at = `${width}×${height}${mobile ? " 터치" : ""}`;
       const start = await frame(page);
       const [left, , wide] = start.aux;
+      const quiet = await page
+        .locator("#mode-tools")
+        .evaluate(e => [
+          /** @type {HTMLElement} */ (e).innerText.trim(),
+          [...e.children].filter(row => row.checkVisibility({ visibilityProperty: true })).length,
+        ]);
+      assert.deepEqual(quiet, ["", 0], `${at}: 켜진 모드가 없으면 상자나 글 없이 자리만`);
       await viewCandidates(page);
       const [placed, candidate, ...tools] = await row(page);
       assert.deepEqual(

@@ -475,7 +475,7 @@
   --btn-gap: 2px;
   --btn-px: 2px;
   --btn-size: 100%;
-  --btn-min: var(--control-h-touch);
+  --btn-min: var(--aux-row);
   --btn-font: var(--text-s);
   --btn-icon: 16px;
 }
@@ -483,10 +483,10 @@
 /* 보조 줄: 모드마다 다른 내용을 한 칸에 겹쳐 둔다 → 바뀌어도 줄 높이와 아래 자리가 그대로다.
    넓은 화면(오른쪽 열)은 늘 같은 높이의 두 줄이고 모드마다 두 줄을 다 쓴다. 좁은 한 열과 짧은 가로는 한 줄(아래 @media) */
 .mode-tools {
-  --aux-row: var(--control-h-touch);
+  --aux-row: 40px;
   display: grid;
   min-width: 0;
-  min-height: calc(2 * var(--aux-row) + var(--space-2));
+  min-height: calc(2 * var(--aux-row) + var(--space-1));
   /* 힌트 줄과 사이의 빈 도크(높이 0)가 만든 간격 하나를 지운다 */
   margin-block-start: calc(-1 * var(--space-4));
 }
@@ -495,7 +495,7 @@
   grid-area: 1 / 1;
   display: grid;
   grid-template-rows: repeat(2, var(--aux-row));
-  gap: var(--space-2) var(--space-1);
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -508,16 +508,6 @@
   line-height: 1.35;
   text-align: center;
   text-wrap: balance;
-}
-
-/* 켜진 모드가 없을 때: 도구가 올 자리임을 알린다 */
-#mode-empty {
-  grid-area: 1 / 1;
-  display: grid;
-  align-self: stretch;
-  align-content: center;
-  border: var(--border-w) dashed var(--border);
-  border-radius: var(--radius-m);
 }
 
 /* [놓인 숫자 | 후보] / [다중 · 2개 · 3개 · 칸 선택]. 놓인 숫자일 때 둘째 줄은 설명이다 */
@@ -619,10 +609,9 @@ body.touch-on .mode-tools {
 
   .mode-row {
     grid-template-rows: var(--aux-row);
-    gap: var(--space-1);
   }
 
-  :is(#mode-empty, #color-tools > .mode-note) {
+  #color-tools > .mode-note {
     display: none;
   }
 
