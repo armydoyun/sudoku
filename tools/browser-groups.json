@@ -15,7 +15,8 @@
     "single-tab.test.mjs",
     "source-pages.test.mjs",
     "storage.test.mjs",
-    "unit-flash.test.mjs"
+    "unit-flash.test.mjs",
+    "view-row-space.test.mjs"
   ],
   "learning-and-ui": [
     "cell-hint.test.mjs",

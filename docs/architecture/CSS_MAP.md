@@ -81,10 +81,10 @@
 | 판 자리(stage·board-column) | `play:1-74`, `@24`·`@34` | `.stage` `.board-column` `.board-wrap` `.board` | `index.html`·`ui/game.js`·`ui/board-lines.js` | `browser/layout`·`play`·`hint-scene` |
 | 판 선·칸·바탕·선택 | `play:75-298`(SVG 선 75, 칸 101, 바탕 169, 단서 210, 숫자 강조 223, 가설 숫자 156·240, 줄·상자 완성 248, 선택 279, 다중 선택 290) | `.board-lines` `.cell` `.is-given` `.is-error` `.board-fills` `.is-digit-focus` | `ui/board-lines.js`·`ui/play-board.js`·`ui/static-board.js`·`ui/hint-overlay.js` | `browser/play`·`play-render`·`hint-scene`, `unit/play-board` |
 | 오른쪽 열·계기판(HUD) | `play:299-387`, `@382` | `.stage-side` `.hud` `.hud-time` `.hud-action`(일시정지, 버튼 모양은 `controls.css` `.btn-cell`) | `ui/game.js`·`ui/play-clock.js` | `browser/progress`·`play-render` |
-| 숫자 패드·도구 묶음·보조 줄 | `play:388-570`(패드 410, 도구 453, 쌓은 버튼 467, 보조 줄 478), `@529`·`@547`·`@559` | `.input-controls` `.pad` `.pad-key` `.is-color` `.play-controls` `.mode-tools` `.mode-row` `.mode-group` | `ui/play-controls.js`·`ui/game.js` | `browser/play`·`play-controls`·`layout`, `unit/play-controls` |
-| 결과 패널·일시정지·가림 | `play:571-759`(결과 패널 571 — 입력 영역 자리 바꿈 591, 낮은 세로·짧은 가로 `@681`·`@700`, 버튼 줄 719, 가림 733) | `.result-card` `.result-head` `.result-slot` `.result-status` `.actions-row` `.is-covered` `.pause-card` | `ui/play-result.js`·`ui/game.js` | `browser/result-panel`·`cycle`·`screens`·`lifecycle` |
-| 키 안내·후보 메모(숫자 현황을 보일지도 여기서) | `play:760-871`, `@777`·`@817` | `.key-guide` `.key-none` `.cell-notes` `.note` | `ui/play-board.js`·`ui/game.js` | `browser/play`·`hint-scene`, `unit/play-board` |
-| 만드는 중·결과 요약 | `play:872-909` | `.loading-card` `.is-loading` `.result-rating` `.result-techniques` | `ui/play-result.js`·`ui/game.js` | `browser/learning`·`cycle`·`lifecycle` |
+| 숫자 패드·도구 묶음·보조 줄 | `play:388-663`(패드 410, 도구 453, 쌓은 버튼 467, 보조 줄 478 — 넓은 화면 두 줄이 기본, 한 줄은 `@607`), `@560`·`@577`·`@595`·`@607` | `.input-controls` `.pad` `.pad-key` `.is-color` `.play-controls` `.mode-tools` `.mode-row` `.mode-group` `.mode-note` `.count-pair` `.count-cycle` | `ui/play-controls.js`·`ui/game.js` | `browser/play`·`play-controls`·`layout`, `unit/play-controls` |
+| 결과 패널·일시정지·가림 | `play:664-852`(결과 패널 664 — 입력 영역 자리 바꿈 684, 낮은 세로·짧은 가로 `@774`·`@793`, 버튼 줄 812, 가림 826) | `.result-card` `.result-head` `.result-slot` `.result-status` `.actions-row` `.is-covered` `.pause-card` | `ui/play-result.js`·`ui/game.js` | `browser/result-panel`·`cycle`·`screens`·`lifecycle` |
+| 키 안내·후보 메모(숫자 현황을 보일지도 여기서) | `play:853-977`, `@870`·`@910`·`@917` | `.key-guide` `.key-none` `.cell-notes` `.note` | `ui/play-board.js`·`ui/game.js` | `browser/play`·`hint-scene`, `unit/play-board` |
+| 만드는 중·결과 요약 | `play:978-1016` | `.loading-card` `.is-loading` `.result-rating` `.result-techniques` | `ui/play-result.js`·`ui/game.js` | `browser/learning`·`cycle`·`lifecycle` |
 
 ### 2.5 힌트(`play-hint.css`)
 
@@ -120,17 +120,17 @@
 
 규칙을 옮기거나 합치지 않는다. 순서에 기대는 관계만 적는다.
 
-- **컨트롤 vs 화면**: `.btn` 같은 컨트롤의 크기·여백·정렬은 `controls.css`가 정하고, 화면 CSS(`components`·`dialog-features`·`shell-home`·`play*`)는 `--btn-size`·`--btn-min` 같은 변수만 바꾼다. 예: `play:410-570`의 패드·쌓은 버튼, `play-overrides:233-` 터치 override의 `.pad .pad-key { --btn-size: … }`.
-- **두 번 나오는 터치 조건**: `controls:@520`·`@963`(any-pointer/pointer coarse — 컨트롤 최소 크기)와 `play:@529~@559`·`play-overrides:@234~@377`(화면 배치)은 서로 다른 책임이다. 뒤쪽(`play-overrides`)이 앞선 `play`·`play-hint` 규칙을 덮는다.
+- **컨트롤 vs 화면**: `.btn` 같은 컨트롤의 크기·여백·정렬은 `controls.css`가 정하고, 화면 CSS(`components`·`dialog-features`·`shell-home`·`play*`)는 `--btn-size`·`--btn-min` 같은 변수만 바꾼다. 예: `play:410-663`의 패드·쌓은 버튼, `play-overrides:233-` 터치 override의 `.pad .pad-key { --btn-size: … }`.
+- **두 번 나오는 터치 조건**: `controls:@520`·`@963`(any-pointer/pointer coarse — 컨트롤 최소 크기)와 `play:@560~@607`·`play-overrides:@234~@377`(화면 배치)은 서로 다른 책임이다. 뒤쪽(`play-overrides`)이 앞선 `play`·`play-hint` 규칙을 덮는다.
 - **도크 조건**: `play-hint:@560`(좁은 화면 또는 짧은 가로)와 `@574`(그 부정, `@media not (…)`)는 서로 반대 조건이고 `.hint-dock-side`·`.hint-dock-pad`의 자리를 번갈아 접는다. 터치 배치 override(`play-overrides:@234`·`@317`)의 조건은 `pointer: coarse`를 함께 요구하므로 도크 조건과 같지 않다 — 둘을 하나로 합치지 않는다.
 - **링크 강조**: `play-hint:618`(`data-link-focus`)는 `606`(맥락·밀집) 뒤에 있어야 앞선다(주석에 이유가 적혀 있다). 둘 다 `play-hint.css` 안이라 파일을 나눠도 순서가 유지된다.
-- **숫자 현황 ↔ 색 견본**: `play-overrides:1-24`·`106-161`는 한 자리에 겹쳐 두고 `.is-invisible`(`base`)로 하나만 보인다. 그 자리(`.strip-slot`) 자체는 패드가 없을 때만 있다(`play:715-740`).
-- **보조 줄**: `play:478-527`의 `.mode-row` 넷이 한 칸에 겹치고 `ui/play-controls.js` `showAux`가 하나만 보인다. 자리(`min-height`)는 비어도 남는다.
-- **후보 메모 vs 힌트 후보**: `play:778-826`(메모)와 `play-hint:366`(힌트 후보 — 원래 메모와 겹치지 않게)이 같은 칸 안 3×3 자리를 쓴다. 메모는 `play`, 힌트 후보는 `play-hint`(뒤)에 있다.
+- **숫자 현황 ↔ 색 견본**: `play-overrides:1-24`·`106-161`는 한 자리에 겹쳐 두고 `.is-invisible`(`base`)로 하나만 보인다. 그 자리(`.strip-slot`) 자체는 패드가 없을 때만 있다(`play:853-882`).
+- **보조 줄**: `play:478-663`의 `.mode-row` 넷과 안내 글 `#mode-empty`가 한 칸에 겹치고 `ui/play-controls.js` `showAux`가 하나만 보인다. 자리(`min-height`)는 비어도 남는다.
+- **후보 메모 vs 힌트 후보**: `play:929-977`(메모)와 `play-hint:366`(힌트 후보 — 원래 메모와 겹치지 않게)이 같은 칸 안 3×3 자리를 쓴다. 메모는 `play`, 힌트 후보는 `play-hint`(뒤)에 있다.
 - **판 선 SVG**: 선·테두리·힌트 외곽선은 JS가 그리는 `.board-lines`(`ui/board-lines.js`)에 있고 CSS는 `play:75-100`·`279-298`·`play-hint:587-659`에서 색·두께만 정한다.
 - **`components` ↔ `dialog-features`**: 두 파일은 붙어 있어(`components`가 바로 앞) 앞 파일의 `.dialog*`·`.field-*` 규칙 뒤에 기능별 규칙이 온다. `.records-subtitle`은 `dialog-features:143`가 정의하고 `components:76`이 `.dialog-tools >`로 한정해 `margin-top`만 덧붙인다(specificity가 더 높아 순서와 무관하지만 두 파일을 합치거나 뒤바꾸지 않는다). 풀이 도구·보관함 규칙(`.dialog-tools`·`.copy-slot`·`.library-*`, `components:59-178`)은 이름과 달리 기능 전용이지만 공용 줄 사이에 있어 옮기지 않았다(연속 구간이 아니다).
 - **퀴즈·해법 예제의 판**: `dialog-features:279-284`가 `.quiz-stage`·`.technique-example`·`.detail-board` 아래의 `.board-wrap` 크기(`width`·`height`·`justify-self`)를, `329-332`가 같은 아래의 `.cell:focus-visible` 윤곽을 정한다. 판 자체(`.board-wrap` `play:54`, `.cell:focus-visible` `play:282`)는 `play`가 뒤에 있지만 한정 selector의 specificity가 더 높고(`.board-wrap`은 겹치는 속성도 없다) 순서와 무관하다.
-- **`.keys`·`.keys-label`**: 조작법 창(`#help`, `ui/dialogs.js` `openHelp`)과 풀이 화면의 키 안내(`#key-guide`, `ui/play-controls.js` `createKeyGuide`)가 같은 클래스를 쓴다. 규칙은 `dialog-features:92-110`에 있고, 풀이 화면 쪽 자리·표시는 `play:715-775`의 `.key-guide`가 정한다. 대화상자 구간을 기능별로 더 쪼개거나 옮길 때 이 공유를 놓치지 않는다.
+- **`.keys`·`.keys-label`**: 조작법 창(`#help`, `ui/dialogs.js` `openHelp`)과 풀이 화면의 키 안내(`#key-guide`, `ui/play-controls.js` `createKeyGuide`)가 같은 클래스를 쓴다. 규칙은 `dialog-features:92-110`에 있고, 풀이 화면 쪽 자리·표시는 `play:853-928`의 `.key-guide`가 정한다. 대화상자 구간을 기능별로 더 쪼개거나 옮길 때 이 공유를 놓치지 않는다.
 - **`.is-done`**: `dialog-features:171`(`.achievement.is-done`)과 `play-hint:107`(`.timeline-seg.is-done`)는 서로 다른 복합 selector이며 이름만 같다.
 - **미리보기**: `hint-preview.html`의 inline `.preview*`는 공통 시트 9개 뒤에 있고 `.preview-scene .board-wrap` 등으로 `play.css`의 판을 덮는다 — 제품 화면에는 없다.
 

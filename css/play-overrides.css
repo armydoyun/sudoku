@@ -196,6 +196,16 @@
   }
 }
 
+/* 편집 중 보조 줄에는 범위 선택 네 버튼뿐이라 한 줄만 비워 둔다(힌트 도크가 없어 지울 간격도 없다) */
+.stage.is-editing .mode-tools {
+  min-height: var(--aux-row);
+  margin-block-start: 0;
+}
+
+.stage.is-editing .mode-row {
+  grid-template-rows: var(--aux-row);
+}
+
 .stage.is-editing #multi-tools {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -305,7 +315,7 @@ body.is-editing :is(.share-game, .game-menu) {
 
   /* 직접 입력은 힌트 줄이 없어 남는 자리가 판 아래 알림 줄뿐이다: 보조 줄 예약도 버튼 높이만큼만 */
   .stage.is-editing .mode-tools {
-    min-height: var(--control-h-touch);
+    --aux-row: var(--control-h-touch);
   }
 
   .play-controls > .btn {

@@ -483,6 +483,15 @@ export const mountGame = ({
     const count = nav.candidateCount;
     return candidateCells(countFiltered(shownNotes(g), count), litBits(mask, count));
   };
+  /** 후보 개수 필터를 켜고 끄고 알린다(같은 수를 다시 고르면 끔) @param {2 | 3} n */
+  const setCandidateCount = n => {
+    const mask = nav.candidateMask;
+    if (!game || mask === null || colorMode() || paused || finished || hintSession.shown) return;
+    const count = nav.toggleCandidateCount(n);
+    render();
+    const found = litCells(game, nav.candidateMask ?? 0).length;
+    announce(count ? `후보가 ${count}개인 칸 ${found}개` : `후보 개수 필터를 껐어요. 강조한 칸 ${found}개`);
+  };
   const candidateCountBtns = /** @type {const} */ ([2, 3]).map(n =>
     button({
       id: `candidate-count-${n}`,
@@ -492,16 +501,20 @@ export const mountGame = ({
       size: "s",
       "aria-label": `후보 ${n}개인 칸만`,
       "aria-pressed": "false",
-      onClick: () => {
-        const mask = nav.candidateMask;
-        if (!game || mask === null || colorMode() || paused || finished || hintSession.shown) return;
-        const count = nav.toggleCandidateCount(n);
-        render();
-        const found = litCells(game, nav.candidateMask ?? 0).length;
-        announce(count ? `후보가 ${count}개인 칸 ${found}개` : `후보 개수 필터를 껐어요. 강조한 칸 ${found}개`);
-      },
+      onClick: () => setCandidateCount(n),
     })
   );
+  // 좁은 화면에서는 두 토글 대신 이 버튼 하나(전체 → 2개 → 3개 → 전체). 어느 쪽을 보일지는 css/play.css가 정한다
+  const candidateCycleBtn = button({
+    id: "candidate-count-cycle",
+    label: "전체",
+    icon: "notes-all",
+    class: "btn-toggle",
+    size: "s",
+    title: "누를 때마다 전체 · 후보 2개인 칸 · 3개인 칸으로 바꿔요",
+    "aria-pressed": "false",
+    onClick: () => setCandidateCount(nav.candidateCount === 0 ? 2 : 3),
+  });
   const candidateSelectBtn = button({
     id: "candidate-select",
     label: "칸 선택",
@@ -516,7 +529,12 @@ export const mountGame = ({
       announce(where.length ? `후보가 보이는 ${where.length}칸을 선택했어요` : "강조한 후보가 보이는 칸이 없어요");
     },
   });
-  $("candidate-tools").append(candidateMultiBtn, ...candidateCountBtns, candidateSelectBtn);
+  $("candidate-tools").append(
+    candidateMultiBtn,
+    el("div", { class: "count-pair" }, ...candidateCountBtns),
+    el("div", { class: "count-cycle" }, candidateCycleBtn),
+    candidateSelectBtn
+  );
   const viewKind = segmented({
     id: "view-kind",
     label: "무엇을 볼까요",
@@ -528,6 +546,7 @@ export const mountGame = ({
     onChange: setViewKind,
   });
   $("view-tools").prepend(viewKind);
+  $("view-tools").append(el("p", { class: "mode-note", text: "숫자를 누르면 그 숫자가 놓인 칸을 강조해요" }));
   const pickBtn = button({
     id: "color-pick",
     label: "같은 색 선택",
@@ -541,7 +560,10 @@ export const mountGame = ({
       toggleCandidateView();
     },
   });
-  $("color-tools").append(pickBtn);
+  $("color-tools").append(
+    pickBtn,
+    el("p", { class: "mode-note", text: "켜고 색을 누르면 그 색으로 칠한 칸을 모두 골라요" })
+  );
   toolsBtn.addEventListener("click", () => openTools());
   headerMenu.addEventListener("click", () => openGameMenu());
   const colorChips = Array.from({ length: COLORS }, (_, k) =>
@@ -748,6 +770,8 @@ export const mountGame = ({
     candidateMultiBtn,
     candidateSelectBtn,
     candidateCountBtns,
+    candidateCycleBtn,
+    auxEmpty: $("mode-empty"),
     digitStrip,
     colorStrip,
     digitChips,

@@ -1476,11 +1476,15 @@ test("후보 개수 필터: 자동·수동 후보에서 강조·칸 수·칸 선
     await page.locator("#note-mode").click();
     const start = await layout();
     await viewCandidates(page);
-    await page.locator("#candidate-count-2").click();
+    // 넓은 화면은 2개·3개 토글, 좁은 화면은 순환 버튼(전체 → 2개 → 3개 → 전체) 하나
+    const count2 = page.locator(mobile ? "#candidate-count-cycle" : "#candidate-count-2");
+    const count3 = page.locator(mobile ? "#candidate-count-cycle" : "#candidate-count-3");
+    await count2.click();
     await agrees(2);
     assert.deepEqual(await lit(), [a]);
-    await page.locator("#candidate-count-3").click();
+    await count3.click();
     assert.equal(await page.locator("#candidate-count-2").getAttribute("aria-pressed"), "false");
+    assert.equal(await count3.getAttribute("aria-pressed"), "true");
     await agrees(3);
     assert.deepEqual(await lit(), [b]);
     assert.deepEqual(await layout(), start, `${width}: 판·컨트롤 좌표`);
@@ -1492,8 +1496,8 @@ test("후보 개수 필터: 자동·수동 후보에서 강조·칸 수·칸 선
     await page.keyboard.press("Escape");
     await page.locator("#play-tools").waitFor({ state: "hidden" });
     await viewCandidates(page);
-    assert.equal(await page.locator("#candidate-count-3").getAttribute("aria-pressed"), "false", "보기를 끄면 풀린다");
-    await page.locator("#candidate-count-2").click();
+    assert.equal(await count3.getAttribute("aria-pressed"), "false", "보기를 끄면 풀린다");
+    await count2.click();
     await agrees(2);
     const digit = (await shown()).find(s => s.length === 2)[0];
     await chips.nth(Number(digit) - 1).click();
@@ -1519,7 +1523,9 @@ test("후보 개수 필터: 자동·수동 후보에서 강조·칸 수·칸 선
     await agrees(2);
 
     assert.deepEqual(await layout(), start, `${width}: 판·컨트롤 좌표`);
-    const tops = await tools.locator("button").evaluateAll(bs => bs.map(x => x.getBoundingClientRect().top));
+    const tops = await tools
+      .locator("button")
+      .evaluateAll(bs => bs.filter(x => x.checkVisibility()).map(x => x.getBoundingClientRect().top));
     assert.equal(new Set(tops).size, 1, `${width}: 도구 줄 한 줄`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: 가로 넘침`);
     assert.deepEqual(errors, []);
