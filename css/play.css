@@ -343,6 +343,13 @@
   white-space: nowrap;
 }
 
+/* 한글 글꼴이 넓은 기기의 320px에서도 "목표 1:23:45"가 아이콘 앞에서 끝나게. 줄 높이는 이름(dt)의 것이라 그대로다 */
+@media (max-width: 340px) {
+  #hud-goal {
+    font-size: var(--text-xs);
+  }
+}
+
 .hud dd {
   margin: 0;
   font-family: var(--font-num);
