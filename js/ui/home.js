@@ -1,6 +1,6 @@
 // 첫 화면: [플레이 | 학습 | 기록] 탭, 대표 카드(이어서 하기 · 오늘의 퍼즐), 묶음별 난이도 목록(최고 기록), 다른 퍼즐 열기(번호 · 직접 입력)
-import { totalWins } from "../core/records.js";
-import { dailyLabel } from "../core/daily.js";
+import { MONTH_GOAL, monthStamps, totalWins } from "../core/records.js";
+import { dailyLabel, monthBadgeLabel } from "../core/daily.js";
 import { button, dropdown, menuRow, segmented, setSegmented, tabBar, textInput } from "./components.js";
 import { icon as iconSvg } from "./icons.js";
 import { byId as $, el, focusKey } from "./dom.js";
@@ -87,6 +87,7 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
 
   const dailyInfo = $("daily-info");
   const dailyBadges = $("daily-badges");
+  const dailyMonth = $("daily-month");
   const dailyButton = /** @type {HTMLButtonElement} */ ($("daily-puzzle"));
   const dailyAction = /** @type {HTMLElement} */ (dailyButton.querySelector(".daily-action"));
   dailyButton.addEventListener("click", onDaily);
@@ -233,6 +234,8 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
     const playing = daily.playing;
     const done = daily.done !== null;
     dailyInfo.textContent = `${dailyLabel(daily.key)} · ${levelName(daily.difficulty)}`;
+    const month = daily.key.slice(0, 7);
+    const stamps = monthStamps(records, month);
     dailyBadges.replaceChildren(
       done
         ? el(
@@ -244,6 +247,12 @@ export const mountHome = ({ onStart, onOpen, onContinue, onDaily, onPaste, onEdi
         : el("span", { class: "badge is-soft", text: playing ? "푸는 중" : "아직 안 풀었어요" }),
       ...(done && playing ? [el("span", { class: "badge is-soft", text: "다시 푸는 중" })] : []),
       ...(daily.streak > 0 ? [el("span", { class: "badge is-soft num", text: `연속 ${daily.streak}일` })] : [])
+    );
+    // 이번 달 도장(제목 오른쪽, 카드 높이는 그대로): 채우면 배지 이름으로
+    dailyMonth.replaceChildren(
+      ...(stamps.earned
+        ? [iconSvg("trophy"), el("span", { text: monthBadgeLabel(month) })]
+        : [el("span", { text: `이번 달 ${stamps.days}/${MONTH_GOAL}` })])
     );
     dailyAction.textContent = playing ? "이어서 풀기" : done ? "다시 풀기" : "풀기";
     dailyButton.dataset.done = done ? "1" : "";
