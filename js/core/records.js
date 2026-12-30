@@ -27,6 +27,8 @@ import { isDailyKey, shiftDay } from "./daily.js";
 
 /** 오늘의 퍼즐 완료 기록은 최근 이만큼만 남긴다 */
 export const DAILY_KEEP = 400;
+/** 평균과 견주려면 시간을 아는 완료가 이만큼은 있어야 한다(한두 판의 "평균"은 알려 주는 것이 없다) */
+export const AVERAGE_MIN = 3;
 
 /** @param {unknown} n */
 const time = n => (Number.isFinite(n) && /** @type {number} */ (n) > 0 ? /** @type {number} */ (n) : null);
@@ -137,6 +139,12 @@ export const dailyStreakOn = (records, today) => {
 export const averageTime = entry => (entry && entry.timed ? entry.totalMs / entry.timed : null);
 
 /**
+ * 평균보다 몇 초 빨랐나(+) 느렸나(-). 화면의 시간 표시(초 아래를 버림)끼리의 차이라 보이는 숫자와 맞는다
+ * @param {number} ms 이번 판 @param {number} average
+ */
+export const secondsFaster = (ms, average) => Math.floor(average / 1000) - Math.floor(ms / 1000);
+
+/**
  * 한 판을 끝냈을 때 기록을 더한다(원본은 그대로)
  * @param {Records} records
  * @param {string} difficulty
@@ -152,7 +160,9 @@ export const averageTime = entry => (entry && entry.timed ? entry.totalMs / entr
  *   isCleanBest: boolean,
  *   cleanPrevious: number | null,
  *   streak: number,
+ *   averageBefore: number | null,
  * }}
+ *   averageBefore: 이 판을 더하기 전의 그 난이도 평균(ms). 시간을 아는 완료가 AVERAGE_MIN판 미만이면 null
  *   isBest·previous: 최고 기록인가와 그 전 기록 · clean: 힌트 없이 끝냈는가 · perfect: 힌트도 실수도 없이 끝냈는가
  *   isCleanBest·cleanPrevious: 힌트 없이 최고 기록인가와 그 전 기록 · streak: 이 판까지 연속 완료
  */
@@ -187,6 +197,7 @@ export const recordWin = (records, difficulty, ms, hints = 0, mistakes = 0) => {
     isCleanBest,
     cleanPrevious: prev.cleanBest,
     streak: current,
+    averageBefore: prev.timed >= AVERAGE_MIN ? averageTime(prev) : null,
   };
 };
 

@@ -3,10 +3,13 @@
 // 완료·실패의 Game 변경, onWin/onFail 호출, saveGame·render·포커스의 순서는 mountGame(game.js)의 finish·fail이 쥔다.
 // 여기는 그 사이에 끼는 "패널에 무엇을 쓰나"와 "새 판을 요청하는 동안 버튼을 잠그나"만 맡는다 — Game·시계·저장은 모른다.
 import { button, dropdown } from "./components.js";
+import { achievementRow } from "./dialogs.js";
 import { fillDialog } from "./dialog-layout.js";
 import { RESULT_EXTRAS, nextLabelOf } from "../core/ledger.js";
 import { byId as $, el } from "./dom.js";
+import { secondsFaster } from "../core/records.js";
 import { formatTime } from "../core/time.js";
+import { trendChart } from "./result-trend.js";
 import { DIFFICULTY_ORDER, levelName } from "./puzzle-names.js";
 import { TIER_NAMES } from "../core/logic/index.js";
 import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
@@ -14,10 +17,13 @@ import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
 /** @typedef {import("../core/game.js").Game} Game */
 
 /**
- * 완료 기록(onWin)이 돌려주는 값: 이 판의 기록·연속·일일·업적과 이미 센 판인지(duplicate)
+ * 완료 기록(onWin)이 돌려주는 값: 이 판의 기록·연속·일일·업적과 이미 센 판인지(duplicate),
+ * 그리고 성장 피드백 — 최근 흐름(recent, 3판 미만이면 빈 배열)과 다음 업적(next). 기록에 넣지 않은 판은 비어 있다
  * @typedef {Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
  *   daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
  *   achievements: string[],
+ *   recent: ReturnType<typeof import("../core/ledger.js").recentTimes>,
+ *   next: ReturnType<typeof import("../core/achievements.js").nextAchievement>,
  *   duplicate?: boolean,
  * }} WinResult
  */
@@ -52,6 +58,38 @@ const hardestFirst = counts =>
     .map(([id, n]) => ({ id, t: ALL_TECHNIQUE_BY_ID[id], n }))
     .filter(({ t }) => t)
     .sort((a, b) => b.t.tier - a.t.tier || b.t.score - a.t.score);
+
+/**
+ * 결과 패널의 평균 비교 한 조각. 이 판 전의 평균이 없으면 빈 글
+ * @param {number} ms @param {number | null} averageBefore
+ */
+export const averageLine = (ms, averageBefore) => {
+  if (averageBefore === null) return "";
+  const faster = secondsFaster(ms, averageBefore);
+  if (!faster) return "평균과 같음";
+  return `평균보다 ${formatTime(Math.abs(faster) * 1000)} ${faster > 0 ? "빠름" : "느림"}`;
+};
+
+/**
+ * 기록 안내를 " · "로 이어 쓰고, 평균 비교는 그 줄 끝에 붙인다(줄을 더하지 않는다). 안내가 없으면 비교만 남는다.
+ * 조각마다 span이라 좁은 화면에서도 "02:59 / 단축"처럼 조각 안에서 끊기지 않고, 구분점은 앞 조각에 붙어 줄 머리에 오지 않는다
+ * @param {HTMLElement} node @param {string[]} note @param {string} compare 빠름·느림 모두 보통 글자색
+ */
+const writeNote = (node, note, compare) => {
+  const parts = compare ? [...note, compare] : note;
+  // 비교만 남으면 시간의 설명이다: 시간 바로 아래에 붙인다(css/play.css)
+  node.classList.toggle("is-compare-only", !!compare && !note.length);
+  node.replaceChildren(
+    ...parts.flatMap((text, k) => {
+      const last = k === parts.length - 1;
+      const part = el("span", {
+        class: compare && last ? "result-compare" : "result-part",
+        text: last ? text : `${text} ·`,
+      });
+      return last ? [part] : [part, " "];
+    })
+  );
+};
 
 /**
  * 결과 카드의 난이도 한 줄: 가장 어려운 해법 · 그 등급의 해법 횟수 · 난이도 점수.
@@ -306,11 +344,12 @@ export const createResultCard = ({ announce, hasGame, result }) => {
     el("section", { class: "tool-group" }, el("h3", { class: "records-subtitle", text: title }), ...nodes);
 
   /**
-   * "더 보기" 버튼과 창을 새로 짓는다: 보조 행동 · 새 업적 전체 · 퍼즐 분석(가장 어려운 해법·풀이기가 쓴 해법).
-   * 담을 것이 하나도 없으면(출처 없는 연습 등) 버튼도 없다
-   * @param {{ game: Game, origin: import("../core/ledger.js").CompletionSource, exercise: boolean, achievements: string[], reveal: null | (() => string) }} o
+   * "더 보기" 버튼과 창을 새로 짓는다: 보조 행동 · 새 업적 전체 · 다음 업적 · 최근 흐름 · 퍼즐 분석(가장 어려운 해법·풀이기가 쓴 해법).
+   * 담을 것이 하나도 없으면(출처 없는 연습 등) 버튼도 없다. 두 칸으로 놓일 때는 [행동·업적 | 흐름·분석]
+   * @param {{ game: Game, origin: import("../core/ledger.js").CompletionSource, exercise: boolean, win: WinResult, reveal: null | (() => string) }} o
    */
-  const renderMore = ({ game, origin, exercise, achievements, reveal }) => {
+  const renderMore = ({ game, origin, exercise, win, reveal }) => {
+    const { achievements, recent, next: goal, averageBefore } = win;
     const opener = button({
       id: "result-more",
       label: "더 보기",
@@ -326,7 +365,8 @@ export const createResultCard = ({ announce, hasGame, result }) => {
     const rating = el("p", { id: "result-rating", class: "result-rating", text: ratingLine(game) });
     const techniques = el("div", { id: "result-techniques", class: "result-rating result-techniques" });
     renderTechniques(techniques, exercise ? null : game.rating?.counts, result.technique);
-    const facts = [
+    const doing = [
+      ...(actions.length ? [group("다음 행동", el("div", { class: "actions-row" }, ...actions))] : []),
       ...(achievements.length
         ? [
             group(
@@ -335,12 +375,17 @@ export const createResultCard = ({ announce, hasGame, result }) => {
             ),
           ]
         : []),
+      ...(goal
+        ? [group("다음 업적", el("ul", { id: "result-next-goal", class: "achievement-list" }, achievementRow(goal)))]
+        : []),
+    ];
+    const facts = [
+      ...(recent.length
+        ? [group("최근 흐름", trendChart({ items: recent, attemptId: game.attemptId, averageBefore }))]
+        : []),
       ...(rating.textContent || techniques.childNodes.length ? [group("퍼즐 분석", rating, techniques)] : []),
     ];
-    const columns = [
-      ...(actions.length ? [[group("다음 행동", el("div", { class: "actions-row" }, ...actions))]] : []),
-      ...(facts.length ? [facts] : []),
-    ];
+    const columns = [doing, facts].filter(groups => groups.length);
     if (!columns.length) return clearMore();
     fillDialog(dialog, {
       title: "결과 더 보기",
@@ -381,6 +426,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
      */
     showWin({ game, origin, exercise, showMistakes, win }) {
       const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements, duplicate } = win;
+      const { averageBefore } = win;
       const title = exercise ? "해법 적용 완료" : "완성";
       $("result-title").textContent = title;
       setNextLabel(nextLabelOf(origin.kind, origin.free));
@@ -398,7 +444,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
         $("result-summary").textContent = summary(true);
         return `실수 ${game.mistakes}번`;
       };
-      renderMore({ game, origin, exercise, achievements, reveal: showMistakes ? null : reveal });
+      renderMore({ game, origin, exercise, win, reveal: showMistakes ? null : reveal });
       $("result-achievements").textContent = achievementLine(achievements);
       const note = [];
       // 직접 입력한 퍼즐: 기록에는 넣지 않는다
@@ -423,7 +469,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
       if (streak > 1) note.push(`연속 ${streak}판`);
       // 같은 풀이 시도를 이미 기록했다(다른 탭에서 먼저 끝냈다): 기록은 한 번만 센다
       if (duplicate) note.push("이미 기록한 판이라 기록에 다시 넣지 않아요");
-      $("result-note").textContent = note.join(" · ");
+      writeNote($("result-note"), note, duplicate ? "" : averageLine(game.elapsed, averageBefore));
       return title;
     },
     /**
@@ -437,7 +483,7 @@ export const createResultCard = ({ announce, hasGame, result }) => {
       extra.replaceChildren();
       status.textContent = "";
       $("result-summary").textContent = shown ? `${formatTime(spent)} · 실수 ${count}` : formatTime(spent);
-      $("result-note").textContent = "실수 제한에 걸렸어요 · 같은 판을 처음부터 다시 풀어요";
+      writeNote($("result-note"), ["실수 제한에 걸렸어요", "같은 판을 처음부터 다시 풀어요"], "");
       clearMore();
       $("result-achievements").textContent = "";
     },

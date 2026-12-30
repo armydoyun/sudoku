@@ -399,3 +399,176 @@ test("결과 공유: 오답 횟수 표시를 끄면 공유 글에도 실수를 �
     await ctx.close();
   }
 });
+
+// ---- 성장 피드백(GROWTH-01): 평균 비교 한 줄 · 최근 흐름 · 다음 업적 ----
+
+/** 같은 난이도의 앞선 완료 이력(오래된 것부터) */
+const pastAttempts = times => ({
+  v: 1,
+  items: times.map((elapsed, k) => {
+    const g = createGame(100 + k, "medium");
+    return {
+      puzzleKey: `puzzle=medium-${100 + k}`,
+      puzzle: g.puzzle.join(""),
+      difficulty: "medium",
+      seed: 100 + k,
+      daily: null,
+      custom: false,
+      rating: null,
+      attemptId: `past-${k}`,
+      elapsed,
+      mistakes: 0,
+      hints: 0,
+      completedAt: 1_700_000_000_000 + k,
+    };
+  }),
+});
+const PAST = [610, 480, 720, 555, 505, 655, 430, 590, 700, 530, 615].map(s => s * 1000);
+
+/** 앞선 평균이 10:00인 판. timed만 바꿔 평균 줄이 있는 화면과 없는 화면을 나머지가 같게 만든다 */
+const grown = ({ elapsed = 522_000, timed = 20, best = 400_000, history = PAST, extra = {}, patch = {} } = {}) => {
+  const move = lastMove(4242, "medium", { elapsed, ...patch });
+  const entry = { best, cleanBest: best, wins: 20, cleanWins: 20, perfectWins: 20, totalMs: timed * 600_000, timed };
+  Object.assign(move.storage, {
+    "sudoku.records": { levels: { medium: entry }, streak: { current: 0, best: 0 }, ...extra },
+    ...(history.length ? { "sudoku.history": pastAttempts(history) } : {}),
+  });
+  return move;
+};
+
+const panel = page =>
+  page.evaluate(() => {
+    const card = document.querySelector("#result-card");
+    const note = card.querySelector("#result-note");
+    const compare = note.querySelector(".result-compare");
+    const lines = note.getClientRects().length ? parseFloat(getComputedStyle(note).lineHeight) : 0;
+    return {
+      height: card.getBoundingClientRect().height,
+      note: note.textContent,
+      line: lines || parseFloat(getComputedStyle(card.querySelector("#result-achievements")).lineHeight) || 20,
+      color: compare && getComputedStyle(compare).color,
+      text: getComputedStyle(card.querySelector("#result-title")).color,
+      overflowX: Math.max(0, document.documentElement.scrollWidth - innerWidth),
+      scrollY: Math.max(0, document.documentElement.scrollHeight - innerHeight),
+    };
+  });
+
+const finishGrown = async (options, size) => {
+  const { storage, moves } = grown(options);
+  const opened = await openApp({ storage, mobile: size.width < 700, ...size });
+  await end(opened.page, moves);
+  return opened;
+};
+
+test("평균 비교: 빠름·느림·같음을 보통 글자색 한 줄로 더하고, 최고 기록이 있으면 그 줄에 잇는다", async () => {
+  for (const [elapsed, expected] of /** @type {const} */ ([
+    [522_000, "평균보다 01:18 빠름"],
+    [700_000, "평균보다 01:40 느림"],
+    [600_000, "평균과 같음"],
+    [300_000, "첫 기록"],
+  ])) {
+    const first = expected === "첫 기록";
+    const { ctx, page, errors } = await finishGrown(
+      { elapsed, ...(first ? { best: null } : {}) },
+      { width: 390, height: 844 }
+    );
+    const seen = await panel(page);
+    assert.equal(seen.note, first ? "첫 기록 · 힌트 없이 · 평균보다 05:00 빠름" : expected);
+    assert.equal(seen.color, seen.text, "느려도 강조색·빨강이 아니라 보통 글자색");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test("평균 비교: 패널은 많아야 한 줄만큼 길어지고, 320px에서 넘치지 않으며 가장 많은 글도 스크롤이 없다", async () => {
+  const most = {
+    elapsed: 300_000,
+    patch: { daily: "2026-01-02" },
+    extra: {
+      streak: { current: 9, best: 9 },
+      daily: { done: { "2026-01-01": 700_000 }, current: 6, best: 6, last: "2026-01-01" },
+    },
+  };
+  for (const size of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+    { width: 667, height: 375 },
+    { width: 1280, height: 800 },
+  ])
+    for (const [name, options] of Object.entries({ "평균 줄만": {}, "가장 많은 글": most })) {
+      const measured = [];
+      for (const timed of [2, 20]) {
+        const { ctx, page, errors } = await finishGrown({ ...options, timed }, size);
+        measured.push(await panel(page));
+        assert.deepEqual(errors, []);
+        await ctx.close();
+      }
+      const [without, withAverage] = measured;
+      const label = `${size.width}×${size.height} ${name}`;
+      assert.doesNotMatch(without.note ?? "", /평균/, `${label}: 3판 미만이면 줄이 없다`);
+      assert.match(withAverage.note ?? "", /평균보다 \d\d:\d\d 빠름$/, label);
+      // 한 줄 + 묶음 안 간격
+      const grew = withAverage.height - without.height;
+      assert.ok(grew <= withAverage.line + 5, `${label}: ${grew}px 늘었다`);
+      assert.deepEqual([withAverage.overflowX, withAverage.scrollY], [0, 0], label);
+    }
+});
+
+test("더 보기: 최근 10판 막대(이번 판만 강조)·평균선·글과, 비율이 가장 높은 다음 업적 하나", async () => {
+  for (const size of [
+    { width: 320, height: 568 },
+    { width: 1280, height: 800 },
+  ]) {
+    const { ctx, page, errors } = await finishGrown({}, size);
+    await openResultMore(page);
+    const trend = page.locator("#result-trend");
+    assert.equal(await trend.locator(".trend-bar").count(), 10);
+    assert.equal(await trend.locator(".trend-bar.is-now").count(), 1);
+    assert.equal(await trend.locator(".trend-bar").last().getAttribute("class"), "trend-bar is-now");
+    assert.equal(await trend.locator(".trend-summary").textContent(), "최근 10판: 가장 빠름 07:10, 가장 느림 12:00");
+    assert.equal(await trend.locator(".trend-keys").textContent(), "이전 평균 10:00이번 판 08:42");
+    const goal = page.locator("#result-next-goal .achievement");
+    assert.equal(await goal.count(), 1);
+    assert.equal(await goal.locator(".achievement-progress").textContent(), "21/100");
+    const layout = await page.evaluate(() => {
+      const body = document.querySelector("#result-tools .dialog-body");
+      const plot = document.querySelector(".trend-plot").getBoundingClientRect();
+      const bars = [...document.querySelectorAll(".trend-bar")].map(e => e.getBoundingClientRect());
+      return {
+        overflowX: body.scrollWidth - body.clientWidth,
+        inside: bars.every(b => b.left >= plot.left - 0.5 && b.right <= plot.right + 0.5 && b.height >= 2),
+      };
+    });
+    assert.deepEqual(layout, { overflowX: 0, inside: true });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test("성장 피드백: 이력을 지웠으면 흐름만 없고, 이미 센 판·직접 입력에는 아무것도 없다", async () => {
+  const size = { width: 390, height: 844 };
+  const see = async options => {
+    const { storage, moves } = grown(options.grown);
+    const { ctx, page, errors } = await openApp({ storage, mobile: true, ...size });
+    // 다른 탭이 먼저 끝낸 상황: 판을 연 뒤에 이 시도 ID가 끝낸 목록에 들어온다
+    if (options.done)
+      await page.evaluate(done => localStorage.setItem("sudoku.attempts", JSON.stringify({ done })), options.done);
+    await end(page, moves);
+    const note = (await page.locator("#result-note").textContent()) ?? "";
+    await openResultMore(page);
+    const found = {
+      compare: /평균/.test(note),
+      trend: await page.locator("#result-trend").count(),
+      goal: await page.locator("#result-next-goal").count(),
+    };
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    return found;
+  };
+  // 평균은 기록(집계)에서, 흐름은 이력에서 온다: 집계에서 과거를 만들어 내지 않는다
+  assert.deepEqual(await see({ grown: { history: [] } }), { compare: true, trend: 0, goal: 1 });
+  assert.deepEqual(await see({ grown: { history: PAST.slice(0, 1) } }), { compare: true, trend: 0, goal: 1 });
+  const none = { compare: false, trend: 0, goal: 0 };
+  assert.deepEqual(await see({ grown: {}, done: ["panel-4242"] }), none, "이미 센 판");
+  assert.deepEqual(await see({ grown: { patch: { custom: true } } }), none, "직접 입력");
+});

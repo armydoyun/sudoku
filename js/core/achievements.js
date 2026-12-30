@@ -139,3 +139,17 @@ export const newAchievements = (before, after) => {
   const had = unlockedAchievements(before);
   return achievementProgress(after).flatMap(a => (a.done && !had.has(a.id) ? [a.name] : []));
 };
+
+/**
+ * 다음 업적: 아직 못 얻은 것 중 달성 비율(value/goal)이 가장 높은 하나. 같으면(모두 0 포함) 정의 순서가 앞선 것.
+ * 모두 얻었으면 null
+ * @param {AchievementContext} ctx
+ */
+export const nextAchievement = ctx =>
+  achievementProgress(ctx)
+    .filter(a => !a.done)
+    .reduce(
+      (/** @type {ReturnType<typeof achievementProgress>[number] | null} */ top, a) =>
+        top === null || a.value / a.goal > top.value / top.goal ? a : top,
+      null
+    );

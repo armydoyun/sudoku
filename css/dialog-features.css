@@ -148,6 +148,86 @@
   margin-top: var(--space-2);
 }
 
+/* ---- 결과 더 보기: 다음 업적 한 줄(목록이 아니라 줄 구분선이 없다) ---- */
+#result-next-goal .achievement {
+  padding-block: 0;
+  border-bottom: 0;
+}
+
+/* ---- 결과 더 보기: 최근 흐름. 막대 열 칸(최신이 오른쪽) · 평균선 · 범례 · 글 ---- */
+.trend {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.trend-plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-1);
+  height: calc(2 * var(--space-6));
+  border-bottom: var(--border-w) solid var(--border-strong);
+}
+
+.trend-bar {
+  min-height: var(--radius-s);
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  background: color-mix(in srgb, var(--text-faint) 60%, var(--surface));
+}
+
+.trend-bar.is-now {
+  background: var(--accent);
+}
+
+/* 선의 가운데가 평균 높이에 오게 반 두께만 내린다 */
+.trend-average {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 2px dashed var(--text-dim);
+  transform: translateY(50%);
+  pointer-events: none;
+}
+
+.trend-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
+.trend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 색만으로 가르지 않는다: 평균은 점선 조각, 이번 판은 네모(그리고 늘 맨 오른쪽 막대) */
+.trend-key::before {
+  content: "";
+  flex: none;
+}
+
+.trend-key.is-average::before {
+  width: var(--space-4);
+  border-top: 2px dashed var(--text-dim);
+}
+
+.trend-key.is-now::before {
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--accent);
+}
+
+.trend-summary {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--text-s);
+}
+
 /* ---- 기록: 업적 목록 [아이콘 | 이름·설명 | 진행] ---- */
 .records-subtitle {
   margin: var(--space-4) 0 var(--space-2);
