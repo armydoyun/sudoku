@@ -326,6 +326,18 @@ body[data-writer] .session-title {
   min-width: 0;
 }
 
+/* 오늘의 퍼즐 카드: 제목·날짜 오른쪽에 이번 달 도장(머리 높이 안이라 카드는 커지지 않는다) */
+#daily-card .hero-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+}
+
+.hero-month {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+}
+
 .hero-title {
   margin: 0;
   font-size: var(--text-xl);
@@ -345,18 +357,23 @@ body[data-writer] .session-title {
   display: none;
 }
 
-/* 진행 막대: 처음 빈칸 중 채운 비율. 움푹한 홈 + 강조색 채움(슬라이더 막대와 같은 재료) */
-.hero-progress {
-  grid-area: bar;
-  align-self: start;
+/* 진행 막대(이어서 하기의 채운 비율 · 달력의 월 도장): 움푹한 홈 + 강조색 채움(슬라이더 막대와 같은 재료) */
+.hero-progress,
+.goal-bar {
   height: 6px;
-  margin-block: var(--space-3) var(--space-2);
   overflow: hidden;
   border-radius: var(--radius-s);
   background: var(--surface-3);
 }
 
-.hero-progress-fill {
+.hero-progress {
+  grid-area: bar;
+  align-self: start;
+  margin-block: var(--space-3) var(--space-2);
+}
+
+.hero-progress-fill,
+.goal-bar-fill {
   display: block;
   width: var(--progress, 0%);
   height: 100%;

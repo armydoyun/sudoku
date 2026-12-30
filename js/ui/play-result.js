@@ -8,6 +8,7 @@ import { fillDialog } from "./dialog-layout.js";
 import { RESULT_EXTRAS, nextLabelOf } from "../core/ledger.js";
 import { byId as $, el } from "./dom.js";
 import { secondsFaster } from "../core/records.js";
+import { monthBadgeLabel } from "../core/daily.js";
 import { formatTime } from "../core/time.js";
 import { trendChart } from "./result-trend.js";
 import { DIFFICULTY_ORDER, levelName } from "./puzzle-names.js";
@@ -20,7 +21,7 @@ import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
  * 완료 기록(onWin)이 돌려주는 값: 이 판의 기록·연속·일일·업적과 이미 센 판인지(duplicate),
  * 그리고 성장 피드백 — 최근 흐름(recent, 3판 미만이면 빈 배열)과 다음 업적(next). 기록에 넣지 않은 판은 비어 있다
  * @typedef {Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
- *   daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number },
+ *   daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number, month: string | null },
  *   achievements: string[],
  *   recent: ReturnType<typeof import("../core/ledger.js").recentTimes>,
  *   next: ReturnType<typeof import("../core/achievements.js").nextAchievement>,
@@ -160,15 +161,18 @@ export const renderTechniques = (container, counts, onOpen) => {
 };
 
 /**
- * 새 업적 한 줄. 셋부터는 개수와 첫 이름, 나머지 개수만 적고(좁은 화면에서도 한 줄), 전체 이름은 "더 보기" 창에 있다
- * @param {string[]} names
+ * 새 업적 한 줄. 셋부터는 개수와 첫 이름, 나머지 개수만 적고(좁은 화면에서도 한 줄), 전체 이름은 "더 보기" 창에 있다.
+ * 월 배지를 새로 얻었으면 같은 줄 앞에 잇는다(줄을 더하지 않는다). 그때는 업적이 둘부터 개수만 적는다
+ * @param {string[]} names @param {string} [badge] 이번에 얻은 월 배지("12월 완주")
  */
-export const achievementLine = names =>
-  names.length > 2
-    ? `새 업적 ${names.length}개 · ${names[0]} 외 ${names.length - 1}개`
-    : names.length
-      ? `새 업적: ${names.join(" · ")}`
-      : "";
+export const achievementLine = (names, badge = "") => {
+  if (badge) {
+    if (!names.length) return `새 배지: ${badge}`;
+    return `${badge} · ${names.length > 1 ? `새 업적 ${names.length}개` : `새 업적: ${names[0]}`}`;
+  }
+  if (names.length > 2) return `새 업적 ${names.length}개 · ${names[0]} 외 ${names.length - 1}개`;
+  return names.length ? `새 업적: ${names.join(" · ")}` : "";
+};
 
 /**
  * @param {{
@@ -457,7 +461,10 @@ export const createResultCard = ({ announce, hasGame, result }) => {
         return `실수 ${game.mistakes}번`;
       };
       renderMore({ game, origin, exercise, win, reveal: showMistakes ? null : reveal });
-      $("result-achievements").textContent = achievementLine(achievements);
+      $("result-achievements").textContent = achievementLine(
+        achievements,
+        daily?.month ? monthBadgeLabel(daily.month) : ""
+      );
       const note = [];
       // 직접 입력한 퍼즐: 기록에는 넣지 않는다
       if (game.custom) note.push("직접 입력한 퍼즐 · 기록에는 넣지 않아요");

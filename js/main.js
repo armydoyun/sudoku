@@ -42,8 +42,8 @@ import { describeSave } from "./ui/save-view.js";
 import { mountSaveStatus } from "./ui/save-status.js";
 import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme } from "./app/settings.js";
-import { dailyStreakOn, secondsFaster } from "./core/records.js";
-import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
+import { dailyStreakOn, monthStamps, secondsFaster } from "./core/records.js";
+import { dailyLabel, dailyPuzzle } from "./core/daily.js";
 import { todayKey } from "./app/daily-date.js";
 import {
   challengeOf,
@@ -347,7 +347,7 @@ const refreshHome = () => {
   const today = dailyPuzzle(key);
   const records = session.records();
   const saved = session.saved();
-  const doneThisMonth = monthDays(key.slice(0, 7)).filter(k => records.daily.done[k]).length;
+  const doneThisMonth = monthStamps(records, key.slice(0, 7)).days;
   const savedCount = session.archived().length + Number(Boolean(saved && !session.isArchived(linkHash(saved))));
   $("library-meta").textContent = savedCount ? `${savedCount}판` : "";
   const finishedCount = collections.history().items.length;

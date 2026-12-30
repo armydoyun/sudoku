@@ -278,7 +278,7 @@ export const scoreWin = (g, stage, now, { expired = false, today }) => {
   let nextCourse = now.course;
   /** @type {ReturnType<typeof recordWin> | null} */
   let win = null;
-  /** @type {null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number }} */
+  /** @type {null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number, month: string | null }} */
   let daily = null;
   if (!duplicate && !g.custom && !g.practice) {
     if (stage !== null) nextCourse = markCourse(nextCourse, stage);
@@ -287,7 +287,14 @@ export const scoreWin = (g, stage, now, { expired = false, today }) => {
     if (g.daily && g.daily <= today) {
       const d = recordDaily(next, g.daily, g.elapsed);
       next = d.records;
-      daily = { key: g.daily, first: d.first, isBest: d.isBest, previous: d.previous, streak: d.streak };
+      daily = {
+        key: g.daily,
+        first: d.first,
+        isBest: d.isBest,
+        previous: d.previous,
+        streak: d.streak,
+        month: d.month,
+      };
     }
   }
   return { duplicate, win, daily, records: next, course: nextCourse };
