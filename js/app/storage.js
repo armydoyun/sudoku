@@ -21,6 +21,8 @@ export const KEYS = Object.freeze({
   skills: "sudoku.skills",
   /** 풀던 해법 퀴즈 한 라운드(답한 문제의 판정·보기 포함, S10 7-5) */
   quiz: "sudoku.quiz",
+  /** 받은 도전 기록(판 식별자 → { t, h }, js/app/challenges.js). 저장 세션을 거치지 않고 백업에 담지 않는다 */
+  challenge: "sudoku.challenge",
   /** 판 저장본 v4로 옮기기 전의 v3 판 저장본(한 번만 남긴다, 백업에 담지 않는다) */
   legacy: "sudoku.legacy.v3",
   /** 읽기 revision { n, tab }: 저장 세션을 거친 쓰기마다 n이 늘고, tab은 쓴 탭 */

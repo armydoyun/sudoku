@@ -71,6 +71,17 @@ export const averageLine = (ms, averageBefore) => {
 };
 
 /**
+ * 결과 패널의 도전 비교 한 조각(평균 비교 자리에 대신 온다). 화면에 보이는 초끼리 견준다
+ * @param {number} ms @param {import("../app/links.js").Challenge} challenge
+ */
+export const challengeLine = (ms, { t }) => {
+  const faster = secondsFaster(ms, t * 1000);
+  if (!faster) return "도전 기록과 같음";
+  const gap = formatTime(Math.abs(faster) * 1000);
+  return faster > 0 ? `도전 성공 · ${gap} 빠름` : `도전 기록까지 ${gap}`;
+};
+
+/**
  * 기록 안내를 " · "로 이어 쓰고, 평균 비교는 그 줄 끝에 붙인다(줄을 더하지 않는다). 안내가 없으면 비교만 남는다.
  * 조각마다 span이라 좁은 화면에서도 "02:59 / 단축"처럼 조각 안에서 끊기지 않고, 구분점은 앞 조각에 붙어 줄 머리에 오지 않는다
  * @param {HTMLElement} node @param {string[]} note @param {string} compare 빠름·느림 모두 보통 글자색
@@ -421,10 +432,11 @@ export const createResultCard = ({ announce, hasGame, result }) => {
     /**
      * 완성 카드의 글을 채운다(카드를 보이거나 render·포커스를 하는 것은 호출자). 완료 기록(onWin)이 끝나 판이 그대로일 때만 부른다.
      * 보조 행동을 새로 짓는 일(잠금·요청 중 표시 해제 포함)도 여기서 한다
-     * @param {{ game: Game, origin: import("../core/ledger.js").CompletionSource, exercise: boolean, showMistakes: boolean, win: WinResult }} o
+     * @param {{ game: Game, origin: import("../core/ledger.js").CompletionSource, exercise: boolean, showMistakes: boolean, win: WinResult,
+     *   challenge?: import("../app/links.js").Challenge | null }} o challenge: 이 판에서 겨루던 도전 기록
      * @returns {string} 카드 제목(스크린 리더 안내에 쓴다)
      */
-    showWin({ game, origin, exercise, showMistakes, win }) {
+    showWin({ game, origin, exercise, showMistakes, win, challenge = null }) {
       const { isBest, previous, clean, isCleanBest, cleanPrevious, streak, daily, achievements, duplicate } = win;
       const { averageBefore } = win;
       const title = exercise ? "해법 적용 완료" : "완성";
@@ -469,7 +481,12 @@ export const createResultCard = ({ announce, hasGame, result }) => {
       if (streak > 1) note.push(`연속 ${streak}판`);
       // 같은 풀이 시도를 이미 기록했다(다른 탭에서 먼저 끝냈다): 기록은 한 번만 센다
       if (duplicate) note.push("이미 기록한 판이라 기록에 다시 넣지 않아요");
-      writeNote($("result-note"), note, duplicate ? "" : averageLine(game.elapsed, averageBefore));
+      const compare = challenge
+        ? challengeLine(game.elapsed, challenge)
+        : duplicate
+          ? ""
+          : averageLine(game.elapsed, averageBefore);
+      writeNote($("result-note"), note, compare);
       return title;
     },
     /**

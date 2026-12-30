@@ -74,6 +74,7 @@ import { createToolCommands } from "./play-tools.js";
 /** @typedef {import("../core/game.js").Game} Game */
 /** @typedef {import("../core/game.js").PlayView} PlayView */
 /** @typedef {import("../app/settings.js").Settings} Settings */
+/** @typedef {import("../app/links.js").Challenge} Challenge */
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -83,6 +84,7 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
  *   onChange: (game: Game) => void,
  *   onAutoCandidates: (on: boolean) => void,
  *   onHintDetail?: (detail: "full" | "brief") => void,
+ *   challengeFor: (game: Game) => Challenge | null,
  *   onWin: (game: Game, outcome: { direct: boolean } | null) => Promise<import("./play-result.js").WinResult | null>,
  *   onHome: () => void,
  *   onPrint: () => void,
@@ -114,6 +116,7 @@ export const mountGame = ({
   onAutoCandidates,
   onHintDetail,
   onWin,
+  challengeFor,
   onHome,
   onPrint,
   onNext,
@@ -212,6 +215,14 @@ export const mountGame = ({
   const hypothesisBtn = /** @type {HTMLButtonElement} */ ($("hypothesis"));
   const hintText = $("hint-text");
   const hintFeedback = $("hint-feedback");
+  /** 이 판에서 겨루는 도전 기록(GROWTH-02). 끝낸 뒤에도 결과와 함께 계기판에 남는다 @type {Challenge | null} */
+  let challenge = null;
+  /** 시간 칸의 이름 자리: 도전 중이면 "목표 12:34"(이름은 화면 읽기에만). 줄이 하나 그대로라 계기판 높이도 그대로다 @param {Challenge | null} next */
+  const setChallenge = next => {
+    challenge = next;
+    $("hud-time-name").classList.toggle("sr-only", next !== null);
+    $("hud-goal").textContent = next ? `목표 ${formatTime(next.t * 1000)}` : "";
+  };
   const headerShare = /** @type {HTMLButtonElement} */ ($("share-game"));
   const headerMenu = /** @type {HTMLButtonElement} */ ($("open-game-menu"));
   const resultNext = $("result-next");
@@ -1103,6 +1114,7 @@ export const mountGame = ({
       exercise: Boolean(exercise),
       showMistakes: Boolean(exercise) || getSettings().showMistakes,
       win,
+      challenge,
     });
     resultCard.hidden = false;
     render();
@@ -2206,6 +2218,7 @@ export const mountGame = ({
       $("hud-left").textContent = "–";
       $("hud-mistakes").textContent = "–";
       $("hud-time").textContent = formatTime(0);
+      setChallenge(null);
       $("key-guide-mode").textContent = "숫자";
       keyGuide.render(getSettings().keymap);
       for (const chip of digitChips) {
@@ -2308,6 +2321,7 @@ export const mountGame = ({
       game = next;
       viewSave.cancel();
       exercise = practiceScene(next);
+      setChallenge(challengeFor(next));
       headerShare.disabled = Boolean(exercise);
       headerMenu.disabled = false;
       paused = false;
@@ -2392,6 +2406,10 @@ export const mountGame = ({
       return true;
     },
     refresh: render,
+    /** 푸는 중인 이 판의 도전장을 새로 받았다: 목표만 바꾼다 */
+    renewChallenge() {
+      if (game && !finished && !editing) setChallenge(challengeFor(game));
+    },
     /** 판 아래 알림 줄에 짧은 글(공유했어요 등) */
     notify,
     /** 결과 카드의 공유 버튼 */

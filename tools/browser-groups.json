@@ -1,5 +1,6 @@
 {
   "gameplay-and-pages": [
+    "challenge.test.mjs",
     "convenience.test.mjs",
     "cycle.test.mjs",
     "home.test.mjs",
