@@ -42,11 +42,11 @@ import { linkHash, linkUrl, readIncoming, shareLink, sharedHash, takeLink, write
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
 import { MAX_SEED, blankCount, createGame, emptyCount, hasProgress } from "./core/game.js";
-import { completionSource, gameFromOriginal, isFavorite, originalOf } from "./core/ledger.js";
+import { completionSource, gameFromOriginal, isFavorite, originalOf, recentTimes } from "./core/ledger.js";
 import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName, techniqueTier } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
-import { newAchievements } from "./core/achievements.js";
+import { newAchievements, nextAchievement } from "./core/achievements.js";
 import { readBackup } from "./core/backup.js";
 import { downloadBackup, restoreBackup } from "./app/backup.js";
 import { installBrowserLifecycle } from "./ui/browser-lifecycle.js";
@@ -214,12 +214,17 @@ const game = mountGame({
       isCleanBest: false,
       cleanPrevious: null,
       streak: 0,
+      averageBefore: null,
     };
+    const after = achievementContext();
+    // 성장 피드백(최근 흐름·다음 업적)은 기록에 새로 센 판에만(직접 입력·연습·배우기·이미 센 판은 없음)
     return {
       ...result,
       daily: score.daily,
       duplicate: score.duplicate,
-      achievements: newAchievements(before, achievementContext()),
+      achievements: newAchievements(before, after),
+      recent: score.win ? recentTimes(collections.history(), g.difficulty) : [],
+      next: score.win ? nextAchievement(after) : null,
     };
   },
   onHome: () => showMenu(),

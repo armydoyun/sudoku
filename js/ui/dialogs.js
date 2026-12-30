@@ -452,18 +452,19 @@ export const mountSettings = (dialog, { getSettings, onChange, data }) => {
  * @param {AchievementContext} ctx
  */
 const achievementList = ctx =>
+  el("ul", { class: "achievement-list", "aria-label": "업적" }, ...achievementProgress(ctx).map(achievementRow));
+
+/**
+ * 업적 한 줄(기록 창의 목록과 결과 "더 보기" 창의 다음 업적이 같이 쓴다)
+ * @param {ReturnType<typeof achievementProgress>[number]} a
+ */
+export const achievementRow = a =>
   el(
-    "ul",
-    { class: "achievement-list", "aria-label": "업적" },
-    ...achievementProgress(ctx).map(a =>
-      el(
-        "li",
-        { class: `achievement${a.done ? " is-done" : ""}`, "data-achievement": a.id },
-        icon(a.done ? "check" : "lock"),
-        el("span", { class: "achievement-text" }, el("strong", { text: a.name }), el("small", { text: a.desc })),
-        el("span", { class: "achievement-progress num", text: a.done ? "완료" : `${a.value}/${a.goal}` })
-      )
-    )
+    "li",
+    { class: `achievement${a.done ? " is-done" : ""}`, "data-achievement": a.id },
+    icon(a.done ? "check" : "lock"),
+    el("span", { class: "achievement-text" }, el("strong", { text: a.name }), el("small", { text: a.desc })),
+    el("span", { class: "achievement-progress num", text: a.done ? "완료" : `${a.value}/${a.goal}` })
   );
 
 /**

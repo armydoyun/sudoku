@@ -187,6 +187,24 @@ export const addHistory = (history, entry) =>
     ? history
     : { items: [...history.items, entry].slice(-HISTORY_KEEP) };
 
+/** 최근 흐름에 보이는 판 수와, 흐름이라고 부를 최소 판 수 */
+export const TREND_SIZE = 10;
+export const TREND_MIN = 3;
+
+/**
+ * 최근 흐름(결과 "더 보기"): 같은 난이도의 최근 TREND_SIZE판, 오래된 것부터. 직접 입력(기록에 넣지 않는 판)과
+ * 시간을 모르는 건은 뺀다. TREND_MIN판 미만이면 빈 배열 — 이력을 지웠으면 집계에서 만들어 내지 않는다
+ * @param {History} history @param {Game["difficulty"]} difficulty
+ * @returns {Array<{ attemptId: string, elapsed: number }>}
+ */
+export const recentTimes = (history, difficulty) => {
+  const items = history.items
+    .filter(e => e.difficulty === difficulty && !e.custom && e.elapsed > 0)
+    .slice(-TREND_SIZE)
+    .map(({ attemptId, elapsed }) => ({ attemptId, elapsed }));
+  return items.length >= TREND_MIN ? items : [];
+};
+
 /** 이력에서 한 건을 지운다. 집계·연속·업적·끝낸 시도 ID는 되돌리지 않는다 @param {History} history @param {string} attemptId */
 export const removeHistory = (history, attemptId) => ({ items: history.items.filter(e => e.attemptId !== attemptId) });
 
