@@ -12,6 +12,7 @@
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | UI 컴포넌트·조합 패턴(시험이 절 제목을 검사한다) |
 | [SOLVING_TECHNIQUES.md](SOLVING_TECHNIQUES.md) | 해법·난이도·힌트 |
 | [work/CURRENT.md](work/CURRENT.md) · [work/ROADMAP.md](work/ROADMAP.md) | 지금 하는 AICO 작업과 계획 |
+| [GROWTH_BLUEPRINT.md](GROWTH_BLUEPRINT.md) | 성장 피드백·도전장·월간 도장·보상 테마 설계(구현 전) |
 
 ## 마무리한 별도 트랙: UI 개편 (UI-01~06)
 
