@@ -55,6 +55,7 @@ js/workers/*  ──▶ js/core/*        js/bundle.js ──▶ app/generate-cli
 | 판의 학습 출처(`origin`) | `js/app/practice-slots.js` `createPracticeSlots` | 판 객체별 WeakMap, 밖으로 내지 않는다 |
 | 설정 값·키 배치 | `js/app/settings.js` `normalizeSettings`, `js/input/keymap.js` | 최신 값은 `session.settings()`, 화면은 `main.js`가 `ui`에 내려 준다 |
 | 기록·이력·즐겨찾기·보관 | `js/core/records.js`, `ledger.js`, `library.js` | 즐겨찾기·이력 읽기·전환은 `js/app/collections.js` |
+| 받은 도전 기록(판 식별자 → 시간·힌트) | `js/app/challenges.js` `createChallenges` | 기록이 아닌 화면 목표라 저장 세션을 거치지 않는다(도감의 등급 선호와 같다). 이 판에서 겨루는 값은 `mountGame`이 든다 |
 | 학습 진행(코스·튜토리얼·퀴즈 세션·해법 숙련) | `js/core/course.js`, `tutorial.js`, `quiz-session.js`, `skills.js` | |
 | 화면 모드·대화상자·코스 단계·받은 링크 | `js/main.js`(`courseStep`·`incoming` 등)와 각 `js/ui/*.js` | 판 화면 안 상태는 위 행들(`mountGame`과 `play-*.js`). `game.current`는 현재 칸의 판과 같다고 가정하지 않는다 |
 

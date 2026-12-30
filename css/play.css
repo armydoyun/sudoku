@@ -335,6 +335,14 @@
   letter-spacing: 0.04em;
 }
 
+/* 도전 목표("목표 12:34"): 시간 칸의 이름 자리에 한 줄로. 접히면 계기판이 높아지므로 줄을 바꾸지 않고,
+   한 시간을 넘긴 목표도 320px에서 일시정지 아이콘과 겹치지 않게 글자 사이를 조인다 */
+#hud-goal {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
 .hud dd {
   margin: 0;
   font-family: var(--font-num);

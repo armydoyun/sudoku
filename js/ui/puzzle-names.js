@@ -4,6 +4,7 @@ import { EASTER_MONSTER } from "./easter-egg.js";
 import { dailyLabel } from "../core/daily.js";
 import { LEVELS } from "../core/difficulty.js";
 import { techniqueName } from "../core/hint.js";
+import { formatTime } from "../core/time.js";
 
 /** @typedef {import("../core/generator.js").Level} Difficulty */
 
@@ -69,3 +70,9 @@ export const puzzleName = p => {
       ? `${easterMonster(p) ? "Easter Monster" : "직접 입력한 퍼즐"}(${levelName(difficulty)})`
       : `${levelName(difficulty)} No. ${seed}`;
 };
+
+/**
+ * 받은 도전 기록: "도전 12:34" · 보낸 사람이 힌트를 썼으면 "도전 12:34 · 힌트 2"
+ * @param {import("../app/links.js").Challenge} challenge
+ */
+export const challengeName = ({ t, h }) => `도전 ${formatTime(t * 1000)}${h ? ` · 힌트 ${h}` : ""}`;

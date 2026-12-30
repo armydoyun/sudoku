@@ -140,7 +140,7 @@
         <dl class="hud">
           <div><dt>난이도</dt><dd id="hud-difficulty"></dd></div>
           <!-- 시간 칸 전체가 일시정지 버튼(js/ui/game.js)이다. 시간을 숨기는 설정이어도 버튼은 남는다 -->
-          <div class="hud-time"><dt>시간</dt><dd id="hud-time" class="num">00:00</dd><dd id="hud-pause" class="hud-action"></dd></div>
+          <div class="hud-time"><dt><span id="hud-time-name">시간</span><span id="hud-goal"></span></dt><dd id="hud-time" class="num">00:00</dd><dd id="hud-pause" class="hud-action"></dd></div>
           <div><dt id="hud-left-label">남은 칸</dt><dd id="hud-left" class="num"></dd></div>
           <!-- 실수: 정답과 다른 숫자를 넣은 횟수. 실수 제한을 켜면 "1/3"처럼 남은 여유도 보인다 -->
           <div class="hud-mistakes"><dt>오답 횟수</dt><dd id="hud-mistakes" class="num">0</dd></div>
@@ -171,7 +171,7 @@
           <!-- 직접 입력(편집) 중에만: [비우기 | 검사하고 시작]. 계기판 대신 패드 바로 앞에 온다(두 열이면 오른쪽 열 맨 위) -->
           <div id="edit-bar" class="edit-bar" role="group" aria-label="직접 입력"></div>
           <!-- 결과 패널: 판을 덮지 않고 입력 영역 자리에 온다. 보이는 동안 이 열의 나머지(패드·도구·힌트·보조 줄·키 안내)와 숫자 현황은
-               css/play.css가 뺀다. 순서는 제목·시간·실수 → 부가 문구 → 새 업적 → 주 버튼(+ 연 학습 화면으로) → 목록·공유·더 보기 → 상태 줄 -->
+               css/play.css가 뺀다. 순서는 제목·시간·실수 → 부가 문구 → 새 업적 → 주 버튼(+ 연 학습 화면으로) → 목록·기록 공유·더 보기 → 상태 줄 -->
           <section id="result-card" class="result-card" aria-labelledby="result-title" hidden>
             <div class="result-body">
               <div class="result-head">
@@ -190,7 +190,7 @@
                 </div>
                 <div class="actions-row">
                   <button id="result-home" class="btn" type="button"><span data-icon="list"></span><span class="btn-label">목록으로</span></button>
-                  <button id="result-share" class="btn" type="button"><span data-icon="share"></span><span class="btn-label">공유</span></button>
+                  <button id="result-share" class="btn" type="button" aria-description="걸린 시간과 힌트 수가 담긴 도전 링크를 보내요"><span data-icon="share"></span><span class="btn-label">기록 공유</span></button>
                   <!-- "더 보기"(보조 행동·새 업적 전체·퍼즐 분석 창 #result-tools): 담을 것이 있을 때만 js/ui/play-result.js가 만든다 -->
                   <div id="result-more-slot" class="result-slot"></div>
                 </div>

@@ -5,7 +5,14 @@ import { byId as $, el } from "./ui/dom.js";
 import { fillDialog } from "./ui/dialog-layout.js";
 import { confirmButton } from "./ui/components.js";
 import { mountHome } from "./ui/home.js";
-import { DIFFICULTY_ORDER, levelName, practiceTitle, puzzleName, titleParts } from "./ui/puzzle-names.js";
+import {
+  DIFFICULTY_ORDER,
+  challengeName,
+  levelName,
+  practiceTitle,
+  puzzleName,
+  titleParts,
+} from "./ui/puzzle-names.js";
 import { mountGame } from "./ui/game.js";
 import { mountSettings, openHelp, openRecords } from "./ui/dialogs.js";
 import { openLibrary } from "./ui/library.js";
@@ -38,7 +45,18 @@ import { applyPad, applyScheme } from "./app/settings.js";
 import { dailyStreakOn } from "./core/records.js";
 import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
 import { todayKey } from "./app/daily-date.js";
-import { linkHash, linkUrl, readIncoming, shareLink, sharedHash, takeLink, writeIncoming } from "./app/links.js";
+import {
+  challengeOf,
+  challengeSuffix,
+  linkHash,
+  linkUrl,
+  readIncoming,
+  shareLink,
+  sharedHash,
+  takeLink,
+  writeIncoming,
+} from "./app/links.js";
+import { createChallenges } from "./app/challenges.js";
 import { checkCustom, customProblem, parsePuzzleText } from "./core/custom.js";
 import { formatTime } from "./core/time.js";
 import { MAX_SEED, blankCount, createGame, emptyCount, hasProgress } from "./core/game.js";
@@ -140,6 +158,11 @@ if (startup)
 /** 즐겨찾기·완료 이력(js/app/collections.js): 세션 상태와 독립인 저장 전환 */
 const collections = createCollections({ store, readIn });
 
+/** 받은 도전 기록(js/app/challenges.js): 판 식별자 → 목표. 저장 세션과 독립이다 */
+const challenges = createChallenges();
+/** 이 판에 받은 도전 기록(없으면 null) */
+const challengeFor = (/** @type {Game} */ g) => (g.practice ? null : challenges.get(linkHash(g)));
+
 applyScheme(session.settings().scheme);
 applyPad(session.settings().pad);
 hydrateIcons();
@@ -198,6 +221,7 @@ const game = mountGame({
   },
   onAutoCandidates: on => session.saveSettings({ ...session.settings(), autoCandidates: on }),
   onHintDetail: detail => session.saveSettings({ ...session.settings(), hintDetail: detail }),
+  challengeFor,
   onWin: async (g, outcome) => {
     const before = achievementContext();
     // 코스 퍼즐 단계를 끝냈으면 적는다(번호·난이도로 알아본다 — 이어서 하기로 끝내도 된다)
@@ -205,6 +229,8 @@ const game = mountGame({
     // 연습을 끝낸 방식(outcome)은 완료 계획이 읽도록 세션이 받아 둔다
     const score = await session.finishGame(g, stage, outcome);
     if (!score) return null;
+    // 다 풀면 도전은 끝난다(결과의 비교는 판 화면이 들고 있는 목표로 한다)
+    if (!g.practice) challenges.remove(linkHash(g));
     // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
     const result = score.win ?? {
       isBest: false,
@@ -531,7 +557,10 @@ const play = async next => {
     } else notice("진행 중인 판을 보관할 수 없어요. 브라우저 저장 공간을 확인해 주세요.");
     return false;
   }
-  if (!g.practice && incoming && sharedHash(incoming) === linkHash(g)) setIncoming(null);
+  if (!g.practice && incoming && sharedHash(incoming) === linkHash(g)) {
+    acceptChallenge(incoming);
+    setIncoming(null);
+  }
   showScreen("play");
   // 따라 하며 배우기는 그 단계의 판을 푸는 동안만(단계 판은 단계 칸에서 연다 — 같은 해법의 일반 연습과 섞이지 않는다)
   const lessonAt = lessonOf(g);
@@ -547,14 +576,14 @@ const play = async next => {
   else if (step) $("session-title").textContent = `따라 하며 배우기 ${lessonAt + 1}/${TUTORIAL.length} · ${step.title}`;
   else if (g.practice) $("session-title").textContent = practiceTitle(g.practice);
   else setTitle(g);
-  announce(
-    g.practice
-      ? `${techniqueName(g.practice)} 연습을 시작합니다`
-      : `${levelName(g.difficulty)} 퍼즐 ${g.seed}번을 시작합니다`
-  );
+  const opening = g.practice
+    ? `${techniqueName(g.practice)} 연습을 시작합니다`
+    : `${levelName(g.difficulty)} 퍼즐 ${g.seed}번을 시작합니다`;
+  announce(opening);
   // 코스의 해법 익히기 단계: 그 해법의 도입 설명을 판 아래에 보인다
   const stage = courseStep === null ? null : COURSE[courseStep];
   game.start(g, { guide: step?.guide, intro: stage?.kind === "practice" ? COURSE_INTRO[stage.technique] : "" });
+  tellChallenge(g, opening);
   return true;
 };
 
@@ -660,14 +689,17 @@ const exitToMenu = () => {
 
 // ---- 공유 링크 ----
 
-/** @param {Game} g @param {string} text */
-const shareGame = async (g, text) => {
-  const result = await shareLink({ title: "Sudoku", text, url: linkUrl(linkHash(g)) });
+/** @param {Game} g @param {string} text @param {import("./app/links.js").Challenge | null} [challenge] 링크에 담을 내 기록(다 푼 판) */
+const shareGame = async (g, text, challenge = null) => {
+  const url = linkUrl(linkHash(g) + challengeSuffix(challenge));
+  const result = await shareLink({ title: "Sudoku", text, url });
   const notes = {
     shared: "공유했어요.",
-    copied: "링크를 복사했어요. 붙여 넣어 보내 보세요.",
+    copied: challenge
+      ? `내 시간(${formatTime(challenge.t * 1000)})을 담은 링크를 복사했어요.`
+      : "링크를 복사했어요. 붙여 넣어 보내 보세요.",
     cancelled: "",
-    failed: `복사하지 못했어요. 이 주소를 보내 주세요: ${linkUrl(linkHash(g))}`,
+    failed: `복사하지 못했어요. 이 주소를 보내 주세요: ${url}`,
   };
   if (notes[result]) game.notify(notes[result]);
 };
@@ -692,7 +724,7 @@ const printCurrent = () => {
   });
 };
 $("open-worksheet").addEventListener("click", () => openPrint(printDialog, { nextSeed: randomSeed }));
-// 결과 카드 공유: 기록과 링크
+// 결과 카드 공유: 기록과, 그 기록에 도전하는 링크(GROWTH-02)
 game.onShareResult(() => {
   const g = game.onScreen;
   if (!g) return;
@@ -702,13 +734,29 @@ game.onShareResult(() => {
     g.hints ? `힌트 ${g.hints}` : "힌트 없이",
     ...(session.settings().showMistakes ? [`실수 ${g.mistakes}`] : []),
   ];
-  shareGame(g, `Sudoku ${puzzleName(g)} 완성 · ${parts.join(" · ")}`);
+  const challenge = challengeOf(g);
+  const dare = challenge ? "\n이 시간에 도전해 보세요." : "";
+  shareGame(g, `Sudoku ${puzzleName(g)} 완성 · ${parts.join(" · ")}${dare}`, challenge);
 });
 
 /** @typedef {import("./app/links.js").SharedPuzzle} SharedPuzzle */
 
 /** @type {SharedPuzzle | null} */
 let incoming = null;
+
+/** 도전장의 목표를 그 판에 적어 둔다(도전 기록이 없는 링크는 앞선 목표를 그대로 둔다) @param {SharedPuzzle} link */
+const acceptChallenge = link => {
+  if (link.challenge) challenges.put(sharedHash(link), link.challenge);
+};
+
+/** 연 판에 도전 기록이 있으면 무엇에 도전하는지 알림 줄에 적는다(보낸 사람의 힌트 수는 여기와 "받은 퍼즐" 줄에만 있다) @param {Game} g @param {string} [opening] 화면 읽기에 먼저 말할 글 */
+const tellChallenge = (g, opening) => {
+  const challenge = challengeFor(g);
+  if (!challenge) return;
+  const text = `${challengeName(challenge)} — 더 빨리 풀어 보세요.`;
+  game.notify(text);
+  if (opening) announce(`${opening}. ${text}`);
+};
 
 /** @param {SharedPuzzle} link */
 const playLink = link => {
@@ -729,7 +777,7 @@ const setIncoming = link => {
           : link.kind === "grid"
             ? "직접 입력한 퍼즐"
             : puzzleName(link),
-      desc: "받은 판을 열 수 있어요.",
+      desc: link.challenge ? challengeName(link.challenge) : "받은 판을 열 수 있어요.",
       onOpen: () => playLink(link),
     }
   );
@@ -750,9 +798,12 @@ const resumeSaved = g => {
   play(g);
 };
 
-/** @param {SharedPuzzle | null} link */
-const openLink = link => {
-  if (!link) return;
+/** @param {SharedPuzzle | null} received */
+const openLink = received => {
+  if (!received) return;
+  // 이미 "받은 퍼즐"에 있는 판의 도전 기록 없는 링크가 다시 오면 받아 둔 목표를 지우지 않는다
+  const again = incoming && sharedHash(incoming) === sharedHash(received) ? incoming : null;
+  const link = again && !received.challenge ? again : received;
   if (link.kind === "daily" && isFutureDaily(link.key)) return reportFutureDaily();
   if (game.editing || document.querySelector("dialog[open]")) {
     setIncoming(link);
@@ -760,12 +811,21 @@ const openLink = link => {
     return;
   }
   const previous = findSaved(sharedHash(link));
-  if (previous) return resumeSaved(previous);
   const saved = session.saved();
-  if (!saved || !hasProgress(saved)) return playLink(link);
+  if (previous || !saved || !hasProgress(saved)) {
+    acceptChallenge(link);
+    if (again) setIncoming(link); // 판을 열 때 옛 목표가 새 목표를 덮지 않게
+    if (!previous) return playLink(link);
+    if (document.body.dataset.screen !== "play" || game.current !== previous) return resumeSaved(previous);
+    // 지금 푸는 판의 도전장: 판은 그대로 두고 목표만 바꾼다
+    if (again) setIncoming(null);
+    game.renewChallenge();
+    if (link.challenge) tellChallenge(previous);
+    return;
+  }
   if (document.body.dataset.screen !== "menu") exitToMenu();
   setIncoming(link);
-  notice("공유 링크로 받은 퍼즐이 있어요.");
+  notice(link.challenge ? "공유 링크로 받은 도전장이 있어요." : "공유 링크로 받은 퍼즐이 있어요.");
 };
 
 /** @param {string} title @param {string} text @param {string} label @param {string} confirmLabel @param {() => void} onConfirm */
