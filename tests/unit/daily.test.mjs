@@ -82,7 +82,7 @@ test("기록: 날짜마다 가장 빠른 시간, 어제도 풀었으면 연속 �
     { daily: { done: { "2026-02-30": 5, "2026-12-01": -1, x: 3 }, current: 9, last: "x" } },
     DIFFS
   );
-  assert.deepEqual(junk.daily, { done: {}, current: 0, best: 0, last: null });
+  assert.deepEqual(junk.daily, { done: {}, current: 0, best: 0, last: null, months: [] });
   let many = normalizeRecords(null, DIFFS);
   for (let i = 0; i < DAILY_KEEP + 5; i++) many = recordDaily(many, shiftDay("2025-01-01", i), 1000).records;
   assert.equal(Object.keys(many.daily.done).length, DAILY_KEEP);

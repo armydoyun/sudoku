@@ -101,3 +101,6 @@ export const dailyLabel = (/** @type {string} */ key) => {
   const [, m, d] = key.split("-").map(Number);
   return `${m}월 ${d}일`;
 };
+
+/** 월 배지 이름: "12월 완주" */
+export const monthBadgeLabel = (/** @type {string} */ month) => `${Number(month.slice(5, 7))}월 완주`;
