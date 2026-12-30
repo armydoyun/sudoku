@@ -36,7 +36,7 @@ export const createChallenges = () => {
     /** 같은 판의 앞선 도전은 새 값으로 바꾼다 @param {string} key @param {Challenge} challenge */
     put: (key, challenge) =>
       write([...without(key), /** @type {[string, Challenge]} */ ([key, challenge])].slice(-CHALLENGE_KEEP)),
-    /** 끝낸 판의 도전을 지운다 @param {string} key */
+    /** 이긴 도전을 지운다 @param {string} key */
     remove(key) {
       const rest = without(key);
       if (rest.length !== list().length) write(rest);

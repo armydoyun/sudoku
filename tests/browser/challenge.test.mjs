@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createGame, serializeGame } from "../../js/core/game.js";
 import { singleFileSuite } from "./helpers/single-file.mjs";
-import { cell, savesDone, waitBoard, waitSaved } from "./helpers/app.mjs";
+import { cell, openResultMore, savesDone, waitBoard, waitSaved } from "./helpers/app.mjs";
 
 const env = singleFileSuite("challenge");
 const KEY = "sudoku.challenge";
@@ -94,7 +94,7 @@ test("받기 → 새로고침 → 풀기 → 비교 → 되받아치기: 목표�
   await finish(page, moves.slice(1));
   assert.match((await note(page)) ?? "", /도전 성공 · 0[01]:\d\d 빠름$/);
   assert.equal(await goal(page), "목표 12:34", "결과와 함께 계기판에 남는다");
-  assert.equal(await stored(page), null, "다 풀면 지운다");
+  assert.equal(await stored(page), null, "이기면 지운다");
 
   // 결과의 공유에는 내 시간이, 머리글의 공유에는 판만
   assert.match((await page.locator("#result-share").getAttribute("aria-description")) ?? "", /시간.*담긴 도전 링크/);
@@ -206,6 +206,49 @@ test("푸는 중에 같은 판의 새 도전장: 진행은 그대로이고 목�
   assert.deepEqual(await stored(page), { [PLAIN]: { t: 700, h: 0 } });
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("목표를 지우는 때: 이긴 뒤에만 지우고, 같거나 느리면 같은 판 다시·처음부터 다시·나중에 다시 열기에 남는다", async () => {
+  const { saved, moves } = started(); // 11:22에서 시계를 세운다
+  for (const [t, expected, label] of /** @type {const} */ ([
+    [683, "도전 성공 · 00:01 빠름", ""],
+    [682, "도전 기록과 같음", "목표 11:22"],
+    [681, "도전 기록까지 00:01", "목표 11:21"],
+  ])) {
+    const { ctx, page, errors } = await open({
+      storage: { "sudoku.current": saved },
+      hash: `${PLAIN}&t=${t}&h=0`,
+      init: () => void (performance.now = () => 0),
+    });
+    await waitBoard(page);
+    await finish(page, moves);
+    assert.ok((await note(page))?.endsWith(expected), `${await note(page)}`);
+    const kept = label ? { [PLAIN]: { t, h: 0 } } : null;
+    assert.deepEqual(await stored(page), kept, expected);
+
+    await openResultMore(page);
+    await page.locator("#result-again").click();
+    await page.locator("#result-card").waitFor({ state: "hidden" });
+    await waitBoard(page);
+    assert.equal(await goal(page), label, `같은 판 다시: ${expected}`);
+
+    await put(page, moves);
+    await page.locator("#open-game-menu").click();
+    await page.locator("#restart-puzzle").click();
+    await page.locator("#restart-puzzle").click(); // 진행이 있으면 두 번 눌러 확정한다
+    await page.locator("#game-menu[open]").waitFor({ state: "detached" });
+    await page.waitForFunction(at => !document.querySelector(`.cell[data-index="${at}"]`)?.textContent, moves[0][0]);
+    assert.equal(await goal(page), label, `처음부터 다시: ${expected}`);
+    assert.deepEqual(await stored(page), kept);
+
+    await savesDone(page);
+    await page.reload();
+    await page.locator("#continue-game").click();
+    await waitBoard(page);
+    assert.equal(await goal(page), label, `나중에 다시 열기: ${expected}`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
 });
 
 test("잘못된 t·h는 도전 없이 판만 열고, 도전이 없으면 결과에 평균 비교가 그대로 온다", async () => {

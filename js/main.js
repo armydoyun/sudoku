@@ -42,7 +42,7 @@ import { describeSave } from "./ui/save-view.js";
 import { mountSaveStatus } from "./ui/save-status.js";
 import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
 import { applyPad, applyScheme } from "./app/settings.js";
-import { dailyStreakOn } from "./core/records.js";
+import { dailyStreakOn, secondsFaster } from "./core/records.js";
 import { dailyLabel, dailyPuzzle, monthDays } from "./core/daily.js";
 import { todayKey } from "./app/daily-date.js";
 import {
@@ -229,8 +229,9 @@ const game = mountGame({
     // 연습을 끝낸 방식(outcome)은 완료 계획이 읽도록 세션이 받아 둔다
     const score = await session.finishGame(g, stage, outcome);
     if (!score) return null;
-    // 다 풀면 도전은 끝난다(결과의 비교는 판 화면이 들고 있는 목표로 한다)
-    if (!g.practice) challenges.remove(linkHash(g));
+    // 도전을 이겼을 때만(화면의 초로 더 빠름) 목표를 지운다 — 같거나 느리면 남겨 다시 도전하게 한다. 결과의 비교는 판 화면이 든 목표로 한다
+    const goal = challengeFor(g);
+    if (goal && secondsFaster(g.elapsed, goal.t * 1000) > 0) challenges.remove(linkHash(g));
     // 직접 입력과 해법 연습은 난이도별 기록·연속 완료에 넣지 않는다
     const result = score.win ?? {
       isBest: false,
