@@ -15,7 +15,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const read = file => fs.readFileSync(path.join(ROOT, file), "utf8");
 
 /** 그 달 앞에서부터 n일 */
-const month = (key, n) => Object.fromEntries(monthDays(key).slice(0, n).map(day => [day, 200_000]));
+const month = (key, n) =>
+  Object.fromEntries(
+    monthDays(key)
+      .slice(0, n)
+      .map(day => [day, 200_000])
+  );
 /** 저장된 모양 그대로의 기록 */
 const raw = (done, months) => ({
   daily: { done, current: 0, best: 0, last: null, ...(months ? { months } : {}) },
@@ -255,7 +260,10 @@ test("색: 뜻이 있는 색의 대비는 기본 바탕보다 나빠지지 않�
       const c = colorsOf(theme, mode);
       for (const name of MEANING) {
         const floor = Math.min(4.5, worst(usual, name) - 0.15);
-        assert.ok(worst(c, name) >= floor, `${theme} ${mode}: ${name} ${worst(c, name).toFixed(2)} < ${floor.toFixed(2)}`);
+        assert.ok(
+          worst(c, name) >= floor,
+          `${theme} ${mode}: ${name} ${worst(c, name).toFixed(2)} < ${floor.toFixed(2)}`
+        );
       }
       // 내 숫자는 고른 칸·같은 숫자 칸·같은 줄 칸 위에서도 읽힌다
       for (const [cell, background] of Object.entries(cellsOf(c))) {

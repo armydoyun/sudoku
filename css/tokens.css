@@ -153,7 +153,7 @@
 :root[data-theme="hanji"],
 .theme-swatch[data-theme="hanji"] {
   --l-bg: #efe5cf;
-  --l-surface: #fdf8ea;
+  --l-surface: #fdf9ec;
   --l-surface-2: #eee3c9;
   --l-surface-3: #e7dbbe;
   --l-border: #d8c9a5;
@@ -183,7 +183,7 @@
   --l-border-strong: #8496ab;
   --l-text: #16202b;
   --l-text-dim: #435366;
-  --l-text-faint: #51606f;
+  --l-text-faint: #5a5e65;
   --d-bg: #10161f;
   --d-surface: #18212d;
   --d-surface-2: #222e3d;
@@ -192,7 +192,7 @@
   --d-border-strong: #485d77;
   --d-text: #edf2f8;
   --d-text-dim: #a9b9cb;
-  --d-text-faint: #8c9cae;
+  --d-text-faint: #9b9da1;
 }
 
 /* 먹: 무채색 고대비 */
