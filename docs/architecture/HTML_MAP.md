@@ -12,6 +12,7 @@
 | 영역 | id · class | 소유 | CSS | 검증 |
 | --- | --- | --- | --- | --- |
 | 스타일시트 링크 10개 | `<link rel="stylesheet">` | `tools/build.mjs` `cssHrefs`·`build`(링크 순서대로 이어 minify해 `<style>` 하나로) | 순서 = 우선순위, [CSS_MAP §1](CSS_MAP.md) | `unit/stylesheet-links`, `unit/build`, `browser/source-pages`(소스 서버에서 두 HTML 로딩)·`browser/pages` |
+| 첫 그림 | `<script id="first-paint">`(head, 스타일시트 뒤) — `html[data-scheme]`·`[data-theme]`·`meta[name="theme-color"]`를 저장값에서 먼저 칠한다(읽기만) | 인라인. 조건은 `js/core/themes.js`와 같고 이후는 `js/main.js` `applyLook` | `tokens.css` | `unit/themes`(대조), `browser/themes` "첫 그림" |
 | 앱 진입 | `<script type="module" src="./js/main.js">` | `js/main.js`(저장소 한 개 → `createSession` → `mountHome`·`mountGame`), 배포본은 `js/bundle.js` IIFE | — | `unit/build`, `browser/home`(오류·외부 요청 0) |
 | 힌트 견본(개발용) | `hint-preview.html` | `js/hint-preview/main.js` — `index.html`과 같은 CSS 9개(print 제외) + 자기 inline `.preview*` | `play-hint`·`play`의 판을 재사용 | `unit/stylesheet-links`, `browser/source-pages` |
 
