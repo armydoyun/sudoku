@@ -594,3 +594,44 @@
 .technique-frames .quiz-progress {
   text-align: center;
 }
+
+/* ---- 바탕 테마 견본(설정 → 화면): 그 테마의 바탕 위에 판 한 조각. 색은 견본의 data-theme이 정한다(css/tokens.css) ---- */
+.theme-swatch {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 44px;
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+
+.swatch-board {
+  display: grid;
+  grid-template-columns: repeat(3, 10px);
+  grid-template-rows: repeat(3, 10px);
+  gap: 1px;
+  padding: 1px;
+  background: var(--border-strong);
+}
+
+.swatch-board > i {
+  background: var(--surface);
+}
+
+/* 가운데 줄은 "같은 줄" 색, 한가운데는 고른 칸, 모서리 하나는 숫자 색 — 판에서 보일 색 그대로 */
+.swatch-board > i:is(:nth-child(4), :nth-child(6)) {
+  background: var(--surface-2);
+}
+
+.swatch-board > i:nth-child(5) {
+  background: color-mix(in srgb, var(--accent) 30%, var(--surface));
+}
+
+.swatch-board > i:nth-child(1) {
+  background: linear-gradient(var(--text), var(--text)) center / 4px 6px no-repeat var(--surface);
+}
+
+.swatch-board > i:nth-child(9) {
+  background: linear-gradient(var(--accent), var(--accent)) center / 4px 6px no-repeat var(--surface);
+}

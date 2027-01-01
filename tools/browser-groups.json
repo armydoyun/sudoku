@@ -33,7 +33,8 @@
     "save-surfaces.test.mjs",
     "save-ux.test.mjs",
     "screens.test.mjs",
-    "stamps.test.mjs"
+    "stamps.test.mjs",
+    "themes.test.mjs"
   ],
   "d4-startup-and-lifecycle": [
     "save-d4-faults.test.mjs",

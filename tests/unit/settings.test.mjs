@@ -19,6 +19,7 @@ test("설정: 모르는 값은 기본값으로", () => {
     }),
     {
       scheme: "dark",
+      theme: "default",
       mistakes: "wrong",
       mistakeLimit: 0,
       showMistakes: true,

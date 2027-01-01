@@ -1,14 +1,17 @@
-// 설정: 화면 색, 실수 표시, 실수 제한, 같은 숫자 강조, 시간 표시, 숫자 패드, 메모 자동 정리, 힌트 설명, 키 배치
+// 설정: 화면 색, 바탕(보상 테마), 실수 표시, 실수 제한, 같은 숫자 강조, 시간 표시, 숫자 패드, 메모 자동 정리, 힌트 설명, 키 배치
 import { DEFAULT_KEYMAP, sanitizeKeymap } from "../input/keymap.js";
+import { THEMES } from "../core/themes.js";
 
 /** @typedef {"system" | "light" | "dark"} Scheme */
 /** @typedef {import("../core/game.js").MistakeMode} MistakeMode */
+/** @typedef {import("../core/themes.js").ThemeId} ThemeId 바탕: 고른 값. 잠겨 있으면 화면은 기본이다(core/themes.js shownTheme) */
 /** @typedef {"auto" | "show" | "hide"} PadMode 숫자 패드: 자동(마우스·키보드 기기에서 숨김) · 보이기 · 숨기기 */
 /** @typedef {0 | 3 | 5} MistakeLimit 실수 제한: 0은 없음, 아니면 그 횟수가 되면 판이 끝나고 처음부터 다시 푼다 */
 /** @typedef {"full" | "brief"} HintDetail 힌트 설명: 자세히(단계별 근거) · 요약(핵심 규칙과 결론) */
 /**
  * @typedef {{
  *   scheme: Scheme,
+ *   theme: ThemeId,
  *   mistakes: MistakeMode,
  *   mistakeLimit: MistakeLimit,
  *   showMistakes: boolean,
@@ -28,6 +31,7 @@ import { DEFAULT_KEYMAP, sanitizeKeymap } from "../input/keymap.js";
 /** @type {Readonly<Settings>} */
 export const DEFAULT_SETTINGS = Object.freeze({
   scheme: "system",
+  theme: "default",
   mistakes: "conflicts",
   mistakeLimit: 0,
   showMistakes: true,
@@ -57,6 +61,7 @@ export const normalizeSettings = raw => {
   const r = raw && typeof raw === "object" ? /** @type {Record<string, any>} */ (raw) : {};
   return {
     scheme: SCHEMES.includes(r.scheme) ? r.scheme : DEFAULT_SETTINGS.scheme,
+    theme: THEMES.find(t => t.id === r.theme)?.id ?? DEFAULT_SETTINGS.theme,
     mistakes: MISTAKE_MODES.includes(r.mistakes) ? r.mistakes : DEFAULT_SETTINGS.mistakes,
     mistakeLimit: MISTAKE_LIMITS.includes(r.mistakeLimit) ? r.mistakeLimit : DEFAULT_SETTINGS.mistakeLimit,
     showMistakes: typeof r.showMistakes === "boolean" ? r.showMistakes : DEFAULT_SETTINGS.showMistakes,
@@ -151,4 +156,22 @@ export const applyPad = pad => {
 export const applyScheme = scheme => {
   if (scheme === "system") delete document.documentElement.dataset.scheme;
   else document.documentElement.dataset.scheme = scheme;
+};
+
+/**
+ * 바탕을 html[data-theme]으로 건다(기본이면 지운다). 색은 css/tokens.css. 부르는 쪽이 잠금을 먼저 본다
+ * @param {ThemeId} theme
+ */
+export const applyTheme = theme => {
+  if (theme === "default") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+};
+
+/**
+ * 주소창·앱 제목 줄 색(meta theme-color)을 지금 화면의 --bg에 맞춘다. 화면 색·바탕·기기 설정이 바뀔 때마다 부른다
+ */
+export const paintThemeColor = () => {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  if (!bg) return;
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute("content", bg);
 };

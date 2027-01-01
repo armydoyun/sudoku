@@ -194,7 +194,8 @@ test("20일째: 지난 날짜를 몰아 풀어도 결과의 업적 자리 한 �
     await solveSaved(page, last);
 
     const seen = await resultLine(page);
-    assert.match(seen.text ?? "", /^12월 완주 · 새 업적/, at);
+    // 첫 월 배지는 안개 바탕도 연다(GROWTH-04) — 같은 한 줄에 함께 적고 업적은 개수만
+    assert.match(seen.text ?? "", /^12월 완주 · 새 바탕: 안개( · 업적 \d+개)?$/, at);
     assert.deepEqual([seen.lines, seen.overflowX], [1, 0], at);
     if (size === PHONE) assert.equal(seen.scrollY, 0, `${at}: 가장 작은 화면도 스크롤이 없다`);
     assert.deepEqual(await months(page), ["2026-12"], at);

@@ -11,11 +11,11 @@
 
 | 순 | 파일 | 줄 | 책임 | 비고 |
 | ---: | --- | ---: | --- | --- |
-| 1 | `css/tokens.css` | 225 | 변수(색·간격·크기·글꼴)·시스템/명시 테마·reduced motion·판 역할 색 | 값의 권위. 다른 파일은 변수만 쓴다 |
+| 1 | `css/tokens.css` | 350 | 변수(색·간격·크기·글꼴)·시스템/명시 화면 색·보상 바탕 테마·reduced motion·판 역할 색 | 값의 권위. 다른 파일은 변수만 쓴다 |
 | 2 | `css/base.css` | 128 | 문서 바탕·기본 요소·`[hidden]`·`.is-invisible`·`.sr-only`·아이콘 | |
-| 3 | `css/controls.css` | 978 | 버튼·세그먼트·드롭다운·스위치·슬라이더·글자 입력·목록 줄·도구 줄·키 칸 | 컨트롤 크기·여백·정렬의 **단일 권위**(`design-rules`) |
+| 3 | `css/controls.css` | 1071 | 버튼·세그먼트·카드 선택·드롭다운·스위치·슬라이더·글자 입력·목록 줄·도구 줄·키 칸 | 컨트롤 크기·여백·정렬의 **단일 권위**(`design-rules`) |
 | 4 | `css/components.css` | 716 | 공용 조각(키캡·배지·알림 줄·제목)·대화상자·전용 화면·목록·상세·설정 줄·키 설정 표 | 옛 `components.css` 1~419에 UI-05의 전용 화면·목록·상세를 더했다. 풀이 도구·이 판 창·보관함 줄(`.dialog-tools`·`.copy-slot`·`.library-*`)이 59~193에 섞여 있다(§2.2) |
-| 5 | `css/dialog-features.css` | 473 | 기능별 대화상자 내용 — 기록·조작 안내·코스·백업·업적·달력·해법 퀴즈·해법 상세 | 옛 `components.css` 421~815. 바로 앞 `components.css`의 대화상자·설정 줄 규칙 뒤라는 위치가 우선순위(§3) |
+| 5 | `css/dialog-features.css` | 637 | 기능별 대화상자 내용 — 기록·조작 안내·코스·백업·업적·달력·해법 퀴즈·해법 상세 | 옛 `components.css` 421~815. 바로 앞 `components.css`의 대화상자·설정 줄 규칙 뒤라는 위치가 우선순위(§3) |
 | 6 | `css/shell-home.css` | 509 | 머리글·로고·저장 경고·화면 전환·첫 화면(탭·카드·난이도·퍼즐 열기) | 옛 `game.css` 1~413 + 뒤에 더한 시작·저장 탭 안내(148~190)와 첫 화면 탭 |
 | 7 | `css/play.css` | 909 | 판 자리·SVG 선·칸·계기판·숫자 패드·도구 묶음·보조 줄·결과·가림·키 안내·메모·만드는 중 | 옛 415~1049 |
 | 8 | `css/play-hint.css` | 651 | 힌트 도구·장면 바·보드 근거·범례·가상 배치·도크·링크·가정 | 옛 1051~1696. 도크 두 조건·링크 강조 순서(§3) |
@@ -30,17 +30,19 @@
 
 | 기능 | 구간 | 대표 selector | 소비 JS | 시험 |
 | --- | --- | --- | --- | --- |
-| 토큰·테마 | `tokens:1-220` — 다크 기본 48, 라이트 `@81`·`@193`(판 역할 색), reduced motion `@139`, 판 역할 색 149 | `:root` 변수, `:root:not([data-scheme="dark"])` | `js/app/settings.js`(`html[data-scheme]`)·`ui/dialogs.js` | `browser/cycle`·`play-render`(테마), `unit/design-rules` |
+| 토큰·화면 색 | `tokens:1-145`·`268-350` — 다크 기본 49, 라이트 `@85`·`@324`(판 역할 색), reduced motion `@268`, 판 역할 색 278 | `:root` 변수, `:root:not([data-scheme="dark"])` | `js/app/settings.js`(`html[data-scheme]`)·`ui/dialogs.js`·`index.html` `#first-paint` | `browser/cycle`·`play-render`(화면 색), `unit/design-rules` |
+| 보상 바탕 테마(GROWTH-04) | `tokens:147-266`(팔레트 한지 152·안개 175·먹 198, 고르는 규칙 221 `@236`) | `:root[data-theme]` `.theme-swatch` `--l-*` `--d-*` | `js/core/themes.js`·`app/settings.js` `applyTheme`·`index.html` `#first-paint` | `unit/themes`(대비·구분), `browser/themes` |
 | 바탕·기본 요소 | `base:1-122` — 숫자 폭 41, 아이콘 56, `[hidden]` 68, 펼치기 84, `.sr-only` 114 | `.num` `.icon` `.is-invisible` `.sr-only` `[hidden]` | `ui/components.js`·`ui/icons.js`·거의 모든 화면 | `unit/design-rules`(hidden 허용 목록) |
 | 버튼 | `controls:8-276` — 기본 8, 눌림 70, 도구 줄 버튼 92, 토글 116, 스택 134, 확정 버튼 172, 아이콘 196, 칸 전체 버튼 204, 단축키 표시 254, `@271` | `.btn` `.btn-primary` `.btn-ghost` `.btn-small` `.btn-toggle` `.btn-meta` `.btn-confirm` `.btn-cell` | `ui/components.js` `button`·`iconButton`·`confirmButton` | `unit/design-rules`(컨트롤 금지 속성), `browser/layout`(가운데 맞춤) |
 | 세그먼트·선택지 | `controls:277-345` | `.segmented` `.choice` | `ui/components.js` `segmented` | `unit/design-rules` |
-| 드롭다운·스위치 | `controls:346-457`(스위치 458-483) | `.select*` `.switch` `.field-row` | `ui/select.js`·`ui/components.js` `dropdown`·`toggle` | `unit/design-rules`, `browser/convenience` |
-| 슬라이더 | `controls:484-576`, 터치 `@518` | `.range` `.touch-range` `.range-gesture` | `ui/components.js` | `unit/design-rules`, `browser/hint-scene` |
-| 글자 입력 | `controls:577-609` | `.text-input` | `ui/components.js` `textInput` | `unit/design-rules` |
-| 목록 줄 | `controls:610-839`, `@788` | `.menu-list` `.menu-row` `.menu-index` `.mode-best` `.menu-note` | `ui/components.js` `menuRow`·`ui/home.js`·`ui/history.js`·`ui/library.js`·`ui/quiz.js` | `browser/home`·`cycle`·`lifecycle`, `unit/design-rules` |
-| 도구 줄 | `controls:840-901` | `.tool-list` `.tool-row` `.tool-note` `.tool-meta` | `index.html`(첫 화면 보관함·학습지·기록 탭)·`ui/calendar.js` | `browser/home`·`play` |
-| 키 칸 | `controls:902-958` | `.key-slot` `.is-waiting` `.is-empty` | `ui/dialogs.js`·`ui/keycap.js`·`input/keymap.js` | `browser/play`·`hint`, `unit/keymap` |
-| 터치 최소 크기 | `controls:959-975`, `@960` | 컨트롤 전부(`--touch-min`) | — | `unit/design-rules`(9곳), `browser/layout` |
+| 카드 선택 | `controls:346-438` | `.choice-cards` `.choice-card` `.choice-status` | `ui/components.js` `choiceCards`·`ui/dialogs.js`(설정 "바탕") | `browser/themes`, `unit/design-rules` |
+| 드롭다운·스위치 | `controls:439-550`(스위치 551-576) | `.select*` `.switch` `.field-row` | `ui/select.js`·`ui/components.js` `dropdown`·`toggle` | `unit/design-rules`, `browser/convenience` |
+| 슬라이더 | `controls:577-669`, 터치 `@611` | `.range` `.touch-range` `.range-gesture` | `ui/components.js` | `unit/design-rules`, `browser/hint-scene` |
+| 글자 입력 | `controls:670-702` | `.text-input` | `ui/components.js` `textInput` | `unit/design-rules` |
+| 목록 줄 | `controls:703-932`, `@881` | `.menu-list` `.menu-row` `.menu-index` `.mode-best` `.menu-note` | `ui/components.js` `menuRow`·`ui/home.js`·`ui/history.js`·`ui/library.js`·`ui/quiz.js` | `browser/home`·`cycle`·`lifecycle`, `unit/design-rules` |
+| 도구 줄 | `controls:933-994` | `.tool-list` `.tool-row` `.tool-note` `.tool-meta` | `index.html`(첫 화면 보관함·학습지·기록 탭)·`ui/calendar.js` | `browser/home`·`play` |
+| 키 칸 | `controls:995-1051` | `.key-slot` `.is-waiting` `.is-empty` | `ui/dialogs.js`·`ui/keycap.js`·`input/keymap.js` | `browser/play`·`hint`, `unit/keymap` |
+| 터치 최소 크기 | `controls:1052-1068`, `@1053` | 컨트롤 전부(`--touch-min`) | — | `unit/design-rules`(9곳), `browser/layout` |
 
 ### 2.2 공용 조각·대화상자·설정 줄(`components.css`)
 
@@ -61,6 +63,7 @@
 | 오늘의 퍼즐 달력 | `dialog-features:199-252` | `.calendar*` `.cal-day` | `ui/calendar.js` | `browser/home`·`progress` |
 | 해법 퀴즈 | `dialog-features:253-421`(판 크기 269, 넓은 화면 두 칸 `@293`, 질문·판정 한 자리 334), `@355` | `.quiz-*` `.technique-example` `.detail-board` | `ui/quiz.js` | `browser/learning`·`learning-flows` |
 | 해법 상세 | `dialog-features:422-452` | `.technique-detail` `.technique-summary` `.technique-frames` | `ui/technique.js` | `browser/learning` |
+| 바탕 테마 견본 | `dialog-features:598-637` | `.theme-swatch` `.swatch-board` | `ui/dialogs.js` `themeSwatch` | `browser/themes` |
 
 공통 클래스(`.btn`·`.board-wrap`·`.cell`·`.is-done`)가 기능별 구간에서도 쓰이거나 뒤 파일과 이름이 겹친다. 기능별 구간은 컨트롤 크기를 직접 덮지 않고 변수만 바꾼다(`design-rules`). 겹치는 곳은 §3에 위치만 적는다.
 
@@ -121,7 +124,7 @@
 규칙을 옮기거나 합치지 않는다. 순서에 기대는 관계만 적는다.
 
 - **컨트롤 vs 화면**: `.btn` 같은 컨트롤의 크기·여백·정렬은 `controls.css`가 정하고, 화면 CSS(`components`·`dialog-features`·`shell-home`·`play*`)는 `--btn-size`·`--btn-min` 같은 변수만 바꾼다. 예: `play:415-657`의 패드·쌓은 버튼, `play-overrides:233-` 터치 override의 `.pad .pad-key { --btn-size: … }`.
-- **두 번 나오는 터치 조건**: `controls:@520`·`@963`(any-pointer/pointer coarse — 컨트롤 최소 크기)와 `play:@555~@602`·`play-overrides:@234~@377`(화면 배치)은 서로 다른 책임이다. 뒤쪽(`play-overrides`)이 앞선 `play`·`play-hint` 규칙을 덮는다.
+- **두 번 나오는 터치 조건**: `controls:@613`·`@1056`(any-pointer/pointer coarse — 컨트롤 최소 크기)와 `play:@555~@602`·`play-overrides:@234~@377`(화면 배치)은 서로 다른 책임이다. 뒤쪽(`play-overrides`)이 앞선 `play`·`play-hint` 규칙을 덮는다.
 - **도크 조건**: `play-hint:@560`(좁은 화면 또는 짧은 가로)와 `@574`(그 부정, `@media not (…)`)는 서로 반대 조건이고 `.hint-dock-side`·`.hint-dock-pad`의 자리를 번갈아 접는다. 터치 배치 override(`play-overrides:@234`·`@317`)의 조건은 `pointer: coarse`를 함께 요구하므로 도크 조건과 같지 않다 — 둘을 하나로 합치지 않는다.
 - **링크 강조**: `play-hint:618`(`data-link-focus`)는 `606`(맥락·밀집) 뒤에 있어야 앞선다(주석에 이유가 적혀 있다). 둘 다 `play-hint.css` 안이라 파일을 나눠도 순서가 유지된다.
 - **숫자 현황 ↔ 색 견본**: `play-overrides:1-24`·`106-161`는 한 자리에 겹쳐 두고 `.is-invisible`(`base`)로 하나만 보인다. 그 자리(`.strip-slot`) 자체는 패드가 없을 때만 있다(`play:847-876`).

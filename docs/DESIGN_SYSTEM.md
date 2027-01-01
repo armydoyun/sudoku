@@ -19,7 +19,21 @@ AICO-07B의 대화상자 틀 `fillDialog`는 `js/ui/dialog-layout.js`에 있다.
 | 경계선 `--border` | `#cdd3c4` | `#2f342e` |
 | 강조 `--accent` / 강조 턱 `--accent-ledge` | `#3f5b29` / `#253a16` | `#d6ed84` / `#9fb553` |
 
-색은 `css/tokens.css`에서 역할별 변수로 관리한다. **보조색 `--accent-2`**(라이트 `#2f5f86`, 다크 `#8fb6d8`, 채도를 낮춘 파랑)는 강조색과 짝을 이루는 둘째 역할 — 힌트 그림의 덮개 줄·링크·둘째 색 — 에만 쓴다. 첫 화면과 게임 화면 모두 설정의 "화면 색"(시스템 · 라이트 · 다크, `html[data-scheme]`)을 따른다. 스도쿠 판의 색(`--grid-*`, `--cell-*`)도 위 역할 색에서 만든다 — 판 전용으로 새로 둔 색은 틀린 숫자 색(`--cell-error`)과 가설에서 바뀐 숫자·메모 색(`--cell-hypothesis`, 보라) 둘뿐이다. 그림자는 대화상자·드롭다운 목록에만 쓴다.
+색은 `css/tokens.css`에서 역할별 변수로 관리한다. **보조색 `--accent-2`**(라이트 `#2f5f86`, 다크 `#8fb6d8`, 채도를 낮춘 파랑)는 강조색과 짝을 이루는 둘째 역할 — 힌트 그림의 덮개 줄·링크·둘째 색 — 에만 쓴다. 첫 화면과 게임 화면 모두 설정의 "화면 색"(시스템 · 라이트 · 다크, `html[data-scheme]`)을 따른다.
+
+**바탕(보상 테마, `html[data-theme]`)** — 설정 "바탕"에서 고르고, 화면 색과 따로다(테마 × 라이트 · 다크). 기본 말고 셋은 오늘의 퍼즐 기록으로 연다(`js/core/themes.js`).
+
+| 바탕 | 느낌 | 라이트 `--bg` / `--surface` | 다크 `--bg` / `--surface` | 조건 |
+| --- | --- | --- | --- | --- |
+| 한지 | 따뜻한 미색 | `#efe5cf` / `#fdf9ec` | `#1a140c` / `#251d12` | 누적 7일 |
+| 안개 | 차분한 회청 | `#e3e9ef` / `#f8fafd` | `#10161f` / `#18212d` | 월 배지 1개 |
+| 먹 | 무채색 고대비 | `#e6e6e6` / `#ffffff` | `#050505` / `#111111` | 월 배지 3개 |
+
+- 테마가 바꾸는 것은 **바탕·경계(`--bg` `--surface*` `--border*`)와 그 위의 중성 글자색(`--text*`)·덮개(`--scrim*`)뿐**이다. 강조색과 뜻이 있는 색(실수 · 힌트 · 가설 · 색칠)은 그대로다 — 파랑·주황·보라·청록에 이미 뜻이 있다.
+- 글자색을 함께 조정하는 까닭은 대비다. 새 테마는 본문 · 보조 · 흐린 글자가 네 바탕 모두에서 4.5:1 이상이어야 하고, 선택 · 같은 줄 · 같은 숫자 · 색칠 6색이 갈려야 한다(`tests/unit/themes.test.mjs`가 `tokens.css`에서 계산한다). 안개의 흐린 글자가 푸르지 않은 회색인 것은 힌트의 "이미 불가능"(회색)과 근거(파랑)가 갈려야 해서다.
+- 테마를 더하려면: `tokens.css`의 팔레트(`--l-*` `--d-*`) 한 벌, `js/core/themes.js`의 조건, `index.html` `#first-paint`의 같은 조건. 고르는 규칙(라이트 · 다크 · 견본)은 이미 모든 테마에 걸린다.
+- 주소창 색(`meta theme-color`)은 지금 화면의 `--bg`를 읽어 맞춘다. 인쇄는 테마와 관계없이 흰 종이 · 검은 잉크다(`css/print.css`). 설치 앱의 시작 화면 색(매니페스트)은 기본 다크 그대로다.
+- 첫 그림 전에 `index.html`의 `#first-paint`가 저장값을 읽어 칠한다 — 로드 직후 기본색이 번쩍이지 않는다. 스도쿠 판의 색(`--grid-*`, `--cell-*`)도 위 역할 색에서 만든다 — 판 전용으로 새로 둔 색은 틀린 숫자 색(`--cell-error`)과 가설에서 바뀐 숫자·메모 색(`--cell-hypothesis`, 보라) 둘뿐이다. 그림자는 대화상자·드롭다운 목록에만 쓴다.
 
 ## 글자와 간격
 
@@ -62,7 +76,7 @@ AICO-07B의 대화상자 틀 `fillDialog`는 `js/ui/dialog-layout.js`에 있다.
 | 세그먼트 | `segmented({ label, options, value, onChange, wrap?, arrows? })` | `.segmented` / `.choice` | 움푹 들어간 홈 안의 칸. 고른 칸만 강조색 블록으로 솟는다 |
 | 탭 줄 | `tabBar({ tabs, active, onSelect, id?, label? })` | `.segmented` | 세그먼트 + ←→ Home End로 이동. `id`·`label`은 한 화면에 탭 줄이 둘일 때(첫 화면 `#home-tabs` + 설정 `#dialog-tab`, 완료한 퍼즐 `#history-tab` — 닫힌 창도 문서에 남는다) 구분하는 값이고, 안 주면 대화상자 탭이다 |
 | 세그먼트 칸만 | `segmentButtons(options, value, onChange)` | — | HTML에 이미 있는 `.segmented` 틀을 채울 때 |
-| 카드 선택 | `choiceCards({ options: [{ value, title, desc?, preview? }], compact? })` | `.choice-cards` `.choice-card` | 이름 + 긴 설명. 설명은 잘리지 않고 줄바꿈. `compact`는 견본 + 이름만 있는 3열 칩(설명은 다른 곳에, 예: 테마 미리보기) |
+| 카드 선택 | `choiceCards({ options: [{ value, title, desc?, preview?, status?, locked? }], compact? })` | `.choice-cards` `.choice-card` | [견본 \| 이름·설명 \| 상태] 블록(240px 아래는 한 줄에 하나, 높이는 모두 같다). 고른 카드는 강조색 테두리·옅은 면·체크, 잠긴 카드는 턱 없는 점선 테두리·진행 글(`4/7`)·자물쇠. 잠긴 카드는 `aria-disabled`라 초점은 가고 눌리지 않는다(흐리게 하지 않아 조건이 읽힌다). 설정 "바탕". `compact`는 견본 + 이름만 있는 칩(아직 쓰는 곳 없음) |
 | 드롭다운 | `dropdown({ id, label, options, value, onChange })` | `.select` | 턱 있는 버튼 + 목록. ↑↓ Home End Enter Space Esc Tab, 바깥 클릭으로 닫힘 |
 | 스위치 | `toggle({ id, checked, disabled, onChange? })` | `.switch` | 홈 안에서 블록 하나가 좌우로 옮겨 간다(켜면 강조색) |
 | 슬라이더 | `rangeRow(slider({ id, min, max, step, value }), output, format)` | `.range` | 10칸 막대, 채운 칸은 강조색, 손잡이는 턱 있는 블록. 값 칸 폭은 가장 긴 값에 고정 |
