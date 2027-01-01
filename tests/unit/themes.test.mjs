@@ -10,6 +10,7 @@ import { monthDays } from "../../js/core/daily.js";
 import { LEVELS } from "../../js/core/difficulty.js";
 import { normalizeRecords } from "../../js/core/records.js";
 import { THEMES, newThemes, shownTheme, themeProgress } from "../../js/core/themes.js";
+import { achievementLine } from "../../js/ui/play-result.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = file => fs.readFileSync(path.join(ROOT, file), "utf8");
@@ -63,6 +64,13 @@ test("테마: 잠긴 것을 골랐으면 기본으로 보이고, 새로 열린 �
   assert.deepEqual(newThemes(records(month("2026-12", 19)), ONE_BADGE), ["안개"]);
   assert.deepEqual(newThemes(TWO_BADGES, THREE_BADGES), ["먹"]);
   assert.deepEqual(newThemes(SEVEN, SEVEN), []);
+});
+
+test("테마: 새로 열린 바탕은 결과의 업적 줄에 함께 — 그때 업적은 개수만", () => {
+  assert.equal(achievementLine([], "", ["한지"]), "새 바탕: 한지");
+  assert.equal(achievementLine(["일주일"], "", ["한지"]), "새 바탕: 한지 · 업적 1개");
+  assert.equal(achievementLine([], "12월 완주", ["안개"]), "12월 완주 · 새 바탕: 안개");
+  assert.equal(achievementLine(["일주일", "열 판"], "12월 완주", ["먹"]), "12월 완주 · 새 바탕: 먹 · 업적 2개");
 });
 
 test("테마: 설정 정규화 — 모르는 값과 예전 저장본은 기본", () => {
