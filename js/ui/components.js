@@ -290,9 +290,11 @@ export const setSegmented = (group, value) => {
 };
 
 /**
- * 카드형 선택(이름 + 설명이 긴 선택지). 설명은 잘리지 않고 줄바꿈한다.
+ * 카드형 선택(이름 + 설명이 긴 선택지). 설명은 잘리지 않고 줄바꿈한다. 모양: [견본 | 이름·설명 | 상태].
+ * status: 오른쪽 칸의 진행 글("4/7"). 고른 카드는 체크, 잠긴 카드(locked)는 자물쇠가 같은 칸에 보인다.
+ * locked: 고를 수 없지만 포커스는 간다(조건을 읽을 수 있게) — disabled가 아니라 aria-disabled.
  * compact: 견본 + 이름만 있는 작은 칩(설명은 다른 곳에 보일 때, 예: 테마 미리보기 아래 칩)
- * @param {{ id: string, label: string, options: ReadonlyArray<{ value: string, title: string, desc?: string, preview?: HTMLElement }>, value: string, onChange: (v: string) => void, compact?: boolean }} o
+ * @param {{ id: string, label: string, options: ReadonlyArray<{ value: string, title: string, desc?: string, preview?: HTMLElement, status?: string, locked?: boolean }>, value: string, onChange: (v: string) => void, compact?: boolean }} o
  */
 export const choiceCards = ({ id, label, options, value, onChange, compact = false }) => {
   const group = el("div", {
@@ -304,12 +306,27 @@ export const choiceCards = ({ id, label, options, value, onChange, compact = fal
   for (const o of options) {
     const b = el(
       "button",
-      { type: "button", class: "choice-card", "data-value": o.value, "aria-pressed": String(o.value === value) },
+      {
+        type: "button",
+        class: "choice-card",
+        "data-value": o.value,
+        "aria-pressed": String(o.value === value),
+        "aria-disabled": o.locked ? "true" : undefined,
+      },
       ...(o.preview ? [o.preview] : []),
       el("strong", { text: o.title }),
-      ...(o.desc ? [el("small", { text: o.desc })] : [])
+      ...(o.desc ? [el("small", { text: o.desc })] : []),
+      el(
+        "span",
+        { class: "choice-status" },
+        ...(o.status ? [el("span", { class: "num", text: o.status })] : []),
+        iconSvg(o.locked ? "lock" : "check"),
+        ...(o.locked ? [el("span", { class: "sr-only", text: "잠김" })] : [])
+      )
     );
-    b.addEventListener("click", () => onChange(o.value));
+    b.addEventListener("click", () => {
+      if (!o.locked) onChange(o.value);
+    });
     group.append(b);
   }
   return group;

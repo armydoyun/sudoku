@@ -23,6 +23,7 @@ import { ALL_TECHNIQUE_BY_ID } from "../core/logic/extended.js";
  * @typedef {Omit<ReturnType<typeof import("../core/records.js").recordWin>, "records"> & {
  *   daily: null | { key: string, first: boolean, isBest: boolean, previous: number | null, streak: number, month: string | null },
  *   achievements: string[],
+ *   themes?: string[],
  *   recent: ReturnType<typeof import("../core/ledger.js").recentTimes>,
  *   next: ReturnType<typeof import("../core/achievements.js").nextAchievement>,
  *   duplicate?: boolean,
@@ -163,9 +164,14 @@ export const renderTechniques = (container, counts, onOpen) => {
 /**
  * 새 업적 한 줄. 셋부터는 개수와 첫 이름, 나머지 개수만 적고(좁은 화면에서도 한 줄), 전체 이름은 "더 보기" 창에 있다.
  * 월 배지를 새로 얻었으면 같은 줄 앞에 잇는다(줄을 더하지 않는다). 그때는 업적이 둘부터 개수만 적는다
- * @param {string[]} names @param {string} [badge] 이번에 얻은 월 배지("12월 완주")
+ * 새 바탕(보상 테마)이 열렸으면 "새 바탕: 한지"를 앞세우고, 그때는 업적을 개수만 적어 한 줄에 담는다
+ * @param {string[]} names @param {string} [badge] 이번에 얻은 월 배지("12월 완주") @param {string[]} [themes] 이번에 열린 바탕
  */
-export const achievementLine = (names, badge = "") => {
+export const achievementLine = (names, badge = "", themes = []) => {
+  if (themes.length) {
+    const unlocked = `새 바탕: ${themes.join(" · ")}`;
+    return [badge, unlocked, names.length ? `업적 ${names.length}개` : ""].filter(Boolean).join(" · ");
+  }
   if (badge) {
     if (!names.length) return `새 배지: ${badge}`;
     return `${badge} · ${names.length > 1 ? `새 업적 ${names.length}개` : `새 업적: ${names[0]}`}`;
@@ -463,7 +469,8 @@ export const createResultCard = ({ announce, hasGame, result }) => {
       renderMore({ game, origin, exercise, win, reveal: showMistakes ? null : reveal });
       $("result-achievements").textContent = achievementLine(
         achievements,
-        daily?.month ? monthBadgeLabel(daily.month) : ""
+        daily?.month ? monthBadgeLabel(daily.month) : "",
+        win.themes
       );
       const note = [];
       // 직접 입력한 퍼즐: 기록에는 넣지 않는다

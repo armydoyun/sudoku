@@ -20,6 +20,39 @@
     <link rel="stylesheet" href="./css/play-hint.css">
     <link rel="stylesheet" href="./css/play-overrides.css">
     <link rel="stylesheet" href="./css/print.css">
+    <!-- 첫 그림부터 고른 화면 색·바탕·주소창 색으로(main.js가 뜨기 전에 기본색이 번쩍이지 않게). 저장값은 읽기만 한다.
+         바탕의 여는 조건은 js/core/themes.js와 같다 — tests/unit/themes.test.mjs가 대조한다 -->
+    <script id="first-paint">
+      (function () {
+        var root = document.documentElement;
+        var read = function (key) {
+          try {
+            return JSON.parse(localStorage.getItem(key)) || {};
+          } catch (error) {
+            return {};
+          }
+        };
+        var settings = read("sudoku.settings");
+        if (settings.scheme === "light" || settings.scheme === "dark") root.dataset.scheme = settings.scheme;
+        var theme = settings.theme;
+        if (theme === "hanji" || theme === "mist" || theme === "meok") {
+          var daily = read("sudoku.records").daily || {};
+          var days = Object.keys(daily.done || {});
+          var months = new Set(daily.months || []);
+          var perMonth = {};
+          days.forEach(function (day) {
+            var month = day.slice(0, 7);
+            perMonth[month] = (perMonth[month] || 0) + 1;
+            if (perMonth[month] >= 20) months.add(month);
+          });
+          if (theme === "hanji" ? days.length >= 7 : months.size >= (theme === "mist" ? 1 : 3))
+            root.dataset.theme = theme;
+        }
+        var bg = getComputedStyle(root).getPropertyValue("--bg").trim();
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; bg && i < metas.length; i++) metas[i].setAttribute("content", bg);
+      })();
+    </script>
   </head>
   <body data-screen="menu">
     <main id="app" class="app">

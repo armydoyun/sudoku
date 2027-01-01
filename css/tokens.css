@@ -46,8 +46,10 @@
   --control-h-s: 32px;
 }
 
-/* ---- 색: 다크(기본). 첫 화면과 게임 화면 모두 설정 "화면 색"을 따른다 ---- */
-:root {
+/* ---- 색: 다크(기본). 첫 화면과 게임 화면 모두 설정 "화면 색"을 따른다.
+   .theme-swatch[data-theme="default"]: 다른 바탕을 쓰는 중에도 "기본" 견본은 기본 색으로 ---- */
+:root,
+.theme-swatch[data-theme="default"] {
   color-scheme: dark;
   --bg: #141614;
   --surface: #1d201d;
@@ -81,7 +83,8 @@
 /* ---- 색: 라이트.
    설정 "화면 색": 시스템(기본) · 라이트 · 다크 → html[data-scheme]으로 시스템 설정을 덮는다. ---- */
 @media (prefers-color-scheme: light) {
-  :root:not([data-scheme="dark"]) {
+  :root:not([data-scheme="dark"]),
+  :root:not([data-scheme="dark"]) .theme-swatch[data-theme="default"] {
     color-scheme: light;
     --bg: #eceee6;
     --surface: #f9faf4;
@@ -111,7 +114,8 @@
   }
 }
 
-:root[data-scheme="light"] {
+:root[data-scheme="light"],
+:root[data-scheme="light"] .theme-swatch[data-theme="default"] {
   color-scheme: light;
   --bg: #eceee6;
   --surface: #f9faf4;
@@ -138,6 +142,127 @@
   --backdrop: rgb(20 22 18 / 0.4);
   --backdrop-mix: rgb(20 22 18) 40%;
   --shadow: 0 16px 40px rgb(20 30 18 / 0.16);
+}
+
+/* ---- 보상 테마(GROWTH-04, js/core/themes.js): 설정 "바탕" → html[data-theme]. 견본(.theme-swatch)도 같은 값을 쓴다.
+   바꾸는 것은 바탕(--bg --surface* --border*)과 그 위의 중성 글자색(--text*)·덮개(--scrim*)뿐이다.
+   강조색과 뜻이 있는 색(실수·힌트·가설·색칠)은 그대로다. 테마마다 값은 라이트(--l-*)·다크(--d-*) 한 번씩만 적고 아래에서 고른다.
+   대비(본문·흐린 글자 4.5:1 이상)와 판 색의 구분은 tests/unit/themes.test.mjs가 계산한다 ---- */
+
+/* 한지: 따뜻한 미색 */
+:root[data-theme="hanji"],
+.theme-swatch[data-theme="hanji"] {
+  --l-bg: #efe5cf;
+  --l-surface: #fdf8ea;
+  --l-surface-2: #eee3c9;
+  --l-surface-3: #e7dbbe;
+  --l-border: #d8c9a5;
+  --l-border-strong: #a69068;
+  --l-text: #29200f;
+  --l-text-dim: #574a33;
+  --l-text-faint: #655638;
+  --d-bg: #1a140c;
+  --d-surface: #251d12;
+  --d-surface-2: #322819;
+  --d-surface-3: #120d07;
+  --d-border: #3e3220;
+  --d-border-strong: #645136;
+  --d-text: #f6eeda;
+  --d-text-dim: #c4b595;
+  --d-text-faint: #a39577;
+}
+
+/* 안개: 차분한 회청 */
+:root[data-theme="mist"],
+.theme-swatch[data-theme="mist"] {
+  --l-bg: #e3e9ef;
+  --l-surface: #f8fafd;
+  --l-surface-2: #dee5ed;
+  --l-surface-3: #d5dee7;
+  --l-border: #c2ceda;
+  --l-border-strong: #8496ab;
+  --l-text: #16202b;
+  --l-text-dim: #435366;
+  --l-text-faint: #51606f;
+  --d-bg: #10161f;
+  --d-surface: #18212d;
+  --d-surface-2: #222e3d;
+  --d-surface-3: #0a0f16;
+  --d-border: #2c3a4c;
+  --d-border-strong: #485d77;
+  --d-text: #edf2f8;
+  --d-text-dim: #a9b9cb;
+  --d-text-faint: #8c9cae;
+}
+
+/* 먹: 무채색 고대비 */
+:root[data-theme="meok"],
+.theme-swatch[data-theme="meok"] {
+  --l-bg: #e6e6e6;
+  --l-surface: #ffffff;
+  --l-surface-2: #e5e5e5;
+  --l-surface-3: #dadada;
+  --l-border: #b8b8b8;
+  --l-border-strong: #5c5c5c;
+  --l-text: #000000;
+  --l-text-dim: #2b2b2b;
+  --l-text-faint: #454545;
+  --d-bg: #050505;
+  --d-surface: #111111;
+  --d-surface-2: #252525;
+  --d-surface-3: #000000;
+  --d-border: #3d3d3d;
+  --d-border-strong: #8a8a8a;
+  --d-text: #ffffff;
+  --d-text-dim: #d6d6d6;
+  --d-text-faint: #ababab;
+}
+
+:root[data-theme],
+.theme-swatch:not([data-theme="default"]) {
+  --bg: var(--d-bg);
+  --surface: var(--d-surface);
+  --surface-2: var(--d-surface-2);
+  --surface-3: var(--d-surface-3);
+  --border: var(--d-border);
+  --border-strong: var(--d-border-strong);
+  --text: var(--d-text);
+  --text-dim: var(--d-text-dim);
+  --text-faint: var(--d-text-faint);
+  --scrim: color-mix(in srgb, var(--d-bg) 86%, transparent);
+  --scrim-soft: color-mix(in srgb, var(--d-bg) 55%, transparent);
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme]:not([data-scheme="dark"]),
+  :root:not([data-scheme="dark"]) .theme-swatch:not([data-theme="default"]) {
+    --bg: var(--l-bg);
+    --surface: var(--l-surface);
+    --surface-2: var(--l-surface-2);
+    --surface-3: var(--l-surface-3);
+    --border: var(--l-border);
+    --border-strong: var(--l-border-strong);
+    --text: var(--l-text);
+    --text-dim: var(--l-text-dim);
+    --text-faint: var(--l-text-faint);
+    --scrim: color-mix(in srgb, var(--l-bg) 90%, transparent);
+    --scrim-soft: color-mix(in srgb, var(--l-bg) 60%, transparent);
+  }
+}
+
+:root[data-theme][data-scheme="light"],
+:root[data-scheme="light"] .theme-swatch:not([data-theme="default"]) {
+  --bg: var(--l-bg);
+  --surface: var(--l-surface);
+  --surface-2: var(--l-surface-2);
+  --surface-3: var(--l-surface-3);
+  --border: var(--l-border);
+  --border-strong: var(--l-border-strong);
+  --text: var(--l-text);
+  --text-dim: var(--l-text-dim);
+  --text-faint: var(--l-text-faint);
+  --scrim: color-mix(in srgb, var(--l-bg) 90%, transparent);
+  --scrim-soft: color-mix(in srgb, var(--l-bg) 60%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

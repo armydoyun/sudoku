@@ -41,7 +41,7 @@ import { createGeneration } from "./app/generation.js";
 import { describeSave } from "./ui/save-view.js";
 import { mountSaveStatus } from "./ui/save-status.js";
 import { isAbort, requestPractice, requestPuzzle } from "./app/generate-client.js";
-import { applyPad, applyScheme } from "./app/settings.js";
+import { applyPad, applyScheme, applyTheme, paintThemeColor } from "./app/settings.js";
 import { dailyStreakOn, monthStamps, secondsFaster } from "./core/records.js";
 import { dailyLabel, dailyPuzzle } from "./core/daily.js";
 import { todayKey } from "./app/daily-date.js";
@@ -65,6 +65,7 @@ import { createPractice, practiceScene } from "./core/practice.js";
 import { techniqueName, techniqueTier } from "./core/hint.js";
 import { ALL_TECHNIQUES } from "./core/logic/extended.js";
 import { newAchievements, nextAchievement } from "./core/achievements.js";
+import { newThemes, shownTheme } from "./core/themes.js";
 import { readBackup } from "./core/backup.js";
 import { downloadBackup, restoreBackup } from "./app/backup.js";
 import { installBrowserLifecycle } from "./ui/browser-lifecycle.js";
@@ -163,8 +164,17 @@ const challenges = createChallenges();
 /** 이 판에 받은 도전 기록(없으면 null) */
 const challengeFor = (/** @type {Game} */ g) => (g.practice ? null : challenges.get(linkHash(g)));
 
-applyScheme(session.settings().scheme);
+/** 화면 색·바탕·주소창 색을 지금 설정과 기록에 맞춘다. 첫 그림은 index.html의 스크립트가 같은 규칙으로 먼저 칠한다 */
+const applyLook = () => {
+  const { scheme, theme } = session.settings();
+  applyScheme(scheme);
+  applyTheme(shownTheme(session.records(), theme));
+  paintThemeColor();
+};
+applyLook();
 applyPad(session.settings().pad);
+// 화면 색이 "시스템"이면 기기 설정이 바뀔 때 주소창 색도 따라간다
+matchMedia("(prefers-color-scheme: light)").addEventListener("change", paintThemeColor);
 hydrateIcons();
 
 const announce = (/** @type {string} */ text) => {
@@ -229,6 +239,8 @@ const game = mountGame({
     // 연습을 끝낸 방식(outcome)은 완료 계획이 읽도록 세션이 받아 둔다
     const score = await session.finishGame(g, stage, outcome);
     if (!score) return null;
+    // 고른 바탕이 이번 판으로 다시 열렸을 수 있다(기록을 지운 뒤)
+    applyLook();
     // 도전을 이겼을 때만(화면의 초로 더 빠름) 목표를 지운다 — 같거나 느리면 남겨 다시 도전하게 한다. 결과의 비교는 판 화면이 든 목표로 한다
     const goal = challengeFor(g);
     if (goal && secondsFaster(g.elapsed, goal.t * 1000) > 0) challenges.remove(linkHash(g));
@@ -250,6 +262,7 @@ const game = mountGame({
       daily: score.daily,
       duplicate: score.duplicate,
       achievements: newAchievements(before, after),
+      themes: newThemes(before.records, after.records),
       recent: score.win ? recentTimes(collections.history(), g.difficulty) : [],
       next: score.win ? nextAchievement(after) : null,
     };
@@ -965,9 +978,10 @@ const openCustomBoard = async (board, accepted) => {
 
 const settingsDialog = mountSettings(/** @type {HTMLDialogElement} */ ($("settings")), {
   getSettings: () => session.settings(),
+  getRecords: () => session.records(),
   onChange: next => {
     session.saveSettings(next);
-    applyScheme(next.scheme);
+    applyLook();
     applyPad(next.pad);
     game.refresh();
   },
@@ -978,7 +992,10 @@ const settingsDialog = mountSettings(/** @type {HTMLDialogElement} */ ($("settin
     onRestore: backup => restoreBackup(store, backup, reloadApp),
     onReset: async () => {
       const done = await session.resetRecords();
-      if (done) refreshHome();
+      if (done) {
+        applyLook();
+        refreshHome();
+      }
       return done;
     },
     onSwitch: requestSwitch,
@@ -1181,11 +1198,12 @@ if (startup) requestSwitch = startup.mounted({ announce, saveStatus });
 const tabView = {
   playing: () => (document.body.dataset.screen === "play" || store.kind === "legacy" ? game.current : null),
   settingsChanged: () => {
-    applyScheme(session.settings().scheme);
+    applyLook();
     applyPad(session.settings().pad);
     game.refresh();
   },
   refreshed: () => {
+    applyLook();
     if (document.body.dataset.screen === "menu") refreshHome();
     refreshCalendar();
   },

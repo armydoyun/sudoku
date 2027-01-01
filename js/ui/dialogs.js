@@ -1,5 +1,15 @@
 // 대화상자: 설정(플레이 · 화면 · 조작 · 힌트 · 데이터) · 기록 · 조작법. 모양은 fillDialog(머리·몸통·발) 하나로 같다.
-import { button, confirmButton, dropdown, fileButton, segmented, setSegmented, tabBar, toggle } from "./components.js";
+import {
+  button,
+  choiceCards,
+  confirmButton,
+  dropdown,
+  fileButton,
+  segmented,
+  setSegmented,
+  tabBar,
+  toggle,
+} from "./components.js";
 import { el, fieldRow, focusKey, restoreFocus } from "./dom.js";
 import { fillDialog } from "./dialog-layout.js";
 import { ACTIONS, DEFAULT_KEYMAP, SLOTS, assignKey, clearKey, keyLabel } from "../input/keymap.js";
@@ -7,6 +17,7 @@ import { keycap, keyGuideRows } from "./keycap.js";
 import { formatTime } from "../core/time.js";
 import { averageTime } from "../core/records.js";
 import { achievementProgress } from "../core/achievements.js";
+import { shownTheme, themeProgress } from "../core/themes.js";
 import { backupProblem } from "../core/backup.js";
 import { icon } from "./icons.js";
 import { LIMIT_SCOPE, applyPreset, mistakeAdvice, presetOf } from "../app/settings.js";
@@ -44,10 +55,11 @@ const SETTINGS_TABS = /** @type {const} */ ([
  * 설정 대화상자: 분류 탭 다섯. 키 배치(조작)는 tetri-sharp처럼 칸을 누르고 원하는 키를 누른다.
  * 키를 기다리는 동안의 입력은 캡처 단계에서 먼저 받아 게임 키 처리로 넘어가지 않게 한다 → 한 번만 붙인다(mount).
  * @param {HTMLDialogElement} dialog
- * @param {{ getSettings: () => Settings, onChange: (next: Settings) => void, data: () => DataActions }} o
+ * @param {{ getSettings: () => Settings, getRecords: () => Records, onChange: (next: Settings) => void, data: () => DataActions }} o
+ *   getRecords: 바탕 테마의 잠금·진행을 계산한다
  *   data: 데이터 분류의 동작. 그릴 때마다 부른다(저장 방식 전환 안내는 이 창을 붙인 뒤에 정해진다)
  */
-export const mountSettings = (dialog, { getSettings, onChange, data }) => {
+export const mountSettings = (dialog, { getSettings, getRecords, onChange, data }) => {
   /** @type {SettingsTab} */
   let tab = "play";
   /** 키를 기다리는 칸 */
@@ -176,6 +188,48 @@ export const mountSettings = (dialog, { getSettings, onChange, data }) => {
     );
   };
 
+  /** 바탕 테마의 견본: 그 테마의 바탕·표면 위에 판 한 조각(색은 견본의 data-theme이 정한다) */
+  const themeSwatch = (/** @type {string} */ id) =>
+    el(
+      "span",
+      { class: "theme-swatch", "data-theme": id, "aria-hidden": "true" },
+      el("span", { class: "swatch-board" }, ...Array.from({ length: 9 }, () => el("i")))
+    );
+
+  /** 바탕: 기록으로 여는 색 묶음. 잠긴 것은 조건과 진행을 보인다. 고른 것이 잠기면 화면은 기본이고 설정값은 남는다 */
+  const themeRow = () => {
+    const chosen = getSettings().theme;
+    const progress = themeProgress(getRecords());
+    const shown = shownTheme(getRecords(), chosen);
+    const waiting = progress.find(t => t.id === chosen && !t.open);
+    const usual = "바탕색만 바뀌어요. 오늘의 퍼즐을 풀면 새 바탕이 열려요.";
+    const back = (/** @type {string} */ name) => `고른 바탕(${name})은 조건을 다시 채우면 돌아와요.`;
+    return fieldRow({
+      id: "set-theme",
+      label: "바탕",
+      className: "is-wide",
+      hint: waiting ? back(waiting.name) : usual,
+      reserveHints: [usual, ...progress.slice(1).map(t => back(t.name))],
+      control: choiceCards({
+        id: "set-theme",
+        label: "바탕",
+        value: shown,
+        options: progress.map(t => ({
+          value: t.id,
+          title: t.name,
+          desc: t.open ? t.feel : t.condition,
+          preview: themeSwatch(t.id),
+          status: t.open ? "" : `${t.value}/${t.goal}`,
+          locked: !t.open,
+        })),
+        onChange: v => {
+          set({ theme: /** @type {Settings["theme"]} */ (v) });
+          render();
+        },
+      }),
+    });
+  };
+
   /** 화면: 보이는 것만 바꾼다(풀이·기록과 무관) */
   const screenSection = () => {
     const current = getSettings();
@@ -213,6 +267,7 @@ export const mountSettings = (dialog, { getSettings, onChange, data }) => {
       "section",
       { class: "field-section" },
       fieldRow({ id: "set-scheme", label: "화면 색", hint: "시스템은 기기 설정을 따른다", control: scheme }),
+      themeRow(),
       switchRow("set-same", current.highlightSame, "같은 숫자 강조", "고른 칸과 같은 숫자를 옅게 칠한다", on =>
         set({ highlightSame: on })
       ),
